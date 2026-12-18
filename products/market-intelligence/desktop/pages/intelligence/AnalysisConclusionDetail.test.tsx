@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 「生成时是英语」只在一件事成立时出现：**记录里知道生成语言，且与当前界面语言不同**。
@@ -16,7 +17,7 @@ import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
  * - 语言不同 → 一句事实 + 「重新生成」，点它走宿主给的那一个动作。
  */
 const zh = productText['zh-CN'].pages.intelligence.portal
-const text = { ...zh.analysisTimeline, ...zh.analysisWorkspace, readableLocale: 'zh-CN' as const }
+const text = { ...zh.analysisTimeline, failureReasons: derivativesText['zh-CN'].failureReasons, triggerStatus: { ...zh.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }, ...zh.analysisWorkspace, readableLocale: 'zh-CN' as const }
 const asOf = '2026-10-04T00:00:00.000Z'
 
 function detail(

@@ -17,6 +17,7 @@ import { OX_CALENDAR_TASK_KEYS } from '../../contracts/oxCalendarTaskIpc'
 import { useAnalysisRunInFlight } from '../pages/intelligence/analysisRunInFlight'
 import { productText } from '../shared/i18n/productText'
 import { HomeHeaderActions } from './homeHeaderActions'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 // 轮询节奏换成 5ms：生产 1000ms 只让用例变慢，不改状态机。
 vi.mock('../pages/intelligence/analysisTimelineRefreshPolicy', async (importOriginal) => {
@@ -27,7 +28,11 @@ vi.mock('../pages/intelligence/analysisTimelineRefreshPolicy', async (importOrig
   }
 })
 
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const QUEUED_AT = '2026-12-18T04:00:00.000Z'
 
 let root: Root | undefined

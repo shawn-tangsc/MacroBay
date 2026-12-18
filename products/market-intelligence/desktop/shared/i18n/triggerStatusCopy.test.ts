@@ -3,8 +3,9 @@ import { triggerStatusPolicy } from '../../../service/intelligence/analysis/trig
 import { explainableTriggerReasonCodes } from '../ipc/marketAnalysisTimelineClient'
 import { oneOffTriggerReasons } from '../../pages/intelligence/analysisTriggerStatusPresentation'
 import { productText } from './productText'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
-const reasons = (locale: 'zh-CN' | 'en-US') => productText[locale].pages.intelligence.portal.analysisTimeline.triggerStatus.reasons as Record<string, string>
+const reasons = (locale: 'zh-CN' | 'en-US') => derivativesText[locale].triggerStatus.reasons as Record<string, string>
 
 it('has copy for every decision the panel can show, in both locales', () => {
   const codes = Object.values(triggerStatusPolicy.explainableReasonCodes)
@@ -68,14 +69,11 @@ it('keeps the signal reasons free of scheduling vocabulary and severity tiers', 
   expect(en['signal-freeze-unavailable']).not.toContain('fail')
 })
 
-const sentenceTables = (locale: 'zh-CN' | 'en-US') => {
-  const portal = productText[locale].pages.intelligence.portal
-  return {
-    ledger: portal.analysisTimeline.triggerStatus.reasons as Record<string, string>,
-    stopped: portal.dashboard.signalAnalysis.stoppedReasons as Record<string, string>,
-    board: portal.dashboard.signalAnalysis.boardReasons as Record<string, string>
-  }
-}
+const sentenceTables = (locale: 'zh-CN' | 'en-US') => ({
+  ledger: derivativesText[locale].triggerStatus.reasons as Record<string, string>,
+  stopped: derivativesText[locale].signalAnalysis.stoppedReasons as Record<string, string>,
+  board: derivativesText[locale].signalAnalysis.boardReasons as Record<string, string>
+})
 
 it('keeps ledger, stop and board sentences free of closing punctuation', () => {
   // 三张读者可见的原因句自带结论与动作，不再拼外层状态词，所以句末不再带标点；

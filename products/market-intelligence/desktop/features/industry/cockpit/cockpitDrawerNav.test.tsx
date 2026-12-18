@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -16,8 +16,8 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 删的是导航条，不是段落：跳转目标（section id）与故事线顺序都还在。
  * 这一条守住「别再悄悄加回来」，也守住顺序不被调乱。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING = derivativesText['zh-CN'].positioning
 
 const roots: ReturnType<typeof createRoot>[] = []
 
@@ -33,9 +33,12 @@ async function mount(): Promise<HTMLElement> {
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
-    }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined
+}) }))
   })
   return host
 }

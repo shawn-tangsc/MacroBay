@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
-import { DerivativesUiProvider, PositioningRatioChart } from '@capabilities/derivatives/ui'
+import { DerivativesUiProvider, PositioningRatioChart, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 
 /**
@@ -19,9 +19,9 @@ const hour = 3_600_000
 const anchor = Date.parse('2026-12-07T10:00:00.000Z')
 const at = (hoursAgo: number): string => new Date(anchor - hoursAgo * hour).toISOString()
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 /** 英文那套：越界说明必须是**当前语言**的键值，写死中文会在这里红。 */
-const textEn = productText['en-US'].pages.intelligence.portal.dashboard.positioning
+const textEn = derivativesText['en-US'].positioning
 
 const spiked: Extract<LongShortRatioResult, { state: 'available' }> = {
   state: 'available', asOf: at(0), asset: 'eth', barMs: hour, windowMs: 7 * 24 * hour,

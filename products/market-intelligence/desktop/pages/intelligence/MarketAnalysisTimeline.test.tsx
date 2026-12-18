@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
+import { derivativesText } from '@capabilities/derivatives/ui'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline, type AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
@@ -18,7 +19,17 @@ const asOf = '2026-09-28T00:00:00.000Z'
 async function flushReads(): Promise<void> {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
 }
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const productTimelineText = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
+const packagedDerivativesText = derivativesText['zh-CN']
+const text = {
+  ...productTimelineText,
+  failureReasons: packagedDerivativesText.failureReasons,
+  triggerStatus: { ...productTimelineText.triggerStatus, reasons: packagedDerivativesText.triggerStatus.reasons }
+}
 let root: Root | undefined
 
 /**

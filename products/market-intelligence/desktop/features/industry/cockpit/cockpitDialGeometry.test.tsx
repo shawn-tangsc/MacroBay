@@ -11,7 +11,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import {
@@ -83,8 +83,8 @@ function measuredNeedleAndRadius(): Readonly<{ needleLength: number; radius: num
   return { needleLength: Math.abs(Number(needle![1])), radius }
 }
 
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING_TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING_TEXT = derivativesText['zh-CN'].positioning
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 11, 9, 2, 0) - minutesAgo * 60_000).toISOString()
 
 const series = Array.from({ length: 97 }, (_, index) => ({ observedAt: at((96 - index) * 15), notionalUsd: index === 0 ? 3e9 : 3.09e9 }))
@@ -188,10 +188,13 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
     roots.push(root)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-        positioningText: POSITIONING_TEXT, positioning
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+positioning
+}) }))
     })
     const bodies = host.querySelectorAll('[data-cockpit-slot="dials"] [data-dial-body]')
     expect(bodies).toHaveLength(3)

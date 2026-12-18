@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 
 /**
@@ -17,7 +17,7 @@ import { cockpitTestUi } from './cockpitTestUi'
  * 费率示例值，其余全是空。所以这里不做抽查，**把每一个文本槽位列出来逐个断言非空**；
  * 顺带断言「写值跑完」的标记——它不在，说明写值整段没执行（比某个槽位恰好为空更早暴露）。
  */
-const TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const TEXT = derivativesText['zh-CN'].cockpit
 
 /** 美术层里所有由数据写入文字的槽位。新增槽位要加进这张表，否则守卫看不见它。 */
 const TEXT_SLOTS = [
@@ -47,9 +47,11 @@ describe('卡面文字槽位不许为空', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-        text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
-      })
+ui: cockpitTestUi(),
+asset,
+onAssetChange: setAsset,
+now: () => new Date('2026-12-08T08:00:00.000Z')
+})
     }
     await act(async () => {
       root.render(createElement(Host))
@@ -86,9 +88,11 @@ describe('卡面文字槽位不许为空', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-        text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
-      })
+ui: cockpitTestUi(),
+asset,
+onAssetChange: setAsset,
+now: () => new Date('2026-12-08T08:00:00.000Z')
+})
     }
     await act(async () => {
       root.render(createElement(Host))

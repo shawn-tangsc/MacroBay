@@ -8,6 +8,7 @@ import { productText } from '../../shared/i18n/productText'
 import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 时间轴上的日报行，在真组件里长什么样（用户 2026-12-04 真机截图：只有「🐷 亥猪 · 日报 20:02:38」
@@ -17,7 +18,11 @@ import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
  * 2. 整行是可点的按钮，可访问名说清「打开哪一期」；
  * 3. 点它进**那一期日报**，不落到分析详情。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const asOf = '2026-12-04T12:02:38.000Z'
 let root: Root | undefined
 

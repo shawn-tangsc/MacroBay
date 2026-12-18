@@ -13,14 +13,14 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { positioningNoteKeys, resolvePositioningNote } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 const styles = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 9, 29, 0, 0) - minutesAgo * 60_000).toISOString()
@@ -51,9 +51,14 @@ const availablePositioning = positioning as Extract<DashboardPositioningViewStat
 
 const render = (props: Partial<Parameters<typeof PositioningPanel>[0]> = {}) =>
   renderToStaticMarkup(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-    funding, positioning, window: '7d', onWindowChange: () => undefined, text, ...props
-  }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined,
+...props
+}) }))
 
 /**
  * 一枚牌连同它自己那根竖线一起读出来：牌心压线、上下两排、牌上的字全部从 DOM 取，
@@ -106,9 +111,14 @@ async function mountPanel(renderProps: Partial<Parameters<typeof PositioningPane
   mountedRoots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      funding, positioning, window: '7d', onWindowChange: () => undefined, text, ...renderProps
-    }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined,
+...renderProps
+}) }))
   })
   return { host, entry: host.querySelector<HTMLButtonElement>('.mi-positioning-panel__signal')! }
 }
@@ -211,9 +221,13 @@ describe('positioning panel', () => {
     document.body.append(container)
     const root = createRoot(container)
     act(() => { root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      funding, positioning, window: '7d', onWindowChange, text
-    }) })) })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange
+}) })) })
     const options = [...container.querySelectorAll('[role="group"] button')] as HTMLButtonElement[]
     expect(options).toHaveLength(2)
     act(() => { options[1]!.click() })
@@ -496,9 +510,13 @@ describe('hover readout', () => {
     const root = createRoot(container)
     act(() => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding, positioning, window: '7d', onWindowChange: () => undefined, text
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined
+}) }))
     })
     // The help trigger is an SVG icon too; pick the chart, not the glyph.
     const svg = container.querySelector('.mi-positioning-panel__chart svg')!
@@ -539,9 +557,13 @@ describe('combined readout', () => {
     const root = createRoot(container)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding, positioning, window: '7d', onWindowChange: () => undefined, text
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined
+}) }))
     })
     expect(container.textContent).toContain(text.states.deleveraging)
     // The "why" line is a one-line tooltip: the numbers appear only once the reader asks for them.

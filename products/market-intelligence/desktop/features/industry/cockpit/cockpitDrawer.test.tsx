@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import { CockpitDrawer, cockpitDrawerWidthPx } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
@@ -21,9 +21,9 @@ import { cockpitTestUi } from './cockpitTestUi'
  * - Esc 与**点遮罩**都能关；
  * - 宽度是**这一个实例**的 800，壳的默认 520 不受影响。
  */
-const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const CARD = derivativesText['zh-CN'].cockpit
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING = derivativesText['zh-CN'].positioning
 
 function Harness(): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
@@ -31,18 +31,26 @@ function Harness(): React.JSX.Element {
   const entry = useRef<HTMLButtonElement | null>(null)
   return createElement('div', null,
     createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-      text: CARD, asset, now: () => new Date('2026-12-08T08:00:00.000Z'),
-      onAssetChange: setAsset, onOpen: () => { setOpen(true) }, entryRef: entry
-    }),
+ui: cockpitTestUi(),
+asset,
+now: () => new Date('2026-12-08T08:00:00.000Z'),
+onAssetChange: setAsset,
+onOpen: () => { setOpen(true) },
+entryRef: entry
+}),
     open
       ? createElement(CockpitDrawer, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-          text: DRAWER, asset, onAssetChange: setAsset,
-          window: '7d', onWindowChange: () => undefined,
-          positioningText: POSITIONING, ratioAsset: asset, onRatioAssetChange: setAsset,
-          onClose: () => { setOpen(false) }, returnFocusTo: entry.current
-        })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset,
+onAssetChange: setAsset,
+window: '7d',
+onWindowChange: () => undefined,
+ratioAsset: asset,
+onRatioAssetChange: setAsset,
+onClose: () => { setOpen(false) },
+returnFocusTo: entry.current
+})
       : null
   )
 }
@@ -67,15 +75,18 @@ describe('抽屉页头（两行，2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
-        window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
-        positioning: {
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+onAssetChange: () => undefined,
+window: '7d',
+onWindowChange: () => undefined,
+positioning: {
           state: 'available', window: '7d', btc: [], eth: [], hints: [], hiddenHits: 0,
           signal: { state: 'hidden' }, newestReadingAt: '2026-12-09T05:45:00.000Z', onReload: () => undefined
         } as never,
-        onClose: () => undefined
-      }) }))
+onClose: () => undefined
+}) }))
     })
     const header = host.querySelector('[data-cockpit-drawer-header]')!
     const avatar = header.querySelector<HTMLImageElement>('[data-cockpit-avatar]')
@@ -108,15 +119,18 @@ describe('同一事实全页只出现一次（去重）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
-        window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
-        positioning: {
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+onAssetChange: () => undefined,
+window: '7d',
+onWindowChange: () => undefined,
+positioning: {
           state: 'available', window: '7d', btc: [], eth: [], hints: [], hiddenHits: 0,
           signal: { state: 'hidden' }, newestReadingAt: '2026-12-09T05:45:00.000Z', onReload: () => undefined
         } as never,
-        onClose: () => undefined
-      }) }))
+onClose: () => undefined
+}) }))
     })
     const body = host.textContent ?? ''
     expect(body.split('标的').length - 1, '「标的」又出现了').toBe(0)
@@ -139,9 +153,12 @@ describe('并排的两组段（2026-12-09 用户要求）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined
+}) }))
     })
     const pairs = [...host.querySelectorAll('[data-cockpit-pair]')].map((node) => node.getAttribute('data-cockpit-pair'))
     expect(pairs).toEqual(['liquidation', 'footprint'])
@@ -168,9 +185,12 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined
+}) }))
     })
     expect(host.querySelector('[data-cockpit-banners]')).toBeNull()
     await act(async () => { root.unmount() })
@@ -182,10 +202,13 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
-        positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never
+}) }))
     })
     const banner = host.querySelector('[data-cockpit-banners] [data-banner-tone="bad"]')
     expect(banner, '没有出现红色横幅').not.toBeNull()
@@ -200,10 +223,13 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'eth', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
-        positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never,
-        extras: {
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'eth',
+window: '7d',
+onWindowChange: () => undefined,
+positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never,
+extras: {
           asOf: '2026-01-01T00:00:00.000Z',
           liquidationBars: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' },
           liquidationOrders: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' },
@@ -213,7 +239,7 @@ describe('顶部横幅（2026-12-09）', () => {
             top: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' }
           }
         } as never
-      }) }))
+}) }))
     })
     const banners = [...host.querySelectorAll('[data-cockpit-banners] [data-banner-tone]')]
     expect(banners.filter((node) => node.getAttribute('data-banner-tone') !== 'more')).toHaveLength(2)
@@ -234,9 +260,12 @@ describe('内容区：没有可聚焦容器', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined
+}) }))
     })
     const content = host.querySelector('.mi-cockpit-drawer')!
     expect(content.hasAttribute('tabindex'), '内容区又变成可聚焦容器了').toBe(false)
@@ -262,15 +291,18 @@ describe('抽屉页头：标的 + 读数时刻', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
-        window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
-        positioning: {
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+onAssetChange: () => undefined,
+window: '7d',
+onWindowChange: () => undefined,
+positioning: {
           state: 'available', window: '7d', btc: [], eth: [], hints: [], hiddenHits: 0,
           signal: { state: 'hidden' }, newestReadingAt: '2026-12-09T08:00:00.000Z', onReload: () => undefined
         } as never,
-        onClose: () => undefined
-      }) }))
+onClose: () => undefined
+}) }))
     })
     const meta = host.querySelector('.mi-analysis-drawer__meta') ?? host.querySelector('.mi-analysis-drawer')
     const text = meta?.textContent ?? ''

@@ -3,7 +3,7 @@ import { Tooltip } from '@platform/ui/components/tooltip'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { PositioningState } from '../../contracts/openInterestPositioning'
-import { useDerivativesUi } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import { formatDashboardChange, formatDashboardNotional, DashboardPositioningPoint } from '../../model/dashboardOpenInterestModel'
 
 import { formatRate } from './PositioningChart'
@@ -18,12 +18,12 @@ import type { PositioningPanelText } from './positioningText'
  * and the guard is the only thing that can tell a live key from a typo.
  */
 export const positioningStateLabelKeys: Readonly<Record<PositioningState, string>> = Object.freeze({
-  deleveraging: 'pages.intelligence.portal.dashboard.positioning.states.deleveraging',
-  'short-crowded': 'pages.intelligence.portal.dashboard.positioning.states.short-crowded',
-  'long-crowded': 'pages.intelligence.portal.dashboard.positioning.states.long-crowded',
-  refilling: 'pages.intelligence.portal.dashboard.positioning.states.refilling',
-  neutral: 'pages.intelligence.portal.dashboard.positioning.states.neutral',
-  mixed: 'pages.intelligence.portal.dashboard.positioning.states.mixed'
+  deleveraging: 'positioning.states.deleveraging',
+  'short-crowded': 'positioning.states.short-crowded',
+  'long-crowded': 'positioning.states.long-crowded',
+  refilling: 'positioning.states.refilling',
+  neutral: 'positioning.states.neutral',
+  mixed: 'positioning.states.mixed'
 })
 
 export type Rate = Readonly<{ observedAt: string; ratePercent: number; paymentDirection: 'long-pays-short' | 'short-pays-long' | 'neutral' }>
@@ -63,7 +63,7 @@ export function Asset({ asset, text, rate, rateAgo, change, notional, state, hid
   hideRate?: boolean
   hideNotional?: boolean
 }>): React.ReactElement {
-  const { text: resolveProductKey } = useDerivativesUi()
+  const { resolve: resolveProductKey } = useDerivativesText()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
   const rateValue = rate ? formatRate(rate.ratePercent) : undefined
@@ -82,7 +82,7 @@ export function Asset({ asset, text, rate, rateAgo, change, notional, state, hid
           // One line: the numbers the conclusion was drawn from, so it can be checked rather than
           // trusted. A single sentence stays on the tooltip; the paragraph lives in the help above.
           <Tooltip
-            labelKey="pages.intelligence.portal.dashboard.positioning.stateWhy"
+            labelKey="positioning.stateWhy"
             labelParams={{
               change: formatDashboardChange(change?.h24Pct),
               now: rate ? formatRate(rate.ratePercent) : text.missingValue,

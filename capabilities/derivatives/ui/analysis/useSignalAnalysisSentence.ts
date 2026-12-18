@@ -1,6 +1,6 @@
 import type { SignalAnalysisBadge } from '@capabilities/shared-contracts'
 
-import { useDerivativesUi } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from './signalAnalysisSentence'
 
 /**
@@ -10,7 +10,7 @@ import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from './signalA
  * 再账本判定原因表）；未知码统一落「原因没记录」。码本身永不上屏——写错一个码，读者也该看到一句人话。
  */
 export function useSignalAnalysisSentence(badge: SignalAnalysisBadge | undefined): string | undefined {
-  const { text: resolveText } = useDerivativesUi()
+  const { resolve: resolveText } = useDerivativesText()
   if (!badge) return undefined
   return signalAnalysisBadgeSentence(badge, signalAnalysisCopyLookup(resolveText))
 }

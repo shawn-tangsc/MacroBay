@@ -14,9 +14,9 @@ import {
  *
  * | 域 | 域内顺序 | 表 |
  * |---|---|---|
- * | `decision-ledger`（skipped） | ①牌子常量 ②账本判定原因 | `dashboard.signalAnalysis.boardReasons` → `portal.analysisTimeline.triggerStatus.reasons` |
- * | `analysis-run`（failed） | 只查一张 | `portal.analysisTimeline.failureReasons` |
- * | `analysis-stop`（stopped） | 只查一张 | `dashboard.signalAnalysis.stoppedReasons` |
+ * | `decision-ledger`（skipped） | ①牌子常量 ②账本判定原因 | `signalAnalysis.boardReasons` → `triggerStatus.reasons` |
+ * | `analysis-run`（failed） | 只查一张 | `failureReasons` |
+ * | `analysis-stop`（stopped） | 只查一张 | `signalAnalysis.stoppedReasons` |
  *
  * 合成一张表，失败那次会拿 `analysis-*` 去账本表里查，查不到就渲染出空句子——有状态、没解释，
  * 比不给状态更糟。码一律不上屏：查不到就落「原因没记录」，那是兜底，不该是常态。
@@ -32,9 +32,9 @@ export type SignalAnalysisCopyLookup = (query: SignalAnalysisCopyPart) => string
 
 /** 文案表位置：三处入口各自成常量的理由见文件头那张表。 */
 export const SIGNAL_ANALYSIS_COPY_PATHS = Object.freeze({
-  base: 'pages.intelligence.portal.dashboard.signalAnalysis',
-  triggerStatus: 'pages.intelligence.portal.analysisTimeline.triggerStatus',
-  failureReasons: 'pages.intelligence.portal.analysisTimeline.failureReasons'
+  base: 'signalAnalysis',
+  triggerStatus: 'triggerStatus',
+  failureReasons: 'failureReasons'
 })
 
 /** 真实查表：hook 与用例共用这一份，路径写错会立刻变成「原因没记录」而不是悄悄通过。 */

@@ -3,7 +3,9 @@
  * （业务设置的模块卡片、源详情那行「用在哪些模块」、情报源那面按模块分组的树）。
  *
  * 来源：`docs-private/iterations/dashboard-modules-by-panel-2026-11-10.md`（按看板实际用到的模块，
- * 顺序照文档）。**这里只写 id 与文案键，不写文案**：卡头文字走 `productText`，能复用既有标题键的一律复用。
+ * 顺序照文档）。**这里只写 id 与文案键，不写文案**：卡头文字走产品文案表；永续持仓那一格
+ * 的标题随能力包（`derivativesText[].positioning.title`，键 `positioning.title`），由 `sourcesUiRuntime`
+ * 在查产品表为空时落到包内码表。
  *
  * 三条写死的规矩：
  * - 一行一项：`格名 → 源`。**备源拆成单独一行**（`美元` / `美元（备用）`），值那栏只写源名——
@@ -120,7 +122,7 @@ export const DASHBOARD_SOURCE_MODULES: readonly DashboardSourceModule[] = [
     /* 备源（用户 2026-11-17：旧源加回来、互相补充）：主源不可用时顶上的那一行，与「美元（备用）」同形态。 */
     ['ETF（备用）', '0xrouter-aggregate-provider', true]
   ]),
-  moduleOf('positioning', 'pages.intelligence.portal.dashboard.positioning.title', [
+  moduleOf('positioning', 'positioning.title', [
     ['永续持仓名义额', 'binance-futures-positioning'],
     ['资金费率', 'binance-futures-positioning'],
     /* 2026-12-07：新接的 0xRouter 两项（只进图、不进六问快照）。第 6 位 `true` = **按需读**：

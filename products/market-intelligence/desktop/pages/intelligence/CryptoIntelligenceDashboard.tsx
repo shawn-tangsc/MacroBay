@@ -466,7 +466,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       </div>
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
-      <CockpitCardSlot text={text.cockpit} ui={useCockpitUiRuntime()} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
+      <CockpitCardSlot ui={useCockpitUiRuntime()} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
         {...(positioningCells === undefined ? {} : { cells: positioningCells })}
         positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
         {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
@@ -475,11 +475,11 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
       {cockpitDrawerOpen ? (
-        <CockpitDrawer ui={useCockpitUiRuntime()} readRuntime={derivativesReadRuntime} text={text.cockpitDrawer} asset={cockpitAsset}
+        <CockpitDrawer ui={useCockpitUiRuntime()} readRuntime={derivativesReadRuntime} asset={cockpitAsset}
           /* 抽屉里切资产与卡面同一条路：只改页面状态会让清算档位留在上一个资产——2026-12-10 真机
              「现价 1,520 + 上方 +2746.05%」就是 ETH 行情配了 BTC 的清算档位。 */
           onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }} positioning={positioningState}
-          funding={fundingRateState} positioningText={text.positioning} ratio={cockpitSources.ratio}
+          funding={fundingRateState} ratio={cockpitSources.ratio}
           footprint={cockpitSources.footprint} liquidation={cockpitSources.liquidation} ratioAsset={cockpitSources.asset}
           {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
           onRatioAssetChange={cockpitSources.setAsset} window={positioningWindow} onWindowChange={setPositioningWindow}

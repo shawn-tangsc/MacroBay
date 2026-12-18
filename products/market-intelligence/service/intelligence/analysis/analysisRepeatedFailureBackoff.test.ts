@@ -7,6 +7,7 @@ import {
   repeatedFailureBackoffOf,
   repeatedFailureBackoffPolicy
 } from './analysisRepeatedFailureBackoff'
+import { derivativesText } from '@capabilities/derivatives'
 import { productText } from '../../../desktop/shared/i18n/productText'
 
 /**
@@ -109,7 +110,7 @@ describe('冷却有上限：到点允许一次试探，失败翻倍', () => {
 describe('账本原因码照旧', () => {
   it('有读者句子，两种语言都在（裸码不上屏）', () => {
     for (const language of ['zh-CN', 'en-US'] as const) {
-      const reasons = productText[language].pages.intelligence.portal.analysisTimeline.triggerStatus.reasons as Record<string, string>
+      const reasons = derivativesText[language].triggerStatus.reasons as Record<string, string>
       expect(reasons[REPEATED_FAILURE_BACKOFF_REASON], `${language} 缺少这句话`).toBeTruthy()
     }
   })

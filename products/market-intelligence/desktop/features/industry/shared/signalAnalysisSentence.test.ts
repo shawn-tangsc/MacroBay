@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { productTextKeys, resolveProductTextKey as resolve } from '../../../shared/i18n/productTextTable'
+import { derivativesTextKeys, resolveDerivativesText } from '@capabilities/derivatives/ui'
 
-import { SIGNAL_ANALYSIS_STOP_REASONS, signalAnalysisBadgePolicy } from '@capabilities/shared-contracts'
+import { SIGNAL_ANALYSIS_STOP_REASONS, signalAnalysisBadgePolicy, toSignalAnalysisBadge } from '@capabilities/shared-contracts'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../../contracts/marketAnalysisContracts'
 import { SIGNAL_ANALYSIS_UNRECORDED_REASON } from '../../../../contracts/signalAnalysisBadge'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
-import { signalAnalysisCopyLookup, signalAnalysisSentence } from './signalAnalysisSentence'
+import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 
 /**
  * 读者原句**逐字**相等（中英两语），走生产用的那份查表器与真实 `productText`。
@@ -18,7 +18,7 @@ import { signalAnalysisCopyLookup, signalAnalysisSentence } from './signalAnalys
 const sentenceOf = (locale: 'zh-CN' | 'en-US', view: SignalAnalysisStateView | undefined): string | undefined =>
   view === undefined
     ? undefined
-    : signalAnalysisSentence(view, signalAnalysisCopyLookup((key) => resolve(locale, key)))
+    : signalAnalysisBadgeSentence(toSignalAnalysisBadge(view), signalAnalysisCopyLookup((key) => resolveDerivativesText(locale, key)))
 
 
 const view = (patch: Partial<SignalAnalysisStateView>): SignalAnalysisStateView => ({
@@ -114,15 +114,15 @@ describe('signalAnalysisSentence：读者原句逐字相等（英文）', () => 
 
 describe('码表守卫：每个原因域的每个码在中英两语都有真实句子', () => {
   const locales = ['zh-CN', 'en-US'] as const
-  const base = 'pages.intelligence.portal.dashboard.signalAnalysis'
-  const trigger = 'pages.intelligence.portal.analysisTimeline.triggerStatus'
-  const failures = 'pages.intelligence.portal.analysisTimeline.failureReasons'
+  const base = 'signalAnalysis'
+  const trigger = 'triggerStatus'
+  const failures = 'failureReasons'
 
   /** `analysis-stop` 的码源是投射器用的那份闭集。 */
   it('analysis-stop：闭集四个码，两语都有句子', () => {
     for (const locale of locales) {
       for (const code of SIGNAL_ANALYSIS_STOP_REASONS) {
-        expect(resolve(locale, `${base}.stoppedReasons.${code}`), `${locale} · ${code}`).not.toBe('')
+        expect(resolveDerivativesText(locale, `${base}.stoppedReasons.${code}`), `${locale} · ${code}`).not.toBe('')
       }
     }
   })
@@ -131,11 +131,11 @@ describe('码表守卫：每个原因域的每个码在中英两语都有真实�
   it('decision-ledger：牌码与账本码两语都有句子，且两表不重码', () => {
     for (const locale of locales) {
       const board = ['signal-low-marker-only', 'signal-readiness-unavailable'] as const
-      for (const code of board) expect(resolve(locale, `${base}.boardReasons.${code}`), code).not.toBe('')
+      for (const code of board) expect(resolveDerivativesText(locale, `${base}.boardReasons.${code}`), code).not.toBe('')
       // 账本表每一个键都必须有句子（表本身就是码源；账本行带什么码，读者就得看到什么原因）。
       const ledgerKeys = ledgerReasonKeys(locale)
       expect(ledgerKeys.length).toBeGreaterThan(10)
-      for (const code of ledgerKeys) expect(resolve(locale, `${trigger}.reasons.${code}`), code).not.toBe('')
+      for (const code of ledgerKeys) expect(resolveDerivativesText(locale, `${trigger}.reasons.${code}`), code).not.toBe('')
       // 一个码一份文案：board 与账本表不许有同名键（否则牌子先查会悄悄换句）。
       const boardKeys = boardReasonKeys(locale)
       expect(boardKeys.filter((code) => ledgerKeys.includes(code))).toEqual([])
@@ -150,7 +150,7 @@ describe('码表守卫：每个原因域的每个码在中英两语都有真实�
       expect(keys.length).toBeGreaterThan(10)
       for (const code of keys) {
         expect(registered.has(code), `${code} 不在错误码注册表里`).toBe(true)
-        expect(resolve(locale, `${failures}.${code}`), `${locale} · ${code}`).not.toBe('')
+        expect(resolveDerivativesText(locale, `${failures}.${code}`), `${locale} · ${code}`).not.toBe('')
       }
     }
   })
@@ -162,7 +162,7 @@ describe('码表守卫：每个原因域的每个码在中英两语都有真实�
       { part: 'stoppedReason', code: SIGNAL_ANALYSIS_UNRECORDED_REASON }
     ] as const
     for (const locale of locales) {
-      const lookup = signalAnalysisCopyLookup((key) => resolve(locale, key))
+      const lookup = signalAnalysisCopyLookup((key) => resolveDerivativesText(locale, key))
       for (const query of queries) expect(lookup(query), `${locale} · ${query.part}`).toBe('')
     }
   })
@@ -174,24 +174,24 @@ describe('码表守卫：每个原因域的每个码在中英两语都有真实�
 
 /** 从真实文案表取出键集：不另写白名单，避免「守卫自己维护第二张表」。 */
 function ledgerReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
-  return tableKeys(locale, 'pages.intelligence.portal.analysisTimeline.triggerStatus.reasons')
+  return tableKeys(locale, 'triggerStatus.reasons')
 }
 
 function boardReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
-  return tableKeys(locale, 'pages.intelligence.portal.dashboard.signalAnalysis.boardReasons')
+  return tableKeys(locale, 'signalAnalysis.boardReasons')
 }
 
 function failureReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
   // 这张表除了码还挂着两行作者句（`failureAuthor` / `failureAuthorUnknown`）：它们不是码。
   const nonCodes = ['failureAuthor', 'failureAuthorUnknown']
-  const keys = tableKeys(locale, 'pages.intelligence.portal.analysisTimeline.failureReasons')
+  const keys = tableKeys(locale, 'failureReasons')
   expect(keys.filter((key) => nonCodes.includes(key)).sort()).toEqual([...nonCodes].sort())
   return keys.filter((key) => key.startsWith('analysis-'))
 }
 
 function tableKeys(locale: 'zh-CN' | 'en-US', prefix: string): string[] {
   // 键集只能从表里读：`productText` 没有按前缀列键的 API，所以逐个已知码不行；用展平键表。
-  const all = [...productTextKeys(locale)]
+  const all = [...derivativesTextKeys(locale)]
   const head = `${prefix}.`
   return all.filter((key) => key.startsWith(head) && !key.slice(head.length).includes('.')).map((key) => key.slice(head.length))
 }

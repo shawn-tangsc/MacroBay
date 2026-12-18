@@ -20,9 +20,9 @@ import type { PositioningPanelText } from './positioningText'
 
 /** 三种状态各一个键：字面量表，拼串会绕开守卫。 */
 export const positioningSourceReasonKeys: Readonly<Record<PositioningCellReason, string>> = Object.freeze({
-  'contract-mismatch': 'pages.intelligence.portal.dashboard.positioning.contractMismatch',
-  'invalid-clock': 'pages.intelligence.portal.dashboard.positioning.sourceReasonClock',
-  'query-failed': 'pages.intelligence.portal.dashboard.positioning.sourceReasonQuery'
+  'contract-mismatch': 'positioning.contractMismatch',
+  'invalid-clock': 'positioning.sourceReasonClock',
+  'query-failed': 'positioning.sourceReasonQuery'
 })
 
 /** 那一句状态词：三态各说各的，谁也不冒充谁。 */
@@ -47,7 +47,7 @@ function SourceReason({ reason, resolveText }: Readonly<{ reason: PositioningCel
     <Popover lines={[{ labelKey: positioningSourceReasonKeys[reason] }]} resolveText={resolveText}
       trigger={triggerProps => (
         <IconButton {...triggerProps}
-          ariaLabelKey="pages.intelligence.portal.dashboard.positioning.sourceReasonLabel"
+          ariaLabelKey="positioning.sourceReasonLabel"
           icon={Info} resolveText={resolveText} size="sm" variant="plain" />
       )} />
   )

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
@@ -23,8 +23,8 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  *   被爆人数 / 全市场最大单笔**不许出现**（没有源）；
  * - 三块都有自己的锚点，能跳。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING = derivativesText['zh-CN'].positioning
 const AS_OF = '2026-12-09T05:00:00.000Z'
 
 const bucketAt = (hoursAgo: number): string =>
@@ -71,13 +71,15 @@ async function mount(input: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-      positioningText: POSITIONING,
-      ...(input.extras === undefined ? {} : { extras: input.extras }),
-      ...(input.liquidationRead === undefined ? {} : { liquidationRead: input.liquidationRead }),
-      ...(input.quote === undefined ? {} : { quote: input.quote })
-    }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+...(input.extras === undefined ? {} : { extras: input.extras }),
+...(input.liquidationRead === undefined ? {} : { liquidationRead: input.liquidationRead }),
+...(input.quote === undefined ? {} : { quote: input.quote })
+}) }))
   })
   return host
 }

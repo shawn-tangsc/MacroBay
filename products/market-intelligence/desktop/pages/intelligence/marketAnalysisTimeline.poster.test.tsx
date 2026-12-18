@@ -18,12 +18,17 @@ import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 vi.mock('./useMarketAnalysisSettings', () => ({
   useMarketAnalysisSettings: () => ({ settings: { enabled: true }, state: 'ready' })
 }))
 
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 
 function entry(overrides: Partial<MarketAnalysisTimelineEntry> & Pick<MarketAnalysisTimelineEntry, 'id'>): MarketAnalysisTimelineEntry {
   return {

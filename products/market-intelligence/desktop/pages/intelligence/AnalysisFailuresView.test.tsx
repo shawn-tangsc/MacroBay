@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
+import { derivativesText } from '@capabilities/derivatives/ui'
 import type { MarketAnalysisRequestRefusalView } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { AnalysisFailuresView } from './AnalysisFailuresView'
 
@@ -15,7 +16,17 @@ import { AnalysisFailuresView } from './AnalysisFailuresView'
  * ② 把请求级拒绝画成运行失败（时间轴出现假运行）→ 红：它必须是**另一栏**，不带运行行结构；
  * ③ 两类角标不可区分 → 红：拒绝那栏是「没跑起来」，与运行的「失败」不是同一个词。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const productTimelineText = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
+const packagedDerivativesText = derivativesText['zh-CN']
+const text = {
+  ...productTimelineText,
+  failureReasons: packagedDerivativesText.failureReasons,
+  triggerStatus: { ...productTimelineText.triggerStatus, reasons: packagedDerivativesText.triggerStatus.reasons }
+}
 let root: Root | undefined
 
 afterEach(async () => {

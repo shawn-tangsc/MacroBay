@@ -7,6 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { AnalysisSettingsPanel, type AnalysisScreenState } from './AnalysisSettingsPanel'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉「AI 分析」样板屏：**脏判据用真实表单值**，不用 mock 布尔。
@@ -14,7 +15,11 @@ import { AnalysisSettingsPanel, type AnalysisScreenState } from './AnalysisSetti
  * 改一行 → 底栏要有（`dirty`）；改回原样 → 消失；保存成功 → 消失。保存失败由拒绝句表达，
  * 栏本身不消失（由抽屉壳按 `dirty` 决定，壳的用例另有四条）。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const asOf = '2026-11-10T00:00:00.000Z'
 
 let root: Root | undefined

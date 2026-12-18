@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
@@ -20,8 +20,8 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * `cockpitCardInputs` + `cockpitCardView` 算出来的那三个数。把抽屉里那段改成自己算（换一个窗口、
  * 少一个数据源），这条立刻红——这正是「两处各算一套」会长出来的形状。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING_TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING_TEXT = derivativesText['zh-CN'].positioning
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 11, 9, 2, 0) - minutesAgo * 60_000).toISOString()
 
@@ -76,17 +76,19 @@ async function mount(props: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-      positioningText: POSITIONING_TEXT,
-      ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
-      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
-      // 读数列那一份与开关那一份在真机里是两件事：这里把同一份同时喂给两处，
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
+// 读数列那一份与开关那一份在真机里是两件事：这里把同一份同时喂给两处，
       // 测的是「三只表读的是卡面那份 view」，不是开关语义。
       ...(props.liquidation === undefined ? {} : { liquidationRead: props.liquidation }),
-      // 现价：真机由宿主传行情快照那份；夹具里取清算夹具的 lastPrice，数字与原来一致。
+// 现价：真机由宿主传行情快照那份；夹具里取清算夹具的 lastPrice，数字与原来一致。
       ...(props.liquidation === undefined ? {} : { quote: { price: props.liquidation.state.result.lastPrice } })
-    }) }))
+}) }))
   })
   return host
 }
@@ -193,10 +195,13 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     roots.push(root)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-        positioningText: POSITIONING_TEXT, positioning,
-        // 读数列那一份：available；页面开关那一份：默认关（idle）。
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+positioning,
+// 读数列那一份：available；页面开关那一份：默认关（idle）。
         liquidationRead: {
           state: {
             state: 'available',
@@ -208,9 +213,9 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
           },
           reload: () => undefined
         },
-        liquidation: { state: { state: 'idle' }, reload: () => undefined, enabled: false, setEnabled: () => undefined },
-        quote: { price: 45_000 }
-      }) }))
+liquidation: { state: { state: 'idle' }, reload: () => undefined, enabled: false, setEnabled: () => undefined },
+quote: { price: 45_000 }
+}) }))
     })
     const shown = dialValues(host)
     expect(shown[DRAWER.dialRisk], '抽屉中表还是未接').not.toBe(DRAWER.notConnected)

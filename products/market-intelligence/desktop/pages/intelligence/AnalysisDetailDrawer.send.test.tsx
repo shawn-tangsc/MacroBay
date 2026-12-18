@@ -17,9 +17,14 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 const at = '2026-11-30T07:17:16.000Z'
-const timelineText = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const timelineText = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const workspaceText = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace
 const text = { ...timelineText, ...workspaceText }
 

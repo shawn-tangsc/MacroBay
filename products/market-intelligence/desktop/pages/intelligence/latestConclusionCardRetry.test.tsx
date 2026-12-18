@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../shared/i18n/productText'
+import { derivativesText } from '@capabilities/derivatives/ui'
 import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
 import { useMarketAnalysisTimeline, type UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
@@ -21,7 +22,17 @@ import { useMarketAnalysisTimeline, type UseMarketAnalysisTimelineResult } from 
  * 两条判据：① 错态走统一状态面 `StateView(state="error")` 并带「再试一次」；② 那个动作真的重读。
  */
 const asOf = '2026-09-28T00:00:00.000Z'
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const productTimelineText = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
+const packagedDerivativesText = derivativesText['zh-CN']
+const text = {
+  ...productTimelineText,
+  failureReasons: packagedDerivativesText.failureReasons,
+  triggerStatus: { ...productTimelineText.triggerStatus, reasons: packagedDerivativesText.triggerStatus.reasons }
+}
 const workspaceText = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace
 
 const entry = () => ({

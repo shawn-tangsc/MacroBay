@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { CockpitExtraState, CockpitLiquidationOrderView } from '@capabilities/derivatives/ui'
-import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
+import { cockpitVerdictLine, derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 强平判定那一行（2026-12-10 从独立段挪进抽屉页头；用户：「单独给他一趴好蠢」）。
@@ -14,7 +14,7 @@ import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
  *
  * 页头里不再单开一段：段数与段顺序由 `cockpitDrawerNav.test.tsx` 钉住（9 段、无 liquidation）。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
 const AS_OF = '2026-12-09T05:45:00.000Z'
 
 /** 读到的那一份：`state: 'available'` + 样本。 */

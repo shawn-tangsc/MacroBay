@@ -10,6 +10,7 @@ import { productText } from '../../shared/i18n/productText'
 import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { sendActionOffered } from './useAnalysisConclusionSendReadiness'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 「发送到频道」摆不摆，以及它交出去的配置事实。
@@ -17,7 +18,11 @@ import { sendActionOffered } from './useAnalysisConclusionSendReadiness'
  * 判据（定稿）：**0 条可用通道 → 按钮整个不渲染**（不是禁用）；**≥2 条 → 按钮在、点了才拒绝**；
  * 读不到也先不摆。这里把平台读口换成桩，桌面上只验证「按钮在不在」。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined

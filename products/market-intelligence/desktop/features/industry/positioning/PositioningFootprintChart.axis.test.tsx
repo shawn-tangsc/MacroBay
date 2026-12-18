@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
-import { PositioningFootprintChart } from '@capabilities/derivatives/ui'
+import { PositioningFootprintChart, derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 轴的摆位（用户 2026-12-07 真机：「x 轴为什么放在右边？」）。
@@ -35,7 +35,7 @@ const result: Extract<FootprintDensityResult, { state: 'available' }> = {
   }
 }
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 
 function measured(width: number, height: number): void {
   const isPlot = (node: Element): boolean => node.classList.contains('mi-positioning-footprint__plot')

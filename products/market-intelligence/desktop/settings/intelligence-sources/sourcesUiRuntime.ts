@@ -4,6 +4,8 @@ import type { SourcesUiResolveText, SourcesUiRuntime } from '@capabilities/data-
 import { BlsIcsImportAction } from '@capabilities/event-watch/ui'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
+import { resolveDerivativesText } from '@capabilities/derivatives/ui'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { coreIndicatorSourcePrefsClient } from '../../shared/ipc/coreIndicatorSourcePrefsClient'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
@@ -90,6 +92,13 @@ export function buildSourcesUiRuntime(resolveText: SourcesUiResolveText): Source
 }
 
 export function useSourcesUiRuntime(): SourcesUiRuntime {
-  const resolveText = useProductTextKey()
+  const language = useShellLanguage()
+  const resolveProductText = useProductTextKey()
+  /** 产品键优先；永续持仓那格的标题键已随能力包搬走（`positioning.title`），查不到时落到包内码表。 */
+  const resolveText = useMemo(
+    () => (key: string, params?: Readonly<Record<string, string | number>>) =>
+      resolveProductText(key, params) || resolveDerivativesText(language, key, params),
+    [resolveProductText, language]
+  )
   return useMemo<SourcesUiRuntime>(() => buildSourcesUiRuntime(resolveText), [resolveText])
 }

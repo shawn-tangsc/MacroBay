@@ -27,6 +27,7 @@ import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationO
 import { usePositioningReadings } from './usePositioningReadings'
 import { DerivativesUiProvider } from '../runtime'
 import type { DerivativesUiRuntime } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import type { DerivativesReadRuntime } from '../read/readRuntime'
 import { positioningCardStatusTone } from './positioningCardStatusTone'
 import { PositioningSignalDialog } from './positioningSignalDialog'
@@ -58,7 +59,6 @@ export type PositioningPanelProps = Readonly<{
   positioning: DashboardPositioningViewState
   window: OpenInterestWindow
   onWindowChange: (window: OpenInterestWindow) => void
-  text: PositioningPanelText
   /**
    * 两格各自的源可用性（判定在 `projectPositioningCells`，来自源注册表与格级启用表，不在本文件现算）。
    * 不传 = 两格都可用（老调用点与既有用例的行为不变）。
@@ -112,7 +112,9 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page', ui, readRuntime }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page', ui, readRuntime }: PositioningPanelProps): React.ReactElement {
+  const { text: copy, resolve: resolveProductKey } = useDerivativesText()
+  const text = copy.positioning
   const embedded = variant === 'embedded'
   // 三份读数与各自的重试冷却在独立 hook 里（`usePositioningReadings`）：谁读、开关归谁、冷却怎么算。
   const {
@@ -143,7 +145,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     ratio: ratio.state,
     footprint: footprint.state
   })
-  const { text: resolveProductKey, zodiac } = ui
+  const { zodiac } = ui
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
   // 重试那一枚的文案归平台（`ui.state.action.retry`）：这行不造句，也不新造第二个「重试」。
@@ -182,7 +184,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         // 说明与点击并存：说明是规则/窗口/「这是推断值」那一句，悬停与聚焦都能读到；气泡在下、
         // 点在牌子上。牌子本身不重建（弹层打开时只让气泡让位），焦点回位才落得回它身上。
         <Tooltip resolveText={resolveProductKey}
-          labelKey="pages.intelligence.portal.dashboard.positioning.signalHover"
+          labelKey="positioning.signalHover"
           labelParams={{ rule: text.signalDetailsRuleName, window: text.window15m, kind: text.signalKindInferred }}>
           {/* 牌子即入口：可见文字就是读数，后面一句话说清点开会怎样（label-in-name 成立）。
               没有 `aria-expanded`——弹层不是就地展开；回车与空格由原生 `button` 给。 */}
@@ -415,12 +417,12 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
             <span className="mi-positioning-footprint__title">{text.footprintTitle}</span>
             <Segmented
               items={[
-                { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.btc' },
-                { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.eth' }
+                { value: 'btc', labelKey: 'positioning.assets.btc' },
+                { value: 'eth', labelKey: 'positioning.assets.eth' }
               ]}
               value={footprintAsset}
               onChange={(value) => setFootprintAsset(value === 'eth' ? 'eth' : 'btc')}
-              ariaLabelKey="pages.intelligence.portal.dashboard.positioning.footprintAssetGroup"
+              ariaLabelKey="positioning.footprintAssetGroup"
               resolveText={resolveProductKey} />
             <span className="mi-positioning-footprint__window">{text.footprintWindow}</span>
             <span className="mi-positioning-footprint__howto">{text.footprintHowTo}</span>
@@ -428,11 +430,11 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               <Switch size="small" checked={liquidationOn} aria-label={text.liquidationToggle}
                 onChange={setLiquidationOn} />
               <span>{text.liquidationToggle}</span>
-              <Popover lines={[{ labelKey: 'pages.intelligence.portal.dashboard.positioning.liquidationNote' }]}
+              <Popover lines={[{ labelKey: 'positioning.liquidationNote' }]}
                 resolveText={resolveProductKey}
                 trigger={triggerProps => (
                   <IconButton {...triggerProps}
-                    ariaLabelKey="pages.intelligence.portal.dashboard.positioning.liquidationNoteLabel"
+                    ariaLabelKey="positioning.liquidationNoteLabel"
                     icon={Info} resolveText={resolveProductKey} size="sm" variant="plain" />
                 )} />
             </span>

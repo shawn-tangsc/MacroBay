@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { productText } from '../../../desktop/shared/i18n/productText'
+import { derivativesText } from '@capabilities/derivatives'
 import { marketStateSharpMoveRuleIds } from './marketStateSignals'
 import { rangeBreakRuleIds } from './marketStateRangeBreak'
 import { readingChangeRuleIds } from './marketStateReadingChange'
@@ -8,7 +9,8 @@ import { marketStateRuleFamilyPhrases, marketStateRuleNames } from './marketStat
 const languages = ['zh-CN', 'en-US'] as const
 
 /**
- * 在 `productText` 里按码找那一句 reader 文案。
+ * 在读者文案表里按码找那一句 reader 文案：`triggerStatus.reasons` 已随 derivatives 包
+ * 搬进 `derivativesText`（T1），产品表里仍保有别处的同名文案，两张都走一遍。
  *
  * 不用固定路径读（`…triggerStatus.reasons`）：路径一挪用例就得跟着改，而这里要守的是
  * 「族名与判定行那四条逐字一致」，与它现在挂在哪一层无关。
@@ -26,6 +28,7 @@ function reasonTexts(language: (typeof languages)[number]): Readonly<Record<stri
     }
   }
   walk(productText[language])
+  walk(derivativesText[language])
   return found
 }
 

@@ -7,6 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 殿（分析时间轴抽屉）里的「播报尝试」复盘区（界面设计 2026-12-09 签的形态）。
@@ -14,7 +15,11 @@ import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
  * 判据③（要能红）：造一条失败 attempt + 零条 delivered → **已发布栏仍为空、不出播报行**，
  * 尝试区有那一条且默认展开、失败码是可见文本。把 attempts 塞进 broadcasts 即红。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 let root: Root | undefined
 
 async function flushReads(): Promise<void> {

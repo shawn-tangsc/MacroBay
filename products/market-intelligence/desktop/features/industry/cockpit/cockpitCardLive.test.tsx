@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
@@ -20,7 +21,7 @@ import { cockpitTestUi } from './cockpitTestUi'
  * 3. 读不到 → `#lv1` 写「未接」，不是旧数、不是 0；
  * 4. 数据来自宿主传入的 props（本用例不给 hook，槽自己不发请求）。
  */
-const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const CARD = derivativesText['zh-CN'].cockpit
 
 type Inputs = Readonly<{
   btc: readonly Readonly<{ observedAt: string; notionalUsd: number }>[]
@@ -75,17 +76,19 @@ function liquidationState(lastPrice: number, levels: readonly Readonly<{ price: 
 function Harness(props: Readonly<{ inputs: Inputs }>): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   return createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-    text: CARD, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z'),
-    positioning: positioning(props.inputs.btc, props.inputs.change24hPct),
-    funding: fundingState(props.inputs.funding),
-    ratio: ratioState(2.4),
-    ...(props.inputs.liquidation === undefined ? {} : { liquidation: props.inputs.liquidation }),
-    // 现价＝行情快照那份；夹具里就用清算夹具的 lastPrice（只为让这组数字保持原样）。
+ui: cockpitTestUi(),
+asset,
+onAssetChange: setAsset,
+now: () => new Date('2026-12-08T08:00:00.000Z'),
+positioning: positioning(props.inputs.btc, props.inputs.change24hPct),
+funding: fundingState(props.inputs.funding),
+ratio: ratioState(2.4),
+...(props.inputs.liquidation === undefined ? {} : { liquidation: props.inputs.liquidation }),
+// 现价＝行情快照那份；夹具里就用清算夹具的 lastPrice（只为让这组数字保持原样）。
     ...(props.inputs.liquidation?.state.state === 'available'
       ? { quote: { price: (props.inputs.liquidation.state.result as { lastPrice: number }).lastPrice } }
       : {})
-  })
+})
 }
 
 async function mount(inputs: Inputs): Promise<{ host: HTMLElement; root: ReturnType<typeof createRoot> }> {
@@ -187,24 +190,28 @@ describe('实时路径上静态标签不许空白（第三次「文字全丢」�
 })
 
 describe('标签确实由写值那一步写进去（不是靠美术层默认值蒙混）', () => {
-  it('换一份文案 → 标签跟着换；写值不写标签时这条红', async () => {
-    const custom = { ...CARD, title: '标签哨兵·标题', dialFlow: '标签哨兵·左', ratioTopPositions: '哨兵持仓' }
+  it('换一种壳层语言 → 标签跟着换（英文与美术层默认中文不同）；写值不写标签时这条红', async () => {
+    const english = derivativesText['en-US'].cockpit
     const host = document.createElement('div')
     document.body.appendChild(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(CockpitCardSlot, {
+      root.render(createElement(ShellLanguageProvider, { language: 'en-US', children: createElement(CockpitCardSlot, {
         ui: cockpitTestUi(),
-        text: custom as never, asset: 'btc' as const, onAssetChange: () => undefined,
+        asset: 'btc' as const,
+        onAssetChange: () => undefined,
         now: () => new Date('2026-12-08T08:00:00.000Z'),
-        positioning: positioning(V1.btc, V1.change24hPct), funding: fundingState(V1.funding), ratio: ratioState(2.4),
+        positioning: positioning(V1.btc, V1.change24hPct),
+        funding: fundingState(V1.funding),
+        ratio: ratioState(2.4),
         ...(V1.liquidation === undefined ? {} : { liquidation: V1.liquidation })
-      }))
+      }) }))
     })
-    // 美术层自带的默认值是定稿文案，只有`写值`跑过才会变成哨兵串。
-    expect(host.querySelector('#lblTitle')?.textContent).toBe('标签哨兵·标题')
-    expect(host.querySelector('#lblFlow')?.textContent).toBe('标签哨兵·左')
-    expect(host.querySelector('#rleg')?.textContent ?? '').toContain('哨兵持仓')
+    // 美术层自带的默认值是定稿中文，只有`写值`跑过才会变成英文码表里的句子。
+    expect(english.title).not.toBe(CARD.title)
+    expect(host.querySelector('#lblTitle')?.textContent).toBe(english.title)
+    expect(host.querySelector('#lblFlow')?.textContent).toBe(english.dialFlow)
+    expect(host.querySelector('#rleg')?.textContent ?? '').toContain(english.ratioTopPositions)
     await act(async () => { root.unmount() })
   })
 })

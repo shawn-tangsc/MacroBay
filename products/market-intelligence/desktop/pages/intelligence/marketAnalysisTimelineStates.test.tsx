@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 四态互斥（用户 2026-12-07 16:0x：同一屏上下叠着「读取失败」与「这里还没有内容」）。
@@ -14,7 +15,11 @@ import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
  * 这条**不是**样式问题：`embedded`（抽屉里那块时间轴）的空态以前没有 `listUnreadable` 那道门，
  * 读失败 + 零条时就两张卡一起画。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const platform = productText['zh-CN'].pages.intelligence.portal
 let root: Root | undefined
 

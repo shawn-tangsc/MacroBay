@@ -10,7 +10,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { formatDashboardNotional, type DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import { formatDashboardNotional, type DashboardPositioningViewState, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from '@capabilities/derivatives/ui'
 import { formatRate } from '@capabilities/derivatives/ui'
@@ -24,7 +24,7 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 判据只认 DOM 与文案表，不读实现里的中间量：地址全部来自那张闭集表（组件里不许拼串），
  * 读屏名必须把可见的那个数念出来，没有数就不许出现一枚指向空处的箭头。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 const CSS_PATH = 'capabilities/derivatives/ui/positioning/PositioningPanel.css'
 const COMPONENT_PATH = 'capabilities/derivatives/ui/positioning/positioningEntryLink.tsx'
 const css = readFileSync(resolve(process.cwd(), CSS_PATH), 'utf8')
@@ -53,9 +53,14 @@ const positioning: DashboardPositioningViewState = {
 
 const render = (props: Partial<Parameters<typeof PositioningPanel>[0]> = {}) =>
   renderToStaticMarkup(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-    funding, positioning, window: '7d', onWindowChange: () => undefined, text, ...props
-  }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined,
+...props
+}) }))
 
 const anchorsOf = (markup: string): HTMLAnchorElement[] =>
   [...new DOMParser().parseFromString(markup, 'text/html').querySelectorAll<HTMLAnchorElement>('.mi-positioning-panel__entry')]
@@ -165,9 +170,13 @@ describe('持仓卡的四颗外链入口', () => {
     const root = createRoot(host)
     act(() => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding, positioning, window: '7d', onWindowChange: () => undefined, text
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined
+}) }))
     })
     const open = vi.fn(() => null)
     Object.defineProperty(window, 'open', { configurable: true, writable: true, value: open })

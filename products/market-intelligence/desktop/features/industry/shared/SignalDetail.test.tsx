@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { SignalDetail } from './SignalDetail'
+import { derivativesText, resolveDerivativesText } from '@capabilities/derivatives/ui'
 
-const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const zh = derivativesText['zh-CN'].positioning
+const resolvePackageKey = (key: string): string => resolveDerivativesText('zh-CN', key)
 const base = {
   id: 'mi-signal-detail-test',
-  titleKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsTitle'
+  titleKey: 'positioning.signalDetailsTitle',
+  resolveText: resolvePackageKey
 }
 
 describe('the shared chip detail', () => {
@@ -17,10 +20,10 @@ describe('the shared chip detail', () => {
     const markup = renderToStaticMarkup(createElement(SignalDetail, {
       ...base,
       rows: [
-        { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsRule', value: zh.signalDetailsRuleName },
-        { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsVolume', value: '3.84×' }
+        { labelKey: 'positioning.signalDetailsRule', value: zh.signalDetailsRuleName },
+        { labelKey: 'positioning.signalDetailsVolume', value: '3.84×' }
       ],
-      noteKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsNote'
+      noteKey: 'positioning.signalDetailsNote'
     }))
     // The region is named by its title; the labels are keys resolved at render.
     expect(markup).toContain(`aria-label="${zh.signalDetailsTitle}"`)
@@ -33,6 +36,7 @@ describe('the shared chip detail', () => {
   it('groups rows under their own labels, for a chip whose readings are one list per leg', () => {
     const markup = renderToStaticMarkup(createElement(SignalDetail, {
       ...base,
+      resolveText: undefined,
       groups: [
         { labelKey: 'pages.intelligence.portal.dashboard.divergence.legs.stablecoin', rows: [{ labelKey: 'pages.intelligence.portal.dashboard.divergence.chipFreshLabel', value: '在新鲜期内' }] },
         { labelKey: 'pages.intelligence.portal.dashboard.divergence.legs.open-interest', rows: [{ labelKey: 'pages.intelligence.portal.dashboard.divergence.chipFreshLabel', value: '在新鲜期内' }] }
@@ -45,7 +49,7 @@ describe('the shared chip detail', () => {
   it('omits the note when the module has nothing to add', () => {
     const markup = renderToStaticMarkup(createElement(SignalDetail, {
       ...base,
-      rows: [{ labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsRule', value: '持仓骤降' }]
+      rows: [{ labelKey: 'positioning.signalDetailsRule', value: '持仓骤降' }]
     }))
     expect(markup).not.toContain('<p')
   })

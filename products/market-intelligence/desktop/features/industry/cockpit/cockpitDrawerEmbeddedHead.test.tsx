@@ -11,7 +11,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -25,8 +25,8 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  *
  * 判据：段头右侧有窗口切换（两个选项）、嵌入卡那行卡头被藏掉、页面模式那份卡头不受影响。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING = derivativesText['zh-CN'].positioning
 const AS_OF = '2026-12-09T05:00:00.000Z'
 
 const series = Array.from({ length: 7 }, (_, index) => ({
@@ -60,10 +60,14 @@ async function mount(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-        positioningText: POSITIONING, positioning, funding
-      })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+positioning,
+funding
+})
     }))
   })
   return host
@@ -105,9 +109,13 @@ describe('「持仓名义额与资金费率」段：只留段头一行标题', (
       root.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-          positioning, funding, window: '7d', onWindowChange: () => undefined, text: POSITIONING
-        })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+positioning,
+funding,
+window: '7d',
+onWindowChange: () => undefined
+})
       }))
     })
     const head = host.querySelector('[data-card-head]')

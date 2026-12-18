@@ -1,6 +1,5 @@
 export { SignalDetail, useSignalDetail } from './SignalDetail'
 export type { SignalDetailGroup, SignalDetailRow } from './SignalDetail'
 export { SignalReadIssue } from './SignalReadIssue'
-export { signalAnalysisSentence } from './signalAnalysisSentence'
-export type { SignalAnalysisCopyLookup, SignalAnalysisCopyPart } from './signalAnalysisSentence'
-export { useSignalAnalysisSentence } from './useSignalAnalysisSentence'
+export { signalAnalysisBadgeSentence, useSignalAnalysisSentence } from '@capabilities/derivatives/ui'
+export type { SignalAnalysisCopyLookup, SignalAnalysisCopyPart } from '@capabilities/derivatives/ui'

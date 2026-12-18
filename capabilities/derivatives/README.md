@@ -26,7 +26,8 @@
 | 位置 | 放什么 |
 |---|---|
 | `index.ts` | 运行时入口（主进程/服务）：三域、存储、驾驶舱服务侧、契约与 manifest。不许 `.tsx`/CSS/react/antd，不转出 `./ui` |
-| `ui/index.ts`（`@capabilities/derivatives/ui`） | 渲染层入口：驾驶舱纯模型与合约域契约（渲染层只走这个入口，不取运行时入口——会拖进 node:sqlite） |
+| `ui/index.ts`（`@capabilities/derivatives/ui`） | 渲染层入口：驾驶舱纯模型、合约域契约与包内文案（渲染层只走这个入口，不取运行时入口——会拖进 node:sqlite） |
+| `i18n/` | 两语码表（`zh-CN.ts` / `en-US.ts`）与 `useDerivativesText()`；manifest `texts.module` 指向 `./i18n/index.ts`，按码查表保留 |
 | `contracts/` | 合约域契约、形状与跨文件纯数据 |
 | `futures-crowding/`、`open-interest/`、`funding-rate/` | 三域本体：客户端、采集、刷新与读口 |
 | `store/` | 本包自己的表与读口（`perpetualPositioningStore`、`fundingRateHistoryStore`、`futuresCrowdingStore`、`cockpitStore`） |
@@ -52,6 +53,7 @@
 | 产品 `contracts/{footprintDensity,longShortRatio,liquidationMapReference,cockpitRisk,openInterestHistory,openInterestPositioning,fundingRateHistoryContracts}.ts` 转发壳 | 旧引用路径零改过渡到包入口（渲染层取 `@capabilities/derivatives/ui`，主进程取 `@capabilities/derivatives`） | **C8 删旧** | 这些转发壳文件（引用全仓 0 命中后删） |
 | 产品 `contracts/{cockpitDialScale,intelligenceQueryContracts}.ts` 里的 derivatives 转发片段 | 同上；这两只文件还承载情绪档与其它契约 | **C8 删旧**（其余内容归位后） | 指向 `@capabilities/derivatives` / `@capabilities/derivatives/ui` 的转发导出 |
 | `capabilities/data-sources` 的 G11-4 残留 | 已清零（G11-4 已完成） | 已完成 | `parseBinanceFundingRatePayload` / `binanceFuturesPositioningParser` 在 data-sources 0 命中 |
+| `DerivativesUiRuntime.text` 端口 | T1 已拆：组件直接 import 包内 `useDerivativesText()` | 已完成 | `DerivativesUiText` / 产品侧文案解析器装配在包内与 cockpit 装配点 0 命中 |
 
 到期断言由 `expiryRegister.test.ts` 棘轮住：G11-4 残留必须 0 命中；`fearGreedSnapshotPolicy`
 在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳仍在且指向包入口；本 README
@@ -64,7 +66,7 @@
 - **角色名册与技能注册**：`contracts/agentRoles.ts` 的 `zodiac-dog` 行与 `contracts/agentSkills.ts`
   的 `positioning-skill-v1` 注册（module 已指包内；C3 前名册仍读产品表，双轨）；
   `contracts/workLogActors.ts`、`workLogWritePoints` 仍定义戌狗的工作记录行。
-- **文案**：产品 `productText.ts`（过渡期由注入的文本解析器给组件）。
+- **文案**：已随 T1 搬进包内 `i18n/`（`useDerivativesText()`）；产品侧还有读者从能力包入口取，产品 `productText.ts` 里 derivatives 段的删除由该表 owner 落（清单已报）。
 - **装配与挂载**：`service/bootstrap.ts`、`intelligenceModuleRuntimes.ts`、`intelligenceModuleMarketData.ts`
   （共享 7 文件只由殿开发写）、`wiring`、看板挂载与格级启停。
 - **读口与信号**：`public-query/{fundingRateHistoryQuery,openInterestHistoryQuery,fundingDomainContext}`、

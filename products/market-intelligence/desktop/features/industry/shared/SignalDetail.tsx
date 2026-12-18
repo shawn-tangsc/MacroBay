@@ -35,7 +35,7 @@ export function useSignalDetail(id: string): Readonly<{
   }
 }
 
-export function SignalDetail({ id, titleKey, rows, groups, noteKey }: Readonly<{
+export function SignalDetail({ id, titleKey, rows, groups, noteKey, resolveText: suppliedResolve }: Readonly<{
   id: string
   titleKey: string
   /** Flat rows, for a chip whose readings are one list. */
@@ -44,8 +44,11 @@ export function SignalDetail({ id, titleKey, rows, groups, noteKey }: Readonly<{
   groups?: readonly SignalDetailGroup[]
   /** An optional closing sentence, e.g. that the reading is inferred rather than observed. */
   noteKey?: string
+  /** 调用方自带文案解析器（能力包内用包内码表）；不传时仍用产品 `productText`（资金线旧调用）。 */
+  resolveText?: (key: string) => string
 }>): ReactElement {
-  const resolveText = useProductTextKey()
+  const productResolveText = useProductTextKey()
+  const resolveText = suppliedResolve ?? productResolveText
   return (
     <div className="mi-signal-detail" id={id} role="region" aria-label={resolveText(titleKey)}>
       {groups?.map(group => (

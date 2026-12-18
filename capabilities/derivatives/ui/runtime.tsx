@@ -3,12 +3,10 @@ import { createContext, useContext, type ComponentType, type ReactNode } from 'r
 /**
  * 能力包与产品之间的**界面运行时端口**（架构师/界面设计 2026-12-19 裁定）。
  *
- * 包内不认识产品文案表、星标组件、抽屉壳；这三样由产品在挂载处注入，全部**必填**：
+ * 包内文案已随 T1 搬进 `i18n/`（`useDerivativesText()`），这里只剩星标组件、抽屉壳、展开读数块与
+ * 导航注入，全部**必填**：
  * 缺一样就编译不过，包内不给自己兜一个「差不多」的版本（那会让遮罩/焦点这类契约悄悄少一层）。
  */
-
-/** 文案解析：任意键、参数替换；查不到返回空串，由调用点落到自己的兜底。键空间仍是产品 `productText`。 */
-export type DerivativesUiText = (key: string, params?: Readonly<Record<string, string | number>>) => string
 
 /** 星标对：头像框 + 干支名。两者同一注入点，避免只换一半。 */
 export type DerivativesZodiacProps = Readonly<{
@@ -53,10 +51,11 @@ export type DerivativesSignalDetailProps = Readonly<{
   rows?: readonly Readonly<{ labelKey: string; value: string }>[]
   groups?: readonly Readonly<{ labelKey: string; rows: readonly Readonly<{ labelKey: string; value: string }>[] }>[]
   noteKey?: string
+  /** 包内文案解析器（键是包内码表键）；通用展开块用它解析自己的键。 */
+  resolveText?: (key: string) => string
 }>
 
 export type DerivativesUiRuntime = Readonly<{
-  text: DerivativesUiText
   zodiac: DerivativesZodiacPair
   sideDrawer: ComponentType<DerivativesSideDrawerProps>
   /** 信号展开块（`SignalDetail`）：通用件留在产品，包内经注入用。 */

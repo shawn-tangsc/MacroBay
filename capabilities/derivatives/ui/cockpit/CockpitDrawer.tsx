@@ -10,6 +10,7 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
 import { DerivativesUiProvider } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
 import type { DerivativesReadRuntime } from '../read/readRuntime'
 import type { DerivativesUiRuntime } from '../runtime'
@@ -20,7 +21,6 @@ import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSou
 import { cockpitVerdictLine } from './cockpitVerdictLine'
 import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from './cockpitSectionTone'
 import { useCockpitExtras } from '../read/useCockpitExtras'
-import type { PositioningPanelText } from '../positioning/positioningText'
 
 import './cockpitDrawer.css'
 
@@ -38,7 +38,6 @@ import './cockpitDrawer.css'
 export type CockpitDrawerProps = Readonly<{
   ui: DerivativesUiRuntime
   readRuntime: DerivativesReadRuntime
-  text: CockpitDrawerText
   asset: 'btc' | 'eth'
   /** 资产切换与卡面共用同一份状态：抽屉里切，卡面跟着换。 */
   onAssetChange: (asset: 'btc' | 'eth') => void
@@ -51,8 +50,6 @@ export type CockpitDrawerProps = Readonly<{
   funding?: DashboardFundingRateHistoryState
   window: OpenInterestWindow
   onWindowChange: (window: OpenInterestWindow) => void
-  /** 页面那三行的文案与结果：抽屉复用同一份组件、同一份数据，不另画一遍。 */
-  positioningText?: PositioningPanelText
   ratio?: ReturnType<typeof useDashboardRatio>
   footprint?: ReturnType<typeof useDashboardFootprint>
   liquidation?: CockpitLiquidationSource
@@ -68,9 +65,10 @@ export type CockpitDrawerProps = Readonly<{
 export const cockpitDrawerWidthPx = 800
 
 export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
-  const { text } = props
+  const { text: copy, resolve: resolveText } = useDerivativesText()
+  const text = copy.cockpitDrawer
   const assetKey = props.asset === 'eth' ? text.assetEth : text.assetBtc
-  const { text: resolveText, sideDrawer: SideDrawer } = props.ui
+  const { sideDrawer: SideDrawer } = props.ui
   const formatTime = useShellTimeFormat()
   /**
    * 页头的读数时刻（2026-12-09）。优先用调用方给的 `asOf`；没有就从宿主那份投影里取
@@ -160,12 +158,12 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
         /* 资产切换在页头：与卡面共用同一份状态，关掉再开还是原来那个。 */
         <Segmented
           items={[
-            { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.cockpitDrawer.assetBtc' },
-            { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.cockpitDrawer.assetEth' }
+            { value: 'btc', labelKey: 'cockpitDrawer.assetBtc' },
+            { value: 'eth', labelKey: 'cockpitDrawer.assetEth' }
           ]}
           value={props.asset}
           onChange={(next) => { props.onAssetChange(next === 'eth' ? 'eth' : 'btc') }}
-          ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.assetGroup"
+          ariaLabelKey="cockpit.assetGroup"
           resolveText={resolveText}
         />
       }
@@ -173,9 +171,8 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}
     >
       <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
-        <CockpitDrawerSections ui={props.ui} readRuntime={props.readRuntime} text={text} asset={props.asset} window={props.window}
+        <CockpitDrawerSections ui={props.ui} readRuntime={props.readRuntime} asset={props.asset} window={props.window}
           onWindowChange={props.onWindowChange}
-          {...(props.positioningText === undefined ? {} : { positioningText: props.positioningText })}
           {...(props.ratioAsset === undefined ? {} : { ratioAsset: props.ratioAsset })}
           {...(props.onRatioAssetChange === undefined ? {} : { onRatioAssetChange: props.onRatioAssetChange })}
           {...(props.ratio === undefined ? {} : { ratio: props.ratio })}

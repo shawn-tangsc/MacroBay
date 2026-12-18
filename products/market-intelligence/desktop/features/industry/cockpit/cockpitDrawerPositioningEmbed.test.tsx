@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -17,8 +17,8 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 左列 BTC/ETH 两块摘要、持仓名义额双线、资金费率 8h 柱、x 轴时刻都是页面那一份。
  * 之前我们自绘的双轴图已删除（`CockpitDualAxisChart` 全仓无引用）。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING_TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING_TEXT = derivativesText['zh-CN'].positioning
 
 const at = (hour: number): string => new Date(Date.UTC(2026, 11, 9, hour, 0)).toISOString()
 const OI = Array.from({ length: 24 }, (_, index) => ({ observedAt: at(index), notionalUsd: 5.2e9 + index * 1e7 }))
@@ -78,11 +78,13 @@ async function mount(extra: Record<string, unknown> = {}): Promise<HTMLElement> 
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-      positioningText: POSITIONING_TEXT,
-      ...extra
-    }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+...extra
+}) }))
   })
   return host
 }

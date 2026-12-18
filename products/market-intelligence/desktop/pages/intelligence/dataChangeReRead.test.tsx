@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
+import { derivativesText } from '@capabilities/derivatives/ui'
 import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
 
 /**
@@ -292,7 +293,7 @@ describe('看板按「采集写了库」重读自己的读口', () => {
     // 重读在飞：行/卡不许退回「加载中」（这一条正是「不清空、不置 loading」的判据）。
     expect(funding).toHaveBeenCalledTimes(2)
     expect(query.sentimentOptions).toHaveBeenCalledTimes(2)
-    expect(host.textContent).not.toContain(text.positioning.loading)
+    expect(host.textContent).not.toContain(derivativesText['zh-CN'].positioning.loading)
     expect(host.textContent).not.toContain(text.fearGreed.loading)
 
     await act(async () => {

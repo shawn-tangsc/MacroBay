@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
@@ -52,7 +52,7 @@ const positioning: DashboardPositioningViewState = {
   onReload: () => undefined
 }
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 const roots: ReturnType<typeof createRoot>[] = []
 
 afterEach(async () => {
@@ -71,9 +71,13 @@ describe('the chart is drawn in measured pixels', () => {
     roots.push(root)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding, positioning, window: '24h', onWindowChange: () => undefined, text
-      }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '24h',
+onWindowChange: () => undefined
+}) }))
     })
     const svg = container.querySelector('.mi-positioning-panel__chart svg')!
     expect(svg).not.toBeNull()

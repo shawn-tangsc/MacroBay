@@ -10,7 +10,7 @@ import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelli
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
+import { clearFuturesCrowdingReadGate, derivativesText } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
@@ -45,7 +45,7 @@ const positioning: DashboardPositioningViewState = {
   onReload: () => undefined
 }
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 
 /** 真数据形状：70 档、最密 44,400–44,700。这里只留几档，判定与几何同源。 */
 const footprintBands = [
@@ -130,9 +130,14 @@ async function render(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
-      })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '24h',
+onWindowChange: () => undefined,
+footprintEnabled: true
+})
     }))
   })
   // 两次读都是 promise：让它们落地。
@@ -232,9 +237,14 @@ describe('足迹图上的清算参考层', () => {
         root.render(createElement(ShellTimeZoneProvider, {
           timeZone: 'UTC',
           children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-            funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
-          })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '24h',
+onWindowChange: () => undefined,
+footprintEnabled: true
+})
         }))
       })
       const settleTimers = async (): Promise<void> => {
@@ -285,9 +295,14 @@ describe('足迹图上的清算参考层', () => {
       root.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-          funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
-        })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '24h',
+onWindowChange: () => undefined,
+footprintEnabled: true
+})
       }))
     })
     await settle()
@@ -306,9 +321,14 @@ describe('足迹图上的清算参考层', () => {
       secondRoot.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-          funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
-        })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '24h',
+onWindowChange: () => undefined,
+footprintEnabled: true
+})
       }))
     })
     await settle()

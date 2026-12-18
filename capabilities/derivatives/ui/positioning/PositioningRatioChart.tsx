@@ -4,7 +4,7 @@ import { formatShellClock, formatShellTimeZoneLabel } from '@platform/ui/time/sh
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { Segmented } from '@platform/ui/components/segmented'
 
-import { useDerivativesUi } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 
 import type { LongShortRatioResult } from '../../contracts/longShortRatio'
 import { RATIO_BOX_PADDING, RATIO_SERIES_STYLE, ratioPlot, RatioBox } from './positioningRatioModel'
@@ -36,7 +36,7 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange, comp
    */
   compact?: boolean
 }>): React.ReactElement {
-  const { text: resolveText } = useDerivativesUi()
+  const { resolve: resolveText } = useDerivativesText()
   const [box, setBox] = useState<RatioBox>({ width: 0, height: 0, padding: RATIO_BOX_PADDING })
   const ref = useRef<HTMLDivElement>(null)
   const timeZone = useShellTimeZone()
@@ -125,12 +125,12 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange, comp
           （用户 2026-12-07：「这里没有 ETH 吗？」）。抽屉里资产由页头统一切换，这里不重复一颗。 */}
       {compact ? null : <Segmented
         items={[
-          { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.btc' },
-          { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.eth' }
+          { value: 'btc', labelKey: 'positioning.assets.btc' },
+          { value: 'eth', labelKey: 'positioning.assets.eth' }
         ]}
         value={asset}
         onChange={(value) => onAssetChange(value === 'eth' ? 'eth' : 'btc')}
-        ariaLabelKey="pages.intelligence.portal.dashboard.positioning.ratioAssetGroup"
+        ariaLabelKey="positioning.ratioAssetGroup"
         resolveText={resolveText} />}
       <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>
       {/* 「怎么看」与足迹图同一套规格：文案与样式早就有，缺的是这一行渲染

@@ -9,7 +9,7 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
-import { CockpitDrawer } from '@capabilities/derivatives/ui'
+import { CockpitDrawer, derivativesText } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections, type CockpitDrawerSectionsProps } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitCombineTones, cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from '@capabilities/derivatives/ui'
@@ -24,9 +24,9 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 判据只在数据 state 上算（`cockpitSectionTone`），渲染层不猜；颜色只是第二信号，
  * 读屏靠共享件的 `aria-label` 状态词。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
-const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING = derivativesText['zh-CN'].positioning
+const CARD = derivativesText['zh-CN'].cockpit
 const AS_OF = '2026-12-09T05:00:00.000Z'
 
 const series = Array.from({ length: 5 }, (_, index) => ({
@@ -89,11 +89,16 @@ async function mountSections(
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-        positioningText: POSITIONING, positioning, funding, extras,
-        ...(ratio === undefined ? {} : { ratio })
-      })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+positioning,
+funding,
+extras,
+...(ratio === undefined ? {} : { ratio })
+})
     }))
   })
   return host
@@ -137,11 +142,14 @@ describe('抽屉页头的汇总灯', () => {
       root.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(CockpitDrawer, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-          text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
-          window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
-          onClose: () => undefined
-        })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+onAssetChange: () => undefined,
+window: '7d',
+onWindowChange: () => undefined,
+onClose: () => undefined
+})
       }))
     })
     const light = host.querySelector<HTMLElement>('[data-cockpit-drawer-header] .mi-cockpit-drawer__title-row [data-card-status-light]')

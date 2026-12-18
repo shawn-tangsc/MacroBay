@@ -77,6 +77,17 @@ describe('derivatives 临时件与到期登记', () => {
     }
   })
 
+  it('T1 文案端口已拆：包内与产品装配不再出现 DerivativesUiText / 产品文案解析器', () => {
+    const files = productionFilesOf('capabilities/derivatives').concat([
+      'products/market-intelligence/desktop/features/industry/cockpit/cockpitUiRuntime.ts',
+      'products/market-intelligence/desktop/features/industry/cockpit/cockpitTestUi.ts'
+    ])
+    const hits = files.filter((file) =>
+      /DerivativesUiText|resolveProductTextKey|useProductTextKey/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(hits).toEqual([])
+  })
+
   it('README 登记了端口与到期项', () => {
     const readme = readFileSync(join(ROOT, 'capabilities/derivatives/README.md'), 'utf8')
     for (const token of ['SentimentBucketPolicy', '永久', 'C8', 'G11-4', 'fearGreedSnapshotPolicy', '转发壳']) {

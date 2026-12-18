@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -23,7 +23,7 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 而区分这三种正是用户反复要求的（界面设计 v2、产品 2026-11-08）。改的是这一处和下面这几条用例；
  * 共享的 `SignalReadIssue` 与其他卡一行未动。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 const at = (minutesAgo: number): string => new Date(Date.UTC(2026, 9, 29, 0, 0) - minutesAgo * 60_000).toISOString()
 
 const funding: DashboardFundingRateHistoryState = {
@@ -42,7 +42,13 @@ function render(state: DashboardPositioningViewState): string {
     children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime, funding, positioning: state, window: '7d', onWindowChange: () => undefined, text })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning: state,
+window: '7d',
+onWindowChange: () => undefined
+})
     })
   }))
 }

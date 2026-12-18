@@ -34,7 +34,7 @@ export function PositioningSignalDialog(props: Readonly<{
   const { chip, text } = props
   return (
     <Modal open={props.open} width="standard"
-      ariaLabelKey="pages.intelligence.portal.dashboard.positioning.signalDetailsTitle"
+      ariaLabelKey="positioning.signalDetailsTitle"
       onClose={props.onClose}
       className="mi-sample-surface mi-positioning-panel__help-modal"
       destroyOnHidden
@@ -48,27 +48,28 @@ export function PositioningSignalDialog(props: Readonly<{
           <Popover lines={positioningNoteKeys.map(labelKey => ({ labelKey }))} resolveText={props.resolveNote}
             trigger={triggerProps => (
               <IconButton {...triggerProps}
-                ariaLabelKey="pages.intelligence.portal.dashboard.positioning.helpDetailsLabel"
+                ariaLabelKey="positioning.helpDetailsLabel"
                 icon={Info} resolveText={props.resolveProductKey} size="sm" variant="plain" />
             )} />
         </div>
         <SignalDetail
           id="mi-positioning-signal-detail"
-          titleKey="pages.intelligence.portal.dashboard.positioning.signalDetailsTitle"
+          resolveText={props.resolveProductKey}
+          titleKey="positioning.signalDetailsTitle"
           rows={[
             // 第一行回答「这次分析到哪一步」：读者点开牌子最先想知道的是分析会不会来。
-            ...(props.analysisSentence ? [{ labelKey: 'pages.intelligence.portal.dashboard.signalAnalysis.label', value: props.analysisSentence }] : []),
+            ...(props.analysisSentence ? [{ labelKey: 'signalAnalysis.label', value: props.analysisSentence }] : []),
             // The rule's own words, never its internal id: the reader came to check the reading,
             // not to learn a code name.
-            { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsRule', value: text.signalDetailsRuleName },
-            { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsWindow', value: text.window15m },
-            { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsDrop', value: formatDashboardChange(chip.dropPct) },
-            { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsVolume', value: `${chip.volumeMultiple.toFixed(1)}×` },
-            { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsObservedAt', value: props.observedAt }
+            { labelKey: 'positioning.signalDetailsRule', value: text.signalDetailsRuleName },
+            { labelKey: 'positioning.signalDetailsWindow', value: text.window15m },
+            { labelKey: 'positioning.signalDetailsDrop', value: formatDashboardChange(chip.dropPct) },
+            { labelKey: 'positioning.signalDetailsVolume', value: `${chip.volumeMultiple.toFixed(1)}×` },
+            { labelKey: 'positioning.signalDetailsObservedAt', value: props.observedAt }
           ]}
           />
         {/* 这句是说明（这行牌子怎么读），按界面通则收进标题行那颗 ⓘ，不再压在弹层正文末尾。 */}
-        {helpTrigger({ text: props.resolveProductKey('pages.intelligence.portal.dashboard.positioning.signalDetailsNote') })}
+        {helpTrigger({ text: props.resolveProductKey('positioning.signalDetailsNote') })}
       </div>
     </Modal>
   )

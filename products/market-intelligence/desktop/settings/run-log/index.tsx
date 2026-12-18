@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
+import { derivativesText } from '@capabilities/derivatives/ui'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { useSourcesUiRuntime } from '../intelligence-sources/sourcesUiRuntime'
 import { SourcesUiProvider, SyncRunSection } from '@capabilities/data-sources/ui'
@@ -62,7 +63,7 @@ export default function IntelligenceRunLogSettingsSection({ focusEntityId, varia
     <div className="intelligence-run-log-workspace__body">
         <SourcesUiProvider runtime={runtime}>
           <SyncRunSection
-            analysisFailureReasons={productText[language].pages.intelligence.portal.analysisTimeline.failureReasons}
+            analysisFailureReasons={derivativesText[language].failureReasons}
             focusAnalysisRunId={focusEntityId}
             knownSources={knownSources}
             text={{ ...t.syncRun, sourceNames: t.sourceNames }}

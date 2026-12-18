@@ -12,6 +12,7 @@ import { broadcastEntryOf, mergeHallEntries } from './hallBriefingMerge'
 import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 日历播报那一行（用户 2026-12-04 20:36：手机收到两条丑牛播报，殿上一条都没有）。
@@ -19,7 +20,11 @@ import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
  * 四条反向都在这里：徽记不是 🐂 丑牛即红；造一条记录殿上没有这一行即红；
  * 点它不跳日历即红；读不到被画成「没有播报」即红（读口层那条在 IPC 用例里）。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const resolveText = (key: string): string => {
   let node: unknown = productText['zh-CN']
   for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part]

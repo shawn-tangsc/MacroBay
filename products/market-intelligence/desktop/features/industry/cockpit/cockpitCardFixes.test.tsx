@@ -12,7 +12,7 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState, PositioningCells } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
@@ -29,7 +29,7 @@ const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives
  * 2. 卡头 OBS 行三段独立拼接：时刻 · 币种+现价 · 24h；
  * 3. 多空比图的 y 轴与页面那张图**同一个域**，参考线落在同一条 1.0/3.09/5.51 上。
  */
-const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const CARD = derivativesText['zh-CN'].cockpit
 
 const at = (hoursAgo: number): string => new Date(Date.UTC(2026, 11, 9, 8, 0) - hoursAgo * 3_600_000).toISOString()
 
@@ -115,16 +115,18 @@ async function mount(props: Readonly<{
     return createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-        text: CARD, asset, onAssetChange: setAsset, now: () => new Date('2026-12-09T08:00:00.000Z'),
-        ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
-        ...(props.funding === undefined ? {} : { funding: props.funding }),
-        ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
-        ...(props.ratio === undefined ? {} : { ratio: { state: { state: 'available', result: props.ratio }, reload: () => undefined } }),
-        ...(quotePrice === undefined ? {} : { quote: { price: quotePrice } }),
-        ...(props.cells === undefined ? {} : { cells: props.cells }),
-        ...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })
-      })
+ui: cockpitTestUi(),
+asset,
+onAssetChange: setAsset,
+now: () => new Date('2026-12-09T08:00:00.000Z'),
+...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+...(props.funding === undefined ? {} : { funding: props.funding }),
+...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
+...(props.ratio === undefined ? {} : { ratio: { state: { state: 'available', result: props.ratio }, reload: () => undefined } }),
+...(quotePrice === undefined ? {} : { quote: { price: quotePrice } }),
+...(props.cells === undefined ? {} : { cells: props.cells }),
+...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })
+})
     })
   }
   await act(async () => { root.render(createElement(Host)) })

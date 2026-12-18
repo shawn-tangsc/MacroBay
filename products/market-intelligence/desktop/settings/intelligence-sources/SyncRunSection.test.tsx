@@ -8,6 +8,7 @@ import { productText } from '../../shared/i18n/productText'
 import { syncRunClient } from '../../shared/ipc/syncRunClient'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { SyncRunSection } from '@capabilities/data-sources/ui'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 const text = productText['zh-CN'].settings.intelligenceSources.syncRun
 
@@ -42,7 +43,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-const analysisReasons = productText['zh-CN'].pages.intelligence.portal.analysisTimeline.failureReasons
+const analysisReasons = derivativesText['zh-CN'].failureReasons
 
 const render = async (options?: {
   text?: typeof text

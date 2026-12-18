@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 读数触发的正文开头那句「刚刚发生了什么」（用户 2026-12-07 定）。
@@ -16,7 +17,7 @@ import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
  * 3. 把触发句删掉（不渲染）必须红。
  */
 const zh = productText['zh-CN'].pages.intelligence.portal
-const text = { ...zh.analysisTimeline, ...zh.analysisWorkspace, readableLocale: 'zh-CN' as const }
+const text = { ...zh.analysisTimeline, failureReasons: derivativesText['zh-CN'].failureReasons, triggerStatus: { ...zh.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }, ...zh.analysisWorkspace, readableLocale: 'zh-CN' as const }
 const asOf = '2026-12-07T06:25:00.000Z'
 
 const detail = (summary: Record<string, unknown>, triggerKey: string): MarketAnalysisTimelineDetail => ({

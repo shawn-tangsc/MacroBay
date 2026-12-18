@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * 失败详情整条链（用户 2026-11-30）：点开一条失败行 → 抽屉里说清「为什么」，并给出会话与原始输出。
@@ -14,7 +15,11 @@ import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
  * 读取端三处任何一处漏登记，这里都会红成「详情读不到」——正是 2026-11-28 那个事故的形状。
  */
 const at = '2026-11-30T01:00:00.000Z'
-const timelineText = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const timelineText = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 const workspaceText = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace
 /** 与布局同一拼法：抽屉文案是时间轴那份 + 工作区那份。 */
 const text = { ...timelineText, ...workspaceText }

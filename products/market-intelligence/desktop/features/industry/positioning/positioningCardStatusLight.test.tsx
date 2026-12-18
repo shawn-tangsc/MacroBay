@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
@@ -25,7 +25,7 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 不从组件内部取中间量。持有读数的那几行**不渲染也没关系**：灯看的是源状态，
  * 抽屉里那张卡就是把四份读数交给这个组件、自己不画多空比/足迹两行的。
  */
-const TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const TEXT = derivativesText['zh-CN'].positioning
 const at = (hour: number): string => new Date(Date.UTC(2026, 11, 9, hour, 0)).toISOString()
 
 const positioning: DashboardPositioningViewState = {
@@ -106,10 +106,15 @@ async function mount(extra: Readonly<Record<string, unknown>> = {}): Promise<HTM
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      funding, positioning, window: '7d', onWindowChange: () => undefined, text: TEXT, cells: CELLS,
-      ...extra
-    } as never) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '7d',
+onWindowChange: () => undefined,
+cells: CELLS,
+...extra
+} as never) }))
   })
   return host
 }

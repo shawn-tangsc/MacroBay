@@ -1,7 +1,7 @@
 import { Segmented } from '@platform/ui/components/segmented'
 
 import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
-import { useDerivativesUi } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import type { PositioningPanelText } from './positioningText'
 
 /**
@@ -15,16 +15,16 @@ export function WindowTabs({ window, onWindowChange, text }: Readonly<{
   onWindowChange: (window: OpenInterestWindow) => void
   text: PositioningPanelText
 }>): React.ReactElement {
-  const { text: resolveText } = useDerivativesUi()
+  const { resolve: resolveText } = useDerivativesText()
   return (
     <div className="mi-positioning-panel__tabs">
       <Segmented
         value={window}
         items={[
-          { value: '7d', labelKey: 'pages.intelligence.portal.dashboard.positioning.window7d' },
-          { value: '24h', labelKey: 'pages.intelligence.portal.dashboard.positioning.window24h' }
+          { value: '7d', labelKey: 'positioning.window7d' },
+          { value: '24h', labelKey: 'positioning.window24h' }
         ]}
-        ariaLabelKey="pages.intelligence.portal.dashboard.positioning.windowGroup"
+        ariaLabelKey="positioning.windowGroup"
         resolveText={resolveText}
         onChange={value => onWindowChange(value as OpenInterestWindow)} />
     </div>

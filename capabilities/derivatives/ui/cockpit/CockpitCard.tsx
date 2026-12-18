@@ -10,6 +10,7 @@ import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 import type { CockpitCardText } from './cockpitText'
 import type { DerivativesUiRuntime } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
 import { cockpitTracePayload } from './cockpitTrace'
 
@@ -37,11 +38,10 @@ import './cockpitCard.css'
  * 3. 指针微摆 ±1.5°（双频正弦），`prefers-reduced-motion` 下静止。
  */
 export type CockpitCardProps = Readonly<{
-  /** 文案解析、星标对、抽屉壳由产品在挂载处注入（见 `DerivativesUiRuntime`）。 */
+  /** 星标对、抽屉壳等由产品在挂载处注入（见 `DerivativesUiRuntime`）；文案来自包内码表。 */
   ui: DerivativesUiRuntime
   /** 第一阶段：定稿里的冻结值；第二阶段换成 `cockpitCardView` 的真读数。 */
   render: CockpitCardRender
-  text: CockpitCardText
   asset: 'btc' | 'eth'
   onAssetChange: (asset: 'btc' | 'eth') => void
   /** 打开抽屉（卡头那一行是唯一入口）。 */
@@ -94,7 +94,9 @@ const ARTWORK_HTML = Object.freeze({ __html: ARTWORK })
 
 export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
-  const { text: resolveText, zodiac } = props.ui
+  const { resolve: resolveText, text: copy } = useDerivativesText()
+  const { zodiac } = props.ui
+  const text = copy.cockpit
 
   const render = useMemo(() => props.render, [props.render])
 
@@ -120,11 +122,11 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         element.setAttribute('data-cockpit-apply-failed', String(error).slice(0, 200))
       }
     }
-    bindTabs(element, props.text, props.asset, props.onAssetChange)
+    bindTabs(element, text, props.asset, props.onAssetChange)
     // 写值跑完的标记：真机上「只剩表、没有字」时，先看这个属性在不在。
     element.setAttribute('data-cockpit-applied', '1')
     element.closest('.mi-cockpit-card')?.setAttribute('data-cockpit-applied', '1')
-  }, [signature, render, props.text, props.asset, props.onAssetChange])
+  }, [signature, render, text, props.asset, props.onAssetChange])
 
   // 指针**不动**：只在数据变化时写一次读数角。
   //
@@ -133,7 +135,7 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   // 直接停掉。**要恢复必须先证明不闪**（同一台机器上连续采集无闪帧），否则不要再加回来。
 
   return (
-    <div className="mi-cockpit-card" role="group" aria-label={props.text.title}
+    <div className="mi-cockpit-card" role="group" aria-label={text.title}
       {...(props.fallback === true ? { 'data-cockpit-fallback': '1' } : {})}
       // 每个上屏数值的取数出处（字段 + 算式 + 时点）：排障与验收用，读者不可见。
       data-cockpit-trace={cockpitTracePayload(render.obsAsOf)}>
@@ -149,11 +151,11 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
             徽记移出 h2（用户 2026-12-09：灯要排在徽记与卡名之间），h2 里只剩卡名。 */}
         <zodiac.mark moduleId="open-interest" glyphOnly />
         <h2 data-card-title-with-zodiac>
-          <zodiac.name moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
+          <zodiac.name moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{text.cardName}</span>
           {props.fallback === true ? (
             // 「这一屏是样例」是说明，按界面通则收进 ⓘ（触发器紧跟卡名右侧，与其它卡的 ⓘ 同一位置）；
             // `data-cockpit-sample` 留着：真机与用例靠它认「这一屏是兜底值」，不靠一段正文。
-            <span className="mi-cockpit-card__sample" data-cockpit-sample="1">{helpTrigger({ text: props.text.sampleValuesNote })}</span>
+            <span className="mi-cockpit-card__sample" data-cockpit-sample="1">{helpTrigger({ text: text.sampleValuesNote })}</span>
           ) : null}
         </h2>
         {/* 灯在徽记与卡名之间：DOM 写在 h2 之后、靠 order 排第 2 位，读屏先念卡名再念状态词。
@@ -166,11 +168,11 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         )}
         {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}
         <Popover
-          content={<span>{props.text.cardInfo}</span>}
+          content={<span>{text.cardInfo}</span>}
           trigger={(triggerProps) => (
             <IconButton
               {...triggerProps}
-              ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.cardInfoAria"
+              ariaLabelKey="cockpit.cardInfoAria"
               icon={Info}
               onSelect={() => undefined}
               resolveText={resolveText}
@@ -180,18 +182,18 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         <span className="mi-cockpit-card__right">
           <Segmented
             items={[
-              { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.cockpit.assetBtc' },
-              { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.cockpit.assetEth' }
+              { value: 'btc', labelKey: 'cockpit.assetBtc' },
+              { value: 'eth', labelKey: 'cockpit.assetEth' }
             ]}
             value={props.asset}
             onChange={(next) => { props.onAssetChange(next === 'eth' ? 'eth' : 'btc') }}
-            ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.assetGroup"
+            ariaLabelKey="cockpit.assetGroup"
             resolveText={resolveText}
           />
           {props.onOpen === undefined ? null : (
           <span className="mi-cockpit-card__open">
             <IconButton
-              ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.openAria"
+              ariaLabelKey="cockpit.openAria"
               icon={Maximize2}
               onSelect={() => { props.onOpen?.() }}
               ref={props.entryRef}

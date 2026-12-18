@@ -4,6 +4,7 @@ import type { PositioningCells } from '../../model/dashboardPositioningSourceSta
 import type { useDashboardRatio } from '../read/useDashboardRatio'
 import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
 import type { DerivativesUiRuntime } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
@@ -12,7 +13,6 @@ import { cockpitCardStatusTone } from './cockpitCardStatusTone'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
-import type { CockpitCardText } from './cockpitText'
 
 import './cockpitCard.css'
 
@@ -26,7 +26,6 @@ import './cockpitCard.css'
  * 全部复用既有通道，不新增契约。
  */
 export type CockpitCardSlotProps = Readonly<{
-  text: CockpitCardText
   /** 资产由宿主持有：卡面与抽屉必须是同一份状态（技术文档 §4.2）。 */
   asset: 'btc' | 'eth'
   ui: DerivativesUiRuntime
@@ -56,11 +55,13 @@ export type CockpitCardSlotProps = Readonly<{
 
 export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element {
   const formatTime = useShellTimeFormat()
+  const { text: copy } = useDerivativesText()
+  const text = copy.cockpit
   // 有宿主数据就走实时；一段都没有才退回定稿冻结值（不带数据时的兜底，不再写死为常态）。
   const live = props.positioning !== undefined || props.funding !== undefined
     || props.ratio !== undefined || props.liquidation !== undefined
   const render = useMemo(() => {
-    if (!live) return staticCockpitRender(props.asset, props.text)
+    if (!live) return staticCockpitRender(props.asset, text)
     // 取输入这一步与抽屉共用（`cockpitCardInputs`）：两处各写一段判据，就会各算一套读数。
     const view = cockpitCardView(cockpitCardInputs({
       asset: props.asset,
@@ -71,15 +72,15 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
       ...(props.quote === undefined ? {} : { quote: props.quote }),
       ...(props.cells === undefined ? {} : { cells: props.cells })
     }))
-    const base = cockpitRenderFromView(view, props.text, formatTime)
+    const base = cockpitRenderFromView(view, text, formatTime)
     /**
      * 清算读是「库优先、库空才回落现取」（2026-12-14）：回落现取的那一刻，中表那格写
      * 「正在取清算」，不写「未接」——「在等」与「拿不到」必须分开。卡面其余槽位照旧，
      * 整张卡不等这一格；现取回来之后走同一条 `available` 路径。
      */
     if (props.liquidation?.state.state !== 'loading') return base
-    return { ...base, mv1: props.text.liquidationLoading, mv2: '', mv2Hidden: true }
-  }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, props.cells, formatTime])
+    return { ...base, mv1: text.liquidationLoading, mv2: '', mv2Hidden: true }
+  }, [live, props.asset, text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, props.cells, formatTime])
   /**
    * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）
    * 全部调不通才红**；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。
@@ -141,7 +142,6 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
         render={render}
         fallback={!live}
         tone={tone}
-        text={props.text}
         asset={props.asset}
         onAssetChange={props.onAssetChange}
         {...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })}

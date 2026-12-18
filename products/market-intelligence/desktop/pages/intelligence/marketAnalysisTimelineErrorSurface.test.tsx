@@ -20,12 +20,17 @@ import { productText } from '../../shared/i18n/productText'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 vi.mock('./useMarketAnalysisSettings', () => ({
   useMarketAnalysisSettings: () => ({ settings: { enabled: true }, state: 'ready' })
 }))
 
-const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+const text = {
+  ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['zh-CN'].failureReasons,
+  triggerStatus: { ...productText['zh-CN'].pages.intelligence.portal.analysisTimeline.triggerStatus, reasons: derivativesText['zh-CN'].triggerStatus.reasons }
+}
 /** 整块读不到时自己那一句（与结论卡、抽屉同一口径）。 */
 const UNREADABLE = productText['zh-CN'].pages.intelligence.portal.data.drawerUnavailable
 

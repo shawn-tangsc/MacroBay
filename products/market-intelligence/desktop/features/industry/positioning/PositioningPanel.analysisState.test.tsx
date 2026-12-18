@@ -12,7 +12,7 @@ import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
 import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
-import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -22,7 +22,7 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * 只测句子怎么拼是不够的：文案键挂错一层时解析成空串，句子照样“拼得对”，卡片上一个字都没有。
  * 这条从卡片渲染进去，点开牌子看详情里到底有没有那句话。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 const at = (minutesAgo: number): string => new Date(Date.UTC(2026, 9, 29, 0, 0) - minutesAgo * 60_000).toISOString()
 
 const funding: DashboardFundingRateHistoryState = {
@@ -55,7 +55,13 @@ async function openDetails(state: DashboardPositioningViewState): Promise<string
       children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime, funding, positioning: state, window: '7d', onWindowChange: () => undefined, text })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning: state,
+window: '7d',
+onWindowChange: () => undefined
+})
       })
     }))
   })

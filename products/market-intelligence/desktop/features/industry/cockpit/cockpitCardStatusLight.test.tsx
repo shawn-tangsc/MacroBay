@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
@@ -19,7 +19,7 @@ import { cockpitTestUi } from './cockpitTestUi'
  * 过去这里写成「持仓读失败就红」，于是费率/多空比/清算三路一起坏也不红、只有持仓坏却红。
  * 四条用例钉死「三路失败一路通 → 黄」「四路全失败 → 红」这两条最容易写反的组合。
  */
-const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const CARD = derivativesText['zh-CN'].cockpit
 
 const at = (hour: number): string => new Date(Date.UTC(2026, 11, 9, hour, 0)).toISOString()
 
@@ -95,10 +95,11 @@ async function mount(extra: Readonly<Record<string, unknown>> = {}): Promise<HTM
   roots.push(root)
   await act(async () => {
     root.render(createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-      text: CARD, asset: 'btc', onAssetChange: () => undefined,
-      ...extra
-    } as never))
+ui: cockpitTestUi(),
+asset: 'btc',
+onAssetChange: () => undefined,
+...extra
+} as never))
   })
   return host
 }

@@ -1,6 +1,6 @@
 /**
- * 卡面文案的类型（形状来自 `productText.pages.intelligence.portal.dashboard.cockpit`）。
- * 具体句子只在那张表里，组件里一个字面量都不许有。
+ * 卡面文案的类型（形状来自包内 `i18n/zh-CN.ts` 的 `cockpit`）。
+ * 具体句子只在包内两语码表里，组件里一个字面量都不许有。
  */
 export type CockpitCardText = Readonly<{
   title: string

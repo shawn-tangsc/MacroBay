@@ -23,6 +23,7 @@ import { AnalysisHallNode } from './AnalysisHallNode'
 import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
 import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCard'
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
+import { withPackagedReasonText } from './analysisTimelinePackagedText'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { useSampleNow } from './SampleModeProvider'
 import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from './analysisDrawerDrag'
@@ -252,18 +253,18 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const [selectedContext, setSelectedContext] = useState<{ key: string; label: string; eventKey: string; month: string }>()
   const sampleNow = useSampleNow()
   const [cardAsOf] = useState(() => sampleNow().toISOString())
+  const timelineText = withPackagedReasonText(text.analysisTimeline, locale ?? 'zh-CN')
   const timeline = useMarketAnalysisTimeline({
     text: {
-      loading: text.analysisTimeline.loading,
-      unavailable: text.analysisTimeline.unavailable,
-      attemptFailed: text.analysisTimeline.attemptFailed,
-      failureReasons: text.analysisTimeline.failureReasons,
-      initialAnalysisFailed: text.analysisTimeline.initialAnalysisFailed
+      loading: timelineText.loading,
+      unavailable: timelineText.unavailable,
+      attemptFailed: timelineText.attemptFailed,
+      failureReasons: timelineText.failureReasons,
+      initialAnalysisFailed: timelineText.initialAnalysisFailed
     },
     onSelect: setBinding,
     onSelectionStateChange: setSelectionState
   })
-  const timelineText = text.analysisTimeline
   const workspaceText = text.analysisWorkspace
   // The detail surfaces read the direction vocabulary and the readable identifier names from
   // the workspace registry, so timeline copy and workspace copy are combined only here.
@@ -330,10 +331,10 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
       onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
       resolveText={resolveWorkspaceText}
       text={{
-        refreshAnalysis: text.analysisTimeline.refreshAnalysis,
+        refreshAnalysis: timelineText.refreshAnalysis,
         failureList: text.analysisDrawer.failureList,
-        settings: text.analysisTimeline.settings,
-        runTarget: text.analysisTimeline.runTarget
+        settings: timelineText.settings,
+        runTarget: timelineText.runTarget
       }}
       timeline={timeline}
     />
@@ -389,7 +390,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           ? <MarketAnalysisSettingsDialog
             onClose={() => setAnalysisSettingsOpen(false)}
             open={analysisSettingsOpen}
-            text={text.analysisTimeline}
+            text={timelineText}
           />
           : null}
         <AnalysisTimelineDrawer
@@ -398,7 +399,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           onOpenChange={setOpenEntry}
           open={timelineOpen}
           openEntry={openEntry}
-          text={text.analysisTimeline}
+          text={timelineText}
           timeline={timeline}
         />
         {/* The reader's event detail, drawn by the page over this same pane: left and unmasked, so
@@ -472,10 +473,10 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           onOpenFailures={() => setTimelineOpen(true)}
           onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
           text={{
-            refreshAnalysis: text.analysisTimeline.refreshAnalysis,
+            refreshAnalysis: timelineText.refreshAnalysis,
             failureList: text.analysisDrawer.failureList,
-            settings: text.analysisTimeline.settings,
-            runTarget: text.analysisTimeline.runTarget
+            settings: timelineText.settings,
+            runTarget: timelineText.runTarget
           }}
           timeline={timeline}
         />}

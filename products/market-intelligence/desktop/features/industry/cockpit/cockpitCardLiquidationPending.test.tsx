@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
@@ -16,7 +16,7 @@ import { cockpitTestUi } from './cockpitTestUi'
  * 回落现取时这一格要写「正在取清算」，不能写「未接」——「在等」和「拿不到」是两件事。
  * 卡面其余部分不等它：这一格有自己的状态，别的表照常画。
  */
-const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const CARD = derivativesText['zh-CN'].cockpit
 const at = (hour: number): string => new Date(Date.UTC(2026, 11, 14, hour, 0)).toISOString()
 
 const positioning: DashboardPositioningViewState = {
@@ -63,11 +63,14 @@ async function mount(extra: Readonly<Record<string, unknown>> = {}): Promise<HTM
   roots.push(root)
   await act(async () => {
     root.render(createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-      text: CARD, asset: 'btc', onAssetChange: () => undefined,
-      positioning, funding, ratio,
-      ...extra
-    } as never))
+ui: cockpitTestUi(),
+asset: 'btc',
+onAssetChange: () => undefined,
+positioning,
+funding,
+ratio,
+...extra
+} as never))
   })
   return host
 }

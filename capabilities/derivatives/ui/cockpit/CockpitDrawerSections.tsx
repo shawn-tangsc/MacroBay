@@ -1,6 +1,7 @@
 import type { CockpitDrawerText } from './cockpitText'
 import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
-import { DerivativesUiProvider, useDerivativesUi } from '../runtime'
+import { DerivativesUiProvider } from '../runtime'
+import { useDerivativesText } from '../../i18n'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -37,7 +38,6 @@ import type { CockpitLiquidationSource } from './cockpitCardSources'
 import type { useDashboardRatio } from '../read/useDashboardRatio'
 import type { useDashboardFootprint } from '../read/useDashboardFootprint'
 import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
-import type { PositioningPanelText } from '../positioning/positioningText'
 
 /**
  * 抽屉正文的骨架（2026-12-08 第 3 阶段）：关键数字条 + 五块各一段 + 锚点导航 + 底部口径。
@@ -51,13 +51,11 @@ import type { PositioningPanelText } from '../positioning/positioningText'
 export type CockpitDrawerSectionsProps = Readonly<{
   ui: DerivativesUiRuntime
   readRuntime: DerivativesReadRuntime
-  text: CockpitDrawerText
   asset: 'btc' | 'eth'
   window: OpenInterestWindow
   onWindowChange: (window: OpenInterestWindow) => void
   positioning?: DashboardPositioningViewState
   funding?: DashboardFundingRateHistoryState
-  positioningText?: PositioningPanelText
   ratio?: ReturnType<typeof useDashboardRatio>
   footprint?: ReturnType<typeof useDashboardFootprint>
   /** 清算层连同它的开关：开关只有一份，抽屉与卡面共用（`cockpitCardSources`）。 */
@@ -88,8 +86,9 @@ const DialsRow = memo(CockpitDrawerDials)
 export const COCKPIT_DRAWER_SECTION_COUNT = COCKPIT_DRAWER_SECTION_IDS.length
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
-  const { text } = props
-  const resolveText = props.ui.text
+  const { text: copy, resolve: resolveText } = useDerivativesText()
+  const text = copy.cockpitDrawer
+  const positioningText = copy.positioning
   // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
   const formatTime = useShellTimeFormat()
   /**
@@ -107,7 +106,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   })
   // 收窄一次、给下面几处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
   const footprintReading = props.footprint?.state.state === 'available' ? props.footprint.state.result : undefined
-  const footprintAvailable = footprintReading !== undefined && props.positioningText !== undefined
+  const footprintAvailable = footprintReading !== undefined
   // 默认开（用户 2026-12-09）：有这份源就按开处理（宿主显式关掉才是关）。
   const liquidationOn = props.liquidation !== undefined && props.liquidation.enabled !== false
   // 清算层只在真的读到档位时才叠；开关关着、或这一层读不到，就按原价轴画（不是画一条空带）。
@@ -245,22 +244,19 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info tone={sections.series.tone} lightText={cockpitSectionLightText(text, sections.series)}
         /* 7 天 / 24 小时切换搬到段头右侧（用户 2026-12-10）：嵌入卡自带的那行卡头已经去掉，
            切换仍是同一个组件、同一份 `window` 状态，不新造第二个控件。 */
-        action={props.positioningText === undefined
-          ? undefined
-          : <WindowTabs window={props.window} onWindowChange={props.onWindowChange} text={props.positioningText} />}>
+        action={<WindowTabs window={props.window} onWindowChange={props.onWindowChange} text={positioningText} />}>
         {/*
           * **整张持仓卡原样搬进来**（用户 2026-12-09：「这个卡片一模一样搬」）：
           * 左列 BTC/ETH 两块摘要、持仓名义额双线、资金费率 8h 柱、x 轴时刻——全是页面那一份实现。
           * 嵌入模式（2026-12-10）不再画它自带的那行卡头（绿点 +「永续持仓与资金费率 · Binance USDT 永续」
           * + 观测时间）：段头已有一行标题、读时刻页头已有，两行标题说的是同一件事。
           */}
-        {props.positioning !== undefined && props.funding !== undefined && props.positioningText !== undefined
+        {props.positioning !== undefined && props.funding !== undefined
           ? <PositioningPanel variant="embedded" ui={props.ui} readRuntime={props.readRuntime} onOpenSources={props.ui.openSourcesSettings}
               positioning={props.positioning}
               funding={props.funding}
               window={props.window}
               onWindowChange={props.onWindowChange}
-              text={props.positioningText}
               /* 卡头灯算的是**这张卡的四路源**：多空比与足迹的行不在这里画（抽屉各自成段），
                  但它们的读数要交给卡，否则灯会把「没画这一行」误判成「没接入」而常亮黄。 */
               {...(props.ratio === undefined ? {} : { ratioState: props.ratio })}
@@ -269,9 +265,9 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </Section>
       <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow} tone={sections.ratios.tone} lightText={cockpitSectionLightText(text, sections.ratios)}>
         {/* 复用页面那一张：同一个组件、同一份结果，抽屉里不另画一遍。 */}
-        {props.ratio?.state.state === 'available' && props.positioningText !== undefined
+        {props.ratio?.state.state === 'available'
           && props.ratioAsset !== undefined && props.onRatioAssetChange !== undefined
-          ? <PositioningRatioChart result={props.ratio.state.result} text={props.positioningText}
+          ? <PositioningRatioChart result={props.ratio.state.result} text={positioningText}
               asset={props.ratioAsset} onAssetChange={props.onRatioAssetChange} compact />
           : <p className="mi-cockpit-drawer__gap">{text.notConnected}</p>}
       </Section>
@@ -280,8 +276,8 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow} tone={sections.footprint.tone} lightText={cockpitSectionLightText(text, sections.footprint)}
             action={footprintAvailable ? (
               <span className="mi-cockpit-drawer__footprint-toggle">
-                <span>{props.positioningText!.liquidationToggle}</span>
-                <Switch size="small" checked={liquidationOn} aria-label={props.positioningText!.liquidationToggle}
+                <span>{positioningText.liquidationToggle}</span>
+                <Switch size="small" checked={liquidationOn} aria-label={positioningText.liquidationToggle}
                   onChange={(next) => { props.liquidation?.setEnabled(next) }} />
               </span>
             ) : undefined}>
@@ -290,7 +286,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           {footprintAvailable
             ? <>
                 <PositioningFootprintChart result={footprintReading!} asset={props.asset}
-                  text={props.positioningText!} liquidationBands={bands} />
+                  text={positioningText} liquidationBands={bands} />
               </>
             : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="footprint">{text.notConnected}</p>}
           {/* 清算层自己没读到：给具名的一句，不画一层空的带，也不消失得不留话。 */}
@@ -382,7 +378,7 @@ function Section(props: Readonly<{
   children?: React.ReactNode
 }>): React.JSX.Element {
   
-  const { text: resolveText } = useDerivativesUi()
+  const { resolve: resolveText } = useDerivativesText()
   return (
     <section id={`cockpit-${props.id}`} className="mi-cockpit-drawer__section" data-cockpit-section={props.id}>
       <header className="mi-cockpit-drawer__section-head">
@@ -395,7 +391,7 @@ function Section(props: Readonly<{
           trigger={(triggerProps) => (
             <IconButton
               {...triggerProps}
-              ariaLabelKey="pages.intelligence.portal.dashboard.cockpitDrawer.sectionInfoAria"
+              ariaLabelKey="cockpitDrawer.sectionInfoAria"
               icon={Info}
               onSelect={() => undefined}
               resolveText={resolveText}

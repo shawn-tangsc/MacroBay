@@ -1,3 +1,4 @@
+import { derivativesText } from '@capabilities/derivatives/ui'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
@@ -95,7 +96,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
   const [ownBinding, setOwnBinding] = useState<AnalysisWorkspaceBinding>()
   const [ownSelectionState, setOwnSelectionState] = useState<AnalysisSelectionState>('none')
   const ownTimeline = useMarketAnalysisTimeline({
-    text: { loading: text.analysisTimeline.loading, unavailable: text.analysisTimeline.unavailable, attemptFailed: text.analysisTimeline.attemptFailed, failureReasons: text.analysisTimeline.failureReasons, initialAnalysisFailed: text.analysisTimeline.initialAnalysisFailed },
+    text: { loading: text.analysisTimeline.loading, unavailable: text.analysisTimeline.unavailable, attemptFailed: text.analysisTimeline.attemptFailed, failureReasons: derivativesText[language].failureReasons, initialAnalysisFailed: text.analysisTimeline.initialAnalysisFailed },
     onSelect: setOwnBinding,
     onSelectionStateChange: setOwnSelectionState,
     // Dormant when the layout already owns the timeline; this fallback only

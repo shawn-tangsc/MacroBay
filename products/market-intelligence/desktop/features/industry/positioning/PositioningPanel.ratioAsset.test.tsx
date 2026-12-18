@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelligencePublicQueryMethods'
 import { productText } from '../../../shared/i18n/productText'
-import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
+import { clearFuturesCrowdingReadGate, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from '@capabilities/derivatives/ui'
@@ -42,7 +42,7 @@ const positioning: DashboardPositioningViewState = {
   onReload: () => undefined
 }
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 
 /** 真数据形状：BTC 1.2 一带、ETH 1.63–1.73 一带；切换后 y 刻度必须跟着换。 */
 const ratioFor = (asset: string) => {
@@ -109,9 +109,14 @@ async function render(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding, positioning, window: '24h', onWindowChange: () => undefined, text, ratioEnabled: true
-      })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding,
+positioning,
+window: '24h',
+onWindowChange: () => undefined,
+ratioEnabled: true
+})
     }))
   })
   await settle()

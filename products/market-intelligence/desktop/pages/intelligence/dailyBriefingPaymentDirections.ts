@@ -1,4 +1,5 @@
 import { productText } from '../../shared/i18n/productText'
+import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
  * The funding-direction words, resolved once from the copy that owns them.
@@ -13,7 +14,7 @@ export type paymentDirectionWords = Readonly<Record<'long-pays-short' | 'short-p
 export function briefingPaymentDirections(locale: 'zh-CN' | 'en-US'): paymentDirectionWords {
   // The compact set only: the card never prints the long wording, and handing it both would leave a
   // later edit a choice that fails silently.
-  return productText[locale].pages.intelligence.portal.dashboard.positioning.paymentDirectionsCompact
+  return derivativesText[locale].positioning.paymentDirectionsCompact
 }
 
 /** The word for one funding rate: the sign decides, and a flat rate is its own word (never "positive"). */
@@ -41,7 +42,7 @@ export function briefingPolicyGaugeWords(locale: 'zh-CN' | 'en-US'): policyGauge
 export type changeArrowWords = Readonly<{ up: string; down: string }>
 
 export function briefingChangeArrows(locale: 'zh-CN' | 'en-US'): changeArrowWords {
-  return productText[locale].pages.intelligence.portal.dashboard.positioning.changeArrows
+  return derivativesText[locale].positioning.changeArrows
 }
 
 /** The arrow for a signed change, and none at all for zero or an unknown value. */

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 
 /**
@@ -17,7 +17,7 @@ import { cockpitTestUi } from './cockpitTestUi'
  * 判据用**节点身份**：父级连渲染 5 次之后，美术层的节点如果还是原来那几个，就说明
  * innerHTML 没有被重设、图与尺没有被重画。反过来（换了节点）就是「整卡重建」又回来了。
  */
-const TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
+const TEXT = derivativesText['zh-CN'].cockpit
 
 describe('驾驶舱卡面不被父级重渲染拆掉', () => {
   it('父级连渲染 5 次：美术层节点身份不变，读数仍能随资产切换更新', async () => {
@@ -27,9 +27,11 @@ describe('驾驶舱卡面不被父级重渲染拆掉', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-        text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
-      })
+ui: cockpitTestUi(),
+asset,
+onAssetChange: setAsset,
+now: () => new Date('2026-12-08T08:00:00.000Z')
+})
     }
     let bump: (() => void) | null = null
     function Parent(): React.JSX.Element {

@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
-import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import type { CockpitLiquidationSource } from '@capabilities/derivatives/ui'
 import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
@@ -24,8 +24,8 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  *
  * 另外钉住「抽屉不发请求」：这一段只吃宿主传进来的 state，本文件不调任何 hook。
  */
-const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const DRAWER = derivativesText['zh-CN'].cockpitDrawer
+const POSITIONING = derivativesText['zh-CN'].positioning
 
 const hour = 3_600_000
 const band = (lowPrice: number, highPrice: number, buyVolume: number, sellVolume: number) =>
@@ -106,12 +106,14 @@ async function mount(props: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-      positioningText: POSITIONING,
-      ...(props.footprint === undefined ? {} : { footprint: props.footprint }),
-      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
-    }) }))
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+asset: 'btc',
+window: '7d',
+onWindowChange: () => undefined,
+...(props.footprint === undefined ? {} : { footprint: props.footprint }),
+...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+}) }))
   })
   return host
 }

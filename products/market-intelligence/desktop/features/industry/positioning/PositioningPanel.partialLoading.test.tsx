@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -23,7 +23,7 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
  * - 缺的那块有自己的一行状态（`data-positioning-source-cell` = loading / unreadable）；
  * - 只有「两块都没到」才允许整块 loading。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const text = derivativesText['zh-CN'].positioning
 
 const at = (hoursAgo: number): string => new Date(Date.UTC(2026, 11, 14, 0, 0) - hoursAgo * 3_600_000).toISOString()
 const OI = [24, 16, 8, 0].map(hours => ({ observedAt: at(hours), notionalUsd: 5.2e9 + (24 - hours) * 1e7 }))
@@ -48,10 +48,14 @@ function render(overrides: Readonly<{
     children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
-        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
-        funding: fundingAvailable, positioning: positioningAvailable, window: '7d', onWindowChange: () => undefined, text,
-        ...overrides
-      })
+ui: cockpitTestUi(),
+readRuntime: derivativesReadRuntime,
+funding: fundingAvailable,
+positioning: positioningAvailable,
+window: '7d',
+onWindowChange: () => undefined,
+...overrides
+})
     })
   }))
   return new DOMParser().parseFromString(markup, 'text/html')
