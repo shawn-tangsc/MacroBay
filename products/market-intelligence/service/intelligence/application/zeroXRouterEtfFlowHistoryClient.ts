@@ -1,7 +1,7 @@
 import { SourceRequestGovernanceError, type createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { requestZeroXRouterEtfFlowHistoryJson, type ZeroXRouterTransportRejectionStage } from '@capabilities/data-sources'
 import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
-import { parseEtfFlowHistoryResponse, type EtfFlowHistoryRow } from '../etf/etfFlowHistoryParser'
+import { parseEtfFlowHistoryResponse, type EtfFlowHistoryRow } from '@capabilities/funds-ledger'
 
 export type ZeroXRouterEtfFlowHistoryWindow =
   | Readonly<{ state: 'available'; btc: readonly EtfFlowHistoryRow[]; eth: readonly EtfFlowHistoryRow[] }>

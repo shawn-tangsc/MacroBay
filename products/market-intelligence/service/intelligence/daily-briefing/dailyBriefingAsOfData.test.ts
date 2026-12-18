@@ -7,7 +7,7 @@ import {
   createCapitalConditionsCurrentStateStore,
   createInMemoryCapitalConditionsStateStorage
 } from '../capital-conditions/stablecoinCapitalCurrentStateStore'
-import { buildEtfCurrentStateWindow } from '../etf/etfCurrentStateWindow'
+import { buildEtfCurrentStateWindow } from '@capabilities/funds-ledger'
 import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import { createMacroHistoryAsOfQuery } from '../public-query/macroHistoryAsOf'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'

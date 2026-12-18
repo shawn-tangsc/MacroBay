@@ -1,5 +1,4 @@
-import { cryptoEtfFlowFundsUrl } from '@capabilities/funds-ledger'
-import type { EtfFlowHistoryRow } from '../etf/etfFlowHistoryParser'
+import { cryptoEtfFlowFundsUrl, type EtfFlowHistoryRow } from '@capabilities/funds-ledger'
 
 /**
  * The ETF daily net flow as of an instant, from the provider's own flow history.
