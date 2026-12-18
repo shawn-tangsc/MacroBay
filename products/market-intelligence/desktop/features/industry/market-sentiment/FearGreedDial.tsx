@@ -1,4 +1,4 @@
-import { dialNeedleRotationDeg, dialValueAngleDeg } from '../../../../contracts/cockpitDialScale'
+import { dialNeedleRotationDeg, dialValueAngleDeg } from '@platform/ui/dial/scale'
 import { fearGreedDialGeometry, fearGreedDialScale } from './fearGreedDialScale'
 
 import arcUrl from './assets/fear-greed-arc.png'

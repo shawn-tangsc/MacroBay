@@ -53,3 +53,4 @@ export {
 export * from './contracts/openInterestHistory'
 export * from './contracts/openInterestPositioning'
 export * from './contracts/fundingRateHistoryContracts'
+export * from './contracts/cockpitDialScales'

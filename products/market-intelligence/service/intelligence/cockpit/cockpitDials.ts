@@ -1,5 +1,5 @@
 import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
-import { cockpitDialScales } from '../../../contracts/cockpitDialScale'
+import { cockpitDialScales } from '@capabilities/derivatives'
 
 /**
  * 驾驶舱两只表的读数口径（2026-12-08 架构师定，复用既有数据、零新增请求）。

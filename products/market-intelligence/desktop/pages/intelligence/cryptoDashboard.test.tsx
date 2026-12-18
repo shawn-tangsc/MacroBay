@@ -11,7 +11,7 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
 import { CHART_HEIGHT } from '../../features/industry/market-sentiment/DefensivePremiumCharts'
 import { fearGreedDialGeometry } from '../../features/industry/market-sentiment/fearGreedDialScale'
-import { dialNeedleRotationDeg } from '../../../contracts/cockpitDialScale'
+import { dialNeedleRotationDeg } from '@platform/ui/dial/scale'
 import { fearGreedDialScale } from '../../features/industry/market-sentiment/fearGreedDialScale'
 import { CHART_PALETTE_FIXTURE } from '../../features/industry/market-sentiment/defensivePremiumChartPalette.fixture'
 import {

@@ -11,7 +11,7 @@ import { SentimentGauge } from './SentimentGauge'
 import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 import { CHART_FONTS_FALLBACK } from './defensivePremiumChartOptions'
 import { CHART_HEIGHT } from './DefensivePremiumCharts'
-import { dialNeedleRotationDeg, dialValueAngleDeg } from '../../../../contracts/cockpitDialScale'
+import { dialNeedleRotationDeg, dialValueAngleDeg } from '@platform/ui/dial/scale'
 import { fearGreedDialGeometry, fearGreedDialScale } from './fearGreedDialScale'
 
 /**
