@@ -6,11 +6,11 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { CircleSlash, TriangleAlert } from 'lucide-react'
 
 import { capitalRowSourceUrl } from './capitalRowSource'
-import { etfFlowPolicy } from '../../../../contracts/etfFlows'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { etfFlowPolicy } from '../contracts/etfFlows'
+import { useFundsLedgerText } from './FundsLedgerUiContext'
 import { DASH_CELLS, DashEtfRow, SkeletonEtfRow, type UnavailableNotice } from './capitalUnavailable'
 import type { DashboardCapitalConditionsState, DashboardEtfFlowAsset, DashboardEtfMissingReason, DashboardEtfReading } from './capitalConditionsModel'
-import type { SourceCellOff } from '../shared/sourceCellOff'
+import type { SourceCellOff } from './ports'
 
 type DashboardCapitalCellOff = SourceCellOff
 
@@ -92,7 +92,7 @@ export function StablecoinTable({ state, text, notice, cellOff, waiting = false 
   /** 这一次读还在路上：表头与行名照旧，数据格留空，只在表里说一句在等（不是失败）。 */
   waiting?: boolean
 }>): React.ReactElement {
-  const dataText = useProductTextKey() as (key: string) => string
+  const dataText = useFundsLedgerText() as (key: string) => string
   /**
    * 用户 2026-11-25：三格与总供给全部来自**同一条逐日序列**（全部美元稳定币、完整 UTC 日）。
    * 序列不够长的窗口显示「数据不足」——不拿少的几天凑，也不退回源端的日/周/月锚点。
@@ -223,7 +223,7 @@ export function StablecoinTable({ state, text, notice, cellOff, waiting = false 
  * 不用错误色——它不是故障，是读者要动手的事；读不到不在这一支（由读数自己说）。
  */
 export function CellSourceWord({ availability }: Readonly<{ availability: DashboardCapitalCellOff }>): React.ReactElement {
-  const dataText = useProductTextKey() as (key: string) => string
+  const dataText = useFundsLedgerText() as (key: string) => string
   return <span className="mi-source-state" data-state="disabled">
     <CircleSlash aria-hidden="true" className="mi-source-state__icon" size={14} />
     <span>{format(dataText('pages.intelligence.portal.data.sourcesNotEnabledWithSource'), { source: availability.sourceLabel })}</span>
@@ -244,7 +244,7 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff, wa
   const unreadable = reading === undefined || reading.state === 'unreadable'
   const span = 2 + etfFlowPolicy.cumulativeWindows.length
   // hook 必须在组件顶层无条件调用：`unreadable` 那一支只是用到它的结果，不在分支里调。
-  const dataText = useProductTextKey() as (key: string) => string
+  const dataText = useFundsLedgerText() as (key: string) => string
   return <>
   <table className="mi-capital-conditions__etf-table">
     <colgroup>
@@ -346,7 +346,7 @@ function EtfRow({ asset, label, missing, text }: {
   missing?: DashboardEtfMissingReason
   text: CapitalTableText
 }): React.ReactElement {
-  const dataText = useProductTextKey() as (key: string) => string
+  const dataText = useFundsLedgerText() as (key: string) => string
   // 这一支没值：说「未知」并给原因，**不补 0、不拿另一支顶**。
   if (asset === undefined) {
     return <tr data-etf-missing={missing ?? 'asset-missing'}>

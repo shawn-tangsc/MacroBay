@@ -8,7 +8,9 @@ import { productText } from '../../shared/i18n/productText'
 import { macroEconomicCalendarClient, marketCalendarClient } from '../../features/macro/economic-calendar'
 import { intelligenceSentimentOptionsCardClient } from '../../shared/ipc/intelligenceSentimentOptionsCardClient'
 import { intelligenceFundingRateHistoryClient, intelligenceOpenInterestClient } from '../../features/industry/positioning'
-import { collectCapitalConditionsSources, intelligenceCapitalConditionsClient } from '../../features/industry/capital-conditions'
+import { collectCapitalConditionsSources } from '@capabilities/funds-ledger/ui'
+import { intelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
+import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { intelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import { AgentPortal } from './AgentPortal'
 import { useCryptoActivation } from './useCryptoActivation'
@@ -289,7 +291,7 @@ function IntelligencePageBody(): React.ReactElement {
           divergenceClient={marketDivergenceClient}
           capitalConditionsClient={intelligenceCapitalConditionsClient}
           leadReadingsClient={leadReadingsClient}
-          collectCapitalConditionsSources={collectCapitalConditionsSources}
+          collectCapitalConditionsSources={() => collectCapitalConditionsSources(async (sourceId) => { await intelligenceSourcesClient.runNow(sourceId) })}
           crossAssetClient={crossAssetClient}
           macroMarketClient={macroMarketClient}
           macroRatesClient={macroRatesClient}

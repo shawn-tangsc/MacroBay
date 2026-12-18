@@ -12,18 +12,14 @@ afterEach(() => {
 
 describe('collectCapitalConditionsSources', () => {
   it('asks the collection layer for every source the panel reads, instead of re-reading them', async () => {
-    const invoke = vi.fn(async () => ({ action: 'queued' }))
-    ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
+    const runSourceNow = vi.fn(async () => undefined)
 
-    await collectCapitalConditionsSources()
+    await collectCapitalConditionsSources(runSourceNow)
 
     // 2026-11-17：ETF 那一半也能手动重采（主源打开了手动采集），点一下走的仍是产品自己的
-    // ETF 刷新——同一轮里主源 + 备源合并。
+    // ETF 刷新——同一轮里主源 + 备源合并。宿主把 runNow 注入进来，包内只按这张表逐个调。
     expect(capitalConditionsCollectableSourceIds).toEqual(['defillama-stablecoins', 'cryptoetf-etf-flows'])
-    expect(invoke.mock.calls).toEqual([
-      ['market-intelligence', 'intelligenceSources.runNow', { sourceId: 'defillama-stablecoins' }],
-      ['market-intelligence', 'intelligenceSources.runNow', { sourceId: 'cryptoetf-etf-flows' }]
-    ])
+    expect(runSourceNow.mock.calls).toEqual([['defillama-stablecoins'], ['cryptoetf-etf-flows']])
   })
 
   it('still leaves the standby out, because it is merged into the primary\'s round', () => {
@@ -33,7 +29,7 @@ describe('collectCapitalConditionsSources', () => {
   })
 
   it('surfaces a refused collection instead of reporting a successful refresh', async () => {
-    ;(window as unknown as { platform: unknown }).platform = { products: { invoke: vi.fn(async () => { throw new Error('Source is not ready to run.') }) } }
-    await expect(collectCapitalConditionsSources()).rejects.toThrow('Source is not ready to run.')
+    const runSourceNow = vi.fn(async () => { throw new Error('Source is not ready to run.') })
+    await expect(collectCapitalConditionsSources(runSourceNow)).rejects.toThrow('Source is not ready to run.')
   })
 })

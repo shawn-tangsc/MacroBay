@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
@@ -6,7 +7,7 @@ import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { EtfFlowAnomalyChip, type EtfSignalText } from './EtfFlowAnomalySignal'
+import { EtfFlowAnomalyChip, type EtfSignalText } from '@capabilities/funds-ledger/ui'
 
 /**
  * 读取失败在牌子上的样子：一句话 + 「能重试才给按钮」。
@@ -18,8 +19,7 @@ const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalCon
 function render(chip: Parameters<typeof EtfFlowAnomalyChip>[0]['chip']): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(EtfFlowAnomalyChip, { chip, text, onRetry: () => undefined, onToggle: () => undefined })
-  }))
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(EtfFlowAnomalyChip, { chip, text, onRetry: () => undefined, onToggle: () => undefined }) })}))
 }
 
 describe('a failed signal read on the ETF chip', () => {

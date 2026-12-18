@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
-import type { IntelligenceMacroSeriesReadingsClient } from '../../../shared/ipc/intelligenceMacroSeriesReadingsClient'
+import type { FundsLedgerMacroSeriesClient, MacroSeriesReadingsResult } from './ports'
 import { capitalLeadGroupsOf, leadWindowDays, type CapitalLeadGroups, type LeadInput } from './capitalLeadReadings'
 
 /** 这五题是卡上那一块要的；TGA 2026-12-13 起走 DTS 日频，序列键与行键同名 `tga`。 */
@@ -15,7 +14,7 @@ export const leadSeries = [['credit-spread-hy', 'credit-spread-hy'], ['credit-sp
  * 分开画。整块返回 `undefined` 只在「这一格没启用 / 没有客户端」时发生——那种情况整块不画。
  */
 export function useCapitalLeadReadings(input: Readonly<{
-  client?: IntelligenceMacroSeriesReadingsClient
+  client?: FundsLedgerMacroSeriesClient
   disabled?: boolean
   reloadKey?: number
 }>): CapitalLeadGroups | undefined {
@@ -33,7 +32,7 @@ export function useCapitalLeadReadings(input: Readonly<{
         try {
           return [rowKey, await client.recent({ series, limit: leadWindowDays })] as const
         } catch {
-          return [rowKey, { state: 'unavailable', series, reasonCode: 'read-failed' } as MacroSeriesReadingsResultDto] as const
+          return [rowKey, { state: 'unavailable', series, reasonCode: 'read-failed' } as MacroSeriesReadingsResult] as const
         }
       }))
       if (cancelled) return

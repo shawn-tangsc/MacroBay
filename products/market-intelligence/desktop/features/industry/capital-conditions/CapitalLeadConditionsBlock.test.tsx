@@ -1,3 +1,4 @@
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -5,8 +6,8 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { describe, expect, it } from 'vitest'
 
 import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
-import { CapitalLeadConditionsBlock } from './CapitalLeadConditionsBlock'
-import { capitalLeadGroupsOf } from './capitalLeadReadings'
+import { CapitalLeadConditionsBlock } from '@capabilities/funds-ledger/ui'
+import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
 
 /**
  * 卡底「外部资金条件」的渲染判据（用户 2026-12-13 选定方案 C）。
@@ -23,11 +24,10 @@ const available = (readings: readonly Readonly<{ date: string; value: number }>[
 function render(groups: ReturnType<typeof capitalLeadGroupsOf>, story?: string, language: 'zh-CN' | 'en-US' = 'zh-CN'): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language,
-    children: createElement(CapitalLeadConditionsBlock, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(CapitalLeadConditionsBlock, {
       groups,
       ...(story === undefined ? {} : { story })
-    })
-  }))
+    }) })}))
 }
 
 const HY = available([{ date: '2026-12-09', value: 3.65 }, { date: '2026-12-10', value: 3.76 }])

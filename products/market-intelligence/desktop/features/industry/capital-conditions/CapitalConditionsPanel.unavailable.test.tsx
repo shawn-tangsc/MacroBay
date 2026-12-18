@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -8,8 +9,8 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CapitalConditionsPanel } from './CapitalConditionsPanel'
-import type { DashboardCapitalConditionsState } from './capitalConditionsModel'
+import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
+import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
 /**
  * 卡片整体读不出来时，读者看到的**动作**必须和原因对得上。
@@ -25,11 +26,10 @@ const restartLabel = resolveStateViewText('zh-CN', 'ui.state.action.restart-app'
 function render(state: DashboardCapitalConditionsState): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, { text, state, onRefresh: () => undefined })
-    })
-  }))
+    }) })}))
 }
 
 describe('a capital-conditions card that could not read', () => {

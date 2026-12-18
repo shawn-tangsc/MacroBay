@@ -3,7 +3,7 @@ import { Info } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { useFundsLedgerText } from './FundsLedgerUiContext'
 import { CapitalLeadChart } from './CapitalLeadChart'
 import { CapitalLeadSparkline } from './CapitalLeadSparkline'
 import type { CapitalLeadGroups, LeadChange, LeadValueRow } from './capitalLeadReadings'
@@ -28,7 +28,7 @@ export function CapitalLeadConditionsBlock(props: Readonly<{
   /** 分析输出的那句「钱紧 / 钱松」：字段有就画，没有整行不出现。 */
   story?: string
 }>): React.ReactElement {
-  const resolveText = useProductTextKey()
+  const resolveText = useFundsLedgerText()
   const key = (name: string): string => `${BASE}.${name}`
   const groups = props.groups
   const story = props.story?.trim() ?? ''

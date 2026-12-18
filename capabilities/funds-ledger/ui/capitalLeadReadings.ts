@@ -1,4 +1,4 @@
-import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
+import type { MacroSeriesReadingsResult } from './ports'
 
 /**
  * 资金面卡「外部资金条件」（用户 2026-12-13 选定方案 C）的**取数规则**：把五条日频序列的
@@ -63,17 +63,17 @@ export type CapitalLeadGroups = Readonly<{
 }>
 
 export type LeadInput = Readonly<{
-  'credit-spread-hy'?: MacroSeriesReadingsResultDto
-  'credit-spread-ig'?: MacroSeriesReadingsResultDto
-  'reverse-repo'?: MacroSeriesReadingsResultDto
-  'usd-jpy'?: MacroSeriesReadingsResultDto
-  'tga'?: MacroSeriesReadingsResultDto
+  'credit-spread-hy'?: MacroSeriesReadingsResult
+  'credit-spread-ig'?: MacroSeriesReadingsResult
+  'reverse-repo'?: MacroSeriesReadingsResult
+  'usd-jpy'?: MacroSeriesReadingsResult
+  'tga'?: MacroSeriesReadingsResult
 }>
 
 export const leadWindowDays = 90
 
 /** 读口结果 → 一行读数。缺席（调用方没请求）= 未接入；`no-readings` 与「没读到」分开。 */
-function rowOf(id: LeadReadingId, result: MacroSeriesReadingsResultDto | undefined, unit: LeadUnit): LeadValueRow {
+function rowOf(id: LeadReadingId, result: MacroSeriesReadingsResult | undefined, unit: LeadUnit): LeadValueRow {
   if (result === undefined) return Object.freeze({ id, state: 'not-integrated' as const })
   if (result.state === 'unavailable') {
     if (result.reasonCode === 'no-readings') return Object.freeze({ id, state: 'no-readings' as const })

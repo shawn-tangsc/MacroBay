@@ -1,5 +1,3 @@
-import { intelligenceSourcesClient } from '../../../shared/ipc/intelligenceSourcesClient'
-
 /**
  * Re-collecting what the capital-conditions panel reads.
  *
@@ -19,6 +17,10 @@ import { intelligenceSourcesClient } from '../../../shared/ipc/intelligenceSourc
  */
 export const capitalConditionsCollectableSourceIds = ['defillama-stablecoins', 'cryptoetf-etf-flows'] as const
 
-export async function collectCapitalConditionsSources(): Promise<void> {
-  await Promise.all(capitalConditionsCollectableSourceIds.map(sourceId => intelligenceSourcesClient.runNow(sourceId)))
+/**
+ * 手动重采由宿主注入（`runSourceNow` 是产品 `intelligenceSourcesClient.runNow` 的绑定）：
+ * 能力包不持有 IPC 客户端，装配处把真实现传进来。
+ */
+export async function collectCapitalConditionsSources(runSourceNow: (sourceId: string) => Promise<void>): Promise<void> {
+  await Promise.all(capitalConditionsCollectableSourceIds.map(sourceId => runSourceNow(sourceId)))
 }

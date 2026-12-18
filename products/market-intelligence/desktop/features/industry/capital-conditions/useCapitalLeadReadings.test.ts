@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -6,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import {macroMarketDailySeries } from '../../../../service/intelligence/macro-market/macroMarketSeries'
-import { capitalLeadGroupsOf, type CapitalLeadGroups } from './capitalLeadReadings'
-import { leadSeries, useCapitalLeadReadings } from './useCapitalLeadReadings'
+import { capitalLeadGroupsOf, type CapitalLeadGroups } from '@capabilities/funds-ledger/ui'
+import { leadSeries, useCapitalLeadReadings } from '@capabilities/funds-ledger/ui'
 
 /**
  * 读口序列键 vs 卡上行键（界面设计 2026-12-13 复核时点出的静默风险）。

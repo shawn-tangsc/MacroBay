@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -8,8 +9,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
 import { productText } from '../../../shared/i18n/productText'
-import { CapitalConditionsPanel } from './CapitalConditionsPanel'
-import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from './useCapitalConditions'
+import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
+import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capabilities/funds-ledger/ui'
 
 /**
  * 用户 2026-12-14：「本地读是毫秒级，慢的是读口排队」——所以这张卡在排队时**不许整卡空白**，
@@ -76,11 +77,10 @@ async function mount(
   })
   await act(async () => localRoot.render(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(Card)
-    })
-  })))
+    }) })})))
   return container
 }
 
@@ -182,8 +182,7 @@ describe('a capital card whose reads are still in flight', () => {
     }
     await act(async () => root!.render(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(UnavailableCard) })
-    })))
+      children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(UnavailableCard) }) })})))
 
     // 点击前是错误态：一颗「再试一次」。
     expect(container.querySelector('section[data-state="unavailable"]')).not.toBeNull()

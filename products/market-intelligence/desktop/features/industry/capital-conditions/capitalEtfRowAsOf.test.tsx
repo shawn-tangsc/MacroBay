@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -6,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
-import { CapitalConditionsPanel } from './CapitalConditionsPanel'
+import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 
 const dates = ['2026-08-24', '2026-08-25', '2026-08-26', '2026-08-27', '2026-08-28']
 const rows = dates.map((tradingDate, index) => ({
@@ -41,11 +42,10 @@ function render(locale: 'zh-CN' | 'en-US'): string {
   const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: locale,
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, { text, state, onRefresh: () => undefined })
-    })
-  }))
+    }) })}))
 }
 
 function etfRows(markup: string): readonly string[] {

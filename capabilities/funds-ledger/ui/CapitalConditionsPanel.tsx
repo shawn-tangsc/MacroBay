@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { Button } from 'antd'
 import { CircleSlash, Info, TriangleAlert } from 'lucide-react'
 
-import { etfFlowPolicy } from '../../../../contracts/etfFlows'
+import { etfFlowPolicy } from '../contracts/etfFlows'
 import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover, helpTrigger } from '@platform/ui/components/popover'
@@ -17,11 +16,8 @@ import { CapitalLeadConditionsBlock } from './CapitalLeadConditionsBlock'
 import type { CapitalLeadGroups } from './capitalLeadReadings'
 import { CapitalFlowDialog } from './CapitalFlowDialog'
 import { CapitalFlowLegend } from './CapitalFlowLegend'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import '../../../shared/styles/sourceAvailability.css'
-import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
-import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
-import type { SourceCellOff } from '../shared/sourceCellOff'
+import { useFundsLedgerChrome, useFundsLedgerText } from './FundsLedgerUiContext'
+import type { SourceCellOff } from './ports'
 import {
   type DashboardCapitalConditionsState,
   type DashboardCapitalConditionsUnavailableReason,
@@ -169,7 +165,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
    */
   cellAvailability?: DashboardCapitalCellAvailability
 }>): React.ReactElement {
-  const dataText = useProductTextKey() as (key: string) => string
+  const dataText = useFundsLedgerText() as (key: string) => string
   // 「重启应用」这颗按钮的文字取平台闭集里那一句（与 `StateView` 的 needs-restart 同一个词），不另造。
   const restartLabel = useStateViewText()(STATE_VIEW_ACTION_KEYS.restart_app)
   // 整卡读不到那一行：句子 + 一颗动作（这一支卡里没有别处给动作）。
@@ -185,10 +181,9 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
   }
   // 状态与信号并列：牌子上是「有没有这条信号」，这一句回答「这次分析到哪一步」。
   // 服务侧的分析状态在装配处映射成徽章：句子层只认徽章，三张码表仍由它选。
-  const analysisSentence = useSignalAnalysisSentence(
-    state.state === 'available' && state.etfSignalAnalysis !== undefined
-      ? toSignalAnalysisBadge(state.etfSignalAnalysis)
-      : undefined
+  const chrome = useFundsLedgerChrome()
+  const analysisSentence = chrome.signalAnalysisSentence(
+    state.state === 'available' ? state.etfSignalAnalysis : undefined
   )
   const alertChip = state.state === 'available' && state.etfSignal?.state === 'alert' ? state.etfSignal : undefined
   // 解释走「点开可关」的弹层；入口就是牌子本身，关掉焦点要回到它，读者不能掉回页面顶部。
@@ -351,11 +346,12 @@ function CapitalCardHeader({ text, tone, action }: Readonly<{
   tone: CardStatusLightTone
   action?: Readonly<{ label: string; run: () => void }>
 }>): React.ReactElement {
-  const resolveText = useProductTextKey()
+  const resolveText = useFundsLedgerText()
+  const chrome = useFundsLedgerChrome()
   return <header className="mi-capital-conditions__header">
     <div className="mi-capital-conditions__header-lead" data-card-head>
-      <CardZodiacMark moduleId="capital" glyphOnly />
-      <h2 data-card-title-with-zodiac><CardZodiacName moduleId="capital" /><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
+      {chrome.renderZodiacMark()}
+      <h2 data-card-title-with-zodiac>{chrome.renderZodiacName()}<span className="mi-card-zodiac__card-name">{text.title}</span></h2>
       {/* 灯在徽记与卡名之间；DOM 写在 h2 之后，靠共享 order 排第 2 位。 */}
       <span data-card-head-light><CardStatusLight tone={tone} ariaLabelKey={`ui.cardStatus.${tone}`} resolveText={resolveText} /></span>
     </div>
@@ -376,7 +372,7 @@ function FlowHead({ text, view, chip, onOpenDaily }: Readonly<{
   chip?: React.ReactNode
   onOpenDaily?: () => void
 }>): React.ReactElement {
-  const resolveText = useProductTextKey()
+  const resolveText = useFundsLedgerText()
   const key = (name: string): string => `pages.intelligence.portal.dashboard.capitalConditions.${name}`
   const showsChart = view.kind === 'available'
   return <div className="mi-capital-conditions__flow-head">
@@ -415,7 +411,7 @@ function EtfFlowBody({ view, text, chip, onOpenDaily }: Readonly<{
   chip?: React.ReactNode
   onOpenDaily?: () => void
 }>): React.ReactElement {
-  const resolveText = useProductTextKey()
+  const resolveText = useFundsLedgerText()
   const inlineText = (key: string): string => resolveText(key)
   const head = <FlowHead text={text} view={view} chip={chip} onOpenDaily={onOpenDaily} />
   if (view.kind === 'skeleton') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="skeleton">
@@ -454,3 +450,6 @@ function EtfFlowBody({ view, text, chip, onOpenDaily }: Readonly<{
     <CapitalFlowChart rows={view.rows} text={text} />
   </section>
 }
+
+/** 挂载处（产品页）用到的组件入参类型。 */
+export type CapitalConditionsPanelProps = Parameters<typeof CapitalConditionsPanel>[0]

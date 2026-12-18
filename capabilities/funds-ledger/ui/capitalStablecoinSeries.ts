@@ -11,4 +11,4 @@ export {
   type StablecoinSeriesSummary,
   type StablecoinWindowAmount,
   type StablecoinWindowDays
-} from '../../../../contracts/stablecoinDailySeries'
+} from '../contracts/stablecoinDailySeries'

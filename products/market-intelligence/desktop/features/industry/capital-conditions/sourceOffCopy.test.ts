@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
@@ -8,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { CellSourceWord, format } from './capitalTables'
+import { CellSourceWord, format } from '@capabilities/funds-ledger/ui'
 
 /**
  * 「这一格没启用」那句话只有**一个出处**：`sourcesNotEnabledWithSource`（带 `{source}`）。
@@ -26,7 +27,7 @@ const KEY = 'pages.intelligence.portal.data.sourcesNotEnabledWithSource'
 const SOURCE_LABEL = '0xRouter 聚合行情'
 
 const CALL_SITES = [
-  'products/market-intelligence/desktop/features/industry/capital-conditions/capitalTables.tsx',
+  'capabilities/funds-ledger/ui/capitalTables.tsx',
   'products/market-intelligence/desktop/features/industry/market-sentiment/SentimentOptionsCard.tsx'
 ]
 
@@ -41,8 +42,7 @@ describe('「这一格没启用」的句子', () => {
   it.each(['zh-CN', 'en-US'] as const)('渲染 %s 时键是唯一出处，源名填进括号', (locale) => {
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: locale,
-      children: createElement(CellSourceWord, { availability: { sourceLabel: SOURCE_LABEL, onOpenSources: () => undefined } })
-    }))
+      children: createElement(ProductFundsLedgerUiProvider, { children: createElement(CellSourceWord, { availability: { sourceLabel: SOURCE_LABEL, onOpenSources: () => undefined } }) })}))
     expect(markup).toContain(format(resolveProductTextKey(locale, KEY), { source: SOURCE_LABEL }))
   })
 

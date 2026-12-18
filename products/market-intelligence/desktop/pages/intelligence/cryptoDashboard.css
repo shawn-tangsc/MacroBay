@@ -571,7 +571,6 @@
 .mi-capital-conditions__chart-day { display: grid; grid-template-rows: 1fr 1fr; flex: 1 1 0; min-width: 0; }
 .mi-capital-conditions__chart-half { display: flex; align-items: end; justify-content: center; gap: 2px; min-width: 0; }
 .mi-capital-conditions__chart-half[data-flow-half='outflow'] { align-items: start; }
-.mi-capital-conditions__chart-day i { width: min(7px, 30%); height: var(--mi-flow-height); border-radius: 1px; background: var(--mi-dashboard-muted); }
 .mi-capital-conditions__chart-day i[data-flow='inflow'],
 .mi-capital-conditions__chart-day i[data-flow='outflow'] { min-height: 2px; }
 .mi-capital-conditions__chart-day i[data-series='funds'] { background: var(--mi-dashboard-etf-funds); }

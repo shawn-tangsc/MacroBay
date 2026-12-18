@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -8,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { resolveStateViewText } from '@platform/ui/components/state/stateViewText'
-import { CapitalConditionsPanel } from './CapitalConditionsPanel'
-import type { DashboardEtfCumulativeWindow } from './capitalConditionsModel'
+import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
+import type { DashboardEtfCumulativeWindow } from '@capabilities/funds-ledger/ui'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
@@ -23,11 +24,10 @@ const ScopedCapitalConditionsPanel = (props: Omit<Parameters<typeof CapitalCondi
     language: props.text === englishCapitalConditions ? 'en-US' : 'zh-CN',
     // children 是必填 props，不是 createElement 的第三个参数：那个位置在类型上要求 props 先满足，
     // 于是同一份代码在提交树里会报 TS2769。统一写成 props.children，两个测试文件一个写法。
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, { onRefresh: () => undefined, ...props })
-    })
-  })
+    }) })})
 
 /**
  * 用户 2026-11-27 起，三行行名各挂一条**读者可见、刻意加的**来源页链接；泄漏守卫要挡的是别的东西
@@ -55,10 +55,15 @@ const dashboardStyles = readFileSync(
   resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
   'utf8'
 )
+/** 资金卡自己的图表样式（柱高规则已随卡进包）。 */
+const cardChartStyles = readFileSync(
+  resolve(process.cwd(), 'capabilities/funds-ledger/ui/capitalFlowChart.css'),
+  'utf8'
+)
 
 /** 面板源码：用来钉「透传那一层已经撤掉」，光看渲染结果看不出入参还在不在。 */
 const readPanelSource = (): string =>
-  readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/capital-conditions/CapitalConditionsPanel.tsx'), 'utf8')
+  readFileSync(resolve(process.cwd(), 'capabilities/funds-ledger/ui/CapitalConditionsPanel.tsx'), 'utf8')
 
 let root: Root | undefined
 
@@ -280,8 +285,8 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('keeps the shared-axis maximum at full half-axis height without a second CSS scale', () => {
-    expect(dashboardStyles).toContain('height: var(--mi-flow-height);')
-    expect(dashboardStyles).not.toContain('height: calc(var(--mi-flow-height) * .5);')
+    expect(cardChartStyles).toContain('height: var(--mi-flow-height);')
+    expect(cardChartStyles).not.toContain('height: calc(var(--mi-flow-height) * .5);')
   })
 
   it('shows the selected day in a three-series flow legend when a chart day is hovered', async () => {
@@ -677,7 +682,7 @@ describe('CapitalConditionsPanel', () => {
     expect(title.nextElementSibling).toBe(info.closest('.platform-popover__anchor'))
 
     // 容器规则里不许出现把图标推到行尾或允许换行的写法。
-    const sheet = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/capital-conditions/capitalSignalDialog.css'), 'utf8')
+    const sheet = readFileSync(resolve(process.cwd(), 'capabilities/funds-ledger/ui/capitalSignalDialog.css'), 'utf8')
     const rule = /\.mi-capital-signal-dialog__head\s*\{([^}]*)\}/.exec(sheet)![1]!
     expect(rule).not.toMatch(/justify-content:\s*space-between/)
     expect(rule).not.toMatch(/margin-left:\s*auto/)

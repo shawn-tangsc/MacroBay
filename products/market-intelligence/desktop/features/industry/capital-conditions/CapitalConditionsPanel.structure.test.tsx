@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -7,8 +8,8 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from './CapitalConditionsPanel'
-import type { DashboardCapitalConditionsState } from './capitalConditionsModel'
+import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from '@capabilities/funds-ledger/ui'
+import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
 /**
  * 「整卡读不到」时的形态（用户 2026-11-11）：
@@ -38,14 +39,13 @@ const available: DashboardCapitalConditionsState = {
 function render(state: DashboardCapitalConditionsState, cells?: DashboardCapitalCellAvailability): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, {
         text, state, onRefresh: () => undefined,
         ...(cells === undefined ? {} : { cellAvailability: cells })
       })
-    })
-  }))
+    }) })}))
 }
 
 /** 有数据态的一整份读数：四态结构断言里「有数据」那一支用它。 */

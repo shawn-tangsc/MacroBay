@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../../shared/i18n/productText'
-import { EtfTable, StablecoinTable, type AvailableState } from './capitalTables'
+import { EtfTable, StablecoinTable, type AvailableState } from '@capabilities/funds-ledger/ui'
 
 /**
  * 稳定币表与 ETF 表在**屏幕上**怎么说（用户 2026-11-25 的口径，判据 4/6/7）：
@@ -42,7 +43,7 @@ function stateWith(windows: readonly (1 | 7 | 30)[], asOfDay = '2026-11-24'): Av
 }
 
 function stableTable(state: AvailableState): string {
-  return renderToStaticMarkup(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(StablecoinTable, { state, text: zhText }) }))
+  return renderToStaticMarkup(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProductFundsLedgerUiProvider, { children: createElement(StablecoinTable, { state, text: zhText }) })}))
 }
 
 describe('the stablecoin table shows the settled series', () => {
@@ -122,8 +123,7 @@ describe('the stablecoin table shows the settled series', () => {
     const state = stateWith([1, 7, 30])
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText }))
-    }))
+      children: createElement(ProductFundsLedgerUiProvider, { children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText })) })}))
 
     for (const [name, href] of [
       [zhText.stablecoin, 'https://defillama.com/stablecoins'],
@@ -144,8 +144,7 @@ describe('the stablecoin table shows the settled series', () => {
     const state = stateWith([1, 7, 30])
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText }))
-    }))
+      children: createElement(ProductFundsLedgerUiProvider, { children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText })) })}))
 
     expect(markup.match(/截至 11-24/g)).toHaveLength(3)
     expect(markup).not.toContain('今天')

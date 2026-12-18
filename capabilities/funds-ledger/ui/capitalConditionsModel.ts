@@ -1,14 +1,14 @@
-import { etfFlowSignalOutletPolicy, isEtfFlowSignalOutletOpen, type EtfFlowSignalOutletSwitch } from '../../../../contracts/etfFlows'
-import type { ModuleSignal, SignalSeverity } from '../../../../contracts/moduleSignal'
-import type { ModuleSignalRead, ModuleSignalReadFailureCode } from '../../../../contracts/moduleSignalRead'
-import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
-import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import { etfFlowSignalOutletPolicy, isEtfFlowSignalOutletOpen, type EtfFlowSignalOutletSwitch } from '../contracts/etfFlows'
+import type { ModuleSignal, SignalSeverity } from '@capabilities/shared-contracts'
+import type { ModuleSignalRead, ModuleSignalReadFailureCode } from '@capabilities/shared-contracts'
+import type { ModuleSignalAnalysisRead } from '@capabilities/shared-contracts'
+import type { SignalAnalysisStateView } from '@capabilities/shared-contracts'
 import {
   capitalConditionsDailyFlowPolicy,
   capitalConditionsSnapshotPolicy,
   isCanonicalCapitalConditionsSnapshotTime,
   isValidCapitalConditionsDailyFlows
-} from '../../../../contracts/intelligenceQueryContracts'
+} from '../browser'
 import { previousFlowDate, recentFlowDates, type FlowChartRow } from './capitalFlowRows'
 import { projectEtf } from './capitalEtfReading'
 import {

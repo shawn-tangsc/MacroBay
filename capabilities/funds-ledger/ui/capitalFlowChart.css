@@ -16,3 +16,7 @@
   --mi-dashboard-etf-flow-chart-height: 108px;
   --mi-dashboard-etf-flow-axis-width: 42px;
 }
+
+/* 资金卡私有：柱子的形状与高度（`--mi-flow-height` 由面板按数据写入；颜色沿用页面级 `--mi-dashboard-*` 变量）。
+   这一行只从产品 `cryptoDashboard.css` 原样搬进来，其它 6 条属性选择器仍在产品页。 */
+.mi-capital-conditions__chart-day i { width: min(7px, 30%); height: var(--mi-flow-height); border-radius: 1px; background: var(--mi-dashboard-muted); }

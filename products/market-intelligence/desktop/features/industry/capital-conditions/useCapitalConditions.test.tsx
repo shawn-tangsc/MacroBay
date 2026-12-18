@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
+import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
 import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
-import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from './useCapitalConditions'
+import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capabilities/funds-ledger/ui'
 
 const asOf = '2026-08-18T08:00:00.000Z'
 let root: Root | undefined
@@ -229,7 +231,7 @@ async function renderHook(
 }
 
 function Harness({ client, now, reloadKey, retryKey, signalClient }: { client: { querySnapshot: (input: { asOf: string }) => Promise<unknown> }; now: () => Date; reloadKey?: number; retryKey?: number; signalClient?: { query: (input: { asOf: string }) => Promise<ModuleSignalAnalysisRead> } }) {
-  const state = useCapitalConditions({ client: client as never, ...(signalClient ? { signalClient } : {}), now, ...(reloadKey === undefined ? {} : { reloadKey }), ...(retryKey === undefined ? {} : { retryKey }) })
+  const state = useCapitalConditions({ client: client as never, signalClient: signalClient ?? moduleSignalClient, now, ...(reloadKey === undefined ? {} : { reloadKey }), ...(retryKey === undefined ? {} : { retryKey }) })
   const stale = state.state === 'available' && state.stale ? 'true' : 'false'
   const chip = state.state === 'available' && state.etfSignal ? state.etfSignal.state : ''
   return createElement('output', {

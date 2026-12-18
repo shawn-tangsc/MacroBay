@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -8,8 +9,8 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CapitalConditionsPanel } from './CapitalConditionsPanel'
-import type { DashboardCapitalConditionsState } from './capitalConditionsModel'
+import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
+import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
 /**
  * 窗口那句的措辞与它的 ⓘ（产品 2026-11-16 定稿）。
@@ -47,15 +48,14 @@ const available: DashboardCapitalConditionsState = {
 function markup(state: DashboardCapitalConditionsState, language: 'zh-CN' | 'en-US'): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language,
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, {
         text: productText[language].pages.intelligence.portal.dashboard.capitalConditions,
         state,
         onRefresh: () => undefined
       })
-    })
-  }))
+    }) })}))
 }
 
 describe('the flow window label', () => {
@@ -89,11 +89,10 @@ describe('the flow window label', () => {
     const root = createRoot(container)
     await act(async () => root.render(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement(ShellTimeZoneProvider, {
+      children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(CapitalConditionsPanel, { text: zh, state: available, onRefresh: () => undefined })
-      })
-    })))
+      }) })})))
     // 窗口那句的 ⓘ 现在在卡头右格（分区标题旁），表头「总供给」那颗是另一个入口——两处各说各的事。
     const helpButtons = [...container.querySelectorAll<HTMLButtonElement>('.mi-capital-conditions__flow-title button[aria-label="查看说明"]')]
     const windowHelp = helpButtons.at(0)!

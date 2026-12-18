@@ -1,10 +1,11 @@
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
 import {
   projectDashboardCapitalConditionsSnapshot,
   projectEtfFlowAnomalyChip
-} from './capitalConditionsModel'
-import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from './capitalConditionsPresentation'
+} from '@capabilities/funds-ledger/ui'
+import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from '@capabilities/funds-ledger/ui'
 import type { ModuleSignal } from '../../../../contracts/moduleSignal'
 import { isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay } from '@capabilities/event-watch/browser'
 

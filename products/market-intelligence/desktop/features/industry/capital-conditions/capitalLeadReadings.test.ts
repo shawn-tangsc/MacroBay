@@ -1,7 +1,8 @@
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
 import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
-import { capitalLeadGroupsOf } from './capitalLeadReadings'
+import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
 
 /**
  * 资金面卡「外部资金条件」（用户 2026-12-13 选定方案 C，卡底通栏）。

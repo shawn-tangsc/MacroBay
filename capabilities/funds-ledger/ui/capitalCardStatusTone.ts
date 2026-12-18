@@ -1,7 +1,7 @@
 import type { CardStatusLightTone } from '@platform/ui/components/card-status-light'
 
 import type { DashboardCapitalConditionsState } from './capitalConditionsModel'
-import type { SourceCellOff } from '../shared/sourceCellOff'
+import type { SourceCellOff } from './ports'
 
 /**
  * 未羊这张卡的警告灯档位：**按这张卡依赖的源通不通算**（用户 2026-12-09 定，ui-rules §5）。

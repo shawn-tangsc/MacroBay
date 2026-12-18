@@ -20,10 +20,12 @@ import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/ui'
-import { CapitalConditionsPanel, useCapitalConditions, type IntelligenceCapitalConditionsClient } from '../../features/industry/capital-conditions'
-import { useCapitalLeadReadings } from '../../features/industry/capital-conditions/useCapitalLeadReadings'
+import { useCapitalLeadReadings, type DashboardCapitalCellAvailability, type DashboardCapitalCellOff } from '@capabilities/funds-ledger/ui'
+import { CapitalConditionsCardHost } from '../../features/industry/capital-conditions/CapitalConditionsCardHost'
+import type { IntelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
+import '../../shared/styles/sourceAvailability.css'
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
-import type { DashboardCapitalCellAvailability, DashboardCapitalCellOff } from '../../features/industry/capital-conditions/CapitalConditionsPanel'
 
 import { projectPositioningCells } from '@capabilities/derivatives/ui'
 import { useDashboardFeedStatus } from './useDashboardFeedStatus'
@@ -54,7 +56,6 @@ import type { MacroMarketSnapshotClient } from '../../shared/ipc/macroMarketSnap
 import type { MacroRatesSnapshotClient } from '../../shared/ipc/macroRatesSnapshotClient'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { PolicyPathDrawer } from './PolicyPathDrawer'
 import { usePolicyDrawerOverlay } from './usePolicyDrawerOverlay'
@@ -246,7 +247,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   const [capitalReloadKey, setCapitalReloadKey] = useState(0)
   const [capitalRefreshing, setCapitalRefreshing] = useState(false)
   const [capitalRefreshFailed, setCapitalRefreshFailed] = useState(false)
-  const capitalConditionsState = useCapitalConditions({ client: capitalConditionsClient, disabled: !anyReadable(['capital', 'stablecoin'], ['capital', 'etf']), now, reloadKey: capitalReloadKey, revision: dataRevision })
   // 卡底「外部资金条件」（用户 2026-12-13 方案 C）：四条日频读数各取 90 天，缺的由模型分三档。
   const capitalLeadGroups = useCapitalLeadReadings({
     client: leadReadingsClient,
@@ -457,11 +457,10 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       <div className="mi-crypto-dashboard__capital-positioning-row">
         {/* 资金面卡逐格标「没配置 / 没启用」（`ef952ba`），宿主只把两格的状态传进去，
             不用「两格都能读」决定画不画卡——那正是用户骂的整卡隐藏。 */}
-        <CapitalConditionsPanel state={capitalConditionsState} text={text.capitalConditions}
-          onRefresh={() => void refreshCapitalConditions()}
-          refreshing={capitalRefreshing} refreshFailed={capitalRefreshFailed}
-          cellAvailability={capitalCellAvailability}
-          {...(capitalLeadGroups === undefined ? {} : { leadGroups: capitalLeadGroups })} />
+        <CapitalConditionsCardHost client={capitalConditionsClient} disabled={!anyReadable(['capital', 'stablecoin'], ['capital', 'etf'])}
+          now={now} reloadKey={capitalReloadKey} revision={dataRevision} text={text.capitalConditions}
+          onRefresh={() => void refreshCapitalConditions()} refreshing={capitalRefreshing} refreshFailed={capitalRefreshFailed}
+          cellAvailability={capitalCellAvailability} {...(capitalLeadGroups === undefined ? {} : { leadGroups: capitalLeadGroups })} />
       </div>
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}

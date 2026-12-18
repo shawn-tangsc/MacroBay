@@ -1,3 +1,4 @@
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'

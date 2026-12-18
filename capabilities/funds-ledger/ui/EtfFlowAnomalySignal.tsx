@@ -8,8 +8,7 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { Tooltip } from '@platform/ui/components/tooltip'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { SignalDetail, SignalReadIssue, type SignalDetailGroup } from '../shared'
+import { useFundsLedgerChrome, useFundsLedgerText, type FundsLedgerSignalDetailProps } from './FundsLedgerUiContext'
 import type { DashboardEtfSignalChip } from './capitalConditionsModel'
 
 import './capitalSignalDialog.css'
@@ -94,11 +93,12 @@ export function EtfFlowAnomalyChip({ chip, text, onToggle, triggerRef, onRetry }
   /** Re-reads the card; only a retryable failure offers it. */
   onRetry: () => void
 }>): React.ReactElement | null {
-  const resolveText = useProductTextKey()
+  const resolveText = useFundsLedgerText()
+  const chrome = useFundsLedgerChrome()
 
   // 读不到只留一个标记：一句话在悬停/聚焦里，正面上没有那行字。
   if (chip.state === 'unreadable') {
-    return <SignalReadIssue failureCode={chip.failureCode} resolveText={resolveText} />
+    return <>{chrome.renderSignalReadIssue({ failureCode: chip.failureCode, resolveText })}</>
   }
 
   if (chip.state !== 'alert') {
@@ -168,11 +168,12 @@ export function EtfFlowAnomalySignalDetailDialog({ open, onClose, chip, verified
   analysis?: string
 }>): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
-  const resolveText = useProductTextKey()
+  const resolveText = useFundsLedgerText()
+  const chrome = useFundsLedgerChrome()
   // 没有信号就没有可解释的读数；渲染了也只是个空盒子。
   if (chip.state !== 'alert') return null
 
-  const groups: SignalDetailGroup[] = [
+  const groups: NonNullable<FundsLedgerSignalDetailProps['groups']>[number][] = [
     ...(analysis
       ? [{
           labelKey: 'pages.intelligence.portal.dashboard.capitalConditions.signalDetailGroupAnalysis',
@@ -233,10 +234,11 @@ export function EtfFlowAnomalySignalDetailDialog({ open, onClose, chip, verified
       </div>
       {/* 标题不滚：滚的是下面这一块，8 行以上也不会把标题顶走。 */}
       <div className="mi-capital-signal-dialog__scroll">
-        <SignalDetail
-          groups={groups}
-          id={ETF_SIGNAL_DETAIL_ID}
-          titleKey="pages.intelligence.portal.dashboard.capitalConditions.signalDetailDialogTitle" />
+        {chrome.renderSignalDetail({
+          groups,
+          id: ETF_SIGNAL_DETAIL_ID,
+          titleKey: 'pages.intelligence.portal.dashboard.capitalConditions.signalDetailDialogTitle'
+        })}
       </div>
     </div>
   </Modal>

@@ -2,20 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 
 import { QueryDeadlineError, withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
-import type { IntelligenceCapitalConditionsClient } from '../../../shared/ipc/intelligenceCapitalConditionsClient'
-import type { ModuleSignal } from '../../../../contracts/moduleSignal'
-import { isCanonicalCapitalConditionsSnapshotTime } from '../../../../contracts/intelligenceQueryContracts'
-import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
-import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
+import type { FundsLedgerCapitalConditionsClient, FundsLedgerSignalClient } from './ports'
+import type { ModuleSignal } from '@capabilities/shared-contracts'
+import { isCanonicalCapitalConditionsSnapshotTime } from '../browser'
+import type { ModuleSignalAnalysisRead } from '@capabilities/shared-contracts'
 
 import { etfChipAnalysisOf, projectDashboardCapitalConditionsSnapshot, projectEtfFlowAnomalyChip, type DashboardCapitalConditionsState } from './capitalConditionsModel'
 
-type SignalClient = { query: (input: Readonly<{ asOf: string }>) => Promise<ModuleSignalAnalysisRead> }
-
 type Input = {
-  client?: Pick<IntelligenceCapitalConditionsClient, 'querySnapshot'>
-  /** Defaults to the real bridge; a test hands in its own reader. */
-  signalClient?: SignalClient
+  client?: Pick<FundsLedgerCapitalConditionsClient, 'querySnapshot'>
+  /** 信号分析状态读口：由宿主注入（能力包不持有产品 IPC 客户端，没有默认回落）。 */
+  signalClient: FundsLedgerSignalClient
   now: () => Date
   /** Bumped by the panel's 刷新 after it has asked for the sources to be collected again. */
   reloadKey?: number
@@ -75,7 +72,7 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
     // The chip comes from the module's rule, not from the series: the two reads answer different
     // questions and either may fail alone. `undefined` means the signal read itself failed — a
     // different fact from a rule with nothing to say (`[]`), and the chip must not merge them.
-    const signals = readSignals(mountInput.signalClient ?? moduleSignalClient, asOf)
+    const signals = readSignals(mountInput.signalClient, asOf)
 
     // 新一次读已经开始：屏上如果还是终态（没读到 / 没有数据），先回 loading。
     // 否则点「再试一次」后错误态会一直挂到结果回来，读者看不出请求已经重新发出
@@ -129,7 +126,7 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
   return restarting ? LOADING_STATE : state
 }
 
-async function readSignals(client: SignalClient, asOf: string): Promise<ModuleSignalAnalysisRead> {
+async function readSignals(client: FundsLedgerSignalClient, asOf: string): Promise<ModuleSignalAnalysisRead> {
   try {
     // The window belongs to the chip too, but this hook only needs the signal to pick its state.
     return await client.query({ asOf })

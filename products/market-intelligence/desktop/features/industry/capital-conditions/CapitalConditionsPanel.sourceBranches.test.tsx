@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -9,8 +10,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import { cellOffLabel } from '../../../pages/intelligence/dashboardCellOff'
 import { decideCellRead } from '../../../pages/intelligence/dashboardCellEnabled'
-import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from './CapitalConditionsPanel'
-import type { DashboardCapitalConditionsState } from './capitalConditionsModel'
+import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from '@capabilities/funds-ledger/ui'
+import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
 /**
  * 资金面卡的三支（用户 2026-11-11 定，Chief 转述）：
@@ -73,7 +74,7 @@ const withNumbers: DashboardCapitalConditionsState = {
 function render(state: DashboardCapitalConditionsState, cells?: DashboardCapitalCellAvailability): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ShellTimeZoneProvider, {
+    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, {
         text,
@@ -81,8 +82,7 @@ function render(state: DashboardCapitalConditionsState, cells?: DashboardCapital
         onRefresh: () => undefined,
         ...(cells ? { cellAvailability: cells } : {})
       })
-    })
-  }))
+    }) })}))
 }
 
 describe('the capital card, branch one: no usable source at all', () => {

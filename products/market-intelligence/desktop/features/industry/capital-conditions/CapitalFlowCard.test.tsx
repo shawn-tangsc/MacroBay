@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, createElement } from 'react'
@@ -9,8 +10,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { CapitalConditionsPanel } from './CapitalConditionsPanel'
-import type { FlowChartRow } from './capitalFlowRows'
+import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
+import type { FlowChartRow } from '@capabilities/funds-ledger/ui'
 
 const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
 
@@ -98,7 +99,10 @@ function clickLikeMouse(element: HTMLElement): void {
 
 /** 语言与时区都是必填 props；包一层，调用点只写 scopedLang(scopedTz(child))。 */
 const scopedLang = (children: React.ReactElement): React.ReactElement =>
-  createElement(ShellLanguageProvider, { language: 'zh-CN', children })
+  createElement(ShellLanguageProvider, {
+    language: 'zh-CN',
+    children: createElement(ProductFundsLedgerUiProvider, { children })
+  })
 const scopedTz = (children: React.ReactElement): React.ReactElement =>
   createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children })
 
