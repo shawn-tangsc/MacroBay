@@ -1,7 +1,7 @@
 import type { AnalysisLinePersistDeps } from '../analysis/analysisLineRegistry'
-import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeStore } from '../news-sentiment/newsSentimentMagnitudeReader'
+import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeStore } from '@capabilities/intelligence'
 import type { NewsMagnitude } from '@capabilities/intelligence'
-import { readNewsMaterialsOf, type NewsMaterialStore } from '../store/newsMaterialStore'
+import { readNewsMaterialsOf, type NewsMaterialStore } from '@capabilities/intelligence'
 
 /**
  * 判读推送的门槛读口——装配根那一行（用户 2026-12-13）。

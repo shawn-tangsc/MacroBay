@@ -17,7 +17,7 @@ import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentS
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from '@capabilities/intelligence'
 import { createNewsSentimentScoringService } from './newsSentimentScoringService'
-import { createNewsMaterialStoreOrUndefined } from '../store/newsMaterialStore'
+import { createNewsMaterialStoreOrUndefined } from '@capabilities/intelligence'
 import { resolveNewsSentimentModel } from '@capabilities/intelligence'
 import type { createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import type { createNewsSentimentSqliteStore } from '@capabilities/intelligence'

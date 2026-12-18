@@ -4,8 +4,8 @@ import type {
   NewsSentimentItemInput,
   ReadHandlerDeps
 } from './readHandlerContracts'
-import type { NewsMaterialReadResult } from '../store/newsMaterialReadAccess'
-import type { NewsMaterials } from '../store/newsMaterialStore'
+import type { NewsMaterialReadResult } from '@capabilities/intelligence'
+import type { NewsMaterials } from '@capabilities/intelligence'
 
 export async function handleQueryNewsSentiment(
   input: unknown,
@@ -63,7 +63,7 @@ async function defaultNewsMaterials(): Promise<((itemId: string) => NewsMaterial
   if (fallbackReader !== undefined) return fallbackReader
   try {
     const [{ createNewsMaterialReadAccess }, { getIntelligenceProductDataDir }] = await Promise.all([
-      import('../store/newsMaterialReadAccess'),
+      import('@capabilities/intelligence'),
       import('../intelligenceModule')
     ])
     fallbackReader = createNewsMaterialReadAccess({ dataDir: getIntelligenceProductDataDir })

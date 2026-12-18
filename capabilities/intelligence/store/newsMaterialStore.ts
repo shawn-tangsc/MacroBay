@@ -8,7 +8,7 @@ import {
   newsMaterialFieldOf,
   type NewsMaterialRow,
   type NewsMaterialSource
-} from '@capabilities/intelligence'
+} from '../contracts/newsMaterialFields'
 
 /**
  * 新闻素材表（用户 2026-12-13 定）：**一行一个字段**，不存整段题面/答复。

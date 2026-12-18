@@ -12,7 +12,7 @@ import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAn
 import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
 import { newsMarketLinesOf } from './newsMarketLineSource'
 import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger } from './newsAnalysisDetailExtras'
-import type { NewsMaterials } from './newsMaterialStore'
+import type { NewsMaterials } from '@capabilities/intelligence'
 
 /**
  * 殿抽屉里「申猴 · 新闻分析」那一页要的数据（用户 2026-12-12，Chief 派）。

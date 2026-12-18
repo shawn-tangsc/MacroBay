@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { NewsMaterials } from './newsMaterialStore'
+import type { NewsMaterials } from '@capabilities/intelligence'
 import { createNewsDeepReviewStore } from './newsDeepReviewStore'
 import { NEWS_DEEP_REVIEW_TRANSFER_ENABLED, createNewsDeepReviewRecorder } from './newsDeepReviewRecorder'
 

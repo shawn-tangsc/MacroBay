@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsMaterials } from './newsMaterialStore'
+import type { NewsMaterials } from '@capabilities/intelligence'
 import { newsScoringCompositionOf } from './newsScoringComposition'
 
 /**

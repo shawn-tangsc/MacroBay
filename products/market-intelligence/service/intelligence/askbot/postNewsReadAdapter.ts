@@ -20,7 +20,7 @@ import {
   type PostNewsMaterialView,
   type PostNewsReadPort
 } from '@capabilities/we-media'
-import { readNewsMaterialsOf, type NewsMaterialStoredRow } from '../store/newsMaterialStore'
+import { readNewsMaterialsOf, type NewsMaterialStoredRow } from '@capabilities/intelligence'
 import { findItemIdByTitleFrom } from '@capabilities/intelligence'
 
 /** 只读取一口 `news_material`：SQL 与 `createNewsMaterialStore().listByItem` 同形。 */

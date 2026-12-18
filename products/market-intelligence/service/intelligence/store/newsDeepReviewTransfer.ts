@@ -3,7 +3,7 @@ import {
   type NewsDeepReviewPackage
 } from '../../../contracts/newsDeepReviewPackage'
 import type { NewsDeepReviewStore } from './newsDeepReviewStore'
-import type { NewsMaterials } from './newsMaterialStore'
+import type { NewsMaterials } from '@capabilities/intelligence'
 
 /**
  * 新闻判读落库之后的一跳：申猴判了「转深评」就打成包交给巳蛇线。

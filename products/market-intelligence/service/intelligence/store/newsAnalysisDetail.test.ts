@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { newsAnalysisDetailOf, triggerReasonTextOf } from './newsAnalysisDetail'
-import type { NewsMaterials } from './newsMaterialStore'
+import type { NewsMaterials } from '@capabilities/intelligence'
 
 /**
  * 殿抽屉「申猴 · 新闻分析」的投影（用户 2026-12-12）。

@@ -72,14 +72,14 @@ export type IntelligenceAgentToolHandlerDeps = {
   crossAssetOps: CrossAssetOps
   policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
   /** 新闻素材读口（现取现用）：store 由装配根给，handler 不自己开库。 */
-  newsMaterials?: (itemId: string) => import('../store/newsMaterialReadAccess').NewsMaterialReadResult
+  newsMaterials?: (itemId: string) => import('@capabilities/intelligence').NewsMaterialReadResult
   /** Test seam; production opens the product-owned audit store lazily on the first write. */
   changeLog?: AgentChangeLog
 }
 
 type HandlerFactoryDeps = {
   priceCandles: PriceCandlesAccess
-  newsMaterials?: (itemId: string) => import('../store/newsMaterialReadAccess').NewsMaterialReadResult
+  newsMaterials?: (itemId: string) => import('@capabilities/intelligence').NewsMaterialReadResult
   jobRuntime: JobRuntime
   intelligenceModule: IntelligenceModule
   getAppLanguage: () => Promise<AppLanguage>

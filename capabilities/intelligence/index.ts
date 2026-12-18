@@ -197,6 +197,20 @@ export {
   type NewsSentimentAutoAnalysisView
 } from './news-sentiment/newsSentimentAutoAnalysis'
 export { createNewsSentimentRetentionTarget } from './news-sentiment/newsSentimentRetention'
+export {
+  createNewsMaterialStore,
+  createNewsMaterialStoreOrUndefined,
+  readNewsMaterialsOf,
+  type NewsMaterialStore,
+  type NewsMaterials,
+  type NewsMaterialStoredRow
+} from './store/newsMaterialStore'
+export { createNewsMaterialReadAccess, type NewsMaterialReadResult } from './store/newsMaterialReadAccess'
+export {
+  readNewsMagnitudeOf,
+  readNewsMagnitudeOfMaterials,
+  type NewsMagnitudeStore
+} from './news-sentiment/newsSentimentMagnitudeReader'
 export { decideNewsSentimentEscalation, decideNewsSentimentTrigger, itemIdOfEscalationDedupeKey, newsSentimentDedupeKey, newsSentimentEligible, newsSentimentEscalationDedupeKey, newsSentimentEscalationTriggerKey, newsSentimentTriggerKey, newsSentimentTriggerPolicy } from './news-sentiment/newsSentimentTriggerPolicy'
 export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentimentTriggerInput } from './news-sentiment/newsSentimentTriggerPolicy'
 
