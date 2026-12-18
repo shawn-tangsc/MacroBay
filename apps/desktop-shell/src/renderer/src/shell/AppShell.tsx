@@ -100,6 +100,11 @@ type AppShellNavigateDetail = {
    * 不新增事件名。壳层**忽略**这个字段——它是给产品页读的，产品按自己的 `productId` 过滤。
    */
   settingsDrawer?: { productId: string; menuId: string }
+  /**
+   * 「请壳打开设置的某一节」（`platform/ui/shell/settingsNavigation.ts`）：`settingsPanelKey`
+   * 已经把壳切到承载页，这一项留给承载页自己决定要不要展开某个子区；壳层不解释它。
+   */
+  settingsSection?: string
 }
 
 type PlatformModelText = typeof platformText['zh-CN']['models']
