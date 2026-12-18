@@ -1,8 +1,13 @@
 /**
  * 首页真实模式构建器（§11.1.3）：席位/状态/记录/流程/终端/文案兜底的纯数据判据。
  */
+import { DatabaseSync } from 'node:sqlite'
+
 import { describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
+
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { createWorkLogReader } from '@platform/agent-hall/read/workLogReader'
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
@@ -107,6 +112,67 @@ describe('首页真实数据构建', () => {
     // 面板里已有可见任务时不显示面板级说明。
     expect(afterHiding.tasksHiddenFixedRoles).toBeUndefined()
     expect(beforeHiding.tasksHiddenFixedRoles).toBeUndefined()
+  })
+
+  it('走读口③：经 list({reportableOnly:true}) 隐藏固定角色行后，今日用量与连线与隐藏前一致', () => {
+    const db = new DatabaseSync(':memory:')
+    const table = workLogPolicy.table
+    db.exec(`create table ${table} (
+      seq integer primary key autoincrement,
+      work_key text not null,
+      revision integer not null,
+      event_kind text not null,
+      status text not null,
+      actor_key text not null,
+      title_key text not null,
+      title_params_json text not null,
+      occurred_at text not null,
+      recorded_at text not null,
+      detail_ref_json text not null,
+      payload_json text not null,
+      trigger_rule_id text,
+      handoff_to text,
+      accepted_from text
+    )`)
+    const now = new Date().toISOString()
+    const insert = db.prepare(`insert into ${table}
+      (work_key, revision, event_kind, status, actor_key, title_key, title_params_json,
+       occurred_at, recorded_at, detail_ref_json, payload_json, trigger_rule_id, handoff_to, accepted_from)
+      values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    insert.run('run:visible', 1, 'work', 'succeeded', 'lead-a', 'title.key', JSON.stringify({ object: '对象' }), now, now, '{}', JSON.stringify({ tokens: { input: 100, output: 50 } }), null, 'lead-b', null)
+    insert.run('chief:dispatch:1', 1, 'work', 'succeeded', 'chief', 'workLog.hall.chiefDispatch', JSON.stringify({ target: '乙' }), now, now, '{}', JSON.stringify({ target: '乙', tokens: { input: 1200, output: 300 } }), null, 'lead-b', null)
+    insert.run('channel:reply:1', 1, 'work', 'succeeded', 'channel-bot', 'workLog.hall.channelReply', '{}', now, now, '{}', JSON.stringify({ tokens: { input: 400, output: 100 } }), null, null, 'lead-a')
+    // skipped 已被 SQL 状态过滤排除，不应计数或进入 hidden items。
+    insert.run('chief:skipped:1', 1, 'work', 'skipped', 'chief', 'workLog.hall.chiefDispatch', JSON.stringify({ target: '丙' }), now, now, '{}', '{}', null, null, null)
+    const reader = createWorkLogReader(db, { leadActorKeys: ['lead-a', 'lead-b'] })
+    const page = reader.list({ reportableOnly: true, limit: 10 })
+    expect(page.items.map((item) => item.workKey)).toEqual(['run:visible'])
+    expect(page.hiddenFixedRoleCount).toBe(2)
+    expect(page.hiddenFixedRoleItems?.map((item) => item.workKey).sort()).toEqual(['channel:reply:1', 'chief:dispatch:1'])
+
+    const allItems = [...page.items, ...(page.hiddenFixedRoleItems ?? [])]
+    const before = buildHomeLiveScreen({
+      language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: allItems, lines: [],
+      hiddenFixedRoleCount: 0,
+      copyTexts: new Array(homeCopyRequestsOf(allItems).length).fill(null)
+    })
+    const after = buildHomeLiveScreen({
+      language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: page.items,
+      hiddenFixedRoleItems: page.hiddenFixedRoleItems, lines: [],
+      hiddenFixedRoleCount: page.hiddenFixedRoleCount ?? 0,
+      copyTexts: new Array(homeCopyRequestsOf(allItems).length).fill(null)
+    })
+    const visibleOnly = buildHomeLiveScreen({
+      language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: page.items, lines: [],
+      hiddenFixedRoleCount: 0,
+      copyTexts: new Array(homeCopyRequestsOf(page.items).length).fill(null)
+    })
+    expect(after.usage).toEqual(before.usage)
+    expect(after.flows).toEqual(before.flows)
+    expect(after.usage.title).not.toBe(visibleOnly.usage.title)
+    expect(after.flows).not.toEqual(visibleOnly.flows)
+    expect(after.tasks.map((task) => task.id)).toEqual(['run:visible'])
+    db.close()
   })
 
   it('席位 = coordinator + external + 名册 lead（按 order）；缺席不画；状态按 statusSummary+enabled 推出', () => {

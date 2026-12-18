@@ -43,13 +43,9 @@ export function hasReportableObjectOf(facts: WorkLogListFacts): boolean {
   return object !== '' && !object.includes(WORK_LOG_OBJECT_UNAVAILABLE)
 }
 
-/**
- * 「只按内容看，这一行可不可汇报」——不含固定角色判据。
- *
- * 固定角色隐藏说明与首页数据补全都按这条算：只有**本来可汇报、仅因固定角色这一条被藏**的行
- * 才算「隐藏的固定角色行」；无对象/无摘要/对账之外的其他隐藏原因不能算到固定角色头上。
- */
-export function isReportableWorkLogContentOf(facts: WorkLogListFacts): boolean {
+export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
+  // 固定角色（chief 自测/拉群、channel-bot 频道应答）只进 zsh 流水，不进任务列表（2026-12-18 用户决定）。
+  if (isFixedRoleWorkLogActor(facts.actorKey)) return false
   // 进行中与失败：状态本身就是内容，不拿「有没有对象/摘要」再判一次。
   if (facts.status === 'running' || facts.status === 'failed') return true
   if (hasReportableObjectOf(facts)) return true
@@ -57,10 +53,4 @@ export function isReportableWorkLogContentOf(facts: WorkLogListFacts): boolean {
   if (summary !== '' && !summary.includes(WORK_LOG_SUMMARY_UNAVAILABLE)) return true
   if (facts.recordCount !== undefined) return true
   return facts.detailRef.reconciled === true
-}
-
-export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
-  // 固定角色（chief 自测/拉群、channel-bot 频道应答）只进 zsh 流水，不进任务列表（2026-12-18 用户决定）。
-  if (isFixedRoleWorkLogActor(facts.actorKey)) return false
-  return isReportableWorkLogContentOf(facts)
 }

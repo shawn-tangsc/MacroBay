@@ -10,7 +10,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { workLogPolicy } from '../contracts/workLog'
-import { isFixedRoleWorkLogActor, isReportableWorkLogContentOf, isReportableWorkLogOf } from './workLogListFilter'
+import { isFixedRoleWorkLogActor, isReportableWorkLogOf } from './workLogListFilter'
 import type { WorkLogListItem, WorkLogListQueryInput, WorkLogPage } from './workLogShapes'
 
 /** 首屏默认 10 条（用户 2026-12-14 真机定）；上限 100。 */
@@ -110,9 +110,7 @@ export function createWorkLogListQuery(input: Readonly<{
       const mapped = pageRows.map(itemOf)
       if (reportableOnly) {
         for (const item of mapped) {
-          if (isFixedRoleWorkLogActor(item.actorKey)) {
-            if (isReportableWorkLogContentOf(item)) rememberHiddenFixedRole(item)
-          }
+          if (isFixedRoleWorkLogActor(item.actorKey)) rememberHiddenFixedRole(item)
         }
       }
       const items = mapped.filter(keep)
@@ -143,7 +141,7 @@ export function createWorkLogListQuery(input: Readonly<{
         if (collected.length >= limit) break
         const item = itemOf(row)
         if (reportableOnly && isFixedRoleWorkLogActor(item.actorKey)) {
-          if (isReportableWorkLogContentOf(item)) rememberHiddenFixedRole(item)
+          rememberHiddenFixedRole(item)
           continue
         }
         if (keep(item)) collected.push(item)
@@ -173,7 +171,7 @@ export function createWorkLogListQuery(input: Readonly<{
       for (const row of perActor) {
         const item = itemOf(row)
         if (reportableOnly && isFixedRoleWorkLogActor(item.actorKey)) {
-          if (isReportableWorkLogContentOf(item)) rememberHiddenFixedRole(item)
+          rememberHiddenFixedRole(item)
           continue
         }
         if (!keep(item) || sentinelByActor.has(item.actorKey)) continue

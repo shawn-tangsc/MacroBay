@@ -73,5 +73,7 @@ describe('home.panels.tasksFixedRoleOnly 文案守卫（界面设计 2026-12-18 
       expect(en, `en 不应出现 ${forbidden}`).not.toContain(forbidden)
     }
     expect(en).not.toMatch(/left|stream|recorded/iu)
+    expect(en).toContain('Chief')
+    expect(en).toContain('Founder')
   })
 })

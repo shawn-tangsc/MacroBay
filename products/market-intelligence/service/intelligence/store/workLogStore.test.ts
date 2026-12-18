@@ -79,6 +79,7 @@ function rawInsert(database: DatabaseSync, overrides: Readonly<{
   actorKey?: string
   handoffTo?: string
   acceptedFrom?: string
+  titleParams?: Readonly<Record<string, unknown>>
   payload?: Readonly<Record<string, unknown>>
 }> = {}): void {
   rawCounter += 1
@@ -97,7 +98,7 @@ function rawInsert(database: DatabaseSync, overrides: Readonly<{
     overrides.actorKey ?? 'zodiac-rat',
     null, null,
     'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction',
-    '{}', '{}', JSON.stringify(overrides.payload ?? {}),
+    JSON.stringify(overrides.titleParams ?? {}), '{}', JSON.stringify(overrides.payload ?? {}),
     overrides.handoffTo ?? null,
     overrides.acceptedFrom ?? null
   )
@@ -544,9 +545,6 @@ describe('workLog.list：游标、折叠与非法请求', () => {
       payload: { tokens: { input: 40, output: 10 } }, acceptedFrom: 'zodiac-snake'
     })
     rawInsert(db, { workKey: 'snake:post-1', actorKey: 'zodiac-snake', status: 'running' })
-    // 另一个固定角色行没有任何可汇报内容（succeeded、无对象/摘要/对账）：它本来就会被内容判据筛掉，
-    // 不能算进「仅因固定角色被藏」的计数与补全数据（认错判据就是撒谎）。
-    rawInsert(db, { workKey: 'chief:empty', actorKey: 'chief', status: 'succeeded' })
 
     const page = store.list({ reportableOnly: true, limit: 10 })
     expect(page.items.map((item) => item.workKey)).toEqual(['snake:post-1'])
@@ -568,6 +566,38 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     )
     expect(all.hiddenFixedRoleCount).toBe(0)
     expect(all.hiddenFixedRoleItems).toBeUndefined()
+  })
+
+  it('走读口①：succeeded 的 chief 派活只有 target、无 object/summary，也计入隐藏固定角色并出现在 hidden items', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    rawInsert(db, {
+      workKey: 'chief:dispatch:ask-1', actorKey: 'chief', status: 'succeeded',
+      titleParams: { target: '申猴 · 情报黑市' }, payload: { target: '申猴 · 情报黑市' }
+    })
+    const page = store.list({ reportableOnly: true, limit: 10 })
+    expect(page.items).toEqual([])
+    expect(page.hiddenFixedRoleCount).toBe(1)
+    expect(page.hiddenFixedRoleItems?.map((item) => item.workKey)).toEqual(['chief:dispatch:ask-1'])
+    expect(page.hiddenFixedRoleItems?.[0]).toMatchObject({
+      actorKey: 'chief',
+      status: 'succeeded',
+      titleParams: { target: '申猴 · 情报黑市' }
+    })
+    expect(page.hiddenFixedRoleItems?.[0]?.summary).toBeUndefined()
+    expect(page.hiddenFixedRoleItems?.[0]?.titleParams).not.toHaveProperty('object')
+  })
+
+  it('走读口②：skipped 的固定角色行被 SQL 状态过滤排除，不计数也不进 hidden items', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    rawInsert(db, { workKey: 'chief:skipped', actorKey: 'chief', status: 'skipped', eventKind: 'work' })
+    const page = store.list({ reportableOnly: true, limit: 10 })
+    expect(page.items).toEqual([])
+    expect(page.hiddenFixedRoleCount).toBe(0)
+    expect(page.hiddenFixedRoleItems).toBeUndefined()
   })
 
   it('游标失效：afterSeq 落在 oldestSeq-1 之前才算过期', () => {

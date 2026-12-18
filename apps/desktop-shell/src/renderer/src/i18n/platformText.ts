@@ -3306,7 +3306,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
         tasksEmpty: 'No work records yet',
-        tasksFixedRoleOnly: 'Only module work is listed here; actions by the coordinator and the channel handler are not shown as tasks.',
+        tasksFixedRoleOnly: 'Only module work is listed here; actions by the Chief and the Founder are not shown as tasks.',
         openTask: 'Open details: {name} · {job} · {badge}'
       },
       fixed: {
