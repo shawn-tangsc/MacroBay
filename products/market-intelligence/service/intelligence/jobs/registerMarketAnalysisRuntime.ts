@@ -69,7 +69,7 @@ import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
 import { createNewsDeepReviewStoreOrUndefined } from '../store/newsDeepReviewStore'
 import { createNewsReadingHistoryLookup } from '../analysis/newsReadingHistoryStore'
 import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabilities/intelligence'
-import { createMaterialFirstMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
+import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier } from './analysisNewsPushMagnitudeWiring'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
@@ -208,6 +208,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     recordNewsDeepReview,
     ...(newsMaterials === undefined ? {} : { recordNewsMaterials: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => { newsMaterials.append(rows) } }),
+    /**
+     * 到达提醒（2026-12-19 行为修复）：素材写成功后由新闻线调用；读口只从素材表取量级，
+     * 不回落到旧评分字段。素材库没打开时整条 dep 不注入——没有素材就没有「这条有多大」。
+     */
+    ...(newsMaterials === undefined ? {} : {
+      notifyNewsArrivalFromMaterials: createNewsArrivalNotifier({
+        newsMaterials: () => newsMaterials,
+        submit: input.submitNotification
+      })
+    }),
     repository,
     // 原文存档：每次模型调用一行，提示词在调用前落盘、回答在回来后回填。存储那半在
     // `repository.analysisIo`，这里只是把它交给编排器，不另开一条写路径。

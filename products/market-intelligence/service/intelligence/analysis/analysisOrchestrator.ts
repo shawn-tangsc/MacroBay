@@ -567,6 +567,7 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         ...(deps.recordDragonHall === undefined ? {} : { recordDragonHall: deps.recordDragonHall }),
         ...(deps.recordNewsDeepReview === undefined ? {} : { recordNewsDeepReview: deps.recordNewsDeepReview }),
         ...(deps.recordNewsMaterials === undefined ? {} : { recordNewsMaterials: deps.recordNewsMaterials }),
+        ...(deps.notifyNewsArrivalFromMaterials === undefined ? {} : { notifyNewsArrivalFromMaterials: deps.notifyNewsArrivalFromMaterials }),
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
         ...(deps.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: deps.newsPushMagnitudeOf }),
         // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。

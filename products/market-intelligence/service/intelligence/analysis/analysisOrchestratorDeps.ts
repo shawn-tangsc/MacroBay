@@ -89,6 +89,8 @@ export type AnalysisOrchestratorDeps = Readonly<{
   recordNewsDeepReview?: AnalysisLinePersistDeps['recordNewsDeepReview']
   /** 判读素材行写入口（素材表归评分侧建）；缺省＝不写，写失败只记诊断。 */
   recordNewsMaterials?: AnalysisLinePersistDeps['recordNewsMaterials']
+  /** 新闻线的桌面到达提醒：素材写成功后调用，读口与提交在装配侧（2026-12-19 行为修复）。 */
+  notifyNewsArrivalFromMaterials?: AnalysisLinePersistDeps['notifyNewsArrivalFromMaterials']
   /**
    * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。

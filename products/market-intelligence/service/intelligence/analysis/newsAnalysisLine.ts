@@ -114,6 +114,14 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     const newsTitle = newsTitleOf(deps.snapshot)
     const newsUrl = triggeredFact?.sourceUrl
       ?? deps.snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.sourceUrl
+    // 到达提醒要的是这条新闻的发布时刻（与身份行同一出处：证据引用里的 `publishedAt`；
+    // 取不到才退触发事实的观测时刻）。两样都没有就不发——不知道发布时刻就判不了 6 小时新鲜度。
+    const publishedAt = deps.snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.publishedAt
+      ?? (typeof triggeredFact?.observedAt === 'string' ? triggeredFact.observedAt : undefined)
+    // 来源名与推送同一份（语言感知；未登记返回 `undefined` → 通知不发，内部 slug 不上屏）。
+    const sourceName = typeof triggeredFact?.sourceId === 'string'
+      ? sourceDisplayNameFor(triggeredFact.sourceId, deps.proseLanguage ?? 'zh-CN', productSourceCatalogReader)
+      : undefined
     // 时间轴要写（用户 2026-12-07）：十二生肖殿读的就是时间轴，不写就等于把申猴干的活藏起来。
     // 市场面那三件仍不碰——预测、组当前结论指针、会话摘要（`recordGroupPointer: false`）。
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory,
@@ -121,13 +129,40 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], timeline, recordGroupPointer: false })
     // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再从整段原文里解析。
     // 写失败只记一行诊断——素材是附加物，不许把一次成功的判读变成失败。
+    let materialsWritten = false
     if (deps.recordNewsMaterials !== undefined) {
       try {
         deps.recordNewsMaterials(newsInterpretationMaterialRowsOf(record, deps.now))
+        materialsWritten = true
       } catch (error) {
         console.log(JSON.stringify({
           marker: 'MI_NEWS_MATERIAL_WRITE_FAILED',
           runId: run.id,
+          message: error instanceof Error ? error.message : String(error)
+        }))
+      }
+    }
+    /**
+     * 桌面到达提醒（2026-12-19 行为修复）：原来的触发点在评分落库、读 `record.impactGrade`，
+     * 而那一格没有写入点，提醒恒不触发。现在改在素材真的写下去之后：读口从 `news_material`
+     * 取量级（装配侧），这里只交这一条的身份；写失败不发，抛错不影响已经成功的判读。
+     */
+    if (materialsWritten && deps.notifyNewsArrivalFromMaterials !== undefined
+      && publishedAt !== undefined && newsTitle !== undefined && newsTitle.length > 0) {
+      try {
+        await deps.notifyNewsArrivalFromMaterials({
+          itemId,
+          headline: newsTitle,
+          ...(sourceName === undefined ? {} : { sourceName }),
+          publishedAt,
+          timeZone: deps.timeZone ?? 'UTC',
+          now: deps.now
+        })
+      } catch (error) {
+        console.log(JSON.stringify({
+          marker: 'MI_NEWS_ARRIVAL_NOTICE_FAILED',
+          runId: run.id,
+          itemId,
           message: error instanceof Error ? error.message : String(error)
         }))
       }

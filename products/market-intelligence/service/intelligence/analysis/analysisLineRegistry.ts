@@ -72,6 +72,21 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 表归评分侧那条线建，这里只交行；不注入＝不写（老装配一字不变），写失败只记诊断、不改判读结果。
    */
   recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => void
+  /**
+   * 桌面到达提醒（2026-12-19 行为修复）：**素材写成功之后**调用。
+   *
+   * 读口与提交都在装配侧（`createNewsArrivalNotifier`），这里只交这一条的标识；量级从
+   * `news_material` 读，**不回落** `record.impactGrade`/`strength`。抛错不许影响判读结果，
+   * 调用点自己接住。
+   */
+  notifyNewsArrivalFromMaterials?: (input: Readonly<{
+    itemId: string
+    headline: string
+    sourceName?: string
+    publishedAt: string
+    timeZone: string
+    now: string
+  }>) => Promise<void>
   /** 冻结快照：市场推送要写 as-of，新闻线只读不改。 */
   snapshot: EvidenceSnapshot
   now: string

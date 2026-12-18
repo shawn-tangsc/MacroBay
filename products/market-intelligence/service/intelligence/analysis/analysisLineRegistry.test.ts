@@ -470,6 +470,75 @@ it('推送来源写人话：`binance-square-news` 必须显示成展示名，绝
   }
 })
 
+it('素材写成功之后才请求到达提醒，并带上这一条的身份（2026-12-19 行为修复）', async () => {
+  // 到达提醒原来是「评分落库」触发，但量级早已改由申猴第一问打分、`record.impactGrade` 没有写入点，
+  // 所以恒不触发。现在触发点移到素材写成功之后；读口与提交都在装配侧，这里只钉「写成功才调、参数对」。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    const triggered = snapshot(true)
+    const headline = '某条新闻标题'
+    const facts = [{ ...triggered.facts[0]!, subjectLabel: headline, sourceId: 'binance-square-news' }]
+    const withNews = {
+      ...triggered, facts,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withNews)
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-arrival' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withNews.id, snapshotHash: withNews.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const order: string[] = []
+    const recordNewsMaterials = vi.fn(() => { order.push('materials') })
+    const notifyNewsArrivalFromMaterials = vi.fn(async (_input: Record<string, unknown>) => {
+      order.push('notice')
+    })
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: withNews, now: later, idFactory: () => 'mi-as-news-arrival',
+      timeZone: 'UTC', proseLanguage: 'zh-CN',
+      recordNewsMaterials, notifyNewsArrivalFromMaterials
+    })
+
+    expect(recordNewsMaterials).toHaveBeenCalledTimes(1)
+    expect(notifyNewsArrivalFromMaterials).toHaveBeenCalledTimes(1)
+    // 读口拿的是**写下去之后**才有的素材，所以顺序必须是先写后提醒。
+    expect(order).toEqual(['materials', 'notice'])
+    expect(notifyNewsArrivalFromMaterials).toHaveBeenCalledWith({
+      itemId,
+      headline,
+      sourceName: '币安广场',
+      publishedAt: asOf,
+      timeZone: 'UTC',
+      now: later
+    })
+  } finally {
+    repository.close()
+  }
+})
+
+it('素材写失败就不请求到达提醒（不拿没落库的量级弹）', async () => {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news', 'mi-ar-news-arrival-failed')
+    const notifyNewsArrivalFromMaterials = vi.fn(async () => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news-arrival-failed',
+      recordNewsMaterials: () => { throw new Error('disk full') },
+      notifyNewsArrivalFromMaterials
+    })
+
+    expect(notifyNewsArrivalFromMaterials).not.toHaveBeenCalled()
+  } finally {
+    repository.close()
+  }
+})
+
 it('推送正文就是五段模板：段 1 用事件时间，没写就不说（不印「未写明」）', async () => {
   // 用户 2026-12-08「没说明时间，就不要具体说了」：正文没写事件时间，段 1 不出现任何字样；
   // 写了就按事件时间印——**不许拿发布时间顶**（发布时间在原文链接里）。
