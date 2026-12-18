@@ -149,6 +149,7 @@ export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
     product: string
     entry: string
     params: Readonly<Record<string, string>>
+    selector: string
   }>) => Promise<import('@platform/desktop/main/window/offscreenCaptureWindow').OffscreenCaptureOutcome>
 }
 

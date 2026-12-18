@@ -26,6 +26,7 @@ export function createBriefingPosterRuntime(input: Readonly<{
     product: string
     entry: string
     params: Readonly<Record<string, string>>
+    selector: string
   }>) => Promise<OffscreenCaptureOutcome>
   productId?: string
   entryId?: string
@@ -47,7 +48,8 @@ export function createBriefingPosterRuntime(input: Readonly<{
     capture: (target) => capture({
       product,
       entry,
-      params: { date: target.date, periodId: target.periodId, locale: target.locale as DailyBriefingLocale }
+      params: { date: target.date, periodId: target.periodId, locale: target.locale as DailyBriefingLocale },
+      selector: '.mi-brief-poster'
     }),
     files: posterFiles,
     store: posters
