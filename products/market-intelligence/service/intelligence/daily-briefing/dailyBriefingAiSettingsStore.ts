@@ -2,7 +2,7 @@ import { copyFile, readFile } from 'node:fs/promises'
 
 import { writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
-import { normalizeDailyBriefingAiSettings, type DailyBriefingAiSettings } from '@capabilities/data-sources'
+import { normalizeDailyBriefingAiSettings, type DailyBriefingAiSettings } from '@capabilities/briefing'
 
 /**
  * What the file said. `absent` and `unreadable` are different facts: the reader who never
