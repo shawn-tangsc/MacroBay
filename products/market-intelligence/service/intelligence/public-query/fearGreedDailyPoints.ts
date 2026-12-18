@@ -47,6 +47,21 @@ export function readFearGreedDailyPoints(input: {
     const items = input.pipeline.listItems()
     if (!Array.isArray(metrics) || !Array.isArray(items)) return { state: 'unavailable' }
 
+    // Index the items once. The per-metric `items.filter(...)` this replaces scanned every
+    // item for every release — with the real state (391 releases × 11,510 items) validation
+    // ran ~4.5M times and held the main event loop for ~5 s per read. One pass preserves the
+    // "exactly one item owns this id" rule; a duplicated id still fails closed below.
+    const itemsById = new Map<string, Record<string, unknown>[]>()
+    for (const value of items) {
+      const itemRecord = safeRecord(value)
+      if (!itemRecord) continue
+      const itemId = safeNonEmptyString(itemRecord, 'itemId')
+      if (!itemId) continue
+      const held = itemsById.get(itemId)
+      if (held === undefined) itemsById.set(itemId, [itemRecord])
+      else held.push(itemRecord)
+    }
+
     const candidates: Candidate[] = []
     for (const metric of metrics) {
       if (!isFixedFearGreedMetric(metric)) continue
@@ -57,13 +72,10 @@ export function readFearGreedDailyPoints(input: {
 
       const itemId = safeNonEmptyString(record, 'itemId')
       if (!itemId) { if (input.tolerateBadEntries) { skipped += 1; continue } return { state: 'unavailable' } }
-      const linkedItems = items.filter((item) => {
-        const itemRecord = safeRecord(item)
-        return itemRecord && safeNonEmptyString(itemRecord, 'itemId') === itemId
-      })
-      if (linkedItems.length !== 1) { if (input.tolerateBadEntries) { skipped += 1; continue } return { state: 'unavailable' } }
-      const linkedItem = safeRecord(linkedItems[0])
-      if (!linkedItem || linkedItem.sourceId !== fearGreedSnapshotPolicy.sourceId || !isCanonicalFearGreedSnapshotTime(linkedItem.detectedAt)) {
+      const linkedItems = itemsById.get(itemId)
+      if (linkedItems === undefined || linkedItems.length !== 1) { if (input.tolerateBadEntries) { skipped += 1; continue } return { state: 'unavailable' } }
+      const linkedItem = linkedItems[0]
+      if (linkedItem.sourceId !== fearGreedSnapshotPolicy.sourceId || !isCanonicalFearGreedSnapshotTime(linkedItem.detectedAt)) {
         if (input.tolerateBadEntries) { skipped += 1; continue }
         return { state: 'unavailable' }
       }

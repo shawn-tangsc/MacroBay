@@ -82,6 +82,16 @@ describe('readFearGreedDailyPoints', () => {
       })
     })).toEqual({ state: 'unavailable' })
   })
+
+  it('still fails closed when two items share the linked id (the index must not pick one)', () => {
+    expect(readFearGreedDailyPoints({
+      asOf,
+      pipeline: pipeline({
+        metrics: [metric()],
+        items: [item(), item({ primaryRawRecordId: 'raw-2' })]
+      })
+    })).toEqual({ state: 'unavailable' })
+  })
 })
 
 function pipeline(input: { metrics?: MetricIntelligenceEvent[]; items?: IntelligenceItem[] }): IntelligencePipeline {
