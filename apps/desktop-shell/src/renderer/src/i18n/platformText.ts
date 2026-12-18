@@ -1782,7 +1782,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: '加载更早的记录',
         rolesEmpty: '还没有角色',
         tasksEmpty: '还没有工作记录',
-        tasksFixedRoleOnly: '这里只列各模块的工作；协调与对外频道的动作已记在左侧流水里。',
+        tasksFixedRoleOnly: '这里只列各模块的工作；小道童与祖师爷的动作不在任务里显示。',
         openTask: '打开详情：{name} · {job} · {badge}'
       },
       fixed: {
@@ -3306,7 +3306,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
         tasksEmpty: 'No work records yet',
-        tasksFixedRoleOnly: 'Only module work is listed here; coordination and channel actions are recorded in the stream on the left.',
+        tasksFixedRoleOnly: 'Only module work is listed here; actions by the coordinator and the channel handler are not shown as tasks.',
         openTask: 'Open details: {name} · {job} · {badge}'
       },
       fixed: {
