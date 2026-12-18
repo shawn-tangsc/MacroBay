@@ -6,7 +6,7 @@ import {
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
-import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
+import { newsBudgetLimits } from '@capabilities/intelligence'
 import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'

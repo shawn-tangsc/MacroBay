@@ -181,7 +181,7 @@ export { isUsableChineseTitle, usableTranslatedTitle } from './news-sentiment/ne
 
 /* ── 新闻情绪契约与触发策略（contracts/ + newsSentimentTriggerPolicy） ──────
  * 第 2 批搬入：到达提醒句式、材料字段、工作记录内容、存储原因、触发/升级策略。
- * newsBudgetLimits 判回产品（产品策略数值，将来经端口注入），不在这里导出。 */
+ * 预算/频次策略（newsBudgetLimits）按 §4.1 随包：它是本能力的批大小策略，不是产品注入值。 */
 export { NEWS_ARRIVAL_HEADLINE_LIMIT, newsArrivalTemplates, readerTimeLabel, renderNewsArrival } from './contracts/newsArrivalSentences'
 export { newsMaterialFieldOf, newsMaterialFields } from './contracts/newsMaterialFields'
 export type { NewsMaterialRow, NewsMaterialSource } from './contracts/newsMaterialFields'
@@ -190,6 +190,7 @@ export type { NewsSentimentStorageReason } from './contracts/newsSentimentStorag
 export { newsWorkLogContentOf, newsWorkLogSummaryOf, newsWorkLogTextOf } from './contracts/newsWorkLogContent'
 export type { NewsWorkLogContent, NewsWorkLogJudgement } from './contracts/newsWorkLogContent'
 export { newsQualityCriteria } from './contracts/newsQualityCriteria'
+export { newsBudgetLimits } from './contracts/newsBudgetLimits'
 export type { NewsQualityLanguage } from './contracts/newsQualityCriteria'
 export {
   resolveNewsSentimentAutoAnalysis,

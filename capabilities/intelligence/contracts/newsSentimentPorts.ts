@@ -48,9 +48,6 @@ export type SourceCoveragePort = (input: Readonly<{
   enabledSourceIds?: ReadonlySet<string>
 }>) => readonly NewsSentimentCoverageRow[]
 
-/** 配额是产品策略数值（`scanLimit` / `memberKeys` 现值在产品的 `newsBudgetLimits`），注入。 */
-export type NewsQuotaPort = Readonly<{ scanLimit: number; memberKeys: number }>
-
 // ── P2 管道 / 素材 / 账本 ──────────────────────────────────
 
 /** 采集草稿：能力自持最小字段集，不引产品的 `AppendRawRecordInput`。 */
@@ -108,9 +105,6 @@ export type PlatformHooksPort = Readonly<{
   searchWeb?(input: Readonly<{ keywords: readonly string[] }>): Promise<unknown>
   getProviderState?(): unknown
 }>
-
-/** 保留策略是产品注入（保留多久是本产品的策略），执行由产品的清理 job 提供。 */
-export type RetentionPort = Readonly<{ keepMs: number; sweep(): void }>
 
 // ── P4 身份 ────────────────────────────────────────────────
 

@@ -1,4 +1,4 @@
-import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
+import { newsBudgetLimits } from '@capabilities/intelligence'
 import { describe, expect, it } from 'vitest'
 
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'

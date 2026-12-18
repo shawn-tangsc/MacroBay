@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '@capabilities/intelligence'
-import { newsBudgetLimits } from '../../contracts/newsBudgetLimits'
+import { newsBudgetLimits } from '@capabilities/intelligence'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from '@capabilities/intelligence'
 import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './square-hot-topics/squareHotTopicsPatrolRun'

@@ -1,4 +1,4 @@
-import { newsBudgetLimits } from './newsBudgetLimits'
+import { newsBudgetLimits } from '@capabilities/intelligence'
 import { isCanonicalSignalTime, moduleSignalPolicy, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
 import { isSignalWindow } from '@capabilities/shared-contracts'
 import type { SignalWithWindow as SharedSignalWithWindow } from '@capabilities/shared-contracts'
