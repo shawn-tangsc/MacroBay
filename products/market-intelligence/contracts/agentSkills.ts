@@ -30,7 +30,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'news-sentiment-analysis-skill-v1',
     title: '舆情事件分析',
     description: '按一条已发布情报的强度与标的做条件式判断，写法与五段话术（用户 2026-11-27）。',
-    module: './agents/skills/news-sentiment-analysis'
+    module: '@capabilities/intelligence/skills/news-sentiment-analysis'
   },
   {
     id: 'market-state-skill-v1',

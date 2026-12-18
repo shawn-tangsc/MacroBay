@@ -14,7 +14,7 @@ import { agentRoles } from '../../contracts/agentRoles'
  * 两条职责与一条边界，角色描述与技能文档必须同时写着；删掉任何一条就红。
  */
 const ROLE_DUTIES = ['重点舆情解读', '定时巡热点'] as const
-const SKILL_PATH = join(process.cwd(), 'products/market-intelligence/agents/skills/news-sentiment-analysis/SKILL.md')
+const SKILL_PATH = join(process.cwd(), 'capabilities/intelligence/skills/news-sentiment-analysis/SKILL.md')
 
 describe('申猴的职责（角色 + 技能文档）', () => {
   const role = agentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')

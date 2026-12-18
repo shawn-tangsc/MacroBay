@@ -87,12 +87,23 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
       },
       "dependsOn": [],
+      "sources": [
+        {
+          "id": "defillama-tvl",
+          "source": "defillama",
+          "endpoint": "https://api.llama.fi/v2/chains",
+          "parser": {
+            "module": "./sources/defillamaParser.ts",
+            "export": "parseDefillamaTvlPayload"
+          }
+        }
+      ],
       "agents": [
         {
           "id": "zodiac-goat",
@@ -113,7 +124,73 @@ export const capabilityRegistry = [
         }
       ]
     },
-    load: () => import("../funds-ledger/capability.manifest")
+    load: () => import("../funds-ledger/capability.manifest"),
+    loadSourceParsers: {
+      "defillama-tvl": () => import("../funds-ledger/sources/defillamaParser.ts")
+    }
+  },
+  {
+    id: "intelligence",
+    declaration: {
+      "id": "intelligence",
+      "version": 1,
+      "name": {
+        "zh-CN": "情报黑市",
+        "en-US": "Intelligence"
+      },
+      "dependsOn": [],
+      "agents": [
+        {
+          "id": "zodiac-monkey",
+          "role": "lead",
+          "title": {
+            "zh-CN": "申猴",
+            "en-US": "Monkey"
+          },
+          "roleTitle": {
+            "zh-CN": "情报黑市",
+            "en-US": "Intelligence"
+          },
+          "color": "violet",
+          "order": 900,
+          "skills": [
+            "news-sentiment-analysis",
+            "plain-speech"
+          ]
+        },
+        {
+          "id": "zodiac-monkey-fetch",
+          "role": "deputy",
+          "owner": "zodiac-monkey",
+          "title": {
+            "zh-CN": "青尾",
+            "en-US": "Qingwei"
+          },
+          "color": "violet",
+          "order": 901,
+          "skills": [
+            "news-sentiment-analysis",
+            "plain-speech"
+          ]
+        },
+        {
+          "id": "zodiac-monkey-digest",
+          "role": "deputy",
+          "owner": "zodiac-monkey",
+          "title": {
+            "zh-CN": "墨尾",
+            "en-US": "Mowei"
+          },
+          "color": "violet",
+          "order": 902,
+          "skills": [
+            "news-sentiment-analysis",
+            "plain-speech"
+          ]
+        }
+      ]
+    },
+    load: () => import("../intelligence/capability.manifest")
   },
   {
     id: "we-media",
@@ -227,4 +304,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["event-watch","funds-ledger","we-media"] as const
+export const capabilityIds = ["event-watch","funds-ledger","intelligence","we-media"] as const

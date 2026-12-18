@@ -2,8 +2,12 @@
  * intelligence 能力（申猴 · 情报黑市）的公开入口。
  *
  * 迁移中（G11-1 阶段 1）：目录先建，公开入口暂转发 data-sources 中的旧实现；
- * G11-5 搬入实际文件后改为直接导出。manifest 与 lead agent 后补。
+ * G11-5 搬入实际文件后改为直接导出。manifest 与 lead agent 见 `capability.manifest.ts`。
  */
+export {
+  INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, intelligenceCapabilityManifest,
+  type IntelligenceAgentDeclaration, type IntelligenceCapabilityManifest
+} from './capability.manifest'
 export {
   buildAssessmentFromImpacts,
   buildNeutralAssessment

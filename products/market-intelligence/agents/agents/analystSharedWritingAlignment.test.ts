@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -15,11 +15,25 @@ import { ANALYST_SHARED_WRITING_RULES, renderAnalystSharedWritingBlock } from '.
  * 规则进入旁路名册的路径由 `bypassPresetSharedWriting.test.ts` 与 roster 守卫核对。
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
+/** 能力包技能根（2026-12-19）：`news-sentiment-analysis` 已随申猴搬进 intelligence，产品根不再有。 */
+const CAPABILITIES_DIR = join(import.meta.dirname, '../../../../capabilities')
+
+/** 技能先找产品根，再找各能力包根——搬走一本不会把这条守卫变成读不到文件。 */
+function skillPath(dir: string): string {
+  const productPath = join(SKILLS_DIR, dir, 'SKILL.md')
+  if (existsSync(productPath)) return productPath
+  for (const holder of readdirSync(CAPABILITIES_DIR, { withFileTypes: true })) {
+    if (!holder.isDirectory()) continue
+    const capabilityPath = join(CAPABILITIES_DIR, holder.name, 'skills', dir, 'SKILL.md')
+    if (existsSync(capabilityPath)) return capabilityPath
+  }
+  return productPath
+}
 
 /** 每个助手对应的那几份 skill 文件（都是静态文本，复制过一次就会留下痕迹）。 */
 const SKILL_FILES = ['market-analysis', 'macro-event-analysis', 'news-sentiment-analysis'].map((dir) => ({
   dir,
-  path: join(SKILLS_DIR, dir, 'SKILL.md')
+  path: skillPath(dir)
 }))
 
 describe('共用写规则的对齐守卫（全部分析助手）', () => {

@@ -32,6 +32,19 @@ afterEach(() => {
 })
 
 const repoSkills = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
+const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
+// 能力包技能根（架构师 2026-12-18）：`publish-*`、日历、`funds`、`positioning`、`news-sentiment-analysis`
+// 都已搬进各自能力包；产品根不再有这些目录。
+const capabilitySkillsRoots = readdirSync(join(process.cwd(), 'capabilities'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(join(process.cwd(), 'capabilities', entry.name, 'skills')))
+  .map((entry) => join(process.cwd(), 'capabilities', entry.name, 'skills'))
+
+/** 技能目录：先产品根、再各能力包根；都找不到时给产品根（读不到就红，不静默跳过）。 */
+function skillDirPath(dir: string): string {
+  return [join(repoSkills, dir), ...capabilitySkillsRoots.map((root) => join(root, dir))]
+    .find((candidate) => existsSync(join(candidate, 'SKILL.md')))
+    ?? join(repoSkills, dir)
+}
 // 夹具：平台用例只验「传进来的共用写法被逐字带进人设」，不 import 产品代码
 // （那条「产品的共用写法真的进了预置」属产品侧事实，用例搬到产品侧）。
 const SHARED = '一、先给结论再给依据。\n二、拿不到数据写拿不到，不许编。\n三、不写仓位与止损。'
@@ -125,18 +138,13 @@ describe('预置声明的形状', () => {
   it('三条退役角色：技能目录都还在，但预置里不再有它们', () => {
     // 用户说的是「角色不要了」，不是「技能删掉」——这两件事必须能同时被验到。
     for (const dir of ['macro-event-analysis', 'news-sentiment-analysis', 'daily-brief-editor']) {
-      expect(readFileSync(join(repoSkills, dir, 'SKILL.md'), 'utf8').length).toBeGreaterThan(0)
+      expect(readFileSync(join(skillDirPath(dir), 'SKILL.md'), 'utf8').length).toBeGreaterThan(0)
     }
     expect(DSH_PRESETS.some((preset) => ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(preset.id))).toBe(false)
   })
 
   it('技能指向真实存在的 SKILL.md 目录（每一本都要查，不是只看第一本）', () => {
-    const skillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
-    const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
-    // 能力包技能根（架构师 2026-12-18）：`publish-*` 六本已搬进 we-media。
-    const capabilitySkillsRoots = readdirSync(join(process.cwd(), 'capabilities'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(process.cwd(), 'capabilities', entry.name, 'skills')))
-      .map((entry) => join(process.cwd(), 'capabilities', entry.name, 'skills'))
+    const skillsRoot = repoSkills
     for (const preset of DSH_PRESETS) {
       const dirs = preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
       for (const dirName of dirs) {
