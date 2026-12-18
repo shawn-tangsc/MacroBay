@@ -8,7 +8,7 @@ import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createIntelligenceWorkspaceQueries } from './intelligenceWorkspaceQueries'
-import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from '@capabilities/data-sources'
+import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from '@capabilities/intelligence'
 import type { WorkspaceMatchContext } from './intelligenceWorkspaceQueries'
 
 describe('intelligence real data loop', () => {

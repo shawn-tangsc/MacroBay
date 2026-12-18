@@ -2,38 +2,26 @@
  * 统一数据源管理的公开入口：能力包与产品都只从这里调用。
  * 源登记（目录、provider 注册、日历 feed）与后续的源框架治理都经这一处导出。
  */
-export * from './application/cryptoEtfSourcePolicy'
 export * from './application/narwhalSourcePolicy'
 export * from './application/providerLinks'
 export * from './application/providerRegistryTypes'
 export * from './application/providerSites'
 export * from './application/sourceRetirementPolicy'
 export * from './application/zeroXRouterSourcePolicy'
-export * from './schema/intelligenceLayer'
 export * from './schema/intelligenceSource'
-export * from './schema/macroMetricAdapterConfig'
 
-export type { MetricFetchTarget } from './adapters/resolveMacroMetricFetchTargets'
 export type { IntelligenceSourceAdapter, NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './adapters/sourceAdapter'
 export type { CellEnabledStore } from './application/cellEnabledStore'
 export type { IntelligenceArchiveService } from './application/intelligenceArchiveService'
 export type { IntelligenceAssessmentStatus } from './application/intelligenceItemLabels'
-export type { CalendarOfficialFeedsAvailability } from './application/officialCalendarAvailability'
 export type { RawRecordStore } from './application/rawRecordStore'
-export type { ClassifiedSourceEvent } from './application/sourceClassifiers/sourceClassifierTypes'
 export type { SourceStaleReason } from './application/sourceStaleness'
-export type { EventMatchPolicy } from './application/symbolExposureMatcher'
 export type { ZeroXRouterBodyTransportResult, ZeroXRouterTransportRejectionStage } from './application/zeroXRouterHttpTransport'
 export type { BatchFailureReason } from './contracts/intelligenceTranslationFailure'
 export type { BarRetentionCutoffs } from './retention/barRetention'
-export type { IntelligenceAssessment } from './schema/intelligenceAssessment'
-export type { IntelligenceImpact } from './schema/intelligenceImpact'
 export type { MetricIntelligenceEvent, MetricIntelligenceEventDraft } from './schema/intelligenceMetricEvent'
 export type { AppendRawRecordInput, IgnoredRawRecordAudit, IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevision, RawIntelligenceRecord, SafeRawRecordSummary } from './schema/intelligenceRecord'
-export type { IntelligenceExposureSnapshot, IntelligenceWatchlistScope, MonitoringScope } from './schema/intelligenceRelevanceScope'
-export type { IntelligenceSentimentAggregate, IntelligenceSentimentHorizon, IntelligenceSentimentLabel, IntelligenceSentimentScope, SentimentSignalInput } from './schema/intelligenceSentiment'
 export type { IntelligenceTranslationRecord, IntelligenceTranslationSettings, IntelligenceTranslationStatus, IntelligenceTranslationTargetLocale, SafeIntelligenceTranslationSettings, SafeTranslationDisplayText, SafeTranslationJobSummary, SafeTranslationModuleStatus, SafeTranslationStatus, TranslateIntelligenceItemsJobInput } from './schema/intelligenceTranslation'
-export type { EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, IntelligenceTimelinePage, IntelligenceTimelineQuery, NormalizedMarketEvent } from './schema/marketEvent'
 export type { ReadPayloadBytesResult, ReadPayloadResult, WriteVerifiedPayloadResult } from './storage/contentAddressedPayloads'
 export type { IntelligenceCredentialStore } from './store/intelligenceCredentialStore'
 export type { IntelligencePipelineSnapshot, IntelligencePipelineStateStorage } from './store/intelligencePipelineStateStorage'
@@ -44,28 +32,29 @@ export { buildBinanceListQueryUrl, buildBinanceRequestHeaders, isBinanceHtmlSour
 export { buildGithubReleaseDedupeKey, parseGithubReleasePayload, parseGithubReleasesResponse } from './adapters/githubReleasesParser'
 export { htmlPagePollerAdapter } from './adapters/htmlPagePoller'
 export { intelligenceHttpRequest } from './adapters/intelligenceHttpClient'
-export { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from './adapters/metricParsers/coingeckoMarketParser'
-export { readFredObservations } from './adapters/metricParsers/fredRatesLiquidityParser'
-export { readTreasuryTgaCloses } from './adapters/metricParsers/treasuryFiscalDataParser'
 export { metricRestApiAdapter } from './adapters/metricRestApiAdapter'
 export { buildOkxAnnouncementsQueryUrl, buildOkxAnnouncementsRequestHeaders, isOkxAnnouncementsSource, normalizeOkxPublishedAt, parseOkxAnnouncementPayload, parseOkxAnnouncementsResponse } from './adapters/okxAnnouncementsParser'
-export { resolveMacroProbeTarget } from './adapters/resolveMacroMetricFetchTargets'
-export { resolveMacroMetricFetchTargets } from './adapters/resolveMacroMetricFetchTargets'
+export {
+  registerMetricFetchTargetsResolver,
+  resolveMetricFetchTargets,
+  resolveRegisteredMetricFetchTargets,
+  resetMetricFetchTargetsResolversForTests,
+  type MetricFetchTarget,
+  type MetricFetchTargetsResolution,
+  type MetricFetchTargetsResolver
+} from './adapters/resolveMetricFetchTargets'
+export {
+  registerMetricSourceParser,
+  registeredMetricSourceParserOf,
+  resetMetricSourceParserRegistryForTests,
+  type MetricSourceParser,
+  type MetricSourceParserPayloadMeta
+} from './adapters/metricSourceParserRegistry'
 export { restApiPollerAdapter } from './adapters/restApiPoller'
 export { rssPollerAdapter } from './adapters/rssPoller'
 export { statuspagePollerAdapter } from './adapters/statuspagePoller'
-export { buildAssessmentFromImpacts, buildNeutralAssessment } from './application/buildAssessmentFromImpacts'
-export { DEFAULT_AGGREGATE_SCOPES, buildSentimentSignalFromAssessment, buildSentimentSignalFromImpact, mapImpactHorizonToSentimentHorizon } from './application/buildSentimentSignals'
 export { createCellEnabledStore } from './application/cellEnabledStore'
-export { resolveCluster } from './application/clusterResolver'
-export { cryptoEtfRefreshSchedulePolicy } from './application/cryptoEtfRefreshSchedule'
 export { normalizeEventType } from './application/eventTypeNormalizer'
-export { evaluateImpact } from './application/impactRules/impactRuleEngine'
-export { evaluateCentralBankRules } from './application/impactRules/centralBankImpactRules'
-export { evaluateExchangeAnnouncementRules } from './application/impactRules/exchangeAnnouncementImpactRules'
-export { evaluateMarketStructureRules } from './application/impactRules/marketStructureImpactRules'
-export { evaluateRegulatorRules } from './application/impactRules/regulatorImpactRules'
-export { evaluateStatusIncidentRules } from './application/impactRules/statusIncidentImpactRules'
 export { createIntelligenceArchiveService } from './application/intelligenceArchiveService'
 export { compareTimelineTimestamps, isBackfillItem, mergeProcessingLabels, parseProcessingLabels, parseTimelineInstant, resolveEffectivePublishedAt, resolveIsBackfillLabel, resolveTimelineTimestamp, sanitizeIntelligenceText, serializeProcessingLabels } from './application/intelligenceItemLabels'
 export { buildFixtureRawRecords } from './application/intelligencePipelineFixtureRecords'
@@ -76,31 +65,23 @@ export { resolveTranslationModel } from './application/intelligenceTranslationMo
 export { createTranslationBatchTally, translationAutoOffConclusion } from './application/intelligenceTranslationOutcome'
 export { buildTranslationSystemPrompt, buildTranslationUserPrompt, parseTranslationModelOutput } from './application/intelligenceTranslationPrompt'
 export { KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER, KEYLESS_SOURCES_ENABLED_MARKER, disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } from './application/keylessSourceDefaultsMigration'
-export { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf, readMacroReleaseCadence, resolveMacroFreshnessWindowMs } from './application/macroSourceHealth'
-export { createMarketEventStore } from './application/marketEventStore'
 export { parseRecordForNormalization } from './application/normalizeRecordParsing'
-export { officialCalendarFeedsAvailability, officialCalendarSourceIds } from './application/officialCalendarAvailability'
 export { normalizePublishedAt } from './application/publishedAtNormalizer'
 export { createRawRecordStore } from './application/rawRecordStore'
 export type { SourceCollectionCounts, SourceCollectionDeps, SourceCollectionResult } from './application/sourceCollectionRun'
 export { EMPTY_SOURCE_COLLECTION_COUNTS, collectSourceOnce } from './application/sourceCollectionRun'
 export { resolveRevision } from './application/revisionResolver'
 export { canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from './application/runtimeFingerprint'
-export { aggregateSentimentSignals } from './application/sentimentScoring'
 export { resolveSourceCapabilities } from './application/sourceCapabilities'
-export { SOURCE_CLASSIFIER_VERSION, classifyParsedIntelligence, enrichDraftWithClassification } from './application/sourceClassifiers/classifyParsedIntelligence'
 export { sourceDisplayNameFor } from './application/sourceDisplayNames'
 export { isCollectionPresetValue, isExactProfile, isOptionalString, isOptionalStringArray } from './application/sourceProfileGuards'
 export { SourceRequestGovernanceError, createSourceRequestGovernanceQueue } from './application/sourceRequestGovernance'
 export { evaluateSourceStaleness, lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakFromCheckpoint, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak, stalenessThresholdMs } from './application/sourceStaleness'
 export { intelligenceSourceStartupRecoveryPolicy, startupRecoveryFailureIsolationPolicy } from './application/sourceStartupRecoveryPolicies'
-export { isTimelineRelevant, matchMarketEvent } from './application/symbolExposureMatcher'
 export { V2_REQUIRED_LIVE_SOURCE_IDS } from './application/v2RequiredSources'
 export { requestZeroXRouterCalendarJsonBody, requestZeroXRouterEtfFlowHistoryJson, requestZeroXRouterJson, requestZeroXRouterJsonBody } from './application/zeroXRouterHttpTransport'
 export { BATCH_FAILURE_REASONS, TRANSLATION_AUTO_OFF_REASON_CODE, countTranslationFailure, dominantTranslationFailure, settledTranslationFailures, translationFailureKindOf, translationReasonDistribution, translationRunReasonCode } from './contracts/intelligenceTranslationFailure'
 export { barRetentionCutoffs, barRetentionPolicy } from './retention/barRetention'
-export { parseImpactEvidence } from './schema/intelligenceImpact'
-export { EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope, createEmptyWatchlistScope } from './schema/intelligenceRelevanceScope'
 export { contentAddressedPayloadPolicy, payloadBytesHash, payloadHash, readPayload, readPayloadBytes, resolvePayloadDirectory, writeVerifiedPayload, writeVerifiedPayloadBytes } from './storage/contentAddressedPayloads'
 export { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore, defaultIntelligenceCredentialRef } from './store/intelligenceCredentialStore'
 export { createEmptyIntelligencePipelineSnapshot, createInMemoryIntelligencePipelineStateStorage, createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshotSync } from './store/intelligencePipelineStateStorage'
@@ -109,7 +90,6 @@ export { createIntelligenceRuntimeStateJsonStorage, readIntelligenceRuntimeState
 export { createInMemoryIntelligenceTranslationStorage, createIntelligenceTranslationJsonStorage } from './store/intelligenceTranslationStorage'
 export { createRawRecordJsonStorage, readRawRecordSnapshotSync } from './store/rawRecordStorage'
 
-export { createMarketEventJsonStorage } from './application/marketEventStore'
 
 
 export type { IntelligencePipelineHealth, SourceStaleMeasurements } from './application/pipelineHealth'
@@ -129,6 +109,14 @@ export { materializeDefaultSourceProfiles } from './application/defaultSourcePro
 export { validateIntelligenceCredential } from './application/intelligenceCredentialValidation'
 export { createInMemoryProfileStorage, createProfileJsonStorage, createSourceProfileStore } from './application/sourceProfileStore'
 export { blocksProductionCollection, createDefaultSourceProfile, hasProductOwnedCollection, resolveAndValidateRuntimeConfig, resolveMonitoredSymbols, resolveRuntimeConfig, resolveSafeDashboardSourceScheduleRule } from './application/sourceRuntimeConfig'
+export {
+  registerSourceConfigParser,
+  resolveRegisteredSourceConfigParser,
+  resetSourceConfigParsersForTests,
+  type SourceConfigParser,
+  type SourceConfigParserInput,
+  type SourceConfigParserResult
+} from './application/sourceConfigParserRegistry'
 export { probeZeroXRouterConnection } from './application/zeroXRouterConnectionProbe'
 
 export {

@@ -8,7 +8,7 @@ import {
   type SourceCoverageAsOf
 } from './queryContracts'
 import { compareIsoTime, isVisibleAsOf, VISIBLE_AT } from './asOfVisibility'
-import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/data-sources'
+import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 
 export type SourceCoverageInput = {

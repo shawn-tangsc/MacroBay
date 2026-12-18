@@ -1,3 +1,4 @@
+import './dataSourcePortBindings'
 import { describe, expect, it } from 'vitest'
 
 import {getIntelligenceSourceDefinition } from './sourceCatalog'

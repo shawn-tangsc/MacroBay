@@ -1,3 +1,4 @@
+import type { MetricFetchTarget } from './resolveMetricFetchTargets'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
 import {
   isMacroRequestMode,
@@ -6,15 +7,7 @@ import {
   type MacroTreasuryEndpointDefinition
 } from '../schema/macroMetricAdapterConfig'
 
-export type MetricFetchTarget = {
-  url: string
-  symbol?: string
-  metricKey?: string
-  seriesId?: string
-  method?: 'GET' | 'POST'
-  body?: string
-  headers?: Record<string, string>
-}
+export type { MetricFetchTarget } from './resolveMetricFetchTargets'
 
 export function resolveMacroMetricFetchTargets(config: IntelligenceSourceConfig): MetricFetchTarget[] {
   const macroConfig = readMacroAdapterConfig(config.adapterConfig)

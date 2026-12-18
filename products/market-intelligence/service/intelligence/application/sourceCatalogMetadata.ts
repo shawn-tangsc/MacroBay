@@ -1,4 +1,4 @@
-import type {IntelligenceDataDomain, IntelligenceEventFamily, IntelligenceImpactScopeType, IntelligenceLayer, IntelligenceReliabilityTier } from '@capabilities/data-sources'
+import type { IntelligenceDataDomain, IntelligenceEventFamily, IntelligenceImpactScopeType, IntelligenceLayer, IntelligenceReliabilityTier } from '@capabilities/intelligence'
 import type {IntelligenceSourceAdapterType, IntelligenceSourceCategory, IntelligenceSourceGroup } from '@capabilities/data-sources'
 
 export function inferIntelligenceLayer(

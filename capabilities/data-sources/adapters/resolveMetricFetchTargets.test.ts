@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { resolveMetricFetchTargets } from './resolveMetricFetchTargets'
+import { registerMetricFetchTargetsResolver, resetMetricFetchTargetsResolversForTests, resolveMetricFetchTargets } from './resolveMetricFetchTargets'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
 
 const baseConfig: IntelligenceSourceConfig = {
@@ -27,6 +27,8 @@ const baseConfig: IntelligenceSourceConfig = {
     symbols: ['ETHUSDT', 'BTCUSDT']
   }
 }
+
+afterEach(() => resetMetricFetchTargetsResolversForTests())
 
 describe('resolveMetricFetchTargets', () => {
   it('expands one URL per configured symbol', () => {
@@ -61,33 +63,23 @@ describe('resolveMetricFetchTargets', () => {
     expect(targets[0]?.url).toContain('limit=1')
   })
 
-  it('routes macro sources through macro request builders', () => {
+  it('lets a registered fetchTargets resolver claim the config before the generic path', () => {
+    registerMetricFetchTargetsResolver((config) =>
+      config.sourceId === 'bea-economic-series'
+        ? { targets: [{ url: 'https://macro.example/bea', metricKey: 'US_GDP_REAL_QOQ_ANNUALIZED' }] }
+        : undefined)
     const targets = resolveMetricFetchTargets({
       ...baseConfig,
       sourceId: 'bea-economic-series',
       category: 'macro',
-      adapterConfig: {
-        endpointUrl: 'https://apps.bea.gov/api/data',
-        requestMode: 'bea-dataset',
-        freshnessWindowMs: 45 * 24 * 60 * 60 * 1000,
-        releaseCadence: 'monthly',
-        series: [
-          {
-            key: 'US_GDP_REAL_QOQ_ANNUALIZED',
-            dataset: 'NIPA',
-            table: 'T10101',
-            lineCode: '1',
-            metricName: 'US Real GDP QoQ Annualized',
-            metricKind: 'growth',
-            comparisonBasis: 'actual-vs-previous',
-            frequency: 'quarterly'
-          }
-        ],
-        requestDefaults: { method: 'GetData', Year: 'ALL' }
-      }
+      adapterConfig: { endpointUrl: 'https://apps.bea.gov/api/data', requestMode: 'bea-dataset' }
     })
+    expect(targets).toEqual([{ url: 'https://macro.example/bea', metricKey: 'US_GDP_REAL_QOQ_ANNUALIZED' }])
+  })
 
-    expect(targets).toHaveLength(1)
-    expect(targets[0]?.url).toContain('TableName=T10101')
+  it('falls back to the generic path when no resolver claims the config (and resolves undefined as not claimed)', () => {
+    registerMetricFetchTargetsResolver(() => undefined)
+    const targets = resolveMetricFetchTargets({ ...baseConfig, sourceId: 'bea-economic-series', adapterConfig: { endpointUrl: 'https://generic.example/feed' } })
+    expect(targets).toEqual([{ url: 'https://generic.example/feed', symbol: undefined }])
   })
 })

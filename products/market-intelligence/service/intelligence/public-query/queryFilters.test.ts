@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/data-sources'
-import type { IntelligenceSentimentAggregate } from '@capabilities/data-sources'
+import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
 import {
   aggregateMatchesQueryFilters,
   impactMatchesQueryFilters,

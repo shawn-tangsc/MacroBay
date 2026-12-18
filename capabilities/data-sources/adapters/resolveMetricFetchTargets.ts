@@ -1,14 +1,46 @@
-import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
 
-import { resolveMacroMetricFetchTargets, type MetricFetchTarget } from './resolveMacroMetricFetchTargets'
+export type MetricFetchTarget = {
+  url: string
+  symbol?: string
+  metricKey?: string
+  seriesId?: string
+  method?: 'GET' | 'POST'
+  body?: string
+  headers?: Record<string, string>
+}
 
-export type { MetricFetchTarget }
+export type MetricFetchTargetsResolution = Readonly<{
+  targets: readonly MetricFetchTarget[]
+}>
+
+/** 能力/产品注册的取数目标解析器：认领该 config 返回 `{ targets }`；不认领返回 undefined。 */
+export type MetricFetchTargetsResolver = (
+  config: IntelligenceSourceConfig
+) => MetricFetchTargetsResolution | undefined
+
+const resolvers: MetricFetchTargetsResolver[] = []
+
+export function registerMetricFetchTargetsResolver(resolver: MetricFetchTargetsResolver): void {
+  resolvers.push(resolver)
+}
+
+export function resetMetricFetchTargetsResolversForTests(): void {
+  resolvers.length = 0
+}
+
+/** 只问注册表：undefined = 没有解析器认领（调用方按自己的通用规则处理）。 */
+export function resolveRegisteredMetricFetchTargets(config: IntelligenceSourceConfig): MetricFetchTarget[] | undefined {
+  for (const resolver of resolvers) {
+    const result = resolver(config)
+    if (result !== undefined) return [...result.targets]
+  }
+  return undefined
+}
 
 export function resolveMetricFetchTargets(config: IntelligenceSourceConfig): MetricFetchTarget[] {
-  if (isMacroSourceAdapterConfig(config.adapterConfig)) {
-    return resolveMacroMetricFetchTargets(config)
-  }
+  const registered = resolveRegisteredMetricFetchTargets(config)
+  if (registered !== undefined) return registered
 
   const endpointUrl = String(config.adapterConfig.endpointUrl ?? '').trim()
   if (!endpointUrl) return []

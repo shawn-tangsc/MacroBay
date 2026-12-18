@@ -1,3 +1,4 @@
+import '../application/dataSourcePortBindings'
 import { htmlPagePollerAdapter } from '@capabilities/data-sources'
 import { binanceSquareNewsAdapter } from './binanceSquareNews'
 import { metricRestApiAdapter } from '@capabilities/data-sources'

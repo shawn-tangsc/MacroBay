@@ -1,7 +1,7 @@
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 import type { IgnoredRawRecordAudit, RawIntelligenceRecord } from '@capabilities/data-sources'
-import { SOURCE_CLASSIFIER_VERSION } from '@capabilities/data-sources'
-import type { ClassifiedSourceEvent } from '@capabilities/data-sources'
+import { SOURCE_CLASSIFIER_VERSION } from '@capabilities/intelligence'
+import type { ClassifiedSourceEvent } from '@capabilities/intelligence'
 
 /** 一条原始记录归一化的落点：产出了条目、被判忽略、或解析完什么也没产出。 */
 export type NormalizedRecordOutcome = 'processed' | 'ignored' | 'normalized'

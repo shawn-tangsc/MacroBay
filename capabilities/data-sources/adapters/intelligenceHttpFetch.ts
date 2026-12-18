@@ -1,5 +1,5 @@
 import { intelligenceHttpRequest } from './intelligenceHttpClient'
-import type { MetricFetchTarget } from './resolveMacroMetricFetchTargets'
+import type { MetricFetchTarget } from './resolveMetricFetchTargets'
 
 import type { SourceCatalogReader } from '../application/sourceRegistryPorts'
 import { sourceSupportsCredentials } from '../schema/intelligenceSource'

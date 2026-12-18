@@ -1,9 +1,9 @@
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { isNewsBodyUsable } from './newsDocumentExtractor'
 import { modelUnavailableView } from './newsSentimentModelHealthStore'
-import {aggregateSentimentSignals } from '@capabilities/data-sources'
+import { aggregateSentimentSignals } from '@capabilities/intelligence'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type {SentimentSignalInput } from '@capabilities/data-sources'
+import type { SentimentSignalInput } from '@capabilities/intelligence'
 import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_WINDOW_MS,

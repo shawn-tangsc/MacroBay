@@ -1,3 +1,4 @@
+import '../../application/dataSourcePortBindings'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -7,7 +8,7 @@ import {getIntelligenceSourceDefinition } from '../../application/sourceCatalog'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from '../../application/sourceRegistryPorts'
 import {metricRestApiAdapter } from '@capabilities/data-sources'
-import {normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from '@capabilities/data-sources'
+import { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from '@capabilities/market-watch'
 import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseCoingeckoGlobalPayload', () => {

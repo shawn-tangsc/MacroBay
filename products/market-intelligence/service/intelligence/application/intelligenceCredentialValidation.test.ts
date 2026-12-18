@@ -1,3 +1,4 @@
+import './dataSourcePortBindings'
 import { describe, expect, it, vi } from 'vitest'
 
 import { httpRequest, type HttpClientResponse } from '@platform/jobs/transport/httpClient'

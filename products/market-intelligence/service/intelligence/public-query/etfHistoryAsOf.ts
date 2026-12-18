@@ -1,4 +1,4 @@
-import { cryptoEtfFlowFundsUrl } from '@capabilities/data-sources'
+import { cryptoEtfFlowFundsUrl } from '@capabilities/funds-ledger'
 import type { EtfFlowHistoryRow } from '../etf/etfFlowHistoryParser'
 
 /**

@@ -5,17 +5,9 @@ import { normalizePublishedAt } from '../application/publishedAtNormalizer'
 import { resolveMetricFetchTargets, type MetricFetchTarget } from './resolveMetricFetchTargets'
 import type { MetricIntelligenceEventDraft } from '../schema/intelligenceMetricEvent'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
-import { parseAlternativeFearGreedPayload } from './metricParsers/alternativeFearGreedParser'
-import { parseBinanceFundingRatePayload } from './metricParsers/binanceFuturesPositioningParser'
-import { parseBinanceSpotMarketPayload } from './metricParsers/binanceSpotMarketParser'
-import { parseBeaEconomicSeriesPayload } from './metricParsers/beaEconomicSeriesParser'
-import { parseBlsEconomicSeriesPayload } from './metricParsers/blsEconomicSeriesParser'
-import { parseCoingeckoGlobalPayload } from './metricParsers/coingeckoMarketParser'
-import { parseDefillamaTvlPayload } from './metricParsers/defillamaParser'
-import { parseFredRatesLiquidityPayload } from './metricParsers/fredRatesLiquidityParser'
-import { parseTreasuryFiscalDataPayload } from './metricParsers/treasuryFiscalDataParser'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
 import type { IntelligenceSourceAdapter, NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './sourceAdapter'
+import { registeredMetricSourceParserOf } from './metricSourceParserRegistry'
 
 const PARSER_VERSION = 'metric-rest-api-v1'
 
@@ -116,28 +108,9 @@ function parseMetricDrafts(
   config: IntelligenceSourceConfig,
   payloadMeta?: { metricKey?: string; seriesId?: string }
 ): MetricIntelligenceEventDraft[] {
-  switch (sourceId) {
-    case 'alternative-fear-greed':
-      return parseAlternativeFearGreedPayload(payload, config)
-    case 'coingecko-market':
-      return parseCoingeckoGlobalPayload(payload, config)
-    case 'defillama-tvl':
-      return parseDefillamaTvlPayload(payload, config)
-    case 'binance-spot-market':
-      return parseBinanceSpotMarketPayload(payload, config)
-    case 'binance-futures-positioning':
-      return parseMetricPositioningPayload(payload, config)
-    case 'bls-economic-series':
-      return parseBlsEconomicSeriesPayload(payload, config)
-    case 'bea-economic-series':
-      return parseBeaEconomicSeriesPayload(payload, config)
-    case 'fred-rates-liquidity':
-      return parseFredRatesLiquidityPayload(payload, config, payloadMeta?.seriesId)
-    case 'treasury-fiscal-data':
-      return parseTreasuryFiscalDataPayload(payload, config, payloadMeta?.metricKey)
-    default:
-      throw new Error(`Metric parser not implemented for ${sourceId}.`)
-  }
+  const parser = registeredMetricSourceParserOf(sourceId)
+  if (parser === undefined) throw new Error(`no-parser-for-source:${sourceId}`)
+  return parser(payload, config, payloadMeta)
 }
 
 async function fetchMetricTargetBody(
@@ -165,23 +138,6 @@ function parsePayloadMeta(payloadMetaJson?: string): { metricKey?: string; serie
   } catch {
     return undefined
   }
-}
-
-/**
- * Only funding rates travel this path.
- *
- * Open interest used to be parsed here from `/fapi/v1/openInterest` — a single point in
- * contracts with no consumer. It is replaced by the 15-minute notional history that
- * `open-interest` collects as its own time series, so this branch is now explicit about
- * what it refuses: an `adapterConfig.metricType` naming anything else fails loudly here
- * instead of being silently parsed as funding.
- */
-function parseMetricPositioningPayload(payload: unknown, config: IntelligenceSourceConfig) {
-  const metricType = String(config.adapterConfig.metricType ?? 'funding-rate')
-  if (metricType !== 'funding-rate') {
-    throw new Error(`binance-futures-positioning: unsupported metric type ${metricType}`)
-  }
-  return parseBinanceFundingRatePayload(payload, config)
 }
 
 function normalizeMetricDrafts(input: {

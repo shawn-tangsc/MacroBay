@@ -1,3 +1,4 @@
+import './dataSourcePortBindings'
 /**
  * 产品侧对 data-sources 通用服务的绑定：把产品自己的源登记读口注入进去。
  *

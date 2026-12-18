@@ -1,7 +1,6 @@
 import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
-import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTargets'
+import { resolveRegisteredMetricFetchTargets } from '../adapters/resolveMetricFetchTargets'
 import { applySourceCredential } from '../adapters/intelligenceHttpFetch'
-import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 
 import type { SourceCatalogReader } from './sourceRegistryPorts'
 import { sourceSupportsCredentials } from '../schema/intelligenceSource'
@@ -59,6 +58,29 @@ export async function validateIntelligenceCredential(input: {
   }
 }
 
+function probeConfigOf(sourceId: string, definition: ReturnType<SourceCatalogReader['get']>): import('../schema/intelligenceSource').IntelligenceSourceConfig {
+  return {
+    sourceId,
+    sourceName: definition?.displayName ?? sourceId,
+    sourceGroup: definition?.sourceGroup ?? 'macro-regulation',
+    adapterType: definition?.adapterType ?? 'rest-api-poller',
+    executionMode: definition?.executionMode ?? 'polling',
+    enabled: true,
+    category: definition?.category ?? 'macro',
+    trustLevel: definition?.trustLevel ?? 'high',
+    language: definition?.language ?? 'en',
+    collectionPreset: definition?.defaultCollectionPreset ?? 'balanced',
+    desiredRuntimeState: 'polling' as const,
+    parserStrategy: definition?.parserStrategy ?? `${sourceId}-v1`,
+    noisePolicy: 'balanced' as const,
+    scopePolicy: definition?.defaultScopePolicy ?? 'all',
+    rawArchiveEnabled: true,
+    retentionMode: definition?.defaultRetentionMode ?? 'balanced',
+    autoReplayAfterParserUpgrade: true,
+    adapterConfig: definition?.adapterConfig ?? {}
+  }
+}
+
 function buildValidationRequest(
   sourceId: string,
   apiKey: string,
@@ -67,28 +89,9 @@ function buildValidationRequest(
   const definition = catalog.get(sourceId)
   const endpointUrl = String(definition?.adapterConfig.endpointUrl ?? '')
 
-  if (isMacroSourceAdapterConfig(definition?.adapterConfig)) {
-    const probeConfig = {
-      sourceId,
-      sourceName: definition?.displayName ?? sourceId,
-      sourceGroup: definition?.sourceGroup ?? 'macro-regulation',
-      adapterType: definition?.adapterType ?? 'rest-api-poller',
-      executionMode: definition?.executionMode ?? 'polling',
-      enabled: true,
-      category: definition?.category ?? 'macro',
-      trustLevel: definition?.trustLevel ?? 'high',
-      language: definition?.language ?? 'en',
-      collectionPreset: definition?.defaultCollectionPreset ?? 'balanced',
-      desiredRuntimeState: 'polling' as const,
-      parserStrategy: definition?.parserStrategy ?? `${sourceId}-v1`,
-      noisePolicy: 'balanced' as const,
-      scopePolicy: definition?.defaultScopePolicy ?? 'all',
-      rawArchiveEnabled: true,
-      retentionMode: definition?.defaultRetentionMode ?? 'balanced',
-      autoReplayAfterParserUpgrade: true,
-      adapterConfig: definition?.adapterConfig ?? {}
-    }
-    const probeTarget = resolveMacroProbeTarget(probeConfig)
+  const registeredTargets = resolveRegisteredMetricFetchTargets(probeConfigOf(sourceId, definition))
+  if (registeredTargets !== undefined) {
+    const probeTarget = registeredTargets[0]
     if (!probeTarget) return undefined
     const applied = applySourceCredential({
       sourceId,

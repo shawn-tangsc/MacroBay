@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {evaluateImpact } from '@capabilities/data-sources'
+import { evaluateImpact } from '@capabilities/intelligence'
 import {getIntelligenceSourceDefinition } from '../sourceCatalog'
 import type {IntelligenceItem } from '@capabilities/data-sources'
 import type {MetricIntelligenceEvent } from '@capabilities/data-sources'

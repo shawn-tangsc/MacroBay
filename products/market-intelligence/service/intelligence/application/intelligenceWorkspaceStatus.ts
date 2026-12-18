@@ -1,4 +1,4 @@
-import type {IntelligenceLayer, IntelligenceImpactDirection } from '@capabilities/data-sources'
+import type { IntelligenceLayer, IntelligenceImpactDirection } from '@capabilities/intelligence'
 import type {IntelligenceFocusMarket, IntelligenceSourceProfile, IntelligenceSourceReadiness } from '@capabilities/data-sources'
 import {sourceRequiresCredential } from '@capabilities/data-sources'
 import type {IntelligenceSourceFreshnessStatus } from '@capabilities/data-sources'

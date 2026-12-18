@@ -2,7 +2,7 @@ import { httpRequest } from '@platform/jobs'
 import type { CredentialProbeFailureCode } from './credentialedProviderProbes'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import {cryptoEtfAuthorizationHeader, cryptoEtfFlowFundsUrl, cryptoEtfSourcePolicy, type CryptoEtfAssetKey } from '@capabilities/data-sources'
+import { cryptoEtfAuthorizationHeader, cryptoEtfFlowFundsUrl, cryptoEtfSourcePolicy, type CryptoEtfAssetKey } from '@capabilities/funds-ledger'
 import {
   parseCryptoEtfFundsResponse,
   type CryptoEtfFundsAudit,

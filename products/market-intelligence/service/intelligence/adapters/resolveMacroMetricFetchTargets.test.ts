@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {resolveMacroMetricFetchTargets } from '@capabilities/data-sources'
+import { resolveMacroMetricFetchTargets } from '@capabilities/macro-research'
 import {macroAdapterConfigForSource } from '../application/macroSourceCatalogMetadata'
 import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 

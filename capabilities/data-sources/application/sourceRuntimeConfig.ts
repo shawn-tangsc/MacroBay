@@ -1,10 +1,8 @@
 import type { IntelligenceCollectionPreset, IntelligenceRuntimeValidationIssue, IntelligenceSourceAdapterType, IntelligenceSourceConfig, IntelligenceSourceDefinition, IntelligenceSourceProfile } from '../schema/intelligenceSource'
 import { sourceRequiresCredential } from '../schema/intelligenceSource'
 import type { SourceItemReader } from './sourceRegistryPorts'
-import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 import { isDefillamaStablecoinRetiredPath } from './sourceRetirementPolicy'
-import { cryptoEtfRefreshSchedulePolicy } from './cryptoEtfRefreshSchedule'
-import { isZeroXRouterSource } from './zeroXRouterSourcePolicy'
+import { resolveRegisteredSourceConfigParser } from './sourceConfigParserRegistry'
 import type { SafeSourceScheduleRule } from '../schema/intelligenceSourcesContracts'
 import { dashboardSourceSurfacePolicy } from '../schema/intelligenceSourcesContracts'
 
@@ -12,6 +10,19 @@ export type ResolveRuntimeConfigInput = {
   definition: IntelligenceSourceDefinition
   profile?: IntelligenceSourceProfile
   hasCredential?: boolean
+}
+
+const unregisteredSourceConfigLogged = new Set<string>()
+
+/** 未注册 configParser 的源按通用配置处理；每源只记一次日志，避免高频解析刷屏。 */
+function logUnregisteredSourceConfigParser(sourceId: string): void {
+  if (unregisteredSourceConfigLogged.has(sourceId)) return
+  unregisteredSourceConfigLogged.add(sourceId)
+  console.log(JSON.stringify({ marker: 'MI_SOURCE_CONFIG_PARSER_UNREGISTERED', sourceId }))
+}
+
+export function resetUnregisteredSourceConfigParserLogForTests(): void {
+  unregisteredSourceConfigLogged.clear()
 }
 
 const POLLING_INTERVAL_SEC: Record<
@@ -31,12 +42,6 @@ export const dashboardSourceSchedulePolicy = {
   anchor: 'last-complete' as const,
   initialRunOnEnable: true as const
 } as const
-
-const MACRO_POLLING_INTERVAL_SEC: Record<IntelligenceCollectionPreset, number | undefined> = {
-  manual: undefined,
-  balanced: 6 * 60 * 60,
-  frequent: 2 * 60 * 60
-}
 
 /**
  * 默认启用 = 免钥匙 **且** 已就绪（live）**且** 不是「维护备用」（今天没有读者可见产出）。
@@ -127,13 +132,15 @@ export function resolveRuntimeConfig(
 ): IntelligenceSourceConfig {
   const profile = input.profile ?? createDefaultSourceProfile(input.definition, sourceItems)
   const hasCredential = input.hasCredential ?? Boolean(profile.credentialRef)
-  /* Both ids, while the switch is in flight: the old schedule must not drift to the preset interval
-     in the intermediate state. The old branch goes away with its collection flag. */
-  const usesFixedEtfRefreshSchedule = (input.definition.sourceId === cryptoEtfRefreshSchedulePolicy.sourceId
-    || isZeroXRouterSource(input.definition.sourceId)) && profile.enabled && hasCredential
-  const collectionPreset = usesFixedEtfRefreshSchedule
-    ? cryptoEtfRefreshSchedulePolicy.collectionPreset
-    : profile.collectionPreset ?? input.definition.defaultCollectionPreset
+  const configParserResult = resolveRegisteredSourceConfigParser({
+    definition: input.definition,
+    profile,
+    hasCredential
+  })
+  if (configParserResult === undefined) logUnregisteredSourceConfigParser(input.definition.sourceId)
+  const collectionPreset = configParserResult?.collectionPreset
+    ?? profile.collectionPreset
+    ?? input.definition.defaultCollectionPreset
   // 通用运行时只采「不是 none、也不是产品自有」的源；ready 与否另有一条（`blocksProductionCollection`）。
   const enabled = blocksProductionCollection(input.definition) || !genericRuntimeCollects(input.definition, sourceItems)
     ? false
@@ -143,11 +150,9 @@ export function resolveRuntimeConfig(
 
   const pollingIntervalSec = isStream
     ? undefined
-    : isMacroSourceAdapterConfig(input.definition.adapterConfig)
-      ? MACRO_POLLING_INTERVAL_SEC[collectionPreset]
-      : usesFixedEtfRefreshSchedule
-        ? cryptoEtfRefreshSchedulePolicy.intervalSeconds
-        : POLLING_INTERVAL_SEC[input.definition.adapterType][collectionPreset]
+    : configParserResult !== undefined
+      ? configParserResult.pollingIntervalSec
+      : POLLING_INTERVAL_SEC[input.definition.adapterType][collectionPreset]
 
   const desiredRuntimeState = !enabled ? 'paused' : isStream ? 'live' : 'polling'
 

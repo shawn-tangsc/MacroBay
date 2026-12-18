@@ -1,6 +1,6 @@
 import type { MacroMarketPoint, MacroMarketStore } from '../macro-market/macroMarketStore'
 import {macroMarketDailySeries, macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
-import {readFredObservations } from '@capabilities/data-sources'
+import { readFredObservations } from '@capabilities/macro-research'
 
 /**
  * The daily rate closes, written into the macro-market store so the four rate rows have a window

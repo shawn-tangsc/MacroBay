@@ -1,9 +1,9 @@
-import type {IntelligenceLayer } from '@capabilities/data-sources'
+import type { IntelligenceLayer } from '@capabilities/intelligence'
 import type {IntelligenceFocusMarket, IntelligenceSourceProfile, IntelligenceSourceReadiness } from '@capabilities/data-sources'
 import {resolveSourceFreshnessStatus } from '@capabilities/data-sources'
 import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {listIntelligenceSourceDefinitions } from './sourceCatalog'
-import {resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
+import { resolveMacroFreshnessWindowMs } from '@capabilities/macro-research'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import {V2_REQUIRED_LIVE_SOURCE_IDS } from '@capabilities/data-sources'
 

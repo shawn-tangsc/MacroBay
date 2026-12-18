@@ -72,7 +72,7 @@ import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from './job
 import { createMacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import { createCapitalConditionsSourceIntegration } from './capital-conditions/capitalConditionsSourceIntegration'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
-import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
+import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger'
 import { resolveFactSource } from '../../contracts/factSources'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { createZeroXRouterCalendarEvidenceAdmissionService } from './macro-calendar/0xrouter-calendar/zeroXRouterCalendarEvidenceAdmissionService'

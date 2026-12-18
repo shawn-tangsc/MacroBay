@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/data-sources'
+import { officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/event-watch'
 import {allSources } from './providerRegistry'
 import {panelView as panelViewBase } from '@capabilities/data-sources'
 import { productSourceProjectionInput } from './sourceProjectionInput'

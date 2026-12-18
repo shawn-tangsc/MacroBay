@@ -7,12 +7,12 @@ import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIp
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { app } from 'electron'
 
-import type { NormalizedMarketEvent } from '@capabilities/data-sources'
+import type { NormalizedMarketEvent } from '@capabilities/event-watch'
 import {
   createIntelligenceService,
   createMarketEventJsonStorage
 } from '../application/intelligenceService'
-import { createMarketEventStore } from '@capabilities/data-sources'
+import { createMarketEventStore } from '@capabilities/event-watch'
 import type {
   IntelligenceWorkspaceFilters,
   IntelligenceWorkspaceView

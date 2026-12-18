@@ -1,6 +1,6 @@
-import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/data-sources'
-import type { IntelligenceSentimentAggregate } from '@capabilities/data-sources'
+import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
 import type { MarketIntelligenceQueryFilters } from './queryContracts'
 
 function hasFilters(filters?: MarketIntelligenceQueryFilters): filters is MarketIntelligenceQueryFilters {

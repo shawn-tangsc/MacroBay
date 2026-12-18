@@ -11,7 +11,7 @@ import {
   probeRealMarketApiConnection,
   realMarketApiConnectionProbePolicy
 } from './realMarketApiConnectionProbe'
-import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
+import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger'
 import { probeCryptoEtfConnection } from './cryptoEtfConnectionProbe'
 import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from '@capabilities/data-sources'
 import { probeZeroXRouterConnection } from '@capabilities/data-sources'
