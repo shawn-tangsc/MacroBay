@@ -128,6 +128,25 @@ export function createNewsMaterialStore(filePath: string) {
       return rows.length
     },
 
+    /**
+     * 「这条新闻此前有没有写过判读侧的量级」（2026-12-19，到达提醒的「首次」判据）。
+     *
+     * 只回答**有没有**，不返回量级值：提醒侧读这个事实，不许自己去通知表反查「发过没」——
+     * 平台的 `isActiveNotification` 会排除 dismissed/expired 的行，反查会把「读者点掉了」
+     * 误读成「没发过」，于是同一条再弹一次。
+     *
+     * 判据落在写入侧：写入前问一次，`false` 才算「新到达」。
+     */
+    hasInterpretationMagnitude(itemId: string): boolean {
+      const row = db.prepare(`
+        select 1 as hit from news_material
+         where item_id = ? and source = 'interpretation'
+           and field in ('magnitude', 'magnitude_score', 'magnitude_s1', 'magnitude_s2', 'magnitude_s3', 'magnitude_s4', 'magnitude_s5')
+         limit 1
+      `).get(itemId)
+      return row !== undefined
+    },
+
     /** 按条目取全部素材行（多值已按 ordinal 展开，调用方不需要再解析）。 */
     listByItem(itemId: string): readonly NewsMaterialStoredRow[] {
       const rows = db.prepare(`

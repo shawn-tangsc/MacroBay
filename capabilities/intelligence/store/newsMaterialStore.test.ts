@@ -60,6 +60,20 @@ describe('news_material：一行一个字段', () => {
       .toThrow('news-material-failed-row-has-value')
   })
 
+  it('「此前有没有判读侧量级」只认 source=interpretation 的量级字段（到达提醒的首次判据）', () => {
+    const store = createNewsMaterialStore(':memory:')
+    // 评分侧写的同名量级不算：那是另一条链，不能把「评分写过」当成「判读写过」。
+    store.append([
+      { itemId: ITEM, field: 'magnitude', source: 'scoring', numValue: 9, at: AT },
+      { itemId: ITEM, field: 'title_zh', source: 'interpretation', textValue: '标题', at: AT }
+    ])
+    expect(store.hasInterpretationMagnitude(ITEM)).toBe(false)
+    expect(store.hasInterpretationMagnitude('item-b')).toBe(false)
+
+    store.append([{ itemId: ITEM, field: 'magnitude_score', source: 'interpretation', numValue: 33, at: AT }])
+    expect(store.hasInterpretationMagnitude(ITEM)).toBe(true)
+  })
+
   it('表结构里不许有 gzip / prompt / answer 列（用户 2026-12-13 的口径）', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mi-news-material-'))
     try {
