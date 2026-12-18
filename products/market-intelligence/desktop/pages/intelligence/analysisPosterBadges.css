@@ -13,7 +13,7 @@
    少了它，`var(--mi-badge-market-state)` 在看板子树里解析为空，框只能退回 `--border` 的灰。 */
 .mi-analysis-timeline,
 .mi-analysis-conclusion-card,
-.mi-analysis-drawer,
+.side-drawer,
 .mi-crypto-dashboard {
   --mi-badge-market-state: #38BDF8;
   --mi-badge-news-sentiment: #A78BFA;
@@ -39,7 +39,7 @@
   --mi-badge-box: 26px;
   --mi-badge-glyph: 15px;
 }
-:root[data-theme='light'] :is(.mi-analysis-timeline, .mi-analysis-conclusion-card, .mi-analysis-drawer, .mi-crypto-dashboard) {
+:root[data-theme='light'] :is(.mi-analysis-timeline, .mi-analysis-conclusion-card, .side-drawer, .mi-crypto-dashboard) {
   --mi-badge-market-state: #0369A1;
   --mi-badge-news-sentiment: #6D28D9;
   --mi-badge-macro-calendar: #BE123C;

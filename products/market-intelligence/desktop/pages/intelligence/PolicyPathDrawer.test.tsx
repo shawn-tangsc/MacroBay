@@ -60,10 +60,10 @@ const render = async (candidate: PolicyPathReading) => {
 describe('policy path drawer shell', () => {
   it('renders the product side drawer at the left edge, not the platform modal', async () => {
     // 2026-11-20 用户报「利率详情抽屉从左边弹、没那么宽，被改坏了」：0.4.4 把这里换成了平台
-    // modal Drawer（右侧、占满、带遮罩）。产品里所有抽屉共用 `MiSideDrawer`：同宽、同左沿、
+    // modal Drawer（右侧、占满、带遮罩）。产品里所有抽屉共用平台 `SideDrawer`：同宽、同左沿、
     // 同滑入，正好补日历抽屉之外那块。改回平台 Drawer 时这条会红。
     const rendered = await render(reading)
-    const shell = rendered.querySelector('aside.mi-analysis-drawer')
+    const shell = rendered.querySelector('aside.side-drawer')
     expect(shell).not.toBeNull()
     expect(shell?.getAttribute('data-placement')).toBe('left')
     // 平台 modal 的三件套都不该出现：ant 抽屉、遮罩、以及被锁住的页面背景。
@@ -81,11 +81,11 @@ describe('policy path drawer stacking', () => {
     // 平台 drawer 的 1000（antd 默认，rc-dialog 内联写入，我们量不到它的样式表，所以拿 1000 比）。
     const read = (path: string) => readFileSync(`platform/ui/tokens/${path}`, 'utf8')
     const style = document.createElement('style')
-    style.textContent = `${read('tokens.css')}\n${readFileSync('products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css', 'utf8')}`
+    style.textContent = `${read('tokens.css')}\n${readFileSync('platform/ui/components/side-drawer/sideDrawer.css', 'utf8')}`
     document.head.append(style)
     try {
       const rendered = await render(reading)
-      const shell = rendered.querySelector('aside.mi-analysis-drawer--overlay')
+      const shell = rendered.querySelector('aside.side-drawer--overlay')
       expect(shell).not.toBeNull()
       // portal：不在渲染容器里，挂在 body 上（DOM 顺序在日历抽屉之后，Tab 不会倒）。
       expect(host!.contains(shell)).toBe(false)

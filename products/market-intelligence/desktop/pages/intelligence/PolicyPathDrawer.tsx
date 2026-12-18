@@ -4,7 +4,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 import { StateView } from '@platform/ui/components/state'
 
-import { MiSideDrawer } from './MiSideDrawer'
+import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
@@ -117,7 +117,7 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
       ? text.sepStepsLevel
       : text.sepSteps.replace('{steps}', String(Math.abs(reading.sep.stepsFromCurrent)))
         .replace('{direction}', reading.sep.stepsFromCurrent > 0 ? '↑' : '↓')
-  return <MiSideDrawer title={text.title} closeLabel={text.close} onClose={onClose} returnFocusTo={returnFocusTo} layer="overlay"
+  return <SideDrawer title={text.title} closeLabel={text.close} onClose={onClose} returnFocusTo={returnFocusTo} layer="overlay"
     meta={<>
       <span>{text.meeting} {policyPathDay(meetingDate, locale)} · {text.daysAway.replace('{days}', String(daysAway))}</span>
       {reading.hasProjectionMaterials ? <em className="mi-policy-drawer__chip">{text.projection}</em> : null}
@@ -265,7 +265,7 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
       {/* 这里原来有一段「盘口取…不是模型预测」的常驻长句；它现在在标题旁的 ⓘ 里，
           正文不再留说明文。 */}
     </section>
-  </MiSideDrawer>
+  </SideDrawer>
 }
 
 /**

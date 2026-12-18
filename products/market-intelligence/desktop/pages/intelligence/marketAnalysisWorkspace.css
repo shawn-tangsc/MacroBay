@@ -64,61 +64,12 @@
 .mi-analysis-timeline__conclusion[data-direction]:not([data-direction="none"]) { border-left: 2px solid var(--mi-conclusion-direction); padding-left: 12px; }
 .mi-analysis-timeline__conclusion h3 { color: var(--text-strong); }
 
-/* 节点详情抽屉（inline 档）：盖半个容器，**有遮罩**（用户 2026-11-27：所有侧边抽屉都要有遮罩）。
-   宽度写在抽屉自己身上，不写在布局容器上：叠层抽屉被 portal 到 body，祖先链里没有
-   `.mi-analysis-dashboard-layout`，变量取不到时整条 width 失效——固定定位 + `inset: 0 auto 0 0`
-   下 width:auto 会撑到内容宽，抽屉看起来就是「铺满」（用户 2026-11-21 反馈过大）。
-
-   **层序不在这里**：它和一屏里另外两层共用 `--mi-layer-base`（见 `.mi-analysis-dashboard-layout`
-   那段），槽位由祖先的 `data-detail-layer` 给。上一版这里写死 `3`，注释还说「活在容器的局部层叠
-   上下文里」——那句话不成立：`.mi-analysis-dashboard-layout__panes` / `__dashboard` 都只是
-   `position: relative` 且 z-index auto，没有形成层叠上下文，所以 3 与抽屉遮罩的 996 是直接比大小，
-   详情就被压暗、点不动（2026-11-27 真机）。 */
-.mi-analysis-drawer { --mi-drawer-width: 520px; position: absolute; inset: 0 auto 0 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2 + 1); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(var(--mi-drawer-width), 100%); border-right: 1px solid var(--border); background: var(--surface); box-shadow: 12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); animation: mi-analysis-drawer-in 180ms ease-out; }
-
-/* 叠在平台 modal 之上（政策抽屉盖在关键指标抽屉上）：挂 body + `--layer-modal-top`。
-   **不加遮罩、不设焦点陷阱**——下面那层仍可点、仍可见（用户 2026-11-20；2026-11-27 再次裁定
-   「保留例外，不加」）。两档不一样是口子，不是待办。
-   `no-drag` 不是可选项：拖拽区按几何矩形算，不看 z-index 和 DOM。这层铺满窗高，标题栏正好压进
-   顶部 42px 的拖拽带，没有 `no-drag` 时关闭键「看得见、点不动」——按下被当成拖窗口
-   （用户 2026-11-21：「这个抽屉怎么关不掉」）。平台对 portal 到 body 的 antd 抽屉已写同款规则
-   （apps/desktop-shell styles.css 的 `.ant-drawer-*`），这里是我们自己画的壳，得自己声明。 */
-/* 尺寸只落在 **overlay 变体**（利率路径）：inline 的分析详情保持原宽，基础规则一个字不动。
-   宽度取 `clamp(380, 44%, 420)`：960 容器 420、800 容器 380，右侧仍留 540 / 420 看报价。
-   高度用 top/bottom 夹住（42 避开窗口拖拽带与红绿灯，底部 0 = 高度还给窗口——用户 2026-11-25：
-   底部那条缝把内容挤出了滚动条，那叫看不全；高窗仍用 760 封顶）；
-   圆角只给右上一对（左侧贴左沿），`overflow:hidden` 防止 header 的直角从圆角处顶出来。
-   滚动仍然只有正文一条：`overscroll-behavior: contain` 不让滚到底带着背后那层一起滚。 */
-.mi-analysis-drawer--overlay {
-  position: fixed;
-  z-index: var(--layer-modal-top);
-  -webkit-app-region: no-drag;
-  top: 42px;
-  bottom: 0;
-  width: clamp(380px, 44%, 420px);
-  max-height: 760px;
-  border-radius: 0 12px 12px 0;
-  overflow: hidden;
-}
-/* inline 档的遮罩：只负责变暗与关闭（点它 = 关闭，与 Esc / 关闭键同一条 `onClose`）。
-   颜色取平台的 `--scrim`（与 antd `colorBgMask` 同一个 45%）——调用点与这里都不许再写死
-   `rgb(0 0 0 / X%)`（用户 2026-11-27：同一屏不许两种浓度）。
-   **overlay 档没有它**，那是用户裁定的例外，不是漏做：见 `MiSideDrawer.tsx` 的组件注释。 */
-.mi-analysis-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2); background: var(--scrim); }
-.mi-analysis-drawer--overlay .mi-analysis-drawer__body { overscroll-behavior: contain; }
-.mi-agent-drawer[data-placement="right"] { inset: 0 0 0 auto; width: min(1280px, 94vw); border-right: 0; border-left: 1px solid var(--border); box-shadow: -12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); }
-.mi-analysis-drawer__controls { display: flex; align-items: center; gap: 6px; flex: none; }
-.mi-analysis-drawer__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 16px 16px 12px; border-bottom: 1px solid var(--border); }
-.mi-analysis-conclusion-card__body { display: grid; gap: 6px; padding-left: 10px; border-left: 2px solid transparent; }
-.mi-analysis-drawer__header h2 { margin: 0; color: var(--text-strong); font-size: 13.5px; font-weight: 600; letter-spacing: .02em; }
-.mi-analysis-drawer__meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.mi-analysis-drawer__footer { display: flex; align-items: center; gap: 4px; padding: 6px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--font-meta); }
-.mi-analysis-drawer__meta time { color: var(--muted); font-size: 10.5px; }
-.mi-analysis-drawer__meta span { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.mi-analysis-drawer__body { min-height: 0; overflow: auto; padding: 16px; }
-.mi-analysis-drawer__body .mi-analysis-timeline__state { display: flex; align-items: center; gap: 6px; }
-@keyframes mi-analysis-drawer-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .mi-analysis-drawer { animation: none; } }
+/*
+ * 侧抽屉的壳样式已搬进 `platform/ui/components/side-drawer/sideDrawer.css`（类名 `side-drawer*`）：
+ * 宽度、两档几何、遮罩、页头/正文/页脚与动效都在那边。这里只留本产品**内容槽位**的规则
+ * （时间轴、段头、正文里的状态行）与一屏内自绘层的层序（agent drawer）。
+ * 同一容器开两层时的槽位通过平台件暴露的 `--side-drawer-slot` 给，见下方 `[data-detail-layer]`。
+ */
 /* The column is a flex stack: the policy card sits above the split, which owns the rest. */
 .mi-analysis-agent-workspace { display: flex; flex-direction: column;
  min-height: 0; min-width: 0; overflow: hidden; border-left: 1px solid var(--border); background: var(--surface); color: var(--text); }
@@ -203,8 +154,8 @@
 /* 槽位：默认下面那个槽；后开的那个拿 `above`。只看一个属性，不再各写一个数。 */
 .mi-agent-drawer, .mi-agent-drawer__scrim, .mi-agent-drawer__grip { --mi-layer-slot: 0; }
 .mi-agent-drawer[data-layer='above'], .mi-agent-drawer__scrim[data-layer='above'], .mi-agent-drawer__grip[data-layer='above'] { --mi-layer-slot: 1; }
-.mi-analysis-dashboard-layout[data-detail-layer='above'] .mi-analysis-drawer,
-.mi-analysis-dashboard-layout[data-detail-layer='above'] .mi-analysis-drawer__scrim { --mi-layer-slot: 1; }
+.mi-analysis-dashboard-layout[data-detail-layer='above'] .side-drawer,
+.mi-analysis-dashboard-layout[data-detail-layer='above'] .side-drawer__scrim { --side-drawer-slot: 1; }
 .mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); background: var(--surface); }
 .mi-agent-drawer[data-edge='left'] { left: 0; right: auto; border-right: 1px solid var(--border); box-shadow: 12px 0 32px rgb(0 0 0 / 28%); }
 .mi-agent-drawer[data-edge='right'] { right: 0; left: auto; border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / 28%); }

@@ -9,7 +9,7 @@ import { AnalysisConclusionDetail, type AnalysisDetailText, type AnalysisRegener
 import { readAnalysisRunRawOutput } from '../../shared/ipc/marketAnalysisFailureClient'
 import { AnalysisFailurePanel } from './AnalysisFailurePanel'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
-import { MiSideDrawer } from './MiSideDrawer'
+import { SideDrawer } from '@platform/ui/components/side-drawer'
 import type { AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
 import { SEND_ACTION_READY } from '../../shared/ipc/analysisConclusionSendClient'
 import { AnalysisConclusionSendButton } from './AnalysisConclusionSendButton'
@@ -83,13 +83,13 @@ export function regenerateNoticeOf(result: AnalysisRegenerateResult | 'running' 
 /**
  * 节点详情抽屉：盖住容器半个宽度的 inline 层，**带遮罩**（用户 2026-11-27：所有侧边抽屉都要有遮罩）。
  *
- * 遮罩在时容器里其余内容 `inert`——指针、Tab、读屏都进不去（由 `MiSideDrawer` 从壳里做，不是这里）。
+ * 遮罩在时容器里其余内容 `inert`——指针、Tab、读屏都进不去（由 `SideDrawer` 从壳里做，不是这里）。
  * 但遮罩只盖**这一屏**，容器外（外壳导航那一圈）照旧可点：它是容器内模态，不是整窗模态，也不写
  * `aria-modal`。Esc、遮罩与关闭键走同一条 `onClose`；关掉只是收起来，选中的节点与聊天绑定照旧保留。
  *
  * **关掉后焦点回到打开它的那颗元素**：抓取在这一层之外——布局点开的那一刻（`setOpenEntry`）取，
  * 因为壳不知道读者点的是哪一行/哪一颗；这里再抓就晚了（抽屉一挂上，兄弟已 `inert`，焦点被收走）。
- * 送回由壳（`MiSideDrawer`）做：它先撤 `inert` 再回焦，顺序在壳里，这里只把元素传下去。
+ * 送回由壳（`SideDrawer`）做：它先撤 `inert` 再回焦，顺序在壳里，这里只把元素传下去。
  *
  * **这一层挂在布局根上**（`__panes` 的兄弟，不是看板里的子节点）：抽屉一开 `__panes` 整层 `inert`，
  * 放在里面的层 z 再高也**点不动**——2026-11-27 真机就是这条。遮罩因此盖满整个布局根，槽位由公共根上
@@ -143,7 +143,7 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
       () => setRegenerateState({ state: 'failed' })
     )
   }
-  return <MiSideDrawer actions={canSend ? <>
+  return <SideDrawer actions={canSend ? <>
       {/* 说明句走 `content`（ⓘ 那一档），不进正文：它只解释「受理 ≠ 已送达」。 */}
       <Popover
         content={sendText.infoHint}
@@ -196,5 +196,5 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
       loadRawOutput={() => readAnalysisRunRawOutput(detail.run.id)}
       run={detail.run}
       text={text.failure} /> : null}
-  </MiSideDrawer>
+  </SideDrawer>
 }

@@ -3,7 +3,7 @@ import { act, createElement, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MiSideDrawer } from './MiSideDrawer'
+import { SideDrawer } from './SideDrawer'
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined
@@ -19,8 +19,8 @@ const render = async (onClose: () => void) => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(MiSideDrawer, {
-    title: '利率路径', closeLabel: '关闭', onClose, meta: createElement('span', null, '12-09'),
+  await act(async () => root!.render(createElement(SideDrawer, {
+    title: '叠层', closeLabel: '关闭', onClose, meta: createElement('span', null, '12-09'),
     children: createElement('p', null, '内容')
   })))
   return host
@@ -31,7 +31,7 @@ describe('stacked side drawers', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    act(() => root.render(createElement(MiSideDrawer, {
+    act(() => root.render(createElement(SideDrawer, {
       title: '叠层', closeLabel: '关闭', onClose, ...(options.returnFocusTo !== undefined ? { returnFocusTo: options.returnFocusTo } : {}),
       children: createElement('p', null, '内容')
     })))
@@ -75,7 +75,7 @@ describe('shared side drawer', () => {
   it('closes from its button and from Escape', async () => {
     const onClose = vi.fn()
     const dom = await render(onClose)
-    expect(dom.querySelector('.mi-analysis-drawer')).not.toBeNull()
+    expect(dom.querySelector('.side-drawer')).not.toBeNull()
     const close = dom.querySelector<HTMLButtonElement>('button')!
     // 关闭键是共享的那一枚：平台键给读屏名、sm 档 22px，而不是各壳自己写 aria-label。
     expect(close.getAttribute('aria-label')).toBe('关闭抽屉')
@@ -100,8 +100,8 @@ describe('inline tier: the mask makes this layer modal', () => {
     const root = createRoot(host)
     act(() => root.render(createElement('div', { className: 'container' },
       createElement('p', { id: 'behind', className: 'behind' }, '看板 / 时间轴'),
-      createElement(MiSideDrawer, {
-        title: '分析详情', closeLabel: '关闭', onClose: input.onClose,
+      createElement(SideDrawer, {
+        title: '详情', closeLabel: '关闭', onClose: input.onClose,
         ...(input.layer === undefined ? {} : { layer: input.layer }),
         children: createElement('p', null, '内容')
       }))))
@@ -112,7 +112,7 @@ describe('inline tier: the mask makes this layer modal', () => {
     const onClose = vi.fn()
     const mounted = mountInContainer({ onClose })
     try {
-      const scrim = mounted.host.querySelector('[data-mi-side-drawer-scrim]')
+      const scrim = mounted.host.querySelector('[data-side-drawer-scrim]')
       expect(scrim).not.toBeNull()
       expect(scrim!.getAttribute('aria-hidden')).toBe('true')
       act(() => { (scrim as HTMLElement).click() })
@@ -131,7 +131,7 @@ describe('inline tier: the mask makes this layer modal', () => {
       // `inert`：指针点不到、Tab 走不进去、读屏也读不到——只做视觉等于「看得见、Tab 还能进」。
       expect(behind.hasAttribute('inert')).toBe(true)
       // 划界只靠 `inert`：面板本身**不许**带 `aria-modal`（容器外的外壳导航仍可点，写了就是假话）。
-      expect(mounted.host.querySelector('.mi-analysis-drawer')!.hasAttribute('aria-modal')).toBe(false)
+      expect(mounted.host.querySelector('.side-drawer')!.hasAttribute('aria-modal')).toBe(false)
     } finally {
       act(() => { mounted.root.unmount() })
       // 卸载后必须还原：留着 `inert` 就是关掉抽屉后整页变哑。
@@ -146,8 +146,8 @@ describe('inline tier: the mask makes this layer modal', () => {
     const mounted = mountInContainer({ layer: 'overlay', onClose: vi.fn() })
     try {
       // overlay 档 portal 到 body，面板不在 host 里——查 body，别查 host（否则这条空转成假绿）。
-      expect(document.body.querySelector('[data-mi-side-drawer-scrim]')).toBeNull()
-      expect(document.body.querySelector('.mi-analysis-drawer')!.getAttribute('aria-modal')).toBeNull()
+      expect(document.body.querySelector('[data-side-drawer-scrim]')).toBeNull()
+      expect(document.body.querySelector('.side-drawer')!.getAttribute('aria-modal')).toBeNull()
     } finally {
       act(() => { mounted.root.unmount() })
       mounted.host.remove()
@@ -182,8 +182,8 @@ describe('inline tier: focus comes back only after the inert subtree is released
       return createElement('div', { className: 'container' },
         createElement('button', { id: 'analysis-trigger', ref: setTarget }, '打开详情'),
         open && target
-          ? createElement(MiSideDrawer, {
-            title: '分析详情', closeLabel: '关闭', onClose: () => setOpen(false), returnFocusTo: target,
+          ? createElement(SideDrawer, {
+            title: '详情', closeLabel: '关闭', onClose: () => setOpen(false), returnFocusTo: target,
             children: createElement('p', null, '内容')
           })
           : null)
@@ -194,7 +194,7 @@ describe('inline tier: focus comes back only after the inert subtree is released
       // 触发器真的在被 inert 的那棵子树里——不是「恰好没被盖住」的假场景。
       expect(trigger.hasAttribute('inert')).toBe(true)
 
-      await act(async () => { host.querySelector<HTMLElement>('[data-mi-side-drawer-scrim]')!.click() })
+      await act(async () => { host.querySelector<HTMLElement>('[data-side-drawer-scrim]')!.click() })
 
       expect(trigger.hasAttribute('inert')).toBe(false)
       expect(document.activeElement).toBe(trigger)
@@ -219,7 +219,7 @@ describe('inline tier: focus comes back only after the inert subtree is released
  * 它在自己那层挂 Esc，形态与 `MarketAnalysisDashboardLayout` 里那只抽屉一致。
  */
 describe('a lower layer that is visually underneath yields Escape', () => {
-  /** 上面那层：自绘面板，自己挂 Esc（不进 `MiSideDrawer` 的队位）。 */
+  /** 上面那层：自绘面板，自己挂 Esc（不进 `SideDrawer` 的队位）。 */
   function Above({ onClose }: { onClose: () => void }) {
     useEffect(() => {
       const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
@@ -239,8 +239,8 @@ describe('a lower layer that is visually underneath yields Escape', () => {
       const [detailOpen, setDetailOpen] = useState(true)
       return createElement('div', { className: 'container' },
         detailOpen
-          ? createElement(MiSideDrawer, {
-            title: '分析详情', closeLabel: '关闭',
+          ? createElement(SideDrawer, {
+            title: '详情', closeLabel: '关闭',
             // 调用点的判据就是这一条：详情在下面、上面那层开着时让出 Esc。
             escYields: aboveOpen,
             onClose: () => { closed.detail += 1; setDetailOpen(false) },
@@ -268,7 +268,7 @@ describe('a lower layer that is visually underneath yields Escape', () => {
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
       expect(mounted.closed.detail).toBe(0)
       expect(mounted.closed.above).toBe(1)
-      expect(mounted.host.querySelector('.mi-analysis-drawer')).not.toBeNull()
+      expect(mounted.host.querySelector('.side-drawer')).not.toBeNull()
 
       // 上面那层没了，详情重新接住 Esc：第二下才轮到它。
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
@@ -276,6 +276,36 @@ describe('a lower layer that is visually underneath yields Escape', () => {
     } finally {
       await act(async () => mounted.root.unmount())
       mounted.host.remove()
+    }
+  })
+})
+
+/**
+ * 迁移期兼容类（一时的窗口，不是第二套实现）：还有两处调用点与一组用例正按旧类名取节点，
+ * 它们落地前平台上必须同时带旧类。**这条用例就是那个窗口的到期提醒**：谁把 `LEGACY_*` 删干净，
+ * 这里跟着改成新类名；谁删了旧类但没改调用点，那些用例会先红。
+ */
+describe('legacy class names during the migration window', () => {
+  it('keeps the old root, scrim and part classes on the same nodes', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(createElement('div', null,
+      createElement('p', { id: 'behind' }, 'behind'),
+      createElement(SideDrawer, { title: '详情', onClose: () => {}, meta: createElement('span', null, 'meta'), children: createElement('p', null, 'body') }))))
+    try {
+      const panel = host.querySelector('.side-drawer')!
+      expect(panel.classList.contains('mi-analysis-drawer')).toBe(true)
+      expect(panel.querySelector('.side-drawer__body')!.classList.contains('mi-analysis-drawer__body')).toBe(true)
+      expect(panel.querySelector('.side-drawer__header')!.classList.contains('mi-analysis-drawer__header')).toBe(true)
+      expect(panel.querySelector('.side-drawer__controls')!.classList.contains('mi-analysis-drawer__controls')).toBe(true)
+      expect(panel.querySelector('.side-drawer__meta')!.classList.contains('mi-analysis-drawer__meta')).toBe(true)
+      const scrim = host.querySelector('.side-drawer__scrim')!
+      expect(scrim.classList.contains('mi-analysis-drawer__scrim')).toBe(true)
+      expect(scrim.hasAttribute('data-mi-side-drawer-scrim')).toBe(true)
+    } finally {
+      act(() => root.unmount())
+      host.remove()
     }
   })
 })
