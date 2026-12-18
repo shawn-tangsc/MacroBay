@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
 import { providerDefinitions } from './providerDefinitions'
-import { providerSites } from './providerSites'
+import {providerSites } from '@capabilities/data-sources'
 import { providerSourceItems } from './providerSourceDefinitions'
 
 /**

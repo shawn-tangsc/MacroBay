@@ -5,7 +5,7 @@
  * 交易所状态、市场数据与其余「非文本」源在 `sourceCatalogEntriesExchangeMarket.ts`——拆出去是因为
  * 这个文件在本轮加源时超过了 500 行，按仓库规矩当场拆，不留到下一次。
  */
-import type { IntelligenceSourceCatalogEntry } from '../schema/intelligenceSource'
+import type {IntelligenceSourceCatalogEntry } from '@capabilities/data-sources'
 import { exchangeMarketCatalogEntries } from './sourceCatalogEntriesExchangeMarket'
 import { source } from './sourceCatalogEntryFactory'
 

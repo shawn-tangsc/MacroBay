@@ -1,11 +1,6 @@
 import type { CredentialProbeFailureCode } from './credentialedProviderProbes'
 
-import {
-  cryptoEtfAssetMetadata,
-  cryptoEtfSourcePolicy,
-  type CryptoEtfAssetKey,
-  type CryptoEtfAssetSymbol
-} from '@capabilities/data-sources'
+import {cryptoEtfAssetMetadata, cryptoEtfSourcePolicy, type CryptoEtfAssetKey, type CryptoEtfAssetSymbol } from '@capabilities/data-sources'
 
 /**
  * 解析 `/api/v1/flows/{asset}/funds`。这个口**只含已定稿交易日**，所以它同时承担三态分离：

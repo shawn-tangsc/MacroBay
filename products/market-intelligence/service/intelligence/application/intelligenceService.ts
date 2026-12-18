@@ -1,14 +1,7 @@
-import type {
-  EventMatch,
-  IntelligenceTimelineFilter,
-  IntelligenceTimelineItem,
-  IntelligenceTimelinePage,
-  IntelligenceTimelineQuery,
-  NormalizedMarketEvent
-} from '@capabilities/data-sources'
-import { createMarketEventStore } from '@capabilities/data-sources'
-import { isTimelineRelevant, matchMarketEvent } from '@capabilities/data-sources'
-import type { EventMatchPolicy } from '@capabilities/data-sources'
+import type {EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, IntelligenceTimelinePage, IntelligenceTimelineQuery, NormalizedMarketEvent } from '@capabilities/data-sources'
+import {createMarketEventStore } from '@capabilities/data-sources'
+import {isTimelineRelevant, matchMarketEvent } from '@capabilities/data-sources'
+import type {EventMatchPolicy } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceTranslationService } from './intelligenceTranslationService'
 import type { IntelligenceSourcesService } from './intelligenceSourcesService'
@@ -18,12 +11,7 @@ import {
   type IntelligenceWorkspaceFilters,
   type IntelligenceWorkspaceView
 } from './intelligenceWorkspaceQueries'
-import {
-  buildMonitoringScope,
-  createEmptyWatchlistScope,
-  EMPTY_EXPOSURE_SNAPSHOT,
-  type MonitoringScope
-} from '@capabilities/data-sources'
+import {buildMonitoringScope, createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, type MonitoringScope } from '@capabilities/data-sources'
 
 export type IntelligenceServiceDependencies = {
   marketEventStore: ReturnType<typeof createMarketEventStore>

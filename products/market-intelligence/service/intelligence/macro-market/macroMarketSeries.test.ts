@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
-import { macroMarketRatesSeries, macroMarketRatesSeriesIds, macroRateSeriesRegistry } from '@capabilities/data-sources'
+import {macroMarketRatesSeries, macroMarketRatesSeriesIds, macroRateSeriesRegistry } from './macroMarketSeries'
 
 /**
  * 国债曲线登记表：19 条序列，一条一行。

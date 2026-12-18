@@ -4,12 +4,11 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile as createDefaultSourceProfileBase } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {createDefaultSourceProfile as createDefaultSourceProfileBase } from '@capabilities/data-sources'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
-import {
-  createInMemoryProfileStorage, createProfileJsonStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage, createProfileJsonStorage } from '@capabilities/data-sources'
+import {createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
 
 describe('sourceProfileStore', () => {
   it('returns an empty list when no profiles exist', async () => {

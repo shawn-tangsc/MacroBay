@@ -3,13 +3,7 @@
  * Parsers and request builders must consume these definitions — do not duplicate ids elsewhere.
  */
 import { macroRateSeriesRegistry } from '../macro-market/macroMarketSeries'
-import type {
-  MacroComparisonBasis,
-  MacroRequestMode,
-  MacroSeriesDefinition,
-  MacroSourceAdapterConfig,
-  MacroTreasuryEndpointDefinition
-} from '../schema/macroMetricAdapterConfig'
+import type {MacroComparisonBasis, MacroRequestMode, MacroSeriesDefinition, MacroSourceAdapterConfig, MacroTreasuryEndpointDefinition } from '@capabilities/data-sources'
 
 export const MACRO_SOURCE_IDS = [
   'bls-economic-series',

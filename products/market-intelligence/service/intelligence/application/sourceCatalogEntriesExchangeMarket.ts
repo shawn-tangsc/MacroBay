@@ -3,7 +3,7 @@
  * 公告以外的源）。从 `sourceCatalogEntriesNewsCrypto.ts` 拆出来的原因只有一个：那个文件超过 500 行，
  * 按仓库规矩当场拆，而不是等下一次再加一条。
  */
-import type { IntelligenceSourceCatalogEntry } from '../schema/intelligenceSource'
+import type {IntelligenceSourceCatalogEntry } from '@capabilities/data-sources'
 import { source } from './sourceCatalogEntryFactory'
 
 const catalogEntries: IntelligenceSourceCatalogEntry[] = [

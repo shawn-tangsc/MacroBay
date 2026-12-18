@@ -15,7 +15,7 @@ import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOp
 import { volatilityWindowOf } from '../../../contracts/sentimentVolatilityWindow'
 import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { readFearGreedDailyPoints } from './fearGreedDailyPoints'
 import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
 import { readBtcWindowReturn } from '../volatility/btcCloseReading'

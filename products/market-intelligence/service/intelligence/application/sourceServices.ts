@@ -3,28 +3,8 @@
  *
  * data-sources 不保留默认读口；产品服务与用例统一经这里调用，参数形状与注入前一致。
  */
-import {
-  countAgentGroups as countAgentGroupsBase,
-  countAgentSources as countAgentSourcesBase,
-  createDefaultSourceProfile as createDefaultSourceProfileBase,
-  createIntelligenceFetchText as createIntelligenceFetchTextBase,
-  createSourceProfileStore as createSourceProfileStoreBase,
-  disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase,
-  executeIntelligenceFetchTarget as executeIntelligenceFetchTargetBase,
-  getProvider,
-  migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase,
-  panelCount as panelCountBase,
-  panelView as panelViewBase,
-  providerCount as providerCountBase,
-  resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase,
-  resolveRuntimeConfig as resolveRuntimeConfigBase,
-  resolveSourceCapabilities as resolveSourceCapabilitiesBase,
-  settingsView as settingsViewBase,
-  sourceDisplayNameFor as sourceDisplayNameForBase,
-  agentView as agentViewBase,
-  materializeDefaultSourceProfiles as materializeDefaultSourceProfilesBase,
-  validateIntelligenceCredential as validateIntelligenceCredentialBase
-} from '@capabilities/data-sources'
+import {countAgentGroups as countAgentGroupsBase, countAgentSources as countAgentSourcesBase, createDefaultSourceProfile as createDefaultSourceProfileBase, createIntelligenceFetchText as createIntelligenceFetchTextBase, createSourceProfileStore as createSourceProfileStoreBase, disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase, executeIntelligenceFetchTarget as executeIntelligenceFetchTargetBase, migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase, panelCount as panelCountBase, panelView as panelViewBase, providerCount as providerCountBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase, resolveSourceCapabilities as resolveSourceCapabilitiesBase, settingsView as settingsViewBase, sourceDisplayNameFor as sourceDisplayNameForBase, agentView as agentViewBase, materializeDefaultSourceProfiles as materializeDefaultSourceProfilesBase, validateIntelligenceCredential as validateIntelligenceCredentialBase } from '@capabilities/data-sources'
+import {getProvider } from './providerRegistry'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 import { productSourceProjectionInput } from './sourceProjectionInput'
 

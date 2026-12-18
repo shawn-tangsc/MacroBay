@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources } from '@capabilities/data-sources'
-import { settingsView as settingsViewBase } from '@capabilities/data-sources'
+import {allSources } from './providerRegistry'
+import {settingsView as settingsViewBase } from '@capabilities/data-sources'
 import { productSourceProjectionInput } from './sourceProjectionInput'
 
 /**

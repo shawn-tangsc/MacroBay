@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createCrossAssetSourceConfiguration } from './crossAssetSourceConfiguration'
 import { crossAssetPolicy } from './crossAssetPolicy'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceServices'
 
 describe('cross-asset existing Binance source configuration', () => {

@@ -1,51 +1,17 @@
-import { buildTranslationCompactionPlan } from '@capabilities/data-sources'
+import {buildTranslationCompactionPlan } from '@capabilities/data-sources'
 import type { JobRuntime } from '@platform/jobs'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { IntelligenceTranslationStorage } from '@capabilities/data-sources'
-import type {
-  IntelligenceItem,
-  IntelligenceItemRevision
-} from '@capabilities/data-sources'
-import type {
-  IntelligenceTranslationRecord,
-  IntelligenceTranslationSettings,
-  IntelligenceTranslationTargetLocale,
-  SafeIntelligenceTranslationSettings,
-  SafeTranslationDisplayText,
-  SafeTranslationJobSummary,
-  SafeTranslationModuleStatus,
-  SafeTranslationStatus,
-  TranslateIntelligenceItemsJobInput
-} from '@capabilities/data-sources'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import {
-  buildItemTranslationFields,
-  computeTranslationSourceHash,
-  createDefaultTranslationSettings,
-  createSafeEvidenceExcerpt,
-  createTranslationId,
-  findActiveTranslationRecord,
-  INTELLIGENCE_TRANSLATION_PROMPT_VERSION,
-  markStaleTranslationsForSource,
-  needsTranslation,
-  resolveEffectiveRevision,
-  resolveItemSourceLanguage,
-  resolveTargetLocale,
-  shouldTranslateForReason
-} from '@capabilities/data-sources'
-import { sanitizeIntelligenceText } from '@capabilities/data-sources'
-import {
-  createTranslationBatchTally,
-  translationAutoOffConclusion
-} from '@capabilities/data-sources'
-import {
-  buildTranslationSystemPrompt,
-  buildTranslationUserPrompt,
-  parseTranslationModelOutput
-} from '@capabilities/data-sources'
-import { resolveTranslationModel } from '@capabilities/data-sources'
+import type {IntelligenceTranslationStorage } from '@capabilities/data-sources'
+import type {IntelligenceItem, IntelligenceItemRevision } from '@capabilities/data-sources'
+import type {IntelligenceTranslationRecord, IntelligenceTranslationSettings, IntelligenceTranslationTargetLocale, SafeIntelligenceTranslationSettings, SafeTranslationDisplayText, SafeTranslationJobSummary, SafeTranslationModuleStatus, SafeTranslationStatus, TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {buildItemTranslationFields, computeTranslationSourceHash, createDefaultTranslationSettings, createSafeEvidenceExcerpt, createTranslationId, findActiveTranslationRecord, INTELLIGENCE_TRANSLATION_PROMPT_VERSION, markStaleTranslationsForSource, needsTranslation, resolveEffectiveRevision, resolveItemSourceLanguage, resolveTargetLocale, shouldTranslateForReason } from '@capabilities/data-sources'
+import {sanitizeIntelligenceText } from '@capabilities/data-sources'
+import {createTranslationBatchTally, translationAutoOffConclusion } from '@capabilities/data-sources'
+import {buildTranslationSystemPrompt, buildTranslationUserPrompt, parseTranslationModelOutput } from '@capabilities/data-sources'
+import {resolveTranslationModel } from '@capabilities/data-sources'
 import { enqueueTranslationBatches } from './intelligenceTranslationQueue'
 
 const PRODUCT_ID = 'market-intelligence'

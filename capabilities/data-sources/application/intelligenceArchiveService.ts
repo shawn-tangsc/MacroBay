@@ -1,6 +1,6 @@
 import type { IntelligenceRetentionMode } from '../schema/intelligenceSource'
 import type { RawRecordStore } from './rawRecordStore'
-import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { isDefillamaStablecoinRetiredPath } from './sourceRetirementPolicy'
 
 export const HOT_RETENTION_DAYS: Record<IntelligenceRetentionMode, number> = {
   compact: 7,

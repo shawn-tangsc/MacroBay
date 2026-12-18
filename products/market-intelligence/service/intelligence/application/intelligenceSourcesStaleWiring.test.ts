@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createDefaultSourceProfile } from './sourceServices'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { SourceStaleReason } from '@capabilities/data-sources'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {SourceStaleReason } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 采集**产出**状态从管线一路走到设置页读的那个视图（2026-11-21 事故的可见面）。

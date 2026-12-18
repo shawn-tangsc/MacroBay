@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createDefaultSourceProfile } from './sourceServices'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * C4-S0：**三个读命令是同一份事实的三种筛选**，不是三套计算。

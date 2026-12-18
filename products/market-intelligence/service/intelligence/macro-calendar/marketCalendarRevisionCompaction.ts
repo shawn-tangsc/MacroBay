@@ -1,13 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { gunzipSync, gzipSync } from 'node:zlib'
-import {
-  payloadBytesHash,
-  readPayloadBytes,
-  writeVerifiedPayloadBytes,
-  type ReadPayloadBytesResult,
-  type WriteVerifiedPayloadResult
-} from '@capabilities/data-sources'
+import {payloadBytesHash, readPayloadBytes, writeVerifiedPayloadBytes, type ReadPayloadBytesResult, type WriteVerifiedPayloadResult } from '@capabilities/data-sources'
 import { calendarRevisionRetentionPolicy, ensureCalendarRevisionArchiveTable } from './marketCalendarRevisionRetention'
 
 /**

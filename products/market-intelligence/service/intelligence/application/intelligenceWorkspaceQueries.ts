@@ -1,44 +1,20 @@
-import type { IntelligenceSourceGroup } from '@capabilities/data-sources'
-import type { IntelligenceAssessment } from '@capabilities/data-sources'
-import type {
-  IntelligenceEventCluster,
-  IntelligenceItem,
-  IntelligenceItemRevision,
-  SafeRawRecordSummary
-} from '@capabilities/data-sources'
-import type {
-  IntelligenceSentimentAggregate,
-  IntelligenceSentimentHorizon,
-  IntelligenceSentimentLabel,
-  IntelligenceSentimentScope
-} from '@capabilities/data-sources'
-import type {
-  IntelligenceDataDomain,
-  IntelligenceEventFamily,
-  IntelligenceImpactDirection,
-  IntelligenceLayer,
-  IntelligenceReliabilityTier
-} from '@capabilities/data-sources'
-import { parseImpactEvidence } from '@capabilities/data-sources'
-import type { EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '@capabilities/data-sources'
+import type {IntelligenceSourceGroup } from '@capabilities/data-sources'
+import type {IntelligenceAssessment } from '@capabilities/data-sources'
+import type {IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevision, SafeRawRecordSummary } from '@capabilities/data-sources'
+import type {IntelligenceSentimentAggregate, IntelligenceSentimentHorizon, IntelligenceSentimentLabel, IntelligenceSentimentScope } from '@capabilities/data-sources'
+import type {IntelligenceDataDomain, IntelligenceEventFamily, IntelligenceImpactDirection, IntelligenceLayer, IntelligenceReliabilityTier } from '@capabilities/data-sources'
+import {parseImpactEvidence } from '@capabilities/data-sources'
+import type {EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceSourcesService } from './intelligenceSourcesService'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { IntelligenceTranslationService } from './intelligenceTranslationService'
-import type { IntelligenceTranslationStatus } from '@capabilities/data-sources'
-import { resolveSourceFreshnessStatus } from '@capabilities/data-sources'
-import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import {
-  type IntelligenceAssessmentStatus,
-  compareTimelineTimestamps,
-  isBackfillItem,
-  parseProcessingLabels,
-  parseTimelineInstant,
-  resolveEffectivePublishedAt,
-  resolveTimelineTimestamp,
-  sanitizeIntelligenceText
-} from '@capabilities/data-sources'
-import { isTimelineRelevant, matchMarketEvent } from '@capabilities/data-sources'
+import type {IntelligenceTranslationStatus } from '@capabilities/data-sources'
+import {resolveSourceFreshnessStatus } from '@capabilities/data-sources'
+import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {type IntelligenceAssessmentStatus, compareTimelineTimestamps, isBackfillItem, parseProcessingLabels, parseTimelineInstant, resolveEffectivePublishedAt, resolveTimelineTimestamp, sanitizeIntelligenceText } from '@capabilities/data-sources'
+import {isTimelineRelevant, matchMarketEvent } from '@capabilities/data-sources'
 import { buildLayerDesk, buildWorkspaceStatus } from './intelligenceWorkspaceStatus'
 import { buildSourceCoverage, type IntelligenceSourceCoverageView } from './intelligenceSourceCoverage'
 import type { IntelligenceLayerDeskColumn, IntelligenceWorkspaceStatusView } from './intelligenceWorkspaceStatus'

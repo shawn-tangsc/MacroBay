@@ -1,11 +1,4 @@
-import type {
-  IntelligenceTranslationSettings,
-  SafeIntelligenceTranslationSettings,
-  SafeTranslationJobSummary,
-  SafeTranslationModuleStatus,
-  SafeTranslationStatus,
-  TranslateIntelligenceItemsJobInput
-} from '@capabilities/data-sources'
+import type {IntelligenceTranslationSettings, SafeIntelligenceTranslationSettings, SafeTranslationJobSummary, SafeTranslationModuleStatus, SafeTranslationStatus, TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 

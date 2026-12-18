@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  BATCH_FAILURE_REASONS,
-  countTranslationFailure,
-  dominantTranslationFailure,
-  translationReasonDistribution,
-  settledTranslationFailures,
-  TRANSLATION_AUTO_OFF_REASON_CODE,
-  translationFailureKindOf,
-  translationRunReasonCode,
-  type BatchFailureReason
-} from '@capabilities/data-sources'
+import {BATCH_FAILURE_REASONS, countTranslationFailure, dominantTranslationFailure, translationReasonDistribution, settledTranslationFailures, TRANSLATION_AUTO_OFF_REASON_CODE, translationFailureKindOf, translationRunReasonCode, type BatchFailureReason } from '@capabilities/data-sources'
 
 /**
  * 每一类都必须**有构造用例证明它能出现**（Chief 2026-11-06 定的验收口径）。

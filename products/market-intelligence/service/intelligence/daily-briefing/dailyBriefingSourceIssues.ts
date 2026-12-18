@@ -1,7 +1,7 @@
 import type { BriefingNewsSource } from '../../../contracts/dailyBriefing'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { decideSourceIssue, silenceWindowFor } from '../application/sourceIssueNotifier'
 
 /**

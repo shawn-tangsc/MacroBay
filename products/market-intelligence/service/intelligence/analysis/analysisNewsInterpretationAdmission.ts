@@ -1,6 +1,6 @@
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type {IntelligenceItem } from '@capabilities/data-sources'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { isNewsSeveritySource } from './analysisItemSeverity'
 
 /**

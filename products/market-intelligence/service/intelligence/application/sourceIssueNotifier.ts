@@ -5,9 +5,9 @@ import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import { isSourceStaleAsOf } from '@capabilities/data-sources'
-import { getSource } from '@capabilities/data-sources'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {isSourceStaleAsOf } from '@capabilities/data-sources'
+import {getSource } from './providerRegistry'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
 
 /**
  * 来源两条事件（情报 v3.7 §三）：`consecutive-failed` 与 `stale`。

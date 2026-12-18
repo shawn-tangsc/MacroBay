@@ -2,7 +2,7 @@ import type { IntelligenceCollectionPreset, IntelligenceRuntimeValidationIssue, 
 import { sourceRequiresCredential } from '../schema/intelligenceSource'
 import type { SourceItemReader } from './sourceRegistryPorts'
 import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
-import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { isDefillamaStablecoinRetiredPath } from './sourceRetirementPolicy'
 import { cryptoEtfRefreshSchedulePolicy } from './cryptoEtfRefreshSchedule'
 import { isZeroXRouterSource } from './zeroXRouterSourcePolicy'
 import type { SafeSourceScheduleRule } from '../schema/intelligenceSourcesContracts'

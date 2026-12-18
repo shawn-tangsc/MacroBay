@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources, officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/data-sources'
-import { panelView as panelViewBase } from '@capabilities/data-sources'
+import {officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/data-sources'
+import {allSources } from './providerRegistry'
+import {panelView as panelViewBase } from '@capabilities/data-sources'
 import { productSourceProjectionInput } from './sourceProjectionInput'
 
 const OFFICIAL_CALENDAR_SOURCE_IDS = officialCalendarSourceIds(allSources())

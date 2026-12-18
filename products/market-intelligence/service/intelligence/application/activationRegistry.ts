@@ -1,5 +1,5 @@
-import { cryptoEtfSourcePolicy } from './cryptoEtfSourcePolicy'
-import type { AgentDefinition, PanelDefinition } from './providerRegistryTypes'
+import {cryptoEtfSourcePolicy } from '@capabilities/data-sources'
+import type {AgentDefinition, PanelDefinition } from '@capabilities/data-sources'
 import { zeroXRouterCalendarSourceIds } from './zeroXRouterProvider'
 
 /**

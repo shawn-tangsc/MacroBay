@@ -1,10 +1,5 @@
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import {
-  resolveConnectivityStatus,
-  sanitizeSafeView,
-  toSafeHealthView,
-  type SafeIntelligenceSourceHealthView
-} from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
+import {resolveConnectivityStatus, sanitizeSafeView, toSafeHealthView, type SafeIntelligenceSourceHealthView } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 
 /** 健康读数对外就是这一种视图；服务里原先用 `Awaited<ReturnType<typeof readHealth>>` 推断。 */

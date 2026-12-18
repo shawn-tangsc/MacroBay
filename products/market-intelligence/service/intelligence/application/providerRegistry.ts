@@ -11,8 +11,8 @@
  */
 import { agentRegistry, panelRegistry } from './activationRegistry'
 import { providerDefinitions } from './providerDefinitions'
-import { providerLinks } from './providerLinks'
-import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceDefinition } from './providerRegistryTypes'
+import {providerLinks } from '@capabilities/data-sources'
+import type {AgentDefinition, PanelDefinition, ProviderDefinition, SourceDefinition } from '@capabilities/data-sources'
 
 export type {
   ActivationGroupDefinition,
@@ -31,9 +31,12 @@ export type {
   SourceReadiness,
   SourceTier,
   SourceVisibility
-} from './providerRegistryTypes'
+} from '@capabilities/data-sources'
 
 export { agentRegistry, panelRegistry }
+export { providerDefinitions }
+export { cryptoEtfProvider } from './cryptoEtfProvider'
+export { zeroXRouterProvider, zeroXRouterCalendarSourceIds } from './zeroXRouterProvider'
 
 export const providerRegistry: readonly ProviderDefinition[] = providerDefinitions.map((provider) => ({
   ...provider,

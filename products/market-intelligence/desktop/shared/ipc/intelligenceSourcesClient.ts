@@ -1,14 +1,7 @@
 import { PRODUCT_IPC_UNAVAILABLE_CODE } from '@platform/desktop/ipc/productIpcRegistry'
-import type {
-  SafeCredentialProviderConnectionResult,
-  SafeCredentialSaveResult,
-  SafeCredentialTestResult,
-  SafeIntelligenceSourceDetailView,
-  SafeIntelligenceSourcesPageState,
-  SaveIntelligenceSourceProfileInput
-} from '@capabilities/data-sources'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import type { AgentView, PanelView, SettingsView } from '@capabilities/data-sources'
+import type {SafeCredentialProviderConnectionResult, SafeCredentialSaveResult, SafeCredentialTestResult, SafeIntelligenceSourceDetailView, SafeIntelligenceSourcesPageState, SaveIntelligenceSourceProfileInput } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {AgentView, PanelView, SettingsView } from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 

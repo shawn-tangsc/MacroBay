@@ -1,4 +1,4 @@
-import type { ProviderDefinition } from './providerRegistry'
+import type { ProviderDefinition } from './providerRegistryTypes'
 
 /**
  * 供应商的对外链接与来源说明：**纯数据表，没有逻辑**。

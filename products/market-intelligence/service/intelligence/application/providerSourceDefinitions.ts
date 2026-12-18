@@ -1,4 +1,4 @@
-import type { SourceDefinition } from './providerRegistryTypes'
+import type {SourceDefinition } from '@capabilities/data-sources'
 
 export const providerSourceItems: Readonly<Record<string, readonly SourceDefinition[]>> = {
   "fed": [

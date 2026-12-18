@@ -1,10 +1,4 @@
-import {
-  macroMarketDailySeriesIds,
-  macroMarketDailySeriesUnits,
-  macroMarketRatesSeriesIds,
-  macroMarketTreasurySeriesIds,
-  macroMarketTreasurySeriesUnits
-} from '@capabilities/data-sources'
+import {macroMarketDailySeriesIds, macroMarketDailySeriesUnits, macroMarketRatesSeriesIds, macroMarketTreasurySeriesIds, macroMarketTreasurySeriesUnits } from '../macro-market/macroMarketSeries'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 
 /**

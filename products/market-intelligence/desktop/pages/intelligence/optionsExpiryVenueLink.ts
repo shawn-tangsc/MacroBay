@@ -1,4 +1,4 @@
-import { providerDefinitions } from '@capabilities/data-sources'
+import {providerDefinitions } from '../../../service/intelligence/application/providerRegistry'
 
 /**
  * 期权到期详情里那两个外链（Chief 2026-11-26，用户「详情里要有能直接打开过去的链接」）。

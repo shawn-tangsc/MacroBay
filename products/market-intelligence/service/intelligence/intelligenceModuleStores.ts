@@ -9,33 +9,21 @@ import { executeIntelligenceFetchTarget } from './application/sourceServices'
 import { createIntelligencePipeline } from './application/intelligencePipeline'
 import { createSourceIssueWiring } from './application/sourceIssueWiring'
 import { createIntelligenceEventPublisher } from './application/intelligenceEventPublisher'
-import { createRawRecordStore } from '@capabilities/data-sources'
-import { createProfileJsonStorage } from '@capabilities/data-sources'
+import {createRawRecordStore } from '@capabilities/data-sources'
+import {createProfileJsonStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './application/sourceServices'
 import { productSourceCatalogReader } from './application/sourceRegistryPorts'
-import { DEFAULT_SOURCE_FRESHNESS_MS } from '@capabilities/data-sources'
-import {
-  createIntelligenceCredentialJsonStorage,
-  createIntelligenceCredentialStore
-} from '@capabilities/data-sources'
-import {
-  createIntelligencePipelineJsonStorage,
-  readIntelligencePipelineSnapshotSync
-} from '@capabilities/data-sources'
-import {
-  createIntelligenceRuntimeStateJsonStorage,
-  readIntelligenceRuntimeStateSync
-} from '@capabilities/data-sources'
-import {
-  createIntelligenceRuntimeStateHistoryJsonStorage,
-  readIntelligenceRuntimeStateHistorySync
-} from '@capabilities/data-sources'
-import { createIntelligenceTranslationJsonStorage } from '@capabilities/data-sources'
+import {DEFAULT_SOURCE_FRESHNESS_MS } from '@capabilities/data-sources'
+import {createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
+import {createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshotSync } from '@capabilities/data-sources'
+import {createIntelligenceRuntimeStateJsonStorage, readIntelligenceRuntimeStateSync } from '@capabilities/data-sources'
+import {createIntelligenceRuntimeStateHistoryJsonStorage, readIntelligenceRuntimeStateHistorySync } from '@capabilities/data-sources'
+import {createIntelligenceTranslationJsonStorage } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import { createMacroMarketStore, macroMarketStoragePolicy } from './macro-market/macroMarketStore'
 import { createMacroMarketMetricWindowSink } from './macro-market/macroMarketMetricWindowSink'
-import { createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
-import { contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
+import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
+import {contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
 
 /**
  * `intelligenceModule` 的本地存储与采集底座（拆分 M2，2026-11-15，**只搬不改**）。

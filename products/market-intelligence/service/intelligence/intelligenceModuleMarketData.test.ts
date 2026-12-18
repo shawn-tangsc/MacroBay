@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 import { createJobRuntime } from '@platform/jobs'
 import { net } from 'electron'
 
-import { allSources } from '@capabilities/data-sources'
+import {allSources } from './application/providerRegistry'
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'

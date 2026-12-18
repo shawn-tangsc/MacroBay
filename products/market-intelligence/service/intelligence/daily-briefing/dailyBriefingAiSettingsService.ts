@@ -1,8 +1,4 @@
-import {
-  applyDailyBriefingAiSettingsPatch,
-  type DailyBriefingAiSettings,
-  type DailyBriefingAiSettingsPatch
-} from '@capabilities/data-sources'
+import {applyDailyBriefingAiSettingsPatch, type DailyBriefingAiSettings, type DailyBriefingAiSettingsPatch } from '@capabilities/data-sources'
 import type { DailyBriefingAiSettingsStore } from './dailyBriefingAiSettingsStore'
 
 export type DailyBriefingAiSettingsView = Readonly<{

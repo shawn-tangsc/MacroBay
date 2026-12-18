@@ -1,12 +1,12 @@
 /**
  * 目录条目：**宏观官方源与日历聚合源**这一组（FRED / BLS / BEA / 财政部 / Narwhal / 0xRouter…）。
  */
-import type { IntelligenceSourceCatalogEntry } from '../schema/intelligenceSource'
+import type {IntelligenceSourceCatalogEntry } from '@capabilities/data-sources'
 import { source } from './sourceCatalogEntryFactory'
-import { cryptoEtfSourcePolicy } from './cryptoEtfSourcePolicy'
+import {cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 import { BEA_MACRO_ADAPTER_CONFIG, BLS_MACRO_ADAPTER_CONFIG, FRED_MACRO_ADAPTER_CONFIG, TREASURY_MACRO_ADAPTER_CONFIG } from './macroSourceCatalogMetadata'
-import { narwhalSourcePolicy } from './narwhalSourcePolicy'
-import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
+import {narwhalSourcePolicy } from '@capabilities/data-sources'
+import {zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({

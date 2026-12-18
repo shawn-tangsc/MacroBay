@@ -3,16 +3,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import {
-  createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createDefaultSourceProfile } from './sourceServices'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 describe('intelligence source startup recovery', () => {
   it('restores saved automatic profiles after the job handlers are registered', async () => {

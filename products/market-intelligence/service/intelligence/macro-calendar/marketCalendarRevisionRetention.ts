@@ -3,9 +3,7 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { gunzipSync } from 'node:zlib'
-import { payloadHash, readPayload, readPayloadBytes, writeVerifiedPayload,
-  type ReadPayloadBytesResult, type ReadPayloadResult,
-  type WriteVerifiedPayloadResult } from '@capabilities/data-sources'
+import {payloadHash, readPayload, readPayloadBytes, writeVerifiedPayload, type ReadPayloadBytesResult, type ReadPayloadResult, type WriteVerifiedPayloadResult } from '@capabilities/data-sources'
 
 /**
  * **日历值修订表的保留与归档**（用户 2026-12-09 拍板：日历不该保留那么长时间；Chief 定口径）。

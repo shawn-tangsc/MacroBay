@@ -3,12 +3,12 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../../application/sourceCatalog'
+import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from '../../application/sourceRegistryPorts'
-import { metricRestApiAdapter } from '@capabilities/data-sources'
-import { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from '@capabilities/data-sources'
-import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
+import {metricRestApiAdapter } from '@capabilities/data-sources'
+import {normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from '@capabilities/data-sources'
+import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseCoingeckoGlobalPayload', () => {
   it('maps the sample global snapshot into level metrics', () => {

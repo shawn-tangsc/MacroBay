@@ -1,14 +1,6 @@
-import { agentRegistry, getSource } from '@capabilities/data-sources'
-import type {
-  IntelligenceDesiredRuntimeState,
-  IntelligenceSourceConfig,
-  IntelligenceSourceDefinition,
-  IntelligenceSourceProfile
-} from '@capabilities/data-sources'
-import type {
-  SafeIntelligenceSourceHealthView,
-  SafeSourceScheduleRule
-} from '@capabilities/data-sources'
+import {agentRegistry, getSource } from '../application/providerRegistry'
+import type {IntelligenceDesiredRuntimeState, IntelligenceSourceConfig, IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {SafeIntelligenceSourceHealthView, SafeSourceScheduleRule } from '@capabilities/data-sources'
 import type { IntelligenceTimelineRow } from '../application/intelligenceWorkspaceQueries'
 
 export type SourceDomain = 'dashboard' | 'calendar'

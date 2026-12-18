@@ -77,11 +77,11 @@ import { createMacroCalendarJobsWiring } from './wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { wireOptionSkew } from './intelligence/option-skew/optionSkewWiring'
-import { allSources } from '@capabilities/data-sources'
+import {allSources } from './intelligence/application/providerRegistry'
 import { syncOfficialStandardRows } from './intelligence/macro-calendar/marketCalendarOfficialSourceRows'
 import { createStandardMonthPageReader } from './intelligence/macro-calendar/marketCalendarStandardMonthPage'
 import { eventTypeNameByCode, nameByMetricKey } from './intelligence/macro-calendar/marketCalendarCodeNames'
-import { narwhalSourcePolicy } from '@capabilities/data-sources'
+import {narwhalSourcePolicy } from '@capabilities/data-sources'
 import { createNarwhalCalendarAssembly } from './intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { createMarketCalendarBriefingRefresh }
   from './intelligence/macro-calendar/macroCalendarBriefingCatchUp'

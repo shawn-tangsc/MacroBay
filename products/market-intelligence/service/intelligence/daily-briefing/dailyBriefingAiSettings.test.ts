@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  applyDailyBriefingAiSettingsPatch,
-  createDefaultDailyBriefingAiSettings,
-  normalizeDailyBriefingAiSettings,
-  type DailyBriefingAiSettings
-} from '@capabilities/data-sources'
+import {applyDailyBriefingAiSettingsPatch, createDefaultDailyBriefingAiSettings, normalizeDailyBriefingAiSettings, type DailyBriefingAiSettings } from '@capabilities/data-sources'
 import { createDailyBriefingAiSettingsStore, createInMemoryDailyBriefingAiSettingsStorage } from './dailyBriefingAiSettingsStore'
 
 const settings = (overrides: Partial<DailyBriefingAiSettings> = {}): DailyBriefingAiSettings => ({

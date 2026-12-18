@@ -1,6 +1,6 @@
 import type { MarketFactId } from '../../../contracts/factSources'
 
-import { allSources } from '@capabilities/data-sources'
+import {allSources } from '../application/providerRegistry'
 
 /** The fact whose provider the briefing asks for instead of naming an id. */
 export const ETF_FACT_ID: MarketFactId = 'etf-net-flow'

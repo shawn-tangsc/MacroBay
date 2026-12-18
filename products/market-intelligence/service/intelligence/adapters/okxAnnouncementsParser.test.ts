@@ -3,17 +3,12 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from '../application/sourceRegistryPorts'
-import { htmlPagePollerAdapter } from '@capabilities/data-sources'
-import {
-  buildOkxAnnouncementsQueryUrl,
-  normalizeOkxPublishedAt,
-  parseOkxAnnouncementPayload,
-  parseOkxAnnouncementsResponse
-} from '@capabilities/data-sources'
-import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
+import {htmlPagePollerAdapter } from '@capabilities/data-sources'
+import {buildOkxAnnouncementsQueryUrl, normalizeOkxPublishedAt, parseOkxAnnouncementPayload, parseOkxAnnouncementsResponse } from '@capabilities/data-sources'
+import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseOkxAnnouncementsResponse', () => {
   it('parses the synthetic latest-announcements fixture, keeping OKX identity and publish times', () => {

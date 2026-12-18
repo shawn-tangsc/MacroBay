@@ -1,7 +1,4 @@
-import type {
-  IntelligenceTranslationSettings,
-  TranslateIntelligenceItemsJobInput
-} from '@capabilities/data-sources'
+import type {IntelligenceTranslationSettings, TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import type { ToolCallContext } from './capabilityTypes'
 import type { WriteHandlerDeps } from './writeAudit'
 import { runAuditedWrite } from './writeAudit'

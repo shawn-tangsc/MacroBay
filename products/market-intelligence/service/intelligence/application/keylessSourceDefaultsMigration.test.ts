@@ -4,13 +4,12 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
-import {
-  KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER, KEYLESS_SOURCES_ENABLED_MARKER } from '@capabilities/data-sources'
-import { disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase, migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase } from '@capabilities/data-sources'
+import {KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER, KEYLESS_SOURCES_ENABLED_MARKER } from '@capabilities/data-sources'
+import {disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase, migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase } from '@capabilities/data-sources'
 
 /**
  * 「免钥匙 + live」的老 profile 改成开，只做一次。

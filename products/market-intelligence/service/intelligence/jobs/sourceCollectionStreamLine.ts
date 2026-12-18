@@ -2,7 +2,7 @@ import { appendHallLine, type HallLineTone } from '@platform/agent-hall'
 
 import type { ZodiacActorKey } from '../../../contracts/workLog'
 import { agentRoles } from '../../../contracts/agentRoles'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type { SourceCollectionCounts } from '../application/sourceCollectionRun'
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { currentHallStreamLanguage } from '../workLogStreamLanguage'

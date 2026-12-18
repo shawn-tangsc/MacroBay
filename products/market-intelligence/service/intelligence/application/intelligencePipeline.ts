@@ -2,74 +2,58 @@ import { createRuntimeStateStore } from '@platform/jobs'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import { normalizeEventType } from '@capabilities/data-sources'
-import {
-  isBackfillItem,
-  resolveIsBackfillLabel,
-  mergeProcessingLabels,
-  parseProcessingLabels,
-  serializeProcessingLabels
-} from '@capabilities/data-sources'
-import {
-  buildSourceCollectionCheckpoint,
-  formatSourceCheckpointPreview
-} from '@capabilities/data-sources'
-import { normalizePublishedAt } from '@capabilities/data-sources'
-import { resolveCluster } from '@capabilities/data-sources'
-import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import { createRawRecordStore } from '@capabilities/data-sources'
-import { parseRecordForNormalization } from '@capabilities/data-sources'
+import {normalizeEventType } from '@capabilities/data-sources'
+import {isBackfillItem, resolveIsBackfillLabel, mergeProcessingLabels, parseProcessingLabels, serializeProcessingLabels } from '@capabilities/data-sources'
+import {buildSourceCollectionCheckpoint, formatSourceCheckpointPreview } from '@capabilities/data-sources'
+import {normalizePublishedAt } from '@capabilities/data-sources'
+import {resolveCluster } from '@capabilities/data-sources'
+import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {createRawRecordStore } from '@capabilities/data-sources'
+import {parseRecordForNormalization } from '@capabilities/data-sources'
 import { describeNormalizeQueue } from './normalizeQueueDiagnostics'
 import { selectNormalizationBatch } from './normalizationBatchSelection'
 import { settleNormalizedRecord } from './normalizeRecordOutcome'
-import { buildPipelineHealthSnapshot } from '@capabilities/data-sources'
-import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
-import { resolveRevision } from '@capabilities/data-sources'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {buildPipelineHealthSnapshot } from '@capabilities/data-sources'
+import {lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
+import {resolveRevision } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { productSourceCatalogReader } from './sourceRegistryPorts'
 import { resolveAndValidateRuntimeConfig } from './sourceServices'
-import { buildAssessmentFromImpacts, buildNeutralAssessment } from '@capabilities/data-sources'
-import {
-  buildSentimentSignalFromAssessment,
-  buildSentimentSignalFromImpact,
-  DEFAULT_AGGREGATE_SCOPES,
-  mapImpactHorizonToSentimentHorizon
-} from '@capabilities/data-sources'
-import { evaluateImpact } from '@capabilities/data-sources'
-import type {
-  IntelligencePipelineSnapshot,
-  IntelligencePipelineStateStorage
-} from '@capabilities/data-sources'
-import { createEmptyIntelligencePipelineSnapshot } from '@capabilities/data-sources'
-import type { IntelligenceRuntimeStateStorage } from '@capabilities/data-sources'
-import type { IntelligenceRuntimeStateHistoryStorage } from '@capabilities/data-sources'
+import {buildAssessmentFromImpacts, buildNeutralAssessment } from '@capabilities/data-sources'
+import {buildSentimentSignalFromAssessment, buildSentimentSignalFromImpact, DEFAULT_AGGREGATE_SCOPES, mapImpactHorizonToSentimentHorizon } from '@capabilities/data-sources'
+import {evaluateImpact } from '@capabilities/data-sources'
+import type {IntelligencePipelineSnapshot, IntelligencePipelineStateStorage } from '@capabilities/data-sources'
+import {createEmptyIntelligencePipelineSnapshot } from '@capabilities/data-sources'
+import type {IntelligenceRuntimeStateStorage } from '@capabilities/data-sources'
+import type {IntelligenceRuntimeStateHistoryStorage } from '@capabilities/data-sources'
 import {
   appendRuntimeStateRevision,
   resolveRuntimeStatesAsOf,
   seedRuntimeStateRevisions
 } from '../store/intelligenceRuntimeStateHistory'
-import type { IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevision, SafeRawRecordSummary } from '@capabilities/data-sources'
-import { aggregateSentimentSignals } from '@capabilities/data-sources'
-import type { IntelligenceImpact } from '@capabilities/data-sources'
-import type { MetricIntelligenceEvent, MetricIntelligenceEventDraft } from '@capabilities/data-sources'
-import type { NormalizedIntelligenceItemDraft } from '@capabilities/data-sources'
-import type { IntelligenceAssessment } from '@capabilities/data-sources'
-import type { SentimentSignalInput, IntelligenceSentimentAggregate } from '@capabilities/data-sources'
-import type { IntelligenceSourceConfig, IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { ParsedIntelligenceRecord } from '@capabilities/data-sources'
+import type {IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevision, SafeRawRecordSummary } from '@capabilities/data-sources'
+import {aggregateSentimentSignals } from '@capabilities/data-sources'
+import type {IntelligenceImpact } from '@capabilities/data-sources'
+import type {MetricIntelligenceEvent, MetricIntelligenceEventDraft } from '@capabilities/data-sources'
+import type {NormalizedIntelligenceItemDraft } from '@capabilities/data-sources'
+import type {IntelligenceAssessment } from '@capabilities/data-sources'
+import type {SentimentSignalInput, IntelligenceSentimentAggregate } from '@capabilities/data-sources'
+import type {IntelligenceSourceConfig, IntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type {ParsedIntelligenceRecord } from '@capabilities/data-sources'
 import type { IntelligenceEventPublisher } from './intelligenceEventPublisher'
-import { classifyParsedIntelligence, enrichDraftWithClassification } from '@capabilities/data-sources'
-import type { ClassifiedSourceEvent } from '@capabilities/data-sources'
+import {classifyParsedIntelligence, enrichDraftWithClassification } from '@capabilities/data-sources'
+import type {ClassifiedSourceEvent } from '@capabilities/data-sources'
 import { notifySourceIssueForSource, type SourceIssueNotifier } from './sourceIssueNotifier'
-import { buildFixtureRawRecords } from '@capabilities/data-sources'
+import {buildFixtureRawRecords } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 
 const SOURCE_STALE_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale
 const SOURCE_FAILED_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed
 
 export type { IntelligencePipelineHealth } from '@capabilities/data-sources'
-import type { IntelligencePipelineHealth } from '@capabilities/data-sources'
+import type {IntelligencePipelineHealth } from '@capabilities/data-sources'
 
 import { collectSourceOnce, type SourceCollectionResult } from './sourceCollectionRun'
 

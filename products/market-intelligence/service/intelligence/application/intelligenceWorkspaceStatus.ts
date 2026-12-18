@@ -1,18 +1,11 @@
-import type { IntelligenceLayer, IntelligenceImpactDirection } from '@capabilities/data-sources'
-import type {
-  IntelligenceFocusMarket,
-  IntelligenceSourceProfile,
-  IntelligenceSourceReadiness
-} from '@capabilities/data-sources'
-import { sourceRequiresCredential } from '@capabilities/data-sources'
-import type { IntelligenceSourceFreshnessStatus } from '@capabilities/data-sources'
-import { resolveSourceFreshnessStatus } from '@capabilities/data-sources'
-import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
-import {
-  getIntelligenceSourceDefinition,
-  isDefillamaStablecoinRetiredPath,
-  listIntelligenceSourceDefinitions
-} from '@capabilities/data-sources'
+import type {IntelligenceLayer, IntelligenceImpactDirection } from '@capabilities/data-sources'
+import type {IntelligenceFocusMarket, IntelligenceSourceProfile, IntelligenceSourceReadiness } from '@capabilities/data-sources'
+import {sourceRequiresCredential } from '@capabilities/data-sources'
+import type {IntelligenceSourceFreshnessStatus } from '@capabilities/data-sources'
+import {resolveSourceFreshnessStatus } from '@capabilities/data-sources'
+import type {MetricIntelligenceEvent } from '@capabilities/data-sources'
+import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {
   IntelligenceSentimentAggregateRow,

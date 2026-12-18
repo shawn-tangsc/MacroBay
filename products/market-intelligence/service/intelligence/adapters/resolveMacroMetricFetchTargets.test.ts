@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveMacroMetricFetchTargets } from '@capabilities/data-sources'
-import { macroAdapterConfigForSource } from '@capabilities/data-sources'
-import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
+import {resolveMacroMetricFetchTargets } from '@capabilities/data-sources'
+import {macroAdapterConfigForSource } from '../application/macroSourceCatalogMetadata'
+import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 function macroConfig(sourceId: 'bls-economic-series' | 'bea-economic-series' | 'fred-rates-liquidity' | 'treasury-fiscal-data'): IntelligenceSourceConfig {
   const adapterConfig = macroAdapterConfigForSource(sourceId)

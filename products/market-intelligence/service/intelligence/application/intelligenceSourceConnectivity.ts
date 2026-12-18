@@ -1,24 +1,14 @@
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import {
-  buildBinanceListQueryUrl,
-  buildBinanceRequestHeaders,
-  isBinanceHtmlSource,
-  parseBinanceArticleListResponse
-} from '@capabilities/data-sources'
-import { intelligenceHttpRequest } from '@capabilities/data-sources'
+import {buildBinanceListQueryUrl, buildBinanceRequestHeaders, isBinanceHtmlSource, parseBinanceArticleListResponse } from '@capabilities/data-sources'
+import {intelligenceHttpRequest } from '@capabilities/data-sources'
 import { executeIntelligenceFetchTarget } from './sourceServices'
 import { productSourceCatalogReader } from './sourceRegistryPorts'
-import {
-  buildOkxAnnouncementsQueryUrl,
-  buildOkxAnnouncementsRequestHeaders,
-  isOkxAnnouncementsSource,
-  parseOkxAnnouncementsResponse
-} from '@capabilities/data-sources'
-import { resolveMacroProbeTarget } from '@capabilities/data-sources'
-import { isMacroSourceId } from '@capabilities/data-sources'
-import type { SourceProfileStore } from '@capabilities/data-sources'
-import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
-import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
+import {buildOkxAnnouncementsQueryUrl, buildOkxAnnouncementsRequestHeaders, isOkxAnnouncementsSource, parseOkxAnnouncementsResponse } from '@capabilities/data-sources'
+import {resolveMacroProbeTarget } from '@capabilities/data-sources'
+import {isMacroSourceId } from './macroSourceCatalogMetadata'
+import type {SourceProfileStore } from '@capabilities/data-sources'
+import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
+import type {IntelligenceCredentialStore } from '@capabilities/data-sources'
 
 export type SourceConnectionTestResult = {
   ok: boolean

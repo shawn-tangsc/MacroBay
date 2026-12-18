@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { intelligenceSourcesText } from '../../../desktop/shared/i18n/text/settings/intelligenceSources'
-import { allSources } from '@capabilities/data-sources'
+import {allSources } from './providerRegistry'
 
 /**
  * 每个源一句人话（产品 2026-11-10 定稿，`c3-source-summaries-2026-11-10.md`）。

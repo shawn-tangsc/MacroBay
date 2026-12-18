@@ -11,7 +11,7 @@ import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContract
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from './analysisPredictionView'
 import { triggerSubjectLabel } from './analysisTimelineSubject'
-import { getSource } from '@capabilities/data-sources'
+import {getSource } from '../application/providerRegistry'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 

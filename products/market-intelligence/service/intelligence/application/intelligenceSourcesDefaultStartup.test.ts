@@ -3,19 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { createJobRuntime, type JobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
-import {
-  createInMemoryIntelligenceCredentialStorage,
-  createIntelligenceCredentialStore
-} from '@capabilities/data-sources'
+import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import { createDefaultSourceProfile } from './sourceServices'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 用户 2026-11-26：免费的源要「初始化就能用」。

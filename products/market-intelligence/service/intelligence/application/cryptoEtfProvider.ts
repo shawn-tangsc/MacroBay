@@ -1,6 +1,6 @@
 import { providerSourceItems } from './providerSourceDefinitions'
-import { providerSites } from './providerSites'
-import type { ProviderDefinition } from './providerRegistryTypes'
+import {providerSites } from '@capabilities/data-sources'
+import type {ProviderDefinition } from '@capabilities/data-sources'
 
 /**
  * CryptoETF 的站点 + 源项视图：数据由 `providerSites` / `providerSourceDefinitions` 持有，

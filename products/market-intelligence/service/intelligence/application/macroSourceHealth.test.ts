@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { isSourceStaleAsOf, readMacroReleaseCadence, resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {isSourceStaleAsOf, readMacroReleaseCadence, resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
 
 describe('macroSourceHealth', () => {
   it('returns per-source macro freshness windows from adapter config', () => {

@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildMonitoringScope,
-  createEmptyWatchlistScope,
-  EMPTY_EXPOSURE_SNAPSHOT,
-  type IntelligenceExposureSnapshot,
-  type IntelligenceWatchlistScope
-} from '@capabilities/data-sources'
-import { matchMarketEvent } from '@capabilities/data-sources'
-import type { NormalizedMarketEvent } from '@capabilities/data-sources'
+import {buildMonitoringScope, createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, type IntelligenceExposureSnapshot, type IntelligenceWatchlistScope } from '@capabilities/data-sources'
+import {matchMarketEvent } from '@capabilities/data-sources'
+import type {NormalizedMarketEvent } from '@capabilities/data-sources'
 
 function futuresPortfolio(): IntelligenceExposureSnapshot {
   return {

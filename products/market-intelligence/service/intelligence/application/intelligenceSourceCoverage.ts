@@ -1,14 +1,11 @@
-import type { IntelligenceLayer } from '@capabilities/data-sources'
-import type {
-  IntelligenceFocusMarket,
-  IntelligenceSourceProfile,
-  IntelligenceSourceReadiness
-} from '@capabilities/data-sources'
-import { resolveSourceFreshnessStatus } from '@capabilities/data-sources'
-import { isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
-import { resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
+import type {IntelligenceLayer } from '@capabilities/data-sources'
+import type {IntelligenceFocusMarket, IntelligenceSourceProfile, IntelligenceSourceReadiness } from '@capabilities/data-sources'
+import {resolveSourceFreshnessStatus } from '@capabilities/data-sources'
+import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
+import {listIntelligenceSourceDefinitions } from './sourceCatalog'
+import {resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import { V2_REQUIRED_LIVE_SOURCE_IDS } from '@capabilities/data-sources'
+import {V2_REQUIRED_LIVE_SOURCE_IDS } from '@capabilities/data-sources'
 
 export type IntelligenceSourceProductionState =
   | 'fresh'

@@ -1,13 +1,6 @@
-import {
-  agentRegistry,
-  allSources,
-  listIntelligenceSourceDefinitions,
-  panelRegistry,
-  providerRegistry,
-  type IntelligenceCollectionOwner,
-  type ProviderDefinition,
-  type SourceProjectionInput
-} from '@capabilities/data-sources'
+import {type IntelligenceCollectionOwner, type ProviderDefinition, type SourceProjectionInput } from '@capabilities/data-sources'
+import {agentRegistry, allSources, panelRegistry, providerRegistry } from './providerRegistry'
+import {listIntelligenceSourceDefinitions } from './sourceCatalog'
 
 /**
  * 产品侧给 `settingsView` / `panelView` / `agentView` 的投影输入：站点级与源项级分开。

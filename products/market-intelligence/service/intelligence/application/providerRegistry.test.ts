@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  agentRegistry,
-  allSources,
-  getPanel,
-  getProvider,
-  getSource,
-  panelRegistry,
-  providerRegistry,
-  type PanelId
-} from '@capabilities/data-sources'
-import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
+import {type PanelId } from '@capabilities/data-sources'
+import {agentRegistry, allSources, getPanel, getProvider, getSource, panelRegistry, providerRegistry } from './providerRegistry'
+import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from './sourceRegistryPorts'
 import { productSourceProjectionInput } from './sourceProjectionInput'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { resolveSourceCapabilities as resolveSourceCapabilitiesBase } from '@capabilities/data-sources'
-import { agentView as agentViewBase, countAgentGroups as countAgentGroupsBase, panelView as panelViewBase, settingsView as settingsViewBase } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {resolveSourceCapabilities as resolveSourceCapabilitiesBase } from '@capabilities/data-sources'
+import {agentView as agentViewBase, countAgentGroups as countAgentGroupsBase, panelView as panelViewBase, settingsView as settingsViewBase } from '@capabilities/data-sources'
 
 const sources = allSources()
 

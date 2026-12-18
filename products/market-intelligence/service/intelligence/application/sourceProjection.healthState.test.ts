@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  isFailingHealthState, providerHealthMarker, providerHealthState, sourceHealthMarker, sourceHealthState, type SourceHealthState } from '@capabilities/data-sources'
-import { panelView as panelViewBase } from '@capabilities/data-sources'
+import {isFailingHealthState, providerHealthMarker, providerHealthState, sourceHealthMarker, sourceHealthState, type SourceHealthState } from '@capabilities/data-sources'
+import {panelView as panelViewBase } from '@capabilities/data-sources'
 import { productSourceProjectionInput } from './sourceProjectionInput'
 
 /**

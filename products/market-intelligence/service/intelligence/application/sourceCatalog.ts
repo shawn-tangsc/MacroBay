@@ -1,4 +1,4 @@
-import type { IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type {IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { attachSourceApplicability } from './sourceCatalogApplicability'
 import { macroMarketCatalogEntries } from './sourceCatalogEntriesMacroMarket'
 import { newsCryptoCatalogEntries } from './sourceCatalogEntriesNewsCrypto'
@@ -12,13 +12,6 @@ const catalog: IntelligenceSourceCatalogEntry[] = [
   ...macroMarketCatalogEntries
 ]
 
-export const defillamaStablecoinRetiredPathPolicy = Object.freeze({
-  sourceId: 'defillama-stablecoins'
-})
-
-export function isDefillamaStablecoinRetiredPath(sourceId: string): boolean {
-  return sourceId === defillamaStablecoinRetiredPathPolicy.sourceId
-}
 
 export function listIntelligenceSourceDefinitions(): IntelligenceSourceDefinition[] {
   return catalog.map((entry) => attachSourceApplicability({ ...entry, adapterConfig: { ...entry.adapterConfig } }))

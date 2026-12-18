@@ -5,19 +5,19 @@ vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => plat
 
 import { createJobRuntime, createManagedWorkerRuntime } from '@platform/jobs'
 
-import { createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../application/sourceServices'
-import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
+import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
-import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
+import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createDefaultProfileForDefinition, createIntelligenceSourcesService } from '../application/intelligenceSourcesService'
 import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../application/sourceRuntimeOrchestrator'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { resolveRuntimeConfig } from '../application/sourceServices'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { realMarketApiPriceResponse } from '../macro-market/realMarketApiResponseFixtures'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 describe('enabling a source needs its credential first', () => {
   it('refuses to enable a key-requiring source and leaves the profile off', async () => {

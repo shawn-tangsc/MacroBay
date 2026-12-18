@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { barRetentionPolicy, type BarRetentionCutoffs } from '@capabilities/data-sources'
-import { macroMarketBarSeriesIds } from '@capabilities/data-sources'
+import {barRetentionPolicy, type BarRetentionCutoffs } from '@capabilities/data-sources'
+import {macroMarketBarSeriesIds } from './macroMarketSeries'
 
 /** Durable history for the macro-market series. Levels are all this needs: every fact is a level
  *  or a difference of levels, and storing OHLC the provider cannot be trusted to keep consistent

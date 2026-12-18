@@ -10,10 +10,10 @@ import { createEventBusJsonStorage, createEventBusRuntime } from '@platform/mess
 import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 
 import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from './intelligencePipeline'
-import { createRawRecordStore } from '@capabilities/data-sources'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {createRawRecordStore } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'

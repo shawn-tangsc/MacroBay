@@ -1,11 +1,4 @@
-import type {
-  IntelligenceApplicabilityMode,
-  IntelligenceFocusMarket,
-  IntelligenceSourceApplicability,
-  IntelligenceSourceCatalogEntry,
-  IntelligenceSourceDefinition,
-  IntelligenceSourceKind
-} from '../schema/intelligenceSource'
+import type {IntelligenceApplicabilityMode, IntelligenceFocusMarket, IntelligenceSourceApplicability, IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition, IntelligenceSourceKind } from '@capabilities/data-sources'
 
 type ApplicabilitySeed = IntelligenceSourceApplicability
 

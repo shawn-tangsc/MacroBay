@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { resolveMonitoredSymbols, resolveSafeDashboardSourceScheduleRule } from '@capabilities/data-sources'
-import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import {resolveMonitoredSymbols, resolveSafeDashboardSourceScheduleRule } from '@capabilities/data-sources'
+import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from './sourceRegistryPorts'
-import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 describe('sourceRuntimeConfig', () => {
   it('resolves defaults when profile is missing', () => {

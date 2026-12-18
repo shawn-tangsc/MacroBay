@@ -1,6 +1,6 @@
 import { providerSourceItems } from './providerSourceDefinitions'
-import { providerSites } from './providerSites'
-import type { ProviderDefinition } from './providerRegistryTypes'
+import {providerSites } from '@capabilities/data-sources'
+import type {ProviderDefinition } from '@capabilities/data-sources'
 
 /**
  * **来源定义表**：把「站点表」与「源项清单」拼回旧形状，行为与拆分前逐项相等（回归测试锁定）。

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createMacroMarketStore, type MacroMarketStore } from './macroMarketStore'
-import { barRetentionCutoffs } from '@capabilities/data-sources'
-import { macroMarketRatesSeriesIds } from '@capabilities/data-sources'
+import {barRetentionCutoffs } from '@capabilities/data-sources'
+import {macroMarketRatesSeriesIds } from './macroMarketSeries'
 
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })

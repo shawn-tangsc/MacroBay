@@ -3,8 +3,8 @@ import type {
   MacroRatesReading, MacroRatesSpread, MacroRatesSpreadKey, MacroRatesWindowPoint
 } from '../../../contracts/macro/macroRatesSnapshotContracts'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
-import { macroMarketRatesSeries } from '@capabilities/data-sources'
-import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
+import {macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
+import type {MetricIntelligenceEvent } from '@capabilities/data-sources'
 
 export type MacroRatesSnapshot =
   | Readonly<{

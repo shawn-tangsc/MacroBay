@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type {IntelligenceItem } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from './queryContracts'
 import { buildSourceCoverageAsOf } from './sourceCoverageAsOf'
 

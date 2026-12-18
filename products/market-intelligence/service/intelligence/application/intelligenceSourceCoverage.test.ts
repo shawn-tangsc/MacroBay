@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createDefaultSourceProfile } from './sourceServices'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import {getIntelligenceSourceDefinition } from './sourceCatalog'
 
 describe('intelligenceSourceCoverage', () => {
   it('marks planned and fixture-only sources without treating them as fresh live coverage', () => {

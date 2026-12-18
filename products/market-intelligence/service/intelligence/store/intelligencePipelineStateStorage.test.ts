@@ -6,12 +6,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../application/sourceServices'
-import {
-  createInMemoryIntelligencePipelineStateStorage,
-  createIntelligencePipelineJsonStorage
-} from '@capabilities/data-sources'
+import {createInMemoryIntelligencePipelineStateStorage, createIntelligencePipelineJsonStorage } from '@capabilities/data-sources'
 
 describe('intelligencePipelineStateStorage', () => {
   it('persists timeline entities across reloads', async () => {

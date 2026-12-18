@@ -3,7 +3,7 @@
  *
  * 从 `sourceCatalog.ts` 拆出来，因为两组条目文件都要用它；它不含任何条目数据。
  */
-import type { IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type {IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { attachSourceApplicability } from './sourceCatalogApplicability'
 import { defaultEventFamily, defaultImpactScopes, inferDataDomain, inferIntelligenceLayer, inferReliabilityTier } from './sourceCatalogMetadata'
 

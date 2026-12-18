@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  allSources,
-  auditSourceRegistries,
-  listIntelligenceSourceDefinitions,
-  providerRegistry,
-  reportSourceSiteUsage,
-  type RegistryAuditInput
-} from '@capabilities/data-sources'
+import {auditSourceRegistries, reportSourceSiteUsage, type RegistryAuditInput } from '@capabilities/data-sources'
+import {allSources, providerRegistry } from './providerRegistry'
+import {listIntelligenceSourceDefinitions } from './sourceCatalog'
 
 import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
 

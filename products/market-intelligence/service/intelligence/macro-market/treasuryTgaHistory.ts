@@ -1,6 +1,6 @@
 import type { MacroMarketPoint, MacroMarketStore } from './macroMarketStore'
-import { macroMarketTreasurySeries } from '@capabilities/data-sources'
-import { readTreasuryTgaCloses } from '@capabilities/data-sources'
+import {macroMarketTreasurySeries } from './macroMarketSeries'
+import {readTreasuryTgaCloses } from '@capabilities/data-sources'
 
 /**
  * 财政部每日报表的 TGA 收盘余额写进宏观市场库（`macro_market_points`，series `tga`）。

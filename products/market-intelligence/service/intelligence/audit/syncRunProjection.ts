@@ -1,20 +1,9 @@
 import type { JobRunRecord } from '@platform/jobs'
 
 import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
-import { getSource } from '@capabilities/data-sources'
+import {getSource } from '../application/providerRegistry'
 
-import {
-  SYNC_RUN_LOAD_CAP, SYNC_RUN_LIMITS,
-  type SyncAuditEntry,
-  type SyncRunAction,
-  type SyncRunAnalysis,
-  type SyncRunAnalysisResult,
-  type SyncRunOutcome,
-  type SyncRunQuery,
-  type SyncRunCounts,
-  type SyncRunRow,
-  type SyncRunWindow
-} from '@capabilities/data-sources'
+import {SYNC_RUN_LOAD_CAP, SYNC_RUN_LIMITS, type SyncAuditEntry, type SyncRunAction, type SyncRunAnalysis, type SyncRunAnalysisResult, type SyncRunOutcome, type SyncRunQuery, type SyncRunCounts, type SyncRunRow, type SyncRunWindow } from '@capabilities/data-sources'
 export { syncRunsCsv } from '@capabilities/data-sources'
 
 type CatalogEntry = Readonly<{
