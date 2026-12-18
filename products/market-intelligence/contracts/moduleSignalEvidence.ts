@@ -1,5 +1,8 @@
 import { newsBudgetLimits } from './newsBudgetLimits'
-import { isCanonicalSignalTime, moduleSignalPolicy, signalCalendarDayMs, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
+import { isCanonicalSignalTime, moduleSignalPolicy, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
+import { isSignalWindow } from '@capabilities/shared-contracts'
+import type { SignalWithWindow as SharedSignalWithWindow } from '@capabilities/shared-contracts'
+import type { ModuleSignalModuleId } from './moduleSignal'
 import { SignalLedgerError, signalLedgerErrorCodes } from './signalLedgerErrors'
 
 /**
@@ -106,7 +109,8 @@ export type SignalEvidence = SkippedSignalEvidence | QueuedSignalEvidence
  * cadence's unit, and only the rule knows how many buckets or trading days it read. Passing it in
  * here keeps that one number with the rule that computed it.
  */
-export type SignalWithWindow = Readonly<{ signal: ModuleSignal; window: SignalWindow }>
+/** 读形状随 `moduleSignalRead` 搬进能力层共享契约；这里按产品的模块闭集窄化后转出，调用点一行不改。 */
+export type SignalWithWindow = SharedSignalWithWindow<ModuleSignalModuleId>
 
 /** The evidence for one refused signal: exactly the four reading keys. */
 export function skippedSignalEvidence(input: SignalWithWindow): SkippedSignalEvidence {
@@ -217,28 +221,8 @@ export function parseSignalEvidence(decision: string, raw: string | null | undef
   return null
 }
 
-/** True when the value is a two-number coverage window, both shapes it can take. */
-export function isSignalWindow(value: unknown): value is SignalWindow {
-  if (!isPlainRecord(value)) return false
-  if (value.unit === 'buckets') {
-    return hasExactKeys(value, ['unit', 'amount', 'bucketMs', 'upperBoundMs']) &&
-      Number.isSafeInteger(value.amount) && (value.amount as number) > 0 &&
-      Number.isSafeInteger(value.bucketMs) && (value.bucketMs as number) > 0 && (value.bucketMs as number) <= moduleSignalPolicy.maximumBucketMs &&
-      Number.isFinite(value.upperBoundMs) && value.upperBoundMs === (value.amount as number) * (value.bucketMs as number)
-  }
-  if (value.unit === 'trading-days') {
-    return hasExactKeys(value, ['unit', 'amount', 'upperBoundMs']) &&
-      Number.isSafeInteger(value.amount) && (value.amount as number) > 0 && value.upperBoundMs === null
-  }
-  // 日历日窗口带毫秒上界，且必须**正好**等于天数 × 一天：一个和它的份数对不上的上界，
-  // 与 `buckets` 那一支里同样的错误一样，是「几乎一份读数」，存下去面板就会在数字的位置留白。
-  if (value.unit === 'calendar-days') {
-    return hasExactKeys(value, ['unit', 'amount', 'upperBoundMs']) &&
-      Number.isSafeInteger(value.amount) && (value.amount as number) > 0 &&
-      Number.isFinite(value.upperBoundMs) && value.upperBoundMs === (value.amount as number) * signalCalendarDayMs
-  }
-  return false
-}
+/** 窗口守门与读形状同住一处，避免账本与读数各认一套窗口。 */
+export { isSignalWindow }
 
 function reading(input: SignalWithWindow): SkippedSignalEvidence {
   const { signal } = input
