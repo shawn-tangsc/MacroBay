@@ -6,9 +6,9 @@
  * yesterday's close would raise `samples`, and `samples` is the only thing the percentile layer
  * uses to decide whether it has enough history to answer at all (20 sampling days).
  *
- * One implementation, because both read paths need it. The briefing row and the card must see the
- * same day closes, and a second grouping would sooner or later disagree about a day's boundary or
- * about whether a missing day counts — the two ways a "5 days posing as 20" gets back in.
+ * One implementation, because both read paths need it. The daily-aggregate row and the card must see
+ * the same day closes, and a second grouping would sooner or later disagree about a day's boundary
+ * or about whether a missing day counts — the two ways a "5 days posing as 20" gets back in.
  *
  * The bucket is a UTC day, never a trading day: these series are 24/7 (funding settlements, open
  * interest), so every calendar day where they traded is a sample. Dropping the weekend days of a

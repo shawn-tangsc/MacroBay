@@ -2,7 +2,7 @@
  * 启动静默窗：从进程启动到首帧之后的一小段时间里，**后台作业不许开跑**。
  *
  * 为什么需要（2026-12-09 用户报「启动后首页 loading 很久」）：主进程 CPU 在启动后 40 秒里反复冲到
- * 84–107%，同一时间日志里是 `mi.news-sentiment.scoring.item`、`Square hot topic question` 这类
+ * 84–107%，同一时间日志里是 `exampleModule.scoring.item`、`exampleModule.topic-question` 这类
  * **模型调用**在连续跑。首页的 IPC 与这些后台作业抢同一条主线程，首页不是自己慢，是被饿着。
  *
  * 2026-12-13 实测补上的另一半：冷启动首帧要 20 秒以上，而逾期补跑与 cron 在**首帧之前**就到期了。
