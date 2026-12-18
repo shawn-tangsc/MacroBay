@@ -3,7 +3,8 @@ import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeSt
 import type { NewsMagnitude } from '@capabilities/intelligence'
 import { readNewsMaterialsOf, type NewsMaterialStore, type NewsMaterials } from '@capabilities/intelligence'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
-import { notifyNewsArrival, type NewsArrivalNoticeInput } from '../news-sentiment/newsArrivalNotice'
+import { notifyNewsArrival, type NewsArrivalNoticeInput } from '@capabilities/intelligence'
+import { createNewsSentimentNotificationEvent } from '../news-sentiment/newsSentimentPortAdapters'
 
 /**
  * 判读推送的门槛读口——装配根那一行（用户 2026-12-13）。
@@ -85,7 +86,12 @@ export function createNewsArrivalNotifier(input: Readonly<{
     } catch {
       return
     }
-    await notifyNewsArrival(input.submit, notice, readNewsMagnitudeOfMaterials(materials))
+    await notifyNewsArrival(
+      input.submit,
+      notice,
+      readNewsMagnitudeOfMaterials(materials),
+      createNewsSentimentNotificationEvent()
+    )
   }
 }
 

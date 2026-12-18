@@ -8,7 +8,8 @@ import { isCenterRecord } from '@platform/notifications/runtime/notificationRunt
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from './newsArrivalNotice'
+import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from '@capabilities/intelligence'
+import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapters'
 
 /**
  * 判据④（R40 §2）：**免打扰时段一条桌面都不弹**，而同一条在免打扰外照发。
@@ -86,7 +87,7 @@ describe('a new story reaching the desktop respects quiet hours', () => {
   it('tries nothing at night, and the receipt says the surface was not tried because of quiet hours', async () => {
     const { runtime, desktop, records } = harness(NIGHT)
     // 事件 id 与生产路径同形：提交那一刻的实参里带它（构建函数只给除 id 以外的内容）。
-    const request = { eventTypeId: 'market-intelligence.news.item-arrived', ...buildNewsArrivalRequest(STORY)! }
+    const request = { eventTypeId: 'market-intelligence.news.item-arrived', ...buildNewsArrivalRequest(STORY, createNewsSentimentNotificationEvent().action)! }
     const outcome = await runtime.submit(request)
 
     expect(outcome).toMatchObject({ kind: 'accepted' })
@@ -101,7 +102,7 @@ describe('a new story reaching the desktop respects quiet hours', () => {
   it('shows the same story on the desktop outside quiet hours', async () => {
     const { runtime, desktop } = harness(DAY)
     // 事件 id 与生产路径同形：提交那一刻的实参里带它（构建函数只给除 id 以外的内容）。
-    const request = { eventTypeId: 'market-intelligence.news.item-arrived', ...buildNewsArrivalRequest(STORY)! }
+    const request = { eventTypeId: 'market-intelligence.news.item-arrived', ...buildNewsArrivalRequest(STORY, createNewsSentimentNotificationEvent().action)! }
     const outcome = await runtime.submit(request)
 
     expect(outcome.kind).toBe('accepted')
@@ -113,7 +114,7 @@ describe('a new story reaching the desktop respects quiet hours', () => {
   it('lands in no notification centre at all — the record exists, but it is not a centre record', async () => {
     // 记录还是照写（审计与去重都要它），只是**不进中心、不计未读**：批准表里没有 center。
     const { runtime, records } = harness(DAY)
-    const request = buildNewsArrivalRequest(STORY)!
+    const request = buildNewsArrivalRequest(STORY, createNewsSentimentNotificationEvent().action)!
     await runtime.submit({ ...request, eventTypeId: 'market-intelligence.news.item-arrived' })
 
     const [record] = records()

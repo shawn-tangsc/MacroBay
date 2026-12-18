@@ -1,12 +1,9 @@
-import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import type { NotificationAction, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import {
-  MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
-  OPEN_SENTIMENT_ACTION_KEY
-} from '../../../contracts/notificationEventKeys'
-import { renderNewsArrival } from '@capabilities/intelligence'
-import { isRoutineNewsNotice } from '@capabilities/intelligence'
-import { entersList, type NewsMagnitude } from '@capabilities/intelligence'
+import { renderNewsArrival } from '../contracts/newsArrivalSentences'
+import { isRoutineNewsNotice } from './newsSentimentRules'
+import { entersList, type NewsMagnitude } from './newsSentimentMagnitude'
+import type { NotificationEventPort } from '../contracts/newsSentimentPorts'
 
 /**
  * 新抓到一条舆情 → 桌面通知（R40，用户 2026-11-18）。
@@ -81,26 +78,13 @@ export type NewsArrivalNoticeInput = Readonly<{
  * 壳层的通知跳转今天只认产品页与设置分区，产品实体（新闻条目）定位能力还没落；所以标签写
  * 「打开舆情」。等那笔落地、标签改成「查看这条」的那一天，这里与文案键一起改。
  */
-const OPEN_SENTIMENT_ACTION = Object.freeze({
-  id: 'open-sentiment',
-  kind: 'open' as const,
-  labelRef: Object.freeze({
-    scope: 'product' as const,
-    productId: 'market-intelligence',
-    key: OPEN_SENTIMENT_ACTION_KEY
-  }),
-  deeplink: Object.freeze({
-    scope: 'product' as const,
-    productId: 'market-intelligence',
-    // 产品只有一个一级页（情报），壳层按 productId 把它解析成那条 routePath。
-    pageId: 'intelligence'
-  })
-})
-
 /** 除 `eventTypeId` 以外的提交内容：那个 id 必须在**提交那一刻的实参**里（生产者门禁认它）。 */
 export type NewsArrivalBody = Omit<NotificationSubmitRequest, 'eventTypeId'>
 
-export function buildNewsArrivalRequest(input: NewsArrivalNoticeInput): NewsArrivalBody | undefined {
+export function buildNewsArrivalRequest(
+  input: NewsArrivalNoticeInput,
+  action: NotificationAction
+): NewsArrivalBody | undefined {
   const sourceName = input.sourceName?.trim()
   if (!sourceName) return undefined
   const zh = renderNewsArrival({
@@ -116,7 +100,7 @@ export function buildNewsArrivalRequest(input: NewsArrivalNoticeInput): NewsArri
     // 一条新闻一条：键里只有 itemId，同一条重复提交由平台合并（不弹第二次）。
     dedupeVars: { builder: 'template', vars: { itemId: input.itemId } },
     rendered: { 'zh-CN': zh, 'en-US': en },
-    actions: [OPEN_SENTIMENT_ACTION],
+    actions: [action],
     occurredAt: input.publishedAt
   }
 }
@@ -129,17 +113,20 @@ export async function notifyNewsArrival(
   submit: ((request: NotificationSubmitRequest) => Promise<unknown>) | undefined,
   input: NewsArrivalNoticeInput,
   /** 这条新闻的判定量级：够不够弹桌面（`entersList`，阈值只在量级契约一处）。 */
-  impactGrade?: NewsMagnitude
+  impactGrade?: NewsMagnitude,
+  /** 事件身份：eventTypeId 与「打开舆情」动作都由产品给（能力包不持产品事件表）。 */
+  event?: NotificationEventPort
 ): Promise<void> {
   if (!submit) return
   if (!entersList(impactGrade)) return
   if (!isNewsArrivalFresh({ publishedAt: input.publishedAt, now: input.now ?? new Date().toISOString() })) return
-  const request = buildNewsArrivalRequest(input)
+  if (!event) return
+  const request = buildNewsArrivalRequest(input, event.action)
   if (!request) return
   try {
     // `eventTypeId` 写在这里的实参上：通知生产者门禁扫的是「提交那一刻」，藏在构建函数的载荷里
     // 会被记成「无法判定」，等于给「已经接好了」发一张假证书。
-    await submit({ eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived, ...request })
+    await submit({ eventTypeId: event.eventTypeId, ...request })
   } catch {
     /* 事实（判定已入库）优先于加法（提醒读者）。 */
   }

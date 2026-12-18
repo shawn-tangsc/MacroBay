@@ -219,6 +219,11 @@ export {
   type FieldCallResult
 } from './news-sentiment/newsSentimentFieldScoring'
 export {
+  buildNewsArrivalRequest,
+  notifyNewsArrival,
+  type NewsArrivalNoticeInput
+} from './news-sentiment/newsArrivalNotice'
+export {
   admitNewsItemByTranslation
 } from './news-sentiment/newsSentimentTranslationAdmission'
 export {
@@ -248,6 +253,7 @@ export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentiment
 /* ── 端口类型（产品适配器实现时跨根引用；只导出真有消费者的） ── */
 export type {
   AnalysisRunPort,
+  NotificationEventPort,
   SignalLedgerPort,
   SourceCoveragePort,
   SourceInjectionPort

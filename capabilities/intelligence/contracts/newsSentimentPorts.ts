@@ -1,3 +1,5 @@
+import type { NotificationAction } from '@platform/notifications/contracts/notificationContracts'
+
 import type { SourceCatalogReader, SourceItemReader } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { RuntimeStateRecord } from '@platform/jobs'
@@ -104,7 +106,11 @@ export type NewsSentimentIdentity = Readonly<{
 // ── P5 通知事件身份（事件目录留产品；只此一处） ──────────────
 
 export type NotificationEventPort = Readonly<{
+  /** 事件 id 由产品的事件目录给（能力包不持产品事件表）。 */
   eventTypeId: string
-  actionKey?: string
-  deeplinkKey?: string
+  /**
+   * 产品侧拼好的动作描述（标签键 + deeplink，含 productId/pageId）。能力包**只透传、不解释**：
+   * 产品之外的层不该有机会编出第二个「打开舆情」动作。
+   */
+  action: NotificationAction
 }>

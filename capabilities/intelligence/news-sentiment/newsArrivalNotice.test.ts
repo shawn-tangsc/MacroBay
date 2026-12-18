@@ -3,9 +3,9 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import type { NotificationAction, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { NEWS_ARRIVAL_HEADLINE_LIMIT, readerTimeLabel, renderNewsArrival } from '@capabilities/intelligence'
+import { NEWS_ARRIVAL_HEADLINE_LIMIT, readerTimeLabel, renderNewsArrival } from '../contracts/newsArrivalSentences'
 import {
   buildNewsArrivalRequest,
   isNewsArrivalFresh,
@@ -96,9 +96,36 @@ describe('renderNewsArrival', () => {
   })
 })
 
+/**
+ * 动作描述由产品注入（P5），能力包只透传；这里用一份真实形态的夹具，
+ * 断言「原样放进 actions」，而不是在包内拼一个。
+ */
+const TEST_ACTION: NotificationAction = Object.freeze({
+  id: 'open-sentiment',
+  kind: 'open',
+  labelRef: Object.freeze({
+    scope: 'product',
+    productId: 'market-intelligence',
+    key: 'notification.action.market-intelligence.open-sentiment'
+  }),
+  deeplink: Object.freeze({ scope: 'product', productId: 'market-intelligence', pageId: 'intelligence' })
+})
+
+/** 事件身份由产品注入（P5）；这条夹具逐字等于产品今天给的那份。 */
+const TEST_EVENT = {
+  eventTypeId: 'market-intelligence.news.item-arrived',
+  action: TEST_ACTION
+} as const
+
+const notify = (
+  submit: Parameters<typeof notifyNewsArrival>[0],
+  input: Parameters<typeof notifyNewsArrival>[1],
+  grade: Parameters<typeof notifyNewsArrival>[2]
+) => notifyNewsArrival(submit, input, grade, TEST_EVENT)
+
 describe('buildNewsArrivalRequest', () => {
   it('targets the desktop-only event with one action that only opens the news page', () => {
-    const request = buildNewsArrivalRequest(BASE)!
+    const request = buildNewsArrivalRequest(BASE, TEST_ACTION)!
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { itemId: 'item-a' } })
     expect(request.actions).toHaveLength(1)
     expect(request.actions[0]).toMatchObject({ id: 'open-sentiment', kind: 'open' })
@@ -114,11 +141,11 @@ describe('buildNewsArrivalRequest', () => {
   })
 
   it('refuses to build a notice without a source name', () => {
-    expect(buildNewsArrivalRequest({ ...BASE, sourceName: '   ' })).toBeUndefined()
+    expect(buildNewsArrivalRequest({ ...BASE, sourceName: '   ' }, TEST_ACTION)).toBeUndefined()
   })
 
   it('always ships both languages, so switching the app language does not empty an old record', () => {
-    const request = buildNewsArrivalRequest(BASE)!
+    const request = buildNewsArrivalRequest(BASE, TEST_ACTION)!
     expect(Object.keys(request.rendered ?? {}).sort()).toEqual(['en-US', 'zh-CN'])
   })
 })
@@ -129,7 +156,7 @@ describe('notifyNewsArrival', () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => {
       throw new Error('runtime down')
     })
-    await expect(notifyNewsArrival(submit, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
+    await expect(notify(submit, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId).toBe('market-intelligence.news.item-arrived')
   })
@@ -138,7 +165,7 @@ describe('notifyNewsArrival', () => {
     // PRD §4：每条一弹、不合并。合并成「本轮 N 条」会让点开失去意义。
     const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<unknown> => ({ kind: 'accepted', recordId: 'r' }))
     for (let index = 0; index < 5; index += 1) {
-      await notifyNewsArrival(submit, { ...BASE, itemId: `item-${index}` }, { score: 15, magnitude: 5 })
+      await notify(submit, { ...BASE, itemId: `item-${index}` }, { score: 15, magnitude: 5 })
     }
     expect(submit).toHaveBeenCalledTimes(5)
     const dedupeIds = submit.mock.calls.map((call) => {
@@ -149,7 +176,7 @@ describe('notifyNewsArrival', () => {
   })
 
   it('does nothing at all when no submission point is wired', async () => {
-    await expect(notifyNewsArrival(undefined, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
+    await expect(notify(undefined, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
   })
 })
 
@@ -163,7 +190,7 @@ describe('desktop only, never the centre (2026-12-02)', () => {
 
   it('pops the desktop as soon as the magnitude reaches the list threshold', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, { score: 8, magnitude: 3 })
+    await notify(submit, BASE, { score: 8, magnitude: 3 })
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
       .toBe('market-intelligence.news.item-arrived')
@@ -171,17 +198,17 @@ describe('desktop only, never the centre (2026-12-02)', () => {
 
   it('still pops the desktop for a major story', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, { score: 20, magnitude: 8, sensitivity: 'high' })
+    await notify(submit, BASE, { score: 20, magnitude: 8, sensitivity: 'high' })
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
       .toBe('market-intelligence.news.item-arrived')
   })
 
   it('says nothing at all below the threshold, and nothing when the magnitude is absent', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, { score: 2, magnitude: 2 })
-    await notifyNewsArrival(submit, BASE, { score: 1, magnitude: 1 })
-    await notifyNewsArrival(submit, BASE, undefined)
-    await notifyNewsArrival(submit, BASE, {})
+    await notify(submit, BASE, { score: 2, magnitude: 2 })
+    await notify(submit, BASE, { score: 1, magnitude: 1 })
+    await notify(submit, BASE, undefined)
+    await notify(submit, BASE, {})
     expect(submit).not.toHaveBeenCalled()
   })
 })
@@ -198,7 +225,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
 
   it('stays silent when the story was published more than six hours before the judgment', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, {
+    await notify(submit, {
       ...BASE,
       publishedAt: '2026-10-24T06:59:59.999Z',
       now: '2026-10-24T13:00:00.000Z'
@@ -208,7 +235,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
 
   it('still rings inside the window, and the exact six-hour edge still rings', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, {
+    await notify(submit, {
       ...BASE,
       itemId: 'item-edge',
       publishedAt: '2026-10-24T07:00:00.000Z',
@@ -221,7 +248,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
     // 今天凌晨的真实时间：条目 2026-11-20T09:32:10.513Z 发布，判定 2026-11-21T20:49:29.982Z。
     const submit = vi.fn(accepted)
     for (let index = 0; index < 5; index += 1) {
-      await notifyNewsArrival(submit, {
+      await notify(submit, {
         ...BASE,
         itemId: `item-backlog-${index}`,
         publishedAt: '2026-11-20T09:32:10.513Z',
@@ -233,7 +260,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
 
   it('treats a clock-skewed future timestamp as fresh rather than swallowing the alert', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, {
+    await notify(submit, {
       ...BASE,
       publishedAt: '2026-10-24T13:00:30.000Z',
       now: '2026-10-24T13:00:00.000Z'
@@ -243,8 +270,8 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
 
   it('refuses to guess when either timestamp is unreadable — fail closed', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, { score: 20, magnitude: 8 })
-    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' }, { score: 20, magnitude: 8 })
+    await notify(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, { score: 20, magnitude: 8 })
+    await notify(submit, { ...BASE, now: 'not-a-date' }, { score: 20, magnitude: 8 })
     expect(submit).not.toHaveBeenCalled()
   })
 
