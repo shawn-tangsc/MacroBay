@@ -1,4 +1,4 @@
-import type { DashboardSourceConnectionResult } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
 
 const productId = 'market-intelligence'
 const method = 'intelligence.dashboardSourceConnection.test'

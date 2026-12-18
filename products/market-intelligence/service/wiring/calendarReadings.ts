@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications'
 
-import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'

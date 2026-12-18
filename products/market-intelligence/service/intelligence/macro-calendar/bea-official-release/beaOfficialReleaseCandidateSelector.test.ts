@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { selectDueBeaOfficialReleaseGroups } from './beaOfficialReleaseCandidateSelector'
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 
 const now = '2026-08-26T12:45:00.000Z'
 function revision(patch: Partial<MacroCalendarRevision>): MacroCalendarRevision {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { marketCalendarObservationEventKey } from '../macro-calendar/marketCalendarObservationNormalization'
 import { buildMarketAnalysisContext } from './marketAnalysisContextQuery'
 

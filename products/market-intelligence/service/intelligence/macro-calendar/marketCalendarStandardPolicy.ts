@@ -1,4 +1,4 @@
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 
 /**
  * **标准表的表名与闭集**（从 `marketCalendarStandardTable` 抽出，2026-11-21）。

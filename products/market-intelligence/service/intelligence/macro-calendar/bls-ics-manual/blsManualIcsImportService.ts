@@ -2,8 +2,8 @@ import type {
   ManualBlsIcsImportResult,
   ManualBlsIcsInput,
   ManualBlsIcsPreview
-} from '../../../../contracts/macro/economicCalendarQueryContracts'
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+} from '@capabilities/event-watch'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import type { MacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import { createMacroCalendarScheduleRevisions } from '../macroCalendarScheduleRevisionFactory'

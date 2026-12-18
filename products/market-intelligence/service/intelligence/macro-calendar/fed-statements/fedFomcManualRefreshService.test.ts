@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createFedFomcManualRefreshService } from './fedFomcManualRefreshService'
 
 const now = '2026-08-13T08:00:00.000Z'

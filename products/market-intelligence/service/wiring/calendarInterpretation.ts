@@ -1,7 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MarketCalendarEvent, MarketCalendarPage } from '../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarPage } from '@capabilities/event-watch'
 
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
 import {

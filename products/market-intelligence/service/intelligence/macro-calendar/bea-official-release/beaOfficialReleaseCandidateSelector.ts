@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { toUtcIsoFromOfficialEasternTime } from '../macroCalendarTimeZone'
 import type { BeaReleaseGroup } from './beaOfficialReleaseRssRecognizer'
 

@@ -2,7 +2,7 @@ import {
   assessMarketCalendarSurprise,
   exceedsSurpriseTrigger,
   marketCalendarSurprisePolicy
-} from '../../../contracts/macro/marketCalendarSurprise'
+} from '@capabilities/event-watch'
 import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
 import { firstSeenReleaseWindowMs, semanticKeyOf, type PreviousFactKey } from './significanceChangeMatcher'
 

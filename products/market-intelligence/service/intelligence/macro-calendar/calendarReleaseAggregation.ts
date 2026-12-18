@@ -1,4 +1,4 @@
-import type { MacroEconomicCalendarImportance } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarImportance } from '@capabilities/event-watch'
 
 /**
  * **同一次发布的几行合成一条**（R44 技术方案 §4.3）。

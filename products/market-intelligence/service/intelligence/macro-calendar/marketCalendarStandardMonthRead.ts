@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 
 import { calendarStandardTablePolicy, type CalendarIdentityKind, type CalendarReleaseStatus }
   from './marketCalendarStandardTable'
-import { calendarEventKeyOfIdentity } from './marketCalendarEventIdentity'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import { readValueSourceProviders } from './0xrouter-calendar/marketCalendarStandardProjection'
 import { parseWebBackfillJson, type CalendarWebBackfillByMeasure } from './macroCalendarWebBackfillValues'
 

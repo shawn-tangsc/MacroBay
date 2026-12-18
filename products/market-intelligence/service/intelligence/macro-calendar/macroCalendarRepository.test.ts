@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { createMacroCalendarSqlite } from './macroCalendarSqlite'
 
-import type { MacroCalendarEvidenceRef, MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarEvidenceRef, MacroCalendarRevision } from '@capabilities/event-watch'
 import { macroCalendarStoragePolicy } from './macroCalendarPolicy'
 import { createMacroCalendarRepository, macroCalendarSnapshotHash } from './macroCalendarRepository'
 

@@ -6,7 +6,7 @@
  * 两者混成一个，就会出现「采集用的接口地址被当成读者该看的页面」——那既打不开也解释不通。
  */
 
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import { zeroXRouterCalendarEvidenceAdmissionPolicy } from '@capabilities/data-sources'
 
 export type MacroCalendarDescriptorId =

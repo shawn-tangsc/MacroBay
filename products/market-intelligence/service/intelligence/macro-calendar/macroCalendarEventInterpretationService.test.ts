@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MacroCalendarRepository } from './macroCalendarRepository'
-import type { MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createMacroCalendarInterpretationService } from './macroCalendarEventInterpretationService'
 import { migrateMacroCalendarSchema } from './macroCalendarSchema'
 import { writeCalendarInterpretation } from './interpretation/calendarEventInterpretationStore'

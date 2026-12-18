@@ -1,6 +1,6 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import type { DashboardSourceConnectionResult } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
 import { parseStablecoinCapitalSnapshot } from '../capital-conditions/stablecoinCapitalParser'
 import { macroCalendarTransportPolicy } from '../macro-calendar/macroCalendarPolicy'
 import { dashboardSourceSurfacePolicy } from '@capabilities/data-sources'

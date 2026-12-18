@@ -5,7 +5,7 @@ import { ensureCalendarValueRevisionTable, readCalendarValueRevisions } from './
 import {
   crossSourceConflictCounts, listCrossSourceConflicts, markCrossSourceConflicts, recordCrossSourceConflict
 } from './marketCalendarCrossSourceConflictAudit'
-import { calendarPeriodProvenance } from './marketCalendarPeriodProvenance'
+import { calendarPeriodProvenance } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 
 const KEY = { countryCode: 'USA', metricKey: 'US.UNEMPLOYMENT.SA.RATE', periodKey: '2026-09' }

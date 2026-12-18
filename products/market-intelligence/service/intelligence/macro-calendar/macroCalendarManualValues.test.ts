@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
+import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch'
 import { calendarValueKey, resolveCalendarManualValues } from './macroCalendarManualValues'
 
 const asOf = '2026-12-10T00:00:00.000Z'

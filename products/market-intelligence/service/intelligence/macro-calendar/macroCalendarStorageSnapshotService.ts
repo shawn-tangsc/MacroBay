@@ -11,7 +11,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import type { MacroCalendarSqlite } from './macroCalendarSqlite'
 import { macroCalendarEvidenceArchivePolicy as limits, type MacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
 import { zeroXRouterCalendarStoragePolicy as market } from './0xrouter-calendar/marketCalendarStorageValidation'
-import { MACRO_CALENDAR_SCHEMA_VERSION } from './macroCalendarContracts'
+import { MACRO_CALENDAR_SCHEMA_VERSION } from '@capabilities/event-watch'
 import { CalendarSnapshotFailure, collectSnapshotEvidence, snapshotHash, snapshotReject,
   type SnapshotEvidence, type SnapshotFailureCode } from './macroCalendarStorageSnapshotEvidence'
 import type { RawIntelligenceRecord } from '@capabilities/data-sources'

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { fedFomcOfficialValueProjectionPolicy } from '../../../../contracts/macro/economicCalendarQueryContracts'
+import { fedFomcOfficialValueProjectionPolicy } from '@capabilities/event-watch'
 
-import type { MacroCalendarEvidenceRef, MacroCalendarRevision, MacroCalendarValue } from '../macroCalendarContracts'
+import type { MacroCalendarEvidenceRef, MacroCalendarRevision, MacroCalendarValue } from '@capabilities/event-watch'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import { getMacroCalendarOfficialSourceDescriptor } from '../macroCalendarOfficialSourceRegistry'
 import { parseFedFomcStatements } from './fedFomcStatementParser'

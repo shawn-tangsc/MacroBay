@@ -1,4 +1,4 @@
-import { resolveCountryCode } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { resolveCountryCode } from '@capabilities/event-watch'
 import { correctSourceCountryCode } from '../marketCalendarSourceCountryCorrection'
 // Internal parser output only. These drafts do not establish stable event identity.
 export type ZeroXRouterCalendarLocale = 'zh' | 'en'

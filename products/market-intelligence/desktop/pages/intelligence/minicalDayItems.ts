@@ -1,4 +1,4 @@
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import { isSessionOnlyCalendarEvent } from '../../features/macro/economic-calendar/calendarSessionRow'

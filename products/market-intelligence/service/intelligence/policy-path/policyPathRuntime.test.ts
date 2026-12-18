@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createPolicyPathRuntime } from './policyPathRuntime'
-import type { MacroCalendarRevision } from '../macro-calendar/macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 
 const meeting = (scheduledDate: string): MacroCalendarRevision => ({
   revisionId: `r-${scheduledDate}`, eventKey: `US.FOMC.${scheduledDate}`, releaseGroupKey: `US.FOMC.${scheduledDate}`,

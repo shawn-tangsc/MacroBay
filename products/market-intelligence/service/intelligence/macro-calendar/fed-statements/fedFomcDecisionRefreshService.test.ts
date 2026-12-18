@@ -10,7 +10,7 @@ vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: platformFe
 
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createMacroCalendarHttpClient } from '../macroCalendarHttpClient'
 import { createMacroCalendarRepository } from '../macroCalendarRepository'
 import { createMacroEconomicCalendarQueryService } from '../macroEconomicCalendarQueryService'

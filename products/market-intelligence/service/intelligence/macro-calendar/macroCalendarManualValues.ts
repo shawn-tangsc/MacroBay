@@ -1,4 +1,4 @@
-import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
+import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { isCalendarValueKey } from './macroCalendarValueKey'
 

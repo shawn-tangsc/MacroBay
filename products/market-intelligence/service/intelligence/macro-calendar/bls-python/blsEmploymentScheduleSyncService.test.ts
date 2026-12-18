@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createBlsEmploymentScheduleSyncService } from './blsEmploymentScheduleSyncService'
 
 const employmentRows = annualRows('2026', '07')

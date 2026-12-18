@@ -9,7 +9,7 @@ import {
 } from './calendarEventImportance'
 import { ensureCalendarStandardTables } from './marketCalendarStandardSchema'
 import { upsertCalendarStandardRow } from './marketCalendarStandardTable'
-import type { MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 
 /**
  * R44 S1（方案 `02-tech-design.md` §1/§2/§8）：**判定一份、落在两个唯一写入口**。

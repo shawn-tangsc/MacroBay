@@ -2,7 +2,7 @@
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '@capabilities/event-watch'
 import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '../../../contracts/calendarLandedCountries'
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { eventInstantKindOf } from './calendarEventImportance'

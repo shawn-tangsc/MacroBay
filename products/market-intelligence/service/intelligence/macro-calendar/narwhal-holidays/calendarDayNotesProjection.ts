@@ -1,4 +1,4 @@
-import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote } from '@capabilities/event-watch'
 import type { CalendarDayNote } from './calendarDayNotesModel'
 
 /**

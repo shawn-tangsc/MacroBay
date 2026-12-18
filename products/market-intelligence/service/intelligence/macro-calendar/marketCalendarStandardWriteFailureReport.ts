@@ -1,6 +1,6 @@
 import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import type { CalendarStandardWriteLayer } from './calendarStandardWriteLayer'
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 
 /**
  * 写库失败 → 健康记录 + 一行日志（用户 2026-11-19）。

@@ -7,7 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { CalendarValueRevisionRead } from '../../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 
 /**
  * 数值修订的四条显示口径（用户 2026-11-20）：

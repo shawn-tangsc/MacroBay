@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { MacroCalendarEvidenceRef, MacroCalendarRevision, MacroCalendarValue } from '../macroCalendarContracts'
+import type { MacroCalendarEvidenceRef, MacroCalendarRevision, MacroCalendarValue } from '@capabilities/event-watch'
 import type { BeaReleaseGroup, BeaOfficialReleaseRssIdentity } from './beaOfficialReleaseRssRecognizer'
 import type { BeaOfficialReleasePageFacts } from './beaOfficialReleasePageParser'
 

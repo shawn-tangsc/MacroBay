@@ -9,7 +9,7 @@ import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../inte
 import { createMacroCalendarRepository } from '../intelligence/macro-calendar/macroCalendarRepository'
 import { createMacroCalendarSqlite } from '../intelligence/macro-calendar/macroCalendarSqlite'
 import { landedReleaseScope } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
-import type { MacroCalendarRevision } from '../intelligence/macro-calendar/macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 import { scheduleLandedReleaseAlignment } from './calendarStandardRows'
 

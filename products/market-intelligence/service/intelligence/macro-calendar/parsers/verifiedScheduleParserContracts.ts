@@ -1,4 +1,4 @@
-import type { MacroCalendarLifecycleState, MacroCalendarRevisionKind } from '../macroCalendarContracts'
+import type { MacroCalendarLifecycleState, MacroCalendarRevisionKind } from '@capabilities/event-watch'
 import type { MacroCalendarOfficialSourceDescriptor } from '../macroCalendarOfficialSourceRegistry'
 
 export type MacroCalendarScheduleDraft = {

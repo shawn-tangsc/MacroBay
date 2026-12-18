@@ -1,5 +1,5 @@
 import { zeroXRouterCalendarTransportPolicy as transportPolicy } from '@capabilities/data-sources'
-import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import type { createZeroXRouterCalendarCollectionService } from './zeroXRouterCalendarCollectionService'
 import { zeroXRouterCalendarParserPolicy } from './marketCalendarStorageContracts'
 

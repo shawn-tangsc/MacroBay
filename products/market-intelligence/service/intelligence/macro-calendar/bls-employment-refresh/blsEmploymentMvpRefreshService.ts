@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import { parseBlsCalendarFamilyValues, type BlsCalendarFamilyValuesResult } from '../bls-observations/blsObservedValuesParser'
-import type { MacroCalendarEvidenceRef, MacroCalendarRevision, MacroCalendarValue } from '../macroCalendarContracts'
+import type { MacroCalendarEvidenceRef, MacroCalendarRevision, MacroCalendarValue } from '@capabilities/event-watch'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import type { BlsEmploymentMvpEvidence } from './blsEmploymentMvpEvidence'
 import type { BlsPythonBridgeOperation, BlsPythonBridgeResult } from '../bls-python/blsPythonRequestsBridge'

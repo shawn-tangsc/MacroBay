@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import { macroRouteQueryPolicy, normalizeMacroRouteMonths, queryMacroRoute } from './macroRouteQuery'
 
 const asOf = '2026-10-09T12:00:00.000Z'

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 
 /**
  * 「阈值判据只有一处实现」的**可判定**版本。
@@ -15,8 +15,8 @@ import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalenda
  */
 const trigger = vi.fn<(assessment: unknown) => boolean>(() => false)
 
-vi.mock('../../../contracts/macro/marketCalendarSurprise', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../contracts/macro/marketCalendarSurprise')>()
+vi.mock('@capabilities/event-watch', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capabilities/event-watch')>()
   return {
     ...actual,
     exceedsSurpriseTrigger: (assessment: unknown) => trigger(assessment)

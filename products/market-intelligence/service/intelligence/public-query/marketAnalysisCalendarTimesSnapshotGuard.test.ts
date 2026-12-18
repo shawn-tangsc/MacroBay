@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import { projectMacroCalendar } from './marketAnalysisContextProjection'
 

@@ -34,11 +34,11 @@ import {
   marketCalendarPublicPolicy,
   type MarketCalendarEvent,
   type MarketCalendarPage
-} from '../../../contracts/macro/marketCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import {
   macroCalendarOfficialSourceRegistry,
 } from '../macro-calendar/macroCalendarOfficialSourceRegistry'
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '../../../contracts/intelligenceQueryContracts'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/capitalConditionsQueryTypes'

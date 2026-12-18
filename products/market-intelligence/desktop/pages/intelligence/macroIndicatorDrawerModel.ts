@@ -7,8 +7,8 @@ import { releaseGroupOfEvent } from '../../../service/intelligence/macro-calenda
 
 import { isOptionsExpiryEvent } from './optionsExpiryForDay'
 import { matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS } from '../../../contracts/policyPath'
-import { readEventMetricKeys } from '../../../contracts/macro/calendarEventMetricKeys'
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { readEventMetricKeys } from '@capabilities/event-watch'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 

@@ -3,8 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { zeroXRouterCanonicalIdentity, zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
 import { derivePublishWindows } from './marketCalendarPublishWindow'
 import { calendarStandardTablePolicy, hasActualValue } from './marketCalendarStandardTable'
-import { isCalendarPeriodToken } from './marketCalendarPeriodKey'
-import { releaseStatusesPromotedByValue } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { isCalendarPeriodToken } from '@capabilities/event-watch'
+import { releaseStatusesPromotedByValue } from '@capabilities/event-watch'
 
 /**
  * **启动链幂等规范化**（用户 2026-11-19 批）：把这几轮清库用的三步固定下来，每次启动先跑一遍。

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
 import type { EconomicCalendarEventView } from './economicCalendarModel'
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 
 /** 一级指标码：格子只给一级、二级露名字，所以夹具默认带一个，判可见性才有意义。 */
 const tier1Key = 'US.NONFARM.SA.CHANGE'

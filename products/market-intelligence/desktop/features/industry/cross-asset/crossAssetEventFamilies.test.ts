@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { crossAssetEventFamilies, crossAssetEventFamilyOf } from '../../../../contracts/macro/crossAssetEventFamilies'
-import { isRegisteredReleaseKey } from '../../../../contracts/macro/macroCalendarReleaseIdentity'
+import { isRegisteredReleaseKey } from '@capabilities/event-watch'
 import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary

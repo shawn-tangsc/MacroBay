@@ -1,4 +1,4 @@
-import type { MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarPage } from '@capabilities/event-watch'
 import type { MacroCalendarProviderObservationSet } from '../macro-calendar/marketCalendarObservationNormalization'
 import { readMarketCalendarObservations } from '../macro-calendar/marketCalendarObservationNormalization'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'

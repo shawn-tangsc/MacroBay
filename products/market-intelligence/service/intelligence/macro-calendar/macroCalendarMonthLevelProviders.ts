@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent,
-  MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+  MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { calendarDayNotesToPageNotes } from './narwhal-holidays/calendarDayNotesProjection'
 import { calendarDayNotesAvailability, readCalendarDayNotes } from './narwhal-holidays/calendarDayNotesStore'
 import { readOptionsExpiryPageEntries, type OptionsExpirySourceState } from './options-expiry/optionsExpiryPageRead'

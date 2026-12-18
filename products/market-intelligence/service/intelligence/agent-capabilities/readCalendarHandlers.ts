@@ -4,8 +4,8 @@ import { marketCalendarLocale } from '../macro-calendar/marketCalendarLocale'
 import {
   assessMarketCalendarSurprise,
   toCalendarSurpriseView
-} from '../../../contracts/macro/marketCalendarSurprise'
-import { macroCalendarProviderSettingsPolicy } from '../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
+import { macroCalendarProviderSettingsPolicy } from '@capabilities/event-watch'
 import type { MacroCalendarOps } from './operationFacades'
 import type {
   MacroCalendarInput,

@@ -16,7 +16,7 @@ import {
   type SetMacroEconomicCalendarManualValueInput,
   type SetMacroEconomicCalendarReleaseTimeInput,
   type SyncBlsScheduleAndValuesResult
-} from '../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import type { BlsEmploymentMvpRefreshService } from './bls-employment-refresh/blsEmploymentMvpRefreshService'
 import type { BlsScheduleAndValuesSyncWorkflow } from './bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
 import type { FedFomcManualRefreshService } from './fed-statements/fedFomcManualRefreshService'

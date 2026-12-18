@@ -4,7 +4,7 @@ import { Sparkles } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import type { MacroCalendarInterpretationView } from '../../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroCalendarInterpretationView } from '@capabilities/event-watch'
 import type { EconomicCalendarText } from './economicCalendarText'
 
 /**

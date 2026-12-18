@@ -1,4 +1,4 @@
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { macroCalendarStoragePolicy } from '../macroCalendarPolicy'
 import { beaOfficialReleasePollingPolicy, selectBeaOfficialReleaseCandidates } from './beaOfficialReleaseCandidateSelector'
 import { recognizeBeaOfficialReleaseRss } from './beaOfficialReleaseRssRecognizer'

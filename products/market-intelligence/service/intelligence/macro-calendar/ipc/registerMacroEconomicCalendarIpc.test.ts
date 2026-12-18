@@ -1,9 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
-import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '../../../../contracts/macro/economicCalendarQueryContracts'
+import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
-import { marketCalendarPublicPolicy, type MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy, type MarketCalendarEvent } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../marketCalendarStandardTable'
 
 describe('registerMacroEconomicCalendarIpc', () => {

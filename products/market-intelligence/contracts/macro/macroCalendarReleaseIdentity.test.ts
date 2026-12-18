@@ -8,7 +8,7 @@ import {
   providerReleaseKeyFor,
   providerReleaseTitleKey,
   registeredReleaseIdentities
-} from './macroCalendarReleaseIdentity'
+} from '@capabilities/event-watch'
 
 /**
  * 官方↔provider 的身份：命名映射（设计 145 §8 B）。

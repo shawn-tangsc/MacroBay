@@ -5,11 +5,11 @@ import {
   marketCalendarPublicPolicy,
   type MarketCalendarEvent,
   type MarketCalendarPage
-} from '../../../contracts/macro/marketCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import {
   assessMarketCalendarSurprise,
   toCalendarSurpriseView
-} from '../../../contracts/macro/marketCalendarSurprise'
+} from '@capabilities/event-watch'
 import {
   marketCalendarObservationEventKey,
   marketCalendarObservationPolicy,

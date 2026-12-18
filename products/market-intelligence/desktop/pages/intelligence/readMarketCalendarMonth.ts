@@ -1,6 +1,6 @@
 import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar/useMarketCalendar'
 
 /**

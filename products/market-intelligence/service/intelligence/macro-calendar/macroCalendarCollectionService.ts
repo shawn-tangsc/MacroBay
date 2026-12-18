@@ -1,4 +1,4 @@
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import type { MacroCalendarEvidenceAppendInput, MacroCalendarEvidenceReference } from './macroCalendarEvidenceStore'
 import type { MacroCalendarHttpResult } from './macroCalendarHttpClient'
 import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'

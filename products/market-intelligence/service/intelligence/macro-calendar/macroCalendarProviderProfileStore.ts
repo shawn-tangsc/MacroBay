@@ -1,6 +1,6 @@
 import { readJsonFileRecovering, writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import { defaultMacroCalendarProviderProfile, macroCalendarProviderDefinitions, type MacroCalendarProviderProfile } from './macroCalendarProviderProfile'
 
 export { macroCalendarProviderDefinitions }

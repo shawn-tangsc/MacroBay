@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
 import { calendarNamesFor } from '../../../service/intelligence/macro-calendar/marketCalendarCodeNames'
 import { optionsExpirySchedulePolicy } from '../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
 import { productText } from '../../shared/i18n/productText'

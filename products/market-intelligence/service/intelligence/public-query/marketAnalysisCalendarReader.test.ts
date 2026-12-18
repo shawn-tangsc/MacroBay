@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { marketCalendarPublicPolicy, type MarketCalendarEvent, type MarketCalendarPage }
-  from '../../../contracts/macro/marketCalendarQueryContracts'
+  from '@capabilities/event-watch'
 import { marketAnalysisCalendarReadPolicy, readAnalysisCalendarMonth } from './marketAnalysisCalendarReader'
 
 const asOf = '2026-11-14T00:00:00.000Z'

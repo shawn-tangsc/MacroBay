@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import { autoEnrollCalendarProviders, credentialFreeCalendarProviders, isCredentialFreeCalendarProvider } from './macroCalendarProviderAutoEnrollment'
 import type { MacroCalendarProviderProfile } from './macroCalendarProviderProfile'
 import { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createMacroCalendarLinkedQueryService } from './macroCalendarLinkedQueryService'
 import { optionsExpiryDaysOf } from './macroCalendarMonthLevelProviders'
-import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '../../../contracts/macro/marketCalendarQueryContracts'
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '@capabilities/event-watch'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 
 const query: MarketCalendarQuery = { month: '2026-09', locale: 'zh', asOf: '2026-09-12T00:00:00.000Z' }
 const official: MacroEconomicCalendarEventView = { eventKey: 'US.CPI.RELEASE.2026-M08', releaseGroupKey: 'US.CPI.RELEASE.2026-M08',

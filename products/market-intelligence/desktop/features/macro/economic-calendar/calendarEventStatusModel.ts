@@ -1,5 +1,5 @@
-import type { MarketCalendarRefreshAttempt } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarRefreshAttempt } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { calendarDisplayDate, type CalendarEventItem } from './economicCalendarDayModel'
 
 /**

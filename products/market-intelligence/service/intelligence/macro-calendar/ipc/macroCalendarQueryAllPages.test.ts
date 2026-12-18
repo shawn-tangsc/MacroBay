@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { isMarketCalendarPage, marketCalendarPublicPolicy }
-  from '../../../../contracts/macro/marketCalendarQueryContracts'
+  from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '../marketCalendarStandardMonthPage'
 import { resolveStandardRowTitle } from '../../../wiring/calendarReadings'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'

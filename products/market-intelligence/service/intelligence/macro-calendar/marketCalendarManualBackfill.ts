@@ -24,7 +24,7 @@ import {
   calendarBackfillItems, type CalendarBackfillDayStateResult, type CalendarBackfillItem,
   type CalendarBackfillItemState, type CalendarBackfillStateResult,
   type RequestCalendarBackfillResult, type RequestTodayBackfillResult
-} from '../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 
 /**
  * **读者能不能自己按一下、让丑牛现在就去查**（用户 2026-12-10；Chief 六条判据）。

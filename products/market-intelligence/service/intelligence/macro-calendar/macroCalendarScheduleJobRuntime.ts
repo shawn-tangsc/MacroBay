@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { JobRunRecord, JobRuntime } from '@platform/jobs'
 
 import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import {

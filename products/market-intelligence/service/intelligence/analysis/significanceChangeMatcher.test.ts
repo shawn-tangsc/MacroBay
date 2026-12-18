@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import {
   diffSignificance, eventKeyOfEvidenceRef, semanticKeyOf, type SignificanceBaseline
 } from './significanceChangeMatcher'

@@ -1,4 +1,4 @@
-import { resolveCountryCode } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { resolveCountryCode } from '@capabilities/event-watch'
 import { createHash } from 'node:crypto'
 import { zeroXRouterCalendarTransportPolicy } from '@capabilities/data-sources'
 import {

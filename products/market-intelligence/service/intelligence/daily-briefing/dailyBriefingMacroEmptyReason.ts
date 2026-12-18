@@ -1,4 +1,4 @@
-import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarWriteFailureContract'
+import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch'
 import { isCurrentWriteFailure } from '../macro-calendar/calendarStandardWriteLayer'
 
 /**

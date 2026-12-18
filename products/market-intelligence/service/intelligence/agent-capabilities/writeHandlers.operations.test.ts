@@ -7,7 +7,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
-import type { MacroCalendarSettingsProviderId } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
 import type { MacroCalendarOps } from './operationFacades'
 
 const fixture = vi.hoisted(() => ({

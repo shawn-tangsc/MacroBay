@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarRepository } from './macroCalendarRepository'
-import { timePrecisionOf, type NarwhalReleaseRow } from './narwhalReleaseContracts'
+import { timePrecisionOf, type NarwhalReleaseRow } from '@capabilities/event-watch'
 
 const row = (overrides: Partial<NarwhalReleaseRow> = {}): NarwhalReleaseRow => ({
   releaseId: 'rel-1', providerId: 'narwhal', countryCode: 'USA', scheduledDate: '2026-11-13',

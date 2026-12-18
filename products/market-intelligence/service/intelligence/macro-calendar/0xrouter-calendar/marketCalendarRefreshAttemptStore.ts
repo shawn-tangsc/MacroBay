@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { marketCalendarPublicPolicy, type MarketCalendarRefreshAttempt } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy, type MarketCalendarRefreshAttempt } from '@capabilities/event-watch'
 import { exact, instant } from './marketCalendarStorageValidation'
 
 /**

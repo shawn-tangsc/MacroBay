@@ -1,4 +1,4 @@
-import type { MacroCalendarValue } from '../macroCalendarContracts'
+import type { MacroCalendarValue } from '@capabilities/event-watch'
 
 export const BlsCalendarDisplayValuePolicy = Object.freeze({
   percentMetrics: Object.freeze(['cpi', 'core-cpi', 'unemployment', 'average-hourly-earnings']),

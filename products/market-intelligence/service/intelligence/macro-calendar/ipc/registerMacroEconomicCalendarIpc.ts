@@ -4,13 +4,13 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import {
   MACRO_ECONOMIC_CALENDAR_IPC_METHODS, calendarBackfillItems, type CalendarBackfillIdentity,
   type CalendarBackfillItem
-} from '../../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import {
   calendarBackfillDayStateOf, calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill
 } from '../marketCalendarManualBackfill'
 import type { MacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
-import type { MarketCalendarPage } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarPage } from '@capabilities/event-watch'
 import { createMacroEconomicCalendarQueryService, type MacroCalendarReleaseTimeOverrides } from '../macroEconomicCalendarQueryService'
 import type { MacroCalendarReleaseTimeOverrideCache, MacroCalendarReleaseTimeOverrideStore } from '../macroCalendarReleaseTimeOverrideStore'
 import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
@@ -20,9 +20,9 @@ import type { BlsEmploymentMvpRefreshService } from '../bls-employment-refresh/b
 import type { BlsScheduleAndValuesSyncWorkflow } from '../bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
 import type { FedFomcManualRefreshService } from '../fed-statements/fedFomcManualRefreshService'
 import { createMonthFallbackLogGate } from './monthFallbackLogGate'
-import { marketCalendarPageShapeProblem } from '../../../../contracts/macro/marketCalendarPageShape'
+import { marketCalendarPageShapeProblem } from '@capabilities/event-watch'
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
-  isMarketCalendarScope, isMarketCalendarRefreshResult, marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+  isMarketCalendarScope, isMarketCalendarRefreshResult, marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { createMacroCalendarLinkedQueryService, type SafeMarketQuery } from '../macroCalendarLinkedQueryService'
 import { withMonthLevelFields, type CalendarMonthLevelProviders } from '../macroCalendarMonthLevelProviders'
 import { linkZeroXRouterEvent, zeroXRouterOfficialEventLinks } from '../0xrouter-calendar/zeroXRouterOfficialEventLinkRegistry'

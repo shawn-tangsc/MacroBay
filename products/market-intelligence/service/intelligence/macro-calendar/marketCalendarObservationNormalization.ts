@@ -5,14 +5,14 @@ import {
   marketCalendarPublicPolicy,
   type MarketCalendarEvent,
   type MarketCalendarPage
-} from '../../../contracts/macro/marketCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import {
   assessMarketCalendarSurprise,
   toCalendarSurpriseView
-} from '../../../contracts/macro/marketCalendarSurprise'
+} from '@capabilities/event-watch'
 import type {
   MacroEconomicCalendarEventView
-} from '../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 
 /**
  * The official event view asserts a US-only official identity (`countryCode: 'US'`,

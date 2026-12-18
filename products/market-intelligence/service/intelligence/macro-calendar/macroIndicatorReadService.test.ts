@@ -5,7 +5,7 @@ import { readPolymarketConsensus } from './polymarketConsensus'
 import { createMacroCalendarRepository } from './macroCalendarRepository'
 import { createMarketCalendarEventRepository } from './0xrouter-calendar/marketCalendarEventRepository'
 import { createMacroCalendarSqlite } from './macroCalendarSqlite'
-import type { NarwhalReleaseRow } from './narwhalReleaseContracts'
+import type { NarwhalReleaseRow } from '@capabilities/event-watch'
 
 /**
  * 判据用**真库今天的那几条数**钉住（2026-11-13 实测）：

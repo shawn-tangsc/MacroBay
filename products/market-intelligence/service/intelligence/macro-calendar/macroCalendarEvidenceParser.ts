@@ -1,5 +1,5 @@
 import { parseBlsObservedValues, type BlsObservedValueDraft } from './bls-observations/blsObservedValuesParser'
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
 import { parseBeaReleaseSchedule } from './parsers/beaReleaseScheduleParser'
 import { parseFedFomcSchedule } from './parsers/fedFomcScheduleParser'

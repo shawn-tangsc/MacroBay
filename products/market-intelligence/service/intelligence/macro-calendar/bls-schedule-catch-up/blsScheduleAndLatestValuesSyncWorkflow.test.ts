@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import type { BlsPythonBridgeOperation } from '../bls-python/blsPythonRequestsBridge'
 import { createBlsEmploymentMvpRefreshService } from '../bls-employment-refresh/blsEmploymentMvpRefreshService'
 import { createBlsScheduleAndLatestValuesSyncWorkflow, type BlsAutomaticRefreshInput } from './blsScheduleAndLatestValuesSyncWorkflow'

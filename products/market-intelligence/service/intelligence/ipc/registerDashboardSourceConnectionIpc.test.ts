@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DashboardSourceConnectionResult } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
 import type { DashboardSourceConnectionService } from '../application/dashboardSourceConnectionService'
 import { registerDashboardSourceConnectionIpc } from './registerDashboardSourceConnectionIpc'
 

@@ -1,4 +1,4 @@
-import type { MacroCalendarSettingsProviderId } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
 import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
 import type { MacroCalendarOps } from './operationFacades'
 import type { WriteHandlerDeps, WriteSnapshot } from './writeAudit'

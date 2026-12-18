@@ -1,6 +1,6 @@
 import type {
   NarwhalFirstPublished, NarwhalReleaseRow, NarwhalReleaseValue
-} from '../narwhalReleaseContracts'
+} from '@capabilities/event-watch'
 import type { NarwhalParsedRelease } from './narwhalCalendarParser'
 
 /**

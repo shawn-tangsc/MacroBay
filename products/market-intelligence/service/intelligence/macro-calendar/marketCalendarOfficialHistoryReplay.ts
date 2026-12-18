@@ -4,7 +4,7 @@ import { getMacroCalendarReleaseValueMapping } from './macroCalendarReleaseValue
 import { displayValueFromJson, valueObjectFromJson } from './marketCalendarValueEncoding'
 import { calendarNumericJsonFromSourceValues } from './marketCalendarNumericParse'
 import { calendarNumericUnitHintForMetricKey } from './marketCalendarNumericUnits'
-import { isCalendarPeriodToken, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from './marketCalendarPeriodKey'
+import { isCalendarPeriodToken, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import { calendarStandardTablePolicy, hasActualValue, recordCalendarUnmapped } from './marketCalendarStandardTable'
 

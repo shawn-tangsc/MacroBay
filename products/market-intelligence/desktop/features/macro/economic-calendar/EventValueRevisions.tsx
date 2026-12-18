@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { marketCalendarClient, type CalendarValueRevisionRead } from '../../../shared/ipc/marketCalendarClient'
 import type { EconomicCalendarText } from './economicCalendarText'
 

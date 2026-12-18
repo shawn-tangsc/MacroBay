@@ -2,7 +2,7 @@ import {
   isMarketCalendarPage,
   type MarketCalendarEvent,
   type MarketCalendarPage
-} from '../../../contracts/macro/marketCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import { marketCalendarReleaseGroupByMetricKey } from '../macro-calendar/marketCalendarReleaseGroups'
 import { tierOfMetricKey } from '../macro-calendar/marketCalendarMetricTiers'
 import {

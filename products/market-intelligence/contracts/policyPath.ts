@@ -7,7 +7,7 @@
  */
 
 import { metricConceptOf } from './metricKeyConcept'
-import { readEventMetricKeys } from './macro/calendarEventMetricKeys'
+import { readEventMetricKeys } from '@capabilities/event-watch'
 
 export const POLICY_PATH_OUTCOMES = ['no-change', 'hike-25', 'hike-50-plus', 'cut-25', 'cut-50-plus'] as const
 export type PolicyPathOutcome = typeof POLICY_PATH_OUTCOMES[number]

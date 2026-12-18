@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { isMarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { isMarketCalendarPage } from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from './marketCalendarStandardMonthPage'
 import { resolveStandardRowTitle } from '../../wiring/calendarReadings'
 

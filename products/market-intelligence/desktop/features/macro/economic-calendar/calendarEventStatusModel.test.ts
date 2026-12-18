@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { CalendarEventStatusPolicy } from './calendarEventStatusModel'
 import type { CalendarEventItem } from './economicCalendarDayModel'
 import { calendarEventStatus } from './calendarEventStatusModel'

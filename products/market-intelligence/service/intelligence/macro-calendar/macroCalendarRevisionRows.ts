@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
-import { MACRO_CALENDAR_SCHEMA_VERSION, type MacroCalendarRevision, type MacroCalendarValue } from './macroCalendarContracts'
-import type { NarwhalReleaseRow, NarwhalReleaseValue } from './narwhalReleaseContracts'
+import { MACRO_CALENDAR_SCHEMA_VERSION, type MacroCalendarRevision, type MacroCalendarValue } from '@capabilities/event-watch'
+import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch'
 import { isValidIsoTime } from '../public-query/asOfVisibility'
 import { gradeCalendarEvent } from './calendarEventImportance'
 

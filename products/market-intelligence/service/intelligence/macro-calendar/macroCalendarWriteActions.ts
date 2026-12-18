@@ -8,7 +8,7 @@ import type {
   RefreshBlsEmploymentReleaseResult,
   RefreshFedFomcDecisionResult,
   SyncBlsScheduleAndValuesResult
-} from '../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import type { BlsEmploymentMvpRefreshService } from './bls-employment-refresh/blsEmploymentMvpRefreshService'
 import { isBlsOfficialCalendarUnavailable } from './bls-schedule-catch-up/blsOfficialCalendarAvailability'
 import type { BlsScheduleAndValuesSyncWorkflow } from './bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createMacroCalendarRepository } from './macroCalendarRepository'
 
 /**

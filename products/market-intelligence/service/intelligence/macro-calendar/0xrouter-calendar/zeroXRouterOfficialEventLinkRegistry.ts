@@ -1,5 +1,5 @@
-import type { MacroEconomicCalendarValueView } from '../../../../contracts/macro/economicCalendarQueryContracts'
-import type { MarketCalendarValue } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MacroEconomicCalendarValueView } from '@capabilities/event-watch'
+import type { MarketCalendarValue } from '@capabilities/event-watch'
 
 export type ZeroXRouterOfficialEventLink = Readonly<{
   descriptorId: 'macro-calendar-0xrouter-economic-data'

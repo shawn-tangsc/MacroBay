@@ -28,9 +28,9 @@ import type {
   CapitalConditionsSnapshotResult,
   FundingRateHistoryResult,
 } from './queryContracts'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { assessMarketCalendarSurprise } from '../../../contracts/macro/marketCalendarSurprise'
-import { calendarFactMetricNames } from '../../../contracts/macro/calendarReaderEnteredFacts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import { assessMarketCalendarSurprise } from '@capabilities/event-watch'
+import { calendarFactMetricNames } from '@capabilities/event-watch'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import type {

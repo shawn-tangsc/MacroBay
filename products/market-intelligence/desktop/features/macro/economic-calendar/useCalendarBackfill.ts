@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type {
   CalendarBackfillIdentity, CalendarBackfillItem, CalendarBackfillItemState
-} from '../../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import type { CalendarBackfillClient } from '../../../shared/ipc/macroCalendarBackfillClient'
 

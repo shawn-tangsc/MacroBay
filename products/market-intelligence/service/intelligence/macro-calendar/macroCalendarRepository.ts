@@ -3,8 +3,8 @@ import { createPolicyPathObservationStore, type PolicyPathObservationStore } fro
 import { createPolicyPathMarketLinkStore, type PolicyPathMarketLinkStore } from '../policy-path/policyPathMarketLinkStore'
 import { statSync } from 'node:fs'
 
-import { MACRO_CALENDAR_SCHEMA_VERSION, type MacroCalendarRevision, type MacroCalendarValue } from './macroCalendarContracts'
-import { timePrecisionOf, type NarwhalFirstPublished, type NarwhalReleaseRow, type NarwhalReleaseValue } from './narwhalReleaseContracts'
+import { MACRO_CALENDAR_SCHEMA_VERSION, type MacroCalendarRevision, type MacroCalendarValue } from '@capabilities/event-watch'
+import { timePrecisionOf, type NarwhalFirstPublished, type NarwhalReleaseRow, type NarwhalReleaseValue } from '@capabilities/event-watch'
 import { isMacroCalendarVisibleAsOf, macroCalendarStoragePolicy } from './macroCalendarPolicy'
 import { createMacroCalendarSqlite, type MacroCalendarSqlite } from './macroCalendarSqlite'
 import { isValidIsoTime } from '../public-query/asOfVisibility'

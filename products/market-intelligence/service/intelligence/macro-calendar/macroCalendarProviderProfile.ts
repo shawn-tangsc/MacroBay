@@ -1,4 +1,4 @@
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 
 export const macroCalendarProviderDefinitions = [
   { providerId: 'macro-calendar-fed', authMode: 'none' },

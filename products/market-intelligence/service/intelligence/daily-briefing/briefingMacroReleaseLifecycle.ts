@@ -1,4 +1,4 @@
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import type { BriefingMacroItem } from '../../../contracts/dailyBriefing'
 
 /**

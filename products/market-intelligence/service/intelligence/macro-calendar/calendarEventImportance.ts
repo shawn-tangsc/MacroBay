@@ -1,4 +1,4 @@
-import type { MacroEconomicCalendarImportance } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarImportance } from '@capabilities/event-watch'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 
 /**

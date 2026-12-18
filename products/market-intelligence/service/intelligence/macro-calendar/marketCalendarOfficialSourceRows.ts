@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MacroCalendarRevision, MacroCalendarValue } from './macroCalendarContracts'
+import type { MacroCalendarRevision, MacroCalendarValue } from '@capabilities/event-watch'
 import { macroCalendarReleaseValueMappings } from './macroCalendarReleaseValueMappingPolicy'
 import { officialExpansionMetricKeys, officialMetricKeyOfEvent } from './marketCalendarOfficialExpansionPolicy'
 import { nameByMetricKey } from './marketCalendarCodeNames'

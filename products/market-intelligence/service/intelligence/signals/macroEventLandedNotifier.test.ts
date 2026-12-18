@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 import { findPushSourceAgent } from '@platform/notifications/runtime/notificationPushSource'

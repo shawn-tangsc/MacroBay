@@ -1,4 +1,4 @@
-import type { MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
 import { optionsExpiryDayCopy, optionsExpiryEventKey } from './optionsExpiryDayCopy'
 
 /**

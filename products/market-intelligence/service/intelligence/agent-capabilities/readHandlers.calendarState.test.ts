@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
-import { macroCalendarProviderSettingsPolicy } from '../../../contracts/macro/economicCalendarQueryContracts'
+import { macroCalendarProviderSettingsPolicy } from '@capabilities/event-watch'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import { handleGetCalendarState, type ReadHandlerDeps } from './readHandlers'

@@ -1,4 +1,4 @@
-import { providerReleaseKeyFor } from '../../../../contracts/macro/macroCalendarReleaseIdentity'
+import { providerReleaseKeyFor } from '@capabilities/event-watch'
 import { providerLifecycleState } from '../../../shared/marketCalendarEventLifecycle'
 import { optionsExpiryEventNameKey, type CrossAssetEventLineSource } from './crossAssetEventLines'
 

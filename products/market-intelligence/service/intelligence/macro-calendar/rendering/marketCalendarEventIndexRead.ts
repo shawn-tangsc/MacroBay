@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { calendarNamesFor, englishSearchName, namePairFromSourceIdentity, registeredSourceIdentityName,
   sourceInternalIdOf, type CalendarNamePair } from '../marketCalendarCodeNames'
 import { hierarchyForMetricKey } from '../marketCalendarZeroXRouterSourceMappings'

@@ -7,7 +7,7 @@ import { createRawRecordStore } from '@capabilities/data-sources'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
 import { createMacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
-import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 
 const disposals: (() => void)[] = []
 afterEach(() => { disposals.splice(0).reverse().forEach(dispose => dispose()) })

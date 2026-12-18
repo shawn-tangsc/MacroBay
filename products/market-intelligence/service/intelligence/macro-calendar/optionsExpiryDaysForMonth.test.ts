@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from './macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from './macroCalendarSchema'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow }

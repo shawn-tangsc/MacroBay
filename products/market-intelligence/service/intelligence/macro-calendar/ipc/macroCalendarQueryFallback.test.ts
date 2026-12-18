@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { registerMacroEconomicCalendarIpc, resetMonthFallbackGateForTests } from './registerMacroEconomicCalendarIpc'
 
 /**

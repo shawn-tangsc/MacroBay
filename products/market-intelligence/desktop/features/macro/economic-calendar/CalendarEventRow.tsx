@@ -1,6 +1,6 @@
 import { Landmark, Newspaper, TrendingUp, type LucideIcon } from 'lucide-react'
 import { Tooltip } from '@platform/ui/components/tooltip'
-import type { MarketCalendarEvent, MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { isMarketStructureEvent } from '../../../../service/intelligence/macro-calendar/marketStructureWrite'

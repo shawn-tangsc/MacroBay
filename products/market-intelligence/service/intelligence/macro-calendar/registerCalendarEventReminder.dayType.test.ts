@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarEventReminder'
-import type { MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarPage } from '@capabilities/event-watch'
 import type { JobHandler } from '@platform/jobs'
 import { registerCalendarEventReminder } from './registerCalendarEventReminder'
 import type { CalendarReminderSettingsStore } from './calendarEventReminderSettingsStore'

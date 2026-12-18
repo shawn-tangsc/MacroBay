@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource }
-  from '../../../contracts/macro/marketCalendarQueryContracts'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+  from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
 import { readStandardCalendarEventByKey, readStandardCalendarMonth, type StandardMonthRow }
   from './marketCalendarStandardMonthRead'

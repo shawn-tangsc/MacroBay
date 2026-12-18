@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { Search } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import type { CalendarBackfillItem } from '../../../../contracts/macro/economicCalendarQueryContracts'
+import type { CalendarBackfillItem } from '@capabilities/event-watch'
 import type { EconomicCalendarText } from './economicCalendarText'
 import type { CalendarBackfillItemView } from './useCalendarBackfill'
 

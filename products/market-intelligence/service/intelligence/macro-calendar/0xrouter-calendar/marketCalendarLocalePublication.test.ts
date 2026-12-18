@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarSource } from '@capabilities/event-watch'
 import { marketCalendarSourceStatus } from './marketCalendarSourceStatus'
 import { zeroXRouterCalendarPublishesLocale, zeroXRouterCalendarTransportPolicy } from '@capabilities/data-sources'
 

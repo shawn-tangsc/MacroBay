@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
 
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { projectStandardValues, readStandardProjectionFrom, StandardProjectionReadError } from './marketCalendarStandardProjection'
 
 /**

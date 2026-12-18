@@ -24,7 +24,7 @@ import { calendarCountryLabel } from '../../features/macro/economic-calendar/cal
 import { calendarDayNotesViewLevel, calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { holidayMarkersOffCopy, holidayUnreadableMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
 import { holidayDayMarkerCopy, holidayDayStatusCopy } from './holidayDayStatusCopy'
-import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
 import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
 
 /**

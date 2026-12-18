@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import type { MarketCalendarEvent, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch'
 import { CalendarInspector } from '../../features/macro/economic-calendar/CalendarInspector'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import { MarketCalendarInspector } from '../../features/macro/economic-calendar/MarketCalendarEvents'

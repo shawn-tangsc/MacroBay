@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MarketCalendarOptionsExpiry, MarketCalendarOptionsExpirySeriesEntry }
-  from '../../../../contracts/macro/marketCalendarQueryContracts'
+  from '@capabilities/event-watch'
 import {
   readOptionsExpiryDayRows, readOptionsExpiryRoundRows, readOptionsExpiryRounds,
   type OptionsExpiryDayRowRecord

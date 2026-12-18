@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { calendarValueKey } from '../macroCalendarManualValues'
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { projectStandardValues } from './marketCalendarStandardProjection'
 
 /**

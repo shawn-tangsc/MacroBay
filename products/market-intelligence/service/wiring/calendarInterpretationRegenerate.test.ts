@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import type { MacroCalendarRevision } from '../intelligence/macro-calendar/macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '../intelligence/macro-calendar/macroCalendarSchema'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'

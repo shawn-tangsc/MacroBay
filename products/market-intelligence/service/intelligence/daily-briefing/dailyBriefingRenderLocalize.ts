@@ -3,7 +3,7 @@ import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dail
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'
 import { linkedCalendarImportance } from '../macro-calendar/calendarEventImportance'
 import type { TimelineItem } from './dailyBriefingFactSnapshot'
-import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
+import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch'
 import {
   collectAnalysisPriorConclusions,
   collectBriefingPriorConclusions,

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { marketCalendarPublicPolicy as policy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy as policy } from '@capabilities/event-watch'
 afterEach(() => vi.unstubAllGlobals())
 it('checks market scopes and exact public outputs on the renderer side', async () => {
   const { marketCalendarClient } = await import('./marketCalendarClient')

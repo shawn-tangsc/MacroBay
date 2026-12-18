@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import { selectDashboardEconomicCalendarMonth } from './dashboardEconomicCalendarModel'
 
 const asOf = '2026-08-05T00:00:00.000Z'

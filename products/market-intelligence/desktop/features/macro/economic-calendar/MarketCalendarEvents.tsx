@@ -2,13 +2,13 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import type { MarketCalendarEvent, MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import {
   assessMarketCalendarSurprise,
   toCalendarSurpriseView,
   type MarketCalendarSurpriseAssessment
-} from '../../../../contracts/macro/marketCalendarSurprise'
+} from '@capabilities/event-watch'
 import { formatReadableAnalysisValue } from '../../../../contracts/marketAnalysisReadableText'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { calendarEventExplanation } from './calendarEventExplanation'

@@ -8,7 +8,7 @@ import { useCalendarPushUpcoming } from './useCalendarPushUpcoming'
 import { MinicalPushUpcomingButton, MinicalPushUpcomingNote } from './MinicalPushUpcomingParts'
 import { helpTrigger } from '@platform/ui/components/popover'
 
-import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent } from '@capabilities/event-watch'
 import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
 import { cellCountParts, hasStructureMark, minicalExpiryLabel } from './minicalCellCount'
 import { MinicalEventRows } from './MinicalEventRows'

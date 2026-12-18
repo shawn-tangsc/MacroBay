@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
-import { marketCalendarSurprisePolicy } from '../../../contracts/macro/marketCalendarSurprise'
+import { marketCalendarSurprisePolicy } from '@capabilities/event-watch'
 import { providerReleaseSurprisePolicy, providerReleaseSurprises, providerSurpriseBaselineKey } from './providerReleaseSurprisePolicy'
 
 /**

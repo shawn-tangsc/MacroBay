@@ -1,5 +1,5 @@
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { calendarEventKeyOfIdentity } from './marketCalendarEventIdentity'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import type { StandardMonthRow } from './marketCalendarStandardMonthRead'
 import { officialFeedIdOf, sourceFeedIdOf } from './marketCalendarSourceFeedIds'
 import { coverageForValueSources } from './0xrouter-calendar/marketCalendarStandardProjection'
@@ -62,7 +62,7 @@ const eventTypeOf = (row: StandardMonthRow): MarketCalendarEvent['eventType'] =>
  * 既有调用方的 import 一行不改。反查（UUID → 标准行）与写入口读同一个派生。
  */
 export { calendarEventKeyOfIdentity }
-export type { CalendarEventIdentity } from './marketCalendarEventIdentity'
+export type { CalendarEventIdentity } from '@capabilities/event-watch'
 
 export function eventKeyForIdentity(row: StandardMonthRow): string {
   return calendarEventKeyOfIdentity(row)

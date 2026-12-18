@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MacroCalendarInterpretationInput, MacroCalendarInterpretationView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroCalendarInterpretationInput, MacroCalendarInterpretationView } from '@capabilities/event-watch'
 import { registeredEventNames } from '../../../contracts/indicatorNames'
 import { gradeCalendarEvent } from './calendarEventImportance'
 import { nameForMetricKey } from './marketCalendarCodeNames'
 import type { MacroCalendarRepository } from './macroCalendarRepository'
-import type { MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEventInterpretationEnvelope'
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey, calendarInterpretationTier } from './interpretation/calendarEventInterpretationPolicy'

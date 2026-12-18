@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import {
   assessMarketCalendarSurprise, exceedsSurpriseTrigger, marketCalendarSurprisePolicy
-} from '../../../contracts/macro/marketCalendarSurprise'
+} from '@capabilities/event-watch'
 import {
   createMarketCalendarAnalysisDueTable, marketCalendarAnalysisReleaseKey,
   type MarketCalendarAnalysisDueRow, type MarketCalendarAnalysisTriggerBasis

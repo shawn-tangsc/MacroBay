@@ -1,6 +1,6 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
 import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
 import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import { buildBlsObservedValuesRequest } from './bls-observations/blsObservedValuesRequest'

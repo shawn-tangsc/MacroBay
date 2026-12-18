@@ -1,4 +1,4 @@
-import type { MacroCalendarSettingsProviderId } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   computeCalendarRevision,

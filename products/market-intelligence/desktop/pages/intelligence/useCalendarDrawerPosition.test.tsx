@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { useCalendarDrawerPosition, type CalendarDrawerPosition } from './useCalendarDrawerPosition'
 

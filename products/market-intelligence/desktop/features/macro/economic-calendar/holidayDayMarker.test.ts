@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote } from '@capabilities/event-watch'
 import { productText } from '../../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { standardRowToMarketEvent } from './marketCalendarStandardEventAdapter'
-import { officialSourceOverrideOk } from '../../../contracts/macro/marketCalendarPageFieldContracts'
+import { officialSourceOverrideOk } from '@capabilities/event-watch'
 import { officialSourceStateWithOverride } from './rendering/officialSourceResolve'
 
 /**

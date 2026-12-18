@@ -1,6 +1,6 @@
 import { readJsonFileRecoveringSync, writeJsonFileAtomicallySync } from '@platform/storage/jsonFileStorage'
 
-import type { MacroCalendarProviderId, MacroCalendarWriteFailureCode } from './macroCalendarContracts'
+import type { MacroCalendarProviderId, MacroCalendarWriteFailureCode } from '@capabilities/event-watch'
 import { compareIsoTime } from '../public-query/asOfVisibility'
 
 /**

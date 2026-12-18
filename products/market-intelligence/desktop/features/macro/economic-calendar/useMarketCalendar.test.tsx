@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { MarketCalendarFreshness, MarketCalendarPage, MarketCalendarRefreshNowResult } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarFreshness, MarketCalendarPage, MarketCalendarRefreshNowResult } from '@capabilities/event-watch'
 import type { MarketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
 
 const host = document.createElement('div')

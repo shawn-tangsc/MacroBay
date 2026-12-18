@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import type { BlsPythonBridgeOperation, BlsPythonBridgeResult } from './blsPythonRequestsBridge'
 

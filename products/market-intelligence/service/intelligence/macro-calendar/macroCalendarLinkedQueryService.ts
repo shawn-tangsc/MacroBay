@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { MacroEconomicCalendarMonthResult } from './macroEconomicCalendarQueryService'
-import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import { isMarketCalendarEvent, isMarketCalendarPage, isMarketCalendarQuery, marketCalendarPublicPolicy,
   type MarketCalendarDayNote, type MarketCalendarEvent, type MarketCalendarOfficialLink, type MarketCalendarOptionsExpiry,
-  type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+  type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource } from '@capabilities/event-watch'
 
 // Design 122: three bounded batches, ephemeral pagination; no archive/history reads.
 export const MacroCalendarLinkedQueryPolicy = Object.freeze({ maximumEvents: 3000, maximumPages: 3000,

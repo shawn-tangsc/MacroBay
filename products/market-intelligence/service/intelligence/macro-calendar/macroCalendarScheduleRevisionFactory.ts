@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { MacroCalendarEvidenceParserResult } from './macroCalendarEvidenceParser'
 import type { MacroCalendarEvidenceReference } from './macroCalendarEvidenceStore'
-import type { MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
 import { manualBlsIcsParserPolicy, type ManualBlsIcsParserResult } from './bls-ics-manual/blsManualIcsContracts'
 import type { MacroCalendarScheduleDraft } from './parsers/verifiedScheduleParserContracts'

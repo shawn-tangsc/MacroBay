@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { ensureCalendarStandardTables as ensureCalendarStandardTablesImpl } from './marketCalendarStandardSchema'
 import { calendarStandardTablePolicy } from './marketCalendarStandardPolicy'
 
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { isCalendarNumericJson, numericJsonWithoutParse } from './marketCalendarNumericParse'
 import { sourceIdOnWrite, sourceIdOverwritePayload, type SourceIdOverwritePayload } from './marketCalendarSourceIdAudit'

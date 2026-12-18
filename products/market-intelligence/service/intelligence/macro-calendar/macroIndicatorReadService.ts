@@ -14,7 +14,7 @@ import type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from './ma
 import { zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
 import { parseSourceNumber } from './macroIndicatorSourceNumber'
 import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
-import type { NarwhalReleaseRow, NarwhalReleaseValue } from './narwhalReleaseContracts'
+import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch'
 
 /**
  * 三张关键指标卡的读数：**按身份取「最新一次已发布」**。

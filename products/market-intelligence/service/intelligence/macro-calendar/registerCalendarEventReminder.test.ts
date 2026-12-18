@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarEventReminder'
-import type { MarketCalendarEvent, MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarPage } from '@capabilities/event-watch'
 import type { CalendarEventReminderDeps } from './calendarEventReminderJob'
 import { landedFilterReader, registerCalendarEventReminder } from './registerCalendarEventReminder'
 import { selectCalendarReleaseBroadcasts } from './calendarReleaseBroadcast'

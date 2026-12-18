@@ -1,4 +1,4 @@
-import { fedFomcOfficialValueProjectionPolicy } from '../../contracts/macro/economicCalendarQueryContracts'
+import { fedFomcOfficialValueProjectionPolicy } from '@capabilities/event-watch'
 
 /**
  * Renderer-owned admission and display policy for safe Macro Calendar caveats.

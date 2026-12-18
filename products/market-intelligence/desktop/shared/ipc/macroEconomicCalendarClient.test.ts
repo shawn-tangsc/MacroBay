@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '../../../contracts/macro/economicCalendarQueryContracts'
+import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
 import { macroEconomicCalendarCaveatPolicy } from '../macroEconomicCalendarCaveatPolicy'
 import { macroEconomicCalendarClient } from './macroEconomicCalendarClient'
 

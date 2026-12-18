@@ -8,7 +8,7 @@ import type {
   RefreshBlsEmploymentReleaseResult,
   RefreshFedFomcDecisionResult,
   SyncBlsScheduleAndValuesResult
-} from '../../../contracts/macro/economicCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import type { CrossAssetLeaseState } from '../cross-asset/crossAssetLeaseStore'
 
 export type MacroCalendarReleaseTimeValue = Readonly<{

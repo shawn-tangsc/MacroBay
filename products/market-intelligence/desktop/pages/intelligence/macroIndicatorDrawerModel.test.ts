@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { dayGroups, dayTierOf, marketStructureRangesOnDay } from './macroIndicatorDrawerModel'
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 
 /**
  * 右列分组改成**一层**（用户 2026-11-19：两层嵌套看不出重点）。

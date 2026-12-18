@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MacroEconomicCalendarImportance } from '../../../contracts/macro/economicCalendarQueryContracts'
+import type { MacroEconomicCalendarImportance } from '@capabilities/event-watch'
 import { gradeCalendarEvent } from './calendarEventImportance'
 import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
 

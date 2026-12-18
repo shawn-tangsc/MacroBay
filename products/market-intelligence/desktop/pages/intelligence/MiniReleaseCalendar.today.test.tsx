@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent } from '@capabilities/event-watch'
 import { productText } from '../../shared/i18n/productText'
 import { MiniReleaseCalendar } from './MiniReleaseCalendar'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'

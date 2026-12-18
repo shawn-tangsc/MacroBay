@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote } from '@capabilities/event-watch'
 import { calendarDayNotesViewLevel, calendarDayStatusSlot } from './dayStatusSlot'
 
 const base: MarketCalendarDayNote = {

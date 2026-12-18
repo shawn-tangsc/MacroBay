@@ -4,7 +4,7 @@ import {
   toCalendarSurpriseView,
   type MarketCalendarSurpriseAssessment,
   type MarketCalendarSurpriseReason
-} from '../../../contracts/macro/marketCalendarSurprise'
+} from '@capabilities/event-watch'
 import { providerAwaitingData } from '../../shared/marketCalendarEventLifecycle'
 import type { CalendarCardReaction } from './calendarCardReaction'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'

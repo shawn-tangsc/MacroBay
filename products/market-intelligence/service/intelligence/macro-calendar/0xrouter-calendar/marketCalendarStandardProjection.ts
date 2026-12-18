@@ -15,7 +15,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { narwhalCanonicalIdentityKey, toAlpha2Country } from '../marketCalendarMetricIdentity'
 import { calendarValueKey, resolveCalendarManualValues } from '../macroCalendarManualValues'
 import { mergeWebBackfillValues, parseWebBackfillJson, type CalendarWebBackfillByMeasure }

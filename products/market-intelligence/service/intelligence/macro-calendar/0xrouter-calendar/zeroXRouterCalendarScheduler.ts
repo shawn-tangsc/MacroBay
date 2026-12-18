@@ -1,5 +1,5 @@
 import type { JobDefinition, JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
-import type { MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarSource } from '@capabilities/event-watch'
 import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
 
 /**

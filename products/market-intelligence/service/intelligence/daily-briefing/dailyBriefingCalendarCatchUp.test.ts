@@ -6,7 +6,7 @@ import {
   ensureCalendarFreshForRun,
   isFreshAt
 } from './dailyBriefingCalendarCatchUp'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
 import { getMacroCalendarEvidenceSourceDescriptor } from '../macro-calendar/macroCalendarOfficialSourceRegistry'
 

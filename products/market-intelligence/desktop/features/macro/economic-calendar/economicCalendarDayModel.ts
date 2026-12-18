@@ -4,7 +4,7 @@ import { getMacroCalendarReleaseValueMapping }
   from '../../../../service/intelligence/macro-calendar/macroCalendarReleaseValueMappingPolicy'
 import { linkedCalendarImportance }
   from '../../../../service/intelligence/macro-calendar/calendarEventImportance'
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { isSessionOnlyCalendarEvent } from './calendarSessionRow'
 import type { EconomicCalendarEventView } from './economicCalendarModel'
 

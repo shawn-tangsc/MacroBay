@@ -1,7 +1,7 @@
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
   isMarketCalendarRefreshResult, isMarketCalendarScope, marketCalendarPublicPolicy, type MarketCalendarFreshness,
   type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarRefreshNowResult,
-  type MarketCalendarRefreshResult, type MarketCalendarScope } from '../../../contracts/macro/marketCalendarQueryContracts'
+  type MarketCalendarRefreshResult, type MarketCalendarScope } from '@capabilities/event-watch'
 import type { UnmappedCalendarObservation } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
 import type {
   CalendarEventIndexRead, CalendarEventIndexRow

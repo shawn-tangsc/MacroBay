@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
 import { compareCalendarNumeric, readCalendarNumeric } from './marketCalendarNumericReading'
-import { periodsComparableAcrossSources } from './marketCalendarPeriodProvenance'
+import { periodsComparableAcrossSources } from '@capabilities/event-watch'
 import {
   calendarValueRevisionPolicy, crossSourceConflictDecision, ensureCalendarValueRevisionTable,
   hashIncomingValues, recordCalendarValueRevision, type CalendarValueField

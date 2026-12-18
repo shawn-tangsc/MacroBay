@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 import { createBeaOfficialReleaseRefreshService } from './beaOfficialReleaseRefreshService'
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-26T12:45:00.000Z'
 function schedule(patch: Partial<MacroCalendarRevision> = {}): MacroCalendarRevision { return { revisionId: 'pce', eventKey: 'US.PCE.2026-07', releaseGroupKey: 'US.BEA.PCE.2026-07', eventFamily: 'pce', eventNameKey: 'pce', countryCode: 'US', importance: 'high', periodKey: '2026-07', lifecycleState: 'scheduled', revisionKind: 'schedule', scheduledDate: '2026-08-26', scheduledAt: '2026-08-26T12:30:00.000Z', detectedAt: '2026-08-01T00:00:00.000Z', recordedAt: '2026-08-01T00:00:00.000Z', providerId: 'macro-calendar-bea', descriptorId: 'macro-calendar-bea-schedule', sourceUrl: 'https://www.bea.gov/news/schedule', evidenceHash: 'schedule', evidenceRefs: [], snapshotHash: 'schedule', parserVersion: 'schedule', caveats: [], ...patch } }

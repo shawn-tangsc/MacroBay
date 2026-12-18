@@ -8,7 +8,7 @@ import {
   type MarketAnalysisReadableNames
 } from '../../../contracts/marketAnalysisReadableText'
 import type { MarketAnalysisChangeView } from '../../shared/ipc/marketAnalysisTimelineClient'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 
 /**
  * Display policy for the frozen change record.

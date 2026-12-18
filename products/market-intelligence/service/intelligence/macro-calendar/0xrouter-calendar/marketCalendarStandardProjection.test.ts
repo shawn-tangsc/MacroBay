@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { observationIdentityOf, projectStandardValues } from './marketCalendarStandardProjection'
 
 /** 观测行（Narwhal）投影出来的一条：这一轮它的实际值没有值，前值 1763。 */

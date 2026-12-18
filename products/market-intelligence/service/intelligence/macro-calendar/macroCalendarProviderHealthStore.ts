@@ -1,6 +1,6 @@
 import { readJsonFileRecoveringSync, writeJsonFileAtomicallySync } from '@platform/storage/jsonFileStorage'
 
-import type { MacroCalendarProviderHealthRevision, MacroCalendarProviderId } from './macroCalendarContracts'
+import type { MacroCalendarProviderHealthRevision, MacroCalendarProviderId } from '@capabilities/event-watch'
 import { macroCalendarHealthHistoryPolicy } from './macroCalendarPolicy'
 import { compareIsoTime, isValidIsoTime, isVisibleAsOf } from '../public-query/asOfVisibility'
 

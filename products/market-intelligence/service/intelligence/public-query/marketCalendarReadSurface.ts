@@ -2,7 +2,7 @@ import {
   isMarketCalendarFreshness,
   type MarketCalendarFreshness,
   type MarketCalendarPage
-} from '../../../contracts/macro/marketCalendarQueryContracts'
+} from '@capabilities/event-watch'
 import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 
 /**

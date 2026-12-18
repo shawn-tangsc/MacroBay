@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { formatChangeEntries } from '../../../desktop/pages/intelligence/marketAnalysisChangeFormat'

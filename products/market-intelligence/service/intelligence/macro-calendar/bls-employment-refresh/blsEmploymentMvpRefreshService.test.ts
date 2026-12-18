@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
 
-import type { MacroCalendarRevision } from '../macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import type { BlsPythonBridgeOperation, BlsPythonBridgeResult } from '../bls-python/blsPythonRequestsBridge'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import { blsEmploymentMvpRefreshPolicy, createBlsEmploymentMvpRefreshService } from './blsEmploymentMvpRefreshService'

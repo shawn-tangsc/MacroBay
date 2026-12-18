@@ -22,7 +22,7 @@ import { notifyMacroEventLandings, selectLandedReleases, type LandedReleaseFilte
 import { notifyCalendarRefreshFailed, readerCalendarDay, MARKET_CALENDAR_REFRESH_SOURCE_LABEL } from './marketCalendarRefreshNotifier'
 import { marketCalendarPublicPolicy, type MarketCalendarFreshness, type MarketCalendarRefreshNowResult,
   type MarketCalendarRefreshResult, type MarketCalendarSource, type MarketCalendarRefreshAttempt, type MarketCalendarScope,
-  isMarketCalendarScope } from '../../../../contracts/macro/marketCalendarQueryContracts'
+  isMarketCalendarScope } from '@capabilities/event-watch'
 
 type CollectionDependencies = Parameters<typeof createZeroXRouterCalendarCollectionService>[0]
 type RepositoryDependencies = Parameters<typeof createMarketCalendarEventRepository>[0]

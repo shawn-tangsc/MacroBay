@@ -411,7 +411,7 @@ export const marketIntelligenceProductManifest = {
   migrations: [],
   productAgentTools: toManifestRegistrations(intelligenceAgentCapabilities)
 } as const satisfies ProductManifest
-import { marketCalendarPublicPolicy } from './contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { dashboardFeedStatusPublicPolicy } from './contracts/macro/dashboardFeedStatusContracts'
 import { macroMarketSnapshotPublicPolicy } from './contracts/macro/macroMarketSnapshotContracts'
 import { macroRatesSnapshotPublicPolicy } from './contracts/macro/macroRatesSnapshotContracts'

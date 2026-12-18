@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MacroCalendarRevision } from './macroCalendarContracts'
+import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createMacroEconomicCalendarQueryService } from './macroEconomicCalendarQueryService'
 
 const AS_OF = '2026-11-01T00:00:00.000Z'
