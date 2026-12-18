@@ -5,7 +5,7 @@
  * windows. The window is a query parameter rather than a second history: the 7-day view is
  * the 15-minute rows folded to one point per hour, computed at read time and never stored.
  */
-import { isUtcDayCloseSeries, type UtcDayCloseSeries } from './utcDayCloseSeries'
+import { isUtcDayCloseSeries, type UtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 /**
  * The one bucket width for notional open interest.
  *

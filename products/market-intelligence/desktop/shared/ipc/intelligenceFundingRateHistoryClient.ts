@@ -1,5 +1,6 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate, isUtcDayCloseSeries, type FundingRateDayCloses, type FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate, type FundingRateDayCloses, type FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 
 export const intelligenceFundingRateHistoryClient = {
   async query(input: { asOf: string; includeDailyCloses?: boolean }): Promise<FundingRateHistoryResult> {

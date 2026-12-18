@@ -3,7 +3,7 @@ import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRa
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
 import { macroMarketReturnAt, macroMarketWindows } from '../macro-market/macroMarketReturns'
-import { utcDayCloseSeries, type UtcDayCloseSeries } from '../../../contracts/utcDayCloseSeries'
+import { utcDayCloseSeries, type UtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 
@@ -96,7 +96,7 @@ export type MacroHistoryAsOfResult = MacroHistoryAsOfReading | MacroHistoryAsOfG
  * One UTC day contributes **at most one** sample, and only if the store holds a close inside it. A day
  * with none — a weekend for gold, a gap in the collector — is absent, never carried forward: a filled
  * day raises `samples`, which is the same lie as printing a percentile from five days and calling it
- * twenty. The shape itself is the shared one (`contracts/utcDayCloseSeries`), so the three other read
+ * twenty. The shape itself is the shared one (`@platform/time/utcDayCloseSeries`), so the three other read
  * ports that group intraday rows into days cannot disagree with this one about a boundary or a count.
  *
  * The percentile is **not** computed here. This port answers "which days closed, and at what, and how

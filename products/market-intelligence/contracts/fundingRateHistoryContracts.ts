@@ -4,7 +4,7 @@
  * Split out of the public query barrel when that file crossed its size budget. The public surface is
  * unchanged — consumers keep importing these names from `intelligenceQueryContracts`.
  */
-import type { UtcDayCloseSeries } from './utcDayCloseSeries'
+import type { UtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 
 export type FundingRateHistoryQueryInput = {
   asOf: string

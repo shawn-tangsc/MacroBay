@@ -183,10 +183,6 @@ export type {
   FundingRateHistoryQueryInput,
   FundingRateHistoryResult
 } from './fundingRateHistoryContracts'
-// The UTC-day grouping lives in one module: the funding read and the open-interest read both call it,
-// so a day's boundary and "a missing day is not a sample" cannot be decided twice.
-export { isUtcDayCloseSeries, utcDayClosePolicy, utcDayCloseSeries } from './utcDayCloseSeries'
-export type { UtcDayClose, UtcDayCloseSeries } from './utcDayCloseSeries'
 
 export type SourceCoverageAsOf = {
   sourceId: string

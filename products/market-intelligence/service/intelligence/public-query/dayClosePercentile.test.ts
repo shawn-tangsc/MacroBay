@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { utcDayCloseSeries } from '../../../contracts/intelligenceQueryContracts'
+import { utcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import { dayClosePercentile, dayClosePercentilePolicy, isDayClosePercentile, type DayCloseSeriesInput } from './dayClosePercentile'
 
 /** `count` consecutive UTC days ending at 2026-11-30, closes ascending from 1. */

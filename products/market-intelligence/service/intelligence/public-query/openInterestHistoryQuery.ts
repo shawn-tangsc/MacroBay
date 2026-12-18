@@ -1,4 +1,5 @@
-import { isWithinUtf8JsonBudget, utcDayCloseSeries } from '../../../contracts/intelligenceQueryContracts'
+import { isWithinUtf8JsonBudget } from '../../../contracts/intelligenceQueryContracts'
+import { utcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import {
   isCanonicalOpenInterestTime,
   isOpenInterestChange,

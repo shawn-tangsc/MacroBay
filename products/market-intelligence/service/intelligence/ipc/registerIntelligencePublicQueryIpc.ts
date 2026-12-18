@@ -38,9 +38,9 @@ import {
   resolveFearGreedSnapshotBucket,
   isVisibleEtfPublicSnapshot,
   isWithinCapitalConditionsSnapshotDtoBudget,
-  isUtcDayCloseSeries,
   toEtfPublicSnapshot
 } from '../../../contracts/intelligenceQueryContracts'
+import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '../../../contracts/marketDivergence'
 import { isValidTimeZone } from '../public-query/sentimentOptionsCardPolicy'
 import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
@@ -384,4 +384,3 @@ function fundingRateHistoryUnavailable(): Extract<FundingRateHistoryResult, { st
 function capitalConditionsUnavailable(): Extract<CapitalConditionsSnapshotResult, { state: 'unavailable' }> {
   return { state: 'unavailable', failureCode: capitalConditionsSnapshotPolicy.unavailableFailureCode }
 }
-
