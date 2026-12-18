@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { buildStatuspageClusterKey } from '../application/clusterResolver'
+import { buildStatuspageClusterKey } from '../application/clusterKeys'
 import { parseStatuspageIncidents, statuspagePollerAdapter } from './statuspagePoller'
 
 describe('statuspagePollerAdapter', () => {

@@ -156,11 +156,3 @@ function tokenize(value: string): Set<string> {
       .filter((token) => token.length > 2)
   )
 }
-
-export function buildStatuspageClusterKey(vendorIncidentId: string): string {
-  return `statuspage:${vendorIncidentId}`
-}
-
-export function buildExchangeAnnouncementClusterKey(sourceId: string, canonicalKey: string): string {
-  return `exchange:${sourceId}:${canonicalKey}`
-}

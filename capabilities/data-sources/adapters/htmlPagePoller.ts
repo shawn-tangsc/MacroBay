@@ -2,7 +2,7 @@ import { hashPayload } from '@platform/jobs/archive/payloadArchive'
 
 import { intelligenceHttpRequest } from './intelligenceHttpClient'
 
-import { buildExchangeAnnouncementClusterKey } from '../application/clusterResolver'
+import { buildExchangeAnnouncementClusterKey } from '../application/clusterKeys'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
 import {
   BINANCE_ANNOUNCEMENT_PARSER_VERSION,

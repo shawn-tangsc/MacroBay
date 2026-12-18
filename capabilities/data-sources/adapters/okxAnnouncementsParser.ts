@@ -1,6 +1,6 @@
 import { hashPayload } from '@platform/jobs/archive/payloadArchive'
 
-import { buildExchangeAnnouncementClusterKey } from '../application/clusterResolver'
+import { buildExchangeAnnouncementClusterKey } from '../application/clusterKeys'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
 import type { NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './sourceAdapter'

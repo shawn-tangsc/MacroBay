@@ -1,27 +1,21 @@
 import { readJsonFileRecovering, readJsonFileRecoveringSync, writeJsonFileAtomicallySync } from '@platform/storage/jsonFileStorage'
 
-import type { IntelligenceAssessment } from '../schema/intelligenceAssessment'
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type {
   IntelligenceEventCluster,
   IntelligenceItem,
   IntelligenceItemRevision
 } from '../schema/intelligenceRecord'
-import type {
-  IntelligenceSentimentAggregate,
-  SentimentSignalInput
-} from '../schema/intelligenceSentiment'
 
 export type IntelligencePipelineSnapshot = {
   items: IntelligenceItem[]
   clusters: IntelligenceEventCluster[]
   revisions: IntelligenceItemRevision[]
-  assessments: IntelligenceAssessment[]
-  sentimentSignals: SentimentSignalInput[]
-  sentimentAggregates: IntelligenceSentimentAggregate[]
+  assessments: unknown[]
+  sentimentSignals: unknown[]
+  sentimentAggregates: unknown[]
   metricEvents: MetricIntelligenceEvent[]
-  impacts: IntelligenceImpact[]
+  impacts: unknown[]
   updatedAt: string
 }
 
@@ -82,17 +76,17 @@ export function normalizeIntelligencePipelineSnapshot(value: unknown): Intellige
     items: Array.isArray(candidate.items) ? candidate.items.filter(Boolean) as IntelligenceItem[] : [],
     clusters: Array.isArray(candidate.clusters) ? candidate.clusters.filter(Boolean) as IntelligenceEventCluster[] : [],
     revisions: Array.isArray(candidate.revisions) ? candidate.revisions.filter(Boolean) as IntelligenceItemRevision[] : [],
-    assessments: Array.isArray(candidate.assessments) ? candidate.assessments.filter(Boolean) as IntelligenceAssessment[] : [],
+    assessments: Array.isArray(candidate.assessments) ? candidate.assessments.filter(Boolean) : [],
     sentimentSignals: Array.isArray(candidate.sentimentSignals)
-      ? candidate.sentimentSignals.filter(Boolean) as SentimentSignalInput[]
+      ? candidate.sentimentSignals.filter(Boolean)
       : [],
     sentimentAggregates: Array.isArray(candidate.sentimentAggregates)
-      ? candidate.sentimentAggregates.filter(Boolean) as IntelligenceSentimentAggregate[]
+      ? candidate.sentimentAggregates.filter(Boolean)
       : [],
     metricEvents: Array.isArray(candidate.metricEvents)
       ? candidate.metricEvents.filter(Boolean) as MetricIntelligenceEvent[]
       : [],
-    impacts: Array.isArray(candidate.impacts) ? candidate.impacts.filter(Boolean) as IntelligenceImpact[] : [],
+    impacts: Array.isArray(candidate.impacts) ? candidate.impacts.filter(Boolean) : [],
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : new Date().toISOString()
   }
 }

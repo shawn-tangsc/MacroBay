@@ -175,13 +175,14 @@ export function createIntelligencePipeline(deps?: {
   const items = new Map(retiredOutput.active.items.map((item) => [item.itemId, item]))
   const clusters = new Map(retiredOutput.active.clusters.map((cluster) => [cluster.clusterId, cluster]))
   const revisions = [...retiredOutput.active.revisions]
-  const assessments = [...retiredOutput.active.assessments]
-  const sentimentSignals = [...retiredOutput.active.sentimentSignals]
+  const assessments = [...retiredOutput.active.assessments] as IntelligenceAssessment[]
+  const sentimentSignals = [...retiredOutput.active.sentimentSignals] as SentimentSignalInput[]
   const sentimentAggregates = new Map(
-    retiredOutput.active.sentimentAggregates.map((aggregate) => [aggregate.aggregateId, aggregate])
+    (retiredOutput.active.sentimentAggregates as IntelligenceSentimentAggregate[])
+      .map((aggregate) => [aggregate.aggregateId, aggregate])
   )
   const metricEvents = [...retiredOutput.active.metricEvents]
-  const impacts = [...retiredOutput.active.impacts]
+  const impacts = [...retiredOutput.active.impacts] as IntelligenceImpact[]
   const previousHealthStatus = new Map<string, IntelligencePipelineHealth['runtimeStatus']>()
 
   async function publishEventsAfterPersist(input: {
@@ -750,13 +751,17 @@ function splitRetiredPipelineOutput(snapshot: IntelligencePipelineSnapshot): {
   active: IntelligencePipelineSnapshot
   legacy: IntelligencePipelineSnapshot
 } {
+  const assessments = snapshot.assessments as IntelligenceAssessment[]
+  const sentimentSignals = snapshot.sentimentSignals as SentimentSignalInput[]
+  const sentimentAggregates = snapshot.sentimentAggregates as IntelligenceSentimentAggregate[]
+  const impacts = snapshot.impacts as IntelligenceImpact[]
   const retiredItemIds = new Set(
     snapshot.items
       .filter((item) => isDefillamaStablecoinRetiredPath(item.sourceId))
       .map((item) => item.itemId)
   )
   const retiredImpactIds = new Set(
-    snapshot.impacts
+    impacts
       .filter((impact) => retiredItemIds.has(impact.itemId))
       .map((impact) => impact.impactId)
   )
@@ -770,22 +775,22 @@ function splitRetiredPipelineOutput(snapshot: IntelligencePipelineSnapshot): {
       items: snapshot.items.filter((item) => !isLegacyItemId(item.itemId)),
       clusters: snapshot.clusters.filter((cluster) => !isDefillamaStablecoinRetiredPath(cluster.primarySourceId)),
       revisions: snapshot.revisions.filter((revision) => !isLegacyItemId(revision.itemId)),
-      assessments: snapshot.assessments.filter((assessment) => !isLegacyItemId(assessment.itemId)),
-      sentimentSignals: snapshot.sentimentSignals.filter((signal) => !isLegacyItemId(signal.itemId)),
-      sentimentAggregates: snapshot.sentimentAggregates.filter((aggregate) => !isLegacyAggregate(aggregate)),
+      assessments: assessments.filter((assessment) => !isLegacyItemId(assessment.itemId)),
+      sentimentSignals: sentimentSignals.filter((signal) => !isLegacyItemId(signal.itemId)),
+      sentimentAggregates: sentimentAggregates.filter((aggregate) => !isLegacyAggregate(aggregate)),
       metricEvents: snapshot.metricEvents.filter((metric) => !isLegacyItemId(metric.itemId)),
-      impacts: snapshot.impacts.filter((impact) => !isLegacyItemId(impact.itemId)),
+      impacts: impacts.filter((impact) => !isLegacyItemId(impact.itemId)),
       updatedAt: snapshot.updatedAt
     },
     legacy: {
       items: snapshot.items.filter((item) => isLegacyItemId(item.itemId)),
       clusters: snapshot.clusters.filter((cluster) => isDefillamaStablecoinRetiredPath(cluster.primarySourceId)),
       revisions: snapshot.revisions.filter((revision) => isLegacyItemId(revision.itemId)),
-      assessments: snapshot.assessments.filter((assessment) => isLegacyItemId(assessment.itemId)),
-      sentimentSignals: snapshot.sentimentSignals.filter((signal) => isLegacyItemId(signal.itemId)),
-      sentimentAggregates: snapshot.sentimentAggregates.filter((aggregate) => isLegacyAggregate(aggregate)),
+      assessments: assessments.filter((assessment) => isLegacyItemId(assessment.itemId)),
+      sentimentSignals: sentimentSignals.filter((signal) => isLegacyItemId(signal.itemId)),
+      sentimentAggregates: sentimentAggregates.filter((aggregate) => isLegacyAggregate(aggregate)),
       metricEvents: snapshot.metricEvents.filter((metric) => isLegacyItemId(metric.itemId)),
-      impacts: snapshot.impacts.filter((impact) => isLegacyItemId(impact.itemId)),
+      impacts: impacts.filter((impact) => isLegacyItemId(impact.itemId)),
       updatedAt: snapshot.updatedAt
     }
   }

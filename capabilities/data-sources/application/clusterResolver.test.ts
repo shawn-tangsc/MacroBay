@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildExchangeAnnouncementClusterKey,
-  buildStatuspageClusterKey,
-  resolveCluster,
-  titleSimilarity
-} from './clusterResolver'
+import { buildExchangeAnnouncementClusterKey, buildStatuspageClusterKey } from './clusterKeys'
+import { resolveCluster, titleSimilarity } from './clusterResolver'
 import type { IntelligenceEventCluster, IntelligenceItem } from '../schema/intelligenceRecord'
 
 describe('clusterResolver', () => {

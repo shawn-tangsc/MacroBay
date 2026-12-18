@@ -1,6 +1,6 @@
 import { hashPayload } from '@platform/jobs/archive/payloadArchive'
 
-import { buildStatuspageClusterKey } from '../application/clusterResolver'
+import { buildStatuspageClusterKey } from '../application/clusterKeys'
 import { normalizeEventType } from '../application/eventTypeNormalizer'
 import { normalizePublishedAt } from '../application/publishedAtNormalizer'
 import type { IntelligenceSourceAdapter } from './sourceAdapter'
