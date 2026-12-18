@@ -7,13 +7,13 @@ import type { PlatformWebSocketConstructor } from '@platform/network/platformWeb
 import {allSources } from './application/providerRegistry'
 import { projectJobRegistration } from './application/sourceJobRegistration'
 import { createCryptoEtfFlowClient } from './application/cryptoEtfFlowClient'
-import type { EtfFlowHistoryRow } from './etf/etfFlowHistoryParser'
-import { etfMergePrecedence, readMergedEtfRows, tagEtfSourceRows } from './etf/etfSourceMerge'
-import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger'
+import {
+  type EtfFlowHistoryRow, cryptoEtfSourcePolicy, etfMergePrecedence, readMergedEtfRows, tagEtfSourceRows,
+  createEtfCurrentStateRefreshService
+} from '@capabilities/funds-ledger'
 import {zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { createZeroXRouterEtfFlowHistoryClient } from './application/zeroXRouterEtfFlowHistoryClient'
 import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
-import { createEtfCurrentStateRefreshService } from './etf/etfCurrentStateRefreshService'
 import { createEtfCurrentStateSqliteStorage, createEtfCurrentStateStore } from './store/etfCurrentStateStore'
 import {
   createBinanceFundingRateHistoryClient,

@@ -49,7 +49,7 @@ import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 import type { createCapitalConditionsSourceIntegration } from './capital-conditions/capitalConditionsSourceIntegration'
 import type { createCapitalConditionsSnapshotQueryService } from './capital-conditions/capitalConditionsSnapshotQuery'
-import type { createEtfCurrentStateRefreshService } from './etf/etfCurrentStateRefreshService'
+import type { createEtfCurrentStateRefreshService } from '@capabilities/funds-ledger'
 import type {
   createFundingRateHistoryRefreshService, createOpenInterestRefreshService, FundingRateHistoryStore,
   PerpetualPositioningStore, CockpitRemoteRequest
