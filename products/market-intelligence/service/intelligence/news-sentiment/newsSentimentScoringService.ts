@@ -357,7 +357,22 @@ export function createNewsSentimentScoringService(deps: {
           caveats,
           now: deps.now()
         })
-        deps.store.upsertSentiment(record)
+        try {
+          deps.store.upsertSentiment(record)
+        } catch (error) {
+          // 判定写不进去：这条算失败（`failed`），**不进** `unjudged`——「没存住」与「模型没给分」是两件事，
+          // 混进 `unjudged` 会把统计说错。不写半条判定、不跑素材/通知、不加 checkpoint：
+          // 没有判定行，`isCurrent` 不成立，下一轮自然还是候选。
+          // 行为变化（不是纯修复）：这个 throw 以前会穿出整轮，catch 住之后，其余候选与轮末
+          // `modelHealth.observe/write`、结局日志会照常执行。
+          failed += 1
+          logNewsSentimentScoring({
+            marker: 'mi.news-sentiment.upsert.failed',
+            itemId: record.itemId,
+            reason: error instanceof Error ? error.message : String(error)
+          })
+          continue
+        }
         // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再解析整段原文。
         // 写失败只记诊断——素材是附加物，不许影响这条评分结果。
         if (deps.recordNewsMaterials !== undefined) {

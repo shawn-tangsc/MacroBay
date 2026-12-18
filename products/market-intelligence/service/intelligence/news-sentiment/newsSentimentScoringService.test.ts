@@ -200,6 +200,52 @@ describe('newsSentimentScoringService', () => {
     expect(record?.modelRef).toMatch(/.+:.+/)
   })
 
+  it('判定行写不进去：该条计失败、不写半条，其余候选与轮末结局照常（2026-12-19）', async () => {
+    // 以前 `upsertSentiment` 抛错会穿出整轮：后面的候选不处理，轮末 modelHealth 与结局日志也跑不到。
+    // 这条钉住三件事：失败计进 `failed`、不进 `unjudged`（「没存住」不是「模型没给分」）、
+    // 别的候选照常评分，结局日志照写（否则「这一轮怎么了」在日志里没有痕迹）。
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    try {
+      const inner = createNewsSentimentSqliteStore(':memory:')
+      const store = {
+        ...inner,
+        upsertSentiment: (record: { itemId: string }) => {
+          if (record.itemId === 'item-a') throw new Error('disk full')
+          inner.upsertSentiment(record as never)
+        }
+      }
+      const { service } = await harness({
+        withModel: true,
+        store: store as never,
+        items: [
+          item({ itemId: 'item-a' }),
+          item({ itemId: 'item-b', title: 'SEC Approves Spot Ethereum ETF Options at a second venue' })
+        ]
+      })
+
+      const result = await service.scoreItems({})
+
+      expect(result).toMatchObject({ processed: 1, failed: 1, unjudged: 0 })
+      expect(inner.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+      expect(inner.getLatestSentiment('item-b', '2026-10-24T13:00:00.000Z')).toBeDefined()
+
+      const failure = warn.mock.calls
+        .map((entry) => String(entry[0]))
+        .find((line) => line.includes('mi.news-sentiment.upsert.failed'))
+      expect(failure).toContain('"itemId":"item-a"')
+      expect(failure).toContain('disk full')
+
+      const roundLine = info.mock.calls
+        .map((entry) => String(entry[0]))
+        .find((line) => line.includes('"marker":"mi.news-sentiment.scoring"') && line.includes('"failed":1'))
+      expect(roundLine).toBeDefined()
+    } finally {
+      warn.mockRestore()
+      info.mockRestore()
+    }
+  })
+
   it('carries the Chinese title from the same scoring call, without a second call', async () => {
     const { store, service, invoke } = await harness({ withModel: true, output: () => ({ ...modelOutput(), titleZh: '美联储推进《清晰法案》' }) })
     await service.scoreItems({ itemIds: ['item-a'] })
