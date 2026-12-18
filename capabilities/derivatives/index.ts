@@ -6,6 +6,9 @@
  */
 export { parseBinanceFundingRatePayload } from './sources/binanceFuturesPositioningParser'
 
+/* 包内文案的两语码表与纯查表（主进程/服务侧也可读；渲染层还有 `useDerivativesText()`）。 */
+export { derivativesText, derivativesTextKeys, resolveDerivativesText, formatDerivativesText, type DerivativesTextLanguage, type DerivativesTextTables } from './i18n/tables'
+
 /* 合约域契约（纯类型、常量、纯函数）：产品与渲染层都只经这个入口取，不深引包内文件（G3）。
  * 目前是「搬迁中」的转发：产品 `contracts/<name>.ts` 是转发壳，C8 删旧时删壳。 */
 export * from './contracts/footprintDensity'

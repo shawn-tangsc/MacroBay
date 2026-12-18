@@ -16,6 +16,8 @@ export * from './cockpit/CockpitLiquidationHeatmap'
 export * from './cockpit/cockpitCardStatusTone'
 export * from './shared/cardSourceStatusTone'
 export * from './runtime'
+/* 包内文案：两语码表 + `useDerivativesText()`（T1）。 */
+export * from '../i18n'
 export * from './cockpit/cockpitCardRender'
 export * from './cockpit/cockpitStaticRender'
 export * from './positioning/positioningRatioModel'

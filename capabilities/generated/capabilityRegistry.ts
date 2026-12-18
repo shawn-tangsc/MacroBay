@@ -65,7 +65,10 @@ export const capabilityRegistry = [
           "component": "./ui/cockpit/CockpitDrawer",
           "primary": true
         }
-      ]
+      ],
+      "texts": {
+        "module": "./i18n/index.ts"
+      }
     },
     load: () => import("../derivatives/capability.manifest"),
     loadCardComponents: {

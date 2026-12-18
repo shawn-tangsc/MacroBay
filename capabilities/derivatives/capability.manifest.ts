@@ -8,8 +8,8 @@
  *   名册，C3 才切注册表；漂移由产品侧 `derivativesPackageManifest.test.ts` 钉住）。
  * - `sources` 只声明**已经住在包里**的 parser：币安合约持仓/费率那支随 G11-4 搬入；
  *   `binance-futures-long-short-ratio` 是按需读源项（无采集 parser），其源项声明等源项目录归属收口。
- * - `cards` / `surfaces` 等驾驶舱卡面与抽屉搬入后再补；`texts` 过渡期仍留产品 `productText`
- *   （与 event-watch 同口径：不搬文案表）。
+ * - `cards` / `surfaces` 等驾驶舱卡面与抽屉搬入后再补；`texts` 已随 T1 搬进包内 `i18n/`
+ *   （两语码表，manifest 只声明模块路径）。
  */
 import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
@@ -26,6 +26,7 @@ export type DerivativesCapabilityManifest = Readonly<{
   sources: readonly DerivativesSourceDeclaration[]
   cards: readonly DerivativesCardDeclaration[]
   surfaces: readonly DerivativesSurfaceDeclaration[]
+  texts?: Readonly<{ module: string }>
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
@@ -71,6 +72,8 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
     Object.freeze({ id: 'contract-cockpit', component: './ui/cockpit/CockpitCard' }),
     Object.freeze({ id: 'perpetual-positioning', component: './ui/positioning/PositioningPanel' })
   ]),
+  /** 文案：两语码表随包（`useDerivativesText()` 读壳层语言，按码查表保留）。 */
+  texts: Object.freeze({ module: './i18n/index.ts' }),
   /** 抽屉：合约驾驶舱整块（一个组件两处用：看板点卡片、殿点头像）。 */
   surfaces: Object.freeze([
     Object.freeze({
