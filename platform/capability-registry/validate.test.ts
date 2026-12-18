@@ -33,9 +33,13 @@ describe('capability manifest 校验规则', () => {
     expect(() => validate([entry('alpha')])).not.toThrow()
   })
 
-  it('accepts the two real manifests in the workspace', async () => {
+  it('accepts every real manifest discovered in the workspace', async () => {
     const discovered = await discoverCapabilityManifests(ROOT)
-    expect(discovered.map((item) => item.capabilityId)).toEqual(['event-watch', 'we-media'])
+    const ids = discovered.map((item) => item.capabilityId)
+    expect(ids.length).toBeGreaterThanOrEqual(2)
+    expect(ids).toEqual(expect.arrayContaining(['event-watch', 'we-media']))
+    expect(ids).not.toContain('data-sources')
+    expect(ids).not.toContain('shared-skills')
     expect(() => validate(discovered)).not.toThrow()
   })
 

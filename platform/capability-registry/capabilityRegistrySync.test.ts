@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,9 +14,20 @@ import {
  * 声明」一致；生成器幂等（重跑不变）；扫描只认 manifest，排除目录不报错。
  */
 describe('G8 capability registry consistency guard', () => {
-  it('discovers only event-watch and we-media; manifest-less/excluded dirs are skipped', async () => {
+  it('discovers every capability directory that ships a manifest; manifest-less/excluded dirs are skipped', async () => {
+    const capabilitiesRoot = join(process.cwd(), 'capabilities')
+    const expected = readdirSync(capabilitiesRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .filter((name) => existsSync(join(capabilitiesRoot, name, 'capability.manifest.ts')))
+      .sort((left, right) => left.localeCompare(right))
     const discovered = await discoverCapabilityManifests(process.cwd())
-    expect(discovered.map((entry) => entry.capabilityId)).toEqual(['event-watch', 'we-media'])
+    const ids = discovered.map((entry) => entry.capabilityId)
+    expect(expected.length).toBeGreaterThanOrEqual(2)
+    expect(ids).toEqual(expected)
+    expect(ids).toEqual(expect.arrayContaining(['event-watch', 'we-media']))
+    expect(ids).not.toContain('data-sources')
+    expect(ids).not.toContain('shared-skills')
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
