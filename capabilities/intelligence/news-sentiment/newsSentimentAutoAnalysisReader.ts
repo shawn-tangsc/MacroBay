@@ -1,7 +1,7 @@
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from '@capabilities/intelligence'
-import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from '@capabilities/intelligence'
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
+import type { AnalysisRunPort, SignalLedgerPort } from '../contracts/newsSentimentPorts'
+import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
+import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /** 退避行的账本键后缀（与 `requestSignalAnalysis` 写入时一致）。 */
 const BACKOFF_HASH_SUFFIX = '#backoff'
@@ -16,14 +16,14 @@ const BACKOFF_HASH_SUFFIX = '#backoff'
  * 取不到账本行就是「没有记录」：不塞一行假的 `skipped`，也不写「未触发」——那是把责任指错。
  */
 export function createNewsSentimentAutoAnalysisReader(
-  repository: MarketAnalysisRepository
+  ports: Readonly<{ ledger: SignalLedgerPort; runs: AnalysisRunPort }>
 ): (input: Readonly<{ storyKeys: readonly string[]; asOf: string }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>> {
   return async (input) => {
     // 退避行的 `change_hash` 是「故事键 + #backoff」（`requestSignalAnalysis` 里拼的）。
     // 只按故事键查会查不到，界面就会在一行**有具名原因**的记录上写「原因没记录」
     // （用户 2026-12-08 截图：signal-freeze-job-failed-permanent 被印成这样）。
     const queryKeys = [...new Set(input.storyKeys.flatMap((key) => [key, `${key}${BACKOFF_HASH_SUFFIX}`]))]
-    const rows = repository.listLatestSignalLedgerStates(queryKeys)
+    const rows = ports.ledger.listLatestSignalLedgerStates(queryKeys)
     const states = new Map<string, NewsSentimentAutoAnalysisView>()
     for (const storyKey of input.storyKeys) {
       // 查询结果按 `created_at` 倒序：第一个命中的就是这条故事最近的一行（普通行与退避行一起比）。
@@ -36,7 +36,7 @@ export function createNewsSentimentAutoAnalysisReader(
         states.set(storyKey, { state: 'no-record' })
         continue
       }
-      const run = row.analysisRunId === null ? undefined : repository.getRun(row.analysisRunId)
+      const run = row.analysisRunId === null ? undefined : ports.runs.getRun(row.analysisRunId)
       const view = resolveNewsSentimentAutoAnalysis({
         storyKey,
         // 账本行的 `createdAt` 判读不用：同一件事在每个组各一行，这里只喂最新那行，给空串以免多读一列。
@@ -60,8 +60,10 @@ export function createNewsSentimentAutoAnalysisReader(
  */
 let wiredReader: ReturnType<typeof createNewsSentimentAutoAnalysisReader> | undefined
 
-export function setNewsSentimentAnalysisRepository(repository: MarketAnalysisRepository): void {
-  wiredReader = createNewsSentimentAutoAnalysisReader(repository)
+export function setNewsSentimentAnalysisPorts(
+  ports: Readonly<{ ledger: SignalLedgerPort; runs: AnalysisRunPort }>
+): void {
+  wiredReader = createNewsSentimentAutoAnalysisReader(ports)
 }
 
 export async function readNewsSentimentAutoAnalysis(

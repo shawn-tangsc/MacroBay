@@ -1,7 +1,9 @@
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { productSourceCatalogReader, productSourceItemReader } from '../application/sourceRegistryPorts'
 
+import type { AnalysisRunPort, SignalLedgerPort } from '@capabilities/intelligence'
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
+import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**
  * 舆情能力的 P1 适配器：把产品侧真实的源目录与覆盖构建交给能力包。
@@ -40,5 +42,32 @@ export function createNewsSentimentSourcePorts(
           ? {}
           : { enabledSourceIds: new Set(input.enabledSourceIds) })
       })
+  }
+}
+
+/**
+ * 舆情能力的 P2 适配器：账本读口与运行状态读口。
+ *
+ * 生产调用点：`newsSentimentAutoAnalysisReader.ts:26`（`listLatestSignalLedgerStates`，
+ * 参数是故事键与 `storyKey + '#backoff'`，**不许规范化**成纯 hash）与 `:39`（`getRun`，
+ * 只读 `status`）。
+ *
+ * 两个口分开：账本属分析信号库、运行状态属分析 repository；合并会让「这条为什么没自动分析」
+ * 少掉一半解释。`getRun` 这里只放行 `status`，不把整条运行记录递给能力包。
+ */
+export function createNewsSentimentAnalysisPorts(repository: MarketAnalysisRepository): Readonly<{
+  ledger: SignalLedgerPort
+  runs: AnalysisRunPort
+}> {
+  return {
+    ledger: {
+      listLatestSignalLedgerStates: (changeHashes) => repository.listLatestSignalLedgerStates(changeHashes)
+    },
+    runs: {
+      getRun: (runId) => {
+        const run = repository.getRun(runId)
+        return run === undefined ? undefined : { status: run.status }
+      }
+    }
   }
 }

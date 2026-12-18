@@ -466,3 +466,6 @@ export function isNewsSymbol(value: string): value is NewsSentimentSymbol {
   const upper = value.trim().toUpperCase()
   return upper === 'BTC' || upper === 'ETH'
 }
+
+/** 素材行形状随素材契约走；判读侧从 schema 取，免得每个文件各引一处。 */
+export type { NewsMaterialRow } from '../contracts/newsMaterialFields'

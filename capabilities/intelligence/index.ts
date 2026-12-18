@@ -219,6 +219,25 @@ export {
   type FieldCallResult
 } from './news-sentiment/newsSentimentFieldScoring'
 export {
+  admitNewsItemByTranslation
+} from './news-sentiment/newsSentimentTranslationAdmission'
+export {
+  createNewsSentimentItemJudge,
+  NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
+  type NewsSentimentInvoke,
+  type NewsSentimentInvokeText
+} from './news-sentiment/newsSentimentItemJudge'
+export { newsScoringMaterialRowsOf } from './news-sentiment/newsSentimentMaterialRows'
+export {
+  readNewsSentimentAutoAnalysis,
+  resetNewsSentimentAnalysisTrigger,
+  setNewsSentimentAnalysisPorts,
+  setNewsSentimentAnalysisTrigger,
+  setNewsSentimentEscalationTrigger,
+  triggerNewsSentimentAnalysis,
+  triggerNewsSentimentEscalation
+} from './news-sentiment/newsSentimentAutoAnalysisReader'
+export {
   readNewsMagnitudeOf,
   readNewsMagnitudeOfMaterials,
   type NewsMagnitudeStore
@@ -227,7 +246,12 @@ export { decideNewsSentimentEscalation, decideNewsSentimentTrigger, itemIdOfEsca
 export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentimentTriggerInput } from './news-sentiment/newsSentimentTriggerPolicy'
 
 /* ── 端口类型（产品适配器实现时跨根引用；只导出真有消费者的） ── */
-export type { SourceCoveragePort, SourceInjectionPort } from './contracts/newsSentimentPorts'
+export type {
+  AnalysisRunPort,
+  SignalLedgerPort,
+  SourceCoveragePort,
+  SourceInjectionPort
+} from './contracts/newsSentimentPorts'
 
 /* ── 广场热点（square-hot-topics/ + 两契约） ──────────────────
  * 24 个文件与两个契约搬入；只导出产品侧真要从入口取的符号。 */

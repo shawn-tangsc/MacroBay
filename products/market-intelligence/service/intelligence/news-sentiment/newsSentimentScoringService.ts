@@ -1,9 +1,19 @@
 import { buildNewsSentimentRecord } from '@capabilities/intelligence'
-import { admitNewsItemByTranslation } from './newsSentimentTranslationAdmission'
-import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
+import { admitNewsItemByTranslation } from '@capabilities/intelligence'
+import { newsScoringMaterialRowsOf } from '@capabilities/intelligence'
+
+/**
+ * 任务 id 前缀：能力包不持产品 id，由这里拼好传给 `createNewsSentimentItemJudge` /
+ * `admitNewsItemByTranslation`。拼出来必须逐字等于旧值
+ * （`market-intelligence.news-sentiment:<itemId>`、`market-intelligence.news-admission:<itemId>:title`），
+ * 值级断言在 `newsSentimentTaskIdIdentity.test.ts`。
+ */
+export const NEWS_SENTIMENT_TASK_ID_PREFIX = 'market-intelligence.news-sentiment'
+export const NEWS_ADMISSION_TASK_ID_PREFIX = 'market-intelligence.news-admission'
+
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
+import { triggerNewsSentimentAnalysis } from '@capabilities/intelligence'
 import { bodyGateFor } from './newsSentimentBodyGate'
 import { createModelHealthTracker } from '@capabilities/intelligence'
 import type { NewsSentimentNotificationPort } from '@capabilities/intelligence'
@@ -19,7 +29,7 @@ import {
   createNewsSentimentItemJudge,
   type NewsSentimentInvoke,
   type NewsSentimentInvokeText
-} from './newsSentimentItemJudge'
+} from '@capabilities/intelligence'
 import { logNewsSentimentScoring, logNewsSentimentScoringRound } from '@capabilities/intelligence'
 import { isAdmittedNewsItem } from '@capabilities/intelligence'
 import { storyKeyOf } from '@capabilities/intelligence'
@@ -31,8 +41,8 @@ import { resolveNewsSentimentModel } from '@capabilities/intelligence'
 import type { NewsSentimentSettingsStore } from '@capabilities/intelligence'
 import type { NewsSentimentStore } from '@capabilities/intelligence'
 
-export { NEWS_SENTIMENT_FIELD_PROMPT_VERSION } from './newsSentimentItemJudge'
-export type { NewsSentimentInvoke, NewsSentimentInvokeText } from './newsSentimentItemJudge'
+export { NEWS_SENTIMENT_FIELD_PROMPT_VERSION } from '@capabilities/intelligence'
+export type { NewsSentimentInvoke, NewsSentimentInvokeText } from '@capabilities/intelligence'
 
 export type NewsSentimentScoringResult = Readonly<{
   processed: number
@@ -185,6 +195,7 @@ export function createNewsSentimentScoringService(deps: {
       const host = providerHost
 
       const itemJudge = createNewsSentimentItemJudge({
+        taskIdPrefix: NEWS_SENTIMENT_TASK_ID_PREFIX,
         invoke: deps.invoke,
         ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
         language,
@@ -226,6 +237,7 @@ export function createNewsSentimentScoringService(deps: {
         /* 本地只做翻译（2026-12-16）：不调用判定模型问任何判断问题，只翻译标题，写准入记录并触发申猴。 */
         if (deps.translationOnly === true) {
           await admitNewsItemByTranslation({
+            taskIdPrefix: NEWS_ADMISSION_TASK_ID_PREFIX,
             item: { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt as string, title: item.title,
               ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust }) },
             body,

@@ -1,8 +1,8 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
-import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '@capabilities/intelligence'
-import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from '@capabilities/intelligence'
-import { scoreWithFieldQuestions, type FieldAudienceState, type FieldCallResult, type FieldQuestionMessage } from '@capabilities/intelligence'
+import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '../schema/newsSentiment'
+import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
+import { scoreWithFieldQuestions, type FieldAudienceState, type FieldCallResult, type FieldQuestionMessage } from './newsSentimentFieldScoring'
 
 /**
  * 一条新闻 → 一次判定：两条通道共用一个出口。
@@ -53,6 +53,11 @@ function audienceLogValue(state: FieldAudienceState, tag: string | undefined): s
 export function createNewsSentimentItemJudge(deps: {
   invoke: NewsSentimentInvoke
   invokeText?: NewsSentimentInvokeText
+  /**
+   * 任务 id 前缀（`${前缀}:${itemId}`）。能力包不持产品 id，由注册方拼好后传入；
+   * 拼出来必须逐字等于旧值。
+   */
+  taskIdPrefix: string
   /** 评分那一刻的界面语言（通用设置唯一读口）。 */
   language: 'zh-CN' | 'en-US'
   /** 日志里的主机名（失败归因要能看出是哪台模型服务）。 */
@@ -73,7 +78,7 @@ export function createNewsSentimentItemJudge(deps: {
   ): Promise<NewsSentimentJudgment | 'invalid' | 'failed'> => {
     try {
       const result = await deps.invoke<NewsSentimentJudgment | null>({
-        taskId: `market-intelligence.news-sentiment:${target.itemId}`,
+        taskId: `${deps.taskIdPrefix}:${target.itemId}`,
         providerId,
         modelId,
         messages: buildNewsSentimentMessages({
@@ -121,7 +126,7 @@ export function createNewsSentimentItemJudge(deps: {
       }
       const startedAt = Date.now()
       const result = await deps.invokeText!({
-        taskId: `market-intelligence.news-sentiment:${target.itemId}:${field}`,
+        taskId: `${deps.taskIdPrefix}:${target.itemId}:${field}`,
         providerId,
         modelId,
         messages: [...messages],

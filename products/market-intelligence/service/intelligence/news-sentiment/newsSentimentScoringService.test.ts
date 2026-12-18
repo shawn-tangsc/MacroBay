@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger } from './newsSentimentAutoAnalysisReader'
+import { resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger } from '@capabilities/intelligence'
 
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type {

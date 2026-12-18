@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createNewsSentimentAutoAnalysisReader, pendingNewsAnalysisCount, resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger, triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 
 /**
@@ -17,9 +16,9 @@ const readerFor = (
   const listLatestSignalLedgerStates = vi.fn((_hashes: readonly string[]) => rows)
   const getRun = vi.fn((id: string) => (runs[id] === undefined ? undefined : { status: runs[id] }))
   const reader = createNewsSentimentAutoAnalysisReader({
-    listLatestSignalLedgerStates,
-    getRun
-  } as unknown as MarketAnalysisRepository)
+    ledger: { listLatestSignalLedgerStates },
+    runs: { getRun }
+  })
   return { reader, listLatestSignalLedgerStates, getRun }
 }
 

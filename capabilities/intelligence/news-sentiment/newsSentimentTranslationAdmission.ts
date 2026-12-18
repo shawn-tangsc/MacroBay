@@ -1,14 +1,14 @@
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 
-import type { NewsSentimentJudgment, NewsSentimentRecord } from '@capabilities/intelligence'
+import type { NewsSentimentJudgment, NewsSentimentRecord } from '../schema/newsSentiment'
 import { resolveTranslationModel } from '@capabilities/data-sources'
-import { buildNewsSentimentRecord } from '@capabilities/intelligence'
+import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
-import { fieldFailureCode, fitMessages, parseTitleAnswer } from '@capabilities/intelligence'
-import { isUsableChineseTitle } from '@capabilities/intelligence'
+import { fieldFailureCode, fitMessages, parseTitleAnswer } from './newsSentimentFieldScoring'
+import { isUsableChineseTitle } from './newsTitleLanguage'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import type { NewsSentimentInvokeText } from './newsSentimentItemJudge'
-import type { NewsSentimentStore } from '@capabilities/intelligence'
+import type { NewsSentimentStore } from './newsSentimentStore'
 
 /**
  * 本地只做翻译（2026-12-16）：新闻准入不再由本地判定模型判断任何字段。
@@ -20,12 +20,14 @@ import type { NewsSentimentStore } from '@capabilities/intelligence'
 export async function admitNewsItemByTranslation(input: Readonly<{
   item: Readonly<{ itemId: string; sourceId: string; publishedAt: string; title: string; sourceTrust?: string }>
   body: string
+  /** 任务 id 前缀（`${前缀}:${itemId}:title`），能力包不持产品 id，由注册方拼好传入。 */
+  taskIdPrefix: string
   language: 'zh-CN' | 'en-US'
   providerState: ProviderState | undefined
   invokeText: NewsSentimentInvokeText | undefined
   takeCall: () => boolean
   store: Pick<NewsSentimentStore, 'upsertSentiment'>
-  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => void
+  recordNewsMaterials?: (rows: readonly import('../schema/newsSentiment').NewsMaterialRow[]) => void
   shouldTrigger: boolean
   now: () => string
 }>): Promise<NewsSentimentRecord> {
@@ -42,7 +44,7 @@ export async function admitNewsItemByTranslation(input: Readonly<{
     } else {
       const built = fitMessages('title', { title: input.item.title, body: input.body, sourceName: input.item.sourceId, language: input.language }, 0)
       const result = await input.invokeText({
-        taskId: `market-intelligence.news-admission:${input.item.itemId}:title`,
+        taskId: `${input.taskIdPrefix}:${input.item.itemId}:title`,
         ...(translationProvider === undefined ? {} : { providerId: translationProvider }),
         ...(translationModelId === undefined ? {} : { modelId: translationModelId }),
         messages: [...built.messages],

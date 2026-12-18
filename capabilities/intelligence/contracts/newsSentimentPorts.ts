@@ -68,7 +68,8 @@ export type SignalLedgerPort = Readonly<{
   listLatestSignalLedgerStates(changeHashes: readonly string[]): readonly Readonly<{
     changeHash: string
     decision: string
-    reasonCode?: string
+    /** 库里没有原因时是 `null`（不是缺省、也不是空串）：`resolveNewsSentimentAutoAnalysis` 按 `null` 判「没记录原因」。 */
+    reasonCode: string | null
     analysisRunId: string | null
   }>[]
 }>

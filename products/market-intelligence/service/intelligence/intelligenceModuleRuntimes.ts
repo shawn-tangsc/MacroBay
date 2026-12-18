@@ -32,9 +32,10 @@ import {
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
 } from './jobs/intelligenceJobIds'
 import { rebuildNewsSentimentStorage } from '@capabilities/intelligence'
-import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentimentAutoAnalysisReader'
+import { setNewsSentimentAnalysisPorts } from '@capabilities/intelligence'
+import { createNewsSentimentAnalysisPorts } from './news-sentiment/newsSentimentPortAdapters'
 import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
-import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
+import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from '@capabilities/intelligence'
 import { newsSentimentEventTriggers } from './news-sentiment/newsSentimentEventTriggers'
 import { createNewsSentimentSignalQuery } from './signals/newsSentimentSignals'
 import { newsSentimentSignalReaders } from './signals/newsSentimentSignalReaders'
@@ -450,7 +451,7 @@ export function createIntelligenceRuntimes(input: {
   /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
   // 殿的两处实时接线（写者叫醒 + 进程内活动）：搬在 `workLogWiring` 一处。
   registerIntelligenceWorkLogWiring({ getRun: (runId) => marketAnalysisRuntime.repository.getRun(runId) })
-  setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
+  setNewsSentimentAnalysisPorts(createNewsSentimentAnalysisPorts(marketAnalysisRuntime.repository))
   // 事件驱动（用户 2026-12-02）：判定落库即把这条新闻说成信号交给同一入口；15 分钟扫描降级为捞漏。
   // 判据仍是 decideNewsSentimentTrigger 那一份，去重按 story 键。
   const newsEventTriggers = newsSentimentEventTriggers({
