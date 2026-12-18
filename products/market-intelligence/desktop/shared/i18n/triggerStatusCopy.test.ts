@@ -67,3 +67,25 @@ it('keeps the signal reasons free of scheduling vocabulary and severity tiers', 
   expect(zh['signal-freeze-unavailable']).not.toContain('失败')
   expect(en['signal-freeze-unavailable']).not.toContain('fail')
 })
+
+const sentenceTables = (locale: 'zh-CN' | 'en-US') => {
+  const portal = productText[locale].pages.intelligence.portal
+  return {
+    ledger: portal.analysisTimeline.triggerStatus.reasons as Record<string, string>,
+    stopped: portal.dashboard.signalAnalysis.stoppedReasons as Record<string, string>,
+    board: portal.dashboard.signalAnalysis.boardReasons as Record<string, string>
+  }
+}
+
+it('keeps ledger, stop and board sentences free of closing punctuation', () => {
+  // 三张读者可见的原因句自带结论与动作，不再拼外层状态词，所以句末不再带标点；
+  // failureReasons 等失败表不在此约束内。
+  for (const locale of ['zh-CN', 'en-US'] as const) {
+    for (const [table, entries] of Object.entries(sentenceTables(locale))) {
+      for (const [code, text] of Object.entries(entries)) {
+        if (locale === 'zh-CN') expect(text, `${table} · ${code}`).not.toContain('。')
+        else expect(text, `${table} · ${code}`).not.toMatch(/\.$/u)
+      }
+    }
+  }
+})
