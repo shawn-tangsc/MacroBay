@@ -338,6 +338,7 @@ export function createIntelligenceMarketData(input: {
     store: capitalConditionsStore,
     etfStore: etfCurrentStateStore,
     isEnabled: async () => (await profileStore.resolveProfile('defillama-stablecoins')).enabled,
+    // 过期窗口只读契约（渲染层不注入）：装配层不另写数字，界面签字以 marketPulsePolicy.etfStaleAfterMs 为准。
     etfStaleAfterMs: marketPulsePolicy.etfStaleAfterMs
   })
   return {

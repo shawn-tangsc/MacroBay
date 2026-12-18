@@ -4,10 +4,25 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const capturedEtfStaleAfterMs = vi.hoisted(() => [] as number[])
+
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/intelligence-module-market-data-test' },
   net: { fetch: vi.fn(async () => new Response('{}', { status: 200 })) }
 }))
+
+vi.mock('@capabilities/funds-ledger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capabilities/funds-ledger')>()
+  return {
+    ...actual,
+    createCapitalConditionsSnapshotQueryService: (
+      deps: Parameters<typeof actual.createCapitalConditionsSnapshotQueryService>[0]
+    ) => {
+      capturedEtfStaleAfterMs.push(deps.etfStaleAfterMs)
+      return actual.createCapitalConditionsSnapshotQueryService(deps)
+    }
+  }
+})
 
 import { createJobRuntime } from '@platform/jobs'
 import { net } from 'electron'
@@ -17,6 +32,7 @@ import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrato
 import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
 import { resolveFactSource } from '../../contracts/factSources'
+import { marketPulsePolicy } from '../../contracts/marketPulse'
 
 /**
  * M3 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。
@@ -179,5 +195,11 @@ describe('intelligenceModule 市场数据段', () => {
     expect(created.zeroXRouterCalendarEvidenceAdmission).toBeTruthy()
     expect(created.capitalConditions).toBeTruthy()
     expect(created.macroMarket).toBeTruthy()
+  })
+
+  it('装配传给 query service 的 etfStaleAfterMs 严格等于契约值（渲染层不注入、只读契约）', async () => {
+    capturedEtfStaleAfterMs.length = 0
+    await marketData({ scheduledJobIds: [], enabledSourceIds: [] })
+    expect(capturedEtfStaleAfterMs).toEqual([marketPulsePolicy.etfStaleAfterMs])
   })
 })
