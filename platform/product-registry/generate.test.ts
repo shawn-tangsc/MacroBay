@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { buildGeneratedProductRegistry, discoverProductManifests, generateProductRegistry } from './generate'
-import { renderShellRegistryFile } from './renderArtifacts'
+import { renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import type { ProductManifest } from '../product-manifest'
 import { ProductRegistryValidationError, validateDiscoveredProductManifest } from './validate'
 
@@ -361,6 +361,73 @@ describe('renderer boot modules contribution', () => {
       expect(renderShellRegistryFile([], registry)).toContain('export const productRendererBootModules = [\n\n]')
     } finally {
       rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('product service routes table', () => {
+  const baseManifest = {
+    id: 'sample-product',
+    name: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+    version: '0.0.1',
+    shellContributions: { menuPages: [], settingsSections: [] },
+    routes: [],
+    navigation: [],
+    settingsSections: [],
+    serviceRoutes: [],
+    tools: [],
+    skills: [],
+    agents: [],
+    workflows: [],
+    policies: [],
+    evaluations: [],
+    jobHandlers: [],
+    migrations: []
+  } as unknown as ProductManifest
+
+  function discovered(productId: string, methods: readonly string[]) {
+    return {
+      productId,
+      productDir: resolve(process.cwd(), 'products', productId),
+      manifestPath: resolve(process.cwd(), 'products', productId, 'product.manifest.ts'),
+      exportName: 'sampleProductManifest',
+      manifest: {
+        ...baseManifest,
+        id: productId,
+        serviceRoutes: methods.map((method) => ({ method }))
+      } as ProductManifest
+    }
+  }
+
+  it('renders every declared method to its owning product id', () => {
+    const source = renderProductServiceRoutesFile([
+      discovered('alpha', ['alpha.get', 'alpha.set']),
+      discovered('beta', ['beta.query'])
+    ])
+    expect(source).toContain('"alpha.get": "alpha"')
+    expect(source).toContain('"alpha.set": "alpha"')
+    expect(source).toContain('"beta.query": "beta"')
+    expect(source).toContain('as const satisfies Readonly<Record<string, string>>')
+  })
+
+  it('fails at generation time when two products declare the same method', () => {
+    expect(() =>
+      buildGeneratedProductRegistry([
+        discovered('alpha', ['shared.get']),
+        discovered('beta', ['shared.get'])
+      ])
+    ).toThrow(/Service route method "shared\.get" is declared by both "alpha" and "beta"/u)
+  })
+
+  it('writes productServiceRoutes.ts during generation', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'product-service-routes-'))
+    try {
+      await generateProductRegistry({ workspaceRoot: process.cwd(), outputDir })
+      const source = readFileSync(join(outputDir, 'productServiceRoutes.ts'), 'utf8')
+      expect(source).toContain('"intelligence.demo.getState": "market-intelligence"')
+      expect(source).toContain('"intelligence.queryLongShortRatio": "market-intelligence"')
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true })
     }
   })
 })

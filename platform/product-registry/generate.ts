@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 import type { LocalizedText, ProductManifest } from '../product-manifest'
 import type { GeneratedProductRegistry } from './types'
-import { renderProductManifestsFile, renderShellRegistryFile } from './renderArtifacts'
+import { renderProductManifestsFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import { toProductPanelRegistration } from '../workspace/registry/panelRegistry'
 import { resolveMenuPageWorkspaceCapability } from '../workspace/registry/workspacePageRegistry'
 import {
@@ -81,6 +81,7 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       routePaths
     )
   }
+  assertUniqueServiceRouteMethods(products)
   assertCrossProductEventTopics(products)
 
   const menuEntries = products.flatMap((product) => {
@@ -247,6 +248,28 @@ function collectApprovalFieldLabels(
 }
 
 /**
+ * 一个 service route 方法只能归一个产品：两个产品声明同一个 method 时，
+ * `invokeRegisteredMethod` 只能路由到一个产品，另一个永远不可达且取决于发现顺序。
+ * 在生成期直接报错，而不是让运行时「取先找到的那个」。
+ */
+function assertUniqueServiceRouteMethods(products: readonly DiscoveredProduct[]): void {
+  const owner = new Map<string, string>()
+  for (const product of products) {
+    for (const route of product.manifest.serviceRoutes) {
+      const method = route.method.trim()
+      const existing = owner.get(method)
+      if (existing !== undefined) {
+        throw new ProductRegistryValidationError(
+          `Service route method "${method}" is declared by both "${existing}" and "${product.productId}"; ` +
+            'a method has exactly one product route.'
+        )
+      }
+      owner.set(method, product.productId)
+    }
+  }
+}
+
+/**
  * 同一个带路意图只能有一个落点。
  *
  * 壳层按意图找设置页，两页标同一个意图时它只能取先找到的那个——另一个变成**永远到不了的入口**，
@@ -351,6 +374,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
 
   mkdirSync(outputDir, { recursive: true })
   writeFileSync(join(outputDir, 'productManifests.ts'), renderProductManifestsFile(products), 'utf8')
+  writeFileSync(join(outputDir, 'productServiceRoutes.ts'), renderProductServiceRoutesFile(products), 'utf8')
   writeFileSync(join(outputDir, 'shellRegistry.ts'), renderShellRegistryFile(products, registry), 'utf8')
   writeFileSync(join(outputDir, 'productServices.ts'), renderProductServicesFile(products), 'utf8')
 
@@ -359,7 +383,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
 
 export function assertGeneratedArtifactsExist(workspaceRoot: string): void {
   const outputDir = resolve(workspaceRoot, 'products/generated')
-  for (const fileName of ['productManifests.ts', 'shellRegistry.ts', 'productServices.ts']) {
+  for (const fileName of ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productServices.ts']) {
     const filePath = resolve(outputDir, fileName)
     if (!existsSync(filePath)) {
       throw new ProductRegistryValidationError(
