@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 
-import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch'
+import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch/browser'
 import type { MacroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import {
   CalendarInspector,

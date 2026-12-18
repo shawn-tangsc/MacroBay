@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
-import { createCalendarInterpretationIoStore } from '../intelligence/macro-calendar/interpretation/calendarInterpretationIoStore'
+import { createCalendarInterpretationIoStore } from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 
 /**

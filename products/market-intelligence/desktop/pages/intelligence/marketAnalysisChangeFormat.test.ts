@@ -4,7 +4,7 @@ import { productText } from '../../shared/i18n/productText'
 import type { MarketAnalysisChangeView } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { formatChangeEntries, formatChangeValue, formatUsdAmount } from './marketAnalysisChangeFormat'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 
 // The names are product copy, so the test reads the same registry the surfaces render from.
 const names = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.readableNames

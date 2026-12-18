@@ -1,4 +1,4 @@
-import { isUsEquityTradingDay } from '../macro-calendar/tradingDayCalendar'
+import { isUsEquityTradingDay } from '@capabilities/event-watch/browser'
 
 import type { CapitalWorkGap, CapitalWorkGapReason, CapitalWorkLeg } from '../store/capitalWorkRecordStore'
 

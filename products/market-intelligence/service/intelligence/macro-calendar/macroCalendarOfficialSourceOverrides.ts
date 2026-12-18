@@ -1,7 +1,7 @@
 import { readJsonFileRecovering, writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
-import { officialSourceStateFor, type OfficialPageState } from '@capabilities/event-watch'
-import { officialSourceBackfillDurations, remainingAttempts } from '@capabilities/event-watch'
+import { officialSourceStateFor, type OfficialPageState } from '@capabilities/event-watch/browser'
+import { officialSourceBackfillDurations, remainingAttempts } from '@capabilities/event-watch/browser'
 
 /**
  * **官网地址的运行时覆盖层**（Chief 契约 §4，用户 2026-12-10）。

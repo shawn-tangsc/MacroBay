@@ -6,7 +6,7 @@ import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
-import { readCalendarInterpretation } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+import { readCalendarInterpretation } from '@capabilities/event-watch'
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 
 /**

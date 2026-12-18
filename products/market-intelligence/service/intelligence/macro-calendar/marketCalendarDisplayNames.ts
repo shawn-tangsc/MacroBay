@@ -1,4 +1,4 @@
-import { createMarketCalendarDisplayNames } from '@capabilities/event-watch'
+import { createMarketCalendarDisplayNames } from '@capabilities/event-watch/browser'
 import { metricConceptOf } from '../../../contracts/metricKeyConcept'
 import { POLICY_PATH_EVENT_METRIC_PRIORITY_CONCEPTS } from '../../../contracts/policyPath'
 

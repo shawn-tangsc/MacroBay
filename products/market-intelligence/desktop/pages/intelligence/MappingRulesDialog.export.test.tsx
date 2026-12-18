@@ -11,11 +11,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import type { MappingRulesRead } from '@capabilities/event-watch'
-import type { CalendarEventListRead } from '@capabilities/event-watch'
+import type { MappingRulesRead } from '@capabilities/event-watch/browser'
+import type { CalendarEventListRead } from '@capabilities/event-watch/browser'
 import type {
   CodeTableRead, CodeTableReadRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { MappingRulesDialog } from './MappingRulesDialog'
 

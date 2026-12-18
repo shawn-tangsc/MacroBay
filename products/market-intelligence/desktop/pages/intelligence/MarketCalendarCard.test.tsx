@@ -13,7 +13,7 @@ import { MarketCalendarCard } from './MarketCalendarCard'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import type { CalendarCardRow } from './projectUpcomingCalendarCard'
-import type { MarketCalendarDayNote } from '@capabilities/event-watch'
+import type { MarketCalendarDayNote } from '@capabilities/event-watch/browser'
 
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
 

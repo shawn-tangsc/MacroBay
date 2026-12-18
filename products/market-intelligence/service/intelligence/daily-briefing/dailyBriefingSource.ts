@@ -4,7 +4,7 @@ import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { createNewsSentimentQuery } from '../news-sentiment/newsSentimentQuery'
 import type { SourceProfileStore } from '@capabilities/data-sources'
-import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch'
+import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch/browser'
 import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import {

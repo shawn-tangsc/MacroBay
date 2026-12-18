@@ -7,7 +7,7 @@
  *
  * 这里只有**形状与映射**：读口由日历线给（只读），时间轴不碰那份库。
  */
-import type { CalendarBroadcastSubmitState } from '../macro-calendar/calendarBroadcastLog'
+import type { CalendarBroadcastSubmitState } from '@capabilities/event-watch/browser'
 
 export type CalendarBroadcastTier = '24h' | '2h' | '1h' | '10min' | 'manual' | 'daytype' | 'other'
 

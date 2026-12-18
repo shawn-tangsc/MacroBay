@@ -3,7 +3,7 @@ import {
   type CalendarBackfillDayInput, type CalendarBackfillDayStateResult, type CalendarBackfillIdentity,
   type CalendarBackfillItem, type CalendarBackfillItemState, type CalendarBackfillStateResult, type RequestCalendarBackfillInput, type RequestCalendarBackfillResult,
   type RequestTodayBackfillResult
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 /**
  * **手动触发补采**（用户 2026-12-10）的渲染侧端口：三行查询入口 + 「补今天缺的」。

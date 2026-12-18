@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 import { compareCalendarNumeric, readCalendarNumeric } from './marketCalendarNumericReading'
-import { periodsComparableAcrossSources } from '@capabilities/event-watch'
+import { periodsComparableAcrossSources } from '@capabilities/event-watch/browser'
 import {
   calendarValueRevisionPolicy, crossSourceConflictDecision, ensureCalendarValueRevisionTable,
   hashIncomingValues, recordCalendarValueRevision, type CalendarValueField

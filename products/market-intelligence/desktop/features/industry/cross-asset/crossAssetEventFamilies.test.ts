@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { crossAssetEventFamilies, crossAssetEventFamilyOf } from '../../../../contracts/macro/crossAssetEventFamilies'
-import { isRegisteredReleaseKey } from '@capabilities/event-watch'
+import { isRegisteredReleaseKey } from '@capabilities/event-watch/browser'
 import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { productText } from '../../../shared/i18n/productText'
 
 /**

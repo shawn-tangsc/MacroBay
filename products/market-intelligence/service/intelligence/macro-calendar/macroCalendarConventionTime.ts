@@ -1,4 +1,4 @@
-import { toUtcIsoFromOfficialEasternTime } from '@capabilities/event-watch'
+import { toUtcIsoFromOfficialEasternTime } from '@capabilities/event-watch/browser'
 
 /**
  * The release time a family is *expected* to use, when the source itself does not state one.

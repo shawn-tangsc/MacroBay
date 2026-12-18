@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 
 /**
  * 两个来源的 tab：**挂在抽屉的真实 DOM 里**断，不在列表组件的独立渲染里断。

@@ -3,11 +3,11 @@ import type {
   CalendarReminderImportance,
   CalendarReminderLeadMinutes,
   CalendarReminderSettings
-} from '../../../contracts/calendarEventReminder'
+} from '@capabilities/event-watch/browser'
 import {
   normalizeCalendarLandedCountries,
   type CalendarLandedCountrySelection
-} from '../../../contracts/calendarLandedCountries'
+} from '@capabilities/event-watch/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

@@ -2,7 +2,7 @@ import { providerLifecycleState } from '../../shared/marketCalendarEventLifecycl
 import type { CalendarCardEvent } from './projectUpcomingCalendarCard'
 import {
   marketCalendarReleaseGroupByMetricKey, tierOfMetricKey
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 /**
  * Maps the two calendar routes onto the card's event shape.

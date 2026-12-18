@@ -4,9 +4,9 @@ import {
   DEFAULT_CALENDAR_LANDED_COUNTRIES,
   calendarLandedCountryMatches,
   type CalendarLandedCountrySelection
-} from '../../../contracts/calendarLandedCountries'
-import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '@capabilities/event-watch'
-import type { MarketCalendarEvent } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '@capabilities/event-watch/browser'
+import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 import { providerReleaseSurprisePolicy } from '../analysis/providerReleaseSurprisePolicy'

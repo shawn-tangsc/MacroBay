@@ -1,4 +1,4 @@
-import { nameForMetricKey } from '@capabilities/event-watch'
+import { nameForMetricKey } from '@capabilities/event-watch/browser'
 import type { WebBackfillAnalyst, WebBackfillAnalystReply, WebBackfillAnalystRequest }
   from './marketCalendarWebBackfillDispatch'
 import type { CalendarReleaseValueLookup } from '../release-lookup/calendarReleaseValueLookup'

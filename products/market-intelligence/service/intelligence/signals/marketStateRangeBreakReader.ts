@@ -2,7 +2,7 @@ import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
 import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
 import { crossAssetIndexSymbol } from '../cross-asset/crossAssetIndexSource'
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
-import { usEquityHoliday } from '../macro-calendar/tradingDayCalendar'
+import { usEquityHoliday } from '@capabilities/event-watch/browser'
 import {
   rangeBreakCalendarOf,
   rangeBreakLegs,

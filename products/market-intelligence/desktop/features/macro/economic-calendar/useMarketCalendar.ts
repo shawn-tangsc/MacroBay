@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { marketCalendarClient, type MarketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarEvent, MarketCalendarSource, MarketCalendarRefreshResult } from '@capabilities/event-watch'
+import type { MarketCalendarEvent, MarketCalendarSource, MarketCalendarRefreshResult } from '@capabilities/event-watch/browser'
 
 // Three selected batches of at most 1000 rows; also bounds pathological empty continuations.
 export const marketCalendarReadPolicy = { maximumEvents: 3000, maximumPages: 3000 } as const

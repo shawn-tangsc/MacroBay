@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { MappingRulesDialog, type MappingRulesText } from './MappingRulesDialog'
-import type { MappingRulesRead } from '@capabilities/event-watch'
-import type { CodeTableRead } from '@capabilities/event-watch'
-import type { CalendarEventListRead } from '@capabilities/event-watch'
+import type { MappingRulesRead } from '@capabilities/event-watch/browser'
+import type { CodeTableRead } from '@capabilities/event-watch/browser'
+import type { CalendarEventListRead } from '@capabilities/event-watch/browser'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 
 /**

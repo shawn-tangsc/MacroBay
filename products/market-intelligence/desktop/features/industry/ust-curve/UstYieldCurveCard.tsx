@@ -11,7 +11,7 @@ import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewText'
 
 import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
-import { tradingSessionsBehind } from '../../../../service/intelligence/macro-calendar/tradingDayCalendar'
+import { tradingSessionsBehind } from '@capabilities/event-watch/browser'
 import { UstCurveChart } from './UstCurveChart'
 import {
   buildUstCurve, buildUstRows, ustChangeWindows, ustCurveRanges, ustHasAnyReading, ustHasCurveLines,

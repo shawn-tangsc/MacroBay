@@ -21,8 +21,8 @@
  *    按那个模块自己的规则兜底（它把这种结果标成 basis `'rule'`，是近似不是源给的事实）；读表
  *    抛错（库打不开、表坏了）才是 `unknown`。
  */
-import { isUsEquityTradingDay } from '../macro-calendar/tradingDayCalendar'
-import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
+import { isUsEquityTradingDay } from '@capabilities/event-watch/browser'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import { macroLegSessionRules, type LegSessionRule, type LegSessionWeekday } from './macroLegSessionRules'
 
 export type MacroLegSession =

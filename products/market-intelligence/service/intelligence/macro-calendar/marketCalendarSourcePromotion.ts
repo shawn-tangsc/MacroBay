@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
-import { eventCodeBySourceType } from '@capabilities/event-watch'
-import { narwhalPrimaryMetricBySeriesId } from '@capabilities/event-watch'
-import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
+import { eventCodeBySourceType } from '@capabilities/event-watch/browser'
+import { narwhalPrimaryMetricBySeriesId } from '@capabilities/event-watch/browser'
+import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch/browser'
 
 /**
  * **转正入口**：把 `identity_kind = 'source'` 的行按**当前映射表**重算身份，算得出的原地改成

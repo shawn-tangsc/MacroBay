@@ -1,7 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../../contracts/notificationEventKeys'
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 
 /**
  * 市场日历（0xRouter 那条腿）一次刷新没成功时的通知（2026-11-11 用户：「失败了，要通知」）。

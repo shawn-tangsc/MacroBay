@@ -1,5 +1,5 @@
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
-import { lastCompletedUsSession, usEquityCalendarDay } from '../macro-calendar/tradingDayCalendar'
+import { lastCompletedUsSession, usEquityCalendarDay } from '@capabilities/event-watch/browser'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 
 /**

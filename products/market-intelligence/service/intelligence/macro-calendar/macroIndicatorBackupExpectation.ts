@@ -1,9 +1,9 @@
-import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
-import { applyBackupExpectation, type MacroIndicatorBackupExpectationRejection } from '@capabilities/event-watch'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
+import { applyBackupExpectation, type MacroIndicatorBackupExpectationRejection } from '@capabilities/event-watch/browser'
 import { backupExpectationIndicatorIdOf } from './macroIndicatorBackupExpectationSources'
-import { macroIndicatorCardRowKind } from '@capabilities/event-watch'
+import { macroIndicatorCardRowKind } from '@capabilities/event-watch/browser'
 import type { MacroCalendarLegacyMetricRow } from '@capabilities/event-watch'
-import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
+import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch/browser'
 
 /**
  * **借备源预期**的取行与记账（用户 2026-11 拍板，Chief 2026-11-27 落地）。

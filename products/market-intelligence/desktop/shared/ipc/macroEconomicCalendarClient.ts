@@ -19,7 +19,7 @@ import {
   type SyncBlsScheduleAndValuesResult,
   type MacroCalendarInterpretationInput,
   type MacroCalendarInterpretationView
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { macroEconomicCalendarCaveatPolicy } from '../macroEconomicCalendarCaveatPolicy'
 import { macroEconomicCalendarConsensusPolicy } from '../macroEconomicCalendarConsensusPolicy'
 import { sanitizePushUpcoming, type CalendarPushUpcomingView } from './calendarPushUpcomingReadback'

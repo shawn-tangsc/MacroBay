@@ -1,9 +1,9 @@
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'
-import { linkedCalendarImportance } from '@capabilities/event-watch'
+import { linkedCalendarImportance } from '@capabilities/event-watch/browser'
 import type { TimelineItem } from './dailyBriefingFactSnapshot'
-import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch'
+import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch/browser'
 import {
   collectAnalysisPriorConclusions,
   collectBriefingPriorConclusions,

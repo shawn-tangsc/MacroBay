@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
-import { wireCalendarBroadcastWorkLog } from './calendarBroadcastWorkLogWiring'
+import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch'
 
 /**
  * 播报行不许是空 `{}`（用户 2026-12-11，殿上只有打卡没有内容）。

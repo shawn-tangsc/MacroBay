@@ -3,7 +3,7 @@ import { Button } from 'antd'
 import { Info, RefreshCw } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-import { resolveCalendarConsensus, type CalendarConsensusValue } from '@capabilities/event-watch'
+import { resolveCalendarConsensus, type CalendarConsensusValue } from '@capabilities/event-watch/browser'
 import { useConfirm } from '@platform/ui/components/confirm'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
@@ -39,7 +39,7 @@ import { economicCalendarCaveats } from './economicCalendarModel'
  * one, inside the same drawer shell (`CalendarInspector`).
  */
 
-import type { MacroCalendarInterpretationView } from '@capabilities/event-watch'
+import type { MacroCalendarInterpretationView } from '@capabilities/event-watch/browser'
 
 export type EconomicCalendarRefreshOperation = 'bls' | 'fomc'
 export type EconomicCalendarRefreshFeedback = 'updated' | 'unchanged' | 'unavailable'

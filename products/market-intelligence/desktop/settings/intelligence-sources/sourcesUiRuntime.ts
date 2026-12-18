@@ -12,10 +12,10 @@ import { setSourceEnabled } from '../../shared/intelligenceSourceToggle'
 import { isNetworkConnectionFailure, testSourceConnection } from '../../shared/intelligenceSourceTest'
 import { openProxySettings } from '../../shared/navigation/productShellNavigation'
 import { ProcessingEntryRow } from '../../pages/intelligence/ProcessingEntryRow'
-import { calendarFeedRegistry } from '@capabilities/event-watch'
-import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS } from '@capabilities/event-watch'
+import { calendarFeedRegistry } from '@capabilities/event-watch/browser'
+import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS } from '@capabilities/event-watch/browser'
 import { coreIndicatorSourcePreferenceKey } from '../../../service/intelligence/macro-calendar/coreIndicatorSourcePreferenceKey'
-import { gateSourceIdByProviderId } from '@capabilities/event-watch'
+import { gateSourceIdByProviderId } from '@capabilities/event-watch/browser'
 import { metricCatalog } from '../../../service/intelligence/macro-calendar/marketCalendarMetricCatalog'
 import {
   cellEnabledOrDefault,

@@ -1,4 +1,4 @@
-import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 

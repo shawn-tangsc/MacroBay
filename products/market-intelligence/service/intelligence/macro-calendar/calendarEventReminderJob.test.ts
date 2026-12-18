@@ -3,18 +3,20 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
+import { installLegacyCalendarPorts } from '../application/calendarPortBindings'
+installLegacyCalendarPorts()
 
-import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { calendarBroadcastNotifTitle, formatCalendarReminderInstant, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
+import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '@capabilities/event-watch'
+import { calendarBroadcastNotifTitle, formatCalendarReminderInstant, renderCalendarBroadcastSentence } from '@capabilities/event-watch'
 import {
   CALENDAR_EVENT_REMINDER_INTERVAL_MS,
   CALENDAR_EVENT_REMINDER_JOB_ID,
   registerCalendarEventReminderJob,
   type CalendarEventReminderDeps
-} from './calendarEventReminderJob'
-import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
-import { buildCalendarDayTypeBroadcast } from './calendarDayTypeBroadcast'
-import { createDayTypeSourceReader } from './registerCalendarEventReminder'
+} from '@capabilities/event-watch'
+import type { CalendarBroadcastEvent } from '@capabilities/event-watch'
+import { buildCalendarDayTypeBroadcast } from '@capabilities/event-watch'
+import { createDayTypeSourceReader } from '@capabilities/event-watch'
 import { DatabaseSync } from 'node:sqlite'
 
 const NOW = '2026-11-07T12:00:00.000Z'

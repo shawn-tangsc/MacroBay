@@ -1,5 +1,5 @@
-import { marketCalendarCodeTable, type CodeTableRow } from '@capabilities/event-watch'
-import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
+import { marketCalendarCodeTable, type CodeTableRow } from '@capabilities/event-watch/browser'
+import { marketCalendarCountryCodeTable } from '@capabilities/event-watch/browser'
 
 /**
  * **码表查表的唯一入口**（架构师 2026-11-25 复核，Chief 同日定）。

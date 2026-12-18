@@ -1,12 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { getMacroCalendarReleaseValueMapping } from '@capabilities/event-watch'
-import { displayValueFromJson, valueObjectFromJson } from '@capabilities/event-watch'
-import { calendarNumericJsonFromSourceValues } from '@capabilities/event-watch'
-import { calendarNumericUnitHintForMetricKey } from '@capabilities/event-watch'
-import { isCalendarPeriodToken, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch'
+import { getMacroCalendarReleaseValueMapping } from '@capabilities/event-watch/browser'
+import { displayValueFromJson, valueObjectFromJson } from '@capabilities/event-watch/browser'
+import { calendarNumericJsonFromSourceValues } from '@capabilities/event-watch/browser'
+import { calendarNumericUnitHintForMetricKey } from '@capabilities/event-watch/browser'
+import { isCalendarPeriodToken, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch/browser'
 import { dualWriteMeasureRows } from '@capabilities/event-watch'
-import { calendarStandardTablePolicy, hasActualValue, recordCalendarUnmapped } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy, hasActualValue, recordCalendarUnmapped } from '@capabilities/event-watch/browser'
 
 /**
  * **把官方修订表的历史回放进标准表**（S1，契约 §8）。

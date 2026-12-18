@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { backfillInterpretationHallRows } from './calendarInterpretationHallBackfill'
+import { backfillInterpretationHallRows } from '@capabilities/event-watch'
 import { createWorkLogWritePoints } from '../../store/workLogWritePoints'
 import { createWorkLogStore } from '../../store/workLogStore'
 

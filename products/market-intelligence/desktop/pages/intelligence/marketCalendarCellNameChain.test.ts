@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { readStandardCalendarMonth } from '@capabilities/event-watch'
 import { standardRowsToMarketEvents } from '@capabilities/event-watch'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow }
-  from '@capabilities/event-watch'
-import { filterVisibleByTier } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch/browser'
+import { filterVisibleByTier } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'
 import { buildWeeks, groupByDay } from './MiniReleaseCalendar'
 

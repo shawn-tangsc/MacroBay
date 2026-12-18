@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { zeroXRouterCanonicalIdentity, zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
-import { derivePublishWindows } from '@capabilities/event-watch'
-import { calendarStandardTablePolicy, hasActualValue } from '@capabilities/event-watch'
-import { isCalendarPeriodToken } from '@capabilities/event-watch'
-import { releaseStatusesPromotedByValue } from '@capabilities/event-watch'
+import { zeroXRouterCanonicalIdentity, zeroXRouterIndicatorIdentities } from '@capabilities/event-watch/browser'
+import { derivePublishWindows } from '@capabilities/event-watch/browser'
+import { calendarStandardTablePolicy, hasActualValue } from '@capabilities/event-watch/browser'
+import { isCalendarPeriodToken } from '@capabilities/event-watch/browser'
+import { releaseStatusesPromotedByValue } from '@capabilities/event-watch/browser'
 
 /**
  * **启动链幂等规范化**（用户 2026-11-19 批）：把这几轮清库用的三步固定下来，每次启动先跑一遍。

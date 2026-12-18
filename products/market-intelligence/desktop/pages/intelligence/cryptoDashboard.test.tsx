@@ -18,7 +18,7 @@ import {
   CHART_FONTS_FALLBACK, fearGreedChartOption, skewChartOption
 } from '../../features/industry/market-sentiment/defensivePremiumChartOptions'
 import type { MacroMarketSnapshotView } from '../../../contracts/macro/macroMarketSnapshotContracts'
-import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 import { AgentPortal } from './AgentPortal'
 import { CryptoIntelligenceDashboard as RawCryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'

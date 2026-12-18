@@ -15,7 +15,7 @@ import {
 import {
   BLS_RELEASE_CALENDAR_CAVEAT,
   resolveBlsReleaseTime
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { parseBinanceFundingRatePayload } from '@capabilities/derivatives'
 import {
   cryptoEtfRefreshSchedulePolicy,

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 
 /**
  * **跨源同名合并**（迁移 17，用户 2026-11-16 批，方案见

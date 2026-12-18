@@ -11,9 +11,8 @@ import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { CoreIndicatorsSourcesView } from '@capabilities/data-sources/ui'
 
-import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS }
-  from '@capabilities/event-watch'
-import { valueSourcesForMetric } from '@capabilities/event-watch'
+import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS } from '@capabilities/event-watch/browser'
+import { valueSourcesForMetric } from '@capabilities/event-watch/browser'
 
 /**
  * 「核心指标」这一屏的四条（Chief + 架构师 2026-11-14）：

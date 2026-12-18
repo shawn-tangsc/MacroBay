@@ -10,9 +10,9 @@ import { createDvolPointStore } from './deribitDvolStore'
 import { readDvol, type DvolIndex, type DvolReadResult } from '../volatility/dvolReading'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
-import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch'
+import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch/browser'
 import { purgeOptionsExpirySnapshots, writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
-import { purgeOptionsExpiryDays, writeOptionsExpiryRound } from '@capabilities/event-watch'
+import { purgeOptionsExpiryDays, writeOptionsExpiryRound } from '@capabilities/event-watch/browser'
 import { writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 
 /**

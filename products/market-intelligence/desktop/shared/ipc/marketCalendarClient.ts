@@ -1,21 +1,21 @@
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
   isMarketCalendarRefreshResult, isMarketCalendarScope, marketCalendarPublicPolicy, type MarketCalendarFreshness,
   type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarRefreshNowResult,
-  type MarketCalendarRefreshResult, type MarketCalendarScope } from '@capabilities/event-watch'
-import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
+  type MarketCalendarRefreshResult, type MarketCalendarScope } from '@capabilities/event-watch/browser'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
 import type {
   CalendarEventIndexRead, CalendarEventIndexRow
-} from '@capabilities/event-watch'
-import type { MappingRulesRead } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import type { MappingRulesRead } from '@capabilities/event-watch/browser'
 import type {
   CalendarEventListRead, CalendarEventRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import type {
   EventSourceWritesRead, EventSourceWriteRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import type {
   CodeTableRead, CodeTableReadRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 /**
  * **数值修订审计的三态**（渲染层只认这四种）：
  * - `recorded`：有记录，带按字段分组的并列条目与「更新于」；

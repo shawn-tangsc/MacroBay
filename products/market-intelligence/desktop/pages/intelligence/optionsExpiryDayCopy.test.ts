@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
-import { calendarNamesFor } from '@capabilities/event-watch'
-import { optionsExpirySchedulePolicy } from '@capabilities/event-watch'
+import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
+import { calendarNamesFor } from '@capabilities/event-watch/browser'
+import { optionsExpirySchedulePolicy } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTierCopy, optionsExpiryTotalCopy,

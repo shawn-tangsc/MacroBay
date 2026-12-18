@@ -2,17 +2,17 @@ import {
   coreIndicatorOfficialLegExceptions,
   valueSourcesForMetric,
   type CoreIndicatorValueSource
-} from '@capabilities/event-watch'
-import { macroCalendarReleaseValueMappings } from '@capabilities/event-watch'
-import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '@capabilities/event-watch'
-import { nameByMetricKey } from '@capabilities/event-watch'
-import { zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
-import { narwhalMeasureMetricKeys } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import { macroCalendarReleaseValueMappings } from '@capabilities/event-watch/browser'
+import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '@capabilities/event-watch/browser'
+import { nameByMetricKey } from '@capabilities/event-watch/browser'
+import { zeroXRouterIndicatorIdentities } from '@capabilities/event-watch/browser'
+import { narwhalMeasureMetricKeys } from '@capabilities/event-watch/browser'
 import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary,
   marketCalendarTierByMetricKey
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { polymarketConsensusPolicy } from './polymarketConsensus'
 import {
   POLICY_PATH_EVENT_METRIC_PRIORITY_CONCEPTS,

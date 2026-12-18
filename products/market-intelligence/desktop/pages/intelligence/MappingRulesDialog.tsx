@@ -8,15 +8,15 @@ import { StateView } from '@platform/ui/components/state'
 import { Tabs } from '@platform/ui/components/tabs'
 import type { ChoiceItem } from '@platform/ui/components/choice/choiceItem'
 
-import type { UnmappedSourceIdRow } from '@capabilities/event-watch'
-import type { MappingRulesRead } from '@capabilities/event-watch'
+import type { UnmappedSourceIdRow } from '@capabilities/event-watch/browser'
+import type { MappingRulesRead } from '@capabilities/event-watch/browser'
 import type {
   CodeTableRead, CodeTableReadRow
-} from '@capabilities/event-watch'
-import type { PendingReason } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import type { PendingReason } from '@capabilities/event-watch/browser'
 import type {
   CalendarEventListRead, CalendarEventRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { formatShellDay } from '@platform/ui/time/shellTimeFormat'

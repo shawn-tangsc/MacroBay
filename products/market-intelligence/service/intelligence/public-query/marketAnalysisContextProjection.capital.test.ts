@@ -4,7 +4,7 @@ import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelli
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
-import { isUsEquityTradingDay } from '../macro-calendar/tradingDayCalendar'
+import { isUsEquityTradingDay } from '@capabilities/event-watch'
 import { etfFlowPolicy } from '../../../contracts/etfFlows'
 import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from './marketAnalysisContextProjection'
 

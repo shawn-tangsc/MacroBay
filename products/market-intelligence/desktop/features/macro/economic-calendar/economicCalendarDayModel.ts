@@ -1,10 +1,7 @@
-import { decisionEventMetricKeyForTitleKey, filterVisibleByTier, tierVisibilityPolicy }
-  from '@capabilities/event-watch'
-import { getMacroCalendarReleaseValueMapping }
-  from '@capabilities/event-watch'
-import { linkedCalendarImportance }
-  from '@capabilities/event-watch'
-import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import { decisionEventMetricKeyForTitleKey, filterVisibleByTier, tierVisibilityPolicy } from '@capabilities/event-watch/browser'
+import { getMacroCalendarReleaseValueMapping } from '@capabilities/event-watch/browser'
+import { linkedCalendarImportance } from '@capabilities/event-watch/browser'
+import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { isSessionOnlyCalendarEvent } from './calendarSessionRow'
 import type { EconomicCalendarEventView } from './economicCalendarModel'
 

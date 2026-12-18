@@ -2,9 +2,9 @@ import {
   isMarketCalendarPage,
   type MarketCalendarEvent,
   type MarketCalendarPage
-} from '@capabilities/event-watch'
-import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch'
-import { tierOfMetricKey } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch/browser'
+import { tierOfMetricKey } from '@capabilities/event-watch/browser'
 import {
   marketCalendarObservationPolicy,
   normalizeMarketCalendarEvent,

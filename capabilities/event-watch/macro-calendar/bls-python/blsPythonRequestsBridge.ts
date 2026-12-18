@@ -1,4 +1,4 @@
-import { CALENDAR_SUPPORT_MAILBOX } from '../calendarProductIdentity'
+import { SUPPORT_MAILBOX } from '../../application/eventWatchIdentity'
 import { execFile as nodeExecFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -8,7 +8,7 @@ export const blsPythonRequestsBridgePolicy = Object.freeze({
   pythonPath: '/usr/local/bin/python3',
   processDeadlineMs: 17_000,
   maximumStdoutBytes: 1_600_000,
-  userAgent: `BLS-CPS-Pipeline/1.0 (${CALENDAR_SUPPORT_MAILBOX})`
+  userAgent: `BLS-CPS-Pipeline/1.0 (${SUPPORT_MAILBOX})`
 } as const)
 
 export type BlsPythonBridgeOperation =

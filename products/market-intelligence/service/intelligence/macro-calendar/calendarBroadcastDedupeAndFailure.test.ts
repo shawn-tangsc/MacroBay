@@ -6,13 +6,13 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { resolveDedupeKey } from '@platform/notifications/runtime/notificationSubmitValidation'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarEventReminder'
+import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '@capabilities/event-watch'
 import { CALENDAR_EVENT_UPCOMING_EVENT_ID, registerCalendarEventReminderJob }
-  from './calendarEventReminderJob'
-import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
-import { wireCalendarBroadcastWorkLog } from './calendarBroadcastWorkLogWiring'
-import { calendarBroadcastWorkLogContentOfRecordedRow } from './calendarBroadcastWorkLogContent'
-import { objectNamesMergedOf } from './calendarReleaseBroadcast'
+  from '@capabilities/event-watch'
+import type { CalendarBroadcastEvent } from '@capabilities/event-watch'
+import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch'
+import { calendarBroadcastWorkLogContentOfRecordedRow } from '@capabilities/event-watch'
+import { objectNamesMergedOf } from '@capabilities/event-watch'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 

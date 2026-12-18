@@ -1,6 +1,6 @@
 import { instantForWallClock, wallClockAt } from '@platform/time/timeZoneClock'
 
-import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 import { macroEconomicCalendarCaveatPolicy } from '../../../shared/macroEconomicCalendarCaveatPolicy'
 
 export type EconomicCalendarPublicEvent = MacroEconomicCalendarEventView

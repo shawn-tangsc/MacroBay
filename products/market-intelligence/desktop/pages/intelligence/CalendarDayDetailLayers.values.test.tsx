@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import type { MarketCalendarEvent } from '@capabilities/event-watch'
-import { calendarValueKey, resolveCalendarManualValues } from '@capabilities/event-watch'
+import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
+import { calendarValueKey, resolveCalendarManualValues } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
 import { CalendarDayDetailLayers } from './CalendarDayDetailLayers'
 

@@ -7,7 +7,7 @@ import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIp
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { app } from 'electron'
 
-import type { NormalizedMarketEvent } from '@capabilities/event-watch'
+import type { NormalizedMarketEvent } from '@capabilities/event-watch/browser'
 import {
   createIntelligenceService,
   createMarketEventJsonStorage
@@ -24,12 +24,12 @@ import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMeth
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import { parseIntelligenceTestRequest } from '../../../contracts/intelligenceNotificationTest'
 import { sendIntelligenceTestNotification } from '../sendIntelligenceTestNotification'
-import type { CalendarEventReminderWiring } from '../macro-calendar/registerCalendarEventReminder'
+import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
 import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'
 import { getCellEnabledStore, registerCellEnabledIpc } from './registerCellEnabledIpc'
 import { getCoreIndicatorSourcePrefsStore, registerCoreIndicatorSourcePrefsIpc } from './registerCoreIndicatorSourcePrefsIpc'
 import { registerOxCalendarTaskIpc } from './registerOxCalendarTaskIpc'
-import { runCalendarInterpretationReleaseNow } from '../macro-calendar/interpretation/calendarInterpretationReleaseBridge'
+import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/browser'
 import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCalendarScheduleJobRuntime'
 
 const PRODUCT_ID = 'market-intelligence'

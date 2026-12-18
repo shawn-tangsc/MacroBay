@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { IndicatorCards, chipText, type IndicatorCardGroup } from './IndicatorCards'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { productText } from '../../shared/i18n/productText'
-import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 
 /**
  * 三张卡「这一格没有数」的三种状态**不许互相冒充**（用户 2026-11-14 报「三张卡一转眼全空了」）：

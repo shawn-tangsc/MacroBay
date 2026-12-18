@@ -4,9 +4,9 @@ import {
   buildCalendarValueFilledRequest, calendarValueFilledRuleBlock, renderCalendarValueFilledNotification,
   type CalendarValueFilledFacts, type CalendarValueFilledJudgement
 } from './calendarValueFilledJudge'
-import type { WebBackfillRow } from '@capabilities/event-watch'
-import { domainOfSourceUrl } from '@capabilities/event-watch'
-import { tierOfMetricKey } from '@capabilities/event-watch'
+import type { WebBackfillRow } from '@capabilities/event-watch/browser'
+import { domainOfSourceUrl } from '@capabilities/event-watch/browser'
+import { tierOfMetricKey } from '@capabilities/event-watch/browser'
 
 /**
  * **补到值之后「该不该推给读者」**（用户 2026-12-11：由丑牛自己判断，不是一张规则表）。

@@ -1,6 +1,6 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 import { macroIndicatorAsOfPolicy, type MacroIndicatorReadService } from '../macroIndicatorReadService'
 
 const productId = 'market-intelligence'

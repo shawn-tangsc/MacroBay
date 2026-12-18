@@ -1,4 +1,4 @@
-import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
 import { calendarDisplayTime, type CalendarDayItem } from './economicCalendarDayModel'
 
 /**

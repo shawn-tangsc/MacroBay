@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
-import { isMPeriodKey, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
+import { isMPeriodKey, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch/browser'
 
 /**
  * **把历史上写歪的 `YYYY-MNN` 期次并回 `YYYY-MM`**（迁移 14）。

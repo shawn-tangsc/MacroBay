@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { OptionsExpirySourceMonth } from '@capabilities/event-watch'
+import type { OptionsExpirySourceMonth } from '@capabilities/event-watch/browser'
 
 /**
  * **源说每个月哪天几点到期**（用户 2026-11-26 拍：源优先、规则兜底）。

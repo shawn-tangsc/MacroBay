@@ -4,8 +4,8 @@ import {
   type MarketCalendarCollectionFreshness,
   type MarketCalendarFreshness,
   type MarketCalendarWriteFailureView
-} from '@capabilities/event-watch'
-import { calendarFeedRegistry } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import { calendarFeedRegistry } from '@capabilities/event-watch/browser'
 import { sourceJobIds } from '../application/sourceJobRegistration'
 import { BRIEFING_CALENDAR_STALE_AFTER_MS } from './dailyBriefingMacroEmptyReason'
 import { isCurrentWriteFailure } from '@capabilities/event-watch'

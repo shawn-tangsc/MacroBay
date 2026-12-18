@@ -1,4 +1,4 @@
-import { registeredEventNames } from '../../../contracts/indicatorNames'
+import { registeredEventNames } from '@capabilities/event-watch/browser'
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 
 /**

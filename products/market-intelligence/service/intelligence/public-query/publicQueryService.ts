@@ -94,10 +94,10 @@ import type {
 } from './macroHistoryAsOf'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
-import type { MarketCalendarPage } from '@capabilities/event-watch'
-import type { MarketCalendarFreshness } from '@capabilities/event-watch'
+import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
+import type { MarketCalendarFreshness } from '@capabilities/event-watch/browser'
 import { createMarketCalendarReadSurface, type MarketCalendarBinding } from './marketCalendarReadSurface'
-import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import type { OptionSkewStoreRead } from '../option-skew/optionSkewPointStore'
 

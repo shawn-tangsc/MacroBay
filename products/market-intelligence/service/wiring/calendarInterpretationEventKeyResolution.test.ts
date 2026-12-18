@@ -9,9 +9,9 @@ import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarInterpretationDataKey }
-  from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationPolicy'
+  from '@capabilities/event-watch'
 import { readCalendarInterpretation }
-  from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+  from '@capabilities/event-watch'
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 
 /**

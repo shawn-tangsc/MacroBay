@@ -85,6 +85,7 @@ export function registerPostCapabilityWiring(): void {
     agentId: role.agentId,
     title: role.title,
     en: role.en,
+    zh: role.zh,
     emoji: role.emoji
   })))
   registerPostNewsReadPort(postNewsReadPort)

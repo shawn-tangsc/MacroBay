@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarDayNote } from '@capabilities/event-watch'
+import type { MarketCalendarDayNote } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'

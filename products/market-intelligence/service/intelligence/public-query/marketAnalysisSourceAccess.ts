@@ -8,7 +8,7 @@ import {
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS as marketIntelligenceQueryCaveats } from '../../../contracts/intelligenceQueryContracts'
 import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
 import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { defaultObservation, type MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 
 /**

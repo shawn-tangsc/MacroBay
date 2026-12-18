@@ -8,8 +8,8 @@ import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessi
 import { slotForTriggerKey } from '../analysis/analysisSchedulePolicy'
 import type { WorkLogBriefingContent } from './workLogBriefingWrite'
 import { titleKeyOf } from './workLogActorResolution'
-import { readerPeriodLabelOf } from '../macro-calendar/calendarPeriodLabel'
-import { nameForMetricKey } from '@capabilities/event-watch'
+import { readerPeriodLabelOf } from '@capabilities/event-watch/browser'
+import { nameForMetricKey } from '@capabilities/event-watch/browser'
 
 /**
  * 跨库事后补记那一层的公共件，以及丑牛自己那两种行（W7 上网取证、W8 解读出稿）。

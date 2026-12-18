@@ -16,7 +16,7 @@ import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirect
 import {
   isEventKeyUuidShaped, legacyInterpretationIdentityOf, legacyInterpretationRowsOf,
   migrateLegacyInterpretationKeys
-} from '../products/market-intelligence/service/intelligence/macro-calendar/interpretation/calendarInterpretationKeyMigration.ts'
+} from '@capabilities/event-watch'
 
 const args = process.argv.slice(2)
 const dbIndex = args.indexOf('--db')

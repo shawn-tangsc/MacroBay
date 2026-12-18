@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { EventSourceWritesRead } from '@capabilities/event-watch'
+import type { EventSourceWritesRead } from '@capabilities/event-watch/browser'
 import { marketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
 
 /**

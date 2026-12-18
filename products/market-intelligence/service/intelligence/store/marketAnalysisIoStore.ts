@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { analysisIoRetentionPolicy } from '../retention/analysisIoRetention'
-import { decodeAnalysisIoValue, encodeAnalysisIoValue, type AnalysisIoStoredValue } from './marketAnalysisIoCodec'
+import { decodeAnalysisIoValue, encodeAnalysisIoValue, type AnalysisIoStoredValue } from '@platform/storage/analysisIoCodec'
 
-export type { AnalysisIoStoredValue } from './marketAnalysisIoCodec'
+export type { AnalysisIoStoredValue } from '@platform/storage/analysisIoCodec'
 
 /**
  * One row per model call — not per analysis run.

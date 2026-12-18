@@ -1,6 +1,6 @@
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
 
-import { indicatorNames, indicatorNameOf, resolveIndicatorNameId } from '../../../contracts/indicatorNames'
+import { indicatorNames, indicatorNameOf, resolveIndicatorNameId } from '@capabilities/event-watch/browser'
 import { macroEventNotificationSentences } from '../../../contracts/macroEventNotificationSentences'
 import { composeBothLanguages, fillTemplate } from './notificationSentenceTemplate'
 import type { SurprisePeriodicity } from './macroEventCopy'

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { readJsonFileRecoveringSync } from '@platform/storage/jsonFileStorage'
 
 import type { RawRecordStore } from '@capabilities/data-sources'
-import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
+import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '@capabilities/event-watch/browser'
 import { createMacroCalendarCollectionService } from './macroCalendarCollectionService'
 import { createMacroCalendarEvidenceStore } from '@capabilities/event-watch'
 import type { MacroCalendarHttpResult } from './macroCalendarHttpClient'
@@ -20,8 +20,7 @@ import { createPolicyPathMarketLinkStore } from '../policy-path/policyPathMarket
 import { inspectCalendarValueRevisions } from '@capabilities/event-watch'
 import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
 import { auditStandardWriteRecords, calendarStandardWriterVisibility, createCalendarStandardWriteLayer,
-  createJsonFileCalendarStandardWriteStorage, migrateLegacyWriteFailures, seedStandardWriteRecords }
-  from '@capabilities/event-watch'
+  createJsonFileCalendarStandardWriteStorage, migrateLegacyWriteFailures, seedStandardWriteRecords } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { createMacroCalendarScheduleCollectionWorkflow } from './macroCalendarScheduleCollectionWorkflow'
 import { createMacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'

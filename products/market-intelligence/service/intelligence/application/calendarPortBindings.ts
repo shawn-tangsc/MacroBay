@@ -16,7 +16,7 @@ import {
   registerPolicyPathLinkPort,
   registerStreamLinePort,
   type PolicyPathLinkPort
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 import { notifyCalendarRefreshFailed } from '../macro-calendar/0xrouter-calendar/marketCalendarRefreshNotifier'
 import { notifyMacroEventLandings } from '../signals/macroEventLandedNotifier'

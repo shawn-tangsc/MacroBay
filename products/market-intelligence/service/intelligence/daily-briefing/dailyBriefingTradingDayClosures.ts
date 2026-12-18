@@ -1,5 +1,5 @@
-import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
-import { tradingDayDifferences } from '../macro-calendar/tradingDayCalendar'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
+import { tradingDayDifferences } from '@capabilities/event-watch/browser'
 
 /**
  * 交易日口径（R47 §6.1/§6.3）：表里有这一年的休市表就用表，没有就交给规则。

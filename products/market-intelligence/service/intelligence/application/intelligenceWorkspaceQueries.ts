@@ -4,7 +4,7 @@ import type {IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevisio
 import type { IntelligenceSentimentAggregate, IntelligenceSentimentHorizon, IntelligenceSentimentLabel, IntelligenceSentimentScope } from '@capabilities/intelligence'
 import type { IntelligenceDataDomain, IntelligenceEventFamily, IntelligenceImpactDirection, IntelligenceLayer, IntelligenceReliabilityTier } from '@capabilities/intelligence'
 import { parseImpactEvidence } from '@capabilities/intelligence'
-import type { EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '@capabilities/event-watch'
+import type { EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '@capabilities/event-watch/browser'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceSourcesService } from './intelligenceSourcesService'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'

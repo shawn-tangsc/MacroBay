@@ -5,7 +5,7 @@ import {
   type OptionsExpiryCurrency,
   type OptionsExpirySnapshot,
   type OptionsExpirySnapshotState
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 /**
  * `mi_options_expiry_snapshots` 的读写（R46 技术方案 §2.2、§6）。

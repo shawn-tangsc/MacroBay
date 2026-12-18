@@ -6,7 +6,7 @@ import {
   type MacroCalendarProviderScheduleResult,
   type MacroCalendarSettingsProviderId,
   type SaveMacroCalendarProviderInput
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
 import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import type { MacroCalendarScheduleJobRuntime } from './macroCalendarScheduleJobRuntime'

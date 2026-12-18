@@ -1,6 +1,6 @@
-import type { UnmappedSourceIdRow } from '@capabilities/event-watch'
-import type { CodeTableReadRow } from '@capabilities/event-watch'
-import type { CalendarEventRow } from '@capabilities/event-watch'
+import type { UnmappedSourceIdRow } from '@capabilities/event-watch/browser'
+import type { CodeTableReadRow } from '@capabilities/event-watch/browser'
+import type { CalendarEventRow } from '@capabilities/event-watch/browser'
 
 /**
  * 导出的几件纯事：**文件名净化** 与 **行映射**。

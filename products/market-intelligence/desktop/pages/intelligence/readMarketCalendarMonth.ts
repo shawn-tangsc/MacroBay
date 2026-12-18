@@ -1,6 +1,6 @@
 import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource } from '@capabilities/event-watch'
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource } from '@capabilities/event-watch/browser'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar/useMarketCalendar'
 
 /**

@@ -1,6 +1,6 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
+import type { DashboardSourceConnectionResult } from '@capabilities/event-watch/browser'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
 import { dashboardSourceConnectionPolicy, type DashboardSourceConnectionService } from '../application/dashboardSourceConnectionService'
 

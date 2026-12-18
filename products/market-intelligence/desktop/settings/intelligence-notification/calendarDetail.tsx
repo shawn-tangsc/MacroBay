@@ -6,7 +6,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { Segmented } from '@platform/ui/components/segmented'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
-import { CALENDAR_REMINDER_LEAD_MINUTES } from '../../../contracts/calendarEventReminder'
+import { CALENDAR_REMINDER_LEAD_MINUTES } from '@capabilities/event-watch/browser'
 import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
 import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
 import { settingRegistry } from '../../shared/settings/registry'

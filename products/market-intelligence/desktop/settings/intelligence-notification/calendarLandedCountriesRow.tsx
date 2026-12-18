@@ -8,7 +8,7 @@ import {
   type CalendarLandedCountryCode,
   type CalendarLandedCountryScope,
   type CalendarLandedCountrySelection
-} from '../../../contracts/calendarLandedCountries'
+} from '@capabilities/event-watch/browser'
 import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
 import { settingRegistry } from '../../shared/settings/registry'
 import { SettingField } from '../../shared/settings/SettingField'

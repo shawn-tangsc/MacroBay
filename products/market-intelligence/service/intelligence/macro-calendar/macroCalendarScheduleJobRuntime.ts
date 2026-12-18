@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobRunRecord, JobRuntime } from '@platform/jobs'
 
-import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
-import type { MacroCalendarProviderId } from '@capabilities/event-watch'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import {
@@ -14,7 +14,7 @@ import { createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWebEvidenceTicks, type WebEvidenceRunOutcome } from './macroCalendarWebEvidenceTicks'
-import { auditInterpretationHall } from './marketCalendarInterpretationHallAudit'
+import { auditInterpretationHall } from '@capabilities/event-watch/browser'
 import { beginCalendarCollectionStreamLine, failCollectionStream, settleOfficialScheduleStream } from './macroCalendarCollectionStreamLine'
 
 type MacroCalendarManualRunResult =

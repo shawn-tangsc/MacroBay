@@ -5,7 +5,7 @@ import {
   analysisPosterModuleBadges, analysisPosterNonModuleBadges, analysisPosterNonModuleKeys
 } from './analysisPosterBadges'
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
-import { calendarBroadcastBadge } from '../../../service/intelligence/macro-calendar/calendarEventReminderCopy'
+import { calendarBroadcastBadge } from '@capabilities/event-watch/browser'
 
 /**
  * 干支名（用户 2026-12-02：「我都有了十二生肖的头像，请你加上生肖的名字，比如子鼠解读市场状态，

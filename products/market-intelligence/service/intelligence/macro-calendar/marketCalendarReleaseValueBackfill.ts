@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 import { releaseStatusBackfillPolicy } from './marketCalendarReleaseStatusRule'
 
 /**

@@ -1,4 +1,6 @@
-import { marketCalendarEventTypeDisplayNames, marketCalendarMetricDisplayNames } from '../index'
+import {
+  marketCalendarEventTypeDisplayNames, marketCalendarMetricDisplayNames
+} from '../macro-calendar/marketCalendarDisplayNameTables'
 
 /** 展示名工厂（E3 参数化）：概念映射与优先顺序由调用方传入，不再直接 import 产品契约。 */
 export function createMarketCalendarDisplayNames(config: Readonly<{

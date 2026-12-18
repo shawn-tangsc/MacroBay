@@ -4,7 +4,7 @@ import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
 import {
   CALENDAR_BROADCAST_AWAITING, CALENDAR_BROADCAST_CONSENSUS_MISSING, CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
   calendarBroadcastWorkLogContentOf, calendarBroadcastWorkLogContentOfRecordedRow
-} from './calendarBroadcastWorkLogContent'
+} from '@capabilities/event-watch'
 
 /**
  * 殿上播报行必须有内容（用户 2026-12-11）。四条判据：

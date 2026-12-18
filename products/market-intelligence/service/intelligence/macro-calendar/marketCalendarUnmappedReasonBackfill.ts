@@ -21,11 +21,11 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
-import { groupKeyOf } from '@capabilities/event-watch'
-import { marketCalendarCodeTable } from '@capabilities/event-watch'
-import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
-import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
+import { groupKeyOf } from '@capabilities/event-watch/browser'
+import { marketCalendarCodeTable } from '@capabilities/event-watch/browser'
+import { marketCalendarCountryCodeTable } from '@capabilities/event-watch/browser'
+import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch/browser'
 
 export const unmappedReasonBackupTable = 'mi_calendar_unmapped__reasons_v26'
 

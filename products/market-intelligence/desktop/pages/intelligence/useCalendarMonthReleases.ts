@@ -1,8 +1,8 @@
 import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '@capabilities/event-watch'
-import { isMarketCalendarEventSource, isMarketCalendarValueSources, isMarketCalendarWebBackfill, marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '@capabilities/event-watch/browser'
+import { isMarketCalendarEventSource, isMarketCalendarValueSources, isMarketCalendarWebBackfill, marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 
 /**
  * 抽屉里那一个月的事件：**走宿主已有的那一次日历读**（`readCalendarMonth`，按月 + `asOf`）。

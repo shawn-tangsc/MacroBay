@@ -1,8 +1,8 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
+import type { DashboardSourceConnectionResult } from '@capabilities/event-watch/browser'
 import { parseStablecoinCapitalSnapshot } from '../capital-conditions/stablecoinCapitalParser'
-import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
 import { dashboardSourceSurfacePolicy } from '@capabilities/data-sources'
 
 type DashboardSourceConnectionId = 'alternative-fear-greed' | 'binance-futures-positioning' | 'defillama-stablecoins'

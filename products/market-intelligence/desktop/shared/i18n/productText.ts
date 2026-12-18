@@ -14,7 +14,7 @@ import { triggerSentenceCopy } from '../../../contracts/analysisTriggerSentenceC
  * 改动这里之前先想清楚：模型侧词表与服务侧 `analysisModelVocabulary` 必须同时改，否则红了是对的。
  */
 import { miText } from './text/mi'
-import { registeredEventNames } from '../../../contracts/indicatorNames'
+import { registeredEventNames } from '@capabilities/event-watch/browser'
 import { dailyBriefingText } from './text/pages/dailyBriefing'
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import { analysisNewsInterpretationResultText } from './text/pages/analysisNewsInterpretationResult'

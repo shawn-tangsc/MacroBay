@@ -5,7 +5,7 @@ import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { writeCalendarDayNotes } from '@capabilities/event-watch'
 import { marketStructureEventKey, marketStructurePolicy, writeMarketStructureSchedule } from './marketStructureWrite'
-import type { MarketStructureOverride } from './marketStructureSchedule'
+import type { MarketStructureOverride } from '@capabilities/event-watch'
 
 /**
  * 规则日程的「写库」那一半（Chief 2026-11 分给关键指标，界面那一半归日历线）。

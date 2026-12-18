@@ -1,4 +1,4 @@
-import type { UsMetricCode } from '@capabilities/event-watch'
+import type { UsMetricCode } from '@capabilities/event-watch/browser'
 
 /**
  * 「指标码 → 概念」的唯一数据表（架构师规格 `29-指标映射单表规格.md`，Chief 2026-11-14 定死位置）。

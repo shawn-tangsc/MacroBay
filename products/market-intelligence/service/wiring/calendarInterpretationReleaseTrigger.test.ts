@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { registerCalendarEventReminderJob } from '../intelligence/macro-calendar/calendarEventReminderJob'
+import { registerCalendarEventReminderJob } from '@capabilities/event-watch'
 import {
   runCalendarInterpretationRelease, setCalendarInterpretationReleaseRunner
-} from '../intelligence/macro-calendar/interpretation/calendarInterpretationReleaseBridge'
-import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../contracts/calendarEventReminder'
-import type { CalendarBroadcastEvent } from '../intelligence/macro-calendar/calendarReleaseBroadcast'
+} from '@capabilities/event-watch'
+import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '@capabilities/event-watch'
+import type { CalendarBroadcastEvent } from '@capabilities/event-watch'
 
 /**
  * **解读的自动触发只跟「发布到点」那条链走**（用户 2026-12-15：
@@ -109,9 +109,16 @@ describe('② 补值那条链不喊解读', () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     const root = join(__dirname, '..', 'intelligence', 'macro-calendar')
-    for (const file of ['marketCalendarWebBackfill.ts', 'marketCalendarWebBackfillDispatch.ts',
-      'marketCalendarManualBackfill.ts', 'marketCalendarWebMetadata.ts', 'marketCalendarWebBackfillPush.ts']) {
-      const source = readFileSync(join(root, file), 'utf8')
+    const capabilityRoot = join(__dirname, '..', '..', '..', '..', 'capabilities', 'event-watch', 'macro-calendar')
+    const files: ReadonlyArray<readonly [string, string]> = [
+      ['marketCalendarWebBackfill.ts', capabilityRoot],
+      ['marketCalendarWebBackfillDispatch.ts', root],
+      ['marketCalendarManualBackfill.ts', root],
+      ['marketCalendarWebMetadata.ts', root],
+      ['marketCalendarWebBackfillPush.ts', root]
+    ]
+    for (const [file, base] of files) {
+      const source = readFileSync(join(base, file), 'utf8')
       expect(source, `${file} 里挂了解读触发：补值会冒出解读`).not.toContain('runCalendarInterpretationRelease')
       expect(source, `${file} 里挂了解读触发`).not.toContain('setCalendarInterpretationReleaseRunner')
     }

@@ -3,9 +3,9 @@ import {
   type MarketIntelligenceQueryCaveat,
   type MarketIntelligenceTimeBoundQueryInput
 } from './queryContracts'
-import { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch'
+import { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch/browser'
 
-export { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch'
+export { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch/browser'
 
 export type NormalizedTimeWindow = {
   asOf: string

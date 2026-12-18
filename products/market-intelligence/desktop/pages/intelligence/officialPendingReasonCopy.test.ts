@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { codeTableReasonSets } from '@capabilities/event-watch'
+import { codeTableReasonSets } from '@capabilities/event-watch/browser'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**

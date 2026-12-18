@@ -16,9 +16,9 @@ import {
   type SetMacroEconomicCalendarManualValueInput,
   type SetMacroEconomicCalendarReleaseTimeInput,
   type SyncBlsScheduleAndValuesResult
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import type { BlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
-import type { BlsScheduleAndValuesSyncWorkflow } from '@capabilities/event-watch'
+import type { BlsScheduleAndValuesSyncWorkflow } from '@capabilities/event-watch/browser'
 import type { FedFomcManualRefreshService } from '@capabilities/event-watch'
 
 /**

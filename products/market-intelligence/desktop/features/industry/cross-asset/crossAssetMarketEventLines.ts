@@ -1,4 +1,4 @@
-import { providerReleaseKeyFor } from '@capabilities/event-watch'
+import { providerReleaseKeyFor } from '@capabilities/event-watch/browser'
 import { providerLifecycleState } from '../../../shared/marketCalendarEventLifecycle'
 import { optionsExpiryEventNameKey, type CrossAssetEventLineSource } from './crossAssetEventLines'
 

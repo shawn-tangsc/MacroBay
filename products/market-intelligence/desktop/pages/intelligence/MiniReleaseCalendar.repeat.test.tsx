@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 
-import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { MiniReleaseCalendar } from './MiniReleaseCalendar'
 import { productText } from '../../shared/i18n/productText'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'

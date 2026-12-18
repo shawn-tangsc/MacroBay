@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { productText } from '../../shared/i18n/productText'
-import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 
 /**

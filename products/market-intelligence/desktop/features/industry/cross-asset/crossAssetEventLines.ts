@@ -1,5 +1,5 @@
 import { crossAssetEventFamilyOf } from '../../../../contracts/macro/crossAssetEventFamilies'
-import { isRegisteredReleaseKey } from '@capabilities/event-watch'
+import { isRegisteredReleaseKey } from '@capabilities/event-watch/browser'
 
 /**
  * The calendar events a same-anchor chart can carry, reduced to what a 169-point plot can say.

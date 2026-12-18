@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 
 /**
  * **FOMC 各次会议被标成「经济指标」**（迁移 20，用户 2026-11-17 批）。

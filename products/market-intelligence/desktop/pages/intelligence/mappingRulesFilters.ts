@@ -12,10 +12,10 @@
  * - 分级选项写「★★★ 一级」（星级 + 文字），与导出同一写法；
  * - 码表默认按数据量降序，同数量按码名（空壳不能占第一屏）。
  */
-import type { UnmappedSourceIdRow } from '@capabilities/event-watch'
-import type { MappingRulesRead } from '@capabilities/event-watch'
-import type { CodeTableRead, CodeTableReadRow } from '@capabilities/event-watch'
-import type { CalendarEventListRead, CalendarEventRow } from '@capabilities/event-watch'
+import type { UnmappedSourceIdRow } from '@capabilities/event-watch/browser'
+import type { MappingRulesRead } from '@capabilities/event-watch/browser'
+import type { CodeTableRead, CodeTableReadRow } from '@capabilities/event-watch/browser'
+import type { CalendarEventListRead, CalendarEventRow } from '@capabilities/event-watch/browser'
 
 /** 下拉项：`value` 是判定值，`label` 是读者看到的字。 */
 export type MappingRuleOption = Readonly<{ value: string; label: string }>

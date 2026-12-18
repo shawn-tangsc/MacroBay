@@ -8,7 +8,7 @@ const featureDirectory = 'products/market-intelligence/desktop/features/macro/ec
 const sourceStatus = readFileSync(resolve(process.cwd(), `${featureDirectory}/MarketCalendarSourceStatus.tsx`), 'utf8')
 // Read the owning policy as text: the scheduler module is service-side, and the
 // renderer test environment must not load its Node dependencies.
-const schedulerSource = readFileSync(resolve(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler.ts'), 'utf8')
+const schedulerSource = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler.ts'), 'utf8')
 
 describe('market calendar automatic refresh presentation', () => {
   it('keeps the displayed interval in step with the scheduler that owns it', () => {

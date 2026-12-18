@@ -1,4 +1,4 @@
-import type { UsMetricCode } from '@capabilities/event-watch'
+import type { UsMetricCode } from '@capabilities/event-watch/browser'
 
 /**
  * **卡片可以借哪一行的「问卷预期」**（用户 2026-11 拍板，Chief 2026-11-27 落地）。

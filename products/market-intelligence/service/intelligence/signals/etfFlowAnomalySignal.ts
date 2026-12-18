@@ -1,7 +1,7 @@
 import type { ModuleSignal, SignalCadence, SignalSeverity } from '../../../contracts/moduleSignal'
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy } from '../../../contracts/moduleSignal'
 import { etfFlowAnomalyPolicy } from '../../../contracts/etfFlows'
-import { areConsecutiveUsEquityTradingDays } from '../macro-calendar/tradingDayCalendar'
+import { areConsecutiveUsEquityTradingDays } from '@capabilities/event-watch/browser'
 
 /**
  * 资金流异常规则：这段时间的净流相对**它自己的常态**有多极端。

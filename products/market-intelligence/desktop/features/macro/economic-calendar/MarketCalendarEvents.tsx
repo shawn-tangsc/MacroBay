@@ -2,13 +2,13 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch'
+import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/event-watch/browser'
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import {
   assessMarketCalendarSurprise,
   toCalendarSurpriseView,
   type MarketCalendarSurpriseAssessment
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { formatReadableAnalysisValue } from '../../../../contracts/marketAnalysisReadableText'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { calendarEventExplanation } from './calendarEventExplanation'
@@ -26,10 +26,9 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBlocks'
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
-import { officialSourceStateFor } from '@capabilities/event-watch'
-import { officialSourceStateWithOverride } from '@capabilities/event-watch'
-import { releaseGroupOfMetricKey, releaseGroupPrimaryCode as releaseGroupPrimaryCodeOf }
-  from '@capabilities/event-watch'
+import { officialSourceStateFor } from '@capabilities/event-watch/browser'
+import { officialSourceStateWithOverride } from '@capabilities/event-watch/browser'
+import { releaseGroupOfMetricKey, releaseGroupPrimaryCode as releaseGroupPrimaryCodeOf } from '@capabilities/event-watch/browser'
 
 /**
  * 来源显示名：**feed id → 名字**，认不出用「未标来源」，都不是就退回旧的通用名。

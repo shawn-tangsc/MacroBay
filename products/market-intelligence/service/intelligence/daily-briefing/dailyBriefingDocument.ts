@@ -13,7 +13,7 @@ import type {
   DailyBriefingReadingState
 } from '../../../contracts/dailyBriefing'
 import { dailyBriefingPolicy } from '../../../contracts/dailyBriefing'
-import { indicatorNameOf } from '../../../contracts/indicatorNames'
+import { indicatorNameOf } from '@capabilities/event-watch/browser'
 import type { DirectionAdvice } from '../../../contracts/marketAnalysisContracts'
 import { buildBriefingReadingRows, type FearGreedBaseline } from './dailyBriefingMarketRows'
 import { buildSession } from './dailyBriefingDocumentSession'

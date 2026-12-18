@@ -15,8 +15,8 @@ import type { MarketCalendarEvent } from '@capabilities/event-watch'
  */
 const trigger = vi.fn<(assessment: unknown) => boolean>(() => false)
 
-vi.mock('@capabilities/event-watch', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@capabilities/event-watch')>()
+vi.mock('@capabilities/event-watch/browser', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capabilities/event-watch/browser')>()
   return {
     ...actual,
     exceedsSurpriseTrigger: (assessment: unknown) => trigger(assessment)

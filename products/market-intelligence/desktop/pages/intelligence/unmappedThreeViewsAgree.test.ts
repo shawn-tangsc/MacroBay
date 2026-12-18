@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarStandardTables } from '@capabilities/event-watch'
-import { groupUnmappedByRelease } from '@capabilities/event-watch'
-import { readCalendarMappingRules } from '@capabilities/event-watch'
-import { listUnmappedCalendarObservationsForRendering } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch/browser'
+import { groupUnmappedByRelease } from '@capabilities/event-watch/browser'
+import { readCalendarMappingRules } from '@capabilities/event-watch/browser'
+import { listUnmappedCalendarObservationsForRendering } from '@capabilities/event-watch/browser'
 import { unmappedExportRows } from './mappingRulesExport'
 
 /**

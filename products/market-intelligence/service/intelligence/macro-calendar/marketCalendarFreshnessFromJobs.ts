@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from '@capabilities/event-watch'
-import { zeroXRouterCalendarSchedulerDefinitionIds } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
+import { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from '@capabilities/event-watch/browser'
+import { zeroXRouterCalendarSchedulerDefinitionIds } from '@capabilities/event-watch/browser'
 
 /**
  * **新鲜度改写**：删掉旧源之后，「数据新不新」的唯一依据就是**采集作业自己跑成什么样**。

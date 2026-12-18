@@ -1,4 +1,4 @@
-import type { EventSourceWriteRow } from '@capabilities/event-watch'
+import type { EventSourceWriteRow } from '@capabilities/event-watch/browser'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellDay } from '@platform/ui/time/shellTimeFormat'

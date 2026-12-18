@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarEventReminder'
+import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '@capabilities/event-watch/browser'
 import { intelligenceNotificationText } from './text'
 import IntelligenceNotificationSettingsSection, { itemForFocus, MIGRATED_SETTING_KEYS } from './index'
 import { settingRegistry } from '../../shared/settings/registry'

@@ -1,4 +1,4 @@
-import { marketCalendarPublicPolicy, type MarketCalendarDayNote } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy, type MarketCalendarDayNote } from '@capabilities/event-watch/browser'
 
 /**
  * 一天的**日状态槽**判定（界面结论 §2.5）：这一天是什么日子，与「今天有几条事件」无关。

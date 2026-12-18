@@ -1,9 +1,9 @@
-import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch'
+import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch/browser'
 import {
   formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation
-} from '@capabilities/event-watch'
-import { macroIndicatorCardRowKind } from '@capabilities/event-watch'
-import { tierOfMetricKey } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import { macroIndicatorCardRowKind } from '@capabilities/event-watch/browser'
+import { tierOfMetricKey } from '@capabilities/event-watch/browser'
 
 /**
  * **「这一格偏离预期」的事实**（用户 2026-11 定，Chief 2026-11-27 分派）：

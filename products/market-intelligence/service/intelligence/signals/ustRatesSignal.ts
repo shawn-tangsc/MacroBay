@@ -9,7 +9,7 @@ import {
   type UstRatesCurveArm, type UstRatesCurveReading, type UstRatesDecision, type UstRatesPair, type UstRatesPathReading, type UstRatesRuleId
 } from '../analysis/ustRatesTriggerPolicy'
 import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
-import { tradingSessionsBehind } from '../macro-calendar/tradingDayCalendar'
+import { tradingSessionsBehind } from '@capabilities/event-watch/browser'
 
 /**
  * 国债曲线与利率路径这两条腿的生产者：把**现成的读数**排成 0–2 条模块信号。

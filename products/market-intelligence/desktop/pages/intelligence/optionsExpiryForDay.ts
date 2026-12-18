@@ -1,4 +1,4 @@
-import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
+import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 import { optionsExpiryDayCopy, optionsExpiryEventKey } from './optionsExpiryDayCopy'
 
 /**

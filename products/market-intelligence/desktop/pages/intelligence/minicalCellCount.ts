@@ -1,5 +1,5 @@
-import { isDecisionEventMetricKey } from '@capabilities/event-watch'
-import { tierOfMetricKey } from '@capabilities/event-watch'
+import { isDecisionEventMetricKey } from '@capabilities/event-watch/browser'
+import { tierOfMetricKey } from '@capabilities/event-watch/browser'
 import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndicatorDrawerModel'
 import { optionsExpiryEventKey } from './optionsExpiryDayCopy'
 

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
-import { createCalendarBroadcastLog } from './calendarBroadcastLog'
-import { wireCalendarBroadcastWorkLog } from './calendarBroadcastWorkLogWiring'
+import { createCalendarBroadcastLog } from '@capabilities/event-watch'
+import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch'
 
 /**
  * **同一批播报在殿里恰好一行**（用户 2026-12-11，真库出现一条正常 + 一条空 `{}`）。

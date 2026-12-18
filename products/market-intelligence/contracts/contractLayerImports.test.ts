@@ -26,8 +26,7 @@ const ROOT = process.cwd()
 
 const BASELINE: readonly string[] = Object.freeze([
   'products/market-intelligence/contracts/analysisFailureReasons.ts -> ../service/intelligence/analysis/analysisFailureDetail',
-  'products/market-intelligence/contracts/analysisFailureReasons.ts -> ../service/intelligence/analysis/analysisValidationRules',
-  'products/market-intelligence/contracts/etfFlows.ts -> ../service/intelligence/macro-calendar/tradingDayCalendar'
+  'products/market-intelligence/contracts/analysisFailureReasons.ts -> ../service/intelligence/analysis/analysisValidationRules'
 ])
 
 /** 事故那一对：契约侧一个字节都不许再指向这个服务文件。 */

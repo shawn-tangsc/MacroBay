@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
@@ -8,6 +8,8 @@ import { ensureCalendarStandardTables, upsertCalendarStandardRow }
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
+import { installLegacyCalendarPorts } from '../intelligence/application/calendarPortBindings'
+import { registerCalendarNotificationAuthorPort, resetCalendarPortsForTest } from '@capabilities/event-watch'
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 
 /**
@@ -26,10 +28,11 @@ import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
  */
 const authorSpy = vi.hoisted(() => ({ author: undefined as string | undefined }))
 
-vi.mock('../intelligence/macro-calendar/macroCalendarAuthor', () => ({
-  macroCalendarAuthor: () => authorSpy.author,
-  macroCalendarAuthorField: () => (authorSpy.author === undefined ? {} : { sourceAgentId: authorSpy.author })
-}))
+beforeEach(() => {
+  installLegacyCalendarPorts()
+  registerCalendarNotificationAuthorPort({ author: () => authorSpy.author })
+})
+afterEach(() => resetCalendarPortsForTest())
 
 const realUuid = 'd28e7739-bd56-45b8-9e87-3fcba5903141'
 const now = '2026-12-15T13:06:00.000Z'

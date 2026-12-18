@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobDefinition, JobRuntime } from '@platform/jobs'
 
-import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch/browser'
 import { syncOfficialStandardRows } from '../intelligence/macro-calendar/marketCalendarOfficialSourceRows'
 import {
   landedReleaseScope, reconcileReleaseSeriesValues,

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { metricConceptOf } from '../../../contracts/metricKeyConcept'
-import { localizedPairFor } from '@capabilities/event-watch'
+import { localizedPairFor } from '@capabilities/event-watch/browser'
 import { marketStructureEventKey } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockDayGap } from './clockPlaqueLayout'
 import { clockArrowGeometry } from './clockRingArrows'

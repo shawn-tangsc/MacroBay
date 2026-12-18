@@ -6,7 +6,7 @@ import {
 } from './capitalConditionsModel'
 import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from './capitalConditionsPresentation'
 import type { ModuleSignal } from '../../../../contracts/moduleSignal'
-import { isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay } from '../../../../service/intelligence/macro-calendar/tradingDayCalendar'
+import { isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay } from '@capabilities/event-watch/browser'
 
 const asOf = '2026-08-18T08:00:00.000Z'
 

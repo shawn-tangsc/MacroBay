@@ -4,17 +4,17 @@ import {
   type MacroIndicatorBackupExpectationRejection,
   type MacroIndicatorCardFact, type MacroIndicatorCardGap, type MacroIndicatorCardKey,
   type MacroIndicatorCardRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { periodOfLegacy, withBackupExpected } from './macroIndicatorBackupExpectation'
 import {
   planMacroIndicatorCardPeriods, type MacroIndicatorCardPeriodPlan, type MacroIndicatorPeriodValue
 } from './macroIndicatorCardPeriodGate'
-import { applyOfficialYoY, type FredYoYReading } from '@capabilities/event-watch'
+import { applyOfficialYoY, type FredYoYReading } from '@capabilities/event-watch/browser'
 import type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from '@capabilities/event-watch'
-import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
+import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch/browser'
 import { parseSourceNumber } from './macroIndicatorSourceNumber'
-import { narwhalMeasureMetricKeys } from '@capabilities/event-watch'
-import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch'
+import { narwhalMeasureMetricKeys } from '@capabilities/event-watch/browser'
+import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch/browser'
 
 /**
  * 三张关键指标卡的读数：**按身份取「最新一次已发布」**。

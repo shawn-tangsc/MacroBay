@@ -1,5 +1,5 @@
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import type { MarketCalendarRefreshNowResult } from '@capabilities/event-watch'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
+import type { MarketCalendarRefreshNowResult } from '@capabilities/event-watch/browser'
 
 /**
  * 日报的「补跑一次日历」：**排上作业，然后等它的结果**（Chief 2026-11-14 定 A）。

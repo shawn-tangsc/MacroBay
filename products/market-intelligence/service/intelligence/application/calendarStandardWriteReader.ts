@@ -4,7 +4,7 @@ import {
   type CalendarStandardWriteLayer,
   type CalendarStandardWriterId
 } from '@capabilities/event-watch'
-import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch'
+import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch/browser'
 
 /**
  * 「谁写标准表」→「它写哪些源」的映射（用户 2026-11-19 定：这是**表里的数据**，不在代码里散 if）。

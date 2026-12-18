@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { computeEtfCumulativeFlow, etfFlowAnomalyPolicy, etfFlowPolicy, isEtfFlowSignalOutletOpen, latestCompleteWindow } from './etfFlows'
-import { isUsEquityTradingDay } from '../service/intelligence/macro-calendar/tradingDayCalendar'
+import { isUsEquityTradingDay } from '@capabilities/event-watch'
 
 /** The two windows the panel and the analysis snapshot read. */
 const WINDOWS = etfFlowPolicy.cumulativeWindows

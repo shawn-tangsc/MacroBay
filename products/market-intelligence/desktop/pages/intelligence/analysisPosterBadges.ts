@@ -4,7 +4,7 @@ import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 import './analysisPosterBadges.css'
 import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 // 播报的 🐂 只有一处定义（播报那条线自己的常量）；这里只借它的值，不另写一枚字面量。
-import { calendarBroadcastBadge } from '../../../service/intelligence/macro-calendar/calendarEventReminderCopy'
+import { calendarBroadcastBadge } from '@capabilities/event-watch/browser'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 
 /**

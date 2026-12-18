@@ -1,6 +1,6 @@
 import type { MacroCalendarCollectionInput } from './macroCalendarCollectionService'
 import { macroCalendarScheduleCollectionWorkflowPolicy, type MacroCalendarScheduleCollectionWorkflow } from './macroCalendarScheduleCollectionWorkflow'
-import type { MacroCalendarProviderHealthRevision, MacroCalendarProviderId } from '@capabilities/event-watch'
+import type { MacroCalendarProviderHealthRevision, MacroCalendarProviderId } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
 import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 

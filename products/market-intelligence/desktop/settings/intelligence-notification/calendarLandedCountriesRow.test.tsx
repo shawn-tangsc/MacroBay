@@ -4,7 +4,7 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '../../../contracts/calendarLandedCountries'
+import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '@capabilities/event-watch/browser'
 import type { CalendarReminderClient, CalendarReminderSettingsView } from '../../shared/ipc/intelligenceReminderClient'
 import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
 import { intelligenceNotificationText } from './text'

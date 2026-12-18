@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type {
   CalendarBackfillDayInput, CalendarBackfillItemState
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import type { CalendarBackfillClient } from '../../../shared/ipc/macroCalendarBackfillClient'
 

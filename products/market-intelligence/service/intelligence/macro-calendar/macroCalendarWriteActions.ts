@@ -8,10 +8,10 @@ import type {
   RefreshBlsEmploymentReleaseResult,
   RefreshFedFomcDecisionResult,
   SyncBlsScheduleAndValuesResult
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import type { BlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
-import { isBlsOfficialCalendarUnavailable } from '@capabilities/event-watch'
-import type { BlsScheduleAndValuesSyncWorkflow } from '@capabilities/event-watch'
+import { isBlsOfficialCalendarUnavailable } from '@capabilities/event-watch/browser'
+import type { BlsScheduleAndValuesSyncWorkflow } from '@capabilities/event-watch/browser'
 import type { ManualBlsIcsImportService } from '@capabilities/event-watch'
 import type { FedFomcManualRefreshService } from '@capabilities/event-watch'
 import type { MacroCalendarProviderSettingsService } from './macroCalendarProviderSettingsService'
@@ -20,7 +20,7 @@ import type {
   MacroCalendarReleaseTimeOverrideStore
 } from './macroCalendarReleaseTimeOverrideStore'
 import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from '@capabilities/event-watch'
-import { calendarValueKey } from '@capabilities/event-watch'
+import { calendarValueKey } from '@capabilities/event-watch/browser'
 import {
   dashboardConnectionUnavailable,
   isClearManualValueInput,

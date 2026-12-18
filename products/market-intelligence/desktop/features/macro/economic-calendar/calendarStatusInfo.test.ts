@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketCalendarSource } from '@capabilities/event-watch'
+import type { MarketCalendarSource } from '@capabilities/event-watch/browser'
 import { productText } from '../../../shared/i18n/productText'
 import { calendarSourceStatusFragments } from './MarketCalendarSourceStatus'
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { CalendarLandedFilter, CalendarReminderImportance, CalendarReminderLeadMinutes } from '../../../contracts/calendarEventReminder'
-import type { CalendarLandedCountrySelection } from '../../../contracts/calendarLandedCountries'
+import type { CalendarLandedFilter, CalendarReminderImportance, CalendarReminderLeadMinutes } from '@capabilities/event-watch/browser'
+import type { CalendarLandedCountrySelection } from '@capabilities/event-watch/browser'
 import {
   intelligenceReminderClient,
   type CalendarReminderClient,

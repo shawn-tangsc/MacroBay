@@ -1,4 +1,4 @@
-import { areConsecutiveUsEquityTradingDays } from '../service/intelligence/macro-calendar/tradingDayCalendar'
+import { areConsecutiveUsEquityTradingDays } from '@capabilities/event-watch/browser'
 
 /**
  * ETF net flow summed over a window of trading rows.

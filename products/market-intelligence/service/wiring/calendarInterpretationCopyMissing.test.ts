@@ -7,7 +7,7 @@ import { ensureCalendarStandardTables, upsertCalendarStandardRow }
   from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { readCalendarInterpretation }
-  from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+  from '@capabilities/event-watch'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'

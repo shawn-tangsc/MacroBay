@@ -1,17 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
-import { tierOfMetricKey } from '@capabilities/event-watch'
-import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
+import { tierOfMetricKey } from '@capabilities/event-watch/browser'
+import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from '@capabilities/event-watch/browser'
 import {
   enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import {
   recordEvidenceTaskSteps, type EvidenceGroupQueuedRow, type EvidenceGroupTask,
   type ManualBackfillLogFn, type ManualEvidenceGroupPort
 } from './calendarEvidenceGroupAttach'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
-import { parseWebBackfillJson } from '@capabilities/event-watch'
+import { parseWebBackfillJson } from '@capabilities/event-watch/browser'
 import {
   enqueueWebMetadata, ensureWebMetadataTable, webMetadataPolicy, type WebMetadataField
 } from './marketCalendarWebMetadata'
@@ -24,7 +24,7 @@ import {
   calendarBackfillItems, type CalendarBackfillDayStateResult, type CalendarBackfillItem,
   type CalendarBackfillItemState, type CalendarBackfillStateResult,
   type RequestCalendarBackfillResult, type RequestTodayBackfillResult
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 /**
  * **读者能不能自己按一下、让丑牛现在就去查**（用户 2026-12-10；Chief 六条判据）。

@@ -1,9 +1,9 @@
-import type { MacroCalendarRevision } from '@capabilities/event-watch'
+import type { MacroCalendarRevision } from '@capabilities/event-watch/browser'
 import { conventionReleaseInstant } from './macroCalendarConventionTime'
 import type { MacroCalendarRepository } from '@capabilities/event-watch'
-import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
-import { formatBlsCalendarValue } from '@capabilities/event-watch'
-import { macroCalendarConsensusFallback } from '@capabilities/event-watch'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
+import { formatBlsCalendarValue } from '@capabilities/event-watch/browser'
+import { macroCalendarConsensusFallback } from '@capabilities/event-watch/browser'
 import { resolveDisplayedReleaseTime } from './macroCalendarConventionTime'
 import { projectReaderVisibleEvents } from './macroCalendarReaderProjection'
 

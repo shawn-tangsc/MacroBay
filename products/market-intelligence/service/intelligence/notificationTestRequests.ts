@@ -8,7 +8,7 @@ export type TestNotificationPayload = Omit<NotificationSubmitRequest, 'eventType
 import type {
   CalendarLandedTestCandidate,
   CalendarUpcomingTestCandidate
-} from './macro-calendar/calendarNotificationTestCandidates'
+} from '@capabilities/event-watch/browser'
 
 /**
  * 三条测试消息的**成品句**（中英各一份）。

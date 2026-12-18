@@ -13,8 +13,8 @@
  * 那几个码表守卫会正确地把它判成「产品目录码跑到白名单外」，而且同一族新增一个测度就得改一次。
  * 这里的判断本来也是按族做的（「非农分项都不进名字位」），前缀才如实表达这一点。
  */
-import { marketCalendarTierByMetricKey } from '@capabilities/event-watch'
-import { tierOfMetricKey } from '@capabilities/event-watch'
+import { marketCalendarTierByMetricKey } from '@capabilities/event-watch/browser'
+import { tierOfMetricKey } from '@capabilities/event-watch/browser'
 
 /** 一条「有意不纳入」规则：前缀 → 一句话理由。 */
 export type UntieredRule = Readonly<{ prefix: string; reason: string }>

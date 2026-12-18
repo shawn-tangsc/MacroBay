@@ -1,4 +1,4 @@
-import { isBlsOfficialCalendarUnavailable } from '@capabilities/event-watch'
+import { isBlsOfficialCalendarUnavailable } from '@capabilities/event-watch/browser'
 
 /**
  * 读者主列表的投影条件：哪些官方事件**现在**不该占着列表。

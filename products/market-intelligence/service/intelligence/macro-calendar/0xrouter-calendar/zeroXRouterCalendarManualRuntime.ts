@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import { collectingCalendarFeedIds } from '@capabilities/event-watch'
+import { collectingCalendarFeedIds } from '@capabilities/event-watch/browser'
 import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
 import type { MarketCollectionContext } from '@capabilities/event-watch'
 import { createZeroXRouterCalendarCollectionService } from '@capabilities/event-watch'
 import { createZeroXRouterCalendarRefreshService } from '@capabilities/event-watch'
-import { calendarRecord } from '@capabilities/event-watch'
+import { calendarRecord } from '@capabilities/event-watch/browser'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { statfsSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -15,14 +15,14 @@ import type { MacroCalendarSqlite } from '@capabilities/event-watch'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
 import { readStandardProjectionFrom } from '@capabilities/event-watch'
 import type { MacroCalendarValueOverrides } from '@capabilities/event-watch'
-import { withoutWebBackfillActuals } from '@capabilities/event-watch'
-import { readCalendarValueIdentities } from '@capabilities/event-watch'
+import { withoutWebBackfillActuals } from '@capabilities/event-watch/browser'
+import { readCalendarValueIdentities } from '@capabilities/event-watch/browser'
 import { createMarketCalendarRefreshAttemptStore, latestAttemptFor, readWorstEnabledCollection } from '@capabilities/event-watch'
 import { notifyMacroEventLandings, selectLandedReleases, type LandedReleaseFilter, type MacroEventLandedSubmit } from '../../signals/macroEventLandedNotifier'
 import { notifyCalendarRefreshFailed, readerCalendarDay, MARKET_CALENDAR_REFRESH_SOURCE_LABEL } from './marketCalendarRefreshNotifier'
 import { marketCalendarPublicPolicy, type MarketCalendarFreshness, type MarketCalendarRefreshNowResult,
   type MarketCalendarRefreshResult, type MarketCalendarSource, type MarketCalendarRefreshAttempt, type MarketCalendarScope,
-  isMarketCalendarScope } from '@capabilities/event-watch'
+  isMarketCalendarScope } from '@capabilities/event-watch/browser'
 
 type CollectionDependencies = Parameters<typeof createZeroXRouterCalendarCollectionService>[0]
 type RepositoryDependencies = Parameters<typeof createMarketCalendarEventRepository>[0]

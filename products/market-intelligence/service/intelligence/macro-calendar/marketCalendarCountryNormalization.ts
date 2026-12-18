@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
-import { toAlpha2Country } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
+import { toAlpha2Country } from '@capabilities/event-watch/browser'
 
 /**
  * **国家码一次性归一到 alpha-2**（迁移 15，用户 2026-11-16 批）。

@@ -1,6 +1,6 @@
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { sessionReadingsDate } from '../../../contracts/dailyBriefingSession'
-import { usEquityCalendarDay } from '../macro-calendar/tradingDayCalendar'
+import { usEquityCalendarDay } from '@capabilities/event-watch/browser'
 import {
   briefingDisplayNumbers,
   formatBriefingChangeDisplay,

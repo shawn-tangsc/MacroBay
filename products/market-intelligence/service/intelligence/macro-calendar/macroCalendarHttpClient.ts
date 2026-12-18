@@ -1,9 +1,9 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
+import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '@capabilities/event-watch/browser'
 import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
-import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
-import { buildBlsObservedValuesRequest } from '@capabilities/event-watch'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
+import { buildBlsObservedValuesRequest } from '@capabilities/event-watch/browser'
 
 export type MacroCalendarHttpResult =
   | { ok: true; descriptorId: string; status: number; acceptedBytes: number; body: string; contentType: string }

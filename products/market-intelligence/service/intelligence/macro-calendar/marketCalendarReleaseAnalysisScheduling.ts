@@ -2,16 +2,16 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import {
   assessMarketCalendarSurprise, exceedsSurpriseTrigger, marketCalendarSurprisePolicy
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import {
   createMarketCalendarAnalysisDueTable, marketCalendarAnalysisReleaseKey,
   type MarketCalendarAnalysisDueRow, type MarketCalendarAnalysisTriggerBasis
 } from './marketCalendarAnalysisDueTable'
 import {
   marketCalendarReleaseGroupByMetricKey, marketCalendarReleaseGroupPrimary, tierOfMetricKey
-} from '@capabilities/event-watch'
-import { calendarImportanceGradeForRow } from '@capabilities/event-watch'
-import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
+import { calendarImportanceGradeForRow } from '@capabilities/event-watch/browser'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch/browser'
 
 /**
  * 日历发布分析的**写入口**（口径 §3.6；扫描与入队在另一线，见 `marketCalendarAnalysisDueTable`）。

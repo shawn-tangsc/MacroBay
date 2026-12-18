@@ -3,7 +3,7 @@ import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary,
   marketCalendarTier1MetricKeys
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 /**
  * 一级指标的下次发布——「未来 7 天」那一栏在**无法判定高影响事件**时摆出来的真实内容

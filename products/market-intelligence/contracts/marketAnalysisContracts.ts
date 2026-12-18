@@ -90,7 +90,7 @@ export const MARKET_ANALYSIS_POLICY_PATH_CAVEATS = Object.freeze({
   projectionsFromLatestSepMeeting: 'projections-from-latest-sep-meeting'
 } as const)
 
-import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/event-watch'
+import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/event-watch/browser'
 export { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS }
 
 export const MARKET_ANALYSIS_ID_PREFIXES = Object.freeze({

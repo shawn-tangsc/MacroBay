@@ -62,7 +62,7 @@ const eventTypeOf = (row: StandardMonthRow): MarketCalendarEvent['eventType'] =>
  * 既有调用方的 import 一行不改。反查（UUID → 标准行）与写入口读同一个派生。
  */
 export { calendarEventKeyOfIdentity }
-export type { CalendarEventIdentity } from '@capabilities/event-watch'
+export type { CalendarEventIdentity } from '../schema/marketCalendarEventIdentity'
 
 export function eventKeyForIdentity(row: StandardMonthRow): string {
   return calendarEventKeyOfIdentity(row)

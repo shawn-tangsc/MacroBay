@@ -1,5 +1,5 @@
-import type { MarketCalendarRefreshAttempt } from '@capabilities/event-watch'
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
+import type { MarketCalendarRefreshAttempt } from '@capabilities/event-watch/browser'
+import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { calendarDisplayDate, type CalendarEventItem } from './economicCalendarDayModel'
 
 /**

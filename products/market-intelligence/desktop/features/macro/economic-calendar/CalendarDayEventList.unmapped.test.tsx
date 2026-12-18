@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
 import { CalendarDayEventList } from './CalendarDayEventList'
 
 /**

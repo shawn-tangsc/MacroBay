@@ -8,7 +8,7 @@ import {
   type SaveMacroCalendarProviderInput,
   type DashboardSourceConnectionResult,
   type MacroCalendarProviderScheduleResult
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 
 const productId = 'market-intelligence'
 

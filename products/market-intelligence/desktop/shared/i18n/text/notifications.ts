@@ -1,6 +1,6 @@
 import type { NotificationCopyTableSet } from '@platform/notifications/contracts/notificationCopyPort'
 
-import { indicatorNames } from '../../../../contracts/indicatorNames'
+import { indicatorNames } from '@capabilities/event-watch/browser'
 import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
 import { newsArrivalTemplates } from '../../../../contracts/newsArrivalSentences'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'

@@ -10,8 +10,11 @@ import {
 } from '../../../contracts/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { calendarInterpretationNotifTitle, renderCalendarInterpretationNotification }
-  from './calendarInterpretationPush'
+  from '@capabilities/event-watch'
 import { calendarValueFilledNotifTitle, renderCalendarValueFilledNotification } from './calendarValueFilledJudge'
+import { installLegacyCalendarPorts } from '../application/calendarPortBindings'
+
+installLegacyCalendarPorts()
 
 /**
  * **推送文案的单一来源守卫（落在取用位置）** —— B 方案（用户/Chief 2026-12-13 定）。
@@ -23,7 +26,10 @@ import { calendarValueFilledNotifTitle, renderCalendarValueFilledNotification } 
  * 反向用例：把任一句写回这两个文件（哪怕只是改成从字面量返回），第一条就红。
  * 等值断言留着防漂移：两边各自改，它会红。
  */
-const pushFiles = ['calendarInterpretationPush.ts', 'calendarValueFilledJudge.ts'] as const
+const pushFiles = [
+  join(__dirname, '../../../../../capabilities/event-watch/macro-calendar/calendarInterpretationPush.ts'),
+  join(__dirname, 'calendarValueFilledJudge.ts')
+] as const
 
 /** 推送里读者能看到的四类句子：两条通知 × 中英 × 标题/理由。 */
 const visibleSentences = [
@@ -33,7 +39,7 @@ const visibleSentences = [
   '你打开了日历事件的网上补值通知。', 'You turned on web value updates for calendar events.'
 ]
 
-const sourceOf = (file: (typeof pushFiles)[number]): string => readFileSync(join(__dirname, file), 'utf8')
+const sourceOf = (file: (typeof pushFiles)[number]): string => readFileSync(file, 'utf8')
 
 describe('推送标题与理由：唯一来源是文案表，推送文件里不许再写可见字面量', () => {
   it('取用位置：两个推送文件里一句可见标题/理由都不出现', () => {

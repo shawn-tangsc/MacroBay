@@ -10,10 +10,10 @@ import { EXPECTATION_BIN_PX } from './ExpectationChart'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { readFileSync } from 'node:fs'
 import { productText } from '../../shared/i18n/productText'
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
-import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
 /**

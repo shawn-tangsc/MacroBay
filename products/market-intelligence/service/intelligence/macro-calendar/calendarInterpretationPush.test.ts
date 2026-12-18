@@ -5,7 +5,7 @@ import { missingRenderedField } from '@platform/notifications/runtime/notificati
 import {
   buildCalendarInterpretationRequest, calendarInterpretationNotifTitle, interpretationPeriodLabelOf,
   renderCalendarInterpretationNotification, CALENDAR_INTERPRETATION_EVENT_ID
-} from './calendarInterpretationPush'
+} from '@capabilities/event-watch'
 import { interpretationObjectOf } from '../../wiring/calendarInterpretation'
 
 /**

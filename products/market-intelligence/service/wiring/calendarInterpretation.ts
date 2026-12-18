@@ -1,34 +1,29 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MarketCalendarEvent, MarketCalendarPage } from '@capabilities/event-watch'
+import type { MarketCalendarEvent, MarketCalendarPage } from '@capabilities/event-watch/browser'
 
-import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
+import { createCalendarInterpretationGenerator } from '@capabilities/event-watch'
 import {
   calendarInterpretationDshTimeoutMs, createCalendarInterpretationDshInvoke, type CalendarInterpretationDshRuntime
-} from '../intelligence/macro-calendar/interpretation/calendarInterpretationDshInvoke'
-import { createCalendarInterpretationIoStore, type CalendarInterpretationIoStore }
-  from '../intelligence/macro-calendar/interpretation/calendarInterpretationIoStore'
+} from '@capabilities/event-watch/browser'
+import { createCalendarInterpretationIoStore, type CalendarInterpretationIoStore } from '@capabilities/event-watch'
 import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../../contracts/analysisDshRoles'
 import { resolveDshRuntimeForRole } from '../intelligence/analysis/analysisDshRuntime'
-import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
-  from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
-import { interpretationFactsOfEvent }
-  from '../intelligence/macro-calendar/interpretation/calendarInterpretationFacts'
+import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService } from '@capabilities/event-watch'
+import { interpretationFactsOfEvent } from '@capabilities/event-watch/browser'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { createWorkLogWritePoints, type WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
-import { createCalendarInterpretationOnRelease, calendarBackfillLogFields }
-  from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
-import { setCalendarInterpretationReleaseRunner }
-  from '../intelligence/macro-calendar/interpretation/calendarInterpretationReleaseBridge'
+import { createCalendarInterpretationOnRelease, calendarBackfillLogFields } from '@capabilities/event-watch'
+import { setCalendarInterpretationReleaseRunner } from '@capabilities/event-watch/browser'
 import {
   readCalendarInterpretation, recordCalendarInterpretationDelivered
-} from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+} from '@capabilities/event-watch/browser'
 import {
   buildCalendarInterpretationRequest, interpretationPeriodLabelOf, renderCalendarInterpretationNotification
-} from '../intelligence/macro-calendar/calendarInterpretationPush'
-import { macroCalendarAuthor } from '../intelligence/macro-calendar/macroCalendarAuthor'
+} from '@capabilities/event-watch/browser'
+import { macroCalendarAuthor } from '@capabilities/event-watch/browser'
 
 /**
  * 日历「事件解读」的装配：用哪份库、哪个模型实例、哪个读口。

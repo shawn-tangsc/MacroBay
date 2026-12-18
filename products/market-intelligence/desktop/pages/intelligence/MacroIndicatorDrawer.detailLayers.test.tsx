@@ -7,7 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
-import type { MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
+import type { MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 
 /**
  * **同时只能有一层详情开着**（界面设计 2026-11-26 复核项）。

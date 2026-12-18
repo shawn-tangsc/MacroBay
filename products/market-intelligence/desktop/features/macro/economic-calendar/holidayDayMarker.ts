@@ -1,4 +1,4 @@
-import type { MarketCalendarDayNote } from '@capabilities/event-watch'
+import type { MarketCalendarDayNote } from '@capabilities/event-watch/browser'
 
 /**
  * 一天的休市标记：**主句一条、ⓘ 一到两段**（R47 文案键定稿表 v8 + 界面设计四条）。

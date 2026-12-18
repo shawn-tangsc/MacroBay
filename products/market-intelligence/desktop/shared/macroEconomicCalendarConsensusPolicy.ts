@@ -1,4 +1,4 @@
-import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
+import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 
 /**
  * Renderer-owned admission policy for the market consensus fields of a public Macro

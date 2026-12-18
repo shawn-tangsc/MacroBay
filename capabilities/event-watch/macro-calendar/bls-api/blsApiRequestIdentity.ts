@@ -1,10 +1,10 @@
-import { CALENDAR_SUPPORT_MAILBOX } from '../calendarProductIdentity'
+import { SUPPORT_MAILBOX } from '../../application/eventWatchIdentity'
 const identityCapabilityHeader = new WeakMap<object, string>()
 
 export const localDevelopmentBlsApiRequestIdentityPolicy = Object.freeze({
-  userAgent: `BLS-CPS-Pipeline/1.0 (${CALENDAR_SUPPORT_MAILBOX})`,
+  userAgent: `BLS-CPS-Pipeline/1.0 (${SUPPORT_MAILBOX})`,
   releaseToken: '1.0',
-  supportMailbox: CALENDAR_SUPPORT_MAILBOX,
+  supportMailbox: SUPPORT_MAILBOX,
   ownedSupportDomain: 'example.com',
   supportContactOwnership: 'unverified-local-placeholder'
 } as const)

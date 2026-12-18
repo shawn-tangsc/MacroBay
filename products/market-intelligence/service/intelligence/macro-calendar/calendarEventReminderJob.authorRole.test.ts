@@ -16,8 +16,11 @@ vi.mock('../../../contracts/notificationAuthorAgent', () => ({
   notificationAuthorOf: () => authorSpy.author
 }))
 
-const { registerCalendarEventReminderJob } = await import('./calendarEventReminderJob')
-const { DEFAULT_CALENDAR_REMINDER_SETTINGS } = await import('../../../contracts/calendarEventReminder')
+import { installLegacyCalendarPorts } from '../application/calendarPortBindings'
+installLegacyCalendarPorts()
+
+const { registerCalendarEventReminderJob } = await import('@capabilities/event-watch')
+const { DEFAULT_CALENDAR_REMINDER_SETTINGS } = await import('@capabilities/event-watch')
 
 const NOW = '2026-12-04T09:00:00.000Z'
 

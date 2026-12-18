@@ -1,4 +1,4 @@
-import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
+import type { DashboardSourceConnectionResult } from '@capabilities/event-watch/browser'
 
 const productId = 'market-intelligence'
 const method = 'intelligence.dashboardSourceConnection.test'

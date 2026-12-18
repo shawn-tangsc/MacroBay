@@ -1,4 +1,4 @@
-import type { EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, IntelligenceTimelinePage, IntelligenceTimelineQuery, NormalizedMarketEvent } from '@capabilities/event-watch'
+import type { EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, IntelligenceTimelinePage, IntelligenceTimelineQuery, NormalizedMarketEvent } from '@capabilities/event-watch/browser'
 import { createMarketEventStore } from '@capabilities/event-watch'
 import { isTimelineRelevant, matchMarketEvent } from '@capabilities/intelligence'
 import type { EventMatchPolicy } from '@capabilities/intelligence'

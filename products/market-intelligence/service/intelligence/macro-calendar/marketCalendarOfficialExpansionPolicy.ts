@@ -1,5 +1,5 @@
-import { macroCalendarReleaseValueMappings } from '@capabilities/event-watch'
-import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch'
+import { macroCalendarReleaseValueMappings } from '@capabilities/event-watch/browser'
+import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch/browser'
 
 /**
  * 官方一次发布**按发布组展开**：BLS 一次公布「非农/失业率/时薪…」，那是一组身份共享同一个日期，

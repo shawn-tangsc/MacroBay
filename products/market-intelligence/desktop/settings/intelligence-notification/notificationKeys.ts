@@ -1,4 +1,4 @@
-import type { CalendarLandedFilter, CalendarReminderLeadMinutes } from '../../../contracts/calendarEventReminder'
+import type { CalendarLandedFilter, CalendarReminderLeadMinutes } from '@capabilities/event-watch/browser'
 
 /**
  * 值 → 文案键的静态表。

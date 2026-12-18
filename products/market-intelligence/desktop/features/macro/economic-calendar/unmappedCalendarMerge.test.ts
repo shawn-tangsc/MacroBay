@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   UnmappedCalendarMonthRead,
   UnmappedCalendarObservation
-} from '@capabilities/event-watch'
+} from '@capabilities/event-watch/browser'
 import type { CalendarDayItem } from './economicCalendarDayModel'
 import { mergeCalendarDaySources } from './unmappedCalendarMerge'
 

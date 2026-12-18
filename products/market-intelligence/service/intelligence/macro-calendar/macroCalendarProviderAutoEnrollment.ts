@@ -1,4 +1,4 @@
-import type { MacroCalendarProviderId } from '@capabilities/event-watch'
+import type { MacroCalendarProviderId } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 
 /**

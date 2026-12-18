@@ -1,4 +1,4 @@
-import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch'
+import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch/browser'
 import { isCurrentWriteFailure } from '@capabilities/event-watch'
 
 /**

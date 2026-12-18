@@ -1,4 +1,4 @@
-import { officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/event-watch'
+import { officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/event-watch/browser'
 import type { SourceProjectionInput } from '@capabilities/data-sources'
 
 import { productSourceProjectionInput } from './sourceProjectionInput'

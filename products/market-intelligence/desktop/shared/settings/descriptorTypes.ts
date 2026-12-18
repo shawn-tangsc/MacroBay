@@ -18,11 +18,11 @@ import { IpcChannels } from '@platform/desktop/ipc/channels'
 import {
   CALENDAR_REMINDER_LEAD_MINUTES,
   DEFAULT_CALENDAR_REMINDER_SETTINGS
-} from '../../../contracts/calendarEventReminder'
+} from '@capabilities/event-watch/browser'
 import {
   CALENDAR_LANDED_COUNTRY_CODES,
   DEFAULT_CALENDAR_LANDED_COUNTRIES
-} from '../../../contracts/calendarLandedCountries'
+} from '@capabilities/event-watch/browser'
 
 /** 六格菜单 id：与 `01-prd-structure.md` 的六格一一对应，顺序一致。 */
 export const SETTING_MENUS = [
