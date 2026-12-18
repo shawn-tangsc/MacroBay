@@ -1,5 +1,9 @@
 /**
- * 产品侧的名册实现（H 阶段）：把现有角色表投影成通用层要的 `AgentRosterPort`。
+ * 产品侧的名册实现（H 阶段，C3 显示侧切换后仍作**写校验**名册）：
+ * 把现有角色表投影成通用层要的 `AgentRosterPort`。殿显示已改由
+ * `@platform/agent-hall/contracts/capabilityRoster` 从能力注册表构建，这里只服务
+ * `createWorkLogActorPolicy`（`recordWork` 写入校验与 `workLogReader` 归并），
+ * 让其余 10 只尚未迁入能力层的角色仍可写可读，等 C3/C6 收口时再切。
  *
  * 口径：
  *  - `agentRoles`（12 只）是**主代理人**：只有它们进殿的 12 格；

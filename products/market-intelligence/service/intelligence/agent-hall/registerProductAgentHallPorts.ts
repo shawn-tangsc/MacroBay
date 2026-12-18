@@ -6,18 +6,19 @@ import { currentAgentHallReadPorts, registerAgentHallReadPorts } from '@platform
 import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/contracts/rosterRegistry'
 import { currentHallRecordVerdictPort, registerHallRecordVerdictPort } from '@platform/agent-hall/contracts/verdict'
 import { currentAgentHallCopyPort, registerAgentHallCopyPort } from '@platform/agent-hall/contracts/copy'
+import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 
 import { currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { marketIntelligenceAgentRoster } from './agentRoster'
 import { createHallRecordVerdictPort } from './hallVerdict'
 
 export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
-  if (currentAgentRoster() === undefined) registerAgentRoster(marketIntelligenceAgentRoster)
+  // 显示名册从能力注册表构建（当前只有 event-watch / we-media 两包）；写校验名册仍用产品旧表。
+  if (currentAgentRoster() === undefined) registerAgentRoster(capabilityRegistryAgentRoster)
   if (currentAgentHallCopyPort() === undefined) {
     registerAgentHallCopyPort({
       resolve: (language, key, params) => {

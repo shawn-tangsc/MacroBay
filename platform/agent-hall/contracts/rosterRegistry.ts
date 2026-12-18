@@ -4,7 +4,11 @@
  *  - `agentHallActorPolicy()`：写权限（名册全体 + 固定角色）、lead 清单、小弟→所属 lead；
  *  - `agentHallProjection()` 里的 `roster`：显示名单（**不放头像 URL**，头像走渲染层 URL 表）。
  *
- * 两处注册（写权限一份、显示名单一份）会让「谁能写」和「殿上画谁」漂开，所以这里只留一个口；
+ * 2026-12-18 C3 显示侧提前：注册进来的是由 `capabilities/generated/capabilityRegistry.ts`
+ * 构建的**显示名册**（当前只有 event-watch / we-media 两包）；`recordWork` 的写入校验
+ * 暂仍由产品旧表 `createWorkLogActorPolicy` 负责（其余 10 只不回归），等它们迁完再统一收口。
+ *
+ * 当前这里只注册显示名单一份；写校验仍走产品旧表。等 C3/C6 收口后，同一份注册回写权限。
  * 重复注册直接抛——装配期第二次注册就是接错线。
  */
 import {

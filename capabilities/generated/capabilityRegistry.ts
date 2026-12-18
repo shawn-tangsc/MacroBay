@@ -19,17 +19,39 @@ export const capabilityRegistry = [
       "agents": [
         {
           "id": "zodiac-ox",
-          "role": "lead"
+          "role": "lead",
+          "title": {
+            "zh-CN": "丑牛",
+            "en-US": "Ox"
+          },
+          "roleTitle": {
+            "zh-CN": "事件监听台",
+            "en-US": "Event desk"
+          },
+          "color": "orange",
+          "order": 200
         },
         {
           "id": "ox-division-fetcher",
           "role": "deputy",
-          "owner": "zodiac-ox"
+          "owner": "zodiac-ox",
+          "title": {
+            "zh-CN": "铁角",
+            "en-US": "Tiejiao"
+          },
+          "color": "orange",
+          "order": 801
         },
         {
           "id": "ox-division-checker",
           "role": "deputy",
-          "owner": "zodiac-ox"
+          "owner": "zodiac-ox",
+          "title": {
+            "zh-CN": "弯角",
+            "en-US": "Wanjiao"
+          },
+          "color": "orange",
+          "order": 802
         }
       ],
       "entrypoints": [
@@ -76,37 +98,83 @@ export const capabilityRegistry = [
       "agents": [
         {
           "id": "zodiac-snake",
-          "role": "lead"
+          "role": "lead",
+          "title": {
+            "zh-CN": "巳蛇",
+            "en-US": "Snake"
+          },
+          "roleTitle": {
+            "zh-CN": "新闻编辑部",
+            "en-US": "Newsroom"
+          },
+          "color": "green",
+          "order": 600
         },
         {
           "id": "publish-writer-bailin",
           "role": "deputy",
-          "owner": "zodiac-snake"
+          "owner": "zodiac-snake",
+          "title": {
+            "zh-CN": "白鳞",
+            "en-US": "Bailin"
+          },
+          "color": "green",
+          "order": 601
         },
         {
           "id": "publish-writer-qinglin",
           "role": "deputy",
-          "owner": "zodiac-snake"
+          "owner": "zodiac-snake",
+          "title": {
+            "zh-CN": "青鳞",
+            "en-US": "Qinglin"
+          },
+          "color": "green",
+          "order": 602
         },
         {
           "id": "publish-writer-molin",
           "role": "deputy",
-          "owner": "zodiac-snake"
+          "owner": "zodiac-snake",
+          "title": {
+            "zh-CN": "墨鳞",
+            "en-US": "Molin"
+          },
+          "color": "green",
+          "order": 603
         },
         {
           "id": "publish-writer-jinlin",
           "role": "deputy",
-          "owner": "zodiac-snake"
+          "owner": "zodiac-snake",
+          "title": {
+            "zh-CN": "金鳞",
+            "en-US": "Jinlin"
+          },
+          "color": "green",
+          "order": 604
         },
         {
           "id": "publish-writer-yinlin",
           "role": "deputy",
-          "owner": "zodiac-snake"
+          "owner": "zodiac-snake",
+          "title": {
+            "zh-CN": "银鳞",
+            "en-US": "Yinlin"
+          },
+          "color": "green",
+          "order": 605
         },
         {
           "id": "publish-material-canglin",
           "role": "deputy",
-          "owner": "zodiac-snake"
+          "owner": "zodiac-snake",
+          "title": {
+            "zh-CN": "苍鳞",
+            "en-US": "Canglin"
+          },
+          "color": "green",
+          "order": 606
         }
       ],
       "entrypoints": [

@@ -37,6 +37,8 @@ const DATA_SOURCES_ROOT = 'capabilities/data-sources'
 const CAPABILITY_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** 能力包渲染层入口（设计 §2.3 的 `ui/index.ts`）：只给渲染层，主进程不得 import。 */
 const CAPABILITY_UI_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
+/** 平台只读的生成注册表（设计 §10 G1 显式允许）：不是能力实现，只含声明与懒加载入口。 */
+const CAPABILITY_GENERATED_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/generated/`, 'u')
 /** data-sources 的渲染层入口（§3.1.1）：跨根只允许走到这一个 ui/ 目录入口。 */
 const DATA_SOURCES_UI_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** data-sources 的浏览器安全纯值入口（§3.1.1 补充，Chief 2026-12-18）：跨根只允许走到这个入口。 */
@@ -76,7 +78,7 @@ export function generalLayerImportViolations(files: readonly ScannedFile[]): str
   for (const { path, source } of files) {
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
-      if (target !== undefined && isUnder(target, CAPABILITY_ROOT)) {
+      if (target !== undefined && isUnder(target, CAPABILITY_ROOT) && !CAPABILITY_GENERATED_ENTRY.test(target)) {
         offenders.push(`${path}:${line} imports ${specifier}（通用层 → 能力层）`)
       }
     }
@@ -386,6 +388,20 @@ describe('the boundary rules themselves go red', () => {
       'platform/jobs/index.ts:1 imports @capabilities/calendar（通用层 → 能力层）',
       'apps/desktop-shell/src/main.ts:1 imports ../../../capabilities/calendar（通用层 → 能力层）'
     ])
+  })
+
+  it('allows the generated capability registry in the general layer (G1 exception)', () => {
+    const offenders = generalLayerImportViolations([
+      {
+        path: 'platform/agent-hall/contracts/capabilityRoster.ts',
+        source: fromSpecifier('@capabilities/generated/capabilityRegistry')
+      },
+      {
+        path: 'platform/agent-hall/contracts/capabilityRoster.ts',
+        source: fromSpecifier('@platform/capability-registry/types')
+      }
+    ])
+    expect(offenders).toEqual([])
   })
 
   it('flags a product import and a product token in the capability layer (G2)', () => {

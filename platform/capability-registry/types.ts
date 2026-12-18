@@ -20,6 +20,11 @@ export type CapabilityAgentDeclaration = Readonly<{
   /** 小弟的主人：必须是同包唯一 lead 的 id。 */
   owner?: string
   title?: LocalizedText
+  /** 岗位名（如「事件监听台」，两语都给）；首页/殿角色卡副标题。 */
+  roleTitle?: LocalizedText
+  color?: string
+  /** 名册排序（lead 之间按它排；deputy 不占格）。 */
+  order?: number
   summary?: LocalizedText
   /** 人设模块：包内相对路径或模块引用。 */
   persona?: string | CapabilityModuleRef

@@ -195,12 +195,18 @@ export function validateCapabilityManifests(
             add(`${label}: deputy "${agent.id}" 的 owner "${agent.owner}" 不是本包 lead "${leadId}"`)
           }
         }
-        for (const field of ['title', 'summary'] as const) {
+        for (const field of ['title', 'roleTitle', 'summary'] as const) {
           const value = agent[field]
           if (value !== undefined) {
             const problem = localizedTextProblem(value, `${label} agent "${agent.id}" ${field}`)
             if (problem !== undefined) add(problem)
           }
+        }
+        if (agent.color !== undefined && !nonEmptyString(agent.color)) {
+          add(`${label}: agent "${agent.id}" color 不能为空`)
+        }
+        if (agent.order !== undefined && (typeof agent.order !== 'number' || !Number.isFinite(agent.order))) {
+          add(`${label}: agent "${agent.id}" order 必须是有限数字`)
         }
         if (agent.persona !== undefined) {
           const problem = moduleFileProblem(directory, agent.persona, `${label} agent "${agent.id}" persona`)

@@ -37,6 +37,11 @@ export {
   type RosterAgent,
   type WorkLogActorPolicy
 } from './contracts/actorRoster'
+export {
+  capabilityRegistryAgentRoster,
+  rosterAgentsFromCapabilityRegistry,
+  type CapabilityRosterEntry
+} from './contracts/capabilityRoster'
 
 export {
   projectSessionSlotDelayed,
