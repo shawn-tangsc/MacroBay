@@ -44,12 +44,6 @@ export function isAgentCompatibleModel(
   return hasClaudeCodeRuntimeCapability(model)
 }
 
-export function isClaudeCodeCompatibleModel(provider: AgentModelCompatibleProvider, model: ModelDefinition): boolean {
-  void provider
-  if (!isChatModel(model)) return false
-  return hasClaudeCodeRuntimeCapability(model)
-}
-
 export function resolveAgentModelCompatibility(
   provider: AgentModelCompatibleProvider,
   model: ModelDefinition,
