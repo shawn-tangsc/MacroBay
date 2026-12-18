@@ -17,12 +17,13 @@ import { useClockCalendarWindow } from './useUpcomingStructureDays'
  */
 let reads: string[] = []
 const reader = async (month: string): Promise<null> => { reads.push(month); return null }
+const metricConceptOf = (metricKey: string): string => metricKey
 let latest: ReturnType<typeof useClockCalendarWindow> | undefined
 let root: ReturnType<typeof createRoot> | undefined
 
 function Probe({ nowIso }: Readonly<{ nowIso: string }>): null {
   latest = useClockCalendarWindow({
-    enabled: true, readCalendarMonth: reader, asOf: nowIso, nowIso, today: '2026-12-09', locale: 'zh-CN'
+    metricConceptOf, enabled: true, readCalendarMonth: reader, asOf: nowIso, nowIso, today: '2026-12-09', locale: 'zh-CN'
   })
   return null
 }

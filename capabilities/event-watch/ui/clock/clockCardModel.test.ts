@@ -8,11 +8,14 @@ import {
 import { clockCardText } from './clockCardText'
 
 const text = clockCardText['zh-CN']
+/** 测试夹具：概念表留产品，这里只模拟它对这些码的映射。 */
+const metricConceptOf = (metricKey: string): string =>
+  metricKey.split('.').filter((part) => part !== 'SA' && part !== 'NSA').join('.')
 
 /** 每处都带上名字与四类名：名字盒宽度只能按文字算，浮层里的指标名也来自同一份文案。 */
-const build = (input: Omit<Parameters<typeof buildClockCardModel>[0], 'names' | 'categoryNames'>):
+const build = (input: Omit<Parameters<typeof buildClockCardModel>[0], 'names' | 'categoryNames' | 'metricConceptOf'>):
 ReturnType<typeof buildClockCardModel> => buildClockCardModel({
-  names: text.names, categoryNames: text.categories, ...input
+  names: text.names, categoryNames: text.categories, metricConceptOf, ...input
 })
 
 /**
@@ -274,9 +277,9 @@ describe('the ring carries four category arrows', () => {
 
   it('maps every tier-1 code to exactly one category and throws on an unknown one', () => {
     for (const concept of Object.keys(clockCategoryByConcept)) {
-      expect(clockRingCategories).toContain(clockCategoryOf(concept))
+      expect(clockRingCategories).toContain(clockCategoryOf(concept, metricConceptOf))
     }
-    expect(() => clockCategoryOf('US.NOT.A.CODE')).toThrow(/没有登记大类/u)
+    expect(() => clockCategoryOf('US.NOT.A.CODE', metricConceptOf)).toThrow(/没有登记大类/u)
   })
 
   /** 排期读不到：不画箭头，但要有交代（进 ⓘ），不许静默消失。 */

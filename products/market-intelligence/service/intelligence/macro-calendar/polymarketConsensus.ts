@@ -1,4 +1,4 @@
-import { metricConceptByMetricKey } from '@capabilities/event-watch/browser'
+import { metricConceptByMetricKey } from '../../../contracts/metricKeyConcept'
 import { polymarketEventUrl } from '../polymarketEventUrl'
 import { checkConsensusCandidate, weightedMedianFromBuckets, type ConsensusBucket } from './marketConsensusFromBuckets'
 

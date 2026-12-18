@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { marketCalendarCodeTable } from '@capabilities/event-watch/browser'
 import { clockCategoryOf, clockRingCategories } from './clockRingCategories'
 import { clockRingConcepts, clockRingNameKeys } from './clockScheduleMetrics'
 import { clockCardText } from './clockCardText'
+
+/** 测试夹具：概念表留产品，这里只模拟它对这些码的映射。 */
+const metricConceptOf = (metricKey: string): string =>
+  metricKey.split('.').filter((part) => part !== 'SA' && part !== 'NSA').join('.')
 
 /**
  * 环上清单的守卫（Chief 2026-11-21）：
@@ -18,7 +21,7 @@ const tier1Active = Object.freeze(Object.entries(marketCalendarCodeTable)
 
 describe('the ring catalogue follows the code table', () => {
   it('covers exactly the tier-1 active concepts', () => {
-    expect(clockRingConcepts.map((entry) => entry.concept).sort())
+    expect(clockRingConcepts(metricConceptOf).map((entry) => entry.concept).sort())
       .toEqual(tier1Active.map((entry) => entry.concept).sort())
     // 每个概念都登记了牌名键：新增一级码必须补登记的判据。
     for (const entry of tier1Active) expect(clockRingNameKeys[entry.concept]).toBeDefined()
@@ -30,9 +33,9 @@ describe('the ring catalogue follows the code table', () => {
    */
   it('puts every tier-1 concept into exactly one of the four categories', () => {
     for (const { concept } of tier1Active) {
-      expect(clockRingCategories, `${concept} 必须归到四类之一`).toContain(clockCategoryOf(concept))
+      expect(clockRingCategories, `${concept} 必须归到四类之一`).toContain(clockCategoryOf(concept, metricConceptOf))
     }
-    expect(() => clockCategoryOf('US.NOT.A.CODE')).toThrow(/没有登记大类/u)
+    expect(() => clockCategoryOf('US.NOT.A.CODE', metricConceptOf)).toThrow(/没有登记大类/u)
   })
 
   it('takes the ring names verbatim from the code table, in both languages', () => {

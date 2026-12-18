@@ -10,6 +10,7 @@ import { clockScheduleMetrics } from '@capabilities/event-watch/ui'
 import { clockCardText } from '@capabilities/event-watch/ui'
 import { useClockCalendarWindow } from '@capabilities/event-watch/ui'
 import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
+import { metricConceptOf } from '../../../contracts/metricKeyConcept'
 
 type DashboardText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']
 /** 这里只用到政策路径那几句文案；收窄到用到的部分，免得为了它把整份看板文案传进来。 */
@@ -60,6 +61,7 @@ export function ClockCardSlot({
    * 读不到就当这 30 天没有——这些小标是补充信息，不许因为它读不到让整张卡报错。
    */
   const { days: structure, survey } = useClockCalendarWindow({
+    metricConceptOf,
     enabled: readCalendarMonth !== undefined,
     ...(readCalendarMonth === undefined ? {} : { readCalendarMonth }),
     asOf: nowIso,
@@ -75,10 +77,12 @@ export function ClockCardSlot({
     model={buildClockCardModel({
       today,
       now: nowIso,
+      metricConceptOf,
       names: cardText.names,
       categoryNames: cardText.categories,
       structure,
       metrics: clockScheduleMetrics({
+        metricConceptOf,
         today,
         // **只传显示串**：这一层传对象进去，中心那行就会渲染成 `[object Object]`（2026-12-04 真机）。
         surveyExpectations: Object.fromEntries(Object.entries(survey).map(([concept, entry]) => [concept, entry.value])),

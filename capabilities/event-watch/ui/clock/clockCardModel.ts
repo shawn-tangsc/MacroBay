@@ -77,6 +77,8 @@ export function buildClockCardModel(input: Readonly<{
   today: string
   now?: string
   metrics: readonly ClockScheduleMetric[]
+  /** 指标码 → 概念串；由调用方注入（概念表留产品）。 */
+  metricConceptOf: (metricKey: string) => string
   /** 指标名（`nameKey` → 文字）：浮层里逐条写名字用。 */
   names: Readonly<Record<string, string>>
   /** 四个大类名（利率 / CPI / 非农 / PCE）：只有这四个词上环。 */
@@ -253,6 +255,7 @@ type ClockRingPublished = Readonly<{
 function buildRingArrows(input: Readonly<{
   today: string
   metrics: readonly ClockScheduleMetric[]
+  metricConceptOf: (metricKey: string) => string
   names: Readonly<Record<string, string>>
   categoryNames: Readonly<Record<ClockRingCategory, string>>
 }>): Readonly<{ arrows: readonly ClockRingArrow[]; notes: readonly ClockRingNote[] }> {
@@ -266,7 +269,7 @@ function buildRingArrows(input: Readonly<{
     else list.push(entry)
   }
   for (const metric of input.metrics) {
-    const category = clockCategoryOf(metric.metricKey)
+    const category = clockCategoryOf(metric.metricKey, input.metricConceptOf)
     const last = metric.lastRelease
     if (last !== undefined) {
       const daysAgo = clockDayGap(last.date, input.today)

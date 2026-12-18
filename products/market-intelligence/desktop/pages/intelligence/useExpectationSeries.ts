@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import type { PolicyPathOutcome } from '../../../contracts/policyPath'
 
-import { metricConceptOf } from '@capabilities/event-watch/browser'
+import { metricConceptOf } from '../../../contracts/metricKeyConcept'
 
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import {

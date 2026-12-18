@@ -23,6 +23,9 @@ const ASSET = 'capabilities/event-watch/ui/clock/assets/clock-rim.webp'
 const SHIPPED_SHA256 = '075ff75a59984ba999dfbfa9a2b6a7b29ec6c3ff49eeff72a4c67a4d6a84a381'
 const CSS = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
 const CARD = readFileSync('capabilities/event-watch/ui/clock/ClockCard.tsx', 'utf8')
+/** 测试夹具：概念表留产品，这里只模拟它对这些码的映射。 */
+const metricConceptOf = (metricKey: string): string =>
+  metricKey.split('.').filter((part) => part !== 'SA' && part !== 'NSA').join('.')
 
 describe('the rim is the user’s image, only scaled', () => {
   it('ships the scaled cut unchanged', () => {
@@ -155,7 +158,7 @@ describe('name plates sit on the metal band', () => {
       { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', nextRelease: { date: '2026-12-09', expected: '89.3%' } },
       { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-10', expected: '3.7%' } }
     ]
-    const model = buildClockCardModel({ today: '2026-11-24', names: {}, categoryNames: {
+    const model = buildClockCardModel({ today: '2026-11-24', metricConceptOf, names: {}, categoryNames: {
       rate: '利率', cpi: 'CPI', payrolls: '非农', pce: 'PCE' }, metrics })
     const boxes = model.arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
     expect(boxes).toHaveLength(4)

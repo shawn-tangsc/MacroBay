@@ -6,8 +6,8 @@
  * all day and a value without an as-of is unfalsifiable.
  */
 
-import { metricConceptOf } from '@capabilities/event-watch/browser'
 import { readEventMetricKeys } from '@capabilities/event-watch/browser'
+import { metricConceptOf } from './metricKeyConcept'
 
 export const POLICY_PATH_OUTCOMES = ['no-change', 'hike-25', 'hike-50-plus', 'cut-25', 'cut-50-plus'] as const
 export type PolicyPathOutcome = typeof POLICY_PATH_OUTCOMES[number]

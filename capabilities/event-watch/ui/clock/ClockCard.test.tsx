@@ -14,10 +14,13 @@ import { clockCardText } from './clockCardText'
 
 const text = clockCardText['zh-CN']
 const today = '2026-11-24'
+/** 测试夹具：概念表留产品，这里只模拟它对这些码的映射。 */
+const metricConceptOf = (metricKey: string): string =>
+  metricKey.split('.').filter((part) => part !== 'SA' && part !== 'NSA').join('.')
 
-const build = (input: Omit<Parameters<typeof buildClockCardModel>[0], 'names' | 'categoryNames'>):
+const build = (input: Omit<Parameters<typeof buildClockCardModel>[0], 'names' | 'categoryNames' | 'metricConceptOf'>):
 ReturnType<typeof buildClockCardModel> => buildClockCardModel({
-  names: text.names, categoryNames: text.categories, ...input
+  names: text.names, categoryNames: text.categories, metricConceptOf, ...input
 })
 
 /** 真库形状（2026-11-24）：核心 PCE 1 天后、非农 10 天、政策 12-09 15 天、CPI 12-10 16 天。 */

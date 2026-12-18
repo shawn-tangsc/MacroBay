@@ -1,4 +1,3 @@
-import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { POLICY_METRIC_KEY } from './clockPlaqueLayout'
 
 /**
@@ -33,8 +32,16 @@ export const clockCategoryByConcept: Readonly<Record<string, ClockRingCategory>>
   'US.AHE.MOM': 'payrolls'
 })
 
-/** 码 → 大类；概念串（季调/未季调变体）同一类。表里没有就抛，不静默归到某一类。 */
-export function clockCategoryOf(metricKey: string): ClockRingCategory {
+/**
+ * 码 → 大类；概念串（季调/未季调变体）同一类。表里没有就抛，不静默归到某一类。
+ *
+ * `metricConceptOf` 由调用方注入：概念表有多个消费者（政策路径、期望序列、抽屉），留在产品，
+ * 能力包不持有它。
+ */
+export function clockCategoryOf(
+  metricKey: string,
+  metricConceptOf: (metricKey: string) => string
+): ClockRingCategory {
   const concept = metricConceptOf(metricKey)
   const category = clockCategoryByConcept[concept] ?? clockCategoryByConcept[metricKey]
   if (category === undefined) throw new Error(`一级指标没有登记大类：${metricKey}`)

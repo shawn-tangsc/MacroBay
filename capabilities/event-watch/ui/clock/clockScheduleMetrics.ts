@@ -1,4 +1,3 @@
-import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { marketCalendarCodeTable } from '@capabilities/event-watch/browser'
 import type { ClockScheduleMetric } from './clockCardModel'
 import { clockDayGap } from './clockCardModel'
@@ -36,19 +35,27 @@ export const clockRingNameKeys: Readonly<Record<string, string>> = Object.freeze
   'US.AHE.YOY': 'aheYoy', 'US.AHE.MOM': 'aheMom'
 })
 
-/** 码表里全部一级 active 概念（顺序按码排序，稳定）。 */
-export const clockRingConcepts: readonly Readonly<{ concept: string; nameKey: string }>[] = Object.freeze(
-  Object.entries(marketCalendarCodeTable)
-    .filter(([, row]) => row.tier === 1 && row.status === 'active')
-    .map(([code]) => ({ code, concept: metricConceptOf(code) }))
-    .sort((left, right) => left.code.localeCompare(right.code))
-    .map(({ concept }) => {
-      const nameKey = clockRingNameKeys[concept]
-      // 没登记名字就抛：这是开发期契约错误，比「环上少一个指标」更容易被发现。
-      if (nameKey === undefined) throw new Error(`一级概念缺少名字键：${concept}`)
-      return Object.freeze({ concept, nameKey })
-    })
-)
+/**
+ * 码表里全部一级 active 概念（顺序按码排序，稳定）。
+ *
+ * 概念串由调用方注入的 `metricConceptOf` 给出（概念表留产品，不在能力包内持有）。
+ */
+export function clockRingConcepts(
+  metricConceptOf: (metricKey: string) => string
+): readonly Readonly<{ concept: string; nameKey: string }>[] {
+  return Object.freeze(
+    Object.entries(marketCalendarCodeTable)
+      .filter(([, row]) => row.tier === 1 && row.status === 'active')
+      .map(([code]) => ({ code, concept: metricConceptOf(code) }))
+      .sort((left, right) => left.code.localeCompare(right.code))
+      .map(({ concept }) => {
+        const nameKey = clockRingNameKeys[concept]
+        // 没登记名字就抛：这是开发期契约错误，比「环上少一个指标」更容易被发现。
+        if (nameKey === undefined) throw new Error(`一级概念缺少名字键：${concept}`)
+        return Object.freeze({ concept, nameKey })
+      })
+  )
+}
 
 /** 日程里这张卡要读的字段；缺 `measureKeys` 的行不参与匹配（不按名字猜）。 */
 export type ClockScheduleEvent = Readonly<{ scheduledAt: string; measureKeys?: readonly string[] }>
@@ -75,6 +82,8 @@ export type ClockPolicyReading = Readonly<{
 }>
 
 export function clockScheduleMetrics(input: Readonly<{
+  /** 指标码 → 概念串；由调用方注入（概念表留产品）。 */
+  metricConceptOf: (metricKey: string) => string
   /** 显示时区的「今天」（`YYYY-MM-DD`），由调用方给。 */
   today: string
   events: readonly ClockScheduleEvent[]
@@ -89,8 +98,8 @@ export function clockScheduleMetrics(input: Readonly<{
   surveyExpectations?: Readonly<Record<string, string>>
 }>): readonly ClockScheduleMetric[] {
   const metrics: ClockScheduleMetric[] = []
-  for (const metric of clockRingConcepts) {
-    const isThisConcept = (metricKey: string): boolean => metricConceptOf(metricKey) === metric.concept
+  for (const metric of clockRingConcepts(input.metricConceptOf)) {
+    const isThisConcept = (metricKey: string): boolean => input.metricConceptOf(metricKey) === metric.concept
     const fact = input.facts.find((entry) => isThisConcept(entry.metricKey))
     /**
      * 日程里的每一场发布：**日期算天数、时刻算中央窗口**（42 号文件 §二：按时刻，不按日期）。

@@ -4,10 +4,14 @@ import { buildClockCardModel } from './clockCardModel'
 import { clockCardText } from './clockCardText'
 import { clockScheduleMetrics, type ClockCardFact, type ClockScheduleEvent } from './clockScheduleMetrics'
 
+/** 测试夹具：概念表留产品，这里只模拟它对这些码的映射。 */
+const metricConceptOf = (metricKey: string): string =>
+  metricKey.split('.').filter((part) => part !== 'SA' && part !== 'NSA').join('.')
+
 /** 名字盒宽度只能按文字算，所以每处都带上文案表里的指标名与四类名。 */
-const build = (input: Omit<Parameters<typeof buildClockCardModel>[0], 'names' | 'categoryNames'>):
+const build = (input: Omit<Parameters<typeof buildClockCardModel>[0], 'names' | 'categoryNames' | 'metricConceptOf'>):
 ReturnType<typeof buildClockCardModel> => buildClockCardModel({
-  names: clockCardText['zh-CN'].names, categoryNames: clockCardText['zh-CN'].categories, ...input
+  names: clockCardText['zh-CN'].names, categoryNames: clockCardText['zh-CN'].categories, metricConceptOf, ...input
 })
 
 /**
@@ -33,7 +37,7 @@ const events: readonly ClockScheduleEvent[] = [
 
 it('takes dates and the period from the schedule, values from the same read as the drawer', () => {
   // 牌的身份用**概念串**（`US.CPI.YOY`）：季调/未季调是同一概念的变体，匹配走 `metricConceptOf`。
-  const metrics = clockScheduleMetrics({ today: '2026-11-15', events, facts })
+  const metrics = clockScheduleMetrics({ metricConceptOf, today: '2026-11-15', events, facts })
   const cpi = metrics.find((metric) => metric.metricKey === 'US.CPI.YOY')!
   // 本期 CPI 没有实际值 → 牌的数值位用上一期的结果，不编一个「本期」的。
   // `at` 是发布时刻：中央的 ±24 小时窗口按它算，不许在读取层丢掉。
@@ -44,14 +48,14 @@ it('takes dates and the period from the schedule, values from the same read as t
 })
 
 it('keeps the expectation absent when the read has none, so the card writes 预期未提供', () => {
-  const metrics = clockScheduleMetrics({ today: '2026-11-15', events, facts })
+  const metrics = clockScheduleMetrics({ metricConceptOf, today: '2026-11-15', events, facts })
   const payrolls = metrics.find((metric) => metric.metricKey === 'US.NONFARM.CHANGE')!
   expect(payrolls.lastRelease?.value).toBe('+165K')
   expect(payrolls.nextRelease?.expected).toBeUndefined()
 })
 
 it('carries the policy meeting and the priced probability; no past plaque and no 挂不上 line for it', () => {
-  const metrics = clockScheduleMetrics({ today: '2026-11-15', events: [], facts: [], policy: {
+  const metrics = clockScheduleMetrics({ metricConceptOf, today: '2026-11-15', events: [], facts: [], policy: {
     meetingDate: '2026-12-09', probability: { value: 0.868 }
   } })
   const policy = metrics.find((metric) => metric.metricKey === 'US.TARGET_RATE.DECISION')!
@@ -64,6 +68,7 @@ it('carries the policy meeting and the priced probability; no past plaque and no
 
 it('rings a date without a market expectation next to the adjacent policy date, not merged into it', () => {
   const model = build({ today: '2026-11-21', metrics: clockScheduleMetrics({
+    metricConceptOf,
     today: '2026-11-21',
     events: [event('2026-12-04T13:30:00.000Z', 'US.NONFARM.SA.CHANGE'), event('2026-12-10T13:30:00.000Z', 'US.CPI.NSA.YOY')],
     facts: [], policy: { meetingDate: '2026-12-09', probability: { value: 0.868 } }
@@ -94,7 +99,7 @@ it('rings every date, and only the one with a market expectation carries a numbe
       next: { releaseAt: '2026-12-10T13:30:00.000Z', expected: { value: 3.2, provenance: 'market-implied' as const } } }
   ]
   const model = build({ today: '2026-11-21',
-    metrics: clockScheduleMetrics({ today: '2026-11-21', events: [], facts }) })
+    metrics: clockScheduleMetrics({ metricConceptOf, today: '2026-11-21', events: [], facts }) })
   expect(model.arrows.map((arrow) => arrow.category).sort()).toEqual(['cpi', 'pce'])
   expect(model.arrows.find((arrow) => arrow.category === 'pce')!.entries[0]!.value).toBeUndefined()
   expect(model.arrows.find((arrow) => arrow.category === 'cpi')!.entries[0]!.value).toBe('3.20%')
@@ -108,7 +113,7 @@ it('does not treat a source-survey expectation as a market-implied one', () => {
       expected: { value: 3.2, provenance: 'source-survey' as const } } }
   ]
   const model = build({ today: '2026-11-15',
-    metrics: clockScheduleMetrics({ today: '2026-11-15', events, facts: surveyOnly }) })
+    metrics: clockScheduleMetrics({ metricConceptOf, today: '2026-11-15', events, facts: surveyOnly }) })
   expect(model.center).toBeUndefined()
   // 问卷值照旧写进浮层那一行，但它不算盘口：不进中央的窗口判定。
   expect(model.arrows.find((arrow) => arrow.category === 'cpi')!.entries[0]!.value).toBe('3.20%')
@@ -127,7 +132,7 @@ it('rings core PCE, payrolls and CPI as three arrows, with the odds on PCE', () 
     { metricKey: 'US.NONFARM.SA.CHANGE', next: { releaseAt: '2026-12-04T13:30:00.000Z' } }
   ]
   const model = build({ today: '2026-11-21',
-    metrics: clockScheduleMetrics({ today: '2026-11-21', events: [], facts }) })
+    metrics: clockScheduleMetrics({ metricConceptOf, today: '2026-11-21', events: [], facts }) })
   expect(model.arrows.map((arrow) => arrow.category).sort()).toEqual(['cpi', 'payrolls', 'pce'])
   const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
   expect(pce.daysUntil).toBe(4)

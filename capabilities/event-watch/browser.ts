@@ -34,7 +34,6 @@ export { isMarketCalendarEvent, isMarketCalendarEventSource, isMarketCalendarFre
 export type { MarketCalendarSurpriseAssessment, MarketCalendarSurpriseReason } from './contracts/marketCalendarSurprise'
 export { assessMarketCalendarSurprise, exceedsSurpriseTrigger, marketCalendarSurprisePolicy, toCalendarSurpriseView } from './contracts/marketCalendarSurprise'
 export type { MarketCalendarWriteFailureView } from './contracts/marketCalendarWriteFailureContract'
-export { metricConceptByMetricKey, metricConceptOf } from './contracts/metricKeyConcept'
 export type { MarketObservationCandidate } from './macro-calendar/0xrouter-calendar/marketCalendarObservationPrecedence'
 export { preferredObservation } from './macro-calendar/0xrouter-calendar/marketCalendarObservationPrecedence'
 export type { ZeroXRouterCalendarDescriptor } from './macro-calendar/0xrouter-calendar/marketCalendarStorageContracts'

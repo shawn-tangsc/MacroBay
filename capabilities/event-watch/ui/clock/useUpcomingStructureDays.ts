@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarMonthRead } from '../calendar/readMarketCalendarMonth'
-import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { localizedPairFor } from '@capabilities/event-watch/browser'
 import { marketStructureEventKey } from '../../macro-calendar/marketStructureSchedule'
 import { clockDayGap } from './clockPlaqueLayout'
@@ -88,6 +87,7 @@ export function upcomingStructureDays(input: Readonly<{
 export type SurveyExpectation = Readonly<{ value: string; at: string }>
 
 export function surveyExpectationsFrom(input: Readonly<{
+  metricConceptOf: (metricKey: string) => string
   nowIso: string
   events: readonly Readonly<{ scheduledAt?: string; eventNameKey?: string; measureKeys?: readonly string[]; consensus?: Readonly<{ displayValue: string }> | null }>[]
 }>): Readonly<Record<string, SurveyExpectation>> {
@@ -101,7 +101,7 @@ export function surveyExpectationsFrom(input: Readonly<{
     if (at === undefined || !(Date.parse(at) >= now)) continue
     const keys = event.measureKeys ?? (event.eventNameKey === undefined ? [] : [event.eventNameKey])
     for (const key of keys) {
-      const concept = metricConceptOf(key)
+      const concept = input.metricConceptOf(key)
       const seen = out[concept]
       // 同一概念多条：留**最近那一条**（下一次发布），别拿更远那一期顶上去。
       if (seen !== undefined && Date.parse(seen.at) <= Date.parse(at)) continue
@@ -129,6 +129,7 @@ export type ClockCalendarWindow = Readonly<{
  * 同一个盘口月读、同一个 `asOf`、同一批事件——分两次读会出现「结构日按这个快照、共识按另一个」。
  */
 export function useClockCalendarWindow(input: Readonly<{
+  metricConceptOf: (metricKey: string) => string
   enabled: boolean
   readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
   asOf?: string
@@ -139,6 +140,8 @@ export function useClockCalendarWindow(input: Readonly<{
   const [window, setWindow] = useState<ClockCalendarWindow>({ days: [], survey: {} })
   const reader = useRef(input.readCalendarMonth)
   reader.current = input.readCalendarMonth
+  const conceptOf = useRef(input.metricConceptOf)
+  conceptOf.current = input.metricConceptOf
   const { enabled, asOf, today, locale, nowIso } = input
   /**
    * 「现在」只从 ref 里取最新值，**不进依赖**（Chief 2026-12-10 查实的那场 12 次/秒）：
@@ -171,7 +174,11 @@ export function useClockCalendarWindow(input: Readonly<{
         const events = pages.flatMap((page) => page?.events ?? [])
         const next: ClockCalendarWindow = {
           days: upcomingStructureDays({ today, locale, events: events as never }),
-          survey: surveyExpectationsFrom({ nowIso: readNowIso.current ?? `${today}T00:00:00.000Z`, events: events as never })
+          survey: surveyExpectationsFrom({
+            metricConceptOf: conceptOf.current,
+            nowIso: readNowIso.current ?? `${today}T00:00:00.000Z`,
+            events: events as never
+          })
         }
         const key = `${next.days.length}|${Object.keys(next.survey).length}|${today}`
         if (key === signature.current) return
