@@ -145,6 +145,20 @@ describe('derivatives 临时件与到期登记', () => {
     expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/pages/intelligence/MiSideDrawer.tsx'))).toBe(false)
   })
 
+  it('T5 端口已拆：包内与产品不再出现 signalDetail 注入与 DerivativesSignalDetailProps', () => {
+    const files = productionFilesOf('capabilities/derivatives')
+      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
+      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/positioning'))
+      .concat(['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
+    const hits = files.filter((file) => {
+      const source = readFileSync(join(ROOT, file), 'utf8')
+      return /DerivativesSignalDetailProps|\bsignalDetail\b/u.test(source)
+    })
+    expect(hits).toEqual([])
+    expect(readFileSync(join(ROOT, 'capabilities/derivatives/ui/positioning/positioningSignalDialog.tsx'), 'utf8'))
+      .toContain("@platform/ui/components/signal-detail")
+  })
+
   it('README 登记了端口与到期项', () => {
     const readme = readFileSync(join(ROOT, 'capabilities/derivatives/README.md'), 'utf8')
     for (const token of ['SentimentBucketPolicy', '永久', 'C8', 'G11-4', 'fearGreedSnapshotPolicy', '转发壳']) {

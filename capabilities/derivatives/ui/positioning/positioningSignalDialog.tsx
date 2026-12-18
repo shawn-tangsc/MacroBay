@@ -3,9 +3,9 @@ import { Info } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Modal } from '@platform/ui/components/modal'
 import { Popover, helpTrigger } from '@platform/ui/components/popover'
+import { SignalDetail } from '@platform/ui/components/signal-detail'
 
 import { formatDashboardChange, DashboardSignalChip } from '../../model/dashboardOpenInterestModel'
-import { useDerivativesUi } from '../runtime'
 import { positioningNoteKeys } from './positioningNotes'
 import type { PositioningPanelText } from './positioningText'
 
@@ -30,7 +30,6 @@ export function PositioningSignalDialog(props: Readonly<{
   resolveProductKey: (key: string) => string
   resolveNote: (key: string) => string
 }>): React.ReactElement {
-  const { signalDetail: SignalDetail } = useDerivativesUi()
   const { chip, text } = props
   return (
     <Modal open={props.open} width="standard"
