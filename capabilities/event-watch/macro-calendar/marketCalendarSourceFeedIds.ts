@@ -1,5 +1,5 @@
-import { narwhalSourcePolicy } from '@capabilities/data-sources'
-import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
+import { narwhalSourcePolicy } from '@capabilities/data-sources/browser'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources/browser'
 import { marketCalendarPublicPolicy } from '../contracts/marketCalendarQueryContracts'
 /**
  * 一行日历数据的**来源 feed id**。

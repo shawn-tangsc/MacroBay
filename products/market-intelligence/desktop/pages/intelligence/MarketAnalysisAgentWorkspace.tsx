@@ -13,7 +13,7 @@ import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './
 import { openDshAgentDrawer } from '../../shared/navigation/productShellNavigation'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { NewsSentimentFeature } from '../../features/industry/news-sentiment'
-import { usableTranslatedTitle } from '@capabilities/intelligence'
+import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
 import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'

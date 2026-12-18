@@ -13,8 +13,8 @@ import { formatShellClock, formatShellDay } from '@platform/ui/time/shellTimeFor
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentWindow } from '@capabilities/intelligence'
-import { usableTranslatedTitle } from '@capabilities/intelligence'
+import type { NewsSentimentWindow } from '@capabilities/intelligence/ui'
+import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../../shared/i18n/productText'
@@ -32,7 +32,7 @@ import type { NewsSentimentFilters } from './useNewsSentiment'
 import { filterNewsSentimentRows } from './newsSentimentFilters'
 import { drawerSourceOptions } from './newsSentimentDrawerModel'
 import { useNewsSentimentItemDetail } from './useNewsSentimentItemDetail'
-import type { NewsSentimentPatrolView } from '@capabilities/intelligence'
+import type { NewsSentimentPatrolView } from '@capabilities/intelligence/ui'
 import { HotTopicsPatrolPanel } from './HotTopicsPatrolPanel'
 import { NewsSentimentDrawerToolbar } from './NewsSentimentDrawerToolbar'
 

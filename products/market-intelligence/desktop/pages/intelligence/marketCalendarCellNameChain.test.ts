@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { readStandardCalendarMonth } from '@capabilities/event-watch'
-import { standardRowsToMarketEvents } from '@capabilities/event-watch'
+import { readStandardCalendarMonth } from '@capabilities/event-watch/browser'
+import { standardRowsToMarketEvents } from '@capabilities/event-watch/browser'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch/browser'
 import { filterVisibleByTier } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'

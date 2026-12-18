@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256Hex } from './sha256Hex'
 
 /**
  * 日历事件的**稳定身份**：国家｜码｜期间｜首发布日。
@@ -19,9 +19,9 @@ export type CalendarEventIdentity = Readonly<{
  * 源改期时那个值会变，键跟着变，改期覆盖全丢。时薪那对因为首发布日不同，天然是两个键。
  */
 export function calendarEventKeyOfIdentity(identity: CalendarEventIdentity): string {
-  const digest = createHash('sha256')
-    .update(`${identity.countryCode}|${identity.metricKey}|${identity.periodKey}|${identity.firstScheduledDate}`)
-    .digest('hex')
+  const digest = sha256Hex(
+    `${identity.countryCode}|${identity.metricKey}|${identity.periodKey}|${identity.firstScheduledDate}`
+  )
   const hex = digest.slice(0, 32).split('')
   hex[12] = '4'                                    // 版本位：形状合规
   hex[16] = ((Number.parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)

@@ -1,14 +1,14 @@
-import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '@capabilities/intelligence'
+import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '@capabilities/intelligence/ui'
 import type {
   NewsSentimentQuery,
   NewsSentimentSettings,
   NewsSentimentSettingsView
-} from '@capabilities/intelligence'
+} from '@capabilities/intelligence/ui'
 import type {
   NewsSentimentItemDetail,
   NewsSentimentView
 } from '../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentPatrolView } from '@capabilities/intelligence'
+import type { NewsSentimentPatrolView } from '@capabilities/intelligence/ui'
 
 const PRODUCT_ID = 'market-intelligence'
 

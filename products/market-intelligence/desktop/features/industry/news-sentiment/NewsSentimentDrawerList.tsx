@@ -8,7 +8,7 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { NewsSentimentFilters } from './useNewsSentiment'
 import type { NewsSentimentItemView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { usableTranslatedTitle } from '@capabilities/intelligence'
+import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import type { StateViewTextKey } from '@platform/ui/components/state'

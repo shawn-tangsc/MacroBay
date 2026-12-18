@@ -470,19 +470,7 @@ export function rendererCapabilityIndexNodeViolations(
  * 存量基线（只减不增）：intelligence / event-watch 的 index 目前在传递图里碰 node（存储层从入口转出），
  * 这些既有 renderer import 暂记基线；新增任何从 node-bearing index 取值的 renderer import 一律红。
  */
-export const KNOWN_RENDERER_NODE_IMPORTS: Readonly<Record<string, number>> = {
-  'products/market-intelligence/desktop/features/industry/news-sentiment/HotTopicsPatrolPanel.tsx :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentCard.tsx :: @capabilities/intelligence': 2,
-  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentDrawer.tsx :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentDrawerList.tsx :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentDrawerToolbar.tsx :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/features/industry/news-sentiment/newsSentimentTierWords.test.ts :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/pages/intelligence/MarketAnalysisAgentWorkspace.tsx :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/pages/intelligence/macroStructureRealDay.test.ts :: @capabilities/event-watch': 2,
-  'products/market-intelligence/desktop/pages/intelligence/marketCalendarCellNameChain.test.ts :: @capabilities/event-watch': 2,
-  'products/market-intelligence/desktop/shared/i18n/text/notifications.ts :: @capabilities/intelligence': 1,
-  'products/market-intelligence/desktop/shared/ipc/newsSentimentClient.ts :: @capabilities/intelligence': 1
-}
+export const KNOWN_RENDERER_NODE_IMPORTS: Readonly<Record<string, number>> = {}
 
 /** 主进程侧文件：平台主进程/预加载、壳主进程入口、产品 service 与脚本都跑在 Node 侧。 */
 function isMainProcessFile(path: string): boolean {
