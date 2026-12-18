@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogDetail } from '@platform/agent-hall'
 import { POST_RUN_TEXT } from './postRunDetailText'
+import { actorDisplayOf } from '../postGenerationDetail/postGenerationDetailParts'
 import { registerSnakeHallDetailContent } from './registerSnakeHallDetail'
 import { resetHallDetailContentsForTest, resolveHallDetailContent } from '@platform/agent-hall/desktop/detailRegistry'
 
@@ -15,7 +16,7 @@ import { resetHallDetailContentsForTest, resolveHallDetailContent } from '@platf
  * 角色显示名在装配期由产品送进来；能力包用例自己登记一份新闻编辑部的夹具
  * （只用于「按真名认人」这判据，不 import 产品角色表）。
  */
-import { registerPostAgentDirectory } from '@capabilities/we-media/ui'
+import { registerPostAgentDirectory } from '../../agents/agentDirectory'
 registerPostAgentDirectory([
   { agentId: 'zodiac-snake', title: '巳蛇 · 新闻编辑部', zh: '巳蛇', en: 'Snake', emoji: '🐍' },
   { agentId: 'publish-writer-bailin', title: '白鳞 · 选题', zh: '白鳞', en: 'Bailin', emoji: '🪶' },
@@ -241,13 +242,19 @@ describe('生成帖子页：缺项/失败/类名', () => {
     expect(okText).not.toContain('失败四件')
   })
 
-  it('类名白名单：这一页只用 post-run__* 类，不新建样式类', () => {
-    const source = readFileSync(join(__dirname, '..', 'postGenerationDetail', 'PostGenerationDetailContent.tsx'), 'utf8')
-    const classes = [...source.matchAll(/className="([^"]+)"/g)].map((match) => match[1]!)
-    expect(classes.length).toBeGreaterThan(0)
-    for (const value of classes) {
-      // 只有根容器 `post-run` 与既有 `post-run__*` 两类；其它一律红。
-      expect(value === 'post-run' || value.startsWith('post-run__'), `出现白名单外的新样式类：${value}`).toBe(true)
+  it('类名白名单：两页只用 post-run__* 类，不新建样式类', () => {
+    const files = [
+      join(__dirname, '..', 'postGenerationDetail', 'PostGenerationDetailContent.tsx'),
+      join(__dirname, 'PostRunDetailBody.tsx')
+    ]
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8')
+      const classes = [...source.matchAll(/className="([^"]+)"/g)].map((match) => match[1]!)
+      expect(classes.length, `${file} 一个类名都没扫到`).toBeGreaterThan(0)
+      for (const value of classes) {
+        // 只有根容器 `post-run` 与既有 `post-run__*` 两类；其它一律红。
+        expect(value === 'post-run' || value.startsWith('post-run__'), `${file} 出现白名单外的新样式类：${value}`).toBe(true)
+      }
     }
   })
 })
@@ -553,6 +560,15 @@ describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
     expect(text).not.toContain('zodiac-')
     expect(text).toContain('未知角色')
     expect(text).toContain('墨鳞 · 深度')
+  })
+
+  it('已登记的角色名即使不在本单成员里也显示真名（不落「未知角色」）', () => {
+    // 界面设计 2026-12-18 复签时点的判据：`allAgentRoles` 换 `isPostAgentName` 必须等价——
+    // 名字在装配期注入的名册里就算真名，members 只是第一档。
+    expect(actorDisplayOf('墨鳞 · 观点评论', [], (key) => (key === POST_RUN_TEXT.actorUnknown ? '未知角色' : key)))
+      .toBe('墨鳞 · 观点评论')
+    expect(actorDisplayOf('陌路人 · 无', [], (key) => (key === POST_RUN_TEXT.actorUnknown ? '未知角色' : key)))
+      .toBe('未知角色')
   })
 
   it('老数据同一 index 出现两行：不再拼「第 N 次」后缀（计数只来自 submissions）', () => {

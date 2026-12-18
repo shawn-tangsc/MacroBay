@@ -20,6 +20,12 @@ import { buildPostRunDetail, PostRunDetailBody, postRunDemoState } from '@capabi
  * - 版式：正文在最上、状态条一行、时间线 ≤6 行、四组默认收起、失败态多第五组；
  * - 演示：顶上一行「演示数据」，四态可切。
  */
+/**
+ * 为什么这条用例留在产品侧（2026-12-18 W5 搬家时定）：它要用**真实产品文案表**
+ * （`resolveProductTextKey`）断言读者可见句子；能力包不许 import 产品文案，换成夹具就等于
+ * 不再测真句子。组件本身已搬进 `@capabilities/we-media/ui`，这里是从产品侧经公开入口做的
+ * 集成断言——因此它的归属是产品，不是「没搬完的残留」。
+ */
 const t = (key: string): string => resolveProductTextKey('zh-CN', key)
 
 const item = (status: WorkLogListItem['status']): WorkLogListItem => ({

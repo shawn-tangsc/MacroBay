@@ -5,8 +5,8 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import type { WorkLogDetail } from '@platform/agent-hall'
-import { planFormOf } from '@capabilities/we-media/ui'
-import { POST_STEP_LABELS } from '@capabilities/we-media/ui'
+import { planFormOf } from '../../workflow/postGenerationTraceFields'
+import { POST_STEP_LABELS } from '../../workflow/postWorkflowTimeouts'
 import { POST_RUN_TEXT, RECEIPT_ITEMS } from '../postRunDetail/postRunDetailText'
 import {
   ExpandedGroup,
@@ -24,7 +24,7 @@ import {
   type Resolve
 } from './postGenerationDetailParts'
 import { postGenerationStatusSegmentsOf } from './postGenerationStatus'
-import { latestWorkLogItemOf } from '@capabilities/we-media/ui'
+import { latestWorkLogItemOf } from '../../contracts/postRunOutcome'
 import '../postRunDetail/postRunDetail.css'
 
 /**

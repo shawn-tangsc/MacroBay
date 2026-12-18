@@ -4,9 +4,9 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 现阶段（2026-12-18）：
- * - `agents` 的**唯一真源仍是产品 `contracts/agentRoles.ts`**（设计 §11.4.2「名册仍读产品表直到 C3」）；
- *   本文件是包侧的同一份形状，产品侧测试 `weMediaPackageManifest.test.ts` 逐项比 id / 角色 / 主人，
- *   漂了即红——W6 不做反向 import，等 C3 再换成产品读这里。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**：产品 `contracts/agentRoles.ts` 反向读这个入口
+ *   （G3 已放行为纯数据入口，只许 import 类型/常量），所以包与产品不会各有一份名册。
+ *   产品侧的 `weMediaPackageManifest.test.ts` 逐项比 id / 角色 / 主人，并断言产品表不再自己定义这 7 行。
  * - `surfaces`：两个详情内容（老发稿单 / 生成帖子）已随 W5 搬进 `ui/`，它们经平台详情注册表的
  *   **overrides 表**按 workKey 前缀分派，不是壳挂载的独立组件，所以这里只声明 surface 与主次，
  *   不写 `component`（写了就是第二份装配真相）。`entrypoints` 仍是读者能触到的那一个。

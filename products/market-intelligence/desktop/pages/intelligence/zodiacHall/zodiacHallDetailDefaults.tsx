@@ -1,8 +1,8 @@
 /**
  * 产品自己的**业务详情内容**注册（B2b-2b，§9.8 / §11.1.2）：
  * 通用默认格子（结论 / 对象 / 声明里可见的字段）已进壳 `shell/agent-hall/detailDefaults`，
- * 这里只留业务内容——子鼠（市场状态）与申猴（新闻分析）；发稿线（巳蛇）见
- * `postRunDetail/registerSnakeHallDetail.tsx`，各自一条注册。
+ * 这里只留业务内容——子鼠（市场状态）与申猴（新闻分析）；发稿线（巳蛇）的两个详情页
+ * 2026-12-18 已搬进能力包，注册在 `@capabilities/we-media/ui`（`ui/postRunDetail/registerSnakeHallDetail.tsx`）。
  *
  * 注册走平台详情注册表的 overrides 表：相对通用默认 **永远优先**，与谁先注册无关。
  */

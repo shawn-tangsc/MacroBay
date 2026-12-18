@@ -17,7 +17,9 @@ import { describe, expect, it } from 'vitest'
  *
  * ## 变更记录（每次换哈希都在这里留一行，写清谁批的、为什么）
  * - 2026-12-18 · 用户同意（原话「怎么不搬？」）＋ 界面设计复签见群记录 · 两个详情页搬进
- *   `capabilities/we-media/ui/`：只改 import（`WorkLogDetail` 取 `@platform/agent-hall`、帖子库读口换注入端口），
+ *   `capabilities/we-media/ui/`：改的是 3 行 import（`WorkLogDetail` 取 `@platform/agent-hall`、`shortOrderId`
+ *   取平台同名实现、契约改相对路径）＋ 1 行读口（`createWorkLogClient()` → `currentPostDetailClient()`）
+ *   ＋ 角色名判据 `allAgentRoles` → `isPostAgentName`（装配期由产品注入同一张名册，行为不变）；
  *   组件结构/文案/样式一个字节未动（CSS 哈希 `ccee22…` 未变，可据此核零视觉变化）。
  * - 2026-12-15 · Chief 转界面设计签字（通过）· 删掉 `PostRunDetailBody.tsx` 里逐按钮的
  *   `autoInsertSpace={false}`：应用级 `ConfigProvider button={WINDOW_ANTD_BUTTON_CONFIG}` 已全局关闭它，
@@ -38,19 +40,31 @@ describe('发稿单详情与样式：设计定稿不许顺手动', () => {
     })
   }
 
-  it('殿目录里只有这一份 CSS 定义 post-run__ 类（不许复制第二份样式表）', () => {
-    const hall = join(__dirname, '..')
+  it('能力包 ui/ 与产品殿目录都只有这一份 CSS 定义 post-run__ 类（不许复制第二份样式表）', () => {
+    // 搬家后本文件在能力包里：两处都要扫——包内 ui/ 与产品殿目录（旧位置）。
+    const roots = [
+      join(__dirname, '..'),
+      join(__dirname, '../../../../products/market-intelligence/desktop/pages/intelligence/zodiacHall')
+    ]
     const offenders: string[] = []
-    const walk = (dir: string): void => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, entry.name)
-        if (entry.isDirectory()) { walk(full); continue }
-        if (!entry.name.endsWith('.css')) continue
-        if (full === join(__dirname, 'postRunDetail.css')) continue
-        if (readFileSync(full, 'utf8').includes('post-run__')) offenders.push(full)
-      }
-    }
-    walk(hall)
+    for (const root of roots) walkCss(root, offenders)
     expect(offenders, `这些 CSS 复制了发稿单的 post-run 类：${offenders.join(', ')}`).toEqual([])
   })
 })
+
+/** 递归找「定义 post-run__ 类」的非定稿 CSS；目录不存在就跳过（产品侧旧目录已搬走）。 */
+function walkCss(dir: string, offenders: string[]): void {
+  let entries
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) { walkCss(full, offenders); continue }
+    if (!entry.name.endsWith('.css')) continue
+    if (full === join(__dirname, 'postRunDetail.css')) continue
+    if (readFileSync(full, 'utf8').includes('post-run__')) offenders.push(full)
+  }
+}
