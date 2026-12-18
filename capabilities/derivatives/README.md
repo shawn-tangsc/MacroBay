@@ -60,6 +60,7 @@
 | `DerivativesUiRuntime.zodiac` 端口 | T3 已拆：`CockpitCard`/`PositioningPanel` 直接 import 平台 `IdentityBadge`，头像统一 `assets/avatars/zodiac-dog.jpg` | 已完成 | `DerivativesZodiacPair` / `DerivativesZodiacProps` / 产品 `CardZodiacMark` 适配层 0 命中；包内旧头像副本已删 |
 | `DerivativesUiRuntime.sideDrawer` 端口 | T4 已拆：`CockpitDrawer` 直接 import 平台 `SideDrawer` | 已完成 | `DerivativesSideDrawerProps` / `MiSideDrawer` 适配层 0 命中 |
 | `DerivativesUiRuntime.signalDetail` 端口 | T5 已拆：`positioningSignalDialog` 直接 import 平台 `SignalDetail` | 已完成 | `DerivativesSignalDetailProps` / `signalDetail` 注入在包内与产品装配点 0 命中 |
+| `DerivativesUiRuntime` 整体与产品装配 | T7 已删：`runtime.tsx`、Provider/`useDerivativesUi`、产品 `cockpitUiRuntime.ts`/`cockpitTestUi.ts` 全部删除；`openSourcesSettings` 由产品在挂载处直接以 prop 注入 | 已完成 | `DerivativesUiRuntime` / `DerivativesUiProvider` / `useDerivativesUi` / `cockpitUiRuntime` / `cockpitTestUi` / `derivativesReadRuntime` 全仓生产代码 0 命中 |
 
 到期断言由 `expiryRegister.test.ts` 棘轮住：G11-4 残留必须 0 命中；`fearGreedSnapshotPolicy`
 在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳仍在且指向包入口；本 README
@@ -67,8 +68,8 @@
 
 ## 今天仍留在产品侧（与到期）
 
-- **卡面与组件**：`desktop/features/industry/cockpit/**`（卡面、抽屉、表盘、清算热图）与
-  `positioning/**`（多空比/足迹/清算覆盖）以及 7 个读数模型 —— C5 随卡面搬入，界面设计复签其可见面。
+- **卡面与组件**：卡面、抽屉、表盘、清算热图、多空比/足迹/清算覆盖与 7 个读数模型已搬进包内
+  `ui/`；产品侧只剩 `useCockpitQuote.ts` 这类读数接线、看板挂载与随包保留的回归用例。
 - **角色名册与技能注册**：`contracts/agentRoles.ts` 的 `zodiac-dog` 行与 `contracts/agentSkills.ts`
   的 `positioning-skill-v1` 注册（module 已指包内；C3 前名册仍读产品表，双轨）；
   `contracts/workLogActors.ts`、`workLogWritePoints` 仍定义戌狗的工作记录行。

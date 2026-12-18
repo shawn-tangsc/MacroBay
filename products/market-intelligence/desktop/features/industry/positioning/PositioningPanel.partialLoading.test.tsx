@@ -9,7 +9,6 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 
 /**
  * 两块各自按自己的状态渲染（Chief 2026-12-14）：
@@ -47,7 +46,7 @@ function render(overrides: Readonly<{
     children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
-ui: cockpitTestUi(),
+
 funding: fundingAvailable,
 positioning: positioningAvailable,
 window: '7d',

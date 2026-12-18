@@ -10,7 +10,6 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 卡面接实时（2026-12-08 第二笔）：**喂两版数据，卡面必须跟着变**。

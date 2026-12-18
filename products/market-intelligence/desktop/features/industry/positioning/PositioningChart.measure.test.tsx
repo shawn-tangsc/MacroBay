@@ -11,7 +11,6 @@ import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 
 /**
  * 图必须按**量到的像素**画（用户 2026-11-24）：量到的框就是坐标系，svg 不再靠 viewBox 缩放整幅。
@@ -70,7 +69,7 @@ describe('the chart is drawn in measured pixels', () => {
     roots.push(root)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
-ui: cockpitTestUi(),
+
 funding,
 positioning,
 window: '24h',

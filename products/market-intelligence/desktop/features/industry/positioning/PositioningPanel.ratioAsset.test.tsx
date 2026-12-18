@@ -12,7 +12,6 @@ import { clearFuturesCrowdingReadGate, derivativesText } from '@capabilities/der
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 
 /**
  * 多空比的资产切换（用户 2026-12-07：「这里没有 ETH 吗？」）。
@@ -108,7 +107,7 @@ async function render(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
-ui: cockpitTestUi(),
+
 funding,
 positioning,
 window: '24h',

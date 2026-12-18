@@ -9,7 +9,6 @@ import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import { CockpitDrawer, cockpitDrawerWidthPx } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 抽屉第 1 阶段：壳与开合（2026-12-08）。
@@ -38,7 +37,7 @@ entryRef: entry
 }),
     open
       ? createElement(CockpitDrawer, {
-ui: cockpitTestUi(),
+
 asset,
 onAssetChange: setAsset,
 window: '7d',
@@ -72,7 +71,7 @@ describe('抽屉页头（两行，2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',
@@ -115,7 +114,7 @@ describe('同一事实全页只出现一次（去重）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',
@@ -148,7 +147,7 @@ describe('并排的两组段（2026-12-09 用户要求）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined
@@ -179,7 +178,7 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined
@@ -195,7 +194,7 @@ onWindowChange: () => undefined
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,
@@ -215,7 +214,7 @@ positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => unde
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'eth',
 window: '7d',
 onWindowChange: () => undefined,
@@ -251,7 +250,7 @@ describe('内容区：没有可聚焦容器', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined
@@ -281,7 +280,7 @@ describe('抽屉页头：标的 + 读数时刻', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',

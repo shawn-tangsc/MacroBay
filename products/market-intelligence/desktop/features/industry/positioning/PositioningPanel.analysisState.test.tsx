@@ -13,7 +13,6 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
 import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 
 /**
  * 「分析到哪一步」那句话说得出、也**上得了屏**。
@@ -54,7 +53,7 @@ async function openDetails(state: DashboardPositioningViewState): Promise<string
       children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
-ui: cockpitTestUi(),
+
 funding,
 positioning: state,
 window: '7d',

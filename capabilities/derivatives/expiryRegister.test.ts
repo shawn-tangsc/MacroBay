@@ -78,10 +78,7 @@ describe('derivatives 临时件与到期登记', () => {
   })
 
   it('T1 文案端口已拆：包内与产品装配不再出现 DerivativesUiText / 产品文案解析器', () => {
-    const files = productionFilesOf('capabilities/derivatives').concat([
-      'products/market-intelligence/desktop/features/industry/cockpit/cockpitUiRuntime.ts',
-      'products/market-intelligence/desktop/features/industry/cockpit/cockpitTestUi.ts'
-    ])
+    const files = productionFilesOf('capabilities/derivatives')
     const hits = files.filter((file) =>
       /DerivativesUiText|resolveProductTextKey|useProductTextKey/u.test(readFileSync(join(ROOT, file), 'utf8'))
     )
@@ -165,6 +162,19 @@ describe('derivatives 临时件与到期登记', () => {
       /menuId|openIntelligenceSourcesSettings/u.test(readFileSync(join(ROOT, file), 'utf8'))
     )
     expect(hits).toEqual([])
+  })
+
+  it('T7 收口：DerivativesUiRuntime / Provider / 产品装配符号全仓生产代码 0 命中', () => {
+    const files = ['capabilities', 'platform', 'products', 'apps', 'scripts']
+      .flatMap(dir => productionFilesOf(dir))
+    const hits = files.filter((file) =>
+      /DerivativesUiRuntime|DerivativesUiProvider|useDerivativesUi|cockpitUiRuntime|cockpitTestUi|derivativesReadRuntime/u
+        .test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(hits).toEqual([])
+    expect(existsSync(join(ROOT, 'capabilities/derivatives/ui/runtime.tsx'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/features/industry/cockpit/cockpitUiRuntime.ts'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/features/industry/cockpit/cockpitTestUi.ts'))).toBe(false)
   })
 
   it('README 登记了端口与到期项', () => {

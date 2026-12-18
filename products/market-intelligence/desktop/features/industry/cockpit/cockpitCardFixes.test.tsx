@@ -16,7 +16,6 @@ import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
 

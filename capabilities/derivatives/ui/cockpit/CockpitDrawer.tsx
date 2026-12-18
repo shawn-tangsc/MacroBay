@@ -10,10 +10,8 @@ import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import dogUrl from '@avatars/zodiac-dog.jpg?inline'
 import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
-import { DerivativesUiProvider } from '../runtime'
 import { useDerivativesText } from '../../i18n'
 import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
-import type { DerivativesUiRuntime } from '../runtime'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
 import type { CockpitDrawerText } from './cockpitText'
@@ -36,7 +34,8 @@ import './cockpitDrawer.css'
  * 在第 3 阶段填进 `children`，数据在第 4 阶段接；在那之前正文是空的，不写占位废话。
  */
 export type CockpitDrawerProps = Readonly<{
-  ui: DerivativesUiRuntime
+  /** 永久导航端口：产品在挂载处直接注入；未注入时抽屉里的去配置入口不渲染。 */
+  openSourcesSettings?: () => void
   asset: 'btc' | 'eth'
   /** 资产切换与卡面共用同一份状态：抽屉里切，卡面跟着换。 */
   onAssetChange: (asset: 'btc' | 'eth') => void
@@ -116,7 +115,6 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const drawerLight = cockpitDrawerLight(drawerSections)
   const drawerLightText = cockpitDrawerLightText(text, drawerLight)
   return (
-    <DerivativesUiProvider runtime={props.ui}>
     <SideDrawer
       title={text.title}
       widthPx={cockpitDrawerWidthPx}
@@ -169,7 +167,9 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}
     >
       <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
-        <CockpitDrawerSections ui={props.ui} asset={props.asset} window={props.window}
+        <CockpitDrawerSections
+          {...(props.openSourcesSettings === undefined ? {} : { openSourcesSettings: props.openSourcesSettings })}
+          asset={props.asset} window={props.window}
           onWindowChange={props.onWindowChange}
           {...(props.ratioAsset === undefined ? {} : { ratioAsset: props.ratioAsset })}
           {...(props.onRatioAssetChange === undefined ? {} : { onRatioAssetChange: props.onRatioAssetChange })}
@@ -183,6 +183,5 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           {...(props.funding === undefined ? {} : { funding: props.funding })} />
       </div>
     </SideDrawer>
-    </DerivativesUiProvider>
   )
 }

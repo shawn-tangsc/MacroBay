@@ -9,7 +9,6 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：

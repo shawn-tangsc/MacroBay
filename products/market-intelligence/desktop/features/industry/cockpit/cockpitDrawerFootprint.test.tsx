@@ -12,7 +12,6 @@ import { CockpitDrawerSections, derivativesText } from '@capabilities/derivative
 import type { CockpitLiquidationSource } from '@capabilities/derivatives/ui'
 import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 抽屉第 ④ 段：成交密集带（2026-12-09）。
@@ -105,7 +104,7 @@ async function mount(props: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,

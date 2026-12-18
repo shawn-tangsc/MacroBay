@@ -26,8 +26,6 @@ import { useDashboardRatio } from '../read/useDashboardRatio'
 import { useDashboardFootprint } from '../read/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
 import { usePositioningReadings } from './usePositioningReadings'
-import { DerivativesUiProvider } from '../runtime'
-import type { DerivativesUiRuntime } from '../runtime'
 import { useDerivativesText } from '../../i18n'
 import { useDerivativesIdentity } from '../shared/derivativesIdentity'
 import { positioningCardStatusTone } from './positioningCardStatusTone'
@@ -65,7 +63,10 @@ export type PositioningPanelProps = Readonly<{
    * 不传 = 两格都可用（老调用点与既有用例的行为不变）。
    */
   cells?: PositioningCells
-  /** 未配置 / 未启用时的那个动作：去「设置 → 情报源」对应分组。 */
+  /**
+   * 未配置 / 未启用时的那个动作：产品在挂载处直接注入，打开现有数据源抽屉。
+   * 不传 = 该入口不渲染（不是灰按钮）；能力包只调它，不认识产品的设置 id。
+   */
   onOpenSources?: () => void
   /** 费率那格读不到时的重读入口；不传就退到整卡的 `onReload`。 */
   onReloadFunding?: () => void
@@ -93,8 +94,6 @@ export type PositioningPanelProps = Readonly<{
     enabled?: boolean
     setEnabled?: (on: boolean) => void
   }>
-  /** 文案解析、星标对、抽屉壳由产品在挂载处注入（见 `DerivativesUiRuntime`）。 */
-  ui: DerivativesUiRuntime
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -111,7 +110,7 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page', ui }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page' }: PositioningPanelProps): React.ReactElement {
   const { text: copy, resolve: resolveProductKey } = useDerivativesText()
   const text = copy.positioning
   const embedded = variant === 'embedded'
@@ -310,7 +309,6 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         : undefined
 
   return (
-    <DerivativesUiProvider runtime={ui}>
     <section className="mi-positioning-panel" data-state={positioning.state} data-funding-state={funding.state} data-window={window}
       data-stale={available && positioning.staleSince ? 'true' : undefined}>
       {embedded ? null : header(
@@ -480,6 +478,5 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         </p>
       ) : null}
     </section>
-    </DerivativesUiProvider>
   )
 }

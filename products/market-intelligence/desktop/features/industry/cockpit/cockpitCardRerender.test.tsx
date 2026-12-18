@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 整卡不许被父级重渲染拆掉（2026-12-08 真机：关掉指针动效后仍「整卡在闪」）。

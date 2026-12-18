@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
 import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 卡面文字槽位一个都不许空（2026-12-08 真机：修闪烁之后「整张卡的字全没了」）。

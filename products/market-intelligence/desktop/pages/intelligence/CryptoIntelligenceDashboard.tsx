@@ -25,7 +25,7 @@ import { CapitalConditionsCardHost } from '../../features/industry/capital-condi
 import type { IntelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { useCockpitUiRuntime } from '../../features/industry/cockpit/cockpitUiRuntime'
+import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 
 import { projectPositioningCells } from '@capabilities/derivatives/ui'
@@ -474,7 +474,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
       {cockpitDrawerOpen ? (
-        <CockpitDrawer ui={useCockpitUiRuntime()} asset={cockpitAsset}
+        <CockpitDrawer openSourcesSettings={openIntelligenceSourcesSettings} asset={cockpitAsset}
           /* 抽屉里切资产与卡面同一条路：只改页面状态会让清算档位留在上一个资产——2026-12-10 真机
              「现价 1,520 + 上方 +2746.05%」就是 ETH 行情配了 BTC 的清算档位。 */
           onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }} positioning={positioningState}

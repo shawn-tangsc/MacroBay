@@ -11,7 +11,6 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 抽屉第 ⑥–⑧ 段（2026-12-09）：爆仓历史柱 / 实时爆仓列表 / 巨鲸持仓。
@@ -70,7 +69,7 @@ async function mount(input: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,

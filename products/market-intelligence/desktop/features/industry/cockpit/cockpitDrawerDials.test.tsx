@@ -10,7 +10,6 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
-import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 抽屉第 ① 段：三只表放大（2026-12-09）。
@@ -75,7 +74,7 @@ async function mount(props: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,
@@ -193,7 +192,7 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     roots.push(root)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-ui: cockpitTestUi(),
+
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,

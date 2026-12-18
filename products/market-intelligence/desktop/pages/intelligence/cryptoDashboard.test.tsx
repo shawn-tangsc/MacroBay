@@ -39,7 +39,6 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellInstant, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
 import { derivativesText, projectDashboardPositioning, projectPositioningSourceRow } from '@capabilities/derivatives/ui'
 import { dashboardCellId } from './dashboardCellEnabled'
-import { cockpitTestUi } from '../../features/industry/cockpit/cockpitTestUi'
 
 const page = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/index.tsx'), 'utf8')
 const portal = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/AgentPortal.tsx'), 'utf8')

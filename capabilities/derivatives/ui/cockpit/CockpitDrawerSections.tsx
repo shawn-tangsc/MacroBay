@@ -1,6 +1,5 @@
 import type { CockpitDrawerText } from './cockpitText'
 import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
-import { DerivativesUiProvider } from '../runtime'
 import { useDerivativesText } from '../../i18n'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
@@ -14,8 +13,6 @@ import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { Popover } from '@platform/ui/components/popover'
-
-import type { DerivativesUiRuntime } from '../runtime'
 
 import { PositioningPanel } from '../positioning/PositioningPanel'
 import { WindowTabs } from '../positioning/positioningWindowTabs'
@@ -48,7 +45,8 @@ import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquida
  * ① 三只表 ② 持仓名义额+费率 ③ 多空比三线 ④ 成交密集带 ⑤ 强平判定一行。
  */
 export type CockpitDrawerSectionsProps = Readonly<{
-  ui: DerivativesUiRuntime
+  /** 永久导航端口：产品在挂载处直接注入；未注入时持仓卡不画去配置入口。 */
+  openSourcesSettings?: () => void
   asset: 'btc' | 'eth'
   window: OpenInterestWindow
   onWindowChange: (window: OpenInterestWindow) => void
@@ -166,7 +164,6 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   const hiddenNotices = notices.length - shownNotices.length
 
   return (
-    <DerivativesUiProvider runtime={props.ui}>
     <div className="mi-cockpit-drawer">
       {/* 没有特别事项时整块不渲染（不占高度、不留空）。 */}
       {notices.length === 0 ? null : (
@@ -250,7 +247,8 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           * + 观测时间）：段头已有一行标题、读时刻页头已有，两行标题说的是同一件事。
           */}
         {props.positioning !== undefined && props.funding !== undefined
-          ? <PositioningPanel variant="embedded" ui={props.ui} onOpenSources={props.ui.openSourcesSettings}
+          ? <PositioningPanel variant="embedded"
+              {...(props.openSourcesSettings === undefined ? {} : { onOpenSources: props.openSourcesSettings })}
               positioning={props.positioning}
               funding={props.funding}
               window={props.window}
@@ -306,7 +304,6 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         <p>{text.sourceBands}</p>
       </section>
     </div>
-    </DerivativesUiProvider>
   )
 }
 
