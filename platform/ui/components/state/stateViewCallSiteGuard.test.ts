@@ -162,12 +162,9 @@ const CONDITIONAL_SPREAD = [
  * 都在别的线上，都不由我改；修掉一处必须同笔删掉对应行。
  *
  * 与上面那份基线分开：那一份记「有没有动作」，这一份记「键对不对」。
+ * 当前没有欠账：`empty.filtered-out` 的动作已改成「清除筛选」。
  */
-const KEY_BASELINE = new Map<string, number>([
-  // 产品线一处尚未迁移：`filtered-out` 的动作应是「清除筛选」，那里给的是「看全部」。
-  // 键按「码 + 写错的键」记，不记文件路径——平台目录里不写产品路径（§七 零业务概念）。
-  ['empty.filtered-out|ui.state.action.widen-time-window', 1]
-])
+const KEY_BASELINE = new Map<string, number>([])
 
 function baselineKeyOf(site: CallSite): string {
   return `${site.file}|${site.state}.${site.reasonCode}`
