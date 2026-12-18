@@ -84,6 +84,38 @@ export const capabilityRegistry = [
     }
   },
   {
+    id: "funds-ledger",
+    declaration: {
+      "id": "funds-ledger",
+      "version": 1,
+      "name": {
+        "zh-CN": "资金账房",
+        "en-US": "Funds ledger"
+      },
+      "dependsOn": [],
+      "agents": [
+        {
+          "id": "zodiac-goat",
+          "role": "lead",
+          "title": {
+            "zh-CN": "未羊",
+            "en-US": "Goat"
+          },
+          "roleTitle": {
+            "zh-CN": "资金账房",
+            "en-US": "Funds ledger"
+          },
+          "color": "yellow",
+          "order": 800,
+          "skills": [
+            "funds"
+          ]
+        }
+      ]
+    },
+    load: () => import("../funds-ledger/capability.manifest")
+  },
+  {
     id: "we-media",
     declaration: {
       "id": "we-media",
@@ -195,4 +227,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["event-watch","we-media"] as const
+export const capabilityIds = ["event-watch","funds-ledger","we-media"] as const
