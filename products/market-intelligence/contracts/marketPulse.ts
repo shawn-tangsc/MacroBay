@@ -3,6 +3,7 @@ import type {
   FearGreedSnapshotResult,
   FundingRateHistoryResult
 } from './intelligenceQueryContracts'
+import { etfFlowStaleAfterMs } from '@capabilities/funds-ledger/browser'
 
 /**
  * The four readings the daily brief shows, flattened into six rows.
@@ -11,16 +12,18 @@ import type {
  * view layer owns formatting and language. `available` and `stale` keep their value; `unavailable`
  * and `source-disabled` never carry one — a missing reading must not look like zero.
  *
- * The thresholds are product decisions: the fear-greed index updates daily (36h tolerates one
- * missed publication), funding every eight hours (12h tolerates one missed tick), and ETF rows are
- * trading-day rows (96h tolerates a long weekend). The stablecoin snapshot is already bounded by
- * the query service's own six-hour gate, so this layer adds no second staleness rule for it.
+ * The thresholds are product decisions except the ETF one: the fear-greed index updates daily (36h
+ * tolerates one missed publication), funding every eight hours (12h tolerates one missed tick).
+ * ETF rows are trading-day rows and that 96h window (tolerates a long weekend) lives in the
+ * funds-ledger contract (`@capabilities/funds-ledger/browser` exports `etfFlowStaleAfterMs`); this
+ * policy just re-exports the same value. The stablecoin snapshot is already bounded by the query
+ * service's own six-hour gate, so this layer adds no second staleness rule for it.
  */
 export const marketPulsePolicy = Object.freeze({
   fearGreedStaleAfterMs: 36 * 60 * 60 * 1_000,
   fundingStaleAfterMs: 12 * 60 * 60 * 1_000,
   fundingChangeWindowMs: 24 * 60 * 60 * 1_000,
-  etfStaleAfterMs: 96 * 60 * 60 * 1_000,
+  etfStaleAfterMs: etfFlowStaleAfterMs,
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 })
 

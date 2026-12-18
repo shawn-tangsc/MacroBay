@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+
+import { etfFlowStaleAfterMs } from '../browser'
 import { performance } from 'node:perf_hooks'
 
 import { createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage } from './stablecoinCapitalCurrentStateStore'
@@ -13,12 +15,8 @@ import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from
 
 const verifiedAt = '2026-08-17T00:00:00.000Z'
 
-/**
- * ETF 行的陈旧窗口由装配侧注入（契约不留默认值）：用例统一传产品那份常量，
- * 调用点保持原样，少改 22 处。
- */
-/** ETF 行的陈旧窗口在本用例里显式给值（服务不再从产品常量取，契约无默认值）。 */
-const ETF_STALE_AFTER_MS = 96 * 60 * 60 * 1_000
+/** ETF 行的陈旧窗口：用包内唯一那一颗常量（不再写第二遍数字），装配侧与渲染层同源。 */
+const ETF_STALE_AFTER_MS = etfFlowStaleAfterMs
 const createCapitalConditionsSnapshotQueryService = (
   deps: Omit<Parameters<typeof createCapitalConditionsSnapshotQueryServiceWithDeps>[0], 'etfStaleAfterMs'>
 ) => createCapitalConditionsSnapshotQueryServiceWithDeps({

@@ -1,3 +1,7 @@
+/** ETF 行的陈旧窗口（96h，容忍一个长周末）：全仓唯一一处数字。产品 `marketPulsePolicy.etfStaleAfterMs`
+ * 转出它，渲染层与装配都读这一颗；第二处写死就红了。 */
+export const etfFlowStaleAfterMs = 96 * 60 * 60 * 1_000
+
 /**
  * funds-ledger 的**浏览器安全纯值入口**：渲染层与主进程都可用的纯数据/函数/类型，不引 node-only。
  *
@@ -43,3 +47,16 @@ export {
   type CapitalFlowSentenceLanguage,
   type NetFlowDirection
 } from './contracts/capitalFlowNotificationSentences'
+export {
+  capitalConditionsDailyFlowPolicy,
+  capitalConditionsSnapshotPolicy,
+  etfPublicSnapshotPolicy,
+  isCanonicalCapitalConditionsSnapshotTime,
+  isCanonicalEtfPublicTime,
+  isValidCapitalConditionsDailyFlows,
+  isValidEtfPublicSnapshot,
+  isVisibleEtfPublicSnapshot,
+  isWithinCapitalConditionsSnapshotDtoBudget,
+  isWithinEtfPublicSnapshotDtoBudget,
+  toEtfPublicSnapshot
+} from './contracts/capitalConditionsQueryContracts'
