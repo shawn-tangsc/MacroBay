@@ -35,10 +35,10 @@ import { WRITER_ID_BY_STYLE, allAgentRoles } from '../../../contracts/agentRoles
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
-import { readJudgementOf } from './postGenerationJudgement'
+import { readJudgementOf } from '@capabilities/we-media'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from '@capabilities/we-media'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from '@capabilities/we-media'
-import { refuseStaleOf } from './postGenerationStaleGate'
+import { refuseStaleOf } from '@capabilities/we-media'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from '@capabilities/we-media'
 import { parsedDeliveryFieldsOf } from '@capabilities/we-media'
 import { PREP_REQUIRED_NAMES } from '@capabilities/we-media'
@@ -61,9 +61,9 @@ import {
   type PrepItemName
 } from '@capabilities/we-media'
 import { postSnapshotOfRunStepsOf } from '@capabilities/we-media'
-import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
+import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from '@capabilities/we-media'
 import { appendRunVersion } from '@capabilities/we-media'
-import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
+import { plainPhoneText, postGenerationNotificationOf } from '@capabilities/we-media'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { pushFinishOnce } from './postGenerationDelivery'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
@@ -101,7 +101,7 @@ export function createPostGenerationRunner(input: Readonly<{
   pollMs?: number
   readyGraceSeconds?: number
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
-  submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
+  submitNotification?: (draft: import('@capabilities/we-media').PostNotificationDraft) => Promise<unknown>
 }>): PostGenerationRunner {
   return async (request) => {
     const started = Date.now()
@@ -455,7 +455,7 @@ export function createPostGenerationRunner(input: Readonly<{
         push: async ({ finish, run: finished }) => {
           pushState = await pushFinishOnce({
             finish, run: finished, material,
-            ...(input.submitNotification === undefined ? {} : { submit: input.submitNotification }),
+            ...(input.submitNotification === undefined ? {} : { push: input.submitNotification }),
             log: (message) => input.log?.('warn', 'post-generation-push-failed', { message })
           })
         },
@@ -474,7 +474,7 @@ export function createPostGenerationRunner(input: Readonly<{
       append,
       objectOf: (current) => ledger.objectOf(current),
       lastRevision,
-      ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
+      ...(input.submitNotification === undefined ? {} : { pushNotification: input.submitNotification }),
       postMessage: async (message) => await rooms.postMessage(message),
       ...(input.log === undefined ? {} : { log: input.log })
     })

@@ -162,6 +162,10 @@ function seededStore() {
 
 import { publishedReceiptOf } from './postGenerationWorkflow'
 import { finalAfterRunOf } from './postGenerationFinish'
+import { registerPostCapabilityWiring } from './postNewsReadAdapter'
+
+// 角色显示名与新闻读口由装配期送进能力包；用例直接建 runner 时要显式登记一次。
+registerPostCapabilityWiring()
 
 describe('生成帖子：新线走群任务运行时', () => {
   it('十一步接力：群名带新闻标题，记录挂巳蛇名下，开工卡 14 项与大纲都进 payload', async () => {
@@ -514,7 +518,8 @@ describe('生成帖子：推手机', () => {
     expect(sent).toHaveLength(1)
     // 2026-12-13 用户「还【测试】这个是标准流程了」：不再是测试链路，不再用 test 命名空间。
     expect(sent[0]!.namespace).toBeUndefined()
-    expect(sent[0]!.eventTypeId).toBe('market-intelligence.post-generation.result')
+    // 事件 id 与生产者 id 由产品提交口补；runner 交出去的是内容（draft），不带产品 id。
+    expect('eventTypeId' in sent[0]!).toBe(false)
   })
 
   it('推送失败只记日志 + 记录写「未送达」，不算任务失败', async () => {

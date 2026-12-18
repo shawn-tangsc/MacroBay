@@ -25,14 +25,14 @@ describe('生成帖子推手机：同一单只投一次', () => {
   it('巳蛇已经用 publish_channel_post 发过 → 结束通知不再往通道推第二份，记录照记「已发出」', async () => {
     markPostPublished(run.workKey)
     const sent: unknown[] = []
-    const state = await pushFinishOnce({ finish, run, material, submit: async (request) => { sent.push(request) } })
+    const state = await pushFinishOnce({ finish, run, material, push: async (request) => { sent.push(request) } })
     expect(sent).toHaveLength(0)
     expect(state).toMatchObject({ state: 'sent', reason: 'already-published' })
   })
 
   it('没发过 → 照常推一条，并记下「这一单的通知已经推过」（再过 publish 那条就不再发）', async () => {
     const sent: unknown[] = []
-    const state = await pushFinishOnce({ finish, run, material, submit: async (request) => { sent.push(request) } })
+    const state = await pushFinishOnce({ finish, run, material, push: async (request) => { sent.push(request) } })
     expect(sent).toHaveLength(1)
     expect(state).toMatchObject({ state: 'sent' })
     expect(wasPostNotifiedOf(run.workKey)).toBe(true)
@@ -42,7 +42,7 @@ describe('生成帖子推手机：同一单只投一次', () => {
   it('失败/驳回的不受这条影响：卡点照推（那不是同一篇稿子）', async () => {
     markPostPublished(run.workKey)
     const sent: unknown[] = []
-    await pushFinishOnce({ finish: { status: 'failed', detail: '卡在 墨鳞 · 观点评论（正文）', push: { title: '', body: '卡在 墨鳞 · 观点评论（正文）' } }, run, material, submit: async (request) => { sent.push(request) } })
+    await pushFinishOnce({ finish: { status: 'failed', detail: '卡在 墨鳞 · 观点评论（正文）', push: { title: '', body: '卡在 墨鳞 · 观点评论（正文）' } }, run, material, push: async (request) => { sent.push(request) } })
     expect(sent).toHaveLength(1)
   })
 })

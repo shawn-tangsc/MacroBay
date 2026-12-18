@@ -8,10 +8,10 @@
  */
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { markPostNotified, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
-import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import type { PostNotificationDraft } from '@capabilities/we-media'
 
 import type { PostGenerationMaterial } from '@capabilities/we-media'
-import { postGenerationBodyOf, postGenerationNotificationOf, postGenerationTitleOf } from './postGenerationNotifier'
+import { postGenerationBodyOf, postGenerationNotificationOf, postGenerationTitleOf } from '@capabilities/we-media'
 
 /** 推送结局（业务写在 delivery 版本里；早退没走 finish 时由调用方另给）。 */
 export type DeliveryState = Readonly<Record<string, unknown>>
@@ -43,10 +43,10 @@ export async function pushFinishOnce(input: Readonly<{
   finish: GroupTaskFinish
   run: GroupTaskRun
   material: PostGenerationMaterial
-  submit?: (request: NotificationSubmitRequest) => Promise<unknown>
+  push?: (draft: PostNotificationDraft) => Promise<unknown>
   log?: (message: string) => void
 }>): Promise<DeliveryState> {
-  if (input.submit === undefined || input.run.workKey === '') return { state: 'none', reason: 'no-channel' }
+  if (input.push === undefined || input.run.workKey === '') return { state: 'none', reason: 'no-channel' }
   /**
    * 同一单只投一次（2026-12-14 真机：频道里出现两条）：巳蛇已经用 `publish_channel_post` 把这一篇
    * 发到频道了，结束通知就不再往通道推第二份（记录里照记「已发出」，因为它确实发出去了）。
@@ -56,7 +56,7 @@ export async function pushFinishOnce(input: Readonly<{
   }
   try {
     markPostNotified(input.run.workKey)
-    await input.submit(postGenerationNotificationOf({
+    await input.push(postGenerationNotificationOf({
       run: input.run,
       material: input.material,
       at: new Date().toISOString(),

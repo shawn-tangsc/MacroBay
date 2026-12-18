@@ -11,7 +11,8 @@ import { currentPostRunSourceReader, type PostRunSourceReader } from '@capabilit
  * 这里只剩一件业务只读口：发帖记录（帖子库是产品的账，详情业务页自己调）。
  * 值班条已由平台投影 `agentHall.projection.duty` 给，过渡期的 `intelligence.channelDispatchDuty` 已删。
  */
-export const WORK_LOG_PRODUCT_ID = 'market-intelligence'
+import { WORK_LOG_PRODUCT_ID } from '../../../contracts/workLogIpcMethods'
+export { WORK_LOG_PRODUCT_ID }
 export const WORK_LOG_POST_RUN_SOURCE_METHOD = WORK_LOG_IPC_METHODS.postRunSource
 
 export function registerWorkLogIpc(

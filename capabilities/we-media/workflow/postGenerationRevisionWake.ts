@@ -17,7 +17,7 @@ import { CHANNEL_BOT_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { wakeDshBotByName } from '@platform/ai/agent/capabilities/askBot'
 
 import type { PostWorkLogStorePort } from '../contracts/workLogPort'
-import { appendVersioned as appendMergedVersion } from '@platform/agent-hall/runtime/versionedAppend'
+import { appendMergedVersion } from '../contracts/versionedAppend'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 

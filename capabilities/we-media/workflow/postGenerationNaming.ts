@@ -4,7 +4,7 @@
  * 全是纯函数、无状态：群名对象裁剪、群名末尾时刻、失败原话去内部码、按名/按序取步骤。
  * 行为与抽出前一字不差。
  */
-import { allAgentRoles } from '../../../contracts/agentRoles'
+import { postAgentIdByTitle, postAgentInfoOf } from '../agents/agentDirectory'
 import type { GroupTaskRun, GroupTaskStep } from '@platform/ai/agent/capabilities/groupTask'
 import { plainPhoneText } from './postGenerationNotifier'
 
@@ -12,7 +12,7 @@ import { plainPhoneText } from './postGenerationNotifier'
 export const NAME_OBJECT_MAX = 24
 
 export const memberNameOf = (agentId: string): string | undefined =>
-  allAgentRoles.find((role) => role.agentId === agentId)?.title
+  postAgentInfoOf(agentId)?.title
 
 /** 群名里不许出现内部标识，也不许因为标题自带「·」把三段撑成四段。 */
 export const sanitizeObject = (title: string): string => {

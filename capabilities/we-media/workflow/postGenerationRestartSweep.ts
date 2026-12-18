@@ -12,16 +12,17 @@
  *    之后 still 可以用 report_finished 带群名让兜底按群里已交的几棒收口（见 finishStateOf）。
  * ```
  */
-import type { WorkLogStore } from '../store/workLogStore'
-import { workLogActorOf } from '../../../contracts/workLogActors'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
+import { postWorkLogActorOf } from '../contracts/actorDeclaration'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 
 /** 启动清扫写下的那句结论（读者在殿里看到的就是它）。 */
 export const RESTART_INTERRUPTED_DETAIL = '应用重启，单没走完（带群名上报可按群里已交的几棒收口）'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 
-type SweepWorkLog = Pick<WorkLogStore, 'list'> & Partial<Pick<WorkLogStore, 'detail' | 'appendWorkLog'>>
+type SweepWorkLog = Pick<PostWorkLogStorePort, 'list'> & Partial<Pick<PostWorkLogStorePort, 'detail' | 'appendWorkLog'>>
 
 export type RestartSweepResult = Readonly<{ closed: readonly string[]; failed: readonly string[] }>
 
@@ -40,7 +41,7 @@ export function closeRestartOrphanedPostOrders(
   }>
 ): RestartSweepResult {
   const { workLog } = input
-  let page: ReturnType<WorkLogStore['list']>
+  let page: ReturnType<PostWorkLogStorePort['list']>
   try {
     page = workLog.list({ limit: input.limit ?? 100 })
   } catch {
@@ -49,8 +50,8 @@ export function closeRestartOrphanedPostOrders(
   const at = new Date(input.now()).toISOString()
   const closed: string[] = []
   const failed: string[] = []
-  const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
-    ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]
+  const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
+    ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]
   for (const item of page.items) {
     if (item.status !== 'running' || !item.workKey.startsWith('postgen:')) continue
     const detail = workLog.detail

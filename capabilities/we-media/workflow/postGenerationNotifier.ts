@@ -9,14 +9,14 @@
  * 4. 文案里不出现内部标识（itemId / requestKey / 短号）；`{title}` 只给新闻标题；
  * 5. 一次生成只推一条，重跑算新的一次：去重键按批准表模板 `post-generation:{runAt}` 逐字给变量。
  *
- * 事件 `market-intelligence.post-generation.result` 已由情报模块产品经理签署（`a0e13c57a`，中心 + 手机）。
+ * 事件 id 由产品通知键表持有、签署见 `a0e13c57a`（本包只产出内容，不写产品 id）。
  */
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
-import { allAgentRoles } from '../../../contracts/agentRoles'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { postAgentIdByTitle, postAgentInfoOf } from '../agents/agentDirectory'
+
 import { plainPostText, postBodyOfStep, splitPostOf } from '@capabilities/we-media'
 import { postSnapshotOfRunStepsOf } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
@@ -42,7 +42,8 @@ export function channelPlainTextOf(text: string): string {
     .trim()
 }
 
-export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult
+/** 推送内容：事件 id / 生产者 id **不在这里**——它们由产品提交口补（静态门禁只认产品侧那张键表）。 */
+export type PostNotificationDraft = Omit<NotificationSubmitRequest, 'eventTypeId' | 'producerId'>
 
 /**
  * 推送的**发送者头**（用户 2026-12-14：巳蛇推的帖子要像酉鸡那样带头像与名称）：
@@ -50,7 +51,7 @@ export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EV
  * 与酉鸡那条同形：`analysisConclusionPush.ts:417` 的 `mark = emoji + ' ' + 干支名`，这里 title 已含「· 栏目」。
  */
 export function postGenerationSenderHeadOf(): string {
-  const role = allAgentRoles.find((candidate) => candidate.agentId === 'zodiac-snake')
+  const role = postAgentInfoOf('zodiac-snake')
   const emoji = role?.emoji ?? ''
   const title = role?.title ?? ''
   if (title === '') return ''
@@ -126,7 +127,7 @@ export function postGenerationNotificationOf(input: Readonly<{
   /** 业务终态判据（默认按运行时的「每个人都说过一次」）。 */
   delivered?: boolean
   failureDetail?: string
-}>): NotificationSubmitRequest {
+}>): PostNotificationDraft {
   const { run, material, at } = input
   const delivered = input.delivered ?? run.ok
   const bodyOf = (language: 'zh-CN' | 'en-US'): string =>
@@ -146,7 +147,7 @@ export function postGenerationNotificationOfPost(input: Readonly<{
   title: string
   body: string
   itemId?: string
-}>): NotificationSubmitRequest {
+}>): PostNotificationDraft {
   const text = [input.title.trim(), input.body.trim()].filter((part) => part !== '').join('\n\n')
   return pushRequestOf({ at: input.at, bodyOf: () => text, itemId: input.itemId })
 }
@@ -162,7 +163,7 @@ export function postGenerationNotificationOfRevision(input: Readonly<{
   body: string
   roomName?: string
   itemId?: string
-}>): NotificationSubmitRequest {
+}>): PostNotificationDraft {
   const marker = `改版 · 第 ${String(input.version)} 版`
   const room = (input.roomName ?? '').trim()
   // 与成功推送同一顺序（2026-12-15 用户：标题和正文要连在一起）：改版标记 → 群名 → 标题 → 空行 → 正文。
@@ -180,16 +181,12 @@ function pushRequestOf(input: Readonly<{
   at: string
   bodyOf: (language: 'zh-CN' | 'en-US') => string
   itemId?: string
-}>): NotificationSubmitRequest {
+}>): PostNotificationDraft {
   const { at } = input
   const head = postGenerationSenderHeadOf()
-  const role = allAgentRoles.find((candidate) => candidate.agentId === 'zodiac-snake')
-  const headEn = role === undefined || (role.en ?? '') === '' ? head : `${role.emoji ?? ''} ${role.en ?? ''}`.trim() + ' · Newsroom'
+  const role = postAgentInfoOf('zodiac-snake')
+  const headEn = role === undefined || role.en === '' ? head : `${role.emoji} ${role.en}`.trim() + ' · Newsroom'
   return {
-    // 直接写常量表成员：生产者门禁只认「字面量 / 常量表成员」，隔一层 `const` 就判成不可判；
-    // id 的唯一来源仍是 `notificationEventKeys`（`POST_GENERATION_EVENT_TYPE_ID` 只是给用例复用）。
-    eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult,
-    producerId: 'market-intelligence',
     // 这条线现在是**标准流程**（用户 2026-12-13「还【测试】这个是标准流程了」）：
     // 不再用 test 命名空间，去重键与真实通知同一域；标题里的【测试】与正文首句由签署人从 i18n 文案表撤掉。
     // 批准表模板 `post-generation:{runAt}`：变量名逐字对齐，缺一个平台会按 missing-dedupe-key 拒收。

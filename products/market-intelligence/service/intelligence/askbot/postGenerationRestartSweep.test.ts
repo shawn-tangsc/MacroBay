@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
-import { postGenerationFinishStateOf } from './postGenerationFallbackFinish'
-import { RESTART_INTERRUPTED_DETAIL, closeRestartOrphanedPostOrders } from './postGenerationRestartSweep'
+import { postGenerationFinishStateOf } from '@capabilities/we-media'
+import { RESTART_INTERRUPTED_DETAIL, closeRestartOrphanedPostOrders } from '@capabilities/we-media'
 import { workLogPolicy } from '../../../contracts/workLog'
 
 /**

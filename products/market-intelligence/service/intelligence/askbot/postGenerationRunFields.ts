@@ -10,7 +10,7 @@
  * ```
  * 渠道用稳定 key（`phone`），不写「手机已送达」这类给人看的句子——那是状态，不是渠道。
  */
-import type { PostGenerationJudgement } from './postGenerationJudgement'
+import type { PostGenerationJudgement } from '@capabilities/we-media'
 
 /** 目前唯一的投递渠道（推手机）；以后加渠道只在这里加值。 */
 export const DELIVERY_CHANNEL_PHONE = 'phone'

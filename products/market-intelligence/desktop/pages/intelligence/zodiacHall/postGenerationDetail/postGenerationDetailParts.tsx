@@ -3,7 +3,7 @@ import { useState, type ReactElement, type ReactNode } from 'react'
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 
 import { allAgentRoles } from '../../../../../contracts/agentRoles'
-import { PREP_ITEM_NAMES, type PrepItemName } from '@capabilities/we-media'
+import { PREP_ITEM_NAMES, type PrepItemName } from '@capabilities/we-media/ui'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 
 /**

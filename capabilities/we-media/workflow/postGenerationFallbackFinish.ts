@@ -12,7 +12,7 @@
  * ③ 只补一条：同一群只补一次（幂等在平台那边按群名判，这里不再加一份）。
  * ```
  */
-import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import { postWorkLogActorOf } from '../contracts/actorDeclaration'
 import {
   setFallbackFinishPort,
   setFinishStateProbe,
@@ -22,17 +22,17 @@ import {
 } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { postBodyOfStep } from '@capabilities/we-media'
-import { workLogActorOf } from '../../../contracts/workLogActors'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
-import type { WorkLogStore } from '../store/workLogStore'
+
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import { postFromGroupMessagesOf } from '@capabilities/we-media'
-import { postGenerationNotificationOfPost } from './postGenerationNotifier'
-import { appendMergedVersion } from './workLogAppendNext'
+import { postGenerationNotificationOfPost, type PostNotificationDraft } from './postGenerationNotifier'
+import { appendMergedVersion } from '../contracts/versionedAppend'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
-type FallbackWorkLog = Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'list' | 'detail'>>
+type FallbackWorkLog = Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'list' | 'detail'>>
 
-type SubmitNotification = (request: NotificationSubmitRequest) => Promise<unknown> | unknown
+type SubmitNotification = (draft: PostNotificationDraft) => Promise<unknown> | unknown
 
 /** 这条业务线的属主（兜底记录仍挂它名下，不换署名）。 */
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
@@ -79,7 +79,7 @@ export function objectOfRoomNameOf(roomName: string): string {
 
 /** 产品启动时注册进平台（记录写入归产品；平台不碰库）。 */
 export function wirePostGenerationFallbackFinish(
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'list'>,
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog' | 'list'>,
   submitNotification?: SubmitNotification,
   log?: (event: string, fields?: Record<string, unknown>) => void
 ): void {
@@ -93,12 +93,12 @@ export function wirePostGenerationFallbackFinish(
  * 只按记录判：群名从 `detailRef.groupName` 或 workKey 里认（精确或前缀），不做内容判断。
  */
 export function postGenerationFinishStateOf(
-  workLog: Pick<WorkLogStore, 'list'>
+  workLog: Pick<PostWorkLogStorePort, 'list'>
 ): (input: Readonly<{ roomName: string }>) => ExistingFinishState {
   return (input) => {
     const wanted = input.roomName.trim()
     if (wanted === '') return 'none'
-    let page: ReturnType<WorkLogStore['list']>
+    let page: ReturnType<PostWorkLogStorePort['list']>
     try {
       page = workLog.list({ limit: 100 })
     } catch {
@@ -173,8 +173,8 @@ export function postGenerationFallbackFinishPortOf(
     // 记录照实标失败与「正文未取到」；上报驳回／失败 → 那一句原话本身就是要给读者的内容。
     const pushKind: 'post' | 'detail' | 'none' = request.status === 'succeeded' ? (hasBody ? 'post' : 'none') : 'detail'
     const pushConfigured = pushKind !== 'none' && submitNotification !== undefined
-    const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
-      ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
+    const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
+      ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     try {
       const written = appendMergedVersion(workLog, {
         workKey,

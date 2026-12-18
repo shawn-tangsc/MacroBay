@@ -12,7 +12,7 @@
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
-import { postGenerationNotificationOf } from './postGenerationNotifier'
+import { postGenerationNotificationOf } from '@capabilities/we-media'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
 import { deliveryPayloadOf } from './postGenerationRunFields'
 
@@ -31,7 +31,7 @@ export async function recordAfterRunOf(input: Readonly<{
   /** 这一单的对象句（记录行用）。 */
   objectOf: (run: GroupTaskRun) => string
   lastRevision: number
-  submitNotification?: (request: ReturnType<typeof postGenerationNotificationOf>) => Promise<unknown>
+  pushNotification?: (request: ReturnType<typeof postGenerationNotificationOf>) => Promise<unknown>
   postMessage?: (input: Readonly<{ sessionId: string; text: string }>) => Promise<unknown>
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): Promise<void> {
@@ -49,12 +49,12 @@ export async function recordAfterRunOf(input: Readonly<{
     if (recordDelivery) markDelivery({ ...input.pushState, state: typeof input.pushState.state === 'string' ? input.pushState.state : 'none' })
     return
   }
-  if (input.submitNotification === undefined || run.workKey === '') {
+  if (input.pushNotification === undefined || run.workKey === '') {
     if (recordDelivery) markDelivery({ state: 'none', reason: 'no-channel' })
     return
   }
   try {
-    await input.submitNotification(postGenerationNotificationOf({
+    await input.pushNotification(postGenerationNotificationOf({
       run, material: input.material, at: new Date().toISOString(), delivered: false, failureDetail: final.summary
     }))
     if (recordDelivery) markDelivery({ state: 'sent', at: new Date().toISOString() })

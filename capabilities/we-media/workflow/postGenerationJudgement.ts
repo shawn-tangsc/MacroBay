@@ -13,9 +13,7 @@
  */
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import type { NewsMaterialSource } from '../../../contracts/newsMaterialFields'
-import { readNewsMaterialsOf, type NewsMaterials, type NewsMaterialStoredRow } from '../store/newsMaterialStore'
-import { findItemIdByTitleFrom } from '../news-sentiment/newsSentimentTitleLookup'
+import { currentPostNewsReadPort, type PostNewsMaterialView } from '../contracts/newsPort'
 import { newsDatabasePathOf, type PostGenerationMaterial } from '@capabilities/we-media'
 
 /**
@@ -65,7 +63,7 @@ const humanEventKindOf = (value: string | undefined): string | undefined => {
 }
 
 /** 判读字段 → 一行一项（字段名与 `get_news_material` 的返回同一套，不另起词）。 */
-export function judgementTextOf(materials: NewsMaterials): string {
+export function judgementTextOf(materials: PostNewsMaterialView): string {
   const text = materials.text
   const list = (name: string): readonly string[] | undefined => materials.lists[name]
   const number = (name: string): number | undefined => materials.numbers[name]
@@ -86,51 +84,6 @@ export function judgementTextOf(materials: NewsMaterials): string {
     lineOf('什么情况下会变', text['invalidation']),
     lineOf('经济影响', text['economic_impact']),
   ].filter((line): line is string => line !== undefined).join('\n')
-}
-
-/** 只读取一口 `news_material`：SQL 与 `createNewsMaterialStore().listByItem` 同形，归位仍走 `readNewsMaterialsOf`。 */
-const listByItemOf = (database: import('node:sqlite').DatabaseSync, itemId: string): readonly NewsMaterialStoredRow[] => {
-  const rows = database.prepare(`
-    select item_id, field, source, ordinal, text_value, num_value, bool_value, unit, at
-      from news_material where item_id = ? order by field asc, ordinal asc
-  `).all(itemId) as Array<Record<string, unknown>>
-  return rows.map((row) => ({
-    itemId: String(row.item_id),
-    field: String(row.field),
-    source: String(row.source) as NewsMaterialSource,
-    ordinal: Number(row.ordinal),
-    ...(row.text_value == null ? {} : { textValue: String(row.text_value) }),
-    ...(row.num_value == null ? {} : { numValue: Number(row.num_value) }),
-    ...(row.bool_value == null ? {} : { boolValue: Number(row.bool_value) === 1 }),
-    ...(row.unit == null ? {} : { unit: String(row.unit) }),
-    at: String(row.at)
-  }))
-}
-
-/**
- * 评分判定兜底（2026-12-13 用户）：细判读没生成时，用 `news_sentiment` 的评分字段顶上，
- * **必须写明「细判读未生成，用的是评分判定」**——不许写成「申猴没判」。
- * 读不到那一行就回 undefined（由调用方写「库里没有这条素材」）。
- */
-function fallbackJudgementOf(database: import('node:sqlite').DatabaseSync, itemId: string): string | undefined {
-  const row = database.prepare('select * from news_sentiment where item_id = ? limit 1').get(itemId) as Record<string, unknown> | undefined
-  if (row === undefined) return undefined
-  const value = (name: string): string => {
-    const raw = row[name]
-    return typeof raw === 'string' ? raw.trim() : ''
-  }
-  const polarity = value('polarity')
-  const direction = polarity === 'bullish' ? '偏多' : polarity === 'bearish' ? '偏空' : polarity === 'neutral' ? '中性' : polarity
-  const lines = [
-    '细判读未生成，用的是评分判定（这条判过，只是细判读还没写库）',
-    ...(direction === '' ? [] : [`方向：${direction}`]),
-    ...(value('confidence') === '' ? [] : [`置信度：${value('confidence')}`]),
-    ...(value('reason_text') === '' ? [] : [`判定理由：${value('reason_text')}`]),
-    ...(value('why') === '' ? [] : [`理由：${value('why')}`]),
-    ...(value('fact_text') === '' ? [] : [`事实句：${value('fact_text')}`]),
-    ...(value('evidence_quote') === '' ? [] : [`原文引句：${value('evidence_quote')}`])
-  ]
-  return lines.length <= 1 ? undefined : lines.join('\n')
 }
 
 export function readJudgementOf(dataDir: string, material: PostGenerationMaterial): PostGenerationJudgement {
@@ -154,11 +107,18 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
       text: ''
     })
   }
+  const newsPort = currentPostNewsReadPort()
+  if (newsPort === undefined) {
+    return Object.freeze({
+      state: 'unavailable' as const, source: 'get_news_material' as const, itemId,
+      message: '读不到申猴判读：新闻读口没有接上', reason: 'read-failed', text: ''
+    })
+  }
   let database: import('node:sqlite').DatabaseSync | undefined
   try {
     database = openSqliteDatabase(newsDatabasePathOf(dataDir), { readOnly: true })
     if (canMatch) {
-      itemId = findItemIdByTitleFrom(database, { title: wantTitle, publishedAt }) ?? ''
+      itemId = newsPort.findItemIdByTitle(database, { title: wantTitle, publishedAt }) ?? ''
       if (itemId === '') {
         return Object.freeze({
           state: 'unavailable' as const,
@@ -171,15 +131,15 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
       }
     }
     // 素材表可能还没建（老库/只有评分行）：读不到就当细判读没生成，走评分判定兜底。
-    let materials: NewsMaterials | undefined
+    let materials: PostNewsMaterialView | undefined
     try {
-      materials = readNewsMaterialsOf({ listByItem: (id) => listByItemOf(database!, id) }, itemId)
+      materials = newsPort.materialsOf(database, itemId)
     } catch {
       materials = undefined
     }
     if (materials === undefined) {
       // 细判读没生成（素材行从 2026-12-13T11:59Z 才开始写）：用评分判定兜底，并写明「用的是评分判定」。
-      const fallback = fallbackJudgementOf(database, itemId)
+      const fallback = newsPort.fallbackJudgementOf(database, itemId)
       if (fallback !== undefined) {
         return Object.freeze({
           state: 'available' as const, source: 'get_news_material' as const, itemId,

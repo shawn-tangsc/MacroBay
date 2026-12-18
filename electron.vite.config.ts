@@ -75,6 +75,7 @@ export default defineConfig({
         '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
         '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
         '@capabilities/event-watch/ui': resolve(__dirname, 'capabilities/event-watch/ui/index.ts'),
+        '@capabilities/we-media/ui': resolve(__dirname, 'capabilities/we-media/ui/index.ts'),
         '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
         '@platform': resolve(__dirname, 'platform'),
         '@capabilities': resolve(__dirname, 'capabilities'),

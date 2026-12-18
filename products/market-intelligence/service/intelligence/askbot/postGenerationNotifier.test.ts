@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
-import { channelPlainTextOf, POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, postGenerationNotificationOfRevision, plainPhoneText } from './postGenerationNotifier'
+import { channelPlainTextOf, postBodyOfStep, postGenerationNotificationOf, postGenerationNotificationOfRevision, plainPhoneText } from '@capabilities/we-media'
+import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 
 /**
  * 「生成帖子」推送的守卫（用户与 Chief 2026-12-13，事件签署于 `a0e13c57a`）：
@@ -55,6 +56,9 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
     ...overrides
   })
 }
+
+// 角色显示名与新闻读口由装配期送进能力包；用例直接建 runner 时要显式登记一次。
+registerPostCapabilityWiring()
 
 describe('推送形状（2026-12-15 用户：标题和正文要连在一起，群名挪到最前面）', () => {
   it('第一行群名、第二行帖子标题、空行、正文', () => {
@@ -142,8 +146,9 @@ describe('推送正文只认交付物（2026-12-14 用户：切不穷举所有�
 describe('生成帖子：推手机', () => {
   it('成功：事件常量、不再是 test 命名空间、去重变量按模板、正文是纯文本稿子', () => {
     const request = postGenerationNotificationOf({ run: runOf(), material, at: '2026-12-13T02:03:00.000Z' })
-    expect(request.eventTypeId).toBe('market-intelligence.post-generation.result')
-    expect(request.eventTypeId).toBe(POST_GENERATION_EVENT_TYPE_ID)
+    // 事件 id 与生产者 id 由产品提交口补（静态门禁只扫产品侧键表）；内容层不许带产品 id。
+    expect('eventTypeId' in request).toBe(false)
+    expect('producerId' in request).toBe(false)
     // 用户 2026-12-13：「还【测试】这个是标准流程了」——不再走 test 命名空间，与真实通知同一去重域。
     expect(request.namespace).toBeUndefined()
     // 批准表模板是 post-generation:{runAt}：变量名一个都不能错，否则平台按 missing-dedupe-key 拒收。
@@ -299,7 +304,7 @@ describe('零处理：源码扫描（引用/正文链路上不许有清洗）', 
     const postSource = readFileSync(join(__dirname, '../../../../../capabilities/we-media/contracts/postGenerationPost.ts'), 'utf8')
     const plainBody = postSource.slice(postSource.indexOf('export function plainPostText'), postSource.indexOf('export function postBodyOfStep'))
     expect(plainBody).not.toMatch(/\.replace\(|\.trim\(|\.normalize\(/u)
-    const notifierSource = readFileSync(join(__dirname, 'postGenerationNotifier.ts'), 'utf8')
+    const notifierSource = readFileSync(join(__dirname, '../../../../../capabilities/we-media/workflow/postGenerationNotifier.ts'), 'utf8')
     // 白名单：唯一一次渠道转换，函数名与注释都写明「渠道」「转纯文本」。
     expect(notifierSource).toContain('channelPlainTextOf')
     expect(notifierSource).toMatch(/渠道出口唯一的一次转换/u)

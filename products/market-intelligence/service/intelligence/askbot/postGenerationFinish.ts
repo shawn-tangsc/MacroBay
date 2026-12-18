@@ -13,7 +13,7 @@ import { reportedFinishOf } from '@platform/ai/agent/capabilities/postGeneration
 
 import { businessFinishOf } from './postGenerationDelivery'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
-import { postGenerationBodyOf, postGenerationTitleOf } from './postGenerationNotifier'
+import { postGenerationBodyOf, postGenerationTitleOf } from '@capabilities/we-media'
 
 export type FinishInput = Readonly<{
   run: GroupTaskRun

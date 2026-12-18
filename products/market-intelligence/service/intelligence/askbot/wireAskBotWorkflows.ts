@@ -3,10 +3,13 @@ import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platf
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner } from './postGenerationWorkflow'
-import { closeRestartOrphanedPostOrders } from './postGenerationRestartSweep'
+import { closeRestartOrphanedPostOrders } from '@capabilities/we-media'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
-import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish'
+import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { type PostNotificationDraft } from '@capabilities/we-media'
+import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 import { wirePostBoard } from './wirePostBoard'
 import { wirePostRevise } from './wirePostRevise'
 import {
@@ -36,6 +39,21 @@ export function wireAskBotWorkflows(input: Readonly<{
   /** @deprecated 同上：旧链的任务群登记用它建注册表，现在没有调用方。 */
   database?: import('node:sqlite').DatabaseSync
 }>): void {
+  // 能力包不 import 产品：角色显示名与新闻读口在装配期送进去（2026-12-18 W2b）。
+  registerPostCapabilityWiring()
+  /** 提交口：能力包给内容，事件 id 与生产者 id 在这里补齐（同一份产品键表）。 */
+  const submitRaw = input.submitNotification
+  const submitNotification = submitRaw === undefined
+    ? undefined
+    : (draft: PostNotificationDraft) => submitRaw({
+        ...draft,
+        eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult,
+        producerId: 'market-intelligence'
+      })
+  /**
+   * 推送事件 id 与生产者 id **留在这里**：静态门禁只扫 platform/ 与 products/，
+   * 能力包只产出内容（`PostNotificationDraft`），提交口由产品补这两个字段。
+   */
   /**
    * 发帖台那台机器（帖子库、发布记账、死账只读口、写终态端口、殿详情只读口）照旧接上。
    * **旧发帖工作流（`workflow=post`）已在 2026-12-15 按用户要求删除**：那条路已被
@@ -82,7 +100,7 @@ export function wireAskBotWorkflows(input: Readonly<{
   // 兜底收口（用户 2026-12-14）：业务侧没上报、平台查不到这单时，小道童可代报一次——记录由这里写。
   wirePostGenerationFallbackFinish(
     input.workLog,
-    ...(input.submitNotification === undefined ? [] : [input.submitNotification]),
+    ...(submitNotification === undefined ? [] : [submitNotification]),
     (event: string, fields?: Record<string, unknown>) => input.log?.('info', event, fields)
   )
   setPostGenerationRunner(createPostGenerationRunner({
@@ -90,7 +108,7 @@ export function wireAskBotWorkflows(input: Readonly<{
     dataDir: input.dataDir,
     ...(input.log === undefined ? {} : { log: input.log }),
     // 推手机：同一套通知入口（namespace='test'），没传就只写记录。
-    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
+    ...(submitNotification === undefined ? {} : { submitNotification })
   }))
   /**
    * 续单改稿（2026-12-15 用户拍 C）：「祖师爷拿来的反馈丢进群后，要还给祖师爷」。

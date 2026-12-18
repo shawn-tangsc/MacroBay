@@ -78,7 +78,7 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
   })
 
   it('⑦ 推送正文来自 post 快照（notifier 不再自己解析 steps）', async () => {
-    const { postGenerationNotificationOf } = await import('./postGenerationNotifier')
+    const { postGenerationNotificationOf } = await import('@capabilities/we-media')
     const run = {
       workKey: 'postgen:x@t',
       workflow: { workKeyPrefix: 'postgen', name: 'x', members: [], goal: '' },

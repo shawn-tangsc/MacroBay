@@ -5,17 +5,17 @@
  * 调用方据此**不建群、不跑后续棒次、不推稿**。判据不在这里重写——这里只做「查一次、记一笔」。
  */
 import { freshnessOf } from '@platform/ai/agent/capabilities/postGeneration'
-import { appendNextVersion } from '../askbot/workLogAppendNext'
+import { appendNextVersion } from '../contracts/versionedAppend'
 
-import type { WorkLogStore } from '../store/workLogStore'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 import type { PostGenerationMaterial } from '@capabilities/we-media'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 
 export type StaleRefuseInput = Readonly<{
   material: PostGenerationMaterial | undefined
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog'>
   actorKey: string
-  /** 记录标题键（与业务流程同一处取：`workLogActorOf(SNAKE_ACTOR_KEY).titleKeys`）。 */
+  /** 记录标题键（与业务流程同一处取：`postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys`）。 */
   titleKey: string
   /** 「现在」的毫秒数。调用方注入（业务流程把 `now` 传下来），不注入才用系统时间。 */
   nowMs?: number

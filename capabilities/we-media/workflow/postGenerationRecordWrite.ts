@@ -12,7 +12,7 @@
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
-import { appendVersioned as appendMergedVersion } from '@platform/agent-hall/runtime/versionedAppend'
+import { appendMergedVersion } from '../contracts/versionedAppend'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 
 export function appendRunVersion(input: Readonly<{

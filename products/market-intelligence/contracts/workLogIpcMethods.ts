@@ -8,6 +8,9 @@
  *
  * 写口不在这里，也不在 IPC：`appendWorkLog` 只在主进程里被写点调用。
  */
+/** 产品 id（渲染层登记通道时用；与 `registerWorkLogIpc` 同一份，不各写一个）。 */
+export const WORK_LOG_PRODUCT_ID = 'market-intelligence'
+
 export const WORK_LOG_IPC_METHODS = Object.freeze({
   /**
    * 发帖记录（只读，2026-12-12）：殿行指回的那一单在帖子库里的正文、这一版留痕与投递尝试。

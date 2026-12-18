@@ -64,3 +64,30 @@ export type {
   PostWorkLogAppendPort,
   PostWorkLogStorePort
 } from './contracts/workLogPort'
+
+// ── 生成流水线（W2b）────────────────────────────────────────────────────────
+export * from './workflow/postGenerationNaming'
+export {
+  channelPlainTextOf,
+  plainPhoneText,
+  postGenerationBodyOf,
+  postGenerationNotificationOf,
+  postGenerationNotificationOfPost,
+  postGenerationNotificationOfRevision,
+  postGenerationSenderHeadOf,
+  postGenerationTitleOf,
+  type PostNotificationDraft
+} from './workflow/postGenerationNotifier'
+export * from './workflow/postGenerationJudgement'
+export * from './workflow/postGenerationStaleGate'
+export * from './workflow/postGenerationRestartSweep'
+export * from './workflow/postGenerationFallbackFinish'
+export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, type PostAgentInfo } from './agents/agentDirectory'
+export { POST_WRITER_ID_BY_STYLE, SNAKE_ACTOR_KEY, type PostWriterStyle } from './agents/writerStyles'
+export {
+  registerPostNewsReadPort,
+  currentPostNewsReadPort,
+  type PostNewsReadPort,
+  type PostNewsMaterialView
+} from './contracts/newsPort'
+export { postWorkLogActorOf } from './contracts/actorDeclaration'
