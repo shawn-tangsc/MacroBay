@@ -71,4 +71,17 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     expect(etfFlows).toContain('@capabilities/event-watch/browser')
     expect(fundsLedgerCapabilityManifest.dependsOn).toContain('event-watch')
   })
+
+  it('cards 指向真实的组件导出，且没有 detail（弹层在卡内）', () => {
+    const [card] = fundsLedgerCapabilityManifest.cards
+    expect(card?.id).toBe('capital-conditions')
+    expect(card?.detail).toBeUndefined()
+    const modulePath = card?.component?.module
+    if (modulePath === undefined) throw new Error('资金卡声明缺少 component.module')
+    expect(modulePath).toBe('./ui/CapitalConditionsPanel.tsx')
+    const root = join(import.meta.dirname, '../../..')
+    // 校验只查文件存在，不查导出名：这里把「声明的是真导出」钉住，改名不再静默通过。
+    const source = readFileSync(join(root, 'capabilities/funds-ledger', modulePath), 'utf8')
+    expect(source).toContain(`export function ${card?.component?.export ?? ''}`)
+  })
 })

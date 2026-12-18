@@ -133,7 +133,7 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
@@ -170,9 +170,21 @@ export const capabilityRegistry = [
             "funds"
           ]
         }
+      ],
+      "cards": [
+        {
+          "id": "capital-conditions",
+          "component": {
+            "module": "./ui/CapitalConditionsPanel.tsx",
+            "export": "CapitalConditionsPanel"
+          }
+        }
       ]
     },
     load: () => import("../funds-ledger/capability.manifest"),
+    loadCardComponents: {
+      "capital-conditions": () => import("../funds-ledger/ui/CapitalConditionsPanel.tsx")
+    },
     loadSourceParsers: {
       "defillama-tvl": () => import("../funds-ledger/sources/defillamaParser.ts")
     }
