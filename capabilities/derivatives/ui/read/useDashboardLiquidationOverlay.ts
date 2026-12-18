@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { intelligenceFuturesCrowdingClient } from '../../shared/ipc/intelligenceFuturesCrowdingClient'
-import { futuresCrowdingReadGate, futuresCrowdingReadKey } from '@capabilities/derivatives/ui'
-import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
+import type { DerivativesReadRuntime } from './readRuntime'
+
+import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
+import type { LiquidationMapReferenceResult } from '../../contracts/liquidationMapReference'
 
 /**
  * 清算参考层自己的读取状态（2026-12-07）。
@@ -18,7 +19,7 @@ export type DashboardLiquidationState =
   | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'unavailable'; failureCode?: string }>
 
-export function useDashboardLiquidationOverlay(input: Readonly<{ enabled: boolean; asset: 'btc' | 'eth' }>): Readonly<{
+export function useDashboardLiquidationOverlay(runtime: DerivativesReadRuntime, input: Readonly<{ enabled: boolean; asset: 'btc' | 'eth' }>): Readonly<{
   state: DashboardLiquidationState
   reload: () => void
 }> {
@@ -36,7 +37,7 @@ export function useDashboardLiquidationOverlay(input: Readonly<{ enabled: boolea
     // 走合并器：来回切资产不该把 10 次/分的额度打穿（一轮最多 6 次）。
     void futuresCrowdingReadGate.read(
       futuresCrowdingReadKey('liquidation-map', input.asset, asOf),
-      () => intelligenceFuturesCrowdingClient.queryLiquidationMapReference({ asOf, asset: input.asset })
+      () => runtime.client.queryLiquidationMapReference({ asOf, asset: input.asset })
     )
       .then((result) => {
         if (cancelled) return
@@ -48,7 +49,7 @@ export function useDashboardLiquidationOverlay(input: Readonly<{ enabled: boolea
         if (!cancelled) setState({ state: 'unavailable' })
       })
     return () => { cancelled = true }
-  }, [input.enabled, input.asset, attempt])
+  }, [runtime.client, input.enabled, input.asset, attempt])
 
   const reload = useCallback(() => { setAttempt((value) => value + 1) }, [])
   return { state, reload }

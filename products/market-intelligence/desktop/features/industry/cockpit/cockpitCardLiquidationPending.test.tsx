@@ -7,8 +7,8 @@ import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardRatioState } from '../../../pages/intelligence/useDashboardRatio'
-import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import type { DashboardRatioState } from '@capabilities/derivatives/ui'
+import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
 
 /**
  * 中表那格的清算读数（Chief 2026-12-14）：清算读是**库优先、库空才回落现取**，

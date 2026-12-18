@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 
-import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
-import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
-import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import { useDashboardFootprint, useDashboardLiquidationOverlay, useDashboardRatio } from '@capabilities/derivatives/ui'
+
 import type { FootprintAsset } from '@capabilities/derivatives/ui'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 卡面那三份读数（多空比 / 成交密集带 / 清算层）与它们各自的重试冷却（2026-12-09）。
@@ -60,7 +60,7 @@ export function usePositioningReadings(input: PositioningReadingsInput): Positio
   const ratioAsset = input.ratioAsset ?? ownRatioAsset
   const setRatioAsset = input.onRatioAssetChange ?? setOwnRatioAsset
   // 宿主已经读过就不在自己这边再读一次：同一份数据被两条路径各读一次，额度是共享的。
-  const ownRatio = useDashboardRatio({ enabled: input.ratioState === undefined && input.ratioEnabled === true, asset: ratioAsset })
+  const ownRatio = useDashboardRatio(derivativesReadRuntime, { enabled: input.ratioState === undefined && input.ratioEnabled === true, asset: ratioAsset })
   const ratio = input.ratioState ?? ownRatio
 
   /**
@@ -107,10 +107,10 @@ export function usePositioningReadings(input: PositioningReadingsInput): Positio
     }
   }, [ratioRetryAt, footprintRetryAt])
 
-  const ownFootprint = useDashboardFootprint({
+  const ownFootprint = useDashboardFootprint(derivativesReadRuntime, {
     enabled: input.footprintState === undefined && input.footprintEnabled === true, asset: footprintAsset
   })
-  const ownLiquidation = useDashboardLiquidationOverlay({
+  const ownLiquidation = useDashboardLiquidationOverlay(derivativesReadRuntime, {
     enabled: input.liquidationState === undefined && input.footprintEnabled === true && liquidationOn,
     asset: footprintAsset
   })

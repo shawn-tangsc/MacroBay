@@ -31,3 +31,7 @@ export * from '../model/dashboardFundingRateHistoryModel'
 export * from '../model/dashboardOpenInterestModel'
 /* 按需读的请求预算与合并键：三个读数 hook 共用一台合并器，一处定义。 */
 export * from './read/futuresCrowdingReadGate'
+export * from './read/readRuntime'
+export * from './read/useDashboardRatio'
+export * from './read/useDashboardFootprint'
+export * from './read/useDashboardLiquidationOverlay'

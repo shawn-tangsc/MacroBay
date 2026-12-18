@@ -1,5 +1,8 @@
 import { useEffect } from 'react'
 
+import { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
+import type { useDashboardFootprint, useDashboardRatio } from '@capabilities/derivatives/ui'
+
 import { Segmented } from '@platform/ui/components/segmented'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -7,16 +10,14 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
 import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
-import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
-import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
 import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
 import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from '@capabilities/derivatives/ui'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
-import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
 import type { PositioningPanelText } from '../positioning/positioningText'
 
@@ -81,7 +82,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 同一小时同资产不会多发请求）。页面「清算层」开关仍是另一份，只管画不画那层带。
    * 2026-12-09 真机：中表在抽屉里一直「未接」，就是这里拿了默认关的那一份。
    */
-  const liquidationRead = useDashboardLiquidationOverlay({ enabled: true, asset: props.asset })
+  const liquidationRead = useDashboardLiquidationOverlay(derivativesReadRuntime, { enabled: true, asset: props.asset })
   // 从卡面「多空比」那行进来时落到那一段（用户 2026-12-09）：只滚到可见，不改顺序、不加导航条。
   useEffect(() => {
     if (props.initialSection === undefined) return

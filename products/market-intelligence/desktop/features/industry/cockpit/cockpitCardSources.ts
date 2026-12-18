@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
-import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
-import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+import { useDashboardFootprint, useDashboardLiquidationOverlay, useDashboardRatio } from '@capabilities/derivatives/ui'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
+
 
 /**
  * 多空比 / 成交密集带 / 清算层的**宿主读取**（2026-12-08）。
@@ -41,11 +41,11 @@ export function useCockpitCardSources(enabled: boolean): Readonly<{
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   // 清算层默认关；开关只有这一份，卡面与抽屉共用（两处各存一份就会各说各的）。
   const [liquidationOn, setLiquidationOn] = useState(false)
-  const ratio = useDashboardRatio({ enabled, asset })
-  const footprint = useDashboardFootprint({ enabled, asset })
-  const liquidation = useDashboardLiquidationOverlay({ enabled: liquidationOn, asset })
+  const ratio = useDashboardRatio(derivativesReadRuntime, { enabled, asset })
+  const footprint = useDashboardFootprint(derivativesReadRuntime, { enabled, asset })
+  const liquidation = useDashboardLiquidationOverlay(derivativesReadRuntime, { enabled: liquidationOn, asset })
   // 卡面中表：常开、只读一次；页面开关与它无关。
-  const cardLiquidation = useDashboardLiquidationOverlay({ enabled: true, asset })
+  const cardLiquidation = useDashboardLiquidationOverlay(derivativesReadRuntime, { enabled: true, asset })
   return {
     asset, setAsset, ratio, footprint, cardLiquidation,
     liquidation: { ...liquidation, enabled: liquidationOn, setEnabled: setLiquidationOn }

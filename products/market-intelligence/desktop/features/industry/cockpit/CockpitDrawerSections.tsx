@@ -34,9 +34,9 @@ import { footprintDensityPolicy } from '@capabilities/derivatives/ui'
 import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
 import { positioningLiquidationNote } from '../positioning/positioningLiquidationNote'
 import type { CockpitLiquidationSource } from './cockpitCardSources'
-import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
-import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
-import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import type { useDashboardRatio } from '@capabilities/derivatives/ui'
+import type { useDashboardFootprint } from '@capabilities/derivatives/ui'
+import type { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
 import type { PositioningPanelText } from '../positioning/positioningText'
 
 /**

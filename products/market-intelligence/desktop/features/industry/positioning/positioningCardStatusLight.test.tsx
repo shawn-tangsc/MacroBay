@@ -9,8 +9,8 @@ import { productText } from '../../../shared/i18n/productText'
 import { PositioningPanel } from './PositioningPanel'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardRatioState } from '../../../pages/intelligence/useDashboardRatio'
-import type { DashboardFootprintState } from '../../../pages/intelligence/useDashboardFootprint'
+import type { DashboardRatioState } from '@capabilities/derivatives/ui'
+import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
 import type { PositioningCells } from '../../../pages/intelligence/dashboardPositioningSourceState'
 
 /**

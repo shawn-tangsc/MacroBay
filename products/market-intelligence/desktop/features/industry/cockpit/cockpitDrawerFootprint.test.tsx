@@ -10,8 +10,8 @@ import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
 import type { CockpitLiquidationSource } from './cockpitCardSources'
-import type { DashboardFootprintState } from '../../../pages/intelligence/useDashboardFootprint'
-import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
+import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉第 ④ 段：成交密集带（2026-12-09）。
