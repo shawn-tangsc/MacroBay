@@ -251,7 +251,13 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         ) : (
           <StateView state="loading" />
         )
-      ) : ownedItems.length === 0 ? null : (
+      ) : ownedItems.length === 0 ? (
+        actors.find((actor) => actor.actorKey === selectedActor)?.enabled === false ? (
+          <StateView state="disabled" reasonCode="capability-not-wired" />
+        ) : (
+          <StateView state="empty" reasonCode="not-yet" />
+        )
+      ) : (
         (() => {
           const groups: Array<{ day: string; items: Array<(typeof ownedItems)[number]> }> = []
           for (const item of ownedItems) {

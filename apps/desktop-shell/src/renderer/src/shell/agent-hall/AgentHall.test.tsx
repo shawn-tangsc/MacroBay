@@ -124,6 +124,41 @@ describe('壳层殿空态：隐藏固定角色说明', () => {
   })
 })
 
+describe('壳层殿选中角色空态', () => {
+  it('选中角色无记录时不空白：未启用落 disabled，启用无记录落 empty', async () => {
+    const items = [itemOf('w:1', 'lead-a', 'succeeded')]
+    const el = await mount(createElement(AgentHall, hallProps(items)))
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__actor[data-actor="lead-b"]') as HTMLButtonElement).click()
+    })
+    const disabled = el.querySelector('.state-view[data-state="disabled"]')
+    expect(disabled).not.toBeNull()
+    expect(disabled?.textContent).toContain('这项能力平台侧还没接通')
+    expect(el.querySelector('.agent-hall__card')).toBeNull()
+
+    await act(async () => root?.unmount())
+    root = undefined
+    document.body.innerHTML = ''
+    const enabledDeclarations = declarations.map((entry) =>
+      entry.actorKey === 'lead-b' ? { ...entry, enabled: true } : entry)
+    const enabledProps = {
+      ...hallProps(items),
+      declarations: enabledDeclarations,
+      actors: hallLeadActors(roster, enabledDeclarations, 'zh-CN').map((actor) => ({
+        ...actor, running: 0, todayCount: 0, lastOccurredAt: null
+      }))
+    }
+    const enabledEl = await mount(createElement(AgentHall, enabledProps))
+    await act(async () => {
+      ;(enabledEl.querySelector('.agent-hall__actor[data-actor="lead-b"]') as HTMLButtonElement).click()
+    })
+    const empty = enabledEl.querySelector('.state-view[data-state="empty"]')
+    expect(empty).not.toBeNull()
+    expect(empty?.textContent).toContain('还没有发生过')
+    expect(enabledEl.querySelector('.agent-hall__card')).toBeNull()
+  })
+})
+
 describe('壳层殿渲染', () => {
   const items = [
     itemOf('w:1', 'lead-a', 'running', { seq: 1, statusChip: { labelKey: 'chip.ok', tone: 'ok' } }),
