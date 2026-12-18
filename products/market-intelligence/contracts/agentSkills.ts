@@ -126,7 +126,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'funds-skill-v1',
     title: '资金账房（未羊）',
     description: '稳定币存量与净流、链上池子、ETF 每日净流（T+1）：钱在进还是在出。',
-    module: './agents/skills/funds'
+    module: '@capabilities/funds-ledger/skills/funds'
   },
   {
     id: 'positioning-skill-v1',

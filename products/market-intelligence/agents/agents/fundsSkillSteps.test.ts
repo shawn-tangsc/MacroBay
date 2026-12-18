@@ -12,7 +12,9 @@ import { capitalQuietProfile } from '../../service/intelligence/analysis/analysi
  * 这不是对模型输出的判断——它只钉**我们自己那份 skill 与题面**：读完 skill 的人和模型看到的是
  * 同一套问题。skill 改了、题面没跟，这一条先红；反过来也一样。
  */
-const FUNDS_SKILL = readFileSync(join(import.meta.dirname, '..', 'skills', 'funds', 'SKILL.md'), 'utf8')
+const FUNDS_SKILL = readFileSync(
+  join(import.meta.dirname, '../../../..', 'capabilities', 'funds-ledger', 'skills', 'funds', 'SKILL.md'), 'utf8'
+)
 
 const question = (profile: typeof capitalProfile | typeof capitalQuietProfile, id: string) =>
   profile.questions.find(entry => entry.id === id)
