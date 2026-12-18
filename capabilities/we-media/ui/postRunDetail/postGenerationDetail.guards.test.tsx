@@ -6,10 +6,26 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
+import type { WorkLogDetail } from '@platform/agent-hall'
 import { POST_RUN_TEXT } from './postRunDetailText'
 import { registerSnakeHallDetailContent } from './registerSnakeHallDetail'
 import { resetHallDetailContentsForTest, resolveHallDetailContent } from '@platform/agent-hall/desktop/detailRegistry'
+
+/**
+ * 角色显示名在装配期由产品送进来；能力包用例自己登记一份新闻编辑部的夹具
+ * （只用于「按真名认人」这判据，不 import 产品角色表）。
+ */
+import { registerPostAgentDirectory } from '@capabilities/we-media/ui'
+registerPostAgentDirectory([
+  { agentId: 'zodiac-snake', title: '巳蛇 · 新闻编辑部', zh: '巳蛇', en: 'Snake', emoji: '🐍' },
+  { agentId: 'publish-writer-bailin', title: '白鳞 · 选题', zh: '白鳞', en: 'Bailin', emoji: '🪶' },
+  { agentId: 'publish-writer-qinglin', title: '青鳞 · 快讯', zh: '青鳞', en: 'Qinglin', emoji: '⚡' },
+  { agentId: 'publish-writer-molin', title: '墨鳞 · 观点评论', zh: '墨鳞', en: 'Molin', emoji: '🖋️' },
+  { agentId: 'publish-writer-jinlin', title: '金鳞 · 盘口', zh: '金鳞', en: 'Jinlin', emoji: '📈' },
+  { agentId: 'publish-writer-yinlin', title: '银鳞 · 深评', zh: '银鳞', en: 'Yinlin', emoji: '🔍' },
+  { agentId: 'publish-material-canglin', title: '苍鳞 · 素材', zh: '苍鳞', en: 'Canglin', emoji: '📚' }
+])
+
 
 /**
  * 生成帖子页的三条守卫（2026-12-13 用户点头的定稿）：

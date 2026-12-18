@@ -7,8 +7,9 @@
  * - `agents` 的**唯一真源仍是产品 `contracts/agentRoles.ts`**（设计 §11.4.2「名册仍读产品表直到 C3」）；
  *   本文件是包侧的同一份形状，产品侧测试 `weMediaPackageManifest.test.ts` 逐项比 id / 角色 / 主人，
  *   漂了即红——W6 不做反向 import，等 C3 再换成产品读这里。
- * - `surfaces` 暂不声明：发帖单详情页与「生成帖子」详情页还在产品里（W5 等设计冻结哈希点头后搬）。
- *   搬完在 `ui/index.ts` 转出组件，这里补 `surfaces`（`kind: 'drawer'`、`primary: true`）。
+ * - `surfaces`：两个详情内容（老发稿单 / 生成帖子）已随 W5 搬进 `ui/`，它们经平台详情注册表的
+ *   **overrides 表**按 workKey 前缀分派，不是壳挂载的独立组件，所以这里只声明 surface 与主次，
+ *   不写 `component`（写了就是第二份装配真相）。`entrypoints` 仍是读者能触到的那一个。
  * - `texts` 暂不声明：文案过渡期仍留产品 `productText`，由注入的解析器给组件（§11.4.5）。
  */
 
@@ -24,6 +25,14 @@ export type WeMediaEntrypoint = Readonly<{
   access: 'public' | 'internal'
 }>
 
+export type WeMediaSurface = Readonly<{
+  id: string
+  kind: 'drawer'
+  /** 没写＝经平台详情注册表按记录类型分派，不是壳挂载的组件。 */
+  component?: string
+  primary?: boolean
+}>
+
 export type WeMediaCapabilityManifest = Readonly<{
   id: string
   version: number
@@ -32,6 +41,7 @@ export type WeMediaCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly WeMediaAgentDeclaration[]
   entrypoints: readonly WeMediaEntrypoint[]
+  surfaces: readonly WeMediaSurface[]
 }>
 
 export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freeze({
@@ -52,5 +62,9 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   /** 读者/祖师爷能触到的入口：生成一帖（群任务一轮）。其余导出是包内装配用的内部件。 */
   entrypoints: Object.freeze([
     Object.freeze({ id: 'generate_post', access: 'public' as const })
+  ]),
+  /** 殿里点巳蛇那一行开的那张抽屉：老发稿单与生成帖子共用这一格，按 workKey 前缀分派内容。 */
+  surfaces: Object.freeze([
+    Object.freeze({ id: 'post-run', kind: 'drawer' as const, primary: true })
   ])
 })

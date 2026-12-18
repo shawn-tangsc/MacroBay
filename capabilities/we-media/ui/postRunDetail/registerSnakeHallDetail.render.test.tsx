@@ -6,7 +6,7 @@ import { join as pathJoin } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
+import type { WorkLogDetail } from '@platform/agent-hall'
 import { POST_RUN_TEXT } from './postRunDetailText'
 import {
   registerHallDetailContent,

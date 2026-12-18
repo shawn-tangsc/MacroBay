@@ -1,6 +1,6 @@
-import { shortOrderId } from '../../../../../contracts/shortOrderId'
+import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
 import type { PostRunSource } from '@capabilities/we-media/ui'
-import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail } from '@platform/agent-hall'
 import { accountConflictOf, runConclusionOf } from '@capabilities/we-media/ui'
 
 /**

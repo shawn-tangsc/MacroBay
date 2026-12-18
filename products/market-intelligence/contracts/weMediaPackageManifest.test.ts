@@ -45,6 +45,8 @@ describe('we-media 包声明：与产品角色表一致', () => {
     expect(weMediaCapabilityManifest.dependsOn).toContain('intelligence')
     expect(weMediaCapabilityManifest.entrypoints.filter((entry) => entry.access === 'public').map((entry) => entry.id))
       .toEqual(['generate_post'])
+    expect(weMediaCapabilityManifest.surfaces.map((surface) => [surface.id, surface.kind, surface.primary]))
+      .toEqual([['post-run', 'drawer', true]])
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

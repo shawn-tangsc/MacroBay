@@ -10,11 +10,9 @@ import { ToastHost } from '@platform/ui/components/toast'
 import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 
 import type { PostRunSource } from '@capabilities/we-media/ui'
-import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall'
 import { resolveProductTextKey } from '../../../../shared/i18n/productTextKey'
-import { buildPostRunDetail } from './postRunDetailModel'
-import { PostRunDetailBody } from './PostRunDetailBody'
-import { postRunDemoState } from './postRunDemo'
+import { buildPostRunDetail, PostRunDetailBody, postRunDemoState } from '@capabilities/we-media/ui'
 
 /**
  * 发稿单抽屉内容的判据（2026-12-12）：

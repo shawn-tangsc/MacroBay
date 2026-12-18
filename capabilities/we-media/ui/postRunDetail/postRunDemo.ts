@@ -1,5 +1,5 @@
 import type { ChainStep, PostRunDetail, PostRunOutcome, Reading } from './postRunDetailModel'
-import { shortOrderId } from '../../../../../contracts/shortOrderId'
+import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
 
 /**
  * 抽屉的**演示数据**（用户 2026-12-12 定：开发期先用假数据把样子做出来）。

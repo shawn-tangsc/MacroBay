@@ -42,3 +42,13 @@ export {
   type ReceiptSnapshot
 } from '../workflow/postGenerationTraceFields'
 export { POST_STEP_LABELS } from '../workflow/postWorkflowTimeouts'
+
+// ── 殿详情（W5 搬自产品 zodiacHall/postRunDetail|postGenerationDetail）────────
+export { PostRunDetailBody, type PostRunBodyProps } from './postRunDetail/PostRunDetailBody'
+export { buildPostRunDetail, type PostRunDetail, type PostRunOutcome } from './postRunDetail/postRunDetailModel'
+export { POST_RUN_TEXT } from './postRunDetail/postRunDetailText'
+export { postRunDemoState, demoPostRunDetail, type PostRunDemoState } from './postRunDetail/postRunDemo'
+export { PostGenerationDetailContent, type PostGenerationPayload } from './postGenerationDetail/PostGenerationDetailContent'
+export { registerSnakeHallDetailContent } from './postRunDetail/registerSnakeHallDetail'
+export { setPostDetailClient, currentPostDetailClient, type PostDetailClient } from './postDetailClient'
+export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, isPostAgentName, type PostAgentInfo } from '../agents/agentDirectory'

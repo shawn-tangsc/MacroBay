@@ -16,12 +16,15 @@ import { describe, expect, it } from 'vitest'
  * 不是因为永远不会改，而是改之前必须先说服用户，然后连同这个哈希一起改。
  *
  * ## 变更记录（每次换哈希都在这里留一行，写清谁批的、为什么）
+ * - 2026-12-18 · 用户同意（原话「怎么不搬？」）＋ 界面设计复签见群记录 · 两个详情页搬进
+ *   `capabilities/we-media/ui/`：只改 import（`WorkLogDetail` 取 `@platform/agent-hall`、帖子库读口换注入端口），
+ *   组件结构/文案/样式一个字节未动（CSS 哈希 `ccee22…` 未变，可据此核零视觉变化）。
  * - 2026-12-15 · Chief 转界面设计签字（通过）· 删掉 `PostRunDetailBody.tsx` 里逐按钮的
  *   `autoInsertSpace={false}`：应用级 `ConfigProvider button={WINDOW_ANTD_BUTTON_CONFIG}` 已全局关闭它，
  *   两条真实路径下 0 可见变化（`postRunDetail.css` 未动，哈希不变）。
  */
 const PINNED: Readonly<Record<string, string>> = Object.freeze({
-  'PostRunDetailBody.tsx': '2a54524121bc303f0600f95e96263b86b11e0397f59998131f3b64125a82345a',
+  'PostRunDetailBody.tsx': '8783b9943edde0eb961d50da941b7e69766cdd468b4bb7365b46c208d9789110',
   'postRunDetail.css': 'ccee22bf0a2c4ed2a82d35756f41ddc253019da971decc900f7522ca9e5ec121'
 })
 

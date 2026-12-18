@@ -4,7 +4,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
-import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail } from '@platform/agent-hall'
 import { planFormOf } from '@capabilities/we-media/ui'
 import { POST_STEP_LABELS } from '@capabilities/we-media/ui'
 import { POST_RUN_TEXT, RECEIPT_ITEMS } from '../postRunDetail/postRunDetailText'

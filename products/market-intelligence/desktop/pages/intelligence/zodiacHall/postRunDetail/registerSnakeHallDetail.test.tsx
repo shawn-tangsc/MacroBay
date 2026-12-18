@@ -19,7 +19,7 @@ describe('殿详情分层的守卫', () => {
   })
 
   it('发稿线自己的注册文件：askbot 走老发稿单；postgen 走定稿八块内容页', () => {
-    const source = readFileSync(join(here, 'registerSnakeHallDetail.tsx'), 'utf8')
+    const source = readFileSync(join(here, '../../../../../../../capabilities/we-media/ui/postRunDetail/registerSnakeHallDetail.tsx'), 'utf8')
     expect(source).toContain('askbot:')
     expect(source).toContain('PostRunDetailBody')
     // 用户 2026-12-13 点头定稿：postgen 走新内容页（只 import 现成零件与同一份 CSS）。

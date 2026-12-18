@@ -7,9 +7,9 @@ import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
-import type { PostRunSource } from '../../../../../contracts/postRunSource'
-import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { createWorkLogClient } from '../../../../shared/ipc/workLogClient'
+import type { PostRunSource } from '../../contracts/postRunSource'
+import type { WorkLogDetail } from '@platform/agent-hall'
+import { currentPostDetailClient } from '../postDetailClient'
 import { PostRunCopyButton } from './PostRunCopy'
 import { buildPostRunDetail, type PostRunDetail, type PostRunOutcome } from './postRunDetailModel'
 import { POST_RUN_TEXT } from './postRunDetailText'
@@ -67,7 +67,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
     if (injected || requestKey === null || demo !== null) return undefined
     let alive = true
     setSourceState('loading')
-    createWorkLogClient().postRunSource(requestKey)
+    Promise.resolve().then(() => currentPostDetailClient().postRunSource(requestKey))
       .then((next) => {
         if (!alive) return
         setSource(next)

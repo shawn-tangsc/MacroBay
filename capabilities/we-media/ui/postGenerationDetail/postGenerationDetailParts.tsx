@@ -2,8 +2,8 @@ import { useState, type ReactElement, type ReactNode } from 'react'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 
-import { allAgentRoles } from '../../../../../contracts/agentRoles'
-import { PREP_ITEM_NAMES, type PrepItemName } from '@capabilities/we-media/ui'
+import { isPostAgentName } from '../../agents/agentDirectory'
+import { PREP_ITEM_NAMES, type PrepItemName } from '../../contracts/postGenerationItems'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 
 /**
@@ -207,6 +207,6 @@ export function actorDisplayOf(
   const name = textOf(actor)
   if (name === '') return ''
   if (members.includes(name)) return name
-  if (allAgentRoles.some((role) => role.title === name || role.zh === name)) return name
+  if (isPostAgentName(name)) return name
   return resolveText(POST_RUN_TEXT.actorUnknown)
 }

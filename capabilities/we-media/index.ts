@@ -112,4 +112,4 @@ export { registerPostKickoffCopy, currentPostKickoffCopy, type PostKickoffCopy }
 
 // ── 建包声明（W7，纯数据）────────────────────────────────────────────────
 export { weMediaCapabilityManifest } from './capability.manifest'
-export type { WeMediaAgentDeclaration, WeMediaCapabilityManifest, WeMediaEntrypoint } from './capability.manifest'
+export type { WeMediaAgentDeclaration, WeMediaCapabilityManifest, WeMediaEntrypoint, WeMediaSurface } from './capability.manifest'

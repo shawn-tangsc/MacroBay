@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PostRunSource } from '@capabilities/we-media/ui'
-import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall'
 import { buildPostRunDetail } from './postRunDetailModel'
 import { accountConflictOf, hasPostOf, latestWorkLogItemOf, postConclusionOf, runConclusionOf } from '@capabilities/we-media/ui'
 
