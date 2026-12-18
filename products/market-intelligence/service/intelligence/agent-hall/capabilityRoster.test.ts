@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { AGENT_HALL_FIXED_ROLES, createWorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import {
-  capabilityRegistryAgentRoster, rosterAgentsFromCapabilityRegistry
+  capabilityRegistryAgentRoster, capabilityRegistryDeclarations, rosterAgentsFromCapabilityRegistry
 } from '@platform/agent-hall/contracts/capabilityRoster'
 import { buildAgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import {
@@ -20,17 +20,26 @@ import { marketIntelligenceAgentRoster } from './agentRoster'
 import { createWorkLogStore } from '../store/workLogStore'
 
 /**
- * C3 显示侧提前：殿显示的岗位名册只来自能力注册表（当前只有 event-watch / we-media 两包），
- * 写校验仍用产品旧表（其余 10 只可写可读）。
+ * C3 显示侧提前：殿显示的岗位名册只来自能力注册表（期望的 lead / capability 集合从生成注册表
+ * 的声明派生，不手写包名或 id），写校验仍用产品旧表（其余 10 只可写可读）。
  */
 describe('C3 display roster comes from the capability registry', () => {
-  it('current registry yields exactly the two leads 丑牛 / 巳蛇; deputies stay in roster but not slots', () => {
+  it('display roster leads and capabilities match the generated registry declarations', () => {
+    const registryLeadIds = capabilityRegistryDeclarations.flatMap((entry) =>
+      entry.declaration.agents.filter((agent) => agent.role === 'lead').map((agent) => agent.id))
+    const registryAgentIds = new Set(capabilityRegistryDeclarations.flatMap((entry) =>
+      entry.declaration.agents.map((agent) => agent.id)))
+    const registryCapabilityIds = capabilityRegistryDeclarations.map((entry) => entry.id)
     const agents = capabilityRegistryAgentRoster.list()
     const policy = createWorkLogActorPolicy(capabilityRegistryAgentRoster)
-    expect(policy.leadActorKeys).toEqual(['zodiac-ox', 'zodiac-snake'])
-    expect(new Set(agents.map((agent) => agent.capabilityId))).toEqual(new Set(['event-watch', 'we-media']))
-    expect(agents.filter((agent) => agent.role === 'lead').map((agent) => agent.title['zh-CN']))
-      .toEqual(['丑牛', '巳蛇'])
+    expect(registryLeadIds.length).toBeGreaterThan(0)
+    expect(new Set(policy.leadActorKeys)).toEqual(new Set(registryLeadIds))
+    expect(policy.leadActorKeys).toHaveLength(registryLeadIds.length)
+    expect(new Set(agents.map((agent) => agent.capabilityId))).toEqual(new Set(registryCapabilityIds))
+    expect(new Set(agents.filter((agent) => agent.role === 'lead').map((agent) => agent.agentId)))
+      .toEqual(new Set(registryLeadIds))
+    for (const agent of agents) expect(registryAgentIds.has(agent.agentId), agent.agentId).toBe(true)
+    // 现有两包的展示元数据未变。
     expect(agents.find((agent) => agent.agentId === 'zodiac-ox')?.roleTitle)
       .toEqual({ 'zh-CN': '事件监听台', 'en-US': 'Event desk' })
     expect(agents.find((agent) => agent.agentId === 'zodiac-snake')?.roleTitle)
@@ -40,10 +49,14 @@ describe('C3 display roster comes from the capability registry', () => {
       expect(role?.role).toBe('deputy')
       expect(policy.leadOf(deputy)).toMatch(/^zodiac-(ox|snake)$/u)
     }
-    // 其余 10 只不在显示名册里，也绝不会因为产品旧表仍在就有格。
-    for (const other of ['zodiac-rat', 'zodiac-monkey', 'zodiac-tiger', 'zodiac-goat']) {
-      expect(agents.map((agent) => agent.agentId)).not.toContain(other)
+    // 没进注册表的角色（例如子鼠）不在显示名册里，也不会因为产品旧表仍在就有格。
+    const displayIds = new Set(agents.map((agent) => agent.agentId))
+    for (const legacy of marketIntelligenceAgentRoster.list()) {
+      if (registryAgentIds.has(legacy.agentId)) continue
+      expect(displayIds.has(legacy.agentId), legacy.agentId).toBe(false)
     }
+    expect(displayIds.has('zodiac-rat')).toBe(false)
+    expect(policy.leadActorKeys).not.toContain('zodiac-rat')
   })
 
   it('adding one capability entry to the registry automatically adds one lead slot', () => {
@@ -67,6 +80,8 @@ describe('C3 display roster comes from the capability registry', () => {
   })
 
   it('product hall projection registers the registry roster, fixed roles unchanged', () => {
+    const registryLeadIds = capabilityRegistryDeclarations.flatMap((entry) =>
+      entry.declaration.agents.filter((agent) => agent.role === 'lead').map((agent) => agent.id))
     resetAgentRosterForTests()
     resetAgentHallReadPortsForTests()
     resetHallRecordVerdictPortForTests()
@@ -81,8 +96,12 @@ describe('C3 display roster comes from the capability registry', () => {
     ensureProductAgentHallPorts(store)
     expect(currentAgentRoster()).toBe(capabilityRegistryAgentRoster)
     const projection = buildAgentHallProjection()
-    expect(projection.roster.filter((entry) => entry.role === 'lead').map((entry) => entry.agentId))
-      .toEqual(['zodiac-ox', 'zodiac-snake'])
+    const projectionLeads = projection.roster
+      .filter((entry) => entry.role === 'lead')
+      .map((entry) => entry.agentId)
+    expect(new Set(projectionLeads)).toEqual(new Set(registryLeadIds))
+    expect(projectionLeads).toHaveLength(registryLeadIds.length)
+    expect(projectionLeads).toEqual(createWorkLogActorPolicy(capabilityRegistryAgentRoster).leadActorKeys)
     expect(projection.fixedRoles.map((entry) => entry.agentId)).toEqual([...AGENT_HALL_FIXED_ROLES])
     // 记录名字表另走一份不占格的数据：其余 10 只仍在表里，但不进岗位格。
     const rat = projection.directory?.find((entry) => entry.agentId === 'zodiac-rat')

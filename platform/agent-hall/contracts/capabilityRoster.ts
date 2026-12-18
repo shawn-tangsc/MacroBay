@@ -9,6 +9,9 @@ export type CapabilityRosterEntry = Readonly<{
   declaration: Readonly<{ agents: readonly CapabilityAgentDeclaration[] }>
 }>
 
+/** 生成注册表里的声明条目原样：显示名册的唯一输入，守卫由它派生期望的 lead / capability 集合。 */
+export const capabilityRegistryDeclarations: readonly CapabilityRosterEntry[] = capabilityRegistry
+
 /**
  * 显示名册的唯一来源：`capabilities/generated/capabilityRegistry.ts` 的声明。
  *

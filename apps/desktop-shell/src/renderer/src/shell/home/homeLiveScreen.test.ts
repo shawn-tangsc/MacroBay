@@ -89,9 +89,10 @@ describe('首页真实数据构建', () => {
     })
     expect(screen.tasks[0]?.actorName).toBe('子鼠 · 行情观察台')
     expect(screen.tasks[0]?.actorName).not.toBe('未知角色')
-    // 岗位格仍只来自注册表 lead：丑牛/巳蛇两格，没有被子鼠撑成第三格/第十三格。
+    // 岗位格仍只来自注册表 lead（数量跟随注册表），没有被子鼠撑成额外一格。
+    const registryLeadIds = registryRoles.filter((role) => role.role === 'lead').map((role) => role.agentId)
     expect(screen.roles.filter((role) => role.kind === 'member').map((role) => role.id))
-      .toEqual(['zodiac-ox', 'zodiac-snake'])
+      .toEqual(registryLeadIds)
     expect(screen.roles.map((role) => role.id)).not.toContain('zodiac-rat')
   })
 
