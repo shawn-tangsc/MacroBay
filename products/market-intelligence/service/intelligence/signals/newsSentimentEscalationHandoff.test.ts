@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { itemIdOfEscalationDedupeKey } from '../analysis/newsSentimentTriggerPolicy'
-import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from '../news-sentiment/newsSentimentEscalationStore'
+import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from '@capabilities/intelligence'
 import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
 import { markEscalationsHandled, newsSentimentEscalationHandoff } from './newsSentimentEscalationHandoff'
 

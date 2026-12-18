@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { NewsSentimentSymbol, NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentSymbol, NewsSentimentWindow } from '@capabilities/intelligence'
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 

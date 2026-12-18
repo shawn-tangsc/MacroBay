@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createStructuredModelInvocationService, stripChatTemplateTokens } from '@platform/ai/invocation/structuredModelInvocation'
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
-import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_MODEL_FAILURE_CODES } from '../schema/newsSentiment'
-import { buildNewsSentimentMessages } from './newsSentimentModel'
+import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_MODEL_FAILURE_CODES } from '@capabilities/intelligence'
+import { buildNewsSentimentMessages } from '@capabilities/intelligence'
 import {
   FACTS_SYSTEM,
   FIELD_AUDIENCE_MAX_CHARS,

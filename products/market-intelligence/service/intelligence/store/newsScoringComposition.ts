@@ -1,7 +1,7 @@
 import { newsMaterialFieldOf } from '../../../contracts/newsMaterialFields'
 import { newsEventKindLabelOf } from '../../../contracts/newsEventKindLabels'
 import type { NewsMaterials } from './newsMaterialStore'
-import { deservesPush, entersList, isDeepReviewCandidate, type NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
+import { deservesPush, entersList, isDeepReviewCandidate, type NewsMagnitude } from '@capabilities/intelligence'
 
 /**
  * 「评分组成」：素材表里评分侧那些字段 + 三档闸门判定（用户 2026-12-13 定）。

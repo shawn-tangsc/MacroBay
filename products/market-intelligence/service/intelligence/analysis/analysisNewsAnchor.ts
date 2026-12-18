@@ -1,5 +1,5 @@
 import type { AnalysisNewsAnchor } from './analysisValidationRules'
-import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import { itemIdOfStoryKey } from '@capabilities/intelligence'
 
 /**
  * 舆情档的触发锚点：从**这一次运行自己的**账本行取（R44）。

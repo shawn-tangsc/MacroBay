@@ -20,8 +20,8 @@ import { createIntelligenceTranslationService } from './application/intelligence
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './application/sourceServices'
-import { createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
-import { createNewsSentimentSqliteStore } from './news-sentiment/newsSentimentStore'
+import { createNewsSentimentSettingsStore } from '@capabilities/intelligence'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'
 import { createNewsSentimentScoringService } from './news-sentiment/newsSentimentScoringService'
 import { createNewsSentimentQuery } from './news-sentiment/newsSentimentQuery'
@@ -63,7 +63,7 @@ import {
   createDailyBriefingSettingsService,
   type DailyBriefingSettingsService
 } from './daily-briefing/dailyBriefingSettingsService'
-import type { NewsSentimentSettings, NewsSentimentSettingsView } from './schema/newsSentiment'
+import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { etfFlowAnomalyHandoff } from './signals/etfFlowAnomalyHandoff'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { INTELLIGENCE_REPLAY_WINDOW_JOB } from './jobs/intelligenceJobIds'

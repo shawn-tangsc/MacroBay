@@ -1,14 +1,14 @@
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 
-import type { NewsSentimentJudgment, NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentJudgment, NewsSentimentRecord } from '@capabilities/intelligence'
 import { resolveTranslationModel } from '@capabilities/data-sources'
-import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
+import { buildNewsSentimentRecord } from '@capabilities/intelligence'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import { fieldFailureCode, fitMessages, parseTitleAnswer } from './newsSentimentFieldScoring'
-import { isUsableChineseTitle } from './newsTitleLanguage'
+import { isUsableChineseTitle } from '@capabilities/intelligence'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import type { NewsSentimentInvokeText } from './newsSentimentItemJudge'
-import type { NewsSentimentStore } from './newsSentimentStore'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
 
 /**
  * 本地只做翻译（2026-12-16）：新闻准入不再由本地判定模型判断任何字段。

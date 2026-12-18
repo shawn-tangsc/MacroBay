@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentSettingsView } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { productText } from '../../../shared/i18n/productText'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'

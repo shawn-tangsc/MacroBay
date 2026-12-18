@@ -1,4 +1,4 @@
-import type { NewsSentimentEventKind } from '../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentEventKind } from '@capabilities/intelligence'
 
 /**
  * 事件类的**人话名**（用户 2026-12-13：详情页不上屏内部码）。

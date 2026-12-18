@@ -1,5 +1,5 @@
 import type { RawIntelligenceRecord } from '@capabilities/data-sources'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 
 /**
  * 饿死诊断：新闻原始记录进来、却超过一天还没归一化出来。

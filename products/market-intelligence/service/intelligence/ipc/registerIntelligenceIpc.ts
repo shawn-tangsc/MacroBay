@@ -17,7 +17,7 @@ import type {
   IntelligenceWorkspaceFilters,
   IntelligenceWorkspaceView
 } from '../application/intelligenceWorkspaceQueries'
-import type { NewsSentimentQuery } from '../schema/newsSentiment'
+import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/intelligenceJobIds'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
@@ -225,7 +225,7 @@ export function registerIntelligenceIpc(
     // 这条读口只加不改：模块的装配返回带 readPatrol，但 IntelligenceModule 的公共形状不扩，
     // 避免动到既有装配接口；缺失时明确报不可用。
     const module = intelligenceModule as typeof intelligenceModule & {
-      squareHotTopics?: { readPatrol?: () => import('../news-sentiment/newsSentimentPatrolView').NewsSentimentPatrolView }
+      squareHotTopics?: { readPatrol?: () => import('@capabilities/intelligence').NewsSentimentPatrolView }
     }
     if (module.squareHotTopics?.readPatrol === undefined) throw new Error('Hot topics patrol is unavailable.')
     return module.squareHotTopics.readPatrol()

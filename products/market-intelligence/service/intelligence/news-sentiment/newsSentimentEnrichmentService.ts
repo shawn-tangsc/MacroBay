@@ -1,18 +1,18 @@
-import { logNewsSentimentScoring } from './newsSentimentScoringLog'
-import { summarizeBodySuccess, utcDayKey } from './newsBodySuccessReport'
+import { logNewsSentimentScoring } from '@capabilities/intelligence'
+import { summarizeBodySuccess, utcDayKey } from '@capabilities/intelligence'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
   type NewsDocumentRecord
-} from '../schema/newsSentiment'
-import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_USABLE_MIN_CHARS } from './newsDocumentExtractor'
-import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from './binanceAnnouncementBody'
+} from '@capabilities/intelligence'
+import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_USABLE_MIN_CHARS } from '@capabilities/intelligence'
+import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from '@capabilities/intelligence'
 import {
   binanceSquareContentDetailUrl,
   binanceSquarePostIdFromUrl,
   extractBinanceSquareNewsBody
 } from '../adapters/binanceSquareNewsParser'
-import type { NewsSentimentStore } from './newsSentimentStore'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
 
 export type NewsArticleFetcher = (url: string) => Promise<{ status: number; bodyText: string }>
 

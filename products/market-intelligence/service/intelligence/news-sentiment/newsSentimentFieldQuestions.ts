@@ -1,8 +1,8 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
-import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
-import type { NewsSentimentEventKind } from '../schema/newsSentiment'
+import { DIRECTION_SYSTEM } from '@capabilities/intelligence'
+import type { NewsSentimentEventKind } from '@capabilities/intelligence'
 
 /**
  * 逐字段短问的**问法与解析**（从 `newsSentimentFieldScoring.ts` 拆出来：那个文件贴着 500 行门禁，

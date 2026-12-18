@@ -1,6 +1,6 @@
 import type { BriefingNewsItem } from '../../../contracts/dailyBriefing'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
-import { usableTranslatedTitle } from '../news-sentiment/newsTitleLanguage'
+import { usableTranslatedTitle } from '@capabilities/intelligence'
 
 /**
  * One scored news item as the briefing stores it.

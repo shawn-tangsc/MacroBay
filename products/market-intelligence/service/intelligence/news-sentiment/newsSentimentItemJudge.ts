@@ -1,7 +1,7 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
-import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '../schema/newsSentiment'
-import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
+import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '@capabilities/intelligence'
+import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from '@capabilities/intelligence'
 import { scoreWithFieldQuestions, type FieldAudienceState, type FieldCallResult, type FieldQuestionMessage } from './newsSentimentFieldScoring'
 
 /**

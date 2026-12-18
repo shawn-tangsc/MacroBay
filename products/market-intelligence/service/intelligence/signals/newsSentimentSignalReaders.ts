@@ -1,5 +1,5 @@
-import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
 
 /**

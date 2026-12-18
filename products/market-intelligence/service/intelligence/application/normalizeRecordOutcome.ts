@@ -1,4 +1,4 @@
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 import type { IgnoredRawRecordAudit, RawIntelligenceRecord } from '@capabilities/data-sources'
 import { SOURCE_CLASSIFIER_VERSION } from '@capabilities/intelligence'
 import type { ClassifiedSourceEvent } from '@capabilities/intelligence'

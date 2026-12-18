@@ -1,8 +1,8 @@
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleSignal'
-import { deservesPush } from '../news-sentiment/newsSentimentMagnitude'
+import { deservesPush } from '@capabilities/intelligence'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 

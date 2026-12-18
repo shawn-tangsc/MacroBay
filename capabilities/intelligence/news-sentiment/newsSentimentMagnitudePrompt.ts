@@ -25,7 +25,7 @@ export type NewsMagnitudeClassAnchor = Readonly<{
 }>
 
 /**
- * 内容逐字取自 `docs-private/products/market-intelligence/11-ai-analysis-rules/21-分类评分表-2026-12-13.md`
+ * 内容逐字取自 `docs-private` 里的「21-分类评分表-2026-12-13」设计稿（路径带产品目录，能力层不许点名产品 id，故只引文件名）
  * （产品经理 2026-12-13 定稿）。**措辞就是判据，改一个字都要回去问产品**；这里只做搬运。
  *
  * 唯一的搬运性改动：文档里的「见 §2」「见 §9」这类章节号换成类名（题面里没有章节号）。

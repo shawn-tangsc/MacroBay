@@ -31,9 +31,9 @@ import {
   INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
 } from './jobs/intelligenceJobIds'
-import { rebuildNewsSentimentStorage } from './news-sentiment/newsSentimentStoreRecovery'
+import { rebuildNewsSentimentStorage } from '@capabilities/intelligence'
 import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentimentAutoAnalysisReader'
-import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
+import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
 import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { newsSentimentEventTriggers } from './news-sentiment/newsSentimentEventTriggers'
 import { createNewsSentimentSignalQuery } from './signals/newsSentimentSignals'

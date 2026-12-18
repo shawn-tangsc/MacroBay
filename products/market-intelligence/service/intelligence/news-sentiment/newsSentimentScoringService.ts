@@ -1,38 +1,38 @@
-import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
+import { buildNewsSentimentRecord } from '@capabilities/intelligence'
 import { admitNewsItemByTranslation } from './newsSentimentTranslationAdmission'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import { bodyGateFor } from './newsSentimentBodyGate'
-import { createModelHealthTracker } from './newsSentimentModelHealth'
-import type { NewsSentimentNotificationPort } from './newsSentimentNotificationPort'
+import { createModelHealthTracker } from '@capabilities/intelligence'
+import type { NewsSentimentNotificationPort } from '@capabilities/intelligence'
 import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_SOURCE_IDS,
   OKX_SENTIMENT_ANN_TYPES,
   type NewsSentimentJudgment,
   type NewsSentimentRecord
-} from '../schema/newsSentiment'
+} from '@capabilities/intelligence'
 import {
   NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
   createNewsSentimentItemJudge,
   type NewsSentimentInvoke,
   type NewsSentimentInvokeText
 } from './newsSentimentItemJudge'
-import { logNewsSentimentScoring, logNewsSentimentScoringRound } from './newsSentimentScoringLog'
-import { isAdmittedNewsItem } from './newsSentimentAdmission'
-import { storyKeyOf } from './newsSentimentStoryKey'
-import { createNewsStoryPeerReader } from './newsStoryPeerReader'
+import { logNewsSentimentScoring, logNewsSentimentScoringRound } from '@capabilities/intelligence'
+import { isAdmittedNewsItem } from '@capabilities/intelligence'
+import { storyKeyOf } from '@capabilities/intelligence'
+import { createNewsStoryPeerReader } from '@capabilities/intelligence'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { isNewsArrivalWorthNotifying, notifyNewsArrival } from './newsArrivalNotice'
 
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type {
 } from '@platform/notifications/contracts/notificationContracts'
-import { resolveNewsSentimentModel } from './newsSentimentSettings'
-import type { NewsSentimentSettingsStore } from './newsSentimentSettingsStore'
-import type { NewsSentimentStore } from './newsSentimentStore'
+import { resolveNewsSentimentModel } from '@capabilities/intelligence'
+import type { NewsSentimentSettingsStore } from '@capabilities/intelligence'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
 
 export { NEWS_SENTIMENT_FIELD_PROMPT_VERSION } from './newsSentimentItemJudge'
 export type { NewsSentimentInvoke, NewsSentimentInvokeText } from './newsSentimentItemJudge'

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
-import { setNewsSentimentLogSink } from './newsSentimentScoringLog'
+import { setNewsSentimentLogSink } from '@capabilities/intelligence'
 
 /**
  * 补正文的三条路（2026-12-10 用户：「尽量保证都能抓到」）。

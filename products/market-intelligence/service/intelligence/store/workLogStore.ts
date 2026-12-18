@@ -109,7 +109,7 @@ export type WorkLogStoreOptions = Readonly<{
 export type WorkLogDetailReaders = Readonly<{
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
   /** 量级三字段（评分库 scoring_json）：详情「为什么值得分析」用；缺席整块不画。 */
-  magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
+  magnitudeOf?: (itemId: string) => import('@capabilities/intelligence').NewsMagnitude | undefined
   /** 素材（评分组成/深评入参）：按条目读，缺就整块不画。 */
   materialsOf?: (itemId: string) => import('./newsMaterialStore').NewsMaterials | undefined
   isDeepReviewTransferred?: (runId: string) => boolean

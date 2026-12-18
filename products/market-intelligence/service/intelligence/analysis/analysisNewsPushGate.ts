@@ -1,4 +1,4 @@
-import { deservesPush, type NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
+import { deservesPush, type NewsMagnitude } from '@capabilities/intelligence'
 
 /**
  * 判读推送的门槛（用户 2026-12-13 定：一条新闻最多一条推送，唯一路径是申猴判读）。

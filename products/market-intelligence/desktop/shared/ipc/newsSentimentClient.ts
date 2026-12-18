@@ -3,12 +3,12 @@ import type {
   NewsSentimentQuery,
   NewsSentimentSettings,
   NewsSentimentSettingsView
-} from '../../../service/intelligence/schema/newsSentiment'
+} from '@capabilities/intelligence'
 import type {
   NewsSentimentItemDetail,
   NewsSentimentView
 } from '../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentPatrolView } from '../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
+import type { NewsSentimentPatrolView } from '@capabilities/intelligence'
 
 const PRODUCT_ID = 'market-intelligence'
 

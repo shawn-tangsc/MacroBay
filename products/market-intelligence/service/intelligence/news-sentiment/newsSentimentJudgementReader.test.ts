@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { newsWorkLogContentOf } from '../../../contracts/newsWorkLogContent'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { createNewsSentimentJudgementReader } from './newsSentimentJudgementReader'
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
+import { createNewsSentimentJudgementReader } from '@capabilities/intelligence'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 
 /**
  * 殿行读口（Chief 2026-12-11）：写点不拼 SQL，只吃 `{object, summary}` 的输入。

@@ -1,4 +1,4 @@
-import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import { itemIdOfStoryKey } from '@capabilities/intelligence'
 
 /**
  * 舆情解读「对应哪条新闻」——**身份早就在库里，只是没投影到界面**（用户 2026-12-02 第三次发火）。

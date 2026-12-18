@@ -1,5 +1,5 @@
 import type { RetainedStore } from '../retention/marketHistoryRetentionJob'
-import type { NewsSentimentStore } from './newsSentimentStore'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
 
 const DAY_MS = 24 * 3_600_000
 

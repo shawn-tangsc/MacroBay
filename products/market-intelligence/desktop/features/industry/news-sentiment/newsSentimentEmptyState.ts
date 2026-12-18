@@ -1,4 +1,4 @@
-import type { NewsSentimentSourceReadiness } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentSourceReadiness } from '@capabilities/intelligence'
 
 /**
  * Why the card has no rows to show.

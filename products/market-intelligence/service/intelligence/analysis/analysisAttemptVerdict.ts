@@ -1,5 +1,5 @@
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
+import { itemIdOfStoryKey } from '@capabilities/intelligence'
 import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 
 /**

@@ -1,8 +1,8 @@
-import type { NewsSentimentEntity, NewsSentimentEventKind, NewsSentimentJudgment, NewsSentimentModelFailureCode, NewsSentimentReasonState, NewsSentimentTitleTranslationState } from '../schema/newsSentiment'
-import { isUsableChineseTitle } from './newsTitleLanguage'
+import type { NewsSentimentEntity, NewsSentimentEventKind, NewsSentimentJudgment, NewsSentimentModelFailureCode, NewsSentimentReasonState, NewsSentimentTitleTranslationState } from '@capabilities/intelligence'
+import { isUsableChineseTitle } from '@capabilities/intelligence'
 import { parseConclusionAnswer, parseDirectionAnswer, entitiesOf } from './newsSentimentDirectionParsers'
 import { parseFactsAnswer } from './newsSentimentFactsExtraction'
-import { correctKnownProperNames } from './newsSentimentProperNames'
+import { correctKnownProperNames } from '@capabilities/intelligence'
 import {
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
@@ -43,7 +43,7 @@ export {
   NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES,
   NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES,
   NEWS_SENTIMENT_EVENT_KIND_CRITERIA
-} from './newsSentimentDirectionPrompt'
+} from '@capabilities/intelligence'
 export { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
 
 export function fieldFailureCode(errorCode: string | undefined): NewsSentimentModelFailureCode {

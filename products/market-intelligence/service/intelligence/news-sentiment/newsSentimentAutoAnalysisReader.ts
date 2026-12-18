@@ -1,7 +1,7 @@
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 
 /** 退避行的账本键后缀（与 `requestSignalAnalysis` 写入时一致）。 */
 const BACKOFF_HASH_SUFFIX = '#backoff'

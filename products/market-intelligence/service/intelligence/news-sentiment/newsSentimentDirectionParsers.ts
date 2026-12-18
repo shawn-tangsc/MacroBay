@@ -3,7 +3,7 @@ import {
   type NewsSentimentEntity,
   type NewsSentimentEventKind,
   type NewsSentimentJudgment
-} from '../schema/newsSentiment'
+} from '@capabilities/intelligence'
 
 /**
  * 方向/实体/事件类的解析。

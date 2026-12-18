@@ -5,8 +5,8 @@ import {
   OPEN_SENTIMENT_ACTION_KEY
 } from '../../../contracts/notificationEventKeys'
 import { renderNewsArrival } from '../../../contracts/newsArrivalSentences'
-import { isRoutineNewsNotice } from './newsSentimentRules'
-import { entersList, type NewsMagnitude } from './newsSentimentMagnitude'
+import { isRoutineNewsNotice } from '@capabilities/intelligence'
+import { entersList, type NewsMagnitude } from '@capabilities/intelligence'
 
 /**
  * 新抓到一条舆情 → 桌面通知（R40，用户 2026-11-18）。

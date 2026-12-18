@@ -3,7 +3,7 @@ import type {
 } from '../../../contracts/marketAnalysisContracts'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'

@@ -9,11 +9,11 @@ import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
-import { NEWS_SENTIMENT_PROMPT_VERSION } from '../schema/newsSentiment'
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { NEWS_SENTIMENT_PROMPT_VERSION } from '@capabilities/intelligence'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
 import { createNewsMaterialStore, readNewsMaterialsOf } from '../store/newsMaterialStore'
-import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
+import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import { createNewsSentimentScoringService, NEWS_SENTIMENT_FIELD_PROMPT_VERSION, type NewsSentimentInvoke } from './newsSentimentScoringService'
 
 const BODY =

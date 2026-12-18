@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import {getSource } from '../application/providerRegistry'
 import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceServices'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 
 /**
  * 用户 2026-11-26：免费的舆情源要进「默认打开」，新装第一次启动就能直接用，不用先去设置里逐个打开。

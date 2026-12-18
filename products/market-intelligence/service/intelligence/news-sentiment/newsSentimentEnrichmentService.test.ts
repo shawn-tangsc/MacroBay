@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 
 function item(overrides: Record<string, unknown>) {

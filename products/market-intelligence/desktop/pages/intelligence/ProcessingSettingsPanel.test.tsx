@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 
-import type { NewsSentimentSettingsView } from '../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { productText } from '../../shared/i18n/productText'
 
 const { getSettings, saveSettings, translationState } = vi.hoisted(() => ({

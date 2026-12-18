@@ -1,6 +1,6 @@
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import { isNewsBodyUsable } from './newsDocumentExtractor'
-import { modelUnavailableView } from './newsSentimentModelHealthStore'
+import { isNewsBodyUsable } from '@capabilities/intelligence'
+import { modelUnavailableView } from '@capabilities/intelligence'
 import { aggregateSentimentSignals } from '@capabilities/intelligence'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { SentimentSignalInput } from '@capabilities/intelligence'
@@ -15,12 +15,12 @@ import {
   type NewsSentimentSourceReadiness,
   type NewsSentimentSymbol,
   type NewsSentimentWindow
-} from '../schema/newsSentiment'
-import type { NewsSentimentStore } from './newsSentimentStore'
-import { isRoutineNewsNotice } from './newsSentimentRules'
-import { isAdmittedNewsItem } from './newsSentimentAdmission'
+} from '@capabilities/intelligence'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
+import { isRoutineNewsNotice } from '@capabilities/intelligence'
+import { isAdmittedNewsItem } from '@capabilities/intelligence'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
-import { logQueryUnavailable } from './newsSentimentQueryDiagnostics'
+import { logQueryUnavailable } from '@capabilities/intelligence'
 
 export type NewsSentimentItemView = {
   itemId: string

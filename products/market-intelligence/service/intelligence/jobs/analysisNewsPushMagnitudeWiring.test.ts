@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { createNewsSentimentSqliteStore } from '../news-sentiment/newsSentimentStore'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsDetailMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
 
 /**

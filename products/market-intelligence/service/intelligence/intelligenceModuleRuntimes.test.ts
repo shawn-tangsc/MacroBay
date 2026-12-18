@@ -16,7 +16,7 @@ import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
 import { createIntelligenceNewsSentiment } from './intelligenceModuleNewsSentiment'
 import { createIntelligenceRuntimes } from './intelligenceModuleRuntimes'
-import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
+import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
 
 /**
  * M5 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。

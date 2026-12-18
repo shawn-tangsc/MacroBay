@@ -4,7 +4,7 @@ import {
   type NewsInterpretationReadResult, type NewsInterpretationRequestResult
 } from '../../../contracts/marketAnalysisIpcContracts'
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { EnqueueAnalysisRunInput, EnqueueAnalysisRunOutcome } from '../jobs/analysisRunEnqueue'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
 import { interpretationKindForGroup } from './analysisInterpretationKind'

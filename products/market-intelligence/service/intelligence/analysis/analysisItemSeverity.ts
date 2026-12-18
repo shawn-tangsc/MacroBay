@@ -1,5 +1,5 @@
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
-import type { NewsPolarity, NewsSentimentRecord, NewsSentimentSymbol } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
+import type { NewsPolarity, NewsSentimentRecord, NewsSentimentSymbol } from '@capabilities/intelligence'
 
 /**
  * 一条情报值不值得花一次分析：判据是它自己的**情绪判定**，不是「够不够格进情报」。

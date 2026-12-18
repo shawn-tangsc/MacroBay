@@ -1,6 +1,6 @@
 import type { AnalysisLinePersistDeps } from '../analysis/analysisLineRegistry'
 import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeStore } from '../news-sentiment/newsSentimentMagnitudeReader'
-import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
+import type { NewsMagnitude } from '@capabilities/intelligence'
 import { readNewsMaterialsOf, type NewsMaterialStore } from '../store/newsMaterialStore'
 
 /**

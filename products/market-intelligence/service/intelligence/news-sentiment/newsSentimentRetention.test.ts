@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import {
   createNewsSentimentRetentionTarget,
   newsSentimentRetentionCutoffs,

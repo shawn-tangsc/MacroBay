@@ -10,7 +10,7 @@ import { isRetryableRun, signalRunRetryPolicy } from '../analysis/analysisSignal
 import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { decideSignalWake } from '../analysis/signalWakeCooldown'
-import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import { itemIdOfStoryKey } from '@capabilities/intelligence'
 import { signalTriggerRetryPolicy, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 

@@ -1,4 +1,4 @@
-import type { NewsPolarity } from '../service/intelligence/schema/newsSentiment'
+import type { NewsPolarity } from '@capabilities/intelligence'
 
 /**
  * 「一次新闻运行给殿汇报什么」的**唯一拼法**（Chief 2026-12-12 改定）。

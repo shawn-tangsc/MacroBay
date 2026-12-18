@@ -1,5 +1,5 @@
 import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 
 /**
  * 评分这一侧拆出来的素材行（用户 2026-12-13：按字段存，不按整段原文存）。

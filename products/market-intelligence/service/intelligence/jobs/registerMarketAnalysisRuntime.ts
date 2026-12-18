@@ -123,9 +123,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 重点舆情读取器；缺省时该域记 `news-sentiment-unavailable`，不把「没有舆情」当「没有新闻」。 */
   newsSentimentQuery?: import('../analysis/analysisNewsSentimentEvidence').AnalysisNewsSentimentQuery
   /** 触发判定用的单条情绪判定读取器（见 `analysisItemSeverity`）；缺省时严重度停在 medium，不冒充重要。 */
-  latestNewsSentiment?: (itemId: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  latestNewsSentiment?: (itemId: string, asOf: string) => import('@capabilities/intelligence').NewsSentimentRecord | undefined
   /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
-  latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('@capabilities/intelligence').NewsSentimentRecord | undefined
   /** 按条目取待升级行（升级规则要判时新与冷启动；那条链没有判定行可读）。 */
   escalationByItemId?: (itemId: string) => import('../analysis/newsSentimentTriggerPolicy').NewsSentimentEscalationRow | undefined
   /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
@@ -135,7 +135,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
   /** 殿详情量级三字段读口（评分库 scoring_json）；缺省＝不知道，整块缺席、不回落 strength。 */
-  magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
+  magnitudeOf?: (itemId: string) => import('@capabilities/intelligence').NewsMagnitude | undefined
   /** 自动分析冷启动基线；缺省时新闻闸把每条判「还没启用」并各记一行 skipped，可见可查。 */
   newsAnalysisBaseline?: Readonly<{ read: () => string | undefined; init: (now: string) => string }>
   dataDir: string

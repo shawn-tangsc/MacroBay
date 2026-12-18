@@ -35,7 +35,7 @@ const JUDGEMENT = Object.freeze({
 
 type DetailReaders = Readonly<{
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
-  magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
+  magnitudeOf?: (itemId: string) => import('@capabilities/intelligence').NewsMagnitude | undefined
   materialsOf?: (itemId: string) => import('./newsMaterialStore').NewsMaterials | undefined
   isDeepReviewTransferred?: (runId: string) => boolean
 }>

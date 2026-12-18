@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Select } from 'antd'
 
-import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '@capabilities/intelligence'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import { withTimeout } from './newsSentimentTimeout'

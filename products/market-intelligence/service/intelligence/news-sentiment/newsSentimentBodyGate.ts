@@ -1,7 +1,7 @@
-import type { NewsDocumentRecord } from '../schema/newsSentiment'
-import type { NewsSentimentStore } from './newsSentimentStore'
-import { isNewsBodyUsable } from './newsDocumentExtractor'
-import { logNewsSentimentScoring } from './newsSentimentScoringLog'
+import type { NewsDocumentRecord } from '@capabilities/intelligence'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
+import { isNewsBodyUsable } from '@capabilities/intelligence'
+import { logNewsSentimentScoring } from '@capabilities/intelligence'
 import { triggerNewsSentimentEscalation } from './newsSentimentAutoAnalysisReader'
 
 /**

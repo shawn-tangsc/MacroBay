@@ -1,5 +1,5 @@
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
-import type { NewsSentimentQuery } from '../schema/newsSentiment'
+import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import {
   detectDivergences,
   shouldEscalate,

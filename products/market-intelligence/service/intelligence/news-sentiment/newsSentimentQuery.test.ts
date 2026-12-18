@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 
 const ITEMS = [

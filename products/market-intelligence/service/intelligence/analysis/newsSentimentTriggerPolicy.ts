@@ -1,4 +1,4 @@
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 
 /**
  * 重点舆情什么时候自动跑一次申猴分析（2026-12-16 起：每一条新新闻都交给申猴）。

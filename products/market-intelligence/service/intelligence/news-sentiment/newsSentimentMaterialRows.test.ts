@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 
 const AT = '2026-12-13T11:00:00.000Z'

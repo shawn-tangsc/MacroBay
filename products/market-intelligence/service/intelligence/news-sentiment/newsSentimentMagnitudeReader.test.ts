@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { readNewsMagnitudeOf } from './newsSentimentMagnitudeReader'
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 
 function base(overrides: Record<string, unknown> = {}) {
   return {

@@ -1,5 +1,5 @@
-import type { NewsSentimentStore } from './newsSentimentStore'
-import type { NewsMagnitude } from './newsSentimentMagnitude'
+import type { NewsSentimentStore } from '@capabilities/intelligence'
+import type { NewsMagnitude } from '@capabilities/intelligence'
 import type { NewsMaterials } from '../store/newsMaterialStore'
 
 /**

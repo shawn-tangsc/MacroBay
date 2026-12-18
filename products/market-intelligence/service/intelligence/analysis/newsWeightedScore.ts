@@ -1,5 +1,5 @@
-import { synthesizeMagnitudeOf, type NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
-import { parseImpactGradeAnswer } from '../news-sentiment/newsSentimentImpactGradeQuestion'
+import { synthesizeMagnitudeOf, type NewsMagnitude } from '@capabilities/intelligence'
+import { parseImpactGradeAnswer } from '@capabilities/intelligence'
 
 /**
  * 申猴第一问：权重评分（2026-12-16）。

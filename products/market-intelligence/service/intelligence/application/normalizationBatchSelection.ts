@@ -1,5 +1,5 @@
 import type { RawIntelligenceRecord } from '@capabilities/data-sources'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 
 /**

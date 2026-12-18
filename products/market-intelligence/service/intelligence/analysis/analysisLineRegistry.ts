@@ -111,7 +111,7 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 不给或给不出＝「不知道」，按不推处理并留一行诊断——**不拿已作废的 strength 兜底**。
    */
   newsPushMagnitudeOf?: (input: Readonly<{ eventGroupId: string; itemId?: string }>) =>
-    import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
+    import('@capabilities/intelligence').NewsMagnitude | undefined
   /**
    * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。
    *

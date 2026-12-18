@@ -6,7 +6,7 @@ import {
   type MarketAnalysisContextAvailable
 } from '../../../contracts/marketAnalysisContracts'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import type { NewsPolarity, NewsSentimentQuery, NewsSentimentSymbol } from '../schema/newsSentiment'
+import type { NewsPolarity, NewsSentimentQuery, NewsSentimentSymbol } from '@capabilities/intelligence'
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { slotInstantsWithin } from './analysisSlotCoverage'

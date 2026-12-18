@@ -11,7 +11,7 @@ import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentia
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
 import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import { createDefaultSourceProfile } from './sourceServices'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**

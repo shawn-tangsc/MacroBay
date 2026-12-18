@@ -10,7 +10,7 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { Info } from 'lucide-react'
 import { Button, Select, Switch } from 'antd'
 
-import type { NewsSentimentSettingsView } from '../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
 import { openModelSettings } from '../../shared/navigation/productShellNavigation'
 import { productText } from '../../shared/i18n/productText'

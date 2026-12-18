@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createNewsBodyUrlFailuresStore, NEWS_BODY_URL_BACKOFF_FAILURES } from './newsBodyUrlFailuresStore'
+import { createNewsBodyUrlFailuresStore, NEWS_BODY_URL_BACKOFF_FAILURES } from '@capabilities/intelligence'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
-import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 
 /**
  * 坏链接按 URL 退避（用户 2026-12-10 采集层第②件）：同一地址连续失败 ≥3 次就不再请求。
