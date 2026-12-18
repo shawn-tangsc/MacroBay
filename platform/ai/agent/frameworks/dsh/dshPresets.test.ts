@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -133,11 +133,16 @@ describe('预置声明的形状', () => {
   it('技能指向真实存在的 SKILL.md 目录（每一本都要查，不是只看第一本）', () => {
     const skillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
     const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
+    // 能力包技能根（架构师 2026-12-18）：`publish-*` 六本已搬进 we-media。
+    const capabilitySkillsRoots = readdirSync(join(process.cwd(), 'capabilities'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(process.cwd(), 'capabilities', entry.name, 'skills')))
+      .map((entry) => join(process.cwd(), 'capabilities', entry.name, 'skills'))
     for (const preset of DSH_PRESETS) {
       const dirs = preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
       for (const dirName of dirs) {
         const productDir = join(skillsRoot, dirName)
-        const dir = existsSync(join(productDir, 'SKILL.md')) ? productDir : join(sharedSkillsRoot, dirName)
+        const dir = [productDir, ...capabilitySkillsRoots.map((root) => join(root, dirName)), join(sharedSkillsRoot, dirName)]
+          .find((candidate) => existsSync(join(candidate, 'SKILL.md'))) ?? join(sharedSkillsRoot, dirName)
         expect(readFileSync(join(dir, 'SKILL.md'), 'utf8').length, `${preset.id} 的 ${dirName}`).toBeGreaterThan(0)
       }
     }

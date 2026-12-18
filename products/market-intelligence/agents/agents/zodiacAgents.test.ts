@@ -24,10 +24,14 @@ import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/capabil
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 const SHARED_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/shared-skills')
+/** 能力包技能根（架构师 2026-12-18）：`publish-*` 六本已搬进 we-media，产品根不再有。 */
+const CAPABILITY_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/we-media/skills')
 
 function skillFile(dir: string): string {
   const productPath = join(SKILLS_DIR, dir, 'SKILL.md')
-  return existsSync(productPath) ? productPath : join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
+  if (existsSync(productPath)) return productPath
+  const capabilityPath = join(CAPABILITY_SKILLS_DIR, dir, 'SKILL.md')
+  return existsSync(capabilityPath) ? capabilityPath : join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
 }
 
 describe('小弟命名：名＋姓，姓随主人（用户 2026-12-11）', () => {
@@ -139,7 +143,7 @@ describe('十二生肖智能体', () => {
       expect(role.skillIds, agentId).toContain('publish-playbook-skill-v1')
       // 断在注册表上：光挂名字、没登记或没实体都会红。
       expect(marketIntelligenceSkills.some((skill) => skill.id === 'publish-playbook-skill-v1'), 'playbook 未注册').toBe(true)
-      expect(existsSync(join(SKILLS_DIR, 'publish-playbook', 'SKILL.md')), 'playbook 缺 SKILL.md').toBe(true)
+      expect(existsSync(skillFile('publish-playbook')), 'playbook 缺 SKILL.md').toBe(true)
     }
     // 选题与素材都不写稿：不挂母本（也省 token）。
     for (const agentId of ['publish-material-canglin', 'publish-writer-bailin']) {
@@ -201,7 +205,7 @@ describe('十二生肖智能体', () => {
     // 无传导时禁写方向/动作/失效条件——这条必须进 DS Bot 读的那份 persona。
     expect(snake.personaPrefix).toContain('先判传导')
     expect(snake.personaPrefix).toContain('无传导的帖子不写方向')
-    const review = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    const review = readFileSync(skillFile('publish-review'), 'utf8')
     expect(review).toContain('无传导的新闻里出现方向、动作或失效条件')
     expect(review).toContain('argument-unsound')
     // 方向与来源一致、但与当日已发生事实矛盾（价格在涨却写正在崩）同样退回。
@@ -213,7 +217,7 @@ describe('十二生肖智能体', () => {
   })
 
   it('写文章/选题技能带齐新判据：五段结构、禁元叙述、入口路由', () => {
-    const write = readFileSync(join(SKILLS_DIR, 'publish-write', 'SKILL.md'), 'utf8')
+    const write = readFileSync(skillFile('publish-write'), 'utf8')
     // 用户 2026-12-09 指出的稿子问题：元叙述开头、报告式收尾、结尾自述 → 五段结构。
     expect(write).toContain('不许写元叙述')
     expect(write).toContain('六段')
@@ -320,7 +324,7 @@ describe('十二生肖智能体', () => {
     // 「余味」把表情说轻了，改成「表达情绪的一种形式」，旧说法反向钉住。
     expect(write).toContain('表情是表达情绪的一种形式')
     expect(write).not.toContain('表情是情绪的余味')
-    const playbookSkill = readFileSync(join(SKILLS_DIR, 'publish-playbook', 'SKILL.md'), 'utf8')
+    const playbookSkill = readFileSync(skillFile('publish-playbook'), 'utf8')
     expect(playbookSkill).toContain('表情是表达情绪的一种形式')
     expect(playbookSkill).not.toContain('表情是情绪的余味')
     // 2026-12-15：身份那条硬要求在 playbook 里也撤了——两本一起改，否则留下第二个出处。
@@ -333,7 +337,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('通篇没有表情')
     expect(write).not.toContain('一个都没有不许退')
     expect(write).not.toContain('表情超过 3 处')
-    const reviewSkill = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    const reviewSkill = readFileSync(skillFile('publish-review'), 'utf8')
     expect(reviewSkill).toContain('通篇没有表情')
     expect(reviewSkill).not.toContain('一个表情都没有不许退')
     // 表情口径在 2026-12-15 又改了一次（1–3 处、0 个不退回 → 必须适当加、不硬卡数量）：
@@ -560,7 +564,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('六项必须齐')
     expect(write).toContain('⑥ **身份**')
     expect(write).not.toContain('回执五项')
-    const reviewText = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    const reviewText = readFileSync(skillFile('publish-review'), 'utf8')
     expect(reviewText).not.toContain('回执五项')
     // 2026-12-12 真机 S1ER：审稿要拦「结尾只有问句」与「编造作者身份/持仓」。
     expect(reviewText).toContain('fabricated-identity')
@@ -586,7 +590,7 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-09 已否掉接平台曝光数据：技能里不许再有「接平台接口／单独立项」这类尾巴。
     expect(write).not.toContain('就得接平台接口')
     expect(write).not.toContain('单独立项')
-    const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
+    const angle = readFileSync(skillFile('publish-angle'), 'utf8')
     expect(angle).toContain('四种形状至少占一种')
     expect(angle).toContain('一句第三人称处境')
     expect(angle).toContain('不硬挑、不降级成事实帖')
@@ -627,9 +631,9 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-15 01:47／01:50 看了 01:33 那单（标题「完了，9 点三只永续空头交不封顶特殊分红资金费」）：
     // 「通篇感觉还是不够饱满」「也不够急」「完全站在急的，要来不及了来写的」——审正文写了「感情到位了」并放过它。
     // 判据要收紧到能识破「对答案式通过」：断在写手要做的动作与审稿要问的句子上，不断小节标题。
-    const write = readFileSync(join(SKILLS_DIR, 'publish-write', 'SKILL.md'), 'utf8')
-    const review = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
-    const playbook = readFileSync(join(SKILLS_DIR, 'publish-playbook', 'SKILL.md'), 'utf8')
+    const write = readFileSync(skillFile('publish-write'), 'utf8')
+    const review = readFileSync(skillFile('publish-review'), 'utf8')
+    const playbook = readFileSync(skillFile('publish-playbook'), 'utf8')
 
     // 动笔前先定站位：这单站在谁的位置说——不是缺词，是站错了位置。
     expect(write).toContain('站在谁的位置')
@@ -694,8 +698,8 @@ describe('十二生肖智能体', () => {
 
     // 用户 2026-12-15 02:21 纠正：「我说的是选题、素材要干净利落，写文的几个人，要有自己的风格」。
     // 干净利落加在选题与素材两本上；写手不统一腔调（各是各的声口）。
-    const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
-    const material = readFileSync(join(SKILLS_DIR, 'publish-material', 'SKILL.md'), 'utf8')
+    const angle = readFileSync(skillFile('publish-angle'), 'utf8')
+    const material = readFileSync(skillFile('publish-material'), 'utf8')
     expect(angle).toContain('干净利落')
     expect(material).toContain('干净利落')
     expect(material).toContain('能一句说完不说两句')

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -16,14 +16,19 @@ import { RETIRED_SKILL_WORDING } from './retiredSkillWording'
  *    只对这一行生效，别全文件扫（正文里引用旧号是合法的）。
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
+/** 能力包技能根：`publish-*` 六本已搬进 we-media（架构师 2026-12-18），产品根不再有。 */
+const CAPABILITY_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/we-media/skills')
 
 /** 报错里用**提交路径**（钩子的归属判据按提交路径做 includes，用短名会认不出是谁的红）。 */
 function skillPath(file: string): string {
-  return `products/market-intelligence/agents/skills/${file}/SKILL.md`
+  return existsSync(join(SKILLS_DIR, file, 'SKILL.md'))
+    ? `products/market-intelligence/agents/skills/${file}/SKILL.md`
+    : `capabilities/we-media/skills/${file}/SKILL.md`
 }
 
 function skillText(file: string): string {
-  return readFileSync(join(SKILLS_DIR, file, 'SKILL.md'), 'utf8')
+  const productPath = join(SKILLS_DIR, file, 'SKILL.md')
+  return readFileSync(existsSync(productPath) ? productPath : join(CAPABILITY_SKILLS_DIR, file, 'SKILL.md'), 'utf8')
 }
 
 /** 1-based 行号；找不到返回 0。 */

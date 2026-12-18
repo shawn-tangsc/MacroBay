@@ -4,8 +4,7 @@
  * 为什么要过一道文件：平台不许 import 产品代码（分层规矩），而旁路的预置与名单需要那 12 行表。
  * 与 `generate-analyst-shared-writing` 同一条通道：构建期在这里渲染，主进程运行时只读文件。
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoles'
@@ -29,11 +28,25 @@ const sectionNameOf = (role: (typeof allAgentRoles)[number]): string => {
 
 const productSkillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
 const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
+/** 能力包技能根（架构师 2026-12-18）：`capabilities/<packId>/skills/<skillDir>/SKILL.md`。 */
+const capabilitySkillsRoot = join(process.cwd(), 'capabilities')
+const CAPABILITY_SKILL_MODULE = /^@capabilities\/([^/]+)\/skills\/(.+)$/u
 const sharedSkillById = new Map<string, string>(sharedSkills.map((skill) => [skill.id, skill.dir]))
 const skillDirById = new Map<string, string>()
+/**
+ * 技能 `module` → 目录名（挂载用的仍是不带前缀的 skill id 同名目录）。
+ *
+ * 两种写法：产品里的 `./agents/skills/<dir>`，能力包里的
+ * `@capabilities/<packId>/skills/<dir>`。第二种的归属包只用于校验 SKILL.md 在哪，
+ * 不改目录名——改名等于改 Bot 的技能名。
+ */
+function skillDirOf(skill: (typeof marketIntelligenceSkills)[number]): string | undefined {
+  if (skill.module === undefined) return undefined
+  if (skill.module.startsWith('./agents/skills/')) return skill.module.slice('./agents/skills/'.length)
+  return CAPABILITY_SKILL_MODULE.exec(skill.module)?.[2]
+}
 for (const skill of marketIntelligenceSkills) {
-  const dir = sharedSkillById.get(skill.id)
-    ?? (skill.module?.startsWith('./agents/skills/') ? skill.module.slice('./agents/skills/'.length) : undefined)
+  const dir = sharedSkillById.get(skill.id) ?? skillDirOf(skill)
   if (dir === undefined) throw new Error(`generate-dsh-roles: 技能 ${skill.id} 没有可解析的目录`)
   skillDirById.set(skill.id, dir)
 }
@@ -43,8 +56,19 @@ for (const [id, dir] of sharedSkillById) {
     throw new Error(`generate-dsh-roles: 共享技能 ${dir} 缺少 SKILL.md`)
   }
 }
+const capabilitySkillExists = (dir: string): boolean => {
+  try {
+    return readdirSync(capabilitySkillsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .some((entry) => existsSync(join(capabilitySkillsRoot, entry.name, 'skills', dir, 'SKILL.md')))
+  } catch {
+    return false
+  }
+}
 for (const [id, dir] of skillDirById) {
-  if (!existsSync(join(productSkillsRoot, dir, 'SKILL.md')) && !existsSync(join(sharedSkillsRoot, dir, 'SKILL.md'))) {
+  if (!existsSync(join(productSkillsRoot, dir, 'SKILL.md'))
+    && !existsSync(join(sharedSkillsRoot, dir, 'SKILL.md'))
+    && !capabilitySkillExists(dir)) {
     throw new Error(`generate-dsh-roles: 技能 ${id} 的目录 ${dir} 下没有 SKILL.md`)
   }
 }

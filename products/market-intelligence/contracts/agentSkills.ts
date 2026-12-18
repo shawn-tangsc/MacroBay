@@ -54,37 +54,37 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'publish-angle-skill-v1',
     title: '选题与观点',
     description: '从一条已分类的新闻/热点判断值不值得写；值得时给一句观点、方向、圈子、短标签、理由、有效期与依据引用。',
-    module: './agents/skills/publish-angle'
+    module: '@capabilities/we-media/skills/publish-angle'
   },
   {
     id: 'publish-write-skill-v1',
     title: '写文章',
     description: '把一句观点＋依据＋口吻写成可发布的正文：钩子、结构、口吻、数字回出处、条件与失效条件、去 AI 味、收尾。',
-    module: './agents/skills/publish-write'
+    module: '@capabilities/we-media/skills/publish-write'
   },
   {
     id: 'publish-deep-review-skill-v1',
     title: '深评写法',
     description: '跨时点的长文：为什么／怎么传导到钱／什么情况下我错，末尾一个能核对的失效条件；与 publish-write 的分界是体裁不是版面。',
-    module: './agents/skills/publish-deep-review'
+    module: '@capabilities/we-media/skills/publish-deep-review'
   },
   {
     id: 'publish-review-skill-v1',
     title: '新闻编辑部',
     description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML、判断带条件，再按渠道给成稿。',
-    module: './agents/skills/publish-review'
+    module: '@capabilities/we-media/skills/publish-review'
   },
   {
     id: 'publish-playbook-skill-v1',
     title: '观点评论方法论',
     description: '写手与审稿共用的母本：为什么这么写、正面与反面范例、每种情绪怎么落到读者的钱与时间上；SKILL.md 的结构以它为准。',
-    module: './agents/skills/publish-playbook'
+    module: '@capabilities/we-media/skills/publish-playbook'
   },
   {
     id: 'publish-material-skill-v1',
     title: '梳理素材',
     description: '把一条新闻整理成素材单：事实句、原文引句、读数明细、来源与发布时间、传导、失效条件；取不到就说取不到，不判稿。',
-    module: './agents/skills/publish-material'
+    module: '@capabilities/we-media/skills/publish-material'
   },
   {
     id: 'capability-map-skill-v1',

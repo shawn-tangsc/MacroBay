@@ -16,6 +16,17 @@ import { describe, expect, it } from 'vitest'
 const ROOT = process.cwd()
 const SHARED_ROOT = join(ROOT, 'capabilities', 'shared-skills')
 const PRODUCT_SKILLS_ROOTS = [join(ROOT, 'products', 'market-intelligence', 'agents', 'skills')]
+/**
+ * 能力包技能根（架构师 2026-12-18）：每包一个，扫 `capabilities/<packId>/skills`。
+ *
+ * 为什么也进这张表：公共技能「被谁引用」的第二层证据是**技能文档正文**；
+ * `publish-*` 六本搬进 we-media 之后，若只扫产品根，`capability-map` 会突然变成
+ * 「只有角色表一个引用」——那不是共享技能退化，是扫描面没跟上包内技能。
+ */
+const CAPABILITY_SKILLS_ROOTS = readdirSync(join(ROOT, 'capabilities'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(join(ROOT, 'capabilities', entry.name, 'skills')))
+  .map((entry) => join(ROOT, 'capabilities', entry.name, 'skills'))
+  .sort()
 const ROLES_FILE = join(ROOT, 'products', 'market-intelligence', 'contracts', 'agentRoles.ts')
 const INDEX_FILE = join(SHARED_ROOT, 'index.ts')
 
@@ -30,7 +41,7 @@ function sharedSkillDirs(): string[] {
 
 function skillDocFiles(): string[] {
   const docs: string[] = []
-  for (const root of [...PRODUCT_SKILLS_ROOTS, SHARED_ROOT]) {
+  for (const root of [...PRODUCT_SKILLS_ROOTS, ...CAPABILITY_SKILLS_ROOTS, SHARED_ROOT]) {
     if (!existsSync(root)) continue
     for (const entry of readdirSync(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue
