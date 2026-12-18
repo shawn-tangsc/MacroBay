@@ -5,7 +5,8 @@ import {
   capitalFlowNotificationSentences,
   netFlowDirection,
   readerDayKey,
-  type CapitalFlowSentenceLanguage
+  type CapitalFlowSentenceLanguage,
+  type EtfCapitalFlowUpdate
 } from '@capabilities/funds-ledger'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { composeBothLanguages, fillTemplate } from './notificationSentenceTemplate'
@@ -24,19 +25,6 @@ import { composeBothLanguages, fillTemplate } from './notificationSentenceTempla
 /** 稳定 handler id：换名字会让平台把它当成另一个生产者。 */
 export const ETF_CAPITAL_FLOW_PRODUCER_ID = 'market-intelligence.etf-flow-refresh'
 
-export type EtfCapitalFlowUpdate = Readonly<{
-  kind: 'arrived' | 'revised'
-  asset: 'BTC' | 'ETH'
-  tradingDate: string
-  netFlowUsd: number
-  /** 改数时读者上次看到的那个值；`arrived` 没有它。 */
-  previousUsd?: number
-  /**
-   * 这一轮采集的时刻（不是交易日零点）：中心里那一条的「发生时间」必须是读者**今天几点收到的**，
-   * 写成交易日零点会让往回翻的人对不上号（产品 2026-11-18 审出来的）。正文里已有交易日。
-   */
-  occurredAt: string
-}>
 
 export type CapitalFlowNoticeSubmit = (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
 

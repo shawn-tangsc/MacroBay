@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
+import type { ModuleSignal } from '@capabilities/shared-contracts'
 import { createEtfCurrentStateRefreshService } from './etfCurrentStateRefreshService'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'
 import { buildEtfCurrentStateWindow, etfWindowRevision } from './etfCurrentStateWindow'

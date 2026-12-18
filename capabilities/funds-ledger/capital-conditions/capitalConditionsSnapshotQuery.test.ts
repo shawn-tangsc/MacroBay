@@ -6,7 +6,7 @@ import {
   capitalConditionsSafeQueryPolicy,
   createCapitalConditionsSnapshotQueryService as createCapitalConditionsSnapshotQueryServiceWithDeps
 } from './capitalConditionsSnapshotQuery'
-import { marketPulsePolicy } from '../../../contracts/marketPulse'
+
 import { buildEtfCurrentStateWindow, type EtfDailyFlow } from '../etf/etfCurrentStateWindow'
 import { createEtfCurrentStateRefreshService } from '../etf/etfCurrentStateRefreshService'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'
@@ -17,10 +17,12 @@ const verifiedAt = '2026-08-17T00:00:00.000Z'
  * ETF 行的陈旧窗口由装配侧注入（契约不留默认值）：用例统一传产品那份常量，
  * 调用点保持原样，少改 22 处。
  */
+/** ETF 行的陈旧窗口在本用例里显式给值（服务不再从产品常量取，契约无默认值）。 */
+const ETF_STALE_AFTER_MS = 96 * 60 * 60 * 1_000
 const createCapitalConditionsSnapshotQueryService = (
   deps: Omit<Parameters<typeof createCapitalConditionsSnapshotQueryServiceWithDeps>[0], 'etfStaleAfterMs'>
 ) => createCapitalConditionsSnapshotQueryServiceWithDeps({
-  etfStaleAfterMs: marketPulsePolicy.etfStaleAfterMs,
+  etfStaleAfterMs: ETF_STALE_AFTER_MS,
   ...deps
 })
 const snapshot = {

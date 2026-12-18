@@ -1,37 +1,7 @@
-import type { CapitalConditionsRefreshResult } from './capitalConditionsRefreshService'
-
-export const capitalConditionsSourcePolicy = Object.freeze({
-  sourceId: 'defillama-stablecoins'
-})
-
-export function createCapitalConditionsSourceIntegration(deps: {
-  refreshService: {
-    refresh: () => Promise<CapitalConditionsRefreshResult>
-    probe: () => Promise<Readonly<{ state: 'available' | 'unavailable' }>>
-  }
-  readHealth?: () => Promise<Readonly<{ status: 'healthy' | 'degraded'; lastSuccessAt?: string; consecutiveFailures: number }> | null>
-}) {
-  return {
-    refresh() {
-      return deps.refreshService.refresh()
-    },
-    async probe(): Promise<Readonly<{ ok: boolean }>> {
-      try {
-        return Object.freeze({ ok: (await deps.refreshService.probe()).state === 'available' })
-      } catch {
-        return Object.freeze({ ok: false })
-      }
-    },
-    async getHealth(enabled: boolean): Promise<Readonly<{ runtimeStatus: 'healthy' | 'degraded' | 'paused'; lastSuccessAt?: string; consecutiveFailures: number }>> {
-      if (!enabled) return Object.freeze({ runtimeStatus: 'paused' as const, consecutiveFailures: 0 })
-      try {
-        const health = await deps.readHealth?.()
-        return health
-          ? Object.freeze({ runtimeStatus: health.status, ...(health.lastSuccessAt ? { lastSuccessAt: health.lastSuccessAt } : {}), consecutiveFailures: health.consecutiveFailures })
-          : Object.freeze({ runtimeStatus: 'healthy' as const, consecutiveFailures: 0 })
-      } catch {
-        return Object.freeze({ runtimeStatus: 'degraded' as const, consecutiveFailures: 0 })
-      }
-    }
-  }
-}
+/**
+ * 搬迁转发壳（W1 funds-ledger）：实现本体在 `capabilities/funds-ledger/capital-conditions/capitalConditionsSourceIntegration.ts`。
+ *
+ * 消费者这一轮一行不改（含 `intelligenceModule*` 四个共享文件的唯一写者约束）；
+ * C8 删旧时删本文件。
+ */
+export { capitalConditionsSourcePolicy, createCapitalConditionsSourceIntegration } from '@capabilities/funds-ledger'

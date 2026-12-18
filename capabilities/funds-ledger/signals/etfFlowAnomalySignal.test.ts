@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { isModuleSignal, signalWindow } from '../../../contracts/moduleSignal'
-import { etfFlowAnomalyPolicy } from '../../../contracts/etfFlows'
+import { moduleSignalContract, signalWindow } from '@capabilities/shared-contracts'
+import { etfFlowAnomalyPolicy } from '../contracts/etfFlows'
 import {
   buildEtfFlowAnomalySignal,
   etfFlowAnomalySignalPolicy,
@@ -49,7 +49,7 @@ const signalFor = (windowFlows: readonly number[], options: Parameters<typeof ro
 describe('ETF flow anomaly rule', () => {
   it('fires at exactly 2.5× the asset’s own baseline, as medium', () => {
     const signal = signalFor([-BASELINE_USD, -BASELINE_USD, -BASELINE_USD * 0.5])!
-    expect(isModuleSignal(signal)).toBe(true)
+    expect(signal.version).toBe(moduleSignalContract.version)
     expect(signal).toMatchObject({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', asset: 'btc', severity: 'medium', readiness: 'available' })
     expect(signal.values.multiple).toBeCloseTo(-2.5)
   })

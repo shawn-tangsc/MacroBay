@@ -173,3 +173,17 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
     Object.getPrototypeOf(value) === Object.prototype && Object.getOwnPropertySymbols(value).length === 0
 }
+
+export type EtfCapitalFlowUpdate = Readonly<{
+  kind: 'arrived' | 'revised'
+  asset: 'BTC' | 'ETH'
+  tradingDate: string
+  netFlowUsd: number
+  /** 改数时读者上次看到的那个值；`arrived` 没有它。 */
+  previousUsd?: number
+  /**
+   * 这一轮采集的时刻（不是交易日零点）：中心里那一条的「发生时间」必须是读者**今天几点收到的**，
+   * 写成交易日零点会让往回翻的人对不上号（产品 2026-11-18 审出来的）。正文里已有交易日。
+   */
+  occurredAt: string
+}>

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { hasObservedEtfFlowHistoryShape, parseEtfFlowHistoryResponse } from './etfFlowHistoryParser'
 
-const btcFixture = readFileSync(join(__dirname, '../adapters/fixtures/zeroxrouter-btc-flow-history-structural.json'), 'utf8')
-const ethFixture = readFileSync(join(__dirname, '../adapters/fixtures/zeroxrouter-eth-flow-history-structural.json'), 'utf8')
+const btcFixture = readFileSync(join(__dirname, 'fixtures/zeroxrouter-btc-flow-history-structural.json'), 'utf8')
+const ethFixture = readFileSync(join(__dirname, 'fixtures/zeroxrouter-eth-flow-history-structural.json'), 'utf8')
 
 describe('ETF flow-history parser', () => {
   it.each([['BTC', btcFixture], ['ETH', ethFixture]])('parses the authorized %s structural projection without retaining provider text', (_asset, body) => {

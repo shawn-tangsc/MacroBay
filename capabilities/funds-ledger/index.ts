@@ -28,7 +28,8 @@ export {
   latestCompleteWindow,
   type EtfCumulativeFlowWindow,
   type EtfFlowSignalOutlet,
-  type EtfFlowSignalOutletSwitch
+  type EtfFlowSignalOutletSwitch,
+  type EtfCapitalFlowUpdate
 } from './contracts/etfFlows'
 export {
   STABLECOIN_WINDOWS,
@@ -58,3 +59,54 @@ export {
   type CapitalFlowSentenceLanguage,
   type NetFlowDirection
 } from './contracts/capitalFlowNotificationSentences'
+
+export {
+  capitalConditionsTransportPolicy, createCapitalConditionsHttpClient,
+  type CapitalConditionsPlatformFetch, type CapitalConditionsResponseHeaders, type CapitalConditionsHttpResult
+} from './capital-conditions/capitalConditionsHttpClient'
+export {
+  createCapitalConditionsRefreshService,
+  type CapitalConditionsRefreshResult
+} from './capital-conditions/capitalConditionsRefreshService'
+export {
+  capitalConditionsSafeQueryPolicy, createCapitalConditionsSnapshotQueryService,
+  type CapitalConditionsSnapshotQueryResult
+} from './capital-conditions/capitalConditionsSnapshotQuery'
+export { capitalConditionsSourcePolicy, createCapitalConditionsSourceIntegration } from './capital-conditions/capitalConditionsSourceIntegration'
+export {
+  capitalBasisPolicy, stablecoinCapitalCurrentStatePolicy, createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage, createCapitalConditionsStateJsonStorage,
+  type CapitalBasis, type CapitalConditionsSnapshotState, type CapitalConditionsCurrentHealth, type CapitalConditionsCurrentState, type CapitalConditionsStateStorage, type CapitalConditionsCurrentStateStore
+} from './capital-conditions/stablecoinCapitalCurrentStateStore'
+export {
+  coreStablecoinIdentityPolicy, coreStablecoinIdentityFields, parseStablecoinCapitalSnapshot, parseStablecoinTodayTotal, parseStablecoinDailyHistory,
+  type StablecoinDailyFlow, type StablecoinCapitalSnapshot, type StablecoinCapitalParseResult
+} from './capital-conditions/stablecoinCapitalParser'
+export {
+  settledSegmentDriftPolicy, settledSegmentDrift, settledSegmentDriftLogLine,
+  type SettledDayRow, type SettledSegmentDriftPolicy, type SettledSegmentDrift
+} from './capital-conditions/settledSegmentDrift'
+export {
+  etfCurrentStateRefreshAdmissionPolicy, createEtfCurrentStateRefreshService,
+  type EtfSourceResolution
+} from './etf/etfCurrentStateRefreshService'
+export {
+  etfCurrentStateWindowPolicy, buildEtfCurrentStateWindow, isValidEtfCurrentStateWindow, etfWindowSourceIdFor, etfWindowSource, etfWindowRevision,
+  type EtfAsset, type EtfFlowSourceId, type EtfDailyFlow, type EtfCurrentStateWindow, type EtfCurrentStateWindowResult
+} from './etf/etfCurrentStateWindow'
+export {
+  etfFlowHistoryParserPolicy, parseEtfFlowHistoryResponse, hasObservedEtfFlowHistoryShape,
+  type EtfFlowHistoryRow, type EtfFlowHistoryParseResult
+} from './etf/etfFlowHistoryParser'
+export {
+  mergeEtfAssetDays, tagEtfSourceRows, etfMergePrecedence, readMergedEtfRows,
+  type EtfSourceRows, type EtfMergedWindow
+} from './etf/etfSourceMerge'
+export {
+  createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage, createEtfCurrentStateSqliteStorage,
+  type EtfCurrentStateStore
+} from './store/etfCurrentStateStore'
+export {
+  etfFlowAnomalySignalPolicy, etfFlowSettlePolicy, etfFlowFreshnessPolicy, settledEtfFlowRows, buildEtfFlowAnomalySignal, etfFlowAnomalyUnavailableSignals,
+  type EtfFlowRows, type EtfFlowAnomalySignalInput
+} from './signals/etfFlowAnomalySignal'
+export { capitalConditionsSnapshotPolicy, capitalConditionsDailyFlowPolicy, isValidCapitalConditionsDailyFlows, isWithinCapitalConditionsSnapshotDtoBudget, etfPublicSnapshotPolicy, isWithinEtfPublicSnapshotDtoBudget, isValidEtfPublicSnapshot, toEtfPublicSnapshot, isCanonicalEtfPublicTime, isVisibleEtfPublicSnapshot, isCanonicalCapitalConditionsSnapshotTime } from './contracts/capitalConditionsQueryContracts'
