@@ -1,7 +1,7 @@
 export type {
   CapabilityAccess, CapabilityAgentDeclaration, CapabilityAgentRole, CapabilityCardDeclaration,
   CapabilityEntrypointDeclaration, CapabilityJobDeclaration, CapabilityManifest, CapabilityModuleRef,
-  CapabilitySourceDeclaration, CapabilitySurfaceDeclaration, CapabilityTextsDeclaration,
+  CapabilitySettingDeclaration, CapabilitySourceDeclaration, CapabilitySurfaceDeclaration, CapabilityTextsDeclaration,
   GeneratedCapabilityEntry
 } from './types'
 export {

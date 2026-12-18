@@ -9,6 +9,7 @@ function normalizeDeclaration(manifest: CapabilityManifest): CapabilityManifest 
     ...(manifest.summary === undefined ? {} : { summary: manifest.summary }),
     ...(manifest.dependsOn === undefined ? {} : { dependsOn: manifest.dependsOn }),
     ...(manifest.sources === undefined ? {} : { sources: manifest.sources }),
+    ...(manifest.settings === undefined ? {} : { settings: manifest.settings }),
     agents: manifest.agents,
     ...(manifest.entrypoints === undefined ? {} : { entrypoints: manifest.entrypoints }),
     ...(manifest.internalTools === undefined ? {} : { internalTools: manifest.internalTools }),

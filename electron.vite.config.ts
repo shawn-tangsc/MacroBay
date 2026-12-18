@@ -4,14 +4,14 @@ import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 /**
- * data-sources 的渲染层入口只给渲染层：主进程构建解析到它就直接失败，
- * 免得 react / antd / CSS 被悄悄带进主进程 bundle（设计 §3.1.1 / G12）。
+ * 能力包的渲染层入口（`ui/` 与 `settings/`）只给渲染层：主进程构建解析到它就直接失败，
+ * 免得 react / antd / CSS 被悄悄带进主进程 bundle（设计 §3.1.1 / §3.4.4 / G12）。
  */
 function blockDataSourcesUi(): Plugin {
   return {
     name: 'block-data-sources-ui',
     resolveId(id) {
-      if (/^@capabilities\/[^/]+\/ui(?:\/|$)/u.test(id)) {
+      if (/^@capabilities\/[^/]+\/(?:ui|settings)(?:\/|$)/u.test(id)) {
         this.error(`capability renderer entry cannot be imported from the main process: ${id}`)
       }
       return null

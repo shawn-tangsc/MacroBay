@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, discoverCapabilityManifests,
-  generateCapabilityRegistry
+  generateCapabilityRegistry, renderCapabilityRegistryFile
 } from '@platform/capability-registry'
 
 /**
@@ -58,5 +58,29 @@ describe('G8 capability registry consistency guard', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('renders settings declarations without generating loaders', () => {
+    const content = renderCapabilityRegistryFile([{
+      capabilityId: 'demo',
+      directory: '/tmp/demo',
+      manifestPath: '/tmp/demo/capability.manifest.ts',
+      manifest: {
+        id: 'demo',
+        version: 1,
+        name: { 'zh-CN': '示例', 'en-US': 'Demo' },
+        agents: [{ id: 'demo-lead', role: 'lead' }],
+        sources: [{ id: 's1', source: 'site', endpoint: '/x' }],
+        settings: [{
+          id: 'cfg-1',
+          sources: ['s1'],
+          component: './settings/Panel.tsx',
+          title: { 'zh-CN': '配置', 'en-US': 'Config' }
+        }]
+      }
+    }])
+    expect(content).toContain('"settings": [')
+    expect(content).toContain('"./settings/Panel.tsx"')
+    expect(content).not.toContain('() => import(')
   })
 })

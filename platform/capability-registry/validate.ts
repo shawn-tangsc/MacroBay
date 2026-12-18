@@ -125,6 +125,7 @@ export function validateCapabilityManifests(
   const seenAgentIds = new Map<string, string>()
   const seenSourceIds = new Map<string, string>()
   const seenSourceEndpoints = new Map<string, string>()
+  const seenConfiguredSources = new Map<string, string>()
   const seenJobIds = new Map<string, string>()
   const entrypoints = new Map<string, { capabilityId: string; access: 'public' | 'internal' }>()
   const agentTools: Array<{ capabilityId: string; label: string; agent: CapabilityAgentDeclaration }> = []
@@ -323,6 +324,77 @@ export function validateCapabilityManifests(
         if (source.parser !== undefined) {
           const problem = moduleFileProblem(directory, source.parser, `${label} source "${source.id}" parser`)
           if (problem !== undefined) add(problem)
+        }
+      }
+    }
+
+    if (manifest.settings !== undefined) {
+      if (!Array.isArray(manifest.settings)) {
+        add(`${label}: settings 必须是数组`)
+      } else {
+        const ownSourceIds = new Set<string>()
+        if (Array.isArray(manifest.sources)) {
+          for (const source of manifest.sources) {
+            if (isRecord(source) && nonEmptyString(source.id)) ownSourceIds.add(source.id)
+          }
+        }
+        const localSettingIds = new Set<string>()
+        for (const setting of manifest.settings) {
+          if (!isRecord(setting) || !nonEmptyString(setting.id)) {
+            add(`${label}: settings 含缺少 id 的条目`)
+            continue
+          }
+          const settingLabel = `${label} setting "${setting.id}"`
+          if (localSettingIds.has(setting.id)) {
+            add(`${label}: settings id 重复 "${setting.id}"`)
+          } else {
+            localSettingIds.add(setting.id)
+          }
+
+          if (setting.title !== undefined) {
+            const titleProblem = localizedTextProblem(setting.title, `${settingLabel} title`)
+            if (titleProblem !== undefined) add(titleProblem)
+          }
+
+          const component = setting.component
+          if (
+            typeof component !== 'string'
+            || !component.startsWith('./settings/')
+            || component.includes('..')
+          ) {
+            add(`${settingLabel}: component 必须是 ./settings/ 下的包内相对路径（./settings/...）`)
+          } else if (!fileExists(resolve(directory, component))) {
+            add(`${settingLabel}: component 指向的文件不存在：${component}`)
+          }
+
+          if (setting.sources !== undefined) {
+            if (!Array.isArray(setting.sources) || setting.sources.length === 0) {
+              add(`${settingLabel}: sources 必须是非空的源项 id 数组`)
+            } else {
+              const claimed = new Set<string>()
+              for (const sourceId of setting.sources) {
+                if (!nonEmptyString(sourceId)) {
+                  add(`${settingLabel}: sources 含空 id`)
+                  continue
+                }
+                if (claimed.has(sourceId)) {
+                  add(`${settingLabel}: sources 重复声明 "${sourceId}"`)
+                  continue
+                }
+                claimed.add(sourceId)
+                if (!ownSourceIds.has(sourceId)) {
+                  add(`${settingLabel}: sources 含不在本包 manifest.sources 里的源项 "${sourceId}"`)
+                  continue
+                }
+                const owner = seenConfiguredSources.get(sourceId)
+                if (owner !== undefined) {
+                  add(`settings 源项 "${sourceId}" 只能被一个设置面声明：同时出现在 "${owner}" 与 "${capabilityId}/${setting.id}"`)
+                } else {
+                  seenConfiguredSources.set(sourceId, `${capabilityId}/${setting.id}`)
+                }
+              }
+            }
+          }
         }
       }
     }

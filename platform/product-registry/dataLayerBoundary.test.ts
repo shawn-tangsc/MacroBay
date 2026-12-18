@@ -456,6 +456,46 @@ export function capabilityUiEntryViolations(files: readonly ScannedFile[]): stri
 }
 
 /**
+ * G15″：能力包设置目录 `capabilities/<pkg>/settings/**` 是渲染层代码，传递闭包不许出现
+ * `node:*`、不许 import 自己包根 `index.ts`（react/antd 允许）；同样根 `index.ts` 也不得
+ * import/export `settings/`（设置只经 `ui/index.ts` 转出）。没建 `settings/` 的包不受影响。
+ */
+export function capabilitySettingsEntryViolations(files: readonly ScannedFile[]): string[] {
+  const byPath = new Map(files.map((file) => [file.path, file.source]))
+  const offenders: string[] = []
+  const reported = new Set<string>()
+  for (const path of byPath.keys()) {
+    const match = /^capabilities\/([^/]+)\/settings\/.+\.(?:ts|tsx)$/u.exec(path)
+    if (match === null || /\.test\.(?:ts|tsx)$/u.test(path)) continue
+    const ownIndex = `capabilities/${match[1]}/index.ts`
+    for (const edge of importEdgesOf(byPath, path)) {
+      const key = `${edge.from}:${edge.line}:${edge.specifier}`
+      if (reported.has(key)) continue
+      if (edge.specifier.startsWith('node:')) {
+        reported.add(key)
+        offenders.push(`${path} settings 入口拖入 node 依赖：${edge.from}:${edge.line} -> ${edge.specifier}`)
+      }
+      if (resolveImportedModule(byPath, edge.from, edge.specifier) === ownIndex) {
+        reported.add(`${key}:own-index`)
+        offenders.push(`${path} settings 入口 import 自己的 index.ts：${edge.from}:${edge.line} -> ${edge.specifier}`)
+      }
+    }
+  }
+  for (const path of byPath.keys()) {
+    const match = /^capabilities\/([^/]+)\/index\.ts$/u.exec(path)
+    if (match === null) continue
+    const settingsPrefix = `capabilities/${match[1]}/settings/`
+    const source = byPath.get(path) ?? ''
+    for (const { line, specifier } of importSpecifiers(source)) {
+      const target = resolveSpecifier(path, specifier)
+      if (target === undefined || !target.startsWith(settingsPrefix)) continue
+      offenders.push(`${path}:${line} 运行时入口不得 import/export settings/（设置只给渲染层，经 ui/index.ts 转出）`)
+    }
+  }
+  return offenders
+}
+
+/**
  * G17：从渲染层入口 `apps/desktop-shell/src/renderer/src/main.tsx` 沿运行时 import
  * （含字面量动态 `import()`）做传递闭包；闭包里出现 `node:*` 即红并打印完整链。
  */
@@ -517,6 +557,23 @@ export function mainProcessDataSourceUiImportViolations(files: readonly ScannedF
         || target === `${DATA_SOURCES_ROOT}/ui`
         || target?.startsWith(`${DATA_SOURCES_ROOT}/ui/`) === true
       if (touchesUi) offenders.push(`${path}:${line} imports ${specifier}（主进程不得 import data-sources 渲染层入口，G12）`)
+    }
+  }
+  return offenders
+}
+
+/**
+ * G12（能力渲染层入口）：主进程侧不得 import 能力包的 `ui/` 或 `settings/` 渲染层入口
+ * （生产文件；测试文件不随主进程打包，允许为了组件测试直接引用组件）。
+ */
+export function mainProcessCapabilityRendererImportViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!isMainProcessFile(path) || /\.test\.(?:ts|tsx)$/u.test(path)) continue
+    for (const { line, specifier } of importsWithMultiline(source, path)) {
+      const target = resolveSpecifier(path, specifier)
+      if (target === undefined || !/^capabilities\/[^/]+\/(?:ui|settings)(?:\/|$)/u.test(target)) continue
+      offenders.push(`${path}:${line} imports ${specifier}（主进程不得 import 能力包渲染层入口 ui/settings，G12）`)
     }
   }
   return offenders
@@ -675,6 +732,35 @@ describe('the boundary rules themselves go red', () => {
     ])
     expect(offenders).toEqual([
       'products/market-intelligence/contracts/bad.ts:1 deep-imports @capabilities/we-media/contracts/thing（跨根只能走 index.ts）'
+    ])
+  })
+
+  it('flags direct capability settings imports as deep imports while allowing ui/index, and G2/G5 cover settings (G3/G2/G5)', () => {
+    const offenders = deepCapabilityImportViolations([
+      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/demo/settings') },
+      { path: 'products/market-intelligence/desktop/page2.tsx', source: fromSpecifier('@capabilities/demo/settings/index.ts') },
+      { path: 'products/market-intelligence/desktop/page3.tsx', source: fromSpecifier('@capabilities/demo/settings/Panel') },
+      { path: 'products/market-intelligence/desktop/page4.tsx', source: fromSpecifier('@capabilities/demo/ui') }
+    ])
+    expect(offenders).toEqual([
+      'products/market-intelligence/desktop/page.tsx:1 deep-imports @capabilities/demo/settings（跨根只能走 index.ts）',
+      'products/market-intelligence/desktop/page2.tsx:1 deep-imports @capabilities/demo/settings/index.ts（跨根只能走 index.ts）',
+      'products/market-intelligence/desktop/page3.tsx:1 deep-imports @capabilities/demo/settings/Panel（跨根只能走 index.ts）'
+    ])
+    const productOffenders = capabilityProductViolations([
+      { path: 'capabilities/demo/settings/Panel.tsx', source: "import { x } from '@products/market-intelligence/desktop/x'" },
+      { path: 'capabilities/demo/settings/ok.ts', source: "export const name = 'not a token'" }
+    ], ['market-intelligence'])
+    expect(productOffenders).toEqual([
+      'capabilities/demo/settings/Panel.tsx:1 imports @products/market-intelligence/desktop/x（能力层 → 产品层）',
+      'capabilities/demo/settings/Panel.tsx names the product token "market-intelligence"'
+    ])
+    const uiOffenders = capabilityUiViolations([
+      { path: 'capabilities/demo/settings/Panel.tsx', source: fromSpecifier('@platform/ui/components/state') },
+      { path: 'capabilities/demo/settings/bad.ts', source: fromSpecifier('@products/market-intelligence/desktop/x') }
+    ])
+    expect(uiOffenders).toEqual([
+      'capabilities/demo/settings/bad.ts:1 imports @products/market-intelligence/desktop/x（能力层不得 import 产品/壳内部代码）'
     ])
   })
 
@@ -915,7 +1001,7 @@ describe('intelligence UI stays inside the capability package (G18)', () => {
   })
 })
 
-describe('capability entries and renderer runtime closure stay off node modules (G15/G15′/G17)', () => {
+describe('capability entries and renderer runtime closure stay off node modules (G15/G15′/G15″/G17)', () => {
   it('every capability browser.ts transitively avoids node:/react/antd and its own index', () => {
     const offenders = capabilityBrowserEntryViolations(treeFiles(['capabilities']))
     expect(offenders, offenders.join('\n')).toEqual([])
@@ -923,6 +1009,18 @@ describe('capability entries and renderer runtime closure stay off node modules 
 
   it('every capability ui/index.ts transitively avoids node and its own index, while allowing react/antd', () => {
     const offenders = capabilityUiEntryViolations(treeFiles(['capabilities']))
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('every capability settings/** transitively avoids node and its own index, while allowing react/antd (G15″)', () => {
+    const offenders = capabilitySettingsEntryViolations(treeFiles(['capabilities']))
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('main-process files never import capability ui/settings renderer entries', () => {
+    const offenders = mainProcessCapabilityRendererImportViolations(
+      treeFiles([CAPABILITY_ROOT, 'platform/desktop', 'apps/desktop-shell/src', 'products', 'scripts'])
+    )
     expect(offenders, offenders.join('\n')).toEqual([])
   })
 
@@ -962,6 +1060,43 @@ describe('capability entries and renderer runtime closure stay off node modules 
     )
     expect(offenders.some((line) => line.startsWith('capabilities/self-ui/ui/index.ts') && line.includes('自己的 index.ts'))).toBe(true)
     expect(offenders.filter((line) => line.startsWith('capabilities/ok/'))).toEqual([])
+  })
+
+  it('flags a capability settings tree that pulls a node module or imports its own index, ignoring packages without settings', () => {
+    const files: ScannedFile[] = [
+      { path: 'capabilities/demo/settings/Panel.tsx', source: "import { read } from './dep'" },
+      { path: 'capabilities/demo/settings/dep.ts', source: "import { DatabaseSync } from 'node:sqlite'\nexport const read = DatabaseSync" },
+      { path: 'capabilities/self-settings/settings/Panel.tsx', source: "export { thing } from '../index'" },
+      { path: 'capabilities/self-settings/index.ts', source: 'export const thing = 1' },
+      { path: 'capabilities/root-leak/index.ts', source: "export { Panel } from './settings/Panel'" },
+      { path: 'capabilities/root-leak/settings/Panel.tsx', source: 'export function Panel() { return null }' },
+      { path: 'capabilities/ok-settings/settings/Panel.tsx', source: "import React from 'react'\nimport { Button } from 'antd'\nexport { React, Button }" },
+      { path: 'capabilities/no-settings/index.ts', source: 'export const nothing = 1' }
+    ]
+    const offenders = capabilitySettingsEntryViolations(files)
+    expect(offenders).toContain(
+      'capabilities/demo/settings/Panel.tsx settings 入口拖入 node 依赖：capabilities/demo/settings/dep.ts:1 -> node:sqlite'
+    )
+    expect(offenders.some((line) => line.startsWith('capabilities/self-settings/settings/Panel.tsx') && line.includes('自己的 index.ts'))).toBe(true)
+    expect(offenders).toContain(
+      'capabilities/root-leak/index.ts:1 运行时入口不得 import/export settings/（设置只给渲染层，经 ui/index.ts 转出）'
+    )
+    expect(offenders.filter((line) => line.startsWith('capabilities/ok-settings/') || line.startsWith('capabilities/no-settings/'))).toEqual([])
+  })
+
+  it('flags main-process imports of capability ui/settings entries and allows renderer/test files', () => {
+    const offenders = mainProcessCapabilityRendererImportViolations([
+      { path: 'platform/desktop/main/app.ts', source: fromSpecifier('@capabilities/demo/settings') },
+      { path: 'products/market-intelligence/service/intelligence/pipeline.ts', source: fromSpecifier('@capabilities/demo/ui') },
+      { path: 'platform/desktop/main/some.test.ts', source: fromSpecifier('@capabilities/demo/settings') },
+      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/demo/settings') }
+    ])
+    expect(offenders).toEqual([
+      'platform/desktop/main/app.ts:1 imports @capabilities/demo/settings（主进程不得 import 能力包渲染层入口 ui/settings，G12）',
+      'products/market-intelligence/service/intelligence/pipeline.ts:1 imports @capabilities/demo/ui（主进程不得 import 能力包渲染层入口 ui/settings，G12）'
+    ])
+    const vite = readFileSync(join(REPO_ROOT, 'electron.vite.config.ts'), 'utf8')
+    expect(vite).toContain('(?:ui|settings)')
   })
 
   it('flags node modules reachable from main.tsx with the full chain, including literal dynamic import()', () => {

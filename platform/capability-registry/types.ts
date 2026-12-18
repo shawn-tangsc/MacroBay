@@ -3,8 +3,8 @@ import type { LocalizedText } from '../product-manifest'
 /**
  * 能力包声明（`capabilities/<id>/capability.manifest.ts`）的公共形状。
  *
- * 只有数据：不持有函数实现；模块引用写成 `{ module, export }` 或包内相对路径，由生成的
- * `capabilities/generated/capabilityRegistry.ts` 用 `() => import(...)` 懒加载。
+ * 只有数据：不持有函数实现；模块引用写成 `{ module, export }` 或包内相对路径。
+ * 生成的注册表只携带声明本身（id + declaration），不再生成 loader。
  */
 export type CapabilityAccess = 'public' | 'internal'
 export type CapabilityAgentRole = 'lead' | 'deputy'
@@ -79,6 +79,19 @@ export type CapabilityTextsDeclaration = Readonly<{
   module: string
 }>
 
+/**
+ * 能力包设置界面的声明（设计 §3.4.4）：
+ * - `component` 必须位于本包 `./settings/` 下且文件真实存在；
+ * - `sources` 可选：缺省＝非源项类设置（AI/处理设置、提醒、日报设置等）；给了则只能引用
+ *   本包 manifest `sources` 里的源项 id（owner 只认那一张表），且一个源项只能被一个设置面声明。
+ */
+export type CapabilitySettingDeclaration = Readonly<{
+  id: string
+  title?: LocalizedText
+  component: string
+  sources?: readonly string[]
+}>
+
 export interface CapabilityManifest {
   id: string
   version: number
@@ -86,6 +99,7 @@ export interface CapabilityManifest {
   summary?: LocalizedText
   dependsOn?: readonly string[]
   sources?: readonly CapabilitySourceDeclaration[]
+  settings?: readonly CapabilitySettingDeclaration[]
   agents: readonly CapabilityAgentDeclaration[]
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
