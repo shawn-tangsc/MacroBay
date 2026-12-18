@@ -235,4 +235,25 @@ describe('壳 agent-hall 增量读', () => {
     expect(feed.getState().items.map((item) => item.workKey)).toEqual(['w:c', 'w:a'])
     expect(feed.getState().hasMore).toBe(false)
   })
+
+  it('隐藏固定角色行数进 state：首屏、增量/更早累加，游标失效重载重置', async () => {
+    const fake = fakePorts([
+      pageOf([itemOf(2, 'w:a')], { hiddenFixedRoleCount: 2, hasMore: true }),
+      pageOf([itemOf(3, 'w:b')], { hiddenFixedRoleCount: 1 }),
+      pageOf([itemOf(1, 'w:a')], { hiddenFixedRoleCount: 3 }),
+      pageOf([], { cursorExpired: true }),
+      pageOf([itemOf(5, 'w:new')], { hiddenFixedRoleCount: 4 })
+    ])
+    const feed = createAgentHallFeed({ ports: fake.ports, ...immediate })
+    await feed.start()
+    expect(feed.getState().hiddenFixedRoleCount).toBe(2)
+    fake.emit({ maxSeq: 3 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(feed.getState().hiddenFixedRoleCount).toBe(3)
+    await feed.loadOlder()
+    expect(feed.getState().hiddenFixedRoleCount).toBe(6)
+    fake.emit({ maxSeq: 9 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(feed.getState().hiddenFixedRoleCount).toBe(4)
+  })
 })

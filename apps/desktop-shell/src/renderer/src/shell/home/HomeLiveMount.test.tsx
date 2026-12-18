@@ -269,6 +269,25 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelector('.mbh-tasks .state-view')).toBeNull()
   })
 
+  it('读口单独返回的隐藏固定角色行：计入今日用量、进文案请求，但不进任务列表', async () => {
+    const now = new Date().toISOString()
+    const visible = itemOf(1, { occurredAt: now, tokens: { input: 100, output: 50 } })
+    const hidden = itemOf(2, {
+      actorKey: 'chief', occurredAt: now, workKey: 'chief:hidden',
+      titleKey: 'fixed.key', tokens: { input: 200, output: 50 }
+    })
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([visible], { hiddenFixedRoleCount: 1, hiddenFixedRoleItems: [hidden] })
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-task-title')?.textContent).toContain('400 tok')
+    expect(dom.querySelectorAll('.mbh-task')).toHaveLength(1)
+    expect(fake.calls.some((call) => call.method === 'copy' && JSON.stringify(call.input).includes('fixed.key'))).toBe(true)
+  })
+
   it('事件：onAppended 带 afterSeq 拉增量并刷新状态/投影；onStream 重拉流水；翻更早带 beforeSeq', async () => {
     const listCalls: unknown[] = []
     const fake = fakeLive({

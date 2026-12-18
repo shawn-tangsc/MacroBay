@@ -22,6 +22,7 @@ import { compareByOccurrence } from './agentHallFeed'
 import { activityLineOf, latestPerWorkKey } from './cardLines'
 import { actorRingStyleOf } from './actorColors'
 import { actorColorNameOf, actorTitleOf, type HallActor, type HallDeclarations, type HallRoster } from './roster'
+import { platformText } from '../../i18n/platformText'
 import { fillHallParams, platformHallResolveText, resolveHallKey, type HallCopy } from './text'
 import { AgentHallCard } from './AgentHallCard'
 
@@ -244,7 +245,9 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         feed.status === 'error' ? (
           <StateView state="error" reasonCode="unreadable" action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: props.onRetry }} />
         ) : feed.status === 'ready' ? (
-          <StateView state="empty" reasonCode="not-yet" />
+          (feed.hiddenFixedRoleCount ?? 0) > 0
+            ? <p className="agent-hall__fixed-role-note">{platformText[language].home.panels.tasksFixedRoleOnly}</p>
+            : <StateView state="empty" reasonCode="not-yet" />
         ) : (
           <StateView state="loading" />
         )

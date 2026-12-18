@@ -79,6 +79,11 @@ export type WorkLogPage = Readonly<{
    * 「有记录但被规则隐藏」与「确实没有记录」之间区分，避免空态说假话。
    */
   hiddenFixedRoleCount?: number
+  /**
+   * 与 `hiddenFixedRoleCount` 同一批被「固定角色不进任务列表」隐藏的折叠行（只算固定角色这一条判据）。
+   * 读口把它们单独返回，首页据此把今日用量与交棒连线算全；它们不出现在 `items`，不进任务列表。
+   */
+  hiddenFixedRoleItems?: readonly WorkLogListItem[]
 }>
 
 /** 列表查询参数（平台自己的形状：读口与取页共用，不再反向依赖 store 类型）。 */

@@ -40,6 +40,8 @@ export type AgentHallFeedState = Readonly<{
   hasMore: boolean
   /** 正在取更早那一页（滚到底自动加载时用来防重入）。 */
   loadingOlder: boolean
+  /** 读口报的「被隐藏的固定角色行数」（只算固定角色这一条判据）；空态区分确实没有与按规则不列。 */
+  hiddenFixedRoleCount?: number
 }>
 
 export type AgentHallFeed = Readonly<{
@@ -61,7 +63,8 @@ const EMPTY: AgentHallFeedState = Object.freeze({
   cursorReset: false,
   activity: null,
   hasMore: false,
-  loadingOlder: false
+  loadingOlder: false,
+  hiddenFixedRoleCount: 0
 })
 
 /**
@@ -166,11 +169,22 @@ export function createAgentHallFeed(input: Readonly<{
         activity: state.activity,
         // 首屏那一页的 hasMore 决定「还有没有更早的」；增量只往新那头走，不动它。
         hasMore: firstPage ? page.hasMore : state.hasMore,
-        loadingOlder: state.loadingOlder
+        loadingOlder: state.loadingOlder,
+        hiddenFixedRoleCount: firstPage
+          ? (page.hiddenFixedRoleCount ?? 0)
+          : (state.hiddenFixedRoleCount ?? 0) + (page.hiddenFixedRoleCount ?? 0)
       })
     } catch {
       // 读失败 ≠ 没有新记录：保留已读到的行，标错误态，等读者点重试。
-      setState({ ...state, status: 'error', unreadable: true, activity: state.activity, hasMore: state.hasMore, loadingOlder: state.loadingOlder })
+      setState({
+        ...state,
+        status: 'error',
+        unreadable: true,
+        activity: state.activity,
+        hasMore: state.hasMore,
+        loadingOlder: state.loadingOlder,
+        hiddenFixedRoleCount: state.hiddenFixedRoleCount ?? 0
+      })
     } finally {
       inFlight = false
       if (queued) {
@@ -266,7 +280,8 @@ export function createAgentHallFeed(input: Readonly<{
           hasMore: page.hasMore,
           loadingOlder: false,
           unreadable: false,
-          status: 'ready'
+          status: 'ready',
+          hiddenFixedRoleCount: (state.hiddenFixedRoleCount ?? 0) + (page.hiddenFixedRoleCount ?? 0)
         })
       } catch {
         // 取更早失败：保留已读到的行，标错误态、放开重入，读者可以再滚一次或点重试。

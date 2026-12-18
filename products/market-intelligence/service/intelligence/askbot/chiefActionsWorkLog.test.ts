@@ -61,6 +61,8 @@ describe('chief 日常动作留痕（真实入口）', () => {
     const chain = logStore.detail(workKey)
     expect(chain.items.map((item) => item.status)).toEqual(['running', 'succeeded'])
     expect(chain.items.every((item) => item.actorKey === 'chief')).toBe(true)
+    // 固定角色写入不带 token / handoff：列表隐藏它们不会让今日用量与连线静默变小。
+    expect(chain.items.every((item) => item.tokens === undefined && item.handoffTo === undefined && item.acceptedFrom === undefined)).toBe(true)
     expect(chain.items.at(-1)?.titleKey).toBe('workLog.hall.chiefAddMembers')
     expect(chain.items.at(-1)?.payload).toMatchObject({ roomName: '发稿·测试群' })
     expect(logStore.list({ reportableOnly: false, includeUnproductive: true }).items.filter((item) => item.actorKey === 'chief')).toHaveLength(1)

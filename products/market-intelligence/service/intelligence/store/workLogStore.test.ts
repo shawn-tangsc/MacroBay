@@ -77,13 +77,16 @@ function rawInsert(database: DatabaseSync, overrides: Readonly<{
   eventKind?: string
   status?: string
   actorKey?: string
+  handoffTo?: string
+  acceptedFrom?: string
+  payload?: Readonly<Record<string, unknown>>
 }> = {}): void {
   rawCounter += 1
   database.prepare(`insert into ${workLogPolicy.table}
     (id, work_key, revision, schema_version, payload_schema_version, occurred_at, recorded_at,
      event_kind, status, actor_key, module_id, trigger_rule_id, title_key,
-     title_params_json, detail_ref_json, payload_json)
-    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+     title_params_json, detail_ref_json, payload_json, handoff_to, accepted_from)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     overrides.id ?? `raw:${rawCounter}`,
     overrides.workKey ?? `raw:${rawCounter}`,
     overrides.revision ?? 1,
@@ -94,7 +97,9 @@ function rawInsert(database: DatabaseSync, overrides: Readonly<{
     overrides.actorKey ?? 'zodiac-rat',
     null, null,
     'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction',
-    '{}', '{}', '{}'
+    '{}', '{}', JSON.stringify(overrides.payload ?? {}),
+    overrides.handoffTo ?? null,
+    overrides.acceptedFrom ?? null
   )
 }
 
@@ -530,19 +535,39 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     const db = database()
     migrateAnalysisSchema(db, 7)
     const store = createWorkLogStore(db)
-    rawInsert(db, { workKey: 'chief:add-members:群:1', actorKey: 'chief', status: 'failed' })
-    rawInsert(db, { workKey: 'channel:dispatch-1', actorKey: 'channel-bot', status: 'running' })
+    rawInsert(db, {
+      workKey: 'chief:add-members:群:1', actorKey: 'chief', status: 'failed',
+      payload: { tokens: { input: 120, output: 30 } }, handoffTo: 'zodiac-snake'
+    })
+    rawInsert(db, {
+      workKey: 'channel:dispatch-1', actorKey: 'channel-bot', status: 'running',
+      payload: { tokens: { input: 40, output: 10 } }, acceptedFrom: 'zodiac-snake'
+    })
     rawInsert(db, { workKey: 'snake:post-1', actorKey: 'zodiac-snake', status: 'running' })
+    // 另一个固定角色行没有任何可汇报内容（succeeded、无对象/摘要/对账）：它本来就会被内容判据筛掉，
+    // 不能算进「仅因固定角色被藏」的计数与补全数据（认错判据就是撒谎）。
+    rawInsert(db, { workKey: 'chief:empty', actorKey: 'chief', status: 'succeeded' })
 
     const page = store.list({ reportableOnly: true, limit: 10 })
     expect(page.items.map((item) => item.workKey)).toEqual(['snake:post-1'])
     expect(page.hiddenFixedRoleCount).toBe(2)
+    // 读口单独返回被隐藏的固定角色行（含 token 与 handoff），首页据此把用量/连线算全；它们不进 items。
+    expect(page.hiddenFixedRoleItems?.map((item) => item.workKey).sort()).toEqual(['channel:dispatch-1', 'chief:add-members:群:1'])
+    expect(page.hiddenFixedRoleItems?.find((item) => item.actorKey === 'chief')).toMatchObject({
+      tokens: { input: 120, output: 30 },
+      handoffTo: 'zodiac-snake'
+    })
+    expect(page.hiddenFixedRoleItems?.find((item) => item.actorKey === 'channel-bot')).toMatchObject({
+      tokens: { input: 40, output: 10 },
+      acceptedFrom: 'zodiac-snake'
+    })
 
     const all = store.list({ reportableOnly: false, includeUnproductive: true, limit: 10 })
     expect(all.items.map((item) => item.workKey)).toEqual(
       expect.arrayContaining(['chief:add-members:群:1', 'channel:dispatch-1', 'snake:post-1'])
     )
     expect(all.hiddenFixedRoleCount).toBe(0)
+    expect(all.hiddenFixedRoleItems).toBeUndefined()
   })
 
   it('游标失效：afterSeq 落在 oldestSeq-1 之前才算过期', () => {

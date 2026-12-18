@@ -101,6 +101,13 @@
   color: var(--text-secondary);
 }
 
+.agent-hall__fixed-role-note {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .agent-hall__activity {
   display: flex;
   flex-wrap: wrap;

@@ -17,6 +17,8 @@ import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from '@platform/agen
 import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
 import { registerHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
 
+import { platformText } from '../../i18n/platformText'
+
 import { AgentHall } from './AgentHall'
 import { AgentHallContainer } from './AgentHallContainer'
 import { hallCopyOf } from './text'
@@ -77,11 +79,15 @@ async function mount(element: ReturnType<typeof createElement>): Promise<HTMLEle
   return container
 }
 
-function hallProps(items: readonly WorkLogListItem[], activity: WorkLogActivitySnapshot | null = null) {
+function hallProps(
+  items: readonly WorkLogListItem[],
+  activity: WorkLogActivitySnapshot | null = null,
+  feedOverrides: Partial<AgentHallFeedState> = {}
+) {
   const policy = policyOf(roster)
   const copy = hallCopyOf('zh-CN')
   return {
-    feed: feedState(items, activity),
+    feed: { ...feedState(items, activity), ...feedOverrides },
     actors: hallLeadActors(roster, declarations, 'zh-CN').map((actor) => ({ ...actor, running: 0, todayCount: 0, lastOccurredAt: null })),
     activity,
     duty: projection.duty,
@@ -102,6 +108,21 @@ function hallProps(items: readonly WorkLogListItem[], activity: WorkLogActivityS
     leadOf: (actorKey: string) => policy.leadOf(actorKey)
   }
 }
+
+describe('壳层殿空态：隐藏固定角色说明', () => {
+  it('无可见行且隐藏的固定角色行数 > 0：显示同一句说明，不画 StateView 空态卡', async () => {
+    const el = await mount(createElement(AgentHall, hallProps([], null, { hiddenFixedRoleCount: 2 })))
+    expect(el.querySelector('.agent-hall__fixed-role-note')?.textContent)
+      .toBe(platformText['zh-CN'].home.panels.tasksFixedRoleOnly)
+    expect(el.querySelector('.state-view')).toBeNull()
+  })
+
+  it('确实一条记录都没有（隐藏固定角色行数 0）仍画原空态', async () => {
+    const el = await mount(createElement(AgentHall, hallProps([], null, { hiddenFixedRoleCount: 0 })))
+    expect(el.querySelector('.agent-hall__fixed-role-note')).toBeNull()
+    expect(el.querySelector('.state-view')).not.toBeNull()
+  })
+})
 
 describe('壳层殿渲染', () => {
   const items = [

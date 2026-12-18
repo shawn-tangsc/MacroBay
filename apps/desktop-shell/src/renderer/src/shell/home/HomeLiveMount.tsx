@@ -36,6 +36,7 @@ type LiveReadyState = Readonly<{
   projection: AgentHallProjection
   statuses: readonly WorkLogActorStatus[]
   items: readonly WorkLogListItem[]
+  hiddenFixedRoleItems: readonly WorkLogListItem[]
   lines: readonly HallLine[]
   hiddenFixedRoleCount: number
   copyTexts: readonly (string | null)[]
@@ -59,6 +60,7 @@ export function HomeLiveMount(props: Readonly<{
   const [openKey, setOpenKey] = useState<string | null>(null)
   const detailRequestRef = useRef(0)
   const itemsRef = useRef<readonly WorkLogListItem[]>([])
+  const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
   const cursorRef = useRef<number | null>(null)
   const hasMoreRef = useRef(false)
   const pullInFlightRef = useRef(false)
@@ -108,6 +110,7 @@ export function HomeLiveMount(props: Readonly<{
   useEffect(() => {
     let cancelled = false
     itemsRef.current = []
+    hiddenItemsRef.current = []
     cursorRef.current = null
     hasMoreRef.current = false
     pullInFlightRef.current = false
@@ -125,9 +128,11 @@ export function HomeLiveMount(props: Readonly<{
           ports.stream()
         ])
         if (cancelled) return
-        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf(page.items) })
+        const hiddenFixedRoleItems = page.hiddenFixedRoleItems ?? []
+        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf([...page.items, ...hiddenFixedRoleItems]) })
         if (cancelled) return
         itemsRef.current = page.items
+        hiddenItemsRef.current = hiddenFixedRoleItems
         cursorRef.current = page.items[0]?.seq ?? page.nextAfterSeq ?? null
         hasMoreRef.current = page.hasMore
         setState({
@@ -135,6 +140,7 @@ export function HomeLiveMount(props: Readonly<{
           projection,
           statuses,
           items: page.items,
+          hiddenFixedRoleItems,
           lines,
           hiddenFixedRoleCount: page.hiddenFixedRoleCount ?? 0,
           copyTexts,
@@ -153,8 +159,9 @@ export function HomeLiveMount(props: Readonly<{
         const page = await ports.list({ afterSeq: cursor, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
         if (cancelled) return
         const merged = mergeWorkLogItems(itemsRef.current, page.items)
+        const hiddenMerged = mergeWorkLogItems(hiddenItemsRef.current, page.hiddenFixedRoleItems ?? [])
         const [copyTexts, statuses, projection] = await Promise.all([
-          ports.copy({ language, requests: homeCopyRequestsOf(merged) }),
+          ports.copy({ language, requests: homeCopyRequestsOf([...merged, ...hiddenMerged]) }),
           ports.statusSummary().catch(() => undefined),
           ports.projection().catch(() => undefined)
         ])
@@ -162,11 +169,13 @@ export function HomeLiveMount(props: Readonly<{
         const nextCursor = page.nextAfterSeq ?? Math.max(cursor, ...page.items.map((item) => item.seq))
         cursorRef.current = nextCursor
         itemsRef.current = merged
+        hiddenItemsRef.current = hiddenMerged
         setState((previous) =>
           previous.status === 'ready'
             ? {
                 ...previous,
                 items: merged,
+                hiddenFixedRoleItems: hiddenMerged,
                 hiddenFixedRoleCount: previous.hiddenFixedRoleCount + (page.hiddenFixedRoleCount ?? 0),
                 copyTexts,
                 ...(statuses === undefined ? {} : { statuses }),
@@ -239,14 +248,17 @@ export function HomeLiveMount(props: Readonly<{
       try {
         const page = await ports.list({ beforeSeq: oldest, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
         const merged = mergeWorkLogItems(itemsRef.current, page.items)
-        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf(merged) })
+        const hiddenMerged = mergeWorkLogItems(hiddenItemsRef.current, page.hiddenFixedRoleItems ?? [])
+        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf([...merged, ...hiddenMerged]) })
         itemsRef.current = merged
+        hiddenItemsRef.current = hiddenMerged
         hasMoreRef.current = page.hasMore
         setState((previous) =>
           previous.status === 'ready'
             ? {
                 ...previous,
                 items: merged,
+                hiddenFixedRoleItems: hiddenMerged,
                 hiddenFixedRoleCount: previous.hiddenFixedRoleCount + (page.hiddenFixedRoleCount ?? 0),
                 copyTexts,
                 hasMore: page.hasMore
@@ -270,6 +282,7 @@ export function HomeLiveMount(props: Readonly<{
             projection: state.projection,
             statuses: state.statuses,
             items: state.items,
+            hiddenFixedRoleItems: state.hiddenFixedRoleItems,
             lines: state.lines,
             hiddenFixedRoleCount: state.hiddenFixedRoleCount,
             copyTexts: state.copyTexts

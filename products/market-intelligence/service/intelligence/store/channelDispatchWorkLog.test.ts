@@ -77,6 +77,8 @@ describe('祖师爷 · 频道应答写入工作记录', () => {
     const detail = store.detail(channelDispatchWorkKey('dispatch-a'))
     expect(detail.items.map((item) => item.status)).toEqual(['running', 'succeeded'])
     expect(detail.items.map((item) => item.actorKey)).toEqual(['channel-bot', 'channel-bot'])
+    // 固定角色写入不带 token / handoff：列表隐藏它们不会让今日用量与连线静默变小。
+    expect(detail.items.every((item) => item.tokens === undefined && item.handoffTo === undefined && item.acceptedFrom === undefined)).toBe(true)
     expect(detail.items[0]?.titleKey).toBe('workLog.hall.channelReply')
     // 两条记录都发出 appended 叫醒（首页/殿随事件刷新）。
     expect(events.length).toBe(2)

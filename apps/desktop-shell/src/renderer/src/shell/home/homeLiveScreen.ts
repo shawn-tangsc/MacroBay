@@ -35,6 +35,8 @@ export type HomeLiveScreenInput = Readonly<{
   projection: AgentHallProjection
   statuses: readonly WorkLogActorStatus[]
   items: readonly WorkLogListItem[]
+  /** 读口单独返回的被隐藏固定角色行：不进任务列表，但今日用量与交棒连线照算。 */
+  hiddenFixedRoleItems?: readonly WorkLogListItem[]
   lines: readonly HallLine[]
   /** 读口报告的「被隐藏的固定角色行数」：只用于区分有记录但按规则不列 vs 确实没有。 */
   hiddenFixedRoleCount?: number
@@ -181,7 +183,12 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     return hallCopy.actorUnknown
   }
 
-  const copyLookup = copyLookupOf(input.items, input.copyTexts)
+  const hiddenFixedItems = input.hiddenFixedRoleItems ?? []
+  const dataItemsByWorkKey = new Map<string, WorkLogListItem>()
+  for (const item of input.items) dataItemsByWorkKey.set(item.workKey, item)
+  for (const item of hiddenFixedItems) dataItemsByWorkKey.set(item.workKey, item)
+  const dataItems = [...dataItemsByWorkKey.values()]
+  const copyLookup = copyLookupOf([...input.items, ...hiddenFixedItems], input.copyTexts)
   const sorted = input.items.slice().sort(compareByOccurrence)
   const tasks: ResolvedHomeTask[] = sorted.map((item) => {
     const statusWord = (hallCopy.status as Readonly<Record<string, string>>)[item.status] ?? item.status
@@ -224,7 +231,8 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     const text = copyLookup.get(item)?.title ?? ''
     flows.push(Object.freeze({ kind: 'handoff' as const, from, to, label: text, title: text }))
   }
-  for (const item of sorted) {
+  const flowSource = dataItems.slice().sort(compareByOccurrence)
+  for (const item of flowSource) {
     const to = handoffTargetOf(item)
     if (to !== undefined) pushEdge(item.actorKey, to, item)
     const acceptedFrom = acceptedFromOf(item)
@@ -253,7 +261,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   const workingCount = roles.filter((role) => role.status === 'active' || role.status === 'busy').length
   let todayTokens = 0
   let hasTodayTokens = false
-  for (const item of input.items) {
+  for (const item of dataItems) {
     if (formatShellDay(item.occurredAt, timeZone) !== day) continue
     const total = tokenTotal(item.tokens)
     if (total === undefined) continue

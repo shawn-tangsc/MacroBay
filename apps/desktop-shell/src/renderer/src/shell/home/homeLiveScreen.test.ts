@@ -74,28 +74,39 @@ describe('首页真实数据构建', () => {
     })
     expect(trulyEmpty.tasksHiddenFixedRoles).toBeUndefined()
 
+    const now = new Date().toISOString()
     const visible = [
-      itemOf(1, 'lead-a', { tokens: { input: 100, output: 50 }, handoffTo: 'lead-b' })
+      itemOf(1, 'lead-a', { occurredAt: now, tokens: { input: 100, output: 50 }, handoffTo: 'lead-b' })
     ]
+    // 固定角色夹具故意带 token 与 handoff：隐藏前后今日用量与连线数必须不变（用例不能空转）。
     const fixedHidden = [
-      itemOf(2, 'chief', { payload: { target: '乙' } }),
-      itemOf(3, 'channel-bot', { payload: { reason: 'x' } })
+      itemOf(2, 'chief', { occurredAt: now, payload: { target: '乙' }, tokens: { input: 1200, output: 300 }, handoffTo: 'lead-b' }),
+      itemOf(3, 'channel-bot', { occurredAt: now, payload: { reason: 'x' }, tokens: { input: 400, output: 100 }, acceptedFrom: 'lead-a' })
     ]
-    const withoutFixed = buildHomeLiveScreen({
+    const visibleOnly = buildHomeLiveScreen({
       language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: visible, lines: [],
-      hiddenFixedRoleCount: 2,
+      hiddenFixedRoleCount: 0,
       copyTexts: new Array(homeCopyRequestsOf(visible).length).fill(null)
     })
-    const withFixedRows = buildHomeLiveScreen({
+    const beforeHiding = buildHomeLiveScreen({
       language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: [...visible, ...fixedHidden], lines: [],
+      hiddenFixedRoleCount: 0,
+      copyTexts: new Array(homeCopyRequestsOf([...visible, ...fixedHidden]).length).fill(null)
+    })
+    const afterHiding = buildHomeLiveScreen({
+      language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: visible, hiddenFixedRoleItems: fixedHidden, lines: [],
       hiddenFixedRoleCount: 2,
       copyTexts: new Array(homeCopyRequestsOf([...visible, ...fixedHidden]).length).fill(null)
     })
-    expect(withFixedRows.usage).toEqual(withoutFixed.usage)
-    expect(withFixedRows.flows).toEqual(withoutFixed.flows)
+    expect(afterHiding.usage).toEqual(beforeHiding.usage)
+    expect(afterHiding.flows).toEqual(beforeHiding.flows)
+    // 非空转：固定角色的 token 与 handoff 确实计入用量/连线（不等于只看可见行）。
+    expect(afterHiding.usage.title).not.toBe(visibleOnly.usage.title)
+    expect(afterHiding.flows).not.toEqual(visibleOnly.flows)
+    expect(afterHiding.tasks.map((task) => task.id)).toEqual(visible.map((item) => item.workKey))
     // 面板里已有可见任务时不显示面板级说明。
-    expect(withoutFixed.tasksHiddenFixedRoles).toBeUndefined()
-    expect(withFixedRows.tasksHiddenFixedRoles).toBeUndefined()
+    expect(afterHiding.tasksHiddenFixedRoles).toBeUndefined()
+    expect(beforeHiding.tasksHiddenFixedRoles).toBeUndefined()
   })
 
   it('席位 = coordinator + external + 名册 lead（按 order）；缺席不画；状态按 statusSummary+enabled 推出', () => {
