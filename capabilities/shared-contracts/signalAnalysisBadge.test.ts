@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SignalAnalysisBadge } from '@capabilities/shared-contracts'
-import { isSignalAnalysisBadge } from '@capabilities/shared-contracts'
-
-import type { SignalAnalysisStateView } from '../service/intelligence/analysis/signalAnalysisState'
-import { SIGNAL_ANALYSIS_UNRECORDED_REASON, toSignalAnalysisBadge } from './signalAnalysisBadge'
+import {
+  isSignalAnalysisBadge,
+  SIGNAL_ANALYSIS_UNRECORDED_REASON,
+  toSignalAnalysisBadge,
+  type SignalAnalysisBadge
+} from './signalAnalysisBadge'
+import type { SignalAnalysisStateView } from './signalAnalysisView'
 
 /**
  * 四态逐值：每一个旧分支钉一条，映射改动就会红。
