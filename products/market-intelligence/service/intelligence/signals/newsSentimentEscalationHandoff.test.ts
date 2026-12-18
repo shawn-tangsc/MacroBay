@@ -6,7 +6,7 @@ import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
 import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from '@capabilities/intelligence'
-import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
+import { createNewsSentimentSignalQuery } from '@capabilities/intelligence'
 import { markEscalationsHandled, newsSentimentEscalationHandoff } from './newsSentimentEscalationHandoff'
 
 /**

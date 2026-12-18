@@ -1,10 +1,9 @@
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
-import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleSignal'
-import { deservesPush } from '@capabilities/intelligence'
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '@capabilities/intelligence'
-import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
+import { moduleSignalContract, signalTriggerKey, type ModuleSignal } from '@capabilities/shared-contracts'
+import { deservesPush } from './newsSentimentMagnitude'
+import type { SignalWithWindow } from '@capabilities/shared-contracts'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
+import { withRuleWindow, type ModuleSignalQuery } from '@capabilities/shared-contracts'
 
 /**
  * 重点舆情这条腿：把最新新闻变成模块信号（2026-12-16 起：每条新新闻都交给申猴）。
@@ -58,7 +57,7 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
    * 读不到就让它抛，与 `readRecent` 同一条规矩：静默返回空会把「读失败」画成「没有待升级」。
    */
   readEscalations?: (limit: number) => readonly NewsSentimentEscalationRow[]
-}>): ModuleSignalQuery {
+}>): ModuleSignalQuery<'news-sentiment'> {
   return {
     async query({ asOf }) {
       const to = Date.parse(asOf)
@@ -73,7 +72,7 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
       const enabledAt = deps.readBaseline()
       const triggerKey = signalTriggerKey(newsSentimentTriggerPolicy.moduleId, newsSentimentTriggerPolicy.ruleId)
       if (triggerKey === undefined) return []
-      const signals: ModuleSignal[] = []
+      const signals: ModuleSignal<'news-sentiment'>[] = []
       // **不设次数上限**（用户 2026-12-09）。2026-12-16 起不再用本地深度/量级/归并键筛内容：
       // 每条模型判定的新闻都出信号，只保留时新与冷启动两道时间闸（由 `newsSentimentSignalOf` 判）；
       // 没有归并键的条目退回条目级去重键。
@@ -119,7 +118,7 @@ function summaryOf(record: NewsSentimentRecord): string | undefined {
 export function newsSentimentSignalOf(
   record: NewsSentimentRecord,
   input: Readonly<{ asOf: string; enabledAt: string | undefined }>
-): ModuleSignal | undefined {
+): ModuleSignal<'news-sentiment'> | undefined {
   // 判据只走策略那一份：这里若自己比 strength，就是第二份边界。
   if (decideNewsSentimentTrigger({ record, asOf: input.asOf, enabledAt: input.enabledAt }).decision !== 'queued') return undefined
   const dedupeKey = newsSentimentDedupeKey(record)
@@ -138,7 +137,7 @@ export function newsSentimentSignalOf(
       : 0
   }
   return {
-    version: moduleSignalPolicy.version,
+    version: moduleSignalContract.version,
     moduleId: newsSentimentTriggerPolicy.moduleId,
     ruleId: newsSentimentTriggerPolicy.ruleId,
     // 一条新闻可以没有标的：`news-sentiment` 不在 singleAssetModules 里，`null` 是合法值。
@@ -162,7 +161,7 @@ export function newsSentimentSignalOf(
 }
 
 /** 单条信号的窗口（事件驱动那条路只排一条，窗口仍按 24 小时算，与扫描同一份）。 */
-export function newsSentimentSignalWindow(signal: ModuleSignal): readonly SignalWithWindow[] {
+export function newsSentimentSignalWindow(signal: ModuleSignal<'news-sentiment'>): readonly SignalWithWindow<'news-sentiment'>[] {
   return withRuleWindow([signal], NEWS_SENTIMENT_WINDOW_BUCKETS)
 }
 
@@ -174,9 +173,9 @@ export function newsSentimentSignalWindow(signal: ModuleSignal): readonly Signal
  * 时新与冷启动由模块闸按这一行判（`decideNewsSentimentEscalation`），拒绝也会落一行 skipped。
  * 去重按条目（`item:<itemId>`），不要求归并键——理由见策略文件。
  */
-export function newsSentimentEscalationSignalOf(row: NewsSentimentEscalationRow): ModuleSignal {
+export function newsSentimentEscalationSignalOf(row: NewsSentimentEscalationRow): ModuleSignal<'news-sentiment'> {
   return {
-    version: moduleSignalPolicy.version,
+    version: moduleSignalContract.version,
     moduleId: newsSentimentTriggerPolicy.moduleId,
     ruleId: 'body-missing',
     asset: null,

@@ -1,7 +1,7 @@
-import type { SignalAnalysisRequest, SignalAnalysisOutcome } from '../jobs/requestSignalAnalysis'
+import type { SignalRequestPort } from '../contracts/newsSentimentPorts'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
-import { newsSentimentEscalationSignalOf, newsSentimentSignalOf, newsSentimentSignalWindow } from '../signals/newsSentimentSignals'
+import { newsSentimentEscalationSignalOf, newsSentimentSignalOf, newsSentimentSignalWindow } from './newsSentimentSignals'
 
 /**
  * 新闻线的两条**事件驱动**入口：判定落库即排、待升级行写下即排。
@@ -14,7 +14,7 @@ import { newsSentimentEscalationSignalOf, newsSentimentSignalOf, newsSentimentSi
  * 「待升级 4 行、账本 0 条」，看不出走到哪一步。
  */
 export function newsSentimentEventTriggers(input: Readonly<{
-  requestAnalysis: (request: SignalAnalysisRequest) => Promise<SignalAnalysisOutcome>
+  requestAnalysis: SignalRequestPort<'news-sentiment'>['request']
   enabledAt: () => string | undefined
   markEscalationHandled?: (itemId: string, at: string) => void
   now?: () => string
@@ -26,7 +26,7 @@ export function newsSentimentEventTriggers(input: Readonly<{
 }> {
   const now = input.now ?? (() => new Date().toISOString())
   const emit = (line: Readonly<Record<string, unknown>>): void => input.log?.(line)
-  const send = async (signal: Parameters<typeof newsSentimentSignalWindow>[0]): Promise<SignalAnalysisOutcome | undefined> => {
+  const send = async (signal: Parameters<typeof newsSentimentSignalWindow>[0]): Promise<Readonly<{ state: string }> | undefined> => {
     const [entry] = newsSentimentSignalWindow(signal)
     if (entry === undefined) return undefined
     return input.requestAnalysis({ signals: [entry], groupType: 'sentiment' })
@@ -39,7 +39,7 @@ export function newsSentimentEventTriggers(input: Readonly<{
     },
     escalation: async (row) => {
       emit({ marker: 'MI_NEWS_ESCALATION_TRIGGERED', itemId: row.itemId, publishedAt: row.publishedAt ?? null, createdAt: row.createdAt })
-      let outcome: SignalAnalysisOutcome | undefined
+      let outcome: Readonly<{ state: string }> | undefined
       try {
         outcome = await send(newsSentimentEscalationSignalOf(row))
       } catch (error) {

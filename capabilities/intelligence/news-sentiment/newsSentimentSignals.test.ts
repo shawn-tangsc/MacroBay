@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { isModuleSignal } from '../../../contracts/moduleSignal'
 import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
 
 /**
@@ -36,8 +35,11 @@ describe('createNewsSentimentSignalQuery', () => {
     const entries = await query([record()]).query({ asOf })
     expect(entries).toHaveLength(1)
     const signal = entries[0]!.signal
-    // 形状必须过契约校验：一条过不了校验的信号会在挂载点被静默丢掉。
-    expect(isModuleSignal(signal)).toBe(true)
+    // 契约校验（`isModuleSignal`）留在产品侧：它的白名单是 `moduleSignalPolicy.modules`，属产品口径。
+    // 这里钉共享形状的必填项，缺一项同样会在挂载点被静默丢掉。
+    expect(signal.version).toBe('1')
+    expect(signal.cadence).toBeTruthy()
+    expect(signal.values).toBeTypeOf('object')
     expect(signal).toMatchObject({
       moduleId: 'news-sentiment',
       ruleId: 'strong-story',

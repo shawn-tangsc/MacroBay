@@ -1,8 +1,8 @@
-import type { NewsDocumentRecord } from '@capabilities/intelligence'
-import type { NewsSentimentStore } from '@capabilities/intelligence'
-import { isNewsBodyUsable } from '@capabilities/intelligence'
-import { logNewsSentimentScoring } from '@capabilities/intelligence'
-import { triggerNewsSentimentEscalation } from '@capabilities/intelligence'
+import type { NewsDocumentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentStore } from './newsSentimentStore'
+import { isNewsBodyUsable } from './newsDocumentExtractor'
+import { logNewsSentimentScoring } from './newsSentimentScoringLog'
+import { triggerNewsSentimentEscalation } from './newsSentimentAutoAnalysisReader'
 
 /**
  * 评分前的正文闸（用户 2026-12-10）。

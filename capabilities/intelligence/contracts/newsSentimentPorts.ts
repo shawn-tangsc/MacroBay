@@ -3,6 +3,7 @@ import type { NotificationAction } from '@platform/notifications/contracts/notif
 import type { SourceCatalogReader, SourceItemReader } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { RuntimeStateRecord } from '@platform/jobs'
+import type { SignalWithWindow } from '@capabilities/shared-contracts'
 
 import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { NewsSentimentCoverageRow } from '../news-sentiment/newsSentimentReadiness'
@@ -80,16 +81,23 @@ export type AnalysisRunPort = Readonly<{
   getRun(runId: string): Readonly<{ status: string }> | undefined
 }>
 
+/**
+ * 请求一次信号分析（分析作业入口的注入面）。
+ *
+ * 生产调用点：`newsSentimentEventTriggers.ts:32`（自动判读）与升级那一路；
+ * 实现是产品的 `requestSignalAnalysis`，能力包只判 `outcome.state`（`disabled` 视为没排上）。
+ * 不搬分析作业本体：写运行行、建事件组、退避/冷却都是产品编排。
+ */
+export type SignalRequestPort<ModuleId extends string = string> = Readonly<{
+  request(input: Readonly<{
+    signals: readonly SignalWithWindow<ModuleId>[]
+    groupType: 'sentiment'
+  }>): Promise<Readonly<{ state: string }>>
+}>
+
 // ── P3 上下文与保留 ────────────────────────────────────────
 
 /** 平台钩子。通知身份不在这里重复（见 P5）；可选成员缺失时落「未知」，不 `?? []`。 */
-export type PlatformHooksPort = Readonly<{
-  submitNotification(request: Readonly<{ title: string; body: string }>): Promise<void>
-  getTimeZone(): string
-  searchWeb?(input: Readonly<{ keywords: readonly string[] }>): Promise<unknown>
-  getProviderState?(): unknown
-}>
-
 // ── P4 身份 ────────────────────────────────────────────────
 
 /**

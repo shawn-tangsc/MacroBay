@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
+import { createNewsSentimentSignalQuery } from '@capabilities/intelligence'
 import { queuedSignalEvidence, signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
 
 /**

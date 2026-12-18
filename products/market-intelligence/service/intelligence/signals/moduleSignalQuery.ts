@@ -18,22 +18,21 @@ import { fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
  * lands its ETF leg and the calendar leg gets its baseline, they join this list — the shape is a
  * list of signals for one instant, not a per-module tree.
  */
-export type ModuleSignalQuery = Readonly<{
-  /**
-   * 判定窗口固定 24 小时（用户 2026-11-08 10:4x 定）：牌子是「现在怎么样」的状态指示，
-   * 不跟卡片页签走。图上那些点跟窗口，走的是另一条读取（面板自己的历史查询）。
-   */
-  query: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]>
-}>
-
 /**
- * One leg's producer.
- *
- * The public query holds a list of these rather than a per-module tree, so a new leg is an
- * addition to that list and not a change to the shape the page reads. The list starts with the
- * only leg that can answer today; a leg joins it when it can answer, never as an empty stub.
+ * 形状与窗口配对已上移到 `@capabilities/shared-contracts`（2026-12-19）：
+ * 这里只再导出并把模块 id 收窄回本产品的闭集，信号腿的定义仍留在产品。
  */
-export type ModuleSignalProducer = ModuleSignalQuery
+import type {
+  ModuleSignalProducer as SharedModuleSignalProducer,
+  ModuleSignalQuery as SharedModuleSignalQuery
+} from '@capabilities/shared-contracts'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+
+import { withRuleWindow } from '@capabilities/shared-contracts'
+
+export { withRuleWindow }
+export type ModuleSignalQuery = SharedModuleSignalQuery<ModuleSignalModuleId>
+export type ModuleSignalProducer = SharedModuleSignalProducer<ModuleSignalModuleId>
 
 export function createOpenInterestSignalQuery(deps: Readonly<{
   readHistory: (input: Readonly<{ asOf: string; window: OpenInterestWindow }>) => Promise<OpenInterestHistoryResult>
@@ -146,18 +145,4 @@ function isRecentRelease(observation: MacroCalendarProviderObservation, asOf: st
   const scheduledAt = Date.parse(observation.scheduledAt ?? '')
   if (!Number.isFinite(scheduledAt)) return false
   return Math.abs(Date.parse(asOf) - scheduledAt) <= firstSeenReleaseWindowMs
-}
-
-/**
- * Pairs each signal with the window its own rule read.
- *
- * The scan never invents a window: a signal whose cadence cannot express the rule's amount is
- * dropped rather than queued under a default (`?? 这几个桶`), because a default is how the window
- * silently stops matching the rule that produced it.
- */
-export function withRuleWindow(signals: readonly ModuleSignal[], amount: number): readonly SignalWithWindow[] {
-  return signals.flatMap(signal => {
-    const window = signalWindow(signal.cadence, amount)
-    return window ? [{ signal, window }] : []
-  })
 }

@@ -14,7 +14,7 @@ export const NEWS_ADMISSION_TASK_ID_PREFIX = 'market-intelligence.news-admission
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from '@capabilities/intelligence'
-import { bodyGateFor } from './newsSentimentBodyGate'
+import { bodyGateFor } from '@capabilities/intelligence'
 import { createModelHealthTracker } from '@capabilities/intelligence'
 import type { NewsSentimentNotificationPort } from '@capabilities/intelligence'
 import {

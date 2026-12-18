@@ -218,6 +218,10 @@ export {
   type FieldAudienceState,
   type FieldCallResult
 } from './news-sentiment/newsSentimentFieldScoring'
+export { bodyGateFor } from './news-sentiment/newsSentimentBodyGate'
+export { newsSentimentEventTriggers } from './news-sentiment/newsSentimentEventTriggers'
+export { createNewsSentimentSignalQuery } from './news-sentiment/newsSentimentSignals'
+export { createWorkLogNewsJudgement } from './news-sentiment/workLogNewsJudgementInjection'
 export { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'
 export { binanceSquareNewsAdapter } from './square-hot-topics/binanceSquareNews'
 export {

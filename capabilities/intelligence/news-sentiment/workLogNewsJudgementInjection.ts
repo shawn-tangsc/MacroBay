@@ -1,6 +1,6 @@
-import { createNewsSentimentJudgementReader } from '@capabilities/intelligence'
-import type { NewsWorkLogJudgement } from '@capabilities/intelligence'
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
+import { createNewsSentimentJudgementReader } from './newsSentimentJudgementReader'
+import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
