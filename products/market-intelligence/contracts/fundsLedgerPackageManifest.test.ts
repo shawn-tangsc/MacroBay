@@ -84,4 +84,18 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     const source = readFileSync(join(root, 'capabilities/funds-ledger', modulePath), 'utf8')
     expect(source).toContain(`export function ${card?.component?.export ?? ''}`)
   })
+
+  it('sources 的 parser 指向包里真实的导出（站点与 endpoint 各一条 owner）', () => {
+    const sources = fundsLedgerCapabilityManifest.sources
+    expect(sources.map((source) => source.id).sort()).toEqual(['cryptoetf-etf-flows', 'defillama-tvl'])
+    const root = join(import.meta.dirname, '../../..')
+    for (const source of sources) {
+      const modulePath = source.parser?.module
+      if (modulePath === undefined) throw new Error(`${source.id} 声明缺少 parser.module`)
+      expect(modulePath.startsWith('./sources/'), `${source.id} 的 parser 必须在包内`).toBe(true)
+      const file = readFileSync(join(root, 'capabilities/funds-ledger', modulePath), 'utf8')
+      expect(file, `${source.id} 的导出名不存在`).toContain(`export function ${source.parser?.export ?? ''}`)
+    }
+    expect(sources.find((source) => source.id === 'cryptoetf-etf-flows')?.cadence).toBe('10m')
+  })
 })

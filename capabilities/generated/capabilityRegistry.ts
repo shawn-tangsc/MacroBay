@@ -133,7 +133,7 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
@@ -149,6 +149,16 @@ export const capabilityRegistry = [
           "parser": {
             "module": "./sources/defillamaParser.ts",
             "export": "parseDefillamaTvlPayload"
+          }
+        },
+        {
+          "id": "cryptoetf-etf-flows",
+          "source": "cryptoetf",
+          "endpoint": "https://api.cryptoetf.today/api/v1/flows/{asset}/funds",
+          "cadence": "10m",
+          "parser": {
+            "module": "./sources/cryptoEtfFundsParser.ts",
+            "export": "parseCryptoEtfFundsResponse"
           }
         }
       ],
@@ -186,7 +196,8 @@ export const capabilityRegistry = [
       "capital-conditions": () => import("../funds-ledger/ui/CapitalConditionsPanel.tsx")
     },
     loadSourceParsers: {
-      "defillama-tvl": () => import("../funds-ledger/sources/defillamaParser.ts")
+      "defillama-tvl": () => import("../funds-ledger/sources/defillamaParser.ts"),
+      "cryptoetf-etf-flows": () => import("../funds-ledger/sources/cryptoEtfFundsParser.ts")
     }
   },
   {

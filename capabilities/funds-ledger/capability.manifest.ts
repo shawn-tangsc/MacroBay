@@ -8,8 +8,7 @@
  *   名册，C3 才切注册表；漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住）。
  * - `dependsOn: ['event-watch']` 是真实依赖：`contracts/etfFlows.ts` 的「连续美股交易日」判据取自
  *   丑牛包的浏览器入口，不是重复实现的一份。
- * - `sources` 只声明**已经住在包里**的 parser：DeFiLlama TVL 那支随 G11-4 搬入；`cryptoetf` 的资金流
- *   parser 仍在产品（`application/cryptoEtfFundsParser.ts`），搬完再补一条并升版本。
+ * - `sources` 两条 parser 都已住在包里：DeFiLlama TVL（G11-4）与 CryptoETF 资金流（域批次后补搬）。
  * - `cards` 只声明随卡搬入的那个组件；弹层在卡内，所以没有 `detail`。`texts` 不建表：文案由产品挂载处
  *   注入解析器（同 we-media 的做法）。`entrypoints` 无新增。
  */
@@ -49,7 +48,7 @@ export type FundsLedgerSourceDeclaration = Readonly<{
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -60,6 +59,13 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
       source: 'defillama',
       endpoint: 'https://api.llama.fi/v2/chains',
       parser: Object.freeze({ module: './sources/defillamaParser.ts', export: 'parseDefillamaTvlPayload' })
+    }),
+    Object.freeze({
+      id: 'cryptoetf-etf-flows',
+      source: 'cryptoetf',
+      endpoint: 'https://api.cryptoetf.today/api/v1/flows/{asset}/funds',
+      cadence: '10m',
+      parser: Object.freeze({ module: './sources/cryptoEtfFundsParser.ts', export: 'parseCryptoEtfFundsResponse' })
     })
   ]),
   /** 资金卡（稳定币与 ETF 净流同一张面板）；弹层在卡内，故无 `detail`。 */
