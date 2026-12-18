@@ -4,7 +4,7 @@ import {
   CALENDAR_EVIDENCE_GROUP_PREFIX, EVIDENCE_GROUP_NOTICE_MAX_CHARS, evidenceGroupMembers,
   evidenceGroupNameOf, requestEvidenceGroup
 } from './calendarEvidenceGroup'
-import { GROUP_NAME_TITLE_MAX_CHARS } from '../askbot/publishGroupRequest'
+import { GROUP_NAME_TITLE_MAX_CHARS } from '@platform/ai/agent/capabilities/group'
 
 /**
  * 一件事一个群（用户 2026-12-11）：只给读者**手动派**的那一条建群，自动拍不建。
@@ -64,7 +64,7 @@ describe('取证建群：请求与回执', () => {
     expect(goal).toContain('干完就停')
     expect(goal).toContain('十二生肖殿')
     // 公告本体不超过 300 字（按字符量，不按字节）。
-    const notice = goal.split('群公告（请原样设为群公告）：\n')[1] ?? ''
+    const notice = goal.split('原样照设、不要改写、不要补充：\n')[1]?.split('\n两件都做完只回一行')[0] ?? ''
     expect(notice.length).toBeGreaterThan(0)
     expect(notice.length).toBeLessThanOrEqual(EVIDENCE_GROUP_NOTICE_MAX_CHARS)
     // 不新增回执形状：公告这一段里不夹带任何「回执行」（请求正文本身有协议说明，那是建群请求的）。

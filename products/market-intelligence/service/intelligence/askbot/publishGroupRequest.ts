@@ -9,105 +9,102 @@
  *  - 解散成功：一行以 `DISSOLVE:` 开头。
  *
  * **只认整行开头**：不扫整段、不做模糊匹配——写在句子里的一律不算，避免把解释当结果。
+ *
+ * G0（2026-12-18）：群任务通用件（前缀/解析/群名/成员/建群步骤）已提到
+ * `@platform/ai/agent/capabilities/group`；这里只留发帖线的默认值（前缀、旧命名、公告与开场文案）。
  */
 
 import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
+import {
+  GROUP_HOST_BOT,
+  GROUP_NAME_TITLE_MAX_CHARS,
+  GROUP_NOTICE_HARD_LIMIT,
+  GROUP_NOTICE_SOFT_LIMIT,
+  NOTICE_REPLY_PREFIX,
+  buildDissolveRequestGoal,
+  buildGroupName as buildGroupNameFromPlatform,
+  buildGroupNoticeRequestGoal as buildGroupNoticeRequestGoalFromPlatform,
+  buildGroupRequestGoal as buildGroupRequestGoalFromPlatform,
+  firstPrefixedLine,
+  groupMemberNames as groupMemberNamesFromPlatform,
+  parseDissolveReply,
+  parseGroupNoticeStatus,
+  parseGroupReply,
+  parseNoticeReply as parseNoticeReplyFromPlatform,
+  parseNoticeResult as parseNoticeResultFromPlatform,
+  planGroupName as planGroupNameFromPlatform,
+  runGroupNotice as runGroupNoticeFromPlatform,
+  shortOrderId,
+  type GroupRequestRunner
+} from '@platform/ai/agent/capabilities/group'
 
 import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
 import {
   ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_TRUNCATED, readKickoffOriginal
 } from './publishKickoffMaterial'
 
-export const GROUP_REPLY_PREFIX = 'GROUP:'
-export const DISSOLVE_REPLY_PREFIX = 'DISSOLVE:'
-
-/** 建群的宿主：应用内主 Bot（不是团队里那个小道童）。 */
-export const GROUP_HOST_BOT = '小道童一卦'
+export {
+  DISSOLVE_REPLY_PREFIX,
+  GROUP_HOST_BOT,
+  GROUP_NAME_TITLE_MAX_CHARS,
+  GROUP_NOTICE_HARD_LIMIT,
+  GROUP_NOTICE_SOFT_LIMIT,
+  GROUP_REPLY_PREFIX,
+  NOTICE_REPLY_PREFIX,
+  buildDissolveRequestGoal,
+  nameFingerprint,
+  parseDissolveReply,
+  parseGroupNoticeStatus,
+  parseGroupReply,
+  shortOrderId,
+  type GroupRequestRunner
+} from '@platform/ai/agent/capabilities/group'
 
 /**
- * 群成员：**宿主＋巳蛇＋四个写手**（用户 2026-12-11：建群只拉了两个人，漏了小弟）。
- * 名字一律从角色表取，不写字面量；缺谁只记下来、**照常建群**（一个名字解析不出不该拖垮这一单）。
- *
- * 注意四个写手在 `writerRoles`（不占十二生肖十二格），不在 `agentRoles` 里——两处都要查。
- * 写手 id 也不许在这里抄一份：名单从 `writerRoles` 推导（写手 id 只在角色表定义一次，守卫 95a5f32c0）。
+ * 群成员：发帖线的默认成员表由这里交给平台通用件：宿主＋巳蛇＋四个写手
+ * （用户 2026-12-11：建群只拉了两个人，漏了小弟）。名字一律从角色表取，不写字面量；
+ * 缺谁只记下来、**照常建群**（一个名字解析不出不该拖垮这一单）。
  */
-/** 全表：十二生肖 ＋ 四个写手（与 `agentRoles` 的注释同一件事）。 */
+/** 全表：十二生肖 ＋ 六个写手（与 `agentRoles` 的注释同一件事）。 */
 export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles])
 
-/** 巳蛇在牌位表里的键（不是写手 id，写手 id 一个都不在这里出现）。 */
 const SNAKE_ZODIAC_KEY = 'publishReview'
 
 export function groupMemberNames(input?: Readonly<{
   hostName?: string
   /** 用例注入一张缺角色的表；生产不传，走角色表本身。 */
   roles?: readonly AgentRole[]
-  /**
-   * 谁的群（默认巳蛇那套不变）：传 `zodiac-ox` 就是丑牛的取证群。
-   * 成员一律**从角色表按 zodiacKey 认领名字**，这里不许出现任何动物名/字面量。
-   */
   ownerZodiacKey?: string
-  /** 按角色 id 认领主人（丑牛的 `agentId` 是 `zodiac-ox`，它的 `zodiacKey` 是功能键，两者不是一回事）。 */
   ownerAgentId?: string
-  /** 主人名下的下属（小弟）角色 id；名字同样从角色表取，缺谁只记下、照常建群。 */
   helperAgentIds?: readonly string[]
 }>): Readonly<{ names: readonly string[]; missing: readonly string[] }> {
-  const names: string[] = [input?.hostName ?? GROUP_HOST_BOT]
-  const missing: string[] = []
-  const roles = input?.roles ?? allAgentRoles
-  if (input?.ownerZodiacKey !== undefined || input?.ownerAgentId !== undefined) {
-    const owner = input.ownerAgentId === undefined
-      ? roles.find((entry) => entry.zodiacKey === input.ownerZodiacKey)
-      : roles.find((entry) => entry.agentId === input.ownerAgentId)
-    if (owner === undefined) missing.push(input.ownerAgentId ?? input.ownerZodiacKey ?? '')
-    else names.push(owner.title)
-    for (const helperId of input.helperAgentIds ?? []) {
-      const helper = roles.find((entry) => entry.agentId === helperId)
-      if (helper === undefined) { missing.push(helperId); continue }
-      names.push(helper.title)
-    }
-    return Object.freeze({ names: Object.freeze(names), missing: Object.freeze(missing) })
-  }
-  const snake = roles.find((entry) => entry.zodiacKey === SNAKE_ZODIAC_KEY)
-  if (snake === undefined) missing.push(SNAKE_ZODIAC_KEY)
-  else names.push(snake.title)
-  // 四个写手从表里逐个认领：谁缺了就记下来，其余照给。
-  for (const writer of writerRoles) {
-    const role = roles.find((entry) => entry.agentId === writer.agentId)
-    if (role === undefined) {
-      missing.push(writer.agentId)
-      continue
-    }
-    names.push(role.title)
-  }
-  return Object.freeze({ names: Object.freeze(names), missing: Object.freeze(missing) })
+  const ownerMode = input?.ownerZodiacKey !== undefined || input?.ownerAgentId !== undefined
+  return groupMemberNamesFromPlatform({
+    roles: input?.roles ?? allAgentRoles,
+    ...(input?.hostName === undefined ? {} : { hostName: input.hostName }),
+    ...(ownerMode
+      ? {
+          ...(input?.ownerZodiacKey === undefined ? {} : { ownerZodiacKey: input.ownerZodiacKey }),
+          ...(input?.ownerAgentId === undefined ? {} : { ownerAgentId: input.ownerAgentId }),
+          ...(input?.helperAgentIds === undefined ? {} : { helperAgentIds: input.helperAgentIds })
+        }
+      : {
+          ownerZodiacKey: SNAKE_ZODIAC_KEY,
+          helperAgentIds: writerRoles.map((role) => role.agentId)
+        })
+  })
 }
 
 export const GROUP_NAME_PREFIX = '发稿·'
-export const GROUP_NAME_TITLE_MAX_CHARS = 12
-
-/** 标题里只留中文（去书名号、标点、英文括号内容）——群名里不许有编号或英文长串。 */
-function chineseTitleOf(title: string): string {
-  return (title.match(/[\u4e00-\u9fa5]+/gu) ?? []).join('')
-}
-
-/** 兜底用「标的＋时分」；拿不到标的就只写时分（群名里不出现 id）。 */
-function clockOf(now: number): string {
-  const date = new Date(now)
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
-}
 
 /**
  * 群名只写「这单在写什么」，全中文，**不许出现 requestKey、uuid、英文长串**（用户 2026-12-11）。
  * 顺序：有中文标题 → `发稿·<标题中文前 12 字> <HH:MM>`；否则 `发稿·<HH:MM>`。
  *
  * **时分是必须的**（2026-12-12 用户发现「一帖一群」破了）：只按标题命名时，同题材的两单会得到
- * 同一个群名（两条都叫「发稿·申猴重点舆情」），看起来像「还在旧群里干活」。带上时分，同一天两单
- * 就分得开；**同一分钟、同一标题**再撞时，追加 requestKey 的两位数字指纹（不是末两位——末两位常常
- * 是同一天同一批都是一样的日期，区分不开）。
- *
+ * 同一个群名；带上时分，同一天两单就分得开；同一分钟、同一标题再撞时，追加 requestKey 的两位数字指纹。
  * 建群时算一次、存进 `group_name`，解散时用存下的那个名字（不重算，避免两次不一致）。
+ * 通用拼接在平台门面；这里只决定发帖群的默认前缀与时分。
  */
 export function buildGroupName(input: Readonly<{
   materialTitle?: string
@@ -122,37 +119,11 @@ export function buildGroupName(input: Readonly<{
   withClock?: boolean
 }>): string {
   const prefix = input.namePrefix ?? GROUP_NAME_PREFIX
-  const zh = chineseTitleOf(input.materialTitle?.trim() ?? '').slice(0, GROUP_NAME_TITLE_MAX_CHARS)
-  const clock = clockOf(input.now)
-  // 时分只加在任务群（发稿·）上：取证群的名字是日历线的口径，不归这条线顺手改。
-  const withClock = input.withClock ?? prefix === GROUP_NAME_PREFIX
-  const base = zh === ''
-    ? `${prefix}${clock}`
-    : withClock ? `${prefix}${zh} ${clock}` : `${prefix}${zh}`
-  if (input.isTaken === undefined || !input.isTaken(base)) return base
-  for (const digits of [2, 3, 4] as const) {
-    const candidate = `${base}-${nameFingerprint(input.requestKey ?? '', digits)}`
-    if (!input.isTaken(candidate)) return candidate
-  }
-  return `${base}-${nameFingerprint(input.requestKey ?? '', 6)}`
-}
-
-/**
- * 4 位短号搬到 `contracts/shortOrderId`（2026-12-12）：殿抽屉的标题也要读它。
- * 这里只做转发，调用点一行不用改——同一单在三处显示同一个号。
- */
-import { shortOrderId } from '../../../contracts/shortOrderId'
-
-export { shortOrderId }
-
-/** requestKey 的十进制数字指纹（FNV-1a，取末 N 位、补零）：两位就够区分同分钟的两单。 */
-export function nameFingerprint(requestKey: string, digits: number): string {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < requestKey.length; index += 1) {
-    hash ^= requestKey.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return String(hash % 10 ** digits).padStart(digits, '0')
+  return buildGroupNameFromPlatform({
+    ...input,
+    namePrefix: prefix,
+    withClock: input.withClock ?? prefix === GROUP_NAME_PREFIX
+  })
 }
 
 /** 改命名之前建的群（`一帖·…`）：历史现场，**不再往里发任何东西**（不改公告、不补开场、不解散）。 */
@@ -181,44 +152,13 @@ export function planGroupName(input: Readonly<{
   /** 库里所有已占用的群名（别的单的名字）。 */
   takenNames?: readonly string[]
 }>): Readonly<{ name: string; reuse: boolean; legacySkipped: boolean }> {
-  const stored = (input.storedName ?? '').trim()
-  const legacySkipped = stored !== '' && isLegacyGroupName(stored)
-  if (stored !== '' && !legacySkipped) return { name: stored, reuse: true, legacySkipped: false }
-  const taken = new Set(input.takenNames ?? [])
-  // 旧群名也算「已占用」：这一单要的是新名字，不能和老现场同名，否则人分不清哪个还活着。
-  if (legacySkipped) taken.add(stored)
-  return {
-    name: buildGroupName({
-      ...(input.materialTitle === undefined ? {} : { materialTitle: input.materialTitle }),
-      now: input.now,
-      requestKey: input.requestKey,
-      isTaken: (candidate) => taken.has(candidate),
-      ...(input.namePrefix === undefined ? {} : { namePrefix: input.namePrefix })
-    }),
-    reuse: false,
-    legacySkipped
-  }
-}
-
-/** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */
-export function buildGroupRequestGoal(groupName: string, members: readonly string[], notice: string = GROUP_NOTICE): string {
-  // 2026-12-12 用户定：建群的人顺手设公告，是一件事；工作流不再单独设公告、不再回读。
-  // 设不上也不许不建群（群里没公告比没群好），状态写在同一行里。
-  return [
-    `请建一个群聊：群名「${groupName}」，你当管理员，群成员：${members.join('、')}。`,
-    '建好后立刻把下面这段设为群公告，原样照设、不要改写、不要补充：',
-    notice,
-    `两件都做完只回一行：${GROUP_REPLY_PREFIX}<群名>｜${NOTICE_REPLY_PREFIX}ok；`,
-    `公告设不上就回：${GROUP_REPLY_PREFIX}<群名>｜${NOTICE_REPLY_PREFIX}fail:<原因>，但不许因此不建群。`
-  ].join('\n')
-}
-
-/** 发完解散的那一句（失败只记日志，不影响帖子已发的事实）。 */
-export function buildDissolveRequestGoal(groupName: string): string {
-  return [
-    `请解散群聊「${groupName}」，归档后不再用。`,
-    `做完只回一行：${DISSOLVE_REPLY_PREFIX}${groupName}`
-  ].join('\n')
+  const prefix = input.namePrefix ?? GROUP_NAME_PREFIX
+  return planGroupNameFromPlatform({
+    ...input,
+    namePrefix: prefix,
+    withClock: prefix === GROUP_NAME_PREFIX,
+    isLegacyName: isLegacyGroupName
+  })
 }
 
 /**
@@ -247,13 +187,6 @@ export const PUBLISH_GATES = [
 /** 编辑给写手的 brief 边界（2026-12-12 真机：brief 自己写进了内部名和「你说了算」）。 */
 export const BRIEF_BOUNDARY = '编辑只给「写什么」，不给「怎么写」：brief 只许包含观点一句／论证①②③（各带依据）／大纲（六步各一句：立卡·事实·断·观点·预判·钩子，第 3 步「断」必须写成「读者以为是 A，其实是 B」的具体一句）／身份（谁在说、钱上关心什么）／版面；不许规定出处怎么写、开头怎么写、结尾怎么写、句式、字数、标题怎么写；brief 里不许出现内部角色名与栏目名、结尾句、「你自己说了算」这类话；brief 越界，等于编辑替写手犯规。大纲定的是骨架（按什么逻辑走），不是「怎么写」——句式、字数、开头结尾、标题仍然一律不许规定。'
 
-/**
- * DSH 群公告的硬上限（`ROOM_NOTICE_MAX`，ds-bot 常量）＝2000 字符；
- * 我们自己的软上限留 200 字余量＝1800。**超软上限直接抛错**，不许截断、不许静默
- * （2026-12-12 真机：2594 字的公告被拒，管理员却回了 ok，整条链在一份空公告上跑）。
- */
-export const GROUP_NOTICE_HARD_LIMIT = 2000
-export const GROUP_NOTICE_SOFT_LIMIT = 1800
 /** 回读确认只比对公告第一句的前 12 个字（设上了就一定读得到）。 */
 export const GROUP_NOTICE_FIRST_LINE = '本群只做这一单'
 
@@ -265,38 +198,25 @@ export const GROUP_NOTICE = [
   '每干完自己那步，本人用 post_to_group 把产物原文发进本群，并说一句「已交：<你交了什么>」；管理员只派活、不代你贴。'
 ].join('\n')
 
-export const NOTICE_REPLY_PREFIX = 'NOTICE:'
+/** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */
+export function buildGroupRequestGoal(groupName: string, members: readonly string[], notice: string = GROUP_NOTICE): string {
+  // 2026-12-12 用户定：建群的人顺手设公告，是一件事；工作流不再单独设公告、不再回读。
+  // 设不上也不许不建群（群里没公告比没群好），状态写在同一行里。
+  return buildGroupRequestGoalFromPlatform(groupName, members, notice)
+}
 
 export function buildGroupNoticeRequestGoal(groupName: string, notice: string = GROUP_NOTICE): string {
-  // **超软上限直接抛错**：截断或静默会让群里跑在一份缺规则/空公告上（真机 2026-12-12）。
-  if (notice.length > GROUP_NOTICE_SOFT_LIMIT) {
-    throw new Error(`group-notice-too-long: ${notice.length} chars > ${GROUP_NOTICE_SOFT_LIMIT}`)
-  }
-  return [
-    `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充（群公告上限 ${GROUP_NOTICE_SOFT_LIMIT} 字内）：`,
-    notice,
-    `设完用 list_bots 读回本群（返回里能看到群公告开头），确认第一句「${GROUP_NOTICE_FIRST_LINE}」读得到；`,
-    `读得到只回一行：${NOTICE_REPLY_PREFIX}ok ${GROUP_NOTICE_FIRST_LINE}；`,
-    `设定本身被拒（超长、没权限）只回一行：${NOTICE_REPLY_PREFIX}fail:<原因>；`,
-    `只是这个工具读不回来（不是设定失败）回一行：${NOTICE_REPLY_PREFIX}setup-only——按已设上处理，不要报警、不要改规矩。`
-  ].join('\n')
+  return buildGroupNoticeRequestGoalFromPlatform(groupName, notice, GROUP_NOTICE_FIRST_LINE)
 }
 
 /** 公告回执三态：`ok`／`setup-only`（设了但读不回来）／`fail`。读不回来按已设上处理，只记 warn。 */
 export function parseNoticeResult(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): 'ok' | 'setup-only' | 'fail' {
-  const reply = firstPrefixedLine(text, NOTICE_REPLY_PREFIX)
-  if (reply === null) return 'fail'
-  const body = reply.trim()
-  const lower = body.toLowerCase()
-  if (lower.startsWith('setup-only')) return 'setup-only'
-  // 只认 `NOTICE:ok <公告第一句>`：回了 ok 但读不回那句，不算确认（真机曾整链跑在空公告上）。
-  if (lower.startsWith('ok') && body.includes(expectedEcho)) return 'ok'
-  return 'fail'
+  return parseNoticeResultFromPlatform(text, expectedEcho)
 }
 
 /** 公告回执：`ok` 才算回读确认到；`setup-only` 只记 warn，不卡建群与发帖。 */
 export function parseNoticeReply(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): boolean {
-  return parseNoticeResult(text, expectedEcho) === 'ok'
+  return parseNoticeReplyFromPlatform(text, expectedEcho)
 }
 
 /** 开场贴进群里的素材上限：超长截断并标明，不静默截。 */
@@ -348,23 +268,10 @@ export function parseKickoffReply(text: string): boolean {
   return firstPrefixedLine(text, KICKOFF_REPLY_PREFIX) !== null
 }
 
-/**
- * 两个「群建好之后」的请求共用这套依赖：公告、开场都是**非致命**的——
- * 失败只记一行 warn 与一条 step 日志，不许影响建群、写稿与投递。
- */
 /** 本单结束时发进群里的那一句（群会一直等一个永远不会来的东西，真机里就是这样）。 */
 export function endNoticeGoal(groupName: string, reason: string): string {
   return `请把下面这句原样发到群里，只发这一句：【本单结束】工作流已判结束（原因：${reason}）。不要再等凭据，也不要再写。`
 }
-
-export type GroupRequestRunner = Readonly<{
-  requestKey: string
-  overBudget: () => boolean
-  askOther: (goal: Readonly<{ botName: string; goal: string }>) => Promise<AskOtherResult>
-  withDeadline: (work: Promise<AskOtherResult>) => Promise<AskOtherResult>
-  logStep: (step: string, chars: number, outcome: string, ms: number) => void
-  now: () => number
-}>
 
 /** 发一条请求并判回执；失败记 warn，不抛。 */
 async function runGroupRequest(
@@ -393,13 +300,6 @@ async function runGroupRequest(
   }
 }
 
-/** 从回执里取「为什么没设上」：`NOTICE:fail:<原因>` 优先，否则记未确认。 */
-function noticeFailureReason(text: string): string {
-  const fail = /NOTICE:fail:?\s*(.*)$/mu.exec(text)
-  const reason = fail?.[1]?.trim() ?? ''
-  return reason === '' ? 'not-acknowledged' : reason
-}
-
 /**
  * 设群公告：成功必须回读确认过（`parseNoticeReply` 要求回执带公告第一句），
  * 失败要具名（`notice-failed`）并在群里说一句——**不许静默**（2026-12-12 真机：空公告跑了一整晚）。
@@ -407,35 +307,11 @@ function noticeFailureReason(text: string): string {
 export async function runGroupNotice(
   input: GroupRequestRunner & Readonly<{ groupName: string }>
 ): Promise<Readonly<{ ok: boolean; reason?: string }>> {
-  const goal = buildGroupNoticeRequestGoal(input.groupName)
-  const begin = input.now()
-  const fail = async (reason: string): Promise<Readonly<{ ok: false; reason: string }>> => {
-    console.warn('askbot-group-notice-failed', { requestKey: input.requestKey, reason })
-    console.warn(JSON.stringify({ marker: 'notice-failed', requestKey: input.requestKey, reason }))
-    await input.askOther({
-      botName: GROUP_HOST_BOT,
-      goal: `请在群里发一句：【公告没设上】${reason}——先按公告里的规矩继续，不用等。`
-    }).catch(() => undefined)
-    return Object.freeze({ ok: false as const, reason })
-  }
-  try {
-    const replied = input.overBudget()
-      ? ({ ok: false as const, code: 'budget-exceeded' as const })
-      : await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
-    const result = replied.ok && replied.status === 'ok' ? parseNoticeResult(replied.text) : 'fail'
-    input.logStep('group-notice', goal.length, result === 'ok' ? 'ok' : 'failed', input.now() - begin)
-    if (result === 'ok') return Object.freeze({ ok: true as const })
-    if (result === 'setup-only') {
-      // 设定发出去了、只是工具读不回来：按已设置处理，只留证据。
-      console.warn('askbot-group-notice-unverified', { requestKey: input.requestKey, groupName: input.groupName })
-      console.warn(JSON.stringify({ marker: 'notice-unverified', requestKey: input.requestKey }))
-      return Object.freeze({ ok: true as const })
-    }
-    return await fail(replied.ok ? noticeFailureReason(replied.text) : replied.code)
-  } catch (error) {
-    input.logStep('group-notice', goal.length, 'failed', input.now() - begin)
-    return await fail(error instanceof Error ? error.message : String(error))
-  }
+  return runGroupNoticeFromPlatform({
+    ...input,
+    notice: GROUP_NOTICE,
+    expectedEcho: GROUP_NOTICE_FIRST_LINE
+  })
 }
 
 /** 群内开场（失败只记 `askbot-group-kickoff-failed`）。 */
@@ -451,7 +327,7 @@ export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ gro
   const begin = input.now()
   try {
     const replied = input.overBudget()
-      ? ({ ok: false as const, code: 'budget-exceeded' } as const)
+      ? ({ ok: false as const, code: 'budget-exceeded' as const })
       : await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
     const ok = replied.ok && replied.status === 'ok'
     input.logStep('group-kickoff', goal.length, ok ? 'ok' : 'failed', input.now() - begin)
@@ -470,46 +346,4 @@ export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ gro
     })
     return Object.freeze({ ok: false, text: '', chars: goal.length, code: 'failed' })
   }
-}
-
-/**
- * 从回复里取群名：**只认以 `GROUP:` 开头的那一行**（去掉前缀与空白）。
- * 没这行、或前缀后为空 → `null`（调用方落回一帖一会话，标 `groupFallback`）。
- */
-export function parseGroupReply(text: string): string | null {
-  const line = firstPrefixedLine(text, GROUP_REPLY_PREFIX)
-  if (line === null) return null
-  // 2026-12-12：建群与设公告合成一次调用，回执一行 `GROUP:<群名>｜NOTICE:ok|fail:<原因>`；群名取竖线前那段。
-  const name = line.split(/[｜|]/u)[0]?.trim() ?? ''
-  return name === '' ? null : name
-}
-
-/** 建群那一行里带的公告状态：`ok` / `fail`（带原因）/ `absent`（老回执没有这一段）。 */
-export function parseGroupNoticeStatus(text: string): Readonly<{ status: 'ok' | 'fail' | 'absent'; reason?: string }> {
-  const line = firstPrefixedLine(text, GROUP_REPLY_PREFIX)
-  if (line === null) return Object.freeze({ status: 'absent' as const })
-  const tail = line.split(/[｜|]/u).slice(1).join('｜').trim()
-  if (tail === '') return Object.freeze({ status: 'absent' as const })
-  const body = tail.startsWith(NOTICE_REPLY_PREFIX) ? tail.slice(NOTICE_REPLY_PREFIX.length).trim() : tail
-  const lower = body.toLowerCase()
-  if (lower.startsWith('ok')) return Object.freeze({ status: 'ok' as const })
-  // 设了但读不回来：按已设上处理，只在调用方记 notice-unverified。
-  if (lower.startsWith('setup-only')) return Object.freeze({ status: 'ok' as const, reason: 'setup-only' })
-  const reason = /fail:?\s*(.*)$/u.exec(body)?.[1]?.trim() ?? ''
-  return Object.freeze({ status: 'fail' as const, ...(reason === '' ? {} : { reason }) })
-}
-
-/** 解散回执：有 `DISSOLVE:` 行就算成；没有不算失败（解散失败只记日志）。 */
-export function parseDissolveReply(text: string): boolean {
-  return firstPrefixedLine(text, DISSOLVE_REPLY_PREFIX) !== null
-}
-
-function firstPrefixedLine(text: string, prefix: string): string | null {
-  for (const raw of text.split(/\r?\n/u)) {
-    const line = raw.trim()
-    if (!line.startsWith(prefix)) continue
-    const value = line.slice(prefix.length).trim()
-    if (value !== '') return value
-  }
-  return null
 }

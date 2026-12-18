@@ -1,17 +1,22 @@
 import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
+import {
+  GROUP_CREATE_TIMEOUT_MS,
+  GROUP_HOST_BOT,
+  GROUP_NAME_TITLE_MAX_CHARS,
+  buildGroupName,
+  buildGroupRequestGoal,
+  createGroupWithProbes,
+  groupMemberNames
+} from '@platform/ai/agent/capabilities/group'
 
 import { agentRoles, deputyRoles } from '../../../contracts/agentRoles'
-import {
-  GROUP_HOST_BOT, GROUP_NAME_TITLE_MAX_CHARS, buildGroupName, buildGroupRequestGoal, groupMemberNames
-} from '../askbot/publishGroupRequest'
-import { GROUP_CREATE_TIMEOUT_MS, createGroupWithProbes } from '../askbot/groupCreate'
 
 /**
  * **一件事一个群**在日历取证线上的落点（用户 2026-12-11）：只给读者**手动派**的那一条建群。
  *
  * 三条边界：
  * 1. **旁路**：建群失败/回执解析不出，只是「群未建·原因」，**绝不把一次已经落库的取证判成失败**；
- * 2. **只借协议**：`GROUP:` 回执与「请建群」的目标句一律走 `publishGroupRequest` 那一处实现，
+ * 2. **只借协议**：`GROUP:` 回执与「请建群」的目标句一律走平台群任务门面那一处实现，
  *    本模块不另写一套前缀/解析；
  * 3. **不碰队列、不碰落库**：它只负责「请主 Bot 建群 → 解析群名 → 返回三态」，写 `group_name` 由调用方做。
  */
@@ -49,6 +54,7 @@ export type EvidenceGroupRequest =
  */
 export function evidenceGroupMembers(): Readonly<{ names: readonly string[]; missing: readonly string[] }> {
   return groupMemberNames({
+    roles: agentRoles,
     ownerAgentId: 'zodiac-ox',
     helperAgentIds: deputyRoles.filter((role) => role.ownerAgentId === 'zodiac-ox').map((role) => role.agentId)
   })
@@ -156,19 +162,25 @@ export async function requestEvidenceGroup(input: Readonly<{
   nowMs: number
   timeoutMs?: number
   /** 用例注入一张缺角色的表。 */
-  roles?: Parameters<typeof groupMemberNames>[0] extends infer T ? T extends { roles?: infer R } ? R : never : never
+  roles?: Parameters<typeof groupMemberNames>[0]['roles']
 }>): Promise<EvidenceGroupRequest> {
   if (input.askBot === undefined) return Object.freeze({ state: 'not-requested' })
   const members = groupMemberNames({
+    roles: input.roles ?? agentRoles,
     ownerAgentId: 'zodiac-ox',
     helperAgentIds: deputyRoles.filter((role) => role.ownerAgentId === 'zodiac-ox').map((role) => role.agentId),
-    ...(input.roles === undefined ? {} : { roles: input.roles })
   })
   const groupName = evidenceGroupNameOf(input.eventName, input.nowMs)
   // 公告里的「交给谁」用角色全名（主人 + 其下小弟），不拿成员表第一格当主人（那是宿主）。
   const titles = evidenceGroupMemberTitles()
+  const notice = evidenceGroupNoticeOf({
+    ...(input.eventName === undefined ? {} : { eventName: input.eventName }),
+    ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }),
+    owner: titles[0] ?? members.names[1] ?? '',
+    helpers: titles.slice(1)
+  })
   /**
-   * **建群一律走 `askbot/groupCreate.ts` 那一处 canonical 行为**（Chief 2026-12-12 接口口径）：
+   * **建群一律走平台群任务门面的 canonical 行为**（Chief 2026-12-12 接口口径）：
    * 90 秒单问闸（建群＋拉人本来就慢，45 秒闸会把「其实建成了」判成失败，真机撞过一次）、
    * 超时补问最多两次、补问回 `GROUP:` 认成功并记迟到回执、回 `NONE` 才失败。
    * 这里只把结果翻成日历线的三态，**不另写一套建群行为**。
@@ -183,11 +195,7 @@ export async function requestEvidenceGroup(input: Readonly<{
      * **公告随同一次建群请求交代**（Chief 2026-12-12 拍 A）：取证群是给人事后进去看的档案，
      * 不是给人干活的场子——所以公告塞进同一个 goal，**不单开一轮问答、不新增 `NOTICE:ok` 回执**。
      */
-    goal: `${buildGroupRequestGoal(groupName, members.names)}\n\n群公告（请原样设为群公告）：\n${
-      evidenceGroupNoticeOf({ ...(input.eventName === undefined ? {} : { eventName: input.eventName }),
-        ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }),
-        owner: titles[0] ?? members.names[1] ?? '',
-        helpers: titles.slice(1) })}`,
+    goal: buildGroupRequestGoal(groupName, members.names, notice),
     // 平台入口要 `{botName, goal}`，回 `AskOtherResult`（`ok:true` 还要带 `status`）。
     // 只有 `text`、没有 `ok` 的回执按成功处理（老入口就是这种形状，不许被当成失败）。
     askOther: async (goal) => {

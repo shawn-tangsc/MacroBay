@@ -4,6 +4,7 @@
  * 为什么单独成模块：时限是「时间」这件事，不是「写稿」这件事；而且这两条都是**能在真机上单独出事**的
  * 规矩——单问挂住、整单挂住，各有一条真实事故在后面对应。
  */
+import { GROUP_CREATE_TIMEOUT_MS } from '@platform/ai/agent/capabilities/group/groupTimeouts'
 
 /**
  * 整单上限（2026-12-12 随轮询改）：写稿要写、要审、要改、再审，5 分钟不够。
@@ -18,7 +19,7 @@ export const POST_TOTAL_BUDGET_MS = 900_000
  */
 export const POST_QUESTION_TIMEOUT_MS = 45_000
 /** 建群那一步的单问上限：建群＋拉 6 人本来就慢（真机 40 秒才建成，被 45 秒闸判成失败）。 */
-export const POST_GROUP_CREATE_TIMEOUT_MS = 90_000
+export const POST_GROUP_CREATE_TIMEOUT_MS = GROUP_CREATE_TIMEOUT_MS
 
 /**
  * 步骤的**读者可读名**（真机：读者只收到「巳蛇没在时限内答完」，不知道卡在哪）。

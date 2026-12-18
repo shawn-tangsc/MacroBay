@@ -3,8 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { setWebBackfillGroupName } from './marketCalendarWebBackfill'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
 import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
+import { GROUP_HOST_BOT } from '@platform/ai/agent/capabilities/group'
 import { requestEvidenceGroup, type EvidenceGroupRequest } from './calendarEvidenceGroup'
-import { GROUP_HOST_BOT } from '../askbot/publishGroupRequest'
 
 /**
  * **读者手动派单才建群，且一任务一群**（用户 2026-12-12：群是一任务一群，不是一批一群）。
