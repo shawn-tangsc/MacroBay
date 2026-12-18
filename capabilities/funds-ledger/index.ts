@@ -16,6 +16,6 @@ export {
   type CryptoEtfAssetKey,
   type CryptoEtfAssetSymbol,
   type CryptoEtfResponseAsset
-} from '../data-sources/application/cryptoEtfSourcePolicy'
-export { cryptoEtfRefreshSchedulePolicy } from '../data-sources/application/cryptoEtfRefreshSchedule'
-export { parseDefillamaTvlPayload } from '../data-sources/adapters/metricParsers/defillamaParser'
+} from './sources/cryptoEtfSourcePolicy'
+export { cryptoEtfRefreshSchedulePolicy } from './sources/cryptoEtfRefreshSchedule'
+export { parseDefillamaTvlPayload } from './sources/defillamaParser'

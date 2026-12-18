@@ -1,14 +1,19 @@
-import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { MetricIntelligenceEventDraft } from '@capabilities/data-sources'
 
 type ChainTvlEntry = {
   name?: string
   tvl?: number
 }
 
+/**
+ * 解析器只读源 id；产品侧传的是完整的 `IntelligenceSourceConfig`，结构上兼容。
+ * 这样能力包不必深引 data-sources 的内部 schema（站点底座只经公开入口）。
+ */
+type DefillamaParseConfig = Readonly<{ sourceId: string }>
+
 export function parseDefillamaTvlPayload(
   payload: unknown,
-  config: IntelligenceSourceConfig
+  config: DefillamaParseConfig
 ): MetricIntelligenceEventDraft[] {
   const body = payload as ChainTvlEntry[] | { chains?: ChainTvlEntry[]; previousTotal?: number }
   const chains = Array.isArray(body) ? body : (body.chains ?? [])
