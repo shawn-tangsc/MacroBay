@@ -40,7 +40,7 @@ export type AgentHallCardProps = Readonly<{
 export function isInternalIdentifier(text: string): boolean {
   const value = text.trim()
   return (
-    /^[a-z][a-z0-9_-]*:/u.test(value) ||
+    /^[a-z][a-z0-9_-]*(?::[A-Za-z0-9_.-]+)+$/u.test(value) ||
     /^signal\.[a-z0-9.-]+$/iu.test(value) ||
     /^[a-z0-9_-]+(\.[a-z0-9_-]+){2,}$/iu.test(value) ||
     value.includes('· #')

@@ -26,5 +26,6 @@ describe('isInternalIdentifier', () => {
     expect(isInternalIdentifier('RSI 超买')).toBe(false)
     expect(isInternalIdentifier('rsi-overbought')).toBe(false)
     expect(isInternalIdentifier('rule_1')).toBe(false)
+    expect(isInternalIdentifier('note: this is a sentence')).toBe(false)
   })
 })
