@@ -28,7 +28,7 @@ products/*  →  capabilities/*  →  platform/*
 
 | 目录 | 是什么 | 是不是能力包 | 对外入口 |
 |---|---|---|---|
-| `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、i18n、jobs、health | **是** | `index.ts`（运行时）；UI 由卡片/入口声明 |
+| `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、settings、i18n、jobs、health | **是** | `index.ts`（运行时）；`ui/index.ts`（渲染层）；`settings/` 的公开组件由 `ui/index.ts` 转出 |
 | `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、配置页 UI | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层） |
 | `capabilities/shared-skills/` | **跨能力共享**的技能（文本与资产，不含代码） | **不是** | `index.ts` |
 | `capabilities/generated/` | 构建期扫描生成的注册表（**不要手改**） | — | — |
@@ -39,6 +39,13 @@ products/*  →  capabilities/*  →  platform/*
 **为什么源项不在这里**：`data-sources/` 只管「站点」（凭据、限额、健康）。
 某个接口/数据系列（日历 feed、宏观序列、ETF 净流…）归**服务它的能力包**，由包的 manifest `sources` 声明；
 同一源项只有一个 owner，别的能力要用就走它的公开入口。
+
+**源项的配置界面也在能力包里**（用户 2026-12-19 定）：每个能力包顶层有 `settings/`（与 `ui/` 平级，复数），
+放该能力自己的源项配置界面（组件、就近的 `.css` 与 `.test.tsx`、配置用纯模型）。manifest 用
+`sourceConfigs` 声明它覆盖哪些源项（`component` 指向 `./settings/...`，`sources` ⊆ 本包 `sources`）。
+`settings/` 只在渲染层使用，**不进根 `index.ts` 也不被它 import**；公开组件由该包 `ui/index.ts` 转出，
+跨根只从 `@capabilities/<name>/ui` 取（直接引 `.../settings/...` 算深引）。站点级配置
+（凭据、启用、连接测试、按源限额、健康、运行记录、保留期、来源树与站点详情）仍只在 `data-sources/ui/`。
 
 ## 新增一个能力 / 一个角色
 
@@ -62,8 +69,12 @@ lead 每包恰好一个；deputy 必须挂**同包**的 lead（`tools` 可以跨
   G1 通用层不 import 本层；G2 本层不 import 产品、不出现产品 id（按产品 id 全串判，不按单词判）；
   G3 跨根只经 `<name>/index.ts`；G5 允许 UI（`.tsx`/react/antd），但仍禁 import 产品与壳内部；
   G6 不直连网络。
-- G7 依赖无环、G8 注册表一致、G10 源项校验、G11 `data-sources/` 不得反向 import 能力包、
+- G7 依赖无环、G8 注册表一致、G10 源项校验（含 `sourceConfigs`：`sources ⊆ manifest.sources`、`component`
+  在 `./settings/` 下且文件存在、一个源项只被一家声明配置）、G11 `data-sources/` 不得反向 import 能力包、
   G12 `data-sources/` 两个入口互不越界。
+- `settings/` 与 `ui/` 同受渲染层约束：G3 跨根只经 `ui/index.ts`（`settings/...` 深引即红）；G15′ 的
+  `ui/index.ts` 传递闭包覆盖 `settings/`（无 `node:*`、不 import 自己的 `index.ts`）；G2/G5 不 import 产品/壳、
+  不出现产品 id；主进程不得 import 能力 `ui/`。
 - `pnpm check:layer-independence`：可删除性——只含 `platform` + `capabilities` + `products/generated`
   的临时 `tsc --noEmit`（手动门禁）。
 - `pnpm report:layer-identity`：产品身份符号报告（判「能不能搬」），不是守卫。

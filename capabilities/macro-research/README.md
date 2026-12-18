@@ -27,6 +27,7 @@
   - `evaluateMacroRules`（暂从 `@capabilities/intelligence` 转出）。
 - 当前尚无 `capability.manifest.ts`、`agents/`、`skills/`、`ui/`，包内除本 README 与 `index.ts` 外暂无
   已迁入文件。
+- 顶层 `settings/` 归**本包自己的源项配置界面**（按 §3.4.4，核心指标屏与宏观源项配置）：只在渲染层用，公开组件经 `ui/index.ts` 转出；随 `ui/` 与源项迁入一并建。
 
 ## 待搬
 

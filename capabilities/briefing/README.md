@@ -19,6 +19,7 @@
   `dailyBriefingAiSettingsPolicy`、`normalizeDailyBriefingAiSettings`。
 - **已搬**：`schema/dailyBriefingAiSettings.ts`（日报 AI 开关形状与纯函数）。
 - **尚未建**：`capability.manifest.ts`、`agents/`（卯兔 lead）、`skills/`、`ui/`。
+- 顶层 `settings/` 归**本包自己的源项配置界面**（按 §3.4.4，日报设置里与源项/生成相关的配置）：只在渲染层用，公开组件经 `ui/index.ts` 转出；随 `ui/` 与源项迁入一并建。
 
 ## 待搬
 

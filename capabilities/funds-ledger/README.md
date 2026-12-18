@@ -16,6 +16,7 @@
 | `store/` | ETF 当前状态表（SQLite + schema），别的包不许直接读 |
 | `signals/` | ETF 流出异常信号（用 `@capabilities/shared-contracts` 的 `ModuleSignal`，不调产品 `isModuleSignal`） |
 | `ui/` | 资金卡 `CapitalConditionsPanel` + 图表/表格/图例/弹层：42 个随卡搬入（27 生产 + 12 纯模型测试 + 3 自有 CSS）+ 2 个新件（`FundsLedgerUiContext.tsx`、`ports.ts`）。文案、徽记、感知句、信号详情与读失败两个组件走 provider 槽位，端口全必填、无默认回落 |
+| `settings/` | 本包**源项配置界面**（组件、样式、配置纯模型）：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S3 批建 |
 
 `capability.manifest.ts` 现为 v5：`agents`；`sources` 两条（`defillama-tvl` → `./sources/defillamaParser.ts`；
 `cryptoetf-etf-flows` → `./sources/cryptoEtfFundsParser.ts`，站点 `cryptoetf`、endpoint

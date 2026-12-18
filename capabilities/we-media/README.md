@@ -14,6 +14,7 @@
 | `sources/` | 开场素材整形（`publishKickoffMaterial`） |
 | `skills/` | 六本技能：`publish-angle` / `publish-write` / `publish-deep-review` / `publish-review` / `publish-playbook` / `publish-material` |
 | `ui/` | 渲染层入口 `ui/index.ts`（详情页组件在 W5 搬迁后进来） |
+| `settings/` | 本包**源项配置界面**（组件、样式、配置纯模型，如有）：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 随源项迁入建 |
 
 ## 两个公开入口
 
