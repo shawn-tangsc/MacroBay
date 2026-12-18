@@ -9,7 +9,7 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
-import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
+import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉第 ① 段：三只表放大（2026-12-09）。

@@ -7,10 +7,10 @@
  * 为什么单独一份：`cockpitCardData.ts` 已经贴到体积门限（500 行），填空与排版再往里长，
  * 下一次改动就只能跳过门禁——那是把「有门禁」变成「门禁可以跳」。
  */
-import type { CockpitCardRender } from '@capabilities/derivatives/ui'
-import type { CockpitCardText } from '@capabilities/derivatives/ui'
+import type { CockpitCardRender } from './cockpitCardApply'
+import type { CockpitCardText } from './cockpitText'
 import type { CockpitCardView } from './cockpitCardData'
-import type { PositioningCellState } from '@capabilities/derivatives/ui'
+import type { PositioningCellState } from '../../model/dashboardPositioningSourceState'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
 function cellNoteOf(
@@ -59,7 +59,7 @@ export function cockpitRenderFromView(
   text: Readonly<{ notConnected: string; fundingLoading: string; fundingEmpty: string; range7d: string; flowSubNotConnected: string }>
     & Partial<CockpitCardText>,
   formatTime?: (instant: string, precision?: 'minute' | 'second') => string
-): import('@capabilities/derivatives/ui').CockpitCardRender {
+): import('./cockpitCardApply').CockpitCardRender {
   /**
    * 卡头 OBS 行：`OBS <时刻> · <币种> <现价> · 24h <涨跌>`（v13-final 第二行）。
    *

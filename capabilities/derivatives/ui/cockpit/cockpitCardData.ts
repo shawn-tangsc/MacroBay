@@ -1,12 +1,12 @@
-import { cockpitPriceRuler, cockpitRiskReading } from '@capabilities/derivatives/ui'
-import { footprintDensityPolicy } from '@capabilities/derivatives/ui'
-import { cockpitCardPolicy } from '@capabilities/derivatives/ui'
-import { cockpitFlowRange, cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from '@capabilities/derivatives/ui'
-import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
-import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
-import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import type { PositioningCellState } from '@capabilities/derivatives/ui'
+import { cockpitPriceRuler, cockpitRiskReading } from '../../contracts/cockpitRisk'
+import { footprintDensityPolicy } from '../../contracts/footprintDensity'
+import { cockpitCardPolicy } from './cockpitCardPolicy'
+import { cockpitFlowRange, cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
+import type { LongShortRatioResult } from '../../contracts/longShortRatio'
+import type { LiquidationMapReferenceResult } from '../../contracts/liquidationMapReference'
+import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
+import type { PositioningCellState } from '../../model/dashboardPositioningSourceState'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
 /**
@@ -133,8 +133,8 @@ export type CockpitCardInputs = Readonly<{
 }>
 
 // 量程与角度各住在自己的模块里（本文件已到体积线）；这里只做转出，老调用点不用改。
-export { cockpitCardPolicy } from '@capabilities/derivatives/ui'
-export { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from '@capabilities/derivatives/ui'
+export { cockpitCardPolicy } from './cockpitCardPolicy'
+export { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
 
 /**
  * 从宿主那四份状态里取出卡面要的输入（2026-12-09）。

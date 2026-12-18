@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 
-import type { CockpitCardView } from './cockpitCardData'
+import type { CockpitCardView } from '@capabilities/derivatives/ui'
 import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
 
 import flowRaw from './assets/perp-cockpit-dial-flow.svg?raw'

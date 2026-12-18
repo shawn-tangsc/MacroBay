@@ -5,6 +5,10 @@
  * 跨根引用只走这个目录入口，不深引包内文件（G3）。
  */
 export * from './cockpit/cockpitCardApply'
+export * from './cockpit/cockpitCardData'
+export * from './cockpit/cockpitCardRender'
+export * from './cockpit/cockpitStaticRender'
+export * from './positioning/positioningRatioModel'
 export * from './cockpit/cockpitCardPolicy'
 export * from './cockpit/cockpitDialGeometry'
 export * from './cockpit/cockpitDialMath'

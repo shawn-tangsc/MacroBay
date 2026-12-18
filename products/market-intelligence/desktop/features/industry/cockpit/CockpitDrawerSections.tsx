@@ -25,7 +25,7 @@ import {
 import { CockpitLiquidationHeatmapView } from './CockpitLiquidationHeatmap'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
-import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
+import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
 import { cockpitDrawerSections, cockpitSectionLightText, COCKPIT_DRAWER_SECTION_IDS } from '@capabilities/derivatives/ui'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
 import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'

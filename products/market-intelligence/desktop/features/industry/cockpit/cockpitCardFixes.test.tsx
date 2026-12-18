@@ -15,7 +15,7 @@ import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
-import { ratioDomainOf, ratioPlot, type RatioBox } from '../positioning/positioningRatioModel'
+import { ratioDomainOf, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
 
 /**
  * 2026-12-09 卡面三条坏点的守卫：**走真实挂载路径**（宿主 → `CockpitCardSlot` → 美术层），
@@ -265,7 +265,7 @@ describe('一段数据坏了不拖死整卡', () => {
    */
   it('多空比那一步抛错：读数与价位尺照常写，只记下坏掉的那一步', async () => {
     const { renderCockpitCard } = await import('@capabilities/derivatives/ui')
-    const { cockpitRenderFromView, cockpitCardView } = await import('./cockpitCardData')
+    const { cockpitRenderFromView, cockpitCardView } = await import('@capabilities/derivatives/ui')
     const artwork = (await import('./assets/perp-cockpit-v13-artwork.svg?raw')).default
     const root = document.createElement('div')
     root.innerHTML = artwork

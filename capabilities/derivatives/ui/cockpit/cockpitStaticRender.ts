@@ -1,5 +1,5 @@
-import type { CockpitCardRender } from '@capabilities/derivatives/ui'
-import type { CockpitCardText } from '@capabilities/derivatives/ui'
+import type { CockpitCardRender } from './cockpitCardApply'
+import type { CockpitCardText } from './cockpitText'
 
 /**
  * **第一阶段：纯静态**（用户 2026-12-08 定：样式验收通过后才接数据）。

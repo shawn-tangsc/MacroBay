@@ -3,8 +3,8 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
-import { staticCockpitRender } from './cockpitStaticRender'
+import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from '@capabilities/derivatives/ui'
+import { staticCockpitRender } from '@capabilities/derivatives/ui'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import type { CockpitCardText } from '@capabilities/derivatives/ui'
 
@@ -520,7 +520,7 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
     const scanned: ReadonlyArray<readonly [string, string]> = [
       ['CockpitCard.tsx', productDir],
       ['cockpitCardApply.ts', capabilityDir],
-      ['cockpitStaticRender.ts', productDir],
+      ['cockpitStaticRender.ts', capabilityDir],
       ['CockpitCardSlot.tsx', productDir]
     ]
     for (const [name, dir] of scanned) {
