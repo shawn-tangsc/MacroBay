@@ -6,7 +6,7 @@ import ts from 'typescript'
  * 为什么抓这个而不是「内联 lambda 一律红」：平台各屏本来就合法地写
  * `resolveText={(key) => localMap[key] ?? ''}`。一刀切会把合规代码全打红，最后只会被加豁免。
  * 要抓的三类：
- * 1. 首个参数与**字符串字面量**做 `===` / `!==`（`key === 'briefingPush.stripInfo' ? … : …`）；
+ * 1. 首个参数与**字符串字面量**做 `===` / `!==`（`key === 'exampleModule.someKey' ? … : …`）；
  * 2. 对首个参数 `switch`；
  * 3. 函数体就是恒等（`(key) => key`）——把键名直接当读屏名。
  *
