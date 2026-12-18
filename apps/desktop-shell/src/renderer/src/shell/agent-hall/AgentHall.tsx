@@ -254,6 +254,8 @@ export function AgentHall(props: AgentHallProps): ReactElement {
       ) : ownedItems.length === 0 ? (
         actors.find((actor) => actor.actorKey === selectedActor)?.enabled === false ? (
           <StateView state="disabled" reasonCode="capability-not-wired" />
+        ) : feed.unreadable ? (
+          <StateView state="error" reasonCode="unreadable" action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: props.onRetry }} />
         ) : (
           <StateView state="empty" reasonCode="not-yet" />
         )

@@ -157,6 +157,33 @@ describe('壳层殿选中角色空态', () => {
     expect(empty?.textContent).toContain('还没有发生过')
     expect(enabledEl.querySelector('.agent-hall__card')).toBeNull()
   })
+
+  it('选中启用角色无可见记录但读取失败时落 error/unreadable，不冒充 empty', async () => {
+    const items = [itemOf('w:1', 'lead-a', 'succeeded')]
+    const enabledDeclarations = declarations.map((entry) =>
+      entry.actorKey === 'lead-b' ? { ...entry, enabled: true } : entry)
+    let retries = 0
+    const unreadableProps = {
+      ...hallProps(items, null, { unreadable: true }),
+      declarations: enabledDeclarations,
+      actors: hallLeadActors(roster, enabledDeclarations, 'zh-CN').map((actor) => ({
+        ...actor, running: 0, todayCount: 0, lastOccurredAt: null
+      })),
+      onRetry: () => { retries += 1 }
+    }
+    const el = await mount(createElement(AgentHall, unreadableProps))
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__actor[data-actor="lead-b"]') as HTMLButtonElement).click()
+    })
+    const error = el.querySelector('.state-view[data-state="error"]')
+    expect(error).not.toBeNull()
+    expect(el.querySelector('.state-view[data-state="empty"]')).toBeNull()
+    expect(error?.textContent).toContain('数据没有读出来')
+    await act(async () => {
+      ;(error?.querySelector('.state-view__action') as HTMLButtonElement).click()
+    })
+    expect(retries).toBe(1)
+  })
 })
 
 describe('壳层殿渲染', () => {
