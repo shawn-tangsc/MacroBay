@@ -417,6 +417,29 @@ onWindowChange
     expect(onReloadFunding).toHaveBeenCalledTimes(1)
   })
 
+  it('hides the sources entry when no navigation is injected, instead of rendering a dead button', () => {
+    const allOff = render({ cells: { oi: 'disabled', funding: 'disabled', reasons: {} } })
+    const allOffDoc = new DOMParser().parseFromString(allOff, 'text/html')
+    expect(allOffDoc.querySelector('.mi-source-veil')).not.toBeNull()
+    expect(allOffDoc.querySelector('.mi-source-veil button')).toBeNull()
+    expect(allOff).not.toContain(text.enableData)
+
+    const partial = render({ cells: { oi: 'available', funding: 'disabled', reasons: {} } })
+    expect(partial).not.toContain('data-positioning-title-action')
+    expect(partial).not.toContain(text.enableData)
+  })
+
+  it('calls the injected sources navigation exactly once from the veil action', async () => {
+    const openSources = vi.fn()
+    const { host } = await mountPanel({
+      cells: { oi: 'disabled', funding: 'disabled', reasons: {} },
+      onOpenSources: openSources
+    })
+    const button = host.querySelector<HTMLButtonElement>('.mi-source-veil button')!
+    await act(async () => { button.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(openSources).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the card frame when a read failed on both cells, without one big status block', () => {
     const markup = render({ cells: { oi: 'unreadable', funding: 'unreadable', reasons: { oi: 'query-failed', funding: 'query-failed' } } })
     expect(markup).toContain('data-asset="btc"')

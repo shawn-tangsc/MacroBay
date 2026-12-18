@@ -46,6 +46,7 @@
 | 端口 | 语义 | 未绑时 | 到期 |
 |---|---|---|---|
 | `SentimentBucketPolicy`（`registerSentimentBucketPolicy` / `sentimentBucketPolicy`） | 恐惧贪婪五档边界（`sentiment` 那只刻度归情绪能力） | **必需端口**：抛 `sentiment-bucket-policy-unregistered` | **永久**（绑定来源：产品暂以 `fearGreedSnapshotPolicy` 同值注入；`sentiment` 建包后改由它提供，derivatives 不 import sentiment） |
+| `openSourcesSettings`（导航注入，2026-12-19 裁定保留） | 产品在挂载处注入，打开产品现有数据源抽屉；能力包只调它，不认识 `menuId`/`productId` | 未绑时该入口不渲染（不是灰按钮） | **永久** |
 
 ## 临时件与到期断言
 

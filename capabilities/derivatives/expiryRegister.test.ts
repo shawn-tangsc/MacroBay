@@ -159,6 +159,14 @@ describe('derivatives 临时件与到期登记', () => {
       .toContain("@platform/ui/components/signal-detail")
   })
 
+  it('T6 导航保留：包内不出现 menuId / openIntelligenceSourcesSettings，只调注入端口', () => {
+    const files = productionFilesOf('capabilities/derivatives')
+    const hits = files.filter((file) =>
+      /menuId|openIntelligenceSourcesSettings/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(hits).toEqual([])
+  })
+
   it('README 登记了端口与到期项', () => {
     const readme = readFileSync(join(ROOT, 'capabilities/derivatives/README.md'), 'utf8')
     for (const token of ['SentimentBucketPolicy', '永久', 'C8', 'G11-4', 'fearGreedSnapshotPolicy', '转发壳']) {

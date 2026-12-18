@@ -231,8 +231,8 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const cardSourceReason: PositioningCellReason | undefined = cells?.reasons.oi ?? cells?.reasons.funding
   // 整卡「再试一次」把两格一起重读：两格都不可用时读者要的是「再读一次这张卡」。
   const cardRetry = (): void => { positioningRetry?.(); onReloadFunding?.() }
-  // 未配置 / 未启用的动作永远有一颗真按钮：宿主没接线时落到共享导航（同一个目的地：设置 → 情报源）。
-  const cardOpenSources = onOpenSources ?? (() => undefined)
+  // 未配置 / 未启用的动作只在宿主注入导航时渲染；没注入就整颗不出（不是灰按钮或空回调）。
+  const cardOpenSources = onOpenSources
   // 两个时刻都来自投影（同源）：曲线末点与折叠前的最新读数。这里不再 `at(-1)` 现取——
   // 各算一处，窗口切换时就会出现「写着 01:00 · 01:45，但曲线末点其实不是 01:00」。
   const pointAt = available ? positioning.pointAt : undefined
@@ -300,7 +300,9 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const titleAction: Readonly<{ label: string; run: () => void }> | undefined = allCellsDisabled
     ? undefined
     : anyCellNotEnabled
-      ? { label: text.enableData, run: cardOpenSources }
+      ? cardOpenSources === undefined
+        ? undefined
+        : { label: text.enableData, run: cardOpenSources }
       : anyReadFailed
         ? (shapeMismatch
             ? restartAction
@@ -346,7 +348,9 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               <CircleSlash aria-hidden="true" className="mi-source-state__icon" size={14} />
               <span>{text.sourceDisabled.replace('{source}', text.sourceName)}</span>
             </p>
-            <Button size="small" onClick={cardOpenSources}>{text.enableData}</Button>
+            {cardOpenSources === undefined
+              ? null
+              : <Button size="small" onClick={cardOpenSources}>{text.enableData}</Button>}
           </div>
         </div>
       ) : (
@@ -479,4 +483,3 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     </DerivativesUiProvider>
   )
 }
-
