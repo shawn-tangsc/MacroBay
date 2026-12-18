@@ -57,7 +57,7 @@ describe('signalAnalysisSentence：读者原句逐字相等（中文）', () => 
 
   it('已判但不达门槛 → 产品定稿那句（完整句，无外层词）', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'skipped', analysisReason: 'signal-below-baseline' })))
-      .toBe('三日累计没到常态门槛，这次没有自动分析。')
+      .toBe('三日累计没到常态门槛，这次没有自动分析')
   })
 
   it('failed → 只出原因句（不再有「分析了但没成：」）', () => {
@@ -104,7 +104,7 @@ describe('signalAnalysisSentence：读者原句逐字相等（英文）', () => 
 
   it('已判但不达门槛', () => {
     expect(sentenceOf('en-US', view({ analysisState: 'skipped', analysisReason: 'signal-below-baseline' })))
-      .toBe('The three-day total stayed under the normal threshold; no automatic analysis')
+      .toBe('The three-day total stayed under the normal threshold, so this was not analysed')
   })
 
   it('原因缺失', () => {
