@@ -290,6 +290,32 @@ export function rendererDataSourceRuntimeValueViolations(files: readonly Scanned
   return offenders
 }
 
+/**
+ * G14（语言守卫）：`capabilities/intelligence/**` 不得依赖 `@platform/settings`。
+ * 语言由调用方注入；能力包直接读设置会把设置面拖进可复用能力。
+ */
+export function intelligencePlatformSettingsViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!isUnder(path, 'capabilities/intelligence')) continue
+    const seen = new Set<string>()
+    for (const { line, specifier } of [...importsWithMultiline(source, path), ...importSpecifiers(source)]) {
+      const key = `${line}:${specifier}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const target = resolveSpecifier(path, specifier)
+      const touchesSettings = specifier === '@platform/settings'
+        || specifier.startsWith('@platform/settings/')
+        || target === 'platform/settings'
+        || target?.startsWith('platform/settings/') === true
+      if (touchesSettings) {
+        offenders.push(`${path}:${line} imports ${specifier}（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）`)
+      }
+    }
+  }
+  return offenders
+}
+
 /** 主进程侧文件：平台主进程/预加载、壳主进程入口、产品 service 与脚本都跑在 Node 侧。 */
 function isMainProcessFile(path: string): boolean {
   return isUnder(path, 'platform/desktop/main')
@@ -624,6 +650,37 @@ describe('renderer never value-imports the data-sources runtime entry (G13)', ()
       'products/market-intelligence/desktop/page.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
       'capabilities/data-sources/ui/Panel.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
       'apps/desktop-shell/src/renderer/src/page.tsx:1 value-imports ../../../../../capabilities/data-sources/index（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）'
+    ])
+  })
+})
+
+describe('intelligence never depends on platform settings (language guard, G14)', () => {
+  it('capabilities/intelligence imports no @platform/settings', () => {
+    const files = treeFiles(['capabilities/intelligence'])
+    const offenders = intelligencePlatformSettingsViolations(files)
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('flags aliased, relative and dynamic imports of platform settings', () => {
+    const offenders = intelligencePlatformSettingsViolations([
+      {
+        path: 'capabilities/intelligence/index.ts',
+        source: "import { settings } from '@platform/settings'\nimport type { Language } from '@platform/settings/store'"
+      },
+      {
+        path: 'capabilities/intelligence/sub/a.ts',
+        source: "import '../../../platform/settings'"
+      },
+      {
+        path: 'capabilities/intelligence/sub/b.ts',
+        source: "export const load = () => import('@platform/settings')"
+      }
+    ])
+    expect(offenders).toEqual([
+      'capabilities/intelligence/index.ts:1 imports @platform/settings（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）',
+      'capabilities/intelligence/index.ts:2 imports @platform/settings/store（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）',
+      'capabilities/intelligence/sub/a.ts:1 imports ../../../platform/settings（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）',
+      'capabilities/intelligence/sub/b.ts:1 imports @platform/settings（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）'
     ])
   })
 })
