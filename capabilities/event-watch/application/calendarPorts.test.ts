@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  calendarNotificationAuthor,
+  calendarNotificationSentence,
   emitCalendarStreamLine,
   emitEventLandings,
   notifyCalendarRefreshFailure,
   registerCalendarNotifyPort,
+  registerCalendarNotificationAuthorPort,
+  registerCalendarNotificationCopyPort,
   registerEventLandedPort,
   registerPolicyPathLinkPort,
   registerStreamLinePort,
@@ -61,5 +65,26 @@ describe('event-watch calendar ports', () => {
     expect(landings).toHaveBeenCalledWith([], map)
     emitCalendarStreamLine({ sourceId: '0xrouter-financial-events', outcome: 'skipped', reasonCode: 'provider-disabled' })
     expect(collectionLine).toHaveBeenCalledWith({ sourceId: '0xrouter-financial-events', outcome: 'skipped', reasonCode: 'provider-disabled' })
+  })
+
+  it('notification copy and author ports log a named event and fall back when unbound', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(calendarNotificationSentence('zh-CN', 'notification.event.x.title')).toBe('')
+    expect(calendarNotificationAuthor()).toBeUndefined()
+    const events = warn.mock.calls.map((call) => String(call[0]))
+    expect(events).toContain('calendar-notification-copy-port-unregistered')
+    expect(events).toContain('calendar-notification-author-port-unregistered')
+  })
+
+  it('forwards notification copy and author to bound ports', () => {
+    const sentence = vi.fn((_language: 'zh-CN' | 'en-US', key: string) => (key.endsWith('.title') ? '标题' : ''))
+    const author = vi.fn(() => 'zodiac-dragon')
+    registerCalendarNotificationCopyPort({ sentence })
+    registerCalendarNotificationAuthorPort({ author })
+    expect(calendarNotificationSentence('zh-CN', 'notification.event.x.title')).toBe('标题')
+    expect(calendarNotificationSentence('en-US', 'notification.event.x.reason')).toBe('')
+    expect(calendarNotificationAuthor()).toBe('zodiac-dragon')
+    expect(sentence).toHaveBeenCalledWith('zh-CN', 'notification.event.x.title')
+    expect(author).toHaveBeenCalledOnce()
   })
 })

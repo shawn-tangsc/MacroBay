@@ -19,10 +19,14 @@ export {
 export { compareIsoTime, isValidIsoTime } from './application/isoTimeOrder'
 export { createMarketCalendarDisplayNames } from './application/marketCalendarDisplayNames'
 export {
+  calendarNotificationAuthor,
+  calendarNotificationSentence,
   emitCalendarStreamLine,
   emitEventLandings,
   notifyCalendarRefreshFailure,
   registerCalendarNotifyPort,
+  registerCalendarNotificationAuthorPort,
+  registerCalendarNotificationCopyPort,
   registerEventLandedPort,
   registerPolicyPathLinkPort,
   registerStreamLinePort,
@@ -30,6 +34,8 @@ export {
   resetCalendarPortsForTest,
   type CalendarNotifyPort,
   type CalendarRefreshFailureNotice,
+  type CalendarNotificationAuthorPort,
+  type CalendarNotificationCopyPort,
   type EventLandedPort,
   type MacroEventLandingPortShape,
   type PolicyPathLinkPort,

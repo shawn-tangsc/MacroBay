@@ -58,17 +58,39 @@ let policyPathLinkPort: PolicyPathLinkPort | undefined
 let calendarNotifyPort: CalendarNotifyPort | undefined
 let eventLandedPort: EventLandedPort | undefined
 let streamLinePort: StreamLinePort | undefined
+let notificationCopyPort: CalendarNotificationCopyPort | undefined
+let notificationAuthorPort: CalendarNotificationAuthorPort | undefined
+
+/**
+ * E4（播报/解读/提醒）：通知文案与署名仍归产品（文案键过渡期不搬；署名读产品角色表直到 C3）。
+ * 两个端口默认永久注入：文案表与角色表迁进能力层时再换实现，端口形状不变。
+ */
+export type CalendarNotificationCopyPort = Readonly<{
+  sentence(language: 'zh-CN' | 'en-US', key: string): string
+}>
+
+export type CalendarNotificationAuthorPort = Readonly<{
+  author(): string | undefined
+}>
 
 export function registerPolicyPathLinkPort(port: PolicyPathLinkPort): void { policyPathLinkPort = port }
 export function registerCalendarNotifyPort(port: CalendarNotifyPort): void { calendarNotifyPort = port }
 export function registerEventLandedPort(port: EventLandedPort): void { eventLandedPort = port }
 export function registerStreamLinePort(port: StreamLinePort): void { streamLinePort = port }
+export function registerCalendarNotificationCopyPort(port: CalendarNotificationCopyPort): void {
+  notificationCopyPort = port
+}
+export function registerCalendarNotificationAuthorPort(port: CalendarNotificationAuthorPort): void {
+  notificationAuthorPort = port
+}
 
 export function resetCalendarPortsForTest(): void {
   policyPathLinkPort = undefined
   calendarNotifyPort = undefined
   eventLandedPort = undefined
   streamLinePort = undefined
+  notificationCopyPort = undefined
+  notificationAuthorPort = undefined
 }
 
 export function requirePolicyPathLinkPort(): PolicyPathLinkPort {
@@ -115,5 +137,42 @@ export function emitCalendarStreamLine(input: Parameters<StreamLinePort['collect
     streamLinePort.collectionLine(input)
   } catch (error) {
     console.warn('stream-line-port-failed', { message: error instanceof Error ? error.message : String(error) })
+  }
+}
+
+/**
+ * 通知文案：读到空串＝这一句缺（调用方据此不发），与文案表缺键同一条语义。
+ * 未绑定／抛错只记具名日志并返回空串，不抛、不拿一句新的可见文案顶上。
+ */
+export function calendarNotificationSentence(language: 'zh-CN' | 'en-US', key: string): string {
+  if (notificationCopyPort === undefined) {
+    console.warn('calendar-notification-copy-port-unregistered', { language, key })
+    return ''
+  }
+  try {
+    return notificationCopyPort.sentence(language, key)
+  } catch (error) {
+    console.warn('calendar-notification-copy-port-failed', {
+      language,
+      key,
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return ''
+  }
+}
+
+/** 通知署名：读不到＝角色表里没有这一行，返回 undefined（调用方按既有口径不发/省略）。 */
+export function calendarNotificationAuthor(): string | undefined {
+  if (notificationAuthorPort === undefined) {
+    console.warn('calendar-notification-author-port-unregistered')
+    return undefined
+  }
+  try {
+    return notificationAuthorPort.author()
+  } catch (error) {
+    console.warn('calendar-notification-author-port-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return undefined
   }
 }
