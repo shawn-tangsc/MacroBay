@@ -83,6 +83,8 @@ export { parseRecordForNormalization } from './application/normalizeRecordParsin
 export { officialCalendarFeedsAvailability, officialCalendarSourceIds } from './application/officialCalendarAvailability'
 export { normalizePublishedAt } from './application/publishedAtNormalizer'
 export { createRawRecordStore } from './application/rawRecordStore'
+export type { SourceCollectionCounts, SourceCollectionDeps, SourceCollectionResult } from './application/sourceCollectionRun'
+export { EMPTY_SOURCE_COLLECTION_COUNTS, collectSourceOnce } from './application/sourceCollectionRun'
 export { resolveRevision } from './application/revisionResolver'
 export { canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from './application/runtimeFingerprint'
 export { aggregateSentimentSignals } from './application/sentimentScoring'
