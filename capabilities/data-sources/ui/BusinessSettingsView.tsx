@@ -8,7 +8,7 @@ import type { DashboardCellShape as DashboardCell, DashboardSourceModuleShape as
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
 import { cellRow } from './cellRow'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
-import { frequencyReadoutView } from '@capabilities/data-sources'
+import { frequencyReadoutView } from './browserSafe'
 import { useSourcesUi } from './SourcesUiContext'
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { healthStateBadge } from '@capabilities/data-sources'
+import { healthStateBadge } from '@capabilities/data-sources/ui'
 
 /**
  * 五态 → 药丸上的**词与色**（判据在 `sourceProjection.sourceHealthState`，这里只映射）。

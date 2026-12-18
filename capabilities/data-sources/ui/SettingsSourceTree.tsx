@@ -5,7 +5,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 
 import { SettingsInfo } from '@platform/ui/components/settings-info'
 import { useSourcesUi } from './SourcesUiContext'
-import { catalogMarkerClass } from '@capabilities/data-sources'
+import { catalogMarkerClass } from './browserSafe'
 import { SourceFilterTabs } from './filter/SourceFilterTabs'
 
 import type { SettingsView } from '@capabilities/data-sources'

@@ -18,11 +18,6 @@ import { NoticeBanner } from './NoticeBanner'
 import { useProxyConfigured } from './useProxyConfigured'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import {
-  credentialVerificationLine,
-  isAcceptedCredentialSave,
-  offersConnectionTest,
-  PROVIDER_NOTICE_KEYS,
-  providerSwitchBlock,
   type CollectionPolicyLabels,
   type ConnectionFeedback,
   type IntelligenceSourceProfile,
@@ -30,6 +25,13 @@ import {
   type ProviderView,
   type SourceView
 } from '@capabilities/data-sources'
+import {
+  credentialVerificationLine,
+  isAcceptedCredentialSave,
+  offersConnectionTest,
+  PROVIDER_NOTICE_KEYS,
+  providerSwitchBlock
+} from './browserSafe'
 
 /**
  * 说明横幅的类别 → 文案键（类别来自注册表 `ProviderDefinition.notice`，组件里不出现源名）。

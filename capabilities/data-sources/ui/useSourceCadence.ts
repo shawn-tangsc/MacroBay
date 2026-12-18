@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { JobScheduleView } from '@platform/jobs'
 
 import { subscribeSettingsRevision } from './events/settingsRevision'
-import { readSourceCadence, type SourceCadenceReadout } from '@capabilities/data-sources'
+import { readSourceCadence } from './browserSafe'
+import type { SourceCadenceReadout } from '@capabilities/data-sources'
 
 
 /** 桥缺失（旧 preload / 未重启）时按「这次读不到」处理，不把读数画成 0。 */

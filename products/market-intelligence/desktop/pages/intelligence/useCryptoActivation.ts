@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
 import { type AgentView } from '@capabilities/data-sources'
-import { countAgentGroups } from '../../../service/intelligence/application/sourceServices'
+import { countAgentGroups } from '@capabilities/data-sources/browser'
+import { productSourceProjectionInput } from '../../../service/intelligence/application/sourceProjectionInput'
 import { isAgentViewShaped, projectActivation, type ActivationState } from './agentActivationPolicy'
 
 export type CryptoActivation = Readonly<{
@@ -62,13 +63,14 @@ export function useCryptoActivation(): CryptoActivation {
     return { status: 'ready', ...projectActivation(read.view) }
   }, [read])
 
+  const projection = productSourceProjectionInput()
   return {
     activation,
     retry: () => { void load() },
     sourceCounts: {
-      crypto: countAgentGroups('crypto'),
-      stocks: countAgentGroups('stocks'),
-      futures: countAgentGroups('futures')
+      crypto: countAgentGroups('crypto', projection),
+      stocks: countAgentGroups('stocks', projection),
+      futures: countAgentGroups('futures', projection)
     }
   }
 }

@@ -1,4 +1,5 @@
-import { isAcceptedCredentialSave, type IntelligenceSourcesClientPort, type IntelligenceSourceProfile } from '@capabilities/data-sources'
+import { isAcceptedCredentialSave } from './browserSafe'
+import type { IntelligenceSourcesClientPort, IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 情报源设置页的纯帮手：保存入参、列表合并、通知句子、超时与轮询。

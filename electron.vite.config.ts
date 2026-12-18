@@ -25,6 +25,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@platform': resolve(__dirname, 'platform'),
+        '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
         '@capabilities': resolve(__dirname, 'capabilities'),
         '@products': resolve(__dirname, 'products')
       }
@@ -73,6 +74,7 @@ export default defineConfig({
         // 与 tsconfig / vitest 的别名保持一致：`@renderer` = 渲染器源码根（renderer/src）。
         '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
         '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
+        '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
         '@platform': resolve(__dirname, 'platform'),
         '@capabilities': resolve(__dirname, 'capabilities'),
         '@products': resolve(__dirname, 'products'),

@@ -7,6 +7,7 @@ export default {
   resolve: {
     alias: {
       '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
+      '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
       '@platform': resolve(__dirname, 'platform'),
       '@capabilities': resolve(__dirname, 'capabilities'),
       '@products': resolve(__dirname, 'products'),

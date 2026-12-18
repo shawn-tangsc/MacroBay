@@ -8,7 +8,8 @@ import { Popover } from '@platform/ui/components/popover'
 
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
-import { frequencyReadoutView, type SourceCadenceReadout, type SourcesSourceRowsPort } from '@capabilities/data-sources'
+import { frequencyReadoutView } from './browserSafe'
+import type { SourceCadenceReadout, SourcesSourceRowsPort } from '@capabilities/data-sources'
 
 import type { ProviderDetailLabels } from './ProviderDetail'
 

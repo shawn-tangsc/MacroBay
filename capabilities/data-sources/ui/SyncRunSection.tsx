@@ -16,7 +16,7 @@ import type {
   SyncRunRow,
   SyncRunWindow
 } from '@capabilities/data-sources'
-import { isAnalysisRunId, syncRunsCsv } from '@capabilities/data-sources'
+import { isAnalysisRunId, syncRunsCsv } from './browserSafe'
 import { useSourcesUi } from './SourcesUiContext'
 import { AnalysisCell, AnalysisRecord, analysisRecordId, formatSyncRunTime } from './SyncRunAnalysisCell'
 import { SyncRunAggregates } from './SyncRunAggregates'

@@ -37,6 +37,8 @@ const DATA_SOURCES_ROOT = 'capabilities/data-sources'
 const CAPABILITY_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** data-sources 的渲染层入口（§3.1.1）：跨根只允许走到这一个 ui/ 目录入口。 */
 const DATA_SOURCES_UI_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
+/** data-sources 的浏览器安全纯值入口（§3.1.1 补充，Chief 2026-12-18）：跨根只允许走到这个入口。 */
+const DATA_SOURCES_BROWSER_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/browser(?:\\.ts)?$`, 'u')
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
 const DIRECT_TRANSPORT_PACKAGE =
   /^(?:axios|ws|node-fetch|undici|got|http|https|node:http|node:https)(?:\/|$)/u
@@ -110,7 +112,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
       if (target === undefined || !isUnder(target, CAPABILITY_ROOT)) continue
-      if (CAPABILITY_ENTRY.test(target) || DATA_SOURCES_UI_ENTRY.test(target)) continue
+      if (CAPABILITY_ENTRY.test(target) || DATA_SOURCES_UI_ENTRY.test(target) || DATA_SOURCES_BROWSER_ENTRY.test(target)) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)
     }
   }
@@ -196,6 +198,78 @@ export function dataSourceRuntimeUiExportViolations(files: readonly ScannedFile[
         || specifier.startsWith('./ui/')
         || /\.(?:tsx|css)$/u.test(specifier)
       if (touchesUi) offenders.push(`${path}:${line} 静态引用 ${specifier}（运行时入口不得导出 UI/CSS，G12）`)
+    }
+  }
+  return offenders
+}
+
+/** G13：渲染层源码不得 value-import data-sources 的运行时入口（node-only 模块会被拉进 renderer bundle）。 */
+function rendererSource(path: string): boolean {
+  return path.startsWith('apps/desktop-shell/src/renderer/')
+    || /^products\/[^/]+\/desktop\//u.test(path)
+    || path.startsWith('capabilities/data-sources/ui/')
+}
+
+function isRuntimeDataSourceSpecifier(path: string, specifier: string): boolean {
+  if (specifier === '@capabilities/data-sources') return true
+  const target = resolveSpecifier(path, specifier)
+  return target === 'capabilities/data-sources'
+    || target === 'capabilities/data-sources/index'
+    || target === 'capabilities/data-sources/index.ts'
+}
+
+/** 从一段源码里找出对运行时入口的值导入（`import type` 与内联 `type` 都不算值导入）。 */
+function runtimeDataSourceValueImports(path: string, source: string): Array<{ line: number; specifier: string }> {
+  const found: Array<{ line: number; specifier: string }> = []
+  const lines = source.split('\n')
+  for (let index = 0; index < lines.length; index += 1) {
+    const first = lines[index]!.trim()
+    if (!/^(?:import|export)\b/u.test(first)) continue
+    let statement = first
+    let end = index
+    while (
+      !/from\s*['"]/u.test(statement)
+      && !/^import\s*['"]/u.test(statement)
+      && !/[;}]$/u.test(statement)
+      && end + 1 < lines.length
+      && !/^(?:import|export)\b/u.test(lines[end + 1]!.trim())
+    ) {
+      end += 1
+      statement += `\n${lines[end]!.trim()}`
+    }
+    const fromMatch = /from\s*['"]([^'"]+)['"]/u.exec(statement)
+    const bareMatch = /^import\s*['"]([^'"]+)['"]/u.exec(statement)
+    const specifier = fromMatch?.[1] ?? bareMatch?.[1]
+    if (specifier === undefined || !isRuntimeDataSourceSpecifier(path, specifier)) {
+      index = end
+      continue
+    }
+    if (/^(?:import|export)\s+type\s/u.test(statement)) {
+      index = end
+      continue
+    }
+    const brace = /\{([\s\S]*?)\}/u.exec(statement)
+    let value = false
+    if (brace !== null) {
+      const prefix = statement.slice(0, brace.index)
+      value = /(?:import|export)\s+[A-Za-z_$*\s,]+$/u.test(prefix.replace(/\s+/gu, ' ').trim() + ' ')
+      const items = brace[1]!.split(',').map((item) => item.trim()).filter(Boolean)
+      if (items.some((item) => !/^type\s/u.test(item))) value = true
+    } else {
+      value = true
+    }
+    if (value) found.push({ line: index + 1, specifier })
+    index = end
+  }
+  return found
+}
+
+export function rendererDataSourceRuntimeValueViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!rendererSource(path)) continue
+    for (const { line, specifier } of runtimeDataSourceValueImports(path, source)) {
+      offenders.push(`${path}:${line} value-imports ${specifier}（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）`)
     }
   }
   return offenders
@@ -464,6 +538,44 @@ describe('data-sources runtime and renderer entries stay apart (G12)', () => {
     expect(mainConfig).toContain('blockDataSourcesUi')
     expect(rendererConfig).toContain("'@capabilities/data-sources/ui'")
     expect(vitest).toContain("'@capabilities/data-sources/ui'")
+  })
+})
+
+describe('renderer never value-imports the data-sources runtime entry (G13)', () => {
+  it('renderer code and data-sources UI value-import only the browser-safe renderer entry', () => {
+    const files = treeFiles([
+      'capabilities/data-sources/ui',
+      'products/market-intelligence/desktop',
+      'apps/desktop-shell/src/renderer'
+    ])
+    const offenders = rendererDataSourceRuntimeValueViolations(files)
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('flags value imports from the runtime entry and allows type-only imports and the UI entry', () => {
+    const offenders = rendererDataSourceRuntimeValueViolations([
+      {
+        path: 'products/market-intelligence/desktop/page.tsx',
+        source: "import { syncRunsCsv } from '@capabilities/data-sources'\nimport type { SyncRunRow } from '@capabilities/data-sources'"
+      },
+      {
+        path: 'capabilities/data-sources/ui/Panel.tsx',
+        source: "import { type SourceView, catalogMarkerClass } from '@capabilities/data-sources'"
+      },
+      {
+        path: 'products/market-intelligence/desktop/ok.tsx',
+        source: "import { healthStateBadge } from '@capabilities/data-sources/ui'\nimport { type AgentView } from '@capabilities/data-sources'"
+      },
+      {
+        path: 'apps/desktop-shell/src/renderer/src/page.tsx',
+        source: "import { something } from '../../../../../capabilities/data-sources/index'"
+      }
+    ])
+    expect(offenders).toEqual([
+      'products/market-intelligence/desktop/page.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
+      'capabilities/data-sources/ui/Panel.tsx:1 value-imports @capabilities/data-sources（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）',
+      'apps/desktop-shell/src/renderer/src/page.tsx:1 value-imports ../../../../../capabilities/data-sources/index（渲染层不得 value-import data-sources 运行时入口，走 @capabilities/data-sources/ui；G13）'
+    ])
   })
 })
 

@@ -3,10 +3,10 @@
  */
 import type {IntelligenceSourceCatalogEntry } from '@capabilities/data-sources'
 import { source } from './sourceCatalogEntryFactory'
-import {cryptoEtfSourcePolicy } from '@capabilities/data-sources'
+import { cryptoEtfSourcePolicy } from '@capabilities/data-sources/browser'
 import { BEA_MACRO_ADAPTER_CONFIG, BLS_MACRO_ADAPTER_CONFIG, FRED_MACRO_ADAPTER_CONFIG, TREASURY_MACRO_ADAPTER_CONFIG } from './macroSourceCatalogMetadata'
-import {narwhalSourcePolicy } from '@capabilities/data-sources'
-import {zeroXRouterSourcePolicy } from '@capabilities/data-sources'
+import { narwhalSourcePolicy } from '@capabilities/data-sources/browser'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources/browser'
 
 const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({

@@ -8,7 +8,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail } from '@capabilities/data-sources/ui'
 import type { ProviderDetailLabels } from '@capabilities/data-sources/ui'
-import { sourceHealthMarker, sourceHealthState, type ProviderView, type SourceView } from '@capabilities/data-sources'
+import { sourceHealthMarker, sourceHealthState } from '@capabilities/data-sources/ui'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 const settingsText = productText['zh-CN'].settings.intelligenceSources
 

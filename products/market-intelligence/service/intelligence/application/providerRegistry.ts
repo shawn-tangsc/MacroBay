@@ -11,7 +11,7 @@
  */
 import { agentRegistry, panelRegistry } from './activationRegistry'
 import { providerDefinitions } from './providerDefinitions'
-import {providerLinks } from '@capabilities/data-sources'
+import { providerLinks } from '@capabilities/data-sources/browser'
 import type {AgentDefinition, PanelDefinition, ProviderDefinition, SourceDefinition } from '@capabilities/data-sources'
 
 export type {

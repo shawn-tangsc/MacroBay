@@ -1,7 +1,8 @@
 import { StatusPill } from '@platform/ui/components/status-pill'
 
 import { SettingsInfo } from '@platform/ui/components/settings-info'
-import { healthStateBadge, staleReasonLines, type ProviderDetailLabels } from '@capabilities/data-sources'
+import { healthStateBadge, staleReasonLines } from './browserSafe'
+import type { ProviderDetailLabels } from '@capabilities/data-sources'
 import { useSourcesUi } from './SourcesUiContext'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { SourceHealthState, SourceView } from '@capabilities/data-sources'

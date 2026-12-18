@@ -1,4 +1,5 @@
-import {SYNC_RUN_IPC_METHODS, type SyncRunAggregateResult, type SyncRunAnalysis, type SyncRunAnalysisResult, type SyncRunDailyRow, type SyncRunQuery, type SyncRunResult, type SyncRunRow } from '@capabilities/data-sources'
+import { SYNC_RUN_IPC_METHODS } from '@capabilities/data-sources/ui'
+import type { SyncRunAggregateResult, SyncRunAnalysis, SyncRunAnalysisResult, SyncRunDailyRow, SyncRunQuery, SyncRunResult, SyncRunRow } from '@capabilities/data-sources'
 
 const productId = 'market-intelligence'
 

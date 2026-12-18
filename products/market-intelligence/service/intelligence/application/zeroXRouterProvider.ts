@@ -1,5 +1,5 @@
 import { providerSourceItems } from './providerSourceDefinitions'
-import {providerSites } from '@capabilities/data-sources'
+import { providerSites } from '@capabilities/data-sources/browser'
 import type {ProviderDefinition } from '@capabilities/data-sources'
 
 /**
