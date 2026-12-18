@@ -41,7 +41,7 @@ import {
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '../../../contracts/intelligenceQueryContracts'
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/capitalConditionsQueryTypes'
+import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 
 /**
  * 按真实签名收窄的空端口：注册期不需要任何方法，真被调用就抛。

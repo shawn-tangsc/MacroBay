@@ -6,7 +6,7 @@ import {
   netFlowDirection,
   readerDayKey,
   type CapitalFlowSentenceLanguage
-} from '../../../contracts/capitalFlowNotificationSentences'
+} from '@capabilities/funds-ledger'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { composeBothLanguages, fillTemplate } from '../signals/notificationSentenceTemplate'
 

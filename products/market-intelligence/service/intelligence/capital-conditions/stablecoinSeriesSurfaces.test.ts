@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildMarketPulseRows } from '../../../contracts/marketPulse'
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/capitalConditionsQueryTypes'
+import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 import { snapshotFromStablecoinSeries, summarizeStablecoinSeries, type StablecoinSeriesRow } from '../../../contracts/stablecoinDailySeries'
 import type { AgentFact } from '../../../contracts/marketAnalysisEvidenceContracts'
 import { projectCapital } from '../public-query/marketAnalysisContextProjection'

@@ -153,7 +153,7 @@ export type {
   EtfPublicAssetSnapshot,
   EtfPublicFlow,
   EtfPublicSnapshot
-} from './capitalConditionsQueryTypes'
+} from '@capabilities/funds-ledger'
 
 // The capital-conditions DTOs and their validators live in their own module since this barrel crossed
 // its size budget; the public surface is unchanged, so consumers keep importing from here.

@@ -14,7 +14,7 @@ import type {
   EtfPublicAssetSnapshot,
   EtfPublicSnapshot,
   EtfPublicSourceId
-} from './capitalConditionsQueryTypes'
+} from '@capabilities/funds-ledger'
 
 export const capitalConditionsSnapshotPolicy = {
   sourceId: 'defillama-stablecoins',
