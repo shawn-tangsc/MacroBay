@@ -20,13 +20,13 @@ export type WeMediaRoleRow = Readonly<{
   skillIds: readonly string[]
   toolIds: readonly string[]
   personaLine?: string
-  builtinTools?: readonly string[]
+  builtinTools?: readonly ('web_fetch' | 'web_search')[]
   beastAge?: number
   formAge?: number
   heightCm?: number
   moduleName?: string
   ownerAgentId?: string
-  groupKind?: 'owner' | 'member'
+  groupKind?: 'owner' | 'deputy'
 }>
 
 /** 巳蛇：产品里它在 `agentRoles`（主代理人）那一组。 */

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { weMediaCapabilityManifest } from '@capabilities/we-media'
@@ -47,6 +50,17 @@ describe('we-media 包声明：与产品角色表一致', () => {
       .toEqual(['generate_post'])
     expect(weMediaCapabilityManifest.surfaces.map((surface) => [surface.id, surface.kind, surface.primary]))
       .toEqual([['post-run', 'drawer', true]])
+  })
+
+  it('七条身份行只在能力包数据里定义，产品表只剩引用（C3 提前）', () => {
+    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
+    for (const id of weMediaCapabilityManifest.agents.map((agent) => agent.id)) {
+      expect(table, `产品表仍自己定义 ${id}`).not.toContain(`agentId: '${id}'`)
+    }
+    // 反向 import 的那一行必须在：产品不再有第二份名册。
+    expect(table).toContain("@capabilities/we-media/capability.manifest")
+    expect(table).toContain('weMediaLeadRole')
+    expect(table).toContain('weMediaDeputyRoles')
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

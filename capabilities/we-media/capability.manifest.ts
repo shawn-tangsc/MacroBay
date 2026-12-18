@@ -15,6 +15,10 @@
 
 import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
 
+/** 七条身份行从这里转出：产品只认这一个数据入口（G3 已放行，只许数据与类型）。 */
+export { weMediaDeputyRoles, weMediaLeadRole, weMediaRoleRows } from './agents/roles'
+export type { WeMediaRoleRow } from './agents/roles'
+
 export type WeMediaAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
