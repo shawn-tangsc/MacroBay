@@ -50,38 +50,38 @@
     "reason": "注入的值本身是 var(<方向策略里的颜色 token>)，方向是数据不是主题；静态 CSS 写不出「跟着这条结论的方向转色」。"
   },
   "--chat-message-font-size": {
-    "injectedBy": "AssistantChatPane.tsx:154",
-    "file": "apps/desktop-shell/src/renderer/src/shell/assistants/AssistantChatPane.tsx",
-    "reason": "读者在设置里选的字号（默认 14px），按会话列表容器注入；主题里只能是默认值，不能是读者选择。"
+    "injectedBy": "styles.css:4545（旧助手页注入已随 7b079968c 删除，仅剩带兜底的 var，待前端清死样式）",
+    "file": "apps/desktop-shell/src/renderer/src/styles.css",
+    "reason": "旧助手页与 Agent 会话页已删（7b079968c / f17f8996f），两个注入文件随之删除；这条只登记 styles.css 里遗留的带 fallback 引用，清掉死样式时同时删除本条。"
   },
   "--agent-message-font-size": {
-    "injectedBy": "AgentSessionMessages.tsx:172",
-    "file": "apps/desktop-shell/src/renderer/src/shell/agents/components/AgentSessionMessages.tsx",
-    "reason": "同一份字号设置注入到 Agent 面板；与 AssistantChatPane 成对，两边必须读同一个设置。"
+    "injectedBy": "styles.css:4545（旧 Agent 会话页注入已随 f17f8996f 删除，仅剩带兜底的 var，待前端清死样式）",
+    "file": "apps/desktop-shell/src/renderer/src/styles.css",
+    "reason": "与 --chat-message-font-size 同一条残留：旧注入文件已删，styles.css 里只有带 fallback 的引用，清掉死样式时同时删除本条。"
   },
   "--module-span": {
     "injectedBy": "BusinessSettingsView.tsx（行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
-    "file": "products/market-intelligence/desktop/settings/intelligence-sources/BusinessSettingsView.tsx",
+    "file": "capabilities/data-sources/ui/BusinessSettingsView.tsx",
     "reason": "--module-span 是运行时按「这一格/这个模块有几个源」算出来的列跨度，一张卡一个值；写进 tokens.css 等于给它一个假的固定值，和布局算法漂开。"
   },
   "--cell-span": {
     "injectedBy": "BusinessSettingsView.tsx（行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
-    "file": "products/market-intelligence/desktop/settings/intelligence-sources/BusinessSettingsView.tsx",
+    "file": "capabilities/data-sources/ui/BusinessSettingsView.tsx",
     "reason": "--cell-span 是运行时按「这一格/这个模块有几个源」算出来的列跨度，一张卡一个值；写进 tokens.css 等于给它一个假的固定值，和布局算法漂开。"
   },
   "--cell-items": {
     "injectedBy": "BusinessSettingsView.tsx（行内 style 写在 .business-card / .business-cell / .business-cell__items 上）",
-    "file": "products/market-intelligence/desktop/settings/intelligence-sources/BusinessSettingsView.tsx",
+    "file": "capabilities/data-sources/ui/BusinessSettingsView.tsx",
     "reason": "--cell-items 是运行时按「这一格/这个模块有几个源」算出来的列跨度，一张卡一个值；写进 tokens.css 等于给它一个假的固定值，和布局算法漂开。"
   },
   "--mi-clock-center-x": {
-    "injectedBy": "ClockCard.tsx:192（行内 style 写在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/ClockCard.tsx",
+    "injectedBy": "ClockCard.tsx:198（行内 style 写在卡根节点上）",
+    "file": "capabilities/event-watch/ui/clock/ClockCard.tsx",
     "reason": "环心的横坐标由几何常量 clockCardCenter.svgX 算出，随卡片尺寸与圆环半径变；CSS 侧 transform-origin 里的 var(--mi-clock-center-x, 50%) 只是兜底，写进 tokens.css 会把旋转轴钉在一个与几何脱钩的值上。"
   },
   "--mi-clock-center-y": {
-    "injectedBy": "ClockCard.tsx:192（行内 style 写在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/ClockCard.tsx",
+    "injectedBy": "ClockCard.tsx:198（行内 style 写在卡根节点上）",
+    "file": "capabilities/event-watch/ui/clock/ClockCard.tsx",
     "reason": "环心的纵坐标由几何常量 clockCardCenter.svgY 算出，随卡片尺寸与圆环半径变；CSS 侧 transform-origin 里的 var(--mi-clock-center-y, 50%) 只是兜底，写进 tokens.css 会把旋转轴钉在一个与几何脱钩的值上。"
   },
   "--mi-badge-color": {
@@ -91,62 +91,62 @@
   },
   "--mi-clock-flow-gradient": {
     "injectedBy": "clockCardSvg.ts:85（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "流光渐变的色标由 clockCardGeometry 的几何与主题色混合算出，随卡尺寸变；写进 tokens.css 会把流光钉在与几何脱钩的一套值上。"
   },
   "--mi-clock-flow-in": {
     "injectedBy": "clockCardSvg.ts:86（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "环带内径的 px 由 clockCardGeometry.flowLine.inner 算出，与圆环半径同源；CSS 里只用 var() 取，不写第二个 px。"
   },
   "--mi-clock-flow-out": {
     "injectedBy": "clockCardSvg.ts:87（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "环带外径的 px 由 clockCardGeometry.flowLine.outer 算出，与圆环半径同源；CSS 里只用 var() 取，不写第二个 px。"
   },
   "--mi-clock-flow-break-from": {
     "injectedBy": "clockCardSvg.ts:88（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "流光断口起始角由 clockCardGeometry.flowBreakDegrees 给出，与圆心几何同一套常量；静态定义会与几何漂开。"
   },
   "--mi-clock-flow-break-to": {
     "injectedBy": "clockCardSvg.ts:89（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "流光断口结束角由 clockCardGeometry.flowBreakDegrees 给出，与圆心几何同一套常量；静态定义会与几何漂开。"
   },
   "--mi-clock-glow-in": {
     "injectedBy": "clockCardSvg.ts:90（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "柔光环带内径的 px 由 clockCardGeometry.flowGlow.inner 算出，与圆环半径同源；CSS 里只用 var() 取。"
   },
   "--mi-clock-glow-out": {
     "injectedBy": "clockCardSvg.ts:91（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "柔光环带外径的 px 由 clockCardGeometry.flowGlow.outer 算出，与圆环半径同源；CSS 里只用 var() 取。"
   },
   "--mi-clock-glow-blur": {
     "injectedBy": "clockCardSvg.ts:92（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "柔光模糊半径由 clockCardGeometry.flowGlow.blur 算出，随卡尺寸变；写进 tokens.css 等于给它一个假固定值。"
   },
   "--mi-clock-glow-opacity": {
     "injectedBy": "clockCardSvg.ts:93（clockFlowStyleVars()，挂在卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "file": "capabilities/event-watch/ui/clock/clockCardSvg.ts",
     "reason": "柔光不透明度由 clockCardGeometry.flowGlow.opacity 算出，与模糊半径同属一套柔光参数；写进 tokens.css 会把两半拆散。"
   },
   "--actor-ring": {
-    "injectedBy": "zodiacHallActorColors.ts:52（ringStyleVars()，挂在行/卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
+    "injectedBy": "actorColors.ts:49（ringStyleVars()，挂在行/卡根节点上）",
+    "file": "apps/desktop-shell/src/renderer/src/shell/agent-hall/actorColors.ts",
     "reason": "环色取自 actorColorOf(actorKey) 的身份色板，一个角色一个值；写进 tokens.css 只能写死其中一只。"
   },
   "--actor-ring-alpha": {
-    "injectedBy": "zodiacHallActorColors.ts:53（ringStyleVars()，挂在行/卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
+    "injectedBy": "actorColors.ts:50（ringStyleVars()，挂在行/卡根节点上）",
+    "file": "apps/desktop-shell/src/renderer/src/shell/agent-hall/actorColors.ts",
     "reason": "未启用角色把环降到 0.45 通透度，由 enabled 开关决定；静态定义无法表达同一角色的两档。"
   },
   "--actor-ring-saturate": {
-    "injectedBy": "zodiacHallActorColors.ts:54（ringStyleVars()，挂在行/卡根节点上）",
-    "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
+    "injectedBy": "actorColors.ts:51（ringStyleVars()，挂在行/卡根节点上）",
+    "file": "apps/desktop-shell/src/renderer/src/shell/agent-hall/actorColors.ts",
     "reason": "未启用角色把环降饱和到 0.35，由 enabled 开关决定；与 --actor-ring-alpha 成对出现，拆到静态主题会丢掉半档。"
   },
   "--ps": {
@@ -155,8 +155,8 @@
     "reason": "竖屏大窗的等比放大系数，按舞台实测尺寸算出来后写到 stage 上（设计稿同一个做法）；写成静态值会让 780×1200 以外的窗口按错档缩放。"
   },
   "--hovdy": {
-    "injectedBy": "homeScene.ts hoverLabelShift()",
-    "file": "apps/desktop-shell/src/renderer/src/shell/home/homeScene.ts",
+    "injectedBy": "homeSceneHover.ts hoverLabelShift()",
+    "file": "apps/desktop-shell/src/renderer/src/shell/home/homeSceneHover.ts",
     "reason": "悬停时自己的标签要下移到放大后的头像下方，位移按头像实测高度与舞台底剩余空间逐次算出（设计稿同一个做法）；静态值会在不同窗口高度下压出舞台。"
   }
 }

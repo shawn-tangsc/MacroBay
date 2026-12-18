@@ -19,7 +19,7 @@ import {
 
 const ROOT = resolve(process.cwd())
 const BASELINE_PATH = join(ROOT, 'scripts', 'danger-color-baseline.json')
-const SCAN_ROOTS = ['apps', 'platform', 'products']
+const SCAN_ROOTS = ['apps', 'platform', 'products', 'capabilities']
 
 function collectCssFiles(directory: string, out: string[]): void {
   for (const name of readdirSync(directory)) {

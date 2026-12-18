@@ -27,7 +27,7 @@ import { join, relative, resolve } from 'node:path'
  * - 一旦有人在静态 CSS 里补了定义，条目同样过期。
  */
 
-export const SCAN_ROOTS = ['apps', 'platform', 'products'] as const
+export const SCAN_ROOTS = ['apps', 'platform', 'products', 'capabilities'] as const
 export const WHITELIST_PATH = 'scripts/undefined-token-whitelist.json'
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules'])

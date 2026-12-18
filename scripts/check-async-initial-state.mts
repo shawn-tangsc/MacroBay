@@ -34,7 +34,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 
 const ROOT = resolve(process.cwd())
-const SCAN_ROOTS = ['apps/desktop-shell/src', 'platform', 'products']
+const SCAN_ROOTS = ['apps/desktop-shell/src', 'platform', 'products', 'capabilities']
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'coverage', '.git', 'build', 'release', 'generated'])
 
 /** 终态词：读的「已经结束」的那些状态。`loading` / `ready` 不在里面。 */

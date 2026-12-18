@@ -25,7 +25,7 @@ import { join, relative, sep } from 'node:path'
 
 const ROOT = process.cwd()
 const BASELINE_PATH = join(ROOT, 'scripts/body-prose-baseline.json')
-const SCAN_ROOTS = ['apps', 'platform', 'products']
+const SCAN_ROOTS = ['apps', 'platform', 'products', 'capabilities']
 const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', '.git', 'coverage'])
 
 /** ⓘ 的入口：这些位置出现说明句是**允许**的（默认收起、悬停/聚焦展开）。 */

@@ -27,7 +27,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const ROOT = process.cwd()
-const SCANNED_ROOTS = ['apps', 'products', 'platform']
+const SCANNED_ROOTS = ['apps', 'products', 'platform', 'capabilities']
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'build', 'coverage', 'release'])
 
 /** 平台 `Tabs` 的实现目录：页签角色的唯一来源。 */

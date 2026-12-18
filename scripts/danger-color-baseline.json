@@ -52,8 +52,8 @@
   "products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css :: .mk-today-star": 1,
   "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css :: .mi-analysis-timeline__mask-body p[role=\"alert\"]": 1,
   "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css :: .mi-analysis-timeline__settings-error": 1,
-  "products/market-intelligence/desktop/pages/intelligence/zodiacHall/postRunDetail/postRunDetail.css :: .post-run__status[data-tone='bad'] > span:first-child": 1,
-  "products/market-intelligence/desktop/pages/intelligence/zodiacHall/postRunDetail/postRunDetail.css :: .post-run__tl-res[data-tone='bad']": 1,
-  "products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css :: .intelligence-source-avatar[data-readiness='planned']": 1,
-  "products/market-intelligence/desktop/settings/intelligence-sources/sync-run-section.css :: .mi-sync-run__grid--aggregate span[data-has-failures='true']": 1
+  "capabilities/we-media/ui/postRunDetail/postRunDetail.css :: .post-run__status[data-tone='bad'] > span:first-child": 1,
+  "capabilities/we-media/ui/postRunDetail/postRunDetail.css :: .post-run__tl-res[data-tone='bad']": 1,
+  "capabilities/data-sources/ui/intelligence-sources.css :: .intelligence-source-avatar[data-readiness='planned']": 1,
+  "capabilities/data-sources/ui/sync-run-section.css :: .mi-sync-run__grid--aggregate span[data-has-failures='true']": 1
 }
