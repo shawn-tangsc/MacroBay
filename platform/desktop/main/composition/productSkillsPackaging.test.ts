@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { PRODUCT_SKILLS_RESOURCE_DIR } from '@platform/product-registry/productSkillsRoot'
-import { PRODUCT_SKILLS_DEV_DIRS } from '@products/generated/productSkillsRoots'
+import { PRODUCT_SKILLS_RESOURCE_DIR, SHARED_SKILLS_RESOURCE_DIR } from '@platform/product-registry/productSkillsRoot'
+import { PRODUCT_SKILLS_DEV_DIRS, SHARED_SKILLS_DEV_DIR } from '@products/generated/productSkillsRoots'
 
 /**
  * 打包把产品技能带进去（用户 2026-12-06 21:2x：「我所有的 skill 都要保证新装或升级能覆盖进去」）。
@@ -19,6 +19,7 @@ const YML = readFileSync(join(REPO, 'electron-builder.yml'), 'utf8')
 // 开发期技能目录来自生成物（平台不再持有硬编码常量）。
 const PRODUCT_SKILLS_DEV_DIR = PRODUCT_SKILLS_DEV_DIRS[0] ?? ''
 const SKILLS_DIR = join(REPO, PRODUCT_SKILLS_DEV_DIR)
+const SHARED_SKILLS_DIR = join(REPO, SHARED_SKILLS_DEV_DIR)
 
 /** 每个有 SKILL.md 的目录名就是技能 id。 */
 function skillIds(root: string): string[] {
@@ -35,14 +36,19 @@ describe('产品技能进包', () => {
     expect(YML, 'electron-builder.yml 没有把产品技能拷进包').toMatch(entry)
     // 拷的是**整个目录**（没有白名单 glob），所以新增一份技能不需要改打包配置。
     expect(YML).not.toMatch(new RegExp(`from: ${PRODUCT_SKILLS_DEV_DIR}/`, 'u'))
+    const sharedEntry = new RegExp(`- from: ${SHARED_SKILLS_DEV_DIR}\\n\\s+to: ${SHARED_SKILLS_RESOURCE_DIR}`, 'u')
+    expect(YML, 'electron-builder.yml 没有把共享技能拷进包').toMatch(sharedEntry)
+    expect(YML).not.toMatch(new RegExp(`from: ${SHARED_SKILLS_DEV_DIR}/`, 'u'))
   })
 
   it('ships every skill complete, and every role reference resolves', () => {
-    const ids = skillIds(SKILLS_DIR)
+    const ids = [...skillIds(SKILLS_DIR), ...skillIds(SHARED_SKILLS_DIR)]
     expect(ids.length).toBeGreaterThanOrEqual(12)
-    for (const id of ids) {
-      const body = readFileSync(join(SKILLS_DIR, id, 'SKILL.md'), 'utf8').trim()
-      expect(body.length, `${id}/SKILL.md 是空的`).toBeGreaterThan(0)
+    for (const root of [SKILLS_DIR, SHARED_SKILLS_DIR]) {
+      for (const id of skillIds(root)) {
+        const body = readFileSync(join(root, id, 'SKILL.md'), 'utf8').trim()
+        expect(body.length, `${id}/SKILL.md 是空的`).toBeGreaterThan(0)
+      }
     }
     // `build/dsh-roles.json` 里每个 skillDir 都必须在同一份目录里找得到。
     const roles = JSON.parse(readFileSync(join(REPO, 'build', 'dsh-roles.json'), 'utf8')) as {
@@ -60,14 +66,16 @@ describe('产品技能进包', () => {
   it('treats a skill folder without SKILL.md as a defect, not as a skill that quietly does not exist', () => {
     // 用户 2026-12-06：「少一份即异常」。运行时按「有 SKILL.md 才算一份」列清单，
     // 所以这里反过来核：目录里每个子目录都必须有 SKILL.md，否则打包后会少一份却没人知道。
-    const dirs = readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-    const ids = skillIds(SKILLS_DIR)
-    expect(ids.length).toBe(dirs.length)
-    expect(dirs.filter((dir) => !ids.includes(dir))).toEqual([])
+    for (const root of [SKILLS_DIR, SHARED_SKILLS_DIR]) {
+      const dirs = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+      const ids = skillIds(root)
+      expect(ids.length).toBe(dirs.length)
+      expect(dirs.filter((dir) => !ids.includes(dir))).toEqual([])
+    }
   })
 
   it('lists exactly what a fresh install would see, with 辰龙 on v2', () => {
-    const ids = skillIds(SKILLS_DIR)
+    const ids = [...skillIds(SKILLS_DIR), ...skillIds(SHARED_SKILLS_DIR)]
     // 十二生肖各一份 + 三份通用写作/运营技能 + 一份合并写法助手：数量只许增不许悄悄少。
     expect(ids).toContain('macro-event-analysis')
     const macro = readFileSync(join(SKILLS_DIR, 'macro-event-analysis', 'SKILL.md'), 'utf8')

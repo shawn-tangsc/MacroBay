@@ -90,6 +90,7 @@ const GUARDS = [
    * 要不要进 `verify` 由用户定。
    */
   'platform/product-registry/dataLayerBoundary.test.ts',
+  'platform/product-registry/sharedSkillsGuard.test.ts',
   /**
    * **文档自检，不是内容判断**（2026-12-11，「旧口径 → 新规则」对照表）。
    *

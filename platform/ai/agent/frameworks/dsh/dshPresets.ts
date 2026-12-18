@@ -163,6 +163,8 @@ const yamlString = (value: string): string => JSON.stringify(value)
 
 export function buildPresetBlock(input: {
   skillsRoot?: string | undefined
+  /** 跨能力共享技能根；同一目录名先在产品根找，找不到再落到这里。 */
+  sharedSkillsRoot?: string | undefined
   /** `renderAnalystSharedWritingBlock()` 的渲染结果——**注入，不手抄**；这一份是唯一来源。 */
   sharedWritingBlock: string
 }): string {
@@ -192,7 +194,13 @@ export function buildPresetBlock(input: {
       lines.push(`            name: '@deepseek-ai/dsh-skill-filesystem'`)
       lines.push('            config:')
       lines.push('              customSkillDirs:')
-      for (const dir of skillDirs) lines.push(`                - ${yamlString(join(input.skillsRoot, dir))}`)
+      for (const dir of skillDirs) {
+        const productPath = join(input.skillsRoot, dir)
+        const resolved = input.sharedSkillsRoot !== undefined && !existsSync(productPath)
+          ? join(input.sharedSkillsRoot, dir)
+          : productPath
+        lines.push(`                - ${yamlString(resolved)}`)
+      }
     }
   }
 
@@ -238,6 +246,7 @@ export function ensureAgentPresets(input: {
   /** 共用写法（唯一来源在 products 的 analystSharedWriting.ts，由调用方渲染后传入）。 */
   sharedWritingBlock: string
   skillsRoot?: string | undefined
+  sharedSkillsRoot?: string | undefined
   profile?: string
 }): PresetWriteResult {
   // 拿不到共用写法就不写：宁可花名册空着，也不写一个「少了共用写法」的 chief（那会两边口径悄悄不一致）。
@@ -254,7 +263,14 @@ export function ensureAgentPresets(input: {
 
   // 技能目录不存在的就整块不挂技能（下面每个 role 会各自判断），这里只决定传不传。
   const skillsRoot = input.skillsRoot !== undefined && existsSync(input.skillsRoot) ? input.skillsRoot : undefined
-  const block = buildPresetBlock({ sharedWritingBlock: input.sharedWritingBlock, ...(skillsRoot === undefined ? {} : { skillsRoot }) })
+  const sharedSkillsRoot = input.sharedSkillsRoot !== undefined && existsSync(input.sharedSkillsRoot)
+    ? input.sharedSkillsRoot
+    : undefined
+  const block = buildPresetBlock({
+    sharedWritingBlock: input.sharedWritingBlock,
+    ...(skillsRoot === undefined ? {} : { skillsRoot }),
+    ...(sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot })
+  })
 
   /**
    * 已经写过：**按标记块原地替换**，不是「有就跳过」。

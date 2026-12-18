@@ -250,6 +250,8 @@ export function buildRosterRunInput(input: {
   skillsRoot?: string
   /** 平台技能目录；与 skillsRoot 一起参与技能查找。 */
   platformSkillsRoot?: string
+  /** 跨能力共享技能目录。 */
+  sharedSkillsRoot?: string
 }): Parameters<typeof ensureDsBotRoster>[0] {
   // 频道专用角色（祖师爷）：缺失就必须建——它是独立的一项待办，不许被「其它都齐了」的提前返回吃掉。
   const founderImage = readRosterAvatarImage('channel-bot')
@@ -268,6 +270,7 @@ export function buildRosterRunInput(input: {
     dshHome: input.dshHome,
     ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
     ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
+    ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot }),
     plans: buildRosterPlans({ sharedWriting: input.sharedWriting }),
     existingNames: readBotNames(input.dshHome),
     existingBots: readBotsForRoster(input.dshHome),

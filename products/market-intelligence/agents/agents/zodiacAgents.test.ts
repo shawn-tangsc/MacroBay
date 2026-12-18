@@ -23,6 +23,12 @@ import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/capabil
  * 某个 skillId 没有 SKILL.md；toolIds 里出现写工具。
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
+const SHARED_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/shared-skills')
+
+function skillFile(dir: string): string {
+  const productPath = join(SKILLS_DIR, dir, 'SKILL.md')
+  return existsSync(productPath) ? productPath : join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
+}
 
 describe('小弟命名：名＋姓，姓随主人（用户 2026-12-11）', () => {
   it('申猴=尾、丑牛=角、巳蛇=鳞；名字以姓开头即红', () => {
@@ -115,7 +121,7 @@ describe('十二生肖智能体', () => {
       for (const skillId of role.skillIds) {
         const dir = skillId.replace(/-skill-v\d+$/u, '')
         // 每一本都要有实体：缺一本即红，不是只看第一本。
-        expect(existsSync(join(SKILLS_DIR, dir, 'SKILL.md')), `${role.agentId} 缺 ${dir}/SKILL.md`).toBe(true)
+        expect(existsSync(skillFile(dir)), `${role.agentId} 缺 ${dir}/SKILL.md`).toBe(true)
         // 每一本都要真的注册过：挂了个不存在的技能同样红。
         expect(registeredSkills.has(skillId), `${role.agentId} 挂的 ${skillId} 没在 agentSkills.ts 注册`).toBe(true)
       }
@@ -223,7 +229,7 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-09：「说人话」那九条太抽象，要给能逐条对照的句式清单。
     // 2026-12-14 用户要求抽成独立技能 plain-speech、所有 AI 共用——清单只许住在那本里，
     // publish-write 只留指针（两份正文并存＝改一处不会改到另一处）。
-    const plainSpeech = readFileSync(join(SKILLS_DIR, 'plain-speech', 'SKILL.md'), 'utf8')
+    const plainSpeech = readFileSync(skillFile('plain-speech'), 'utf8')
     expect(plainSpeech).toContain('式5')
     expect(plainSpeech).toContain('值得注意的是')
     expect(plainSpeech).toContain('R92')

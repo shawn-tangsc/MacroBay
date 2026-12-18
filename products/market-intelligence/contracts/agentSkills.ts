@@ -90,7 +90,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'capability-map-skill-v1',
     title: 'Bot 能力清单',
     description: '谁取什么、从哪个读口取：14 行索引（角色／取什么／只读工具／字段摘要／缺时状态词／核对时间）；返回字段以工具说明为准，谁能取以角色表为准。',
-    module: './agents/skills/capability-map'
+    module: '../../capabilities/shared-skills/capability-map'
   },
   {
     id: 'calendar-broadcast-skill-v1',
@@ -144,7 +144,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'plain-speech-skill-v1',
     title: '说人话',
     description: '所有角色共用的说话规则：八条基本要求、AI 味式1–式9、观点评论要避免的雷；全是提示词规则，不许写成正则或词表去拦输出。',
-    module: './agents/skills/plain-speech'
+    module: '../../capabilities/shared-skills/plain-speech'
   },
   {
     id: 'intelligence-ops-skill-v1',

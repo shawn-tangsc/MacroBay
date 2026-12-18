@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { getPlatformLog } from '@platform/desktop/main/composition/platformCore.ts'
 // 产品路径的知识住在产品注册表（2026-12-15 移出 platform/desktop：平台核心目录不许 import 产品代码）。
-import { resolveProductSkillsRoot } from '@platform/product-registry/productSkillsRoot.ts'
+import { resolveProductSkillsRoot, resolveSharedSkillsRoot } from '@platform/product-registry/productSkillsRoot.ts'
 
 /**
  * 产品技能目录的解析与清单日志（从 `composition/dshComposition.ts` 抽出来，2026-12-09）。
@@ -33,6 +33,27 @@ export function productSkillsRootOf(
   }
   getPlatformLog().log('warn', 'dsh.product-skills-missing', { tried: resolved.tried })
   return { skillsRoot: undefined }
+}
+
+/** 跨能力共享技能根：同一套「打包后读 resourcesPath、开发期读仓库」的解析，失败不静默。 */
+export function sharedSkillsRootOf(
+  input: Readonly<{ isPackaged: boolean; resourcesPath: string }>
+): { sharedSkillsRoot: string } | { sharedSkillsRoot: undefined } {
+  const resolved = resolveSharedSkillsRoot({
+    packaged: input.isPackaged,
+    cwd: globalThis.process.cwd(),
+    resourcesPath: input.resourcesPath,
+    exists: (path) => existsSync(path)
+  })
+  if (resolved.ok) {
+    const ids = listSkillIds(resolved.root)
+    getPlatformLog().log('info', 'dsh.shared-skills', {
+      source: resolved.source, count: ids.length, ids
+    })
+    return { sharedSkillsRoot: resolved.root }
+  }
+  getPlatformLog().log('warn', 'dsh.shared-skills-missing', { tried: resolved.tried })
+  return { sharedSkillsRoot: undefined }
 }
 
 /** 这个根下「有 SKILL.md 的目录名」就是可用的技能 id；读不到就是空（调用方按 0 份记异常）。 */

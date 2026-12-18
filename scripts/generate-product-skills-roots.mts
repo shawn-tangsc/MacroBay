@@ -25,14 +25,23 @@ for (const entry of readdirSync(productsDir, { withFileTypes: true })) {
 }
 dirs.sort()
 
+const sharedSkillsDir = 'capabilities/shared-skills'
+if (!existsSync(join(ROOT, sharedSkillsDir))) {
+  console.error(`generate-product-skills-roots: 缺少共享技能目录 ${sharedSkillsDir}`)
+  process.exit(1)
+}
+
 const rendered = `/**
  * 生成物，请勿手改（scripts/generate-product-skills-roots.mts）。
  *
- * 产品技能在开发期仓库内的相对目录清单。平台只 import 这份生成物，不写死任何产品路径与 id。
+ * 产品技能与跨能力共享技能在开发期仓库内的相对目录。平台只 import 这份生成物，
+ * 不写死任何产品路径、能力层路径与 id。
  */
 export const PRODUCT_SKILLS_DEV_DIRS = [
 ${dirs.map((dir) => `  '${dir}'`).join(',\n')}
 ] as const
+
+export const SHARED_SKILLS_DEV_DIR = '${sharedSkillsDir}'
 `
 
 // 逐字节比较：内容没变就一个字节都不写——否则 verify 的 postflight 会把「跑一次生成器」

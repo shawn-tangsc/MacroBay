@@ -72,6 +72,8 @@ export function createDshProcess(input: {
   sweepOrphans?: () => void
   /** 观潮 skills 目录：存在就把四个角色的技能挂进各自 preset；不存在就不挂（不写指向不存在目录的 row）。 */
   skillsRoot?: string | undefined
+  /** 跨能力共享技能根：角色挂了共享技能时，路径从它解析。 */
+  sharedSkillsRoot?: string | undefined
   /**
    * 共用写法的渲染结果（唯一来源在 products 的 analystSharedWriting.ts，由调用方注入）。
    * 拿不到就不写预置：宁可花名册空着，也不写一个少了共用写法的 chief。
@@ -226,6 +228,7 @@ export function createDshProcess(input: {
       ...(input.sweepOrphans === undefined ? {} : { sweepOrphans: input.sweepOrphans }),
       ...(input.resolveProxy === undefined ? {} : { resolveProxy: input.resolveProxy }),
       ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
+      ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot }),
       ...(input.sharedWritingBlock === undefined ? {} : { sharedWritingBlock: input.sharedWritingBlock }),
       ...(input.startMcp === undefined ? {} : { startMcp: input.startMcp }),
       ...(input.dsBotEnabled === undefined ? {} : { dsBotEnabled: input.dsBotEnabled }),

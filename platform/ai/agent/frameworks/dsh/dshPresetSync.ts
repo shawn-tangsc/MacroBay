@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { PresetWriteResult } from './dshPresets.ts'
 import { resolveDshConfig } from './dshConfig.ts'
-import { productSkillsRootOf } from './dshProductSkills.ts'
+import { productSkillsRootOf, sharedSkillsRootOf } from './dshProductSkills.ts'
 import { ensureAgentPresets } from './dshPresets.ts'
 import { getPlatformLog } from '@platform/desktop/main/composition/platformCore.ts'
 
@@ -102,10 +102,16 @@ export function startupPresetSync(input: Readonly<{
   })
   const sharedWriting = readSharedWritingBlock()
   const skillsRoot = productSkillsRootOf(input).skillsRoot
+  const sharedSkillsRoot = sharedSkillsRootOf(input).sharedSkillsRoot
   return syncPresetsAtStartup({
     ensure: () => (sharedWriting === undefined
       ? 'skipped: shared-writing-missing'
-      : ensureAgentPresets({ dshHome: join(config.root, 'dsh-home'), sharedWritingBlock: sharedWriting, ...(skillsRoot === undefined ? {} : { skillsRoot }) })),
+      : ensureAgentPresets({
+          dshHome: join(config.root, 'dsh-home'),
+          sharedWritingBlock: sharedWriting,
+          ...(skillsRoot === undefined ? {} : { skillsRoot }),
+          ...(sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot })
+        })),
     log: (event, fields) => { getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) }
   })
 }

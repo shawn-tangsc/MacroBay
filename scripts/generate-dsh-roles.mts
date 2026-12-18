@@ -5,9 +5,12 @@
  * 与 `generate-analyst-shared-writing` 同一条通道：构建期在这里渲染，主进程运行时只读文件。
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoles'
+import { marketIntelligenceSkills } from '../products/market-intelligence/contracts/agentSkills'
+import { sharedSkills } from '../capabilities/shared-skills/index'
 import { agentAvatarAssets } from '../products/market-intelligence/contracts/agentAvatarAssets'
 import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
 import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacPresetPersona'
@@ -24,6 +27,33 @@ const sectionNameOf = (role: (typeof allAgentRoles)[number]): string => {
   return owner
 }
 
+const productSkillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
+const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
+const sharedSkillById = new Map<string, string>(sharedSkills.map((skill) => [skill.id, skill.dir]))
+const skillDirById = new Map<string, string>()
+for (const skill of marketIntelligenceSkills) {
+  const dir = sharedSkillById.get(skill.id)
+    ?? (skill.module?.startsWith('./agents/skills/') ? skill.module.slice('./agents/skills/'.length) : undefined)
+  if (dir === undefined) throw new Error(`generate-dsh-roles: 技能 ${skill.id} 没有可解析的目录`)
+  skillDirById.set(skill.id, dir)
+}
+for (const [id, dir] of sharedSkillById) {
+  if (!skillDirById.has(id)) skillDirById.set(id, dir)
+  if (!existsSync(join(sharedSkillsRoot, dir, 'SKILL.md'))) {
+    throw new Error(`generate-dsh-roles: 共享技能 ${dir} 缺少 SKILL.md`)
+  }
+}
+for (const [id, dir] of skillDirById) {
+  if (!existsSync(join(productSkillsRoot, dir, 'SKILL.md')) && !existsSync(join(sharedSkillsRoot, dir, 'SKILL.md'))) {
+    throw new Error(`generate-dsh-roles: 技能 ${id} 的目录 ${dir} 下没有 SKILL.md`)
+  }
+}
+function resolveSkillDir(id: string): string {
+  const dir = skillDirById.get(id)
+  if (dir === undefined) throw new Error(`generate-dsh-roles: 角色引用了未注册的技能 ${id}`)
+  return dir
+}
+
 const roles = allAgentRoles.map((role) => ({
   id: role.agentId,
   name: role.title,
@@ -33,8 +63,8 @@ const roles = allAgentRoles.map((role) => ({
   // 头像素材归产品角色包：产品契约里写明路径，平台按生成物读，不在平台手抄一份生肖头像表。
   ...(agentAvatarAssets[role.agentId] === undefined ? {} : { avatarAsset: agentAvatarAssets[role.agentId] }),
   // 主目录保留旧字段（旁路按它认「审稿发帖」那一只）；多本技能另给一个数组。
-  skillDir: role.skillIds[0]!.replace(/-skill-v\d+$/u, ''),
-  skillDirs: role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')),
+  skillDir: resolveSkillDir(role.skillIds[0]!),
+  skillDirs: role.skillIds.map((id) => resolveSkillDir(id)),
   tools: [...role.toolIds],
   // 小弟的分类与「不常驻」一起进生成物（平台按 id 派单时不建常驻 bot）。
   ...(role.category === undefined ? {} : { category: role.category }),

@@ -15,7 +15,7 @@ import { startHostAfterPresetSync } from './dshStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 import { getPlatformLog, openExternalFromAgentWindow, loadAgentWindowPlacement, saveAgentWindowPlacement, readWindowWorkAreas, currentPlatformLanguage, displayIdForBounds } from './platformCore'
-import { productSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
+import { productSkillsRootOf, sharedSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { registerDshIpc } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
@@ -130,7 +130,7 @@ export function createDshComposition(input: {
   // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
   const sharedWriting = readSharedWritingBlock()
   /** 技能根只解析一次：子进程与预置写盘读同一份，避免两处各判一个"有没有"。 */
-  const productSkills = productSkillsRootOf(input)
+  const skills = { ...productSkillsRootOf(input), ...sharedSkillsRootOf(input) }
   /** 子进程的家目录：建角色与「角色键→bot id」解析读的是同一处。 */
   const dshHome = join(config.root, 'dsh-home')
 
@@ -148,7 +148,7 @@ export function createDshComposition(input: {
     resolveProxy: () => hostSync.proxyAtSpawn(),
     // 技能来源目录：打包后读 resourcesPath/skills/product、开发期读仓库路径；两处都没有记具名 warn，不许静默不挂
     // （2026-12-06：原来只读 cwd，装完一个技能都读不到）。
-    ...productSkills,
+    ...skills,
     // 共用写法由构建期脚本从产品唯一来源渲染成文件；文件不在就返回 undefined，预置整块不写并留具名日志。
     sharedWritingBlock: sharedWriting,
     onPresetsFailure: (reason) => {
@@ -173,7 +173,7 @@ export function createDshComposition(input: {
         fetchImpl: getPlatformFetch(),
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
         sessionBytes: (botId) => sessionDirBytes(dshHome, botId),
-        ...(productSkills.skillsRoot === undefined ? {} : { skillsRoot: productSkills.skillsRoot }),
+        ...skills,
         // 快照比对用：MCP 工具名集合。
         toolCatalog: resolveProductMcpTools().map((tool) => tool.name),
         ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() }),
@@ -337,7 +337,7 @@ export function createDshComposition(input: {
   const syncPresets = createPresetSync({
     ensure: () => (sharedWriting === undefined
       ? 'skipped: shared-writing-missing'
-      : ensureAgentPresets({ dshHome, sharedWritingBlock: sharedWriting, ...(productSkills.skillsRoot === undefined ? {} : { skillsRoot: productSkills.skillsRoot }) })),
+      : ensureAgentPresets({ dshHome, sharedWritingBlock: sharedWriting, ...skills })),
     isRunning: () => ['ready', 'starting'].includes(process.state().status),
     restart: () => { void process.restart() },
     log: (event, fields) => { getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) }

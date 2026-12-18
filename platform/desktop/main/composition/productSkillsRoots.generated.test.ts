@@ -32,4 +32,10 @@ describe('产品技能目录生成物', () => {
   it('清单不为空（空清单等于「十二只 bot 一个技能都读不到」）', () => {
     expect(discover().length).toBeGreaterThan(0)
   })
+
+  it('共享技能根也由同一份生成物给出，且目录真实存在', () => {
+    const source = readFileSync(GENERATED, 'utf8')
+    expect(source).toContain("export const SHARED_SKILLS_DEV_DIR = 'capabilities/shared-skills'")
+    expect(existsSync(join(ROOT, 'capabilities', 'shared-skills', 'index.ts'))).toBe(true)
+  })
 })

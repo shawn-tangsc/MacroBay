@@ -43,6 +43,7 @@ export type PrepareStartInput = Readonly<{
   sweepOrphans?: () => void
   resolveProxy?: () => Promise<{ decision: DshProxyDecision; bypassRules: string } | null>
   skillsRoot?: string | undefined
+  sharedSkillsRoot?: string | undefined
   sharedWritingBlock?: string | undefined
   startMcp?: () => Promise<{ url: string; token: string } | null>
   dsBotEnabled?: boolean
@@ -125,7 +126,8 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
       : ensureAgentPresets({
           dshHome: join(config.root, 'dsh-home'),
           sharedWritingBlock: input.sharedWritingBlock,
-          ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot })
+          ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
+          ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot })
         })
   if (typeof presetsResult === 'string' && presetsResult.startsWith('failed:')) {
     input.onPresetsFailure?.(presetsResult)
