@@ -3,11 +3,12 @@
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（2026-12-19，F1）：
+ * 现阶段（2026-12-19，F2）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
  *   名册，C3 才切注册表；漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住）。
- * - `cards` / `sources` / `entrypoints` / `texts` 在本包后续批次（域代码、G11-4 两支 parser、资金卡与
- *   资金详情搬入）落地时逐项补声明并升 `version`：此刻写它们就指向还不存在的包内文件，校验会红。
+ * - `sources` 只声明**已经住在包里**的 parser：DeFiLlama TVL 那支随 G11-4 搬入；`cryptoetf` 的
+ *   资金流 parser 要等域代码随包搬完再指，此刻指过去校验会红（`validate.ts` 查文件存在）。
+ * - `cards` / `entrypoints` / `texts` 随域代码与资金卡、资金详情搬入时逐项补，并升 `version`。
  */
 import {
   FUNDS_LEDGER_GOAT_AGENT_ID, fundsLedgerAgentDeclarations, type FundsLedgerAgentDeclaration
@@ -21,13 +22,32 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   name: Readonly<{ 'zh-CN': string; 'en-US': string }>
   dependsOn: readonly string[]
   agents: readonly FundsLedgerAgentDeclaration[]
+  sources: readonly FundsLedgerSourceDeclaration[]
+}>
+
+export type FundsLedgerSourceDeclaration = Readonly<{
+  id: string
+  /** 站点 id（`defillama` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
+  source: string
+  endpoint: string
+  /** 固定间隔才写；走 profile 预设的源项没有固定 cadence。 */
+  cadence?: string
+  parser?: Readonly<{ module: string; export: string }>
 }>
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
   /** 与日历 / 发帖无交集（§11.5.1）：站点底座不是能力 id，故这里为空。 */
   dependsOn: Object.freeze([]),
-  agents: fundsLedgerAgentDeclarations
+  agents: fundsLedgerAgentDeclarations,
+  sources: Object.freeze([
+    Object.freeze({
+      id: 'defillama-tvl',
+      source: 'defillama',
+      endpoint: 'https://api.llama.fi/v2/chains',
+      parser: Object.freeze({ module: './sources/defillamaParser.ts', export: 'parseDefillamaTvlPayload' })
+    })
+  ])
 })
