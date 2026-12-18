@@ -9,17 +9,15 @@ import type { productText } from '../../shared/i18n/productText'
  */
 type ProductTimelineText = typeof productText['zh-CN']['pages']['intelligence']['portal']['analysisTimeline']
 
-export type PackagedAnalysisTimelineText = ProductTimelineText & Readonly<{
-  failureReasons: typeof derivativesText['zh-CN']['failureReasons']
-  triggerStatus: ProductTimelineText['triggerStatus'] & Readonly<{
-    reasons: typeof derivativesText['zh-CN']['triggerStatus']['reasons']
-  }>
+export type PackagedAnalysisTimelineText<T extends ProductTimelineText = ProductTimelineText> = T & Readonly<{
+  failureReasons: Readonly<Record<string, string>>
+  triggerStatus: T['triggerStatus'] & Readonly<{ reasons: Readonly<Record<string, string>> }>
 }>
 
-export function withPackagedReasonText(
-  timeline: ProductTimelineText,
+export function withPackagedReasonText<T extends ProductTimelineText>(
+  timeline: T,
   language: 'zh-CN' | 'en-US'
-): PackagedAnalysisTimelineText {
+): PackagedAnalysisTimelineText<T> {
   const packaged = derivativesText[language]
   return {
     ...timeline,
