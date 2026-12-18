@@ -10,9 +10,9 @@ export {
   etfFlowSignalOutletPolicy,
   isEtfFlowSignalOutletOpen,
   latestCompleteWindow
-} from '@capabilities/funds-ledger'
+} from '@capabilities/funds-ledger/browser'
 export type {
   EtfCumulativeFlowWindow,
   EtfFlowSignalOutlet,
   EtfFlowSignalOutletSwitch
-} from '@capabilities/funds-ledger'
+} from '@capabilities/funds-ledger/browser'

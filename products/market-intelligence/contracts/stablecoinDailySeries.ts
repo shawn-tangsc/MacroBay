@@ -8,11 +8,11 @@ export {
   netFlowForWindow,
   snapshotFromStablecoinSeries,
   summarizeStablecoinSeries
-} from '@capabilities/funds-ledger'
+} from '@capabilities/funds-ledger/browser'
 export type {
   StablecoinSeriesRow,
   StablecoinSeriesSnapshot,
   StablecoinSeriesSummary,
   StablecoinWindowAmount,
   StablecoinWindowDays
-} from '@capabilities/funds-ledger'
+} from '@capabilities/funds-ledger/browser'
