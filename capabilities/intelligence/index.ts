@@ -215,6 +215,9 @@ export {
 export { decideNewsSentimentEscalation, decideNewsSentimentTrigger, itemIdOfEscalationDedupeKey, newsSentimentDedupeKey, newsSentimentEligible, newsSentimentEscalationDedupeKey, newsSentimentEscalationTriggerKey, newsSentimentTriggerKey, newsSentimentTriggerPolicy } from './news-sentiment/newsSentimentTriggerPolicy'
 export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentimentTriggerInput } from './news-sentiment/newsSentimentTriggerPolicy'
 
+/* ── 端口类型（产品适配器实现时跨根引用；只导出真有消费者的） ── */
+export type { SourceCoveragePort, SourceInjectionPort } from './contracts/newsSentimentPorts'
+
 /* ── 留底座的过渡转发（canonical 在 @capabilities/data-sources，G11 收口时收回） ──
  * 这两件 schema 的消费者在采集底座内部（sourceAdapter / intelligenceSource / monitoringScope /
  * 日历与源定义），随包搬会让 data-sources 反向 import 能力包（G11 红），所以真源留在底座。

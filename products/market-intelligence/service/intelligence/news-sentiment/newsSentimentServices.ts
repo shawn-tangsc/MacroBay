@@ -8,11 +8,10 @@ import type { createStructuredModelInvocationService } from '@platform/ai/invoca
 
 import {intelligenceHttpRequest } from '@capabilities/data-sources'
 import {INTELLIGENCE_DEFAULT_USER_AGENT } from '@capabilities/data-sources'
-import {listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import { resolveRuntimeConfig } from '../application/sourceServices'
-import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 import { createNewsBodyUrlFailuresStore } from '@capabilities/intelligence'
+import { createNewsSentimentSourcePorts } from './newsSentimentPortAdapters'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from '@capabilities/intelligence'
@@ -192,17 +191,18 @@ export function createNewsSentimentServices(
       const profiles = await profileStore.listProfiles()
       const enabledSourceIds = new Set(profiles.filter((profile) => profile.enabled).map((profile) => profile.sourceId))
       const profileBySource = new Map(profiles.map((profile) => [profile.sourceId, profile]))
-      const definitions = listIntelligenceSourceDefinitions().filter((definition) =>
+      const { injection, coverage } = createNewsSentimentSourcePorts()
+      const definitions = injection.catalog.list().filter((definition) =>
         (NEWS_SENTIMENT_SOURCE_IDS as readonly string[]).includes(definition.sourceId)
       )
-      const coverage = buildSourceCoverageAsOf({
+      const coverageRows = coverage({
         definitions,
         runtimeStates: pipeline.listRuntimeStatesAsOf(asOf),
         items: pipeline.listItems(),
         asOf,
         enabledSourceIds
       })
-      return summarizeNewsSentimentReadiness(coverage.map((row) => {
+      return summarizeNewsSentimentReadiness(coverageRows.map((row) => {
         // The cycle comes from the resolver the scheduler itself uses, so the card's idea of
         // "old" cannot drift away from how often this source is really collected.
         const definition = definitions.find((entry) => entry.sourceId === row.sourceId)
