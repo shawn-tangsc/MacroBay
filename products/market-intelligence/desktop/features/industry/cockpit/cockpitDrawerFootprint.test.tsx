@@ -9,7 +9,7 @@ import { productText } from '../../../shared/i18n/productText'
 import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
-import type { CockpitLiquidationSource } from './cockpitCardSources'
+import type { CockpitLiquidationSource } from '@capabilities/derivatives/ui'
 import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
 

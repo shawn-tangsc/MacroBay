@@ -14,7 +14,7 @@ import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRunti
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
 import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
-import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
+import { cockpitCardAsOf, type CockpitLiquidationSource } from '@capabilities/derivatives/ui'
 import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
 import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from '@capabilities/derivatives/ui'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'

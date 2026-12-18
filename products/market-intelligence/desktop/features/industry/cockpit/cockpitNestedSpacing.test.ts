@@ -14,8 +14,13 @@ import { describe, expect, it } from 'vitest'
  * 这两条是**文本断言**，不是行为红证（CSS 在 happy-dom 里不做真布局）。真机口径写在下面对应用例的
  * 注释里：598×186 那个抽屉里的左右边距应是 **16**（不是 24/32），卡面与上一行之间是一段空白。
  */
-const css = (file: string): string =>
-  readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit', file), 'utf8')
+const css = (file: string): string => {
+  // cockpitCard.css 已随卡面进能力包；cockpitDrawer.css 还在产品侧。
+  const base = file === 'cockpitCard.css'
+    ? 'capabilities/derivatives/ui/cockpit'
+    : 'products/market-intelligence/desktop/features/industry/cockpit'
+  return readFileSync(resolve(process.cwd(), base, file), 'utf8')
+}
 
 /** 取一条规则块（第一个 `{` 到匹配的 `}`）。 */
 function block(source: string, selector: string): string {

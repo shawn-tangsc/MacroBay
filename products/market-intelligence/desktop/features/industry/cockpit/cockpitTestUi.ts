@@ -2,6 +2,7 @@ import type { DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 
 import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
+import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextTable'
 
 /**
@@ -14,6 +15,7 @@ export function cockpitTestUi(locale: 'zh-CN' | 'en-US' = 'zh-CN'): DerivativesU
   return Object.freeze({
     text: (key: string, params?: Readonly<Record<string, string | number>>) => resolveProductTextKey(locale, key, params),
     zodiac: Object.freeze({ mark: CardZodiacMark, name: CardZodiacName }),
-    sideDrawer: MiSideDrawer
+    sideDrawer: MiSideDrawer,
+    zodiacPortrait: dogUrl
   })
 }

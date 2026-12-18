@@ -1,7 +1,9 @@
 import { useState } from 'react'
 
-import { useDashboardFootprint, useDashboardLiquidationOverlay, useDashboardRatio } from '@capabilities/derivatives/ui'
-import type { DerivativesReadRuntime } from '@capabilities/derivatives/ui'
+import { useDashboardFootprint } from '../read/useDashboardFootprint'
+import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
+import { useDashboardRatio } from '../read/useDashboardRatio'
+import type { DerivativesReadRuntime } from '../read/readRuntime'
 
 
 /**

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
  * 切片规则：每只表连同它自己的标签与读数单独成一个 SVG（viewBox 贴紧自身），
  * **卡头那几样（头像、标题、OBS、BTC/ETH 药丸）一个都不带**，不是靠 CSS 藏。
  */
-const DIR = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/assets')
+const DIR = resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets')
 
 const SLICES = [
   { file: 'perp-dial-flow.svg', ids: ['f_faceG', 'lv1', 'lv2', 'lblFlow'] },

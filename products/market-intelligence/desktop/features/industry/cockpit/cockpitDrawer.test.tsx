@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from './CockpitCardSlot'
+import { CockpitCardSlot } from '@capabilities/derivatives/ui'
 import { CockpitDrawer, cockpitDrawerWidthPx } from './CockpitDrawer'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
 import { cockpitTestUi } from './cockpitTestUi'

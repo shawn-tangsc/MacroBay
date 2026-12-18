@@ -15,7 +15,7 @@ vi.mock('../../../shared/ipc/intelligenceFuturesCrowdingClient', () => ({
 
 import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
 import { intelligenceFuturesCrowdingClient } from '../../../shared/ipc/intelligenceFuturesCrowdingClient'
-import { useCockpitCardSources } from './cockpitCardSources'
+import { useCockpitCardSources } from '@capabilities/derivatives/ui'
 
 /**
  * 卡面中表那份清算读取（2026-12-09 用户拍板，Chief 定口径）。

@@ -31,7 +31,7 @@ describe('卡名与子鼠卡同档', () => {
    */
   it('卡头内边距与卡头→正文间距与子鼠卡同一套（卡壳 12 / 卡头 0 / gap 8）', () => {
     const cross = read('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css')
-    const ours = read('products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css')
+    const ours = read('capabilities/derivatives/ui/cockpit/cockpitCard.css')
     // 卡壳：两边都是 12 的卡内距 + 8 的卡体间距。
     expect(block(cross, '.mi-cross-asset {')).toContain('padding: 12px')
     expect(block(cross, '.mi-cross-asset {')).toContain('gap: 8px')
@@ -49,7 +49,7 @@ describe('卡名与子鼠卡同档', () => {
       '.mi-cross-asset [data-card-title-with-zodiac]'
     )
     const ours = block(
-      read('products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'),
+      read('capabilities/derivatives/ui/cockpit/cockpitCard.css'),
       '.mi-cockpit-card__head h2'
     )
     expect(baseline, '子鼠卡的卡名规则没找到').not.toBe('')
@@ -63,7 +63,7 @@ describe('卡名与子鼠卡同档', () => {
       expect(ours, `本卡卡名缺 ${declaration}`).toContain(declaration)
     }
     // 卡名那一行不许带自定义字距（子鼠那边是默认 normal）：字距只允许出现在 `.mi-cockpit-card__name` 上设为 0。
-    expect(block(read('products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), '.mi-cockpit-card__name'))
+    expect(block(read('capabilities/derivatives/ui/cockpit/cockpitCard.css'), '.mi-cockpit-card__name'))
       .toContain('letter-spacing: 0')
   })
 })

@@ -12,11 +12,13 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState, PositioningCells } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
-import { CockpitCardSlot } from './CockpitCardSlot'
+import { CockpitCardSlot } from '@capabilities/derivatives/ui'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
+
+const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
 
 /**
  * 2026-12-09 卡面三条坏点的守卫：**走真实挂载路径**（宿主 → `CockpitCardSlot` → 美术层），
@@ -297,7 +299,7 @@ describe('一段数据坏了不拖死整卡', () => {
   it('多空比那一步抛错：读数与价位尺照常写，只记下坏掉的那一步', async () => {
     const { renderCockpitCard } = await import('@capabilities/derivatives/ui')
     const { cockpitRenderFromView, cockpitCardView } = await import('@capabilities/derivatives/ui')
-    const artwork = (await import('./assets/perp-cockpit-v13-artwork.svg?raw')).default
+    const artwork = artworkRaw
     const root = document.createElement('div')
     root.innerHTML = artwork
     document.body.append(root)
@@ -392,7 +394,7 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
     expect(entry!.getAttribute('type')).toBe('button')
     // 反向断言：整块大按钮不许回来。
     expect(host.querySelector('.mi-cockpit-card__entry'), '整块大按钮又回来了').toBeNull()
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitCard.css'), 'utf8')
     expect(css).not.toContain('.mi-cockpit-card__entry')
   })
 
@@ -599,7 +601,7 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
    * 美术层里那三样藏掉；旧整块按钮的样式一条不许留。
    */
   it('卡头契约：DOM 卡头、卡名 13/650、右角动作推右、美术层三处隐藏', () => {
-    const css = readFileSync(resolve(__dirname, 'cockpitCard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitCard.css'), 'utf8')
     const name = css.slice(css.indexOf('.mi-cockpit-card__name {'), css.indexOf('}', css.indexOf('.mi-cockpit-card__name {')))
     expect(name).toContain('font-size: var(--font-card-title);')
     expect(name).toContain('font-weight: 650;')

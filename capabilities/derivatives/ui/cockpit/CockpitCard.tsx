@@ -8,13 +8,13 @@ import { Info, Maximize2 } from 'lucide-react'
 import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 
-import type { CockpitCardText, DerivativesUiRuntime } from '@capabilities/derivatives/ui'
-import { renderCockpitCard, type CockpitCardRender } from '@capabilities/derivatives/ui'
-import { cockpitTracePayload } from '@capabilities/derivatives/ui'
+import type { CockpitCardText } from './cockpitText'
+import type { DerivativesUiRuntime } from '../runtime'
+import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
+import { cockpitTracePayload } from './cockpitTrace'
 
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 // 位图用 `?inline` 拿 data URI：构建后不再依赖相对路径，且 RGBA 原样保留（不许转 JPEG）。
-import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import faceUrl from './assets/perp-flow-face.png?inline'
 import needleUrl from './assets/perp-needle-cut.png?inline'
 import needleGreenUrl from './assets/perp-needle-green.png?inline'
@@ -69,26 +69,22 @@ export type CockpitCardProps = Readonly<{
  * 守卫：`cockpitArtworkMotion.test.ts`（资产里出现任何 `animate*` 元素即红）。
  */
 
-/** 美术层里的外链切图换成模块 URL：一处替换，避免再拷一份 svg 进仓库。 */
-const ARTWORK: string = artworkRaw
-  // `replaceAll`：针切图在美术层里出现三次、铬钮两次，只换第一处就是三个破图。
-  .replaceAll('{{ASSET:perp-zodiac-dog.jpg}}', dogUrl)
-  .replaceAll('{{ASSET:perp-flow-face.png}}', faceUrl)
-  .replaceAll('{{ASSET:perp-needle-cut.png}}', needleUrl)
-  .replaceAll('{{ASSET:perp-needle-green.png}}', needleGreenUrl)
-  .replaceAll('{{ASSET:perp-needle-red.png}}', needleRedUrl)
-  .replaceAll('{{ASSET:perp-hub-cut.png}}', hubUrl)
-  .replaceAll('{{ASSET:perp-ring-v3.png}}', ringUrl)
-  .replaceAll('{{ASSET:perp-base-cut.png}}', baseUrl)
-
 /**
- * `{ __html }` **对象本身**必须是模块级常量。
- *
- * 每帧/每次渲染新建一个 `{ __html: ARTWORK }` 时，React 会把「危险 HTML 变了」当成真事、
- * 重新设置整段 innerHTML——整卡闪一下就是这么来的（2026-12-08 真机：关掉指针动效后仍整卡闪）。
- * 字符串相同不够，对象引用也要相同，React 才会认为这块内容没变。
+ * 美术层里的外链切图换成模块 URL：一处替换，避免再拷一份 svg 进仓库。
+ * 生肖头像那一张由产品经运行时注入（`ui.zodiacPortrait`），切图本身留在产品侧。
  */
-const ARTWORK_HTML = Object.freeze({ __html: ARTWORK })
+function buildArtwork(portrait: string): string {
+  return artworkRaw
+    // `replaceAll`：针切图在美术层里出现三次、铬钮两次，只换第一处就是三个破图。
+    .replaceAll('{{ASSET:perp-zodiac-dog.jpg}}', portrait)
+    .replaceAll('{{ASSET:perp-flow-face.png}}', faceUrl)
+    .replaceAll('{{ASSET:perp-needle-cut.png}}', needleUrl)
+    .replaceAll('{{ASSET:perp-needle-green.png}}', needleGreenUrl)
+    .replaceAll('{{ASSET:perp-needle-red.png}}', needleRedUrl)
+    .replaceAll('{{ASSET:perp-hub-cut.png}}', hubUrl)
+    .replaceAll('{{ASSET:perp-ring-v3.png}}', ringUrl)
+    .replaceAll('{{ASSET:perp-base-cut.png}}', baseUrl)
+}
 
 /** 内容签名：只有读数真的变了才写 DOM；父级每轮重渲染不再重写美术层的图与尺。 */
 function renderSignature(render: CockpitCardRender): string {
@@ -98,6 +94,7 @@ function renderSignature(render: CockpitCardRender): string {
 export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
   const { text: resolveText, zodiac } = props.ui
+  const artworkHtml = useMemo(() => Object.freeze({ __html: buildArtwork(props.ui.zodiacPortrait) }), [props.ui.zodiacPortrait])
 
   const render = useMemo(() => props.render, [props.render])
 
@@ -207,7 +204,7 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
       </div>
       {/* OBS 行改由 DOM 渲染（11/1.5/400 muted），落在美术层原来那行的位置上，不留空。 */}
       <p className="mi-cockpit-card__obs" data-cockpit-obs="1">{props.render.obs}</p>
-      <div className="mi-cockpit-card__artwork" ref={host} dangerouslySetInnerHTML={ARTWORK_HTML} />
+      <div className="mi-cockpit-card__artwork" ref={host} dangerouslySetInnerHTML={artworkHtml} />
       {/* 美术层：`__html` 是模块级常量对象，React 只在首次挂载时写一次（重渲染不会重设）。 */}
     </div>
   )

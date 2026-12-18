@@ -15,10 +15,10 @@ import { CockpitDrawerSections } from './CockpitDrawerSections'
 import {
   cockpitDialGeometry, DIAL_HALF_SPAN_DEG, DIAL_HUB_PX, DIAL_HUB_RATIO, DIAL_NEEDLE_PX, DIAL_NEEDLE_RATIO
 } from '@capabilities/derivatives/ui'
-import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
-import flowRaw from './assets/perp-cockpit-dial-flow.svg?raw'
-import riskRaw from './assets/perp-cockpit-dial-risk.svg?raw'
-import remainRaw from './assets/perp-cockpit-dial-remain.svg?raw'
+const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
+const flowRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-dial-flow.svg'), 'utf8')
+const riskRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-dial-risk.svg'), 'utf8')
+const remainRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-dial-remain.svg'), 'utf8')
 
 /**
  * 抽屉 SVG 与卡面美术层同一个形状（界面设计拒签第 6 条）。
@@ -141,7 +141,7 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
    * 卡头也不再贴卡边。
    */
   it('卡根 12 内距，美术层 −12 抵消：内容左缘由美术层 x=21 照旧提供', () => {
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitCard.css'), 'utf8')
     const card = css.slice(css.indexOf('.mi-cockpit-card {'))
     expect(card.slice(0, card.indexOf('.mi-cockpit-card__artwork {'))).toContain('padding: 12px')
     // 美术层抵消这条内距：少写它，SVG 会被两侧各挤 12，卡面几何跟着变。
@@ -151,7 +151,7 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
   })
 
   it('表盘底图已抹掉 FEAR / GOOD：内容哈希钉住，换回原图就红', () => {
-    const face = readFileSync(resolve(__dirname, 'assets/perp-flow-face.png'))
+    const face = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-flow-face.png'))
     expect(createHash('sha256').update(face).digest('hex'))
       .toBe('a879ddebab044f18a2209c5b58a4821ba2606b1f5efff4601f67c7df05868c1b')
   })

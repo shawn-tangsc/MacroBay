@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -15,10 +17,11 @@ import { describe, expect, it } from 'vitest'
  * 为什么守「全部资产」而不是只守卡面那一张：三张表（卡面、抽屉表体、旧副本）是同一份美术层的拷贝，
  * 只堵住被 import 的那一张，下一处换成另一张拷贝就又把火点起来。
  */
-const assets = import.meta.glob('./assets/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<
-  string,
-  string
->
+const ASSET_DIR = resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets')
+const assets: Record<string, string> = Object.fromEntries(
+  readdirSync(ASSET_DIR).filter((name) => name.endsWith('.svg'))
+    .map((name) => [`assets/${name}`, readFileSync(resolve(ASSET_DIR, name), 'utf8')])
+)
 
 describe('驾驶舱美术层：不许无休止动效', () => {
   it('资产目录里的 SVG 一个 animateTransform 都没有（动画元素本身删净，不是只删 indefinite）', () => {

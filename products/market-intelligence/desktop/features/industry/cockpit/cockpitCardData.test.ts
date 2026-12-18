@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from '@capabilities/derivatives/ui'
 import { staticCockpitRender } from '@capabilities/derivatives/ui'
-import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
+const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
 import type { CockpitCardText } from '@capabilities/derivatives/ui'
 
 /**
@@ -512,7 +512,7 @@ describe('加载文案是必填的（缺了是装配错，不是屏上退回「�
 
 describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
   it('CSS 里有四组 @keyframes 与四个摆动组，且带 will-change', () => {
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitCard.css'), 'utf8')
     for (const phase of ['f', 'o', 'c1', 'c2']) expect(css).toContain(`@keyframes ck-wobble-${phase}`)
     expect(css).toContain('will-change: transform')
     // 摆幅不许超过 ±1.5°：关键帧里的角度值逐个过一遍。
@@ -527,10 +527,10 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
     // 找不到文件必须是红，不是跳过。
     const capabilityDir = resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit')
     const scanned: ReadonlyArray<readonly [string, string]> = [
-      ['CockpitCard.tsx', productDir],
+      ['CockpitCard.tsx', capabilityDir],
       ['cockpitCardApply.ts', capabilityDir],
       ['cockpitStaticRender.ts', capabilityDir],
-      ['CockpitCardSlot.tsx', productDir]
+      ['CockpitCardSlot.tsx', capabilityDir]
     ]
     for (const [name, dir] of scanned) {
       const source = readFileSync(resolve(dir, name), 'utf8')
@@ -542,12 +542,12 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
 
 describe('BTC/ETH 标签不许拦截点击（用户 2026-12-08 报：点标签变选中文字）', () => {
   it('文字节点 pointer-events:none、tab 容器 user-select:none、处理绑在 rect 上', () => {
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitCard.css'), 'utf8')
     expect(css).toContain('.mi-cockpit-card #tabG text {\n  pointer-events: none;')
     expect(css).toContain('user-select: none')
     expect(css).toContain('-webkit-user-select: none')
     // 点击必须绑在 rect（tabB/tabE）上：绑到文字节点就又会变成选中文字。
-    const apply = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/CockpitCard.tsx'), 'utf8')
+    const apply = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/CockpitCard.tsx'), 'utf8')
     expect(apply).toContain("root.querySelector<SVGGElement>(`#${pair.id}`)")
     expect(apply).not.toContain('tabBt`.onclick')
   })

@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
-import { CockpitCardSlot } from './CockpitCardSlot'
+const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
+import { CockpitCardSlot } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 
 /**

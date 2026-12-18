@@ -16,7 +16,7 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 import { PositioningPanel } from '../positioning/PositioningPanel'
 import { WindowTabs } from '../positioning/positioningWindowTabs'
-import { CockpitDrawerDials } from './CockpitDrawerDials'
+import { CockpitDrawerDials } from '@capabilities/derivatives/ui'
 import { CockpitLiquidationBars } from '@capabilities/derivatives/ui'
 import {
   CockpitLiquidationOrders, CockpitLiquidationMap,
@@ -33,7 +33,7 @@ import { liquidationOverlayBands } from '../positioning/positioningFootprintMode
 import { footprintDensityPolicy } from '@capabilities/derivatives/ui'
 import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
 import { positioningLiquidationNote } from '../positioning/positioningLiquidationNote'
-import type { CockpitLiquidationSource } from './cockpitCardSources'
+import type { CockpitLiquidationSource } from '@capabilities/derivatives/ui'
 import type { useDashboardRatio } from '@capabilities/derivatives/ui'
 import type { useDashboardFootprint } from '@capabilities/derivatives/ui'
 import type { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitCardSlot } from './CockpitCardSlot'
+import { CockpitCardSlot } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 
 /**

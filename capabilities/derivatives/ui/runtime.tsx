@@ -51,4 +51,6 @@ export type DerivativesUiRuntime = Readonly<{
   text: DerivativesUiText
   zodiac: DerivativesZodiacPair
   sideDrawer: ComponentType<DerivativesSideDrawerProps>
+  /** 卡头那张生肖头像（data URI）：切图归产品，包内不 import 产品资源。 */
+  zodiacPortrait: string
 }>
