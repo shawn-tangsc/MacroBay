@@ -1,4 +1,4 @@
-import { newsSentimentTriggerKey } from '@capabilities/intelligence'
+import { newsSentimentTriggerKey } from './newsSentimentTriggerPolicy'
 
 /**
  * 「这条新闻的自动分析到底跑没跑、没跑是因为哪一条」的只读判读（用户 2026-11-27 定）。

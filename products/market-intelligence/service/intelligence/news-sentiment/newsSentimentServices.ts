@@ -21,7 +21,7 @@ import { createNewsMaterialStoreOrUndefined } from '../store/newsMaterialStore'
 import { resolveNewsSentimentModel } from '@capabilities/intelligence'
 import type { createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import type { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
-import type { NewsSentimentAutoAnalysisRead } from './newsSentimentAutoAnalysis'
+import type { NewsSentimentAutoAnalysisRead } from '@capabilities/intelligence'
 
 export type NewsSentimentServiceDeps = Readonly<{
   pipeline: IntelligencePipeline

@@ -189,6 +189,12 @@ export { NEWS_SENTIMENT_STORAGE_REASONS, newsSentimentStorageReasonOfMessage } f
 export type { NewsSentimentStorageReason } from './contracts/newsSentimentStorage'
 export { newsWorkLogContentOf, newsWorkLogSummaryOf, newsWorkLogTextOf } from './contracts/newsWorkLogContent'
 export type { NewsWorkLogContent, NewsWorkLogJudgement } from './contracts/newsWorkLogContent'
+export {
+  resolveNewsSentimentAutoAnalysis,
+  type NewsSentimentAutoAnalysisRead,
+  type NewsSentimentAutoAnalysisView
+} from './news-sentiment/newsSentimentAutoAnalysis'
+export { createNewsSentimentRetentionTarget } from './news-sentiment/newsSentimentRetention'
 export { decideNewsSentimentEscalation, decideNewsSentimentTrigger, itemIdOfEscalationDedupeKey, newsSentimentDedupeKey, newsSentimentEligible, newsSentimentEscalationDedupeKey, newsSentimentEscalationTriggerKey, newsSentimentTriggerKey, newsSentimentTriggerPolicy } from './news-sentiment/newsSentimentTriggerPolicy'
 export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentimentTriggerInput } from './news-sentiment/newsSentimentTriggerPolicy'
 

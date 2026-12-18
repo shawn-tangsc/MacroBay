@@ -1,4 +1,4 @@
-import type { NewsSentimentAutoAnalysisView } from '../../../../service/intelligence/news-sentiment/newsSentimentAutoAnalysis'
+import type { NewsSentimentAutoAnalysisView } from '@capabilities/intelligence'
 
 /**
  * 资讯行尾那句「这条新闻的自动分析到哪一步」。

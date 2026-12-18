@@ -19,7 +19,7 @@ import {
 import type { NewsSentimentStore } from '@capabilities/intelligence'
 import { isRoutineNewsNotice } from '@capabilities/intelligence'
 import { isAdmittedNewsItem } from '@capabilities/intelligence'
-import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
+import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from '@capabilities/intelligence'
 import { logQueryUnavailable } from '@capabilities/intelligence'
 
 export type NewsSentimentItemView = {

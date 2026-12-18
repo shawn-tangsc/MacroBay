@@ -1,5 +1,5 @@
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
+import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from '@capabilities/intelligence'
 import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 

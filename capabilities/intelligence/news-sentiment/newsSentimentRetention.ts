@@ -1,5 +1,5 @@
-import type { RetainedStore } from '../retention/marketHistoryRetentionJob'
-import type { NewsSentimentStore } from '@capabilities/intelligence'
+import type { RetainedStore } from '@capabilities/data-sources'
+import type { NewsSentimentStore } from './newsSentimentStore'
 
 const DAY_MS = 24 * 3_600_000
 
@@ -25,7 +25,7 @@ export function newsSentimentRetentionCutoffs(atMs: number): NewsSentimentRetent
 }
 
 /**
- * 把舆情库接进既有的每日清理 job（`market-intelligence.retain-market-history`）。
+ * 把舆情库接进既有的每日清理 job（`retain-market-history`；产品注册时自己拼前缀，能力层不点名产品）。
  *
  * 这里不注册任何调度：任务、时钟与启动那一次都归那个 job，舆情只是它的一站。两张表各有自己的
  * 时钟（正文按抓取时间、判断按评分时间），所以 `oldestKeptAtMs` 返回 null——把两串时间压成一个

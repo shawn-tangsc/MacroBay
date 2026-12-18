@@ -12,7 +12,7 @@ import { analysisIoCutoffs, logAnalysisIoRetention } from './analysisIoRetention
 import { analysisTriggerLedgerCutoffIso } from './analysisTriggerLedgerRetention'
 import { predictionLedgerCutoffIso } from './predictionLedgerRetention'
 import type { BarRetentionCutoffs } from '@capabilities/data-sources'
-import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
+import { createNewsSentimentRetentionTarget } from '@capabilities/intelligence'
 import { createRawRecordRetentionTarget, logRawRecordRetention } from '@capabilities/data-sources'
 import type { RawRecordStore } from '@capabilities/data-sources'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
