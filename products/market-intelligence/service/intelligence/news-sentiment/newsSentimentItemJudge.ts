@@ -2,7 +2,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 
 import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '@capabilities/intelligence'
 import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from '@capabilities/intelligence'
-import { scoreWithFieldQuestions, type FieldAudienceState, type FieldCallResult, type FieldQuestionMessage } from './newsSentimentFieldScoring'
+import { scoreWithFieldQuestions, type FieldAudienceState, type FieldCallResult, type FieldQuestionMessage } from '@capabilities/intelligence'
 
 /**
  * 一条新闻 → 一次判定：两条通道共用一个出口。

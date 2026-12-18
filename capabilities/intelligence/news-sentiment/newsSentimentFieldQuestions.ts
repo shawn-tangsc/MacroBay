@@ -1,8 +1,8 @@
-import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import type { NewsScoringLanguage } from '../contracts/newsScoringLanguage'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
-import { DIRECTION_SYSTEM } from '@capabilities/intelligence'
-import type { NewsSentimentEventKind } from '@capabilities/intelligence'
+import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
+import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 
 /**
  * 逐字段短问的**问法与解析**（从 `newsSentimentFieldScoring.ts` 拆出来：那个文件贴着 500 行门禁，
@@ -15,7 +15,7 @@ import type { NewsSentimentEventKind } from '@capabilities/intelligence'
 export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'reason' | 'title' | 'audience'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
-export type FieldScoringLanguage = AppLanguage
+export type FieldScoringLanguage = NewsScoringLanguage
 
 export type FieldQuestionMessage = Readonly<{ role: 'system' | 'user'; content: string }>
 

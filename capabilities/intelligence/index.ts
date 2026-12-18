@@ -208,6 +208,17 @@ export {
 } from './store/newsMaterialStore'
 export { createNewsMaterialReadAccess, type NewsMaterialReadResult } from './store/newsMaterialReadAccess'
 export {
+  fitMessages,
+  parseTitleAnswer,
+  type FieldQuestionMessage
+} from './news-sentiment/newsSentimentFieldQuestions'
+export {
+  fieldFailureCode,
+  scoreWithFieldQuestions,
+  type FieldAudienceState,
+  type FieldCallResult
+} from './news-sentiment/newsSentimentFieldScoring'
+export {
   readNewsMagnitudeOf,
   readNewsMagnitudeOfMaterials,
   type NewsMagnitudeStore

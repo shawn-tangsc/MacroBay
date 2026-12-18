@@ -4,7 +4,7 @@ import type { NewsSentimentJudgment, NewsSentimentRecord } from '@capabilities/i
 import { resolveTranslationModel } from '@capabilities/data-sources'
 import { buildNewsSentimentRecord } from '@capabilities/intelligence'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
-import { fieldFailureCode, fitMessages, parseTitleAnswer } from './newsSentimentFieldScoring'
+import { fieldFailureCode, fitMessages, parseTitleAnswer } from '@capabilities/intelligence'
 import { isUsableChineseTitle } from '@capabilities/intelligence'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import type { NewsSentimentInvokeText } from './newsSentimentItemJudge'
