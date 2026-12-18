@@ -25,6 +25,10 @@ describe('产品词守卫', () => {
     expect(isProductVocabulary("eventTypeId: 'market-intelligence.briefing.failed'")).toBe(true)
     expect(isProductVocabulary("moduleId: 'OI'")).toBe(true)
     expect(isProductVocabulary("const asset = 'ETF'")).toBe(true)
+    expect(isProductVocabulary('const handler = getBriefingPoster')).toBe(true)
+    expect(isProductVocabulary('const scope = newsSentiment')).toBe(true)
+    expect(isProductVocabulary('const rows = etfFlows')).toBe(true)
+    expect(isProductVocabulary('const product = marketIntelligence')).toBe(true)
   })
 
   it('不误伤通用词：platform 前缀、普通英文、缩写只在独立成词时算', () => {
@@ -32,6 +36,8 @@ describe('产品词守卫', () => {
     expect(isProductVocabulary('const taskName = user name value')).toBe(false)
     // `VOID` / `OFFER` 里的 OI / ET 不该被当成资产缩写。
     expect(isProductVocabulary('const VOIDED = OFFERING')).toBe(false)
+    expect(isProductVocabulary('const market = 1')).toBe(false)
+    expect(isProductVocabulary('const oil = pointOf')).toBe(false)
   })
 
   it('新增命中即红', () => {

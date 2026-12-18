@@ -18,7 +18,7 @@
     "platform/channels/briefingPosterReadRegistry.ts": "通道/海报线 · 海报表读口注册表以产品「简报」概念命名，应泛化为产品注册 kind/读口 · 海报能力迁移收口后删",
     "platform/desktop/main/channelImageSource.ts": "通道/海报线 · kind 'briefing-poster' 硬编码在平台，应改字符串并由产品注册 kind · 海报能力迁移收口后删",
     "platform/desktop/main/composition/channelImageWiring.ts": "通道/海报线 · 'briefing-poster' kind 装配硬编码，随通道图像源改为产品注册 · 海报能力迁移收口后删",
-    "platform/i18n/notificationCopy.ts": "通知线 · 历史兼容键 notification.action.open-briefing，库中使用记录归零后删除（保留期 30 天） · 归零后删",
+    "platform/i18n/notificationCopy.ts": "通知线 · 历史兼容键 notification.action.open-briefing，库中历史记录仍需渲染 · 库里使用该键的记录归零后删（保留期 30 天）",
     "platform/notifications/contracts/notificationDedupeKeys.ts": "通知线 · ModuleId 闭集 'OI'|'ETF'|'FR' 与 product→module 归一表留在平台，归一表应交产品通知贡献/manifest · 通知贡献化后删",
     "platform/storage/aiTokenUsage.ts": "平台设置（存储记账） · task_kind 枚举含 'briefing'，记账只应存通用任务类、产品侧给映射 · 产品任务类可注册后删",
     "platform/storage/channelPosterOutbox.ts": "通道/海报线 · kind 'briefing-poster' 硬编码在平台，应改字符串并由产品注册 kind · 海报能力迁移收口后删",
