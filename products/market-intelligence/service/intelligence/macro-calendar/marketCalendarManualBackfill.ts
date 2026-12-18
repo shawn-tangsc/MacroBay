@@ -2,10 +2,10 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 import { tierOfMetricKey } from '@capabilities/event-watch'
-import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from './calendarTaskDurations'
+import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from '@capabilities/event-watch'
 import {
   enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
-} from './marketCalendarWebBackfill'
+} from '@capabilities/event-watch'
 import {
   recordEvidenceTaskSteps, type EvidenceGroupQueuedRow, type EvidenceGroupTask,
   type ManualBackfillLogFn, type ManualEvidenceGroupPort

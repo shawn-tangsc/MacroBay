@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMacroCalendarSqlite } from './macroCalendarSqlite'
-import { migrateMacroCalendarSchema } from './macroCalendarSchema'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { writeCalendarDayNotes } from '@capabilities/event-watch'
 import { marketStructureEventKey, marketStructurePolicy, writeMarketStructureSchedule } from './marketStructureWrite'

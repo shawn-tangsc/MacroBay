@@ -15,7 +15,7 @@
 
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
-import { ensureCalendarStandardTables } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { promoteSourceIdentities } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarSourcePromotion'
 
 const [databasePath, ...flags] = process.argv.slice(2)

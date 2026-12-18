@@ -6,7 +6,7 @@ import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 import { createCalendarInterpretationIoStore } from '../intelligence/macro-calendar/interpretation/calendarInterpretationIoStore'
-import { migrateMacroCalendarSchema } from '../intelligence/macro-calendar/macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 
 /**
  * **解读正文由 DSH 丑牛写**（用户 2026-12-15）：装配出来的生成器要打 DSH 端口，

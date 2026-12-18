@@ -1,6 +1,6 @@
 import type { AgentEvidenceRef, AgentFact } from '../../../contracts/marketAnalysisContracts'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
-import { marketCalendarObservationPolicy, readMarketCalendarObservations } from '../macro-calendar/marketCalendarObservationNormalization'
+import { marketCalendarObservationPolicy, readMarketCalendarObservations } from '@capabilities/event-watch'
 import { isVisibleAsOf } from './asOfVisibility'
 import { projectMacroCalendar } from './marketAnalysisContextProjection'
 import type { MacroCalendarEventContextReads } from './macroCalendarEventContextAdapter'

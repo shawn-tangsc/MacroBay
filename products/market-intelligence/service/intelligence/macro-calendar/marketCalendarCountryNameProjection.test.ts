@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { createMarketCalendarEventRepository } from './0xrouter-calendar/marketCalendarEventRepository'
+import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
 import { createMarketCalendarPublicQueryService } from './0xrouter-calendar/marketCalendarPublicQueryService'
 import type { MarketCollectionContext } from '@capabilities/event-watch'
 import { parseNarwhalCalendarPage } from '@capabilities/event-watch'

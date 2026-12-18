@@ -1,5 +1,5 @@
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
-import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
+import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 
 /**

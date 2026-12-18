@@ -10,7 +10,7 @@ import {
   normalizeMarketCalendarEvent,
   type MacroCalendarProviderObservation,
   type MacroCalendarProviderObservationSet
-} from '../macro-calendar/marketCalendarObservationNormalization'
+} from '@capabilities/event-watch'
 import { selectMacroCalendarAdmissions, type MacroCalendarAdmissionRow } from './macroCalendarAdmission'
 
 /**

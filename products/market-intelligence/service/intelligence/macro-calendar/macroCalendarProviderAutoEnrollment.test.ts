@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import { autoEnrollCalendarProviders, credentialFreeCalendarProviders, isCredentialFreeCalendarProvider } from './macroCalendarProviderAutoEnrollment'
-import type { MacroCalendarProviderProfile } from './macroCalendarProviderProfile'
-import { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import type { MacroCalendarProviderProfile } from '@capabilities/event-watch'
+import { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 
 const profile = (providerId: MacroCalendarProviderId, enabled: boolean, decidedBy: 'auto' | 'reader' = 'auto'): MacroCalendarProviderProfile =>
   ({ providerId, enabled, decidedBy, updatedAt: '2026-08-01T00:00:00.000Z' })

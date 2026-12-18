@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 
-import type { MacroCalendarEvidenceReference, MacroCalendarEvidenceStore } from './macroCalendarEvidenceStore'
-import { macroCalendarEvidencePolicy } from './macroCalendarEvidenceStore'
-import { parseMacroCalendarEvidence } from './macroCalendarEvidenceParser'
-import type { MacroCalendarRepository } from './macroCalendarRepository'
-import { createMacroCalendarScheduleRevisions } from './macroCalendarScheduleRevisionFactory'
-import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import type { MacroCalendarEvidenceReference, MacroCalendarEvidenceStore } from '@capabilities/event-watch'
+import { macroCalendarEvidencePolicy } from '@capabilities/event-watch'
+import { parseMacroCalendarEvidence } from '@capabilities/event-watch'
+import type { MacroCalendarRepository } from '@capabilities/event-watch'
+import { createMacroCalendarScheduleRevisions } from '@capabilities/event-watch'
+import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 
 export type MacroCalendarSchedulePersistenceService = {
   persistScheduleEvidence: (rawRecordId: string) => MacroCalendarSchedulePersistenceResult
@@ -28,7 +28,7 @@ export function createMacroCalendarSchedulePersistenceService(deps: {
    * Optional sink for the official policy facts. The projection marker (`8-9*`) exists only on the
    * parsed draft: the revision factory does not carry it, so this is its last chance to be stored.
    */
-  policyFacts?: Pick<MacroCalendarRepository, 'policyFacts'>
+  policyFacts?: Readonly<{ recordSchedule: (facts: Readonly<{ meetingDate: string; hasProjectionMaterials: boolean; detectedAt: string }>) => void }>
 }): MacroCalendarSchedulePersistenceService {
   return {
     persistScheduleEvidence(rawRecordId) {
@@ -68,7 +68,7 @@ export function createMacroCalendarSchedulePersistenceService(deps: {
       if (descriptor.descriptorId === 'macro-calendar-fed-schedule') {
         for (const draft of parsed.drafts) {
           if (draft.eventFamily !== 'fomc' || draft.hasProjectionMaterials === undefined) continue
-          deps.policyFacts?.policyFacts.recordSchedule({
+          deps.policyFacts?.recordSchedule({
             meetingDate: draft.scheduledDate,
             hasProjectionMaterials: draft.hasProjectionMaterials,
             detectedAt: record.detectedAt

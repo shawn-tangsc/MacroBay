@@ -1,10 +1,10 @@
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
-import type { MacroCalendarEvidenceAppendInput, MacroCalendarEvidenceReference } from './macroCalendarEvidenceStore'
+import type { MacroCalendarEvidenceAppendInput, MacroCalendarEvidenceReference } from '@capabilities/event-watch'
 import type { MacroCalendarHttpResult } from './macroCalendarHttpClient'
-import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
-import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
-import type { MacroCalendarEvidenceReservation } from './macroCalendarEvidenceArchive'
-import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
+import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
+import type { MacroCalendarEvidenceReservation } from '@capabilities/event-watch'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
 
 export type MacroCalendarCollectionInput = {
   descriptorId: string

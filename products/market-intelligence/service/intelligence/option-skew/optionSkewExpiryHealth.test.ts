@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { optionsExpirySourceState } from '../../wiring/calendarReadings'
-import { createMacroCalendarSqlite } from '../macro-calendar/macroCalendarSqlite'
-import { migrateMacroCalendarSchema } from '../macro-calendar/macroCalendarSchema'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { readOptionsExpiryPageEntries } from '@capabilities/event-watch'
 import type { OptionsExpirySnapshot, OptionsExpirySourceMonth } from '@capabilities/event-watch'
 import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch'

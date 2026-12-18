@@ -4,8 +4,8 @@ import {
   buildCalendarValueFilledRequest, calendarValueFilledRuleBlock, renderCalendarValueFilledNotification,
   type CalendarValueFilledFacts, type CalendarValueFilledJudgement
 } from './calendarValueFilledJudge'
-import type { WebBackfillRow } from './marketCalendarWebBackfill'
-import { domainOfSourceUrl } from './marketCalendarWebBackfill'
+import type { WebBackfillRow } from '@capabilities/event-watch'
+import { domainOfSourceUrl } from '@capabilities/event-watch'
 import { tierOfMetricKey } from '@capabilities/event-watch'
 
 /**

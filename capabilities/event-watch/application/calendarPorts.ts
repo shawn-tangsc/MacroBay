@@ -14,7 +14,7 @@ export type CalendarRefreshFailureNotice = Readonly<{
 }>
 
 export type CalendarNotifyPort = Readonly<{
-  refreshFailed(notice: CalendarRefreshFailureNotice, occurredAt: string): void | Promise<void>
+  refreshFailed(notice: CalendarRefreshFailureNotice, occurredAt: string): void
 }>
 
 export type MacroEventLandingPortShape = Readonly<{
@@ -31,11 +31,17 @@ export type MacroEventLandingPortShape = Readonly<{
 }>
 
 export type EventLandedPort = Readonly<{
-  landings(landings: readonly MacroEventLandingPortShape[], announced: Map<string, number>): void | Promise<void>
+  landed(input: Readonly<{ landings: readonly MacroEventLandingPortShape[]; announced: Map<string, true> }>): void
+}>
+
+export type PolicyPathStoresPort = Readonly<{
+  policyFacts: unknown
+  policyObservations: unknown
+  policyMarketLinks: unknown
 }>
 
 export type PolicyPathLinkPort = Readonly<{
-  recordSchedule(facts: Readonly<{ meetingDate: string; hasProjectionMaterials: boolean; detectedAt: string }>): void
+  stores(): PolicyPathStoresPort
 }>
 
 export type StreamLinePort = Readonly<{
@@ -85,16 +91,16 @@ export async function notifyCalendarRefreshFailure(
   }
 }
 
-export async function emitEventLandings(
+export function emitEventLandings(
   landings: readonly MacroEventLandingPortShape[],
-  announced: Map<string, number>
-): Promise<void> {
+  announced: Map<string, true>
+): void {
   if (eventLandedPort === undefined) {
     console.warn('event-landed-port-unregistered', { count: landings.length })
     return
   }
   try {
-    await eventLandedPort.landings(landings, announced)
+    eventLandedPort.landed({ landings, announced })
   } catch (error) {
     console.warn('event-landed-port-failed', { message: error instanceof Error ? error.message : String(error) })
   }

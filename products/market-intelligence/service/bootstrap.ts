@@ -82,17 +82,17 @@ import { syncOfficialStandardRows } from './intelligence/macro-calendar/marketCa
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { eventTypeNameByCode, nameByMetricKey } from '@capabilities/event-watch'
 import {narwhalSourcePolicy } from '@capabilities/data-sources'
-import { createNarwhalCalendarAssembly } from './intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
+import { createNarwhalCalendarAssembly } from '@capabilities/event-watch'
 import { createMarketCalendarBriefingRefresh }
   from './intelligence/macro-calendar/macroCalendarBriefingCatchUp'
 import { readStandardTableLastWrittenAt }
   from './intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { requestMarketAnalysisForCalendarUpdate } from './intelligence/jobs/marketAnalysisCalendarUpdateTrigger'
-import { createBeaOfficialReleaseJobRuntime } from './intelligence/macro-calendar/bea-official-release/beaOfficialReleaseJobRuntime'
+import { createBeaOfficialReleaseJobRuntime } from '@capabilities/event-watch'
 import { createMacroCalendarProviderSettingsService } from './intelligence/macro-calendar/macroCalendarProviderSettingsService'
 import { createUnifiedMacroCalendarProfileStore } from './intelligence/macro-calendar/macroCalendarUnifiedProfileStore'
 import { registerMacroEconomicCalendarIpc } from './intelligence/macro-calendar/ipc/registerMacroEconomicCalendarIpc'
-import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from './intelligence/macro-calendar/macroCalendarProviderProfileStore'
+import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
@@ -104,13 +104,13 @@ import { createMacroHistoryAsOfQuery } from './intelligence/public-query/macroHi
 import { registerProvenanceIpc } from './intelligence/provenance/registerProvenanceIpc'
 import { createMacroRatesSnapshotQuery } from './intelligence/macro-rates/macroRatesSnapshotQuery'
 import { createDashboardSourceConnectionService } from './intelligence/application/dashboardSourceConnectionService'
-import { createBlsApiCompatibilityHost } from './intelligence/macro-calendar/bls-api/blsApiCompatibilityHost'
-import type { BlsApiCompatibilityProbe } from './intelligence/macro-calendar/bls-api/blsApiCompatibilityProbe'
-import { createBlsEmploymentMvpEvidence } from './intelligence/macro-calendar/bls-employment-refresh/blsEmploymentMvpEvidence'
-import { createBlsEmploymentMvpRefreshService } from './intelligence/macro-calendar/bls-employment-refresh/blsEmploymentMvpRefreshService'
-import { createBlsPythonRequestsBridge } from './intelligence/macro-calendar/bls-python/blsPythonRequestsBridge'
-import { createBlsScheduleAndLatestValuesSyncWorkflow } from './intelligence/macro-calendar/bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
-import { createBlsScheduleAndValuesScheduler } from './intelligence/macro-calendar/bls-schedule-catch-up/blsScheduleAndValuesScheduler'
+import { createBlsApiCompatibilityHost } from '@capabilities/event-watch'
+import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch'
+import { createBlsEmploymentMvpEvidence } from '@capabilities/event-watch'
+import { createBlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
+import { createBlsPythonRequestsBridge } from '@capabilities/event-watch'
+import { createBlsScheduleAndLatestValuesSyncWorkflow } from '@capabilities/event-watch'
+import { createBlsScheduleAndValuesScheduler } from '@capabilities/event-watch'
 import { autoEnrollCalendarProviders } from './intelligence/macro-calendar/macroCalendarProviderAutoEnrollment'
 import { composeStoredManualCalendar } from './intelligence/macro-calendar/0xrouter-calendar/storedCalendarComposition'
 import { createSampleModeRuntime } from './demo/demoModule'
@@ -244,6 +244,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const policyPathRuntime = createPolicyPathRuntime({
     jobRuntime: deps.jobRuntime,
     repository: macroCalendarBackend.repository,
+    policyFacts: macroCalendarBackend.policyPathFacts,
+    policyObservations: macroCalendarBackend.policyPathObservations,
+    policyMarketLinks: macroCalendarBackend.policyPathMarketLinks,
     // Never fall back to the global fetch here: it would bypass the platform proxy and the
     // collector would fail silently on a machine that needs one.
     fetch: url => deps.platformFetch
@@ -253,9 +256,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   const policyPathQueryService = createPolicyPathQueryService({
     calendar: macroEconomicCalendarQueryService,
-    facts: macroCalendarBackend.repository.policyFacts,
-    observations: macroCalendarBackend.repository.policyObservations,
-    marketLinks: macroCalendarBackend.repository.policyMarketLinks,
+    facts: macroCalendarBackend.policyPathFacts,
+    observations: macroCalendarBackend.policyPathObservations,
+    marketLinks: macroCalendarBackend.policyPathMarketLinks,
     // The parsed statement wins when it exists; between meetings the published FRED series is the
     // only current source of the range.
     readTargetRange: () => readPublishedTargetRange(intelligenceModule.pipeline.listMetricEvents())
@@ -430,12 +433,12 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     const refresh = macroCalendarBackend.fedFomcRefresh
     if (!refresh) return
     const now = new Date().toISOString()
-    const meetingDate = macroCalendarBackend.repository.policyFacts.readLatestMeeting(now)
+    const meetingDate = macroCalendarBackend.policyPathFacts.readLatestMeeting(now)
     if (!meetingDate) return
-    const decided = macroCalendarBackend.repository.policyFacts.read(meetingDate)
+    const decided = macroCalendarBackend.policyPathFacts.read(meetingDate)
     // Nothing decided yet, or decided without the meeting before it: the second case is what makes
     // "hold or move" unreadable, so one refresh fills the prior statement's range.
-    const hasEarlier = macroCalendarBackend.repository.policyFacts.readLatestDecisionBefore(meetingDate) !== undefined
+    const hasEarlier = macroCalendarBackend.policyPathFacts.readLatestDecisionBefore(meetingDate) !== undefined
     if (decided?.targetRange && hasEarlier) return
     // The manual refresh service wants the event key and an explicit confirmation, not a run id.
     await refresh.refresh({ eventKey: `US.FOMC.${meetingDate}`, confirmed: true })

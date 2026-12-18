@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
-import { releaseTimeBackfillDurations } from './calendarTaskDurations'
+import { releaseTimeBackfillDurations } from '@capabilities/event-watch'
 
 /**
  * **事件属性的网上补齐队列表**（Chief 契约 §3/§6.2，用户 2026-12-10）。

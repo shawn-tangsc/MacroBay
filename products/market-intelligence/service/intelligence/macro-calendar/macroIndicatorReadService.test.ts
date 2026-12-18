@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { parseSourceNumber, createMacroIndicatorReadService } from './macroIndicatorReadService'
 import { readPolymarketConsensus } from './polymarketConsensus'
-import { createMacroCalendarRepository } from './macroCalendarRepository'
-import { createMarketCalendarEventRepository } from './0xrouter-calendar/marketCalendarEventRepository'
-import { createMacroCalendarSqlite } from './macroCalendarSqlite'
+import { createMacroCalendarRepository } from '@capabilities/event-watch'
+import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import type { NarwhalReleaseRow } from '@capabilities/event-watch'
 
 /**

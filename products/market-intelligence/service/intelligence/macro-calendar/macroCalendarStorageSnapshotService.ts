@@ -8,8 +8,8 @@ import { backup } from 'node:sqlite'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
-import type { MacroCalendarSqlite } from './macroCalendarSqlite'
-import { macroCalendarEvidenceArchivePolicy as limits, type MacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
+import type { MacroCalendarSqlite } from '@capabilities/event-watch'
+import { macroCalendarEvidenceArchivePolicy as limits, type MacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import { zeroXRouterCalendarStoragePolicy as market } from '@capabilities/event-watch'
 import { MACRO_CALENDAR_SCHEMA_VERSION } from '@capabilities/event-watch'
 import { CalendarSnapshotFailure, collectSnapshotEvidence, snapshotHash, snapshotReject,

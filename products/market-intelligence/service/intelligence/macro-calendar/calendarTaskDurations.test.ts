@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 import {
   calendarTaskDurations, consensusBackfillDurations, nextConsensusAttemptAt, officialSourceBackfillDurations,
   releaseTimeBackfillDurations, remainingAttempts, valueBackfillDurations
-} from './calendarTaskDurations'
-import { webBackfillScope } from './marketCalendarWebBackfill'
+} from '@capabilities/event-watch'
+import { webBackfillScope } from '@capabilities/event-watch'
 import { webMetadataPolicy } from './marketCalendarWebMetadata'
 import { webMetadataTickPolicy } from './marketCalendarWebMetadataTick'
 
@@ -77,9 +77,10 @@ describe('时长表：每条的间隔与上限', () => {
  * 「次数上限」与「小时数写死」这两类会漂的口径。
  */
 describe('时长表：只在一处定义', () => {
-  const root = join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar')
-  const read = (file: string): string => readFileSync(join(root, file), 'utf8')
-  const sources = () => readdirSync(root).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+  const productRoot = join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar')
+  const capabilityRoot = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
+  const read = (file: string): string => readFileSync(existsSync(join(capabilityRoot, file)) ? join(capabilityRoot, file) : join(productRoot, file), 'utf8')
+  const sources = () => [...new Set([...readdirSync(productRoot), ...readdirSync(capabilityRoot)])].filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
 
   it('除时长表外，没有第二处写死「6 次上限」', () => {
     const offenders: string[] = []

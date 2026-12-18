@@ -1,5 +1,5 @@
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
-import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 
 export type MacroCalendarProviderRuntime = { reconcile: () => Promise<void>; runNow: (providerId: MacroCalendarProviderId) => Promise<void> }
 

@@ -1,3 +1,5 @@
+import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
+installLegacyCalendarPorts()
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createJobScheduler } from '@platform/jobs/runtime/jobScheduler'
@@ -7,7 +9,7 @@ import type { JobRuntime } from '@platform/jobs/runtime/jobRuntime'
 import { resolveJobTitle } from '@platform/jobs/runtime/jobTitle'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
-import { createZeroXRouterCalendarScheduler, zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy } from './zeroXRouterCalendarScheduler'
+import { createZeroXRouterCalendarScheduler, zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy } from '@capabilities/event-watch'
 
 const firstJobId = `${zeroXRouterCalendarSchedulerPolicy.definitionId}.economic-data`
 const firstHandlerId = `${zeroXRouterCalendarSchedulerPolicy.handlerId}.economic-data`

@@ -19,7 +19,7 @@ import {createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshotS
 import {createIntelligenceRuntimeStateJsonStorage, readIntelligenceRuntimeStateSync } from '@capabilities/data-sources'
 import {createIntelligenceRuntimeStateHistoryJsonStorage, readIntelligenceRuntimeStateHistorySync } from '@capabilities/data-sources'
 import {createIntelligenceTranslationJsonStorage } from '@capabilities/data-sources'
-import { createMacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import { createMacroMarketStore, macroMarketStoragePolicy } from './macro-market/macroMarketStore'
 import { createMacroMarketMetricWindowSink } from './macro-market/macroMarketMetricWindowSink'
 import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'

@@ -17,9 +17,9 @@ import {
   type SetMacroEconomicCalendarReleaseTimeInput,
   type SyncBlsScheduleAndValuesResult
 } from '@capabilities/event-watch'
-import type { BlsEmploymentMvpRefreshService } from './bls-employment-refresh/blsEmploymentMvpRefreshService'
-import type { BlsScheduleAndValuesSyncWorkflow } from './bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
-import type { FedFomcManualRefreshService } from './fed-statements/fedFomcManualRefreshService'
+import type { BlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
+import type { BlsScheduleAndValuesSyncWorkflow } from '@capabilities/event-watch'
+import type { FedFomcManualRefreshService } from '@capabilities/event-watch'
 
 /**
  * The result boundary every calendar write crosses.

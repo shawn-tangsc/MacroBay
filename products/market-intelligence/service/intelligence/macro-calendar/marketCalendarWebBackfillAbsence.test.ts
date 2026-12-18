@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { enqueueWebMetadata, ensureWebMetadataTable } from './marketCalendarWebMetadata'
-import { ensureWebBackfillTables } from './marketCalendarWebBackfill'
+import { ensureWebBackfillTables } from '@capabilities/event-watch'
 import {
   isRetryableAbsence, requeueWebBackfillAbsences, webBackfillTerminalResult
 } from './marketCalendarWebBackfillAbsence'

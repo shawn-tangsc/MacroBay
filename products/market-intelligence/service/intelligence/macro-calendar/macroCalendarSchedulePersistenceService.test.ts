@@ -7,18 +7,18 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { createRawRecordStore } from '@capabilities/data-sources'
-import type { MacroCalendarRepository } from './macroCalendarRepository'
-import { createMacroCalendarRepository } from './macroCalendarRepository'
-import { createMacroCalendarEvidenceStore } from './macroCalendarEvidenceStore'
-import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import type { MacroCalendarRepository } from '@capabilities/event-watch'
+import { createMacroCalendarRepository } from '@capabilities/event-watch'
+import { createMacroCalendarEvidenceStore } from '@capabilities/event-watch'
+import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 import { createMacroCalendarSchedulePersistenceService } from './macroCalendarSchedulePersistenceService'
-import { createMacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 
 const testDirectories: string[] = []
 afterAll(() => testDirectories.forEach((directory) => rmSync(directory, { recursive: true, force: true })))
 
 const detectedAt = '2026-08-04T00:00:00.000Z'
-const fixtureDirectory = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
+const fixtureDirectory = join(process.cwd(), 'capabilities/event-watch/macro-calendar/fixtures')
 const fixture = (file: string) => readFileSync(join(fixtureDirectory, file), 'utf8')
 
 describe('macroCalendarSchedulePersistenceService', () => {

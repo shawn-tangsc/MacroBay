@@ -2,9 +2,9 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobRunRecord, JobRuntime } from '@platform/jobs'
 
-import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
-import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import {
   createCalendarManualTickRuns, runReleaseValueBackfill,

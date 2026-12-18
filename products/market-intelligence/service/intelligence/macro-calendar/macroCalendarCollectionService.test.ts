@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
 import { createMacroCalendarCollectionService } from './macroCalendarCollectionService'
 import type { MacroCalendarHttpResult } from './macroCalendarHttpClient'
-import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-04T00:00:00.000Z'
 const fedSchedule = getMacroCalendarOfficialSourceDescriptor('macro-calendar-fed-schedule')!

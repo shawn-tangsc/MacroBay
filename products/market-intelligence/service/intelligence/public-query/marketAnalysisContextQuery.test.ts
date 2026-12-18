@@ -37,7 +37,7 @@ import {
 } from '@capabilities/event-watch'
 import {
   macroCalendarOfficialSourceRegistry,
-} from '../macro-calendar/macroCalendarOfficialSourceRegistry'
+} from '@capabilities/event-watch'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '../../../contracts/intelligenceQueryContracts'

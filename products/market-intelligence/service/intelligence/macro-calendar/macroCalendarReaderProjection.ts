@@ -1,4 +1,4 @@
-import { isBlsOfficialCalendarUnavailable } from './bls-schedule-catch-up/blsOfficialCalendarAvailability'
+import { isBlsOfficialCalendarUnavailable } from '@capabilities/event-watch'
 
 /**
  * 读者主列表的投影条件：哪些官方事件**现在**不该占着列表。

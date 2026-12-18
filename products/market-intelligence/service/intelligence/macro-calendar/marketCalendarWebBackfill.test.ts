@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt,
   webBackfillEligibility, webBackfillScope, type WebBackfillRelease
-} from './marketCalendarWebBackfill'
+} from '@capabilities/event-watch'
 import { expireWebBackfill, webBackfillQueueSnapshot } from './marketCalendarWebBackfillDispatch'
 
 /**

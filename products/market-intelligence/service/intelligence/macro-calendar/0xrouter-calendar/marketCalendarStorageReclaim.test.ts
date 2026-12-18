@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from './marketCalendarEventRepository'
+import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from '@capabilities/event-watch'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
-import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
+import { parseZeroXRouterEconomicData } from '@capabilities/event-watch'
 import { marketCalendarEffectiveLogicalBytes, prepareMarketCollection } from '@capabilities/event-watch'
 import { marketCalendarRetentionPolicy, readMarketCalendarBilling, reclaimMarketCalendarStorage } from '@capabilities/event-watch'
 
@@ -17,7 +17,7 @@ import { marketCalendarRetentionPolicy, readMarketCalendarBilling, reclaimMarket
  * The fixture keeps the parser and capacity paths realistic without copying a provider
  * response. No network, no credential, and the evidence archive is never opened.
  */
-const fixtureUrl = new URL('./fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
+const fixtureUrl = new URL('../../../../../../capabilities/event-watch/macro-calendar/0xrouter-calendar/fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
 const descriptorId = 'macro-calendar-0xrouter-economic-data' as const
 const month = '2026-10'
 const cpiNames = ['9月未季调消费者物价指数(年率)', '9月未季调核心消费者物价指数(年率)']

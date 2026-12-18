@@ -9,17 +9,17 @@ const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: platformFetch }))
 
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createMacroCalendarHttpClient } from '../macroCalendarHttpClient'
-import { createMacroCalendarRepository } from '../macroCalendarRepository'
+import { createMacroCalendarRepository } from '@capabilities/event-watch'
 import { createMacroEconomicCalendarQueryService } from '../macroEconomicCalendarQueryService'
-import { createFedFomcDecisionEvidence } from './fedFomcDecisionEvidence'
-import { createFedFomcDecisionRefreshService } from './fedFomcDecisionRefreshService'
+import { createFedFomcDecisionEvidence } from '@capabilities/event-watch'
+import { createFedFomcDecisionRefreshService } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-13T08:00:00.000Z'
 const currentUrl = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm'
-const historyRows = readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fed-statements/fixtures/fed-fomc-statement-history-2026.html'), 'utf8')
+const historyRows = readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fed-statements/fixtures/fed-fomc-statement-history-2026.html'), 'utf8')
 
 describe('Fed FOMC decision refresh', () => {
   it.each(['raise', 'lower'] as const)('projects a derived explicit %s final range through refresh, SQLite and public query', async verb => {
@@ -433,11 +433,11 @@ function rssWithPriorStatement(): string {
 }
 
 function rss(): string {
-  return readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
+  return readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
 }
 
 function currentBody(): string {
-  return readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fed-statements/fixtures/fed-fomc-decision-2026-07-29.html'), 'utf8')
+  return readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fed-statements/fixtures/fed-fomc-decision-2026-07-29.html'), 'utf8')
 }
 
 function priorBody(): string {

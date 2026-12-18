@@ -1,20 +1,22 @@
+import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
+installLegacyCalendarPorts()
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
-import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { readCalendarDayNoteFetchStates, readCalendarDayNotes } from '@capabilities/event-watch'
 import {
   createNarwhalHolidaysRuntime,
   narwhalHolidaysJobPolicy,
   registerNarwhalHolidaysJob
-} from './narwhalHolidaysRuntime'
+} from '@capabilities/event-watch'
 
 const fixture = (name: string): unknown => JSON.parse(
-  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
+  readFileSync(new URL(`../../../../../../capabilities/event-watch/macro-calendar/narwhal-holidays/fixtures/${name}`, import.meta.url), 'utf8')
 )
 
 function harness(options: Readonly<{

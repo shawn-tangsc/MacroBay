@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createMacroCalendarInterpretationService } from './macroCalendarEventInterpretationService'
-import { migrateMacroCalendarSchema } from './macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 
 const now = '2026-12-13T02:00:00.000Z'
 

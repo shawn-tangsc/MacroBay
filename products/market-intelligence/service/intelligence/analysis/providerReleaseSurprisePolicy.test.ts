@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
+import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { marketCalendarSurprisePolicy } from '@capabilities/event-watch'
 import { providerReleaseSurprisePolicy, providerReleaseSurprises, providerSurpriseBaselineKey } from './providerReleaseSurprisePolicy'
 

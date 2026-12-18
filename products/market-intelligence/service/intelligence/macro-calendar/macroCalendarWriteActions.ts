@@ -9,11 +9,11 @@ import type {
   RefreshFedFomcDecisionResult,
   SyncBlsScheduleAndValuesResult
 } from '@capabilities/event-watch'
-import type { BlsEmploymentMvpRefreshService } from './bls-employment-refresh/blsEmploymentMvpRefreshService'
-import { isBlsOfficialCalendarUnavailable } from './bls-schedule-catch-up/blsOfficialCalendarAvailability'
-import type { BlsScheduleAndValuesSyncWorkflow } from './bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
-import type { ManualBlsIcsImportService } from './bls-ics-manual/blsManualIcsImportService'
-import type { FedFomcManualRefreshService } from './fed-statements/fedFomcManualRefreshService'
+import type { BlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
+import { isBlsOfficialCalendarUnavailable } from '@capabilities/event-watch'
+import type { BlsScheduleAndValuesSyncWorkflow } from '@capabilities/event-watch'
+import type { ManualBlsIcsImportService } from '@capabilities/event-watch'
+import type { FedFomcManualRefreshService } from '@capabilities/event-watch'
 import type { MacroCalendarProviderSettingsService } from './macroCalendarProviderSettingsService'
 import type {
   MacroCalendarReleaseTimeOverrideCache,

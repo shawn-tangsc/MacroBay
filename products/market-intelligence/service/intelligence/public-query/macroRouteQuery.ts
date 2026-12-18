@@ -1,6 +1,6 @@
 import type { MarketCalendarPage } from '@capabilities/event-watch'
-import type { MacroCalendarProviderObservationSet } from '../macro-calendar/marketCalendarObservationNormalization'
-import { readMarketCalendarObservations } from '../macro-calendar/marketCalendarObservationNormalization'
+import type { MacroCalendarProviderObservationSet } from '@capabilities/event-watch'
+import { readMarketCalendarObservations } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
 

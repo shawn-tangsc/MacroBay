@@ -213,7 +213,7 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
     } finally { storage.close() }
   })
 
-  it('never shows a stored round as this round after a failed fetch (future expiries only)', () => {
+  it('never shows a stored round as this round after a failed retrieval (future expiries only)', () => {
     const future = '2099-12-25'
     const storage = database([
       row({ expiryDate: future, expiryAt: `${future}T08:00:00.000Z` }),

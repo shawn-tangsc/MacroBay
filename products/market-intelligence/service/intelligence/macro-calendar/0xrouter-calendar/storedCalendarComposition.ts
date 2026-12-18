@@ -1,7 +1,7 @@
 import { getNotificationRuntime } from '@platform/notifications'
 
-import type { MacroCalendarSqlite } from '../macroCalendarSqlite'
-import type { MacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
+import type { MacroCalendarSqlite } from '@capabilities/event-watch'
+import type { MacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import type { createStoredManualCalendar } from './zeroXRouterCalendarManualRuntime'
 import { createStoredManualCalendar as create } from './zeroXRouterCalendarManualRuntime'
 

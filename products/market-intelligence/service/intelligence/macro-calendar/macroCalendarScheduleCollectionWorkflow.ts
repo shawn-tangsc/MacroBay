@@ -1,6 +1,6 @@
 import type { MacroCalendarCollectionInput, MacroCalendarCollectionResult, MacroCalendarCollectionService } from './macroCalendarCollectionService'
 import type { MacroCalendarSchedulePersistenceService } from './macroCalendarSchedulePersistenceService'
-import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 
 export type MacroCalendarScheduleCollectionWorkflow = {
   collectAndPersistSchedule: (input: MacroCalendarCollectionInput) => Promise<MacroCalendarScheduleCollectionWorkflowResult>

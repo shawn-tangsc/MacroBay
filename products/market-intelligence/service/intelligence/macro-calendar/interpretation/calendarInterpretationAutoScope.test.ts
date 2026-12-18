@@ -8,7 +8,7 @@ import { buildCalendarInterpretationEnvelope } from './calendarEventInterpretati
 import { createCalendarInterpretationGenerator } from './calendarEventInterpretationGenerator'
 import { createMacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import { calendarInterpretationTier } from './calendarEventInterpretationPolicy'
-import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 
 /**
  * **「该自动出解读」的判据只有一处，且覆盖 high ∪ 一级/二级**（用户 2026-12-14：

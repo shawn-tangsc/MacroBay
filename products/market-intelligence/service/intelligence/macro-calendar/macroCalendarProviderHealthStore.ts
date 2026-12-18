@@ -1,7 +1,7 @@
 import { readJsonFileRecoveringSync, writeJsonFileAtomicallySync } from '@platform/storage/jsonFileStorage'
 
 import type { MacroCalendarProviderHealthRevision, MacroCalendarProviderId } from '@capabilities/event-watch'
-import { macroCalendarHealthHistoryPolicy } from './macroCalendarPolicy'
+import { macroCalendarHealthHistoryPolicy } from '@capabilities/event-watch'
 import { compareIsoTime, isValidIsoTime, isVisibleAsOf } from '../public-query/asOfVisibility'
 
 export type MacroCalendarProviderHealthStore = {

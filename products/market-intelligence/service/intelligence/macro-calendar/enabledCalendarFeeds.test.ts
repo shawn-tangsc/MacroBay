@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { zeroXRouterCalendarSchedulerFeeds } from './0xrouter-calendar/zeroXRouterCalendarScheduler'
+import { zeroXRouterCalendarSchedulerFeeds } from '@capabilities/event-watch'
 import {
   AUTOMATIC_CALENDAR_FEED_IDS, createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds
 } from './enabledCalendarFeeds'

@@ -5,33 +5,37 @@ import { readJsonFileRecoveringSync } from '@platform/storage/jsonFileStorage'
 import type { RawRecordStore } from '@capabilities/data-sources'
 import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
 import { createMacroCalendarCollectionService } from './macroCalendarCollectionService'
-import { createMacroCalendarEvidenceStore } from './macroCalendarEvidenceStore'
+import { createMacroCalendarEvidenceStore } from '@capabilities/event-watch'
 import type { MacroCalendarHttpResult } from './macroCalendarHttpClient'
 import { createMacroCalendarHttpClient } from './macroCalendarHttpClient'
 import { createMacroCalendarProviderHealthJsonStorage, createMacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
-import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore, type MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore, type MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideJsonStorage, createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 import { createMacroCalendarValueOverrideCache, createMacroCalendarValueOverrideJsonStorage, createMacroCalendarValueOverrideStore } from '@capabilities/event-watch'
-import { createMacroCalendarRepository } from './macroCalendarRepository'
+import { createMacroCalendarRepository, migrateMacroCalendarSchema } from '@capabilities/event-watch'
+import { installLegacyPolicyPathLinkPort } from '../application/calendarPortBindings'
+import { createPolicyPathFactStore } from '../policy-path/policyPathFactStore'
+import { createPolicyPathObservationStore } from '../policy-path/policyPathObservationStore'
+import { createPolicyPathMarketLinkStore } from '../policy-path/policyPathMarketLinkStore'
 import { inspectCalendarValueRevisions } from '@capabilities/event-watch'
 import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
 import { auditStandardWriteRecords, calendarStandardWriterVisibility, createCalendarStandardWriteLayer,
   createJsonFileCalendarStandardWriteStorage, migrateLegacyWriteFailures, seedStandardWriteRecords }
   from '@capabilities/event-watch'
-import { createMacroCalendarSqlite } from './macroCalendarSqlite'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { createMacroCalendarScheduleCollectionWorkflow } from './macroCalendarScheduleCollectionWorkflow'
 import { createMacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import { createMacroCalendarSchedulePersistenceService } from './macroCalendarSchedulePersistenceService'
-import { createManualBlsIcsImportService } from './bls-ics-manual/blsManualIcsImportService'
-import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
-import type { BlsPythonBridgeOperation, BlsPythonBridgeResult } from './bls-python/blsPythonRequestsBridge'
-import { createBlsEmploymentScheduleSyncService } from './bls-python/blsEmploymentScheduleSyncService'
-import { createMacroCalendarEvidenceArchive, type MacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
-import { createFedFomcDecisionEvidence } from './fed-statements/fedFomcDecisionEvidence'
-import { createFedFomcDecisionRefreshService } from './fed-statements/fedFomcDecisionRefreshService'
-import { createFedFomcManualRefreshService } from './fed-statements/fedFomcManualRefreshService'
-import { createBeaOfficialReleaseEvidence } from './bea-official-release/beaOfficialReleaseEvidence'
-import { createBeaOfficialReleaseRefreshService } from './bea-official-release/beaOfficialReleaseRefreshService'
+import { createManualBlsIcsImportService } from '@capabilities/event-watch'
+import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
+import type { BlsPythonBridgeOperation, BlsPythonBridgeResult } from '@capabilities/event-watch'
+import { createBlsEmploymentScheduleSyncService } from '@capabilities/event-watch'
+import { createMacroCalendarEvidenceArchive, type MacroCalendarEvidenceArchive } from '@capabilities/event-watch'
+import { createFedFomcDecisionEvidence } from '@capabilities/event-watch'
+import { createFedFomcDecisionRefreshService } from '@capabilities/event-watch'
+import { createFedFomcManualRefreshService } from '@capabilities/event-watch'
+import { createBeaOfficialReleaseEvidence } from '@capabilities/event-watch'
+import { createBeaOfficialReleaseRefreshService } from '@capabilities/event-watch'
 
 export function createMacroCalendarScheduleBackend(input: {
   dataDir: string
@@ -106,6 +110,11 @@ export function createMacroCalendarScheduleBackend(input: {
   const storage = createMacroCalendarSqlite(join(input.dataDir, 'macro-calendar.sqlite'))
   try {
     const repository = createMacroCalendarRepository({ storage })
+    migrateMacroCalendarSchema(storage.database)
+    const policyPathFacts = createPolicyPathFactStore(storage.database)
+    const policyPathObservations = createPolicyPathObservationStore(storage.database)
+    const policyPathMarketLinks = createPolicyPathMarketLinkStore(storage.database)
+    installLegacyPolicyPathLinkPort({ stores: () => ({ policyFacts: policyPathFacts, policyObservations: policyPathObservations, policyMarketLinks: policyPathMarketLinks }) })
     const httpClient = createMacroCalendarHttpClient()
     const beaOfficialReleaseRefresh = input.evidenceReady === false ? undefined : createBeaOfficialReleaseRefreshService({
       repository,
@@ -124,10 +133,10 @@ export function createMacroCalendarScheduleBackend(input: {
         },
         evidence: createFedFomcDecisionEvidence({ archive: evidenceArchive }),
         repository,
-        facts: repository.policyFacts
+        facts: policyPathFacts
       })
     const collection = createMacroCalendarCollectionService({ profiles, http: { request: input.request ?? createMacroCalendarHttpClient().request }, evidence })
-    const persistence = createMacroCalendarSchedulePersistenceService({ evidence, repository, policyFacts: repository })
+    const persistence = createMacroCalendarSchedulePersistenceService({ evidence, repository, policyFacts: policyPathFacts })
     const scheduleWorkflow = createMacroCalendarScheduleCollectionWorkflow({ collection, persistence })
     const workflow = {
       async collectAndPersistSchedule(run: Parameters<typeof scheduleWorkflow.collectAndPersistSchedule>[0]) {
@@ -200,7 +209,7 @@ export function createMacroCalendarScheduleBackend(input: {
       return safeConnection(() => testProvider(providerId))
     }
     let disposed = false
-    return { profiles, healthStore, writeLayer, repository, storage, rawRecords: input.rawRecords,
+    return { profiles, healthStore, writeLayer, repository, storage, policyPathFacts, policyPathObservations, policyPathMarketLinks, rawRecords: input.rawRecords,
       /** 启动期「补种 + 值修订盘点」：由 `startCalendarStandardRows` 挂在首帧门之后调（真库 9.6 秒）。 */
       reportStartupWriteRecords, health, manualBlsIcs, fedFomcRefresh, beaOfficialReleaseRefresh, blsEmploymentSchedule, releaseTimeOverrideStore, releaseTimeOverrides, valueOverrideStore, valueOverrides, testProviderConnection, dispose: () => { if (disposed) return; disposed = true; storage.close() } }
   } catch (error) {

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { setWebBackfillGroupName } from './marketCalendarWebBackfill'
+import { setWebBackfillGroupName } from '@capabilities/event-watch'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
 import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 import { GROUP_HOST_BOT } from '@platform/ai/agent/capabilities/group'

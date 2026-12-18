@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { createMacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import { createMacroCalendarScheduleBackend } from './macroCalendarScheduleBackend'
 
 const detectedAt = '2026-08-04T00:00:00.000Z'
@@ -49,7 +49,7 @@ describe('macroCalendarScheduleBackend', () => {
   it('persists enabled Fed and BEA fixed schedule evidence idempotently and exposes safe health', async () => {
     const request = vi.fn(async (descriptor) => {
       const body = descriptor.descriptorId === 'macro-calendar-fed-statement'
-        ? readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
+        ? readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
         : fixture(descriptor.descriptorId)
       return { ok: true as const, descriptorId: descriptor.descriptorId, status: 200, acceptedBytes: Buffer.byteLength(body, 'utf8'), body, contentType: 'text/html' }
     })
@@ -93,7 +93,7 @@ describe('macroCalendarScheduleBackend', () => {
     const rawRecords = createRawRecordStore()
     const request = vi.fn(async (descriptor) => {
       const body = descriptor.descriptorId === 'macro-calendar-fed-statement'
-        ? readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
+        ? readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
         : fixture(descriptor.descriptorId)
       return { ok: true as const, descriptorId: descriptor.descriptorId, status: 200, acceptedBytes: Buffer.byteLength(body, 'utf8'), body, contentType: 'text/html' }
     })
@@ -126,13 +126,13 @@ describe('macroCalendarScheduleBackend', () => {
     const request = vi.fn(async (descriptor, _runAt, signal) => {
       if (descriptor.descriptorId === 'macro-calendar-fed-statement') expect(signal).toBe(controller.signal)
       const body = descriptor.descriptorId === 'macro-calendar-fed-statement'
-        ? readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
+        ? readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fixtures/fed-press-feed-2026-08-03.xml'), 'utf8')
         : fixture(descriptor.descriptorId)
       return { ok: true as const, descriptorId: descriptor.descriptorId, status: 200, acceptedBytes: Buffer.byteLength(body, 'utf8'), body, contentType: 'text/html' }
     })
     const requestFomcStatement = vi.fn(async (_url: string, signal?: AbortSignal) => {
       expect(signal).toBe(controller.signal)
-      const body = readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fed-statements/fixtures/fed-fomc-decision-2026-07-29.html'), 'utf8')
+      const body = readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fed-statements/fixtures/fed-fomc-decision-2026-07-29.html'), 'utf8')
       return { ok: true as const, descriptorId: 'macro-calendar-fed-statement-body', status: 200, acceptedBytes: Buffer.byteLength(body, 'utf8'), body, contentType: 'text/html' }
     })
     const backend = createMacroCalendarScheduleBackend({
@@ -165,7 +165,7 @@ describe('macroCalendarScheduleBackend', () => {
   it('composes the manual BLS ICS service without creating an HTTP request path', () => {
     const request = vi.fn()
     const backend = createMacroCalendarScheduleBackend({ rawRecords: createRawRecordStore(), dataDir: testDataDir(), request })
-    const body = readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/bls-ics-manual/fixtures/bls-release-schedule.ics'), 'utf8')
+    const body = readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/bls-ics-manual/fixtures/bls-release-schedule.ics'), 'utf8')
 
     expect(backend.manualBlsIcs.preview({ body, truncated: false })).toMatchObject({
       state: 'ready', supportedReleaseGroups: 46, generatedEvents: 115
@@ -191,7 +191,7 @@ describe('macroCalendarScheduleBackend', () => {
     })).resolves.toMatchObject({ state: 'updated', healthStatus: 'failed' })
     expect(request).not.toHaveBeenCalled()
 
-    const body = readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/bls-ics-manual/fixtures/bls-release-schedule.ics'), 'utf8')
+    const body = readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/bls-ics-manual/fixtures/bls-release-schedule.ics'), 'utf8')
     expect(backend.manualBlsIcs.import({ body, truncated: false })).toEqual({
       state: 'failed', failureCode: 'persistence-failed'
     })
@@ -245,7 +245,7 @@ describe('macroCalendarScheduleBackend', () => {
 
 function fixture(descriptorId: string): string {
   const file = descriptorId === 'macro-calendar-fed-schedule' ? 'fed-fomc-schedule-2026-08-03.html' : 'bea-release-schedule-2026-08-03.html'
-  return readFileSync(join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/fixtures', file), 'utf8')
+  return readFileSync(join(process.cwd(), 'capabilities/event-watch/macro-calendar/fixtures', file), 'utf8')
 }
 
 function testDataDir(): string {

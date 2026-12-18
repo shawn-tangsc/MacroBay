@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
-import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
-import { readCalendarValueIdentities } from './marketCalendarValueIdentities'
+import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
+import { parseZeroXRouterEconomicData } from '@capabilities/event-watch'
+import { readCalendarValueIdentities } from '@capabilities/event-watch'
 
 /**
  * 值身份接进市场页：reader 的铅笔要的三段（国家｜指标码｜期次）从**台账**来。

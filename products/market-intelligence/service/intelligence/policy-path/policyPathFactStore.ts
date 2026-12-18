@@ -1,4 +1,4 @@
-import type { createMacroCalendarSqlite } from '../macro-calendar/macroCalendarSqlite'
+import type { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import type { PolicyPathSep } from '../../../contracts/policyPath'
 
 /**

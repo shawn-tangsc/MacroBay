@@ -2,17 +2,17 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { isMarketCalendarEvent, isMarketCalendarPage, isMarketCalendarQuery, marketCalendarPublicPolicy as policy,
   type MarketCalendarEvent, type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource, type MarketCalendarScope, type MarketCalendarRefreshAttempt
 } from '@capabilities/event-watch'
-import { marketCalendarSourceStatus } from './marketCalendarSourceStatus'
-import type { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
+import { marketCalendarSourceStatus } from '@capabilities/event-watch'
+import type { createMarketCalendarEventRepository } from '@capabilities/event-watch'
 import type { MarketRow } from '@capabilities/event-watch'
-import { preferredObservation, type MarketObservationCandidate } from './marketCalendarObservationPrecedence'
+import { preferredObservation, type MarketObservationCandidate } from '@capabilities/event-watch'
 import { marketCalendarDisplayTitle } from '../marketCalendarDisplayNames'
 import { marketCalendarCountryNames } from '@capabilities/event-watch'
-import { eventPairVerdict } from '../marketCalendarEventPairing'
+import { eventPairVerdict } from '@capabilities/event-watch'
 import { narwhalCanonicalIdentityKey, toAlpha3Country, zeroXRouterCanonicalIdentity,
   type MarketCalendarCanonicalIdentity } from '@capabilities/event-watch'
 import { projectStandardValues, StandardProjectionReadError, type StandardProjectionLookup } from '@capabilities/event-watch'
-import { readCalendarValueIdentities, resolveCalendarValueIdentity, type CalendarValueIdentity, type ValueIdentityLookup } from './marketCalendarValueIdentities'
+import { readCalendarValueIdentities, resolveCalendarValueIdentity, type CalendarValueIdentity, type ValueIdentityLookup } from '@capabilities/event-watch'
 import type { MacroCalendarValueOverrides } from '@capabilities/event-watch'
 
 // Ephemeral main-only page positions, not durable identity or a cache of event history.

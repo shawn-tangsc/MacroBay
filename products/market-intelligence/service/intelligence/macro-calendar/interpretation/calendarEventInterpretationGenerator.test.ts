@@ -8,7 +8,7 @@ import {
 } from './calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey } from './calendarEventInterpretationPolicy'
 import { readCalendarInterpretation } from './calendarEventInterpretationStore'
-import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 
 /**
  * 生成路径（R36 #34 第二半）：什么时候调模型、什么时候不调、失败落什么。

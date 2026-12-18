@@ -1,7 +1,10 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import { createMacroEconomicCalendarQueryService } from '../macro-calendar/macroEconomicCalendarQueryService'
-import type { MacroCalendarRepository } from '../macro-calendar/macroCalendarRepository'
+import type { MacroCalendarRepository } from '@capabilities/event-watch'
+import { createPolicyPathFactStore, type PolicyPathFactStore } from './policyPathFactStore'
+import { createPolicyPathObservationStore, type PolicyPathObservationStore } from './policyPathObservationStore'
+import { createPolicyPathMarketLinkStore, type PolicyPathMarketLinkStore } from './policyPathMarketLinkStore'
 import type { PolicyPathSep } from '../../../contracts/policyPath'
 import { createPolicyPathMarketSource, type PolicyPathMarketResponse } from './policyPathMarketSource'
 import { parsePolicyPathSep } from './policyPathSepParser'
@@ -54,13 +57,22 @@ type FetchLike = (url: string) => Promise<{ ok: boolean; status: number; text: (
 
 export function createPolicyPathRuntime(deps: {
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule'>
-  repository: Pick<MacroCalendarRepository, 'policyObservations' | 'policyFacts' | 'policyMarketLinks' | 'listEffectiveMonthAsOf' | 'getEffectiveEventAsOf'>
+  repository: Pick<MacroCalendarRepository, 'listEffectiveMonthAsOf' | 'getEffectiveEventAsOf'> & Partial<Pick<{ policyObservations: PolicyPathObservationStore; policyFacts: PolicyPathFactStore; policyMarketLinks: PolicyPathMarketLinkStore }, 'policyObservations' | 'policyFacts' | 'policyMarketLinks'>>
+  policyFacts?: PolicyPathFactStore
+  policyObservations?: PolicyPathObservationStore
+  policyMarketLinks?: PolicyPathMarketLinkStore
   fetch: FetchLike
   isEnabled: () => Promise<boolean>
   /** Why a SEP read ended as it did: the run record is the only place a silent parse failure shows. */
   noteSep?: (input: { meetingDate: string; outcome: 'stored' | 'fetch-failed' | 'parse-empty' }) => void
   now?: () => string
 }): PolicyPathRuntime {
+  const policyFacts = deps.policyFacts ?? deps.repository.policyFacts
+  const policyObservations = deps.policyObservations ?? deps.repository.policyObservations
+  const policyMarketLinks = deps.policyMarketLinks ?? deps.repository.policyMarketLinks
+  if (policyFacts === undefined || policyObservations === undefined || policyMarketLinks === undefined) {
+    throw new Error('policy-path-stores-unbound')
+  }
   const now = deps.now ?? (() => new Date().toISOString())
   const source = createPolicyPathMarketSource({ request: (url) => requestJson(deps.fetch, url) })
   const calendar = createMacroEconomicCalendarQueryService({ repository: deps.repository })
@@ -77,7 +89,7 @@ export function createPolicyPathRuntime(deps: {
       const meetingDate = upcomingMeeting.scheduledDate
       // 已经发现过市场就直接用存下来的标识，只有它取不到读数时才重搜一次：
       // 每拍对每场都做一次检索，八场就是八次白请求；而市场改标识时这一次重搜能自愈。
-      const stored = deps.repository.policyMarketLinks.read(meetingDate)?.slug
+      const stored = policyMarketLinks!.read(meetingDate)?.slug
       let slug = stored
       let observation = slug === undefined ? undefined : await source.fetchMeeting({ slug, at })
       if (observation === undefined) {
@@ -93,20 +105,20 @@ export function createPolicyPathRuntime(deps: {
       // 走到这里 slug 一定有值（上面两条路径要么赋值、要么 continue），类型收窄写出来备读。
       if (slug === undefined) continue
       // The venue page the odds come from: stored so the number can be opened, not trusted.
-      deps.repository.policyMarketLinks.record({ meetingDate, slug, detectedAt: at })
-      deps.repository.policyObservations.append(meetingDate, observation)
+      policyMarketLinks!.record({ meetingDate, slug, detectedAt: at })
+      policyObservations!.append(meetingDate, observation)
       recorded.push({ meetingDate, at })
     }
     if (recorded.length === 0) return { state: 'skipped', reason: failure }
     // The projection materials belong to the most recent meeting that published them, not to the
     // next meeting: between meetings the published table is the September one, and reading it off
     // the next meeting's row would leave the card empty until that meeting happens.
-    const publishedSepMeeting = deps.repository.policyFacts.listProjectionMeetings(at, 1)[0]
+    const publishedSepMeeting = policyFacts!.listProjectionMeetings(at, 1)[0]
     if (publishedSepMeeting) {
-      const facts = deps.repository.policyFacts.read(publishedSepMeeting)
+      const facts = policyFacts!.read(publishedSepMeeting)
       if (facts?.sep?.asOf !== publishedSepMeeting) {
         const { projection, outcome } = await readSep(deps.fetch, publishedSepMeeting)
-        if (projection) deps.repository.policyFacts.recordSep({ meetingDate: publishedSepMeeting, sep: projection })
+        if (projection) policyFacts!.recordSep({ meetingDate: publishedSepMeeting, sep: projection })
         deps.noteSep?.({ meetingDate: publishedSepMeeting, outcome: projection ? 'stored' : outcome })
       }
     }

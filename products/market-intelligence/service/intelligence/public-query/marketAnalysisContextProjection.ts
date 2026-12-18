@@ -36,7 +36,7 @@ import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEc
 import type {
   MacroCalendarProviderObservation,
   MacroCalendarProviderObservationSet
-} from '../macro-calendar/marketCalendarObservationNormalization'
+} from '@capabilities/event-watch'
 import type { AgentEvidenceRef } from '../../../contracts/marketAnalysisContracts'
 import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'

@@ -5,7 +5,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow }
   from '@capabilities/event-watch'
-import { migrateMacroCalendarSchema } from '../intelligence/macro-calendar/macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { readCalendarInterpretation }
   from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'

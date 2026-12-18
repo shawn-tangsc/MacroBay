@@ -6,8 +6,8 @@ import { createMarketCalendarAnalysisDueTable } from '../intelligence/macro-cale
 import { scanMarketCalendarReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScanJob'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { createMacroCalendarRepository } from '../intelligence/macro-calendar/macroCalendarRepository'
-import { createMacroCalendarSqlite } from '../intelligence/macro-calendar/macroCalendarSqlite'
+import { createMacroCalendarRepository } from '@capabilities/event-watch'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { landedReleaseScope } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'

@@ -1,5 +1,5 @@
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
-import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 
 /**
  * Providers that need no API credential: the Fed schedule/statement feeds, the BEA

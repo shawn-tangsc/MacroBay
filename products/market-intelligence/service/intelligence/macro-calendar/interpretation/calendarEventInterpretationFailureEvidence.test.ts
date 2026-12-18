@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildCalendarInterpretationEnvelope } from './calendarEventInterpretationEnvelope'
 import { createCalendarInterpretationGenerator } from './calendarEventInterpretationGenerator'
-import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 
 /**
  * **失败现场要能判因**（Chief 2026-12-13）：真机只剩一个 `provider-error`，401（key 失效）/

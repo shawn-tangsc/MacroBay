@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
-import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
-import { createMacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
+import { createMacroCalendarEvidenceStore } from '@capabilities/event-watch'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 
 const disposals: (() => void)[] = []

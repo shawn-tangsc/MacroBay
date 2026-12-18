@@ -2,7 +2,7 @@ import type { MacroCalendarCollectionInput } from './macroCalendarCollectionServ
 import { macroCalendarScheduleCollectionWorkflowPolicy, type MacroCalendarScheduleCollectionWorkflow } from './macroCalendarScheduleCollectionWorkflow'
 import type { MacroCalendarProviderHealthRevision, MacroCalendarProviderId } from '@capabilities/event-watch'
 import type { MacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
-import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 
 export type MacroCalendarScheduleHealthService = {
   collectAndUpdateHealth: (input: MacroCalendarCollectionInput) => Promise<MacroCalendarScheduleHealthResult>

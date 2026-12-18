@@ -37,7 +37,7 @@ import { macroCalendarAuthor } from '../intelligence/macro-calendar/macroCalenda
  * 就顶穿体积门禁。判据与文案都不在这里（`macroCalendarEventInterpretationService` 负责）。
  */
 export function wireMacroCalendarEventInterpretation(deps: Readonly<{
-  repository: Pick<import('../intelligence/macro-calendar/macroCalendarRepository').MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+  repository: Pick<import('@capabilities/event-watch').MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
   database: DatabaseSync
   /**
    * 平台的结构化调用口（**带 providerId/modelId**）：这一层要能显式点名模型，

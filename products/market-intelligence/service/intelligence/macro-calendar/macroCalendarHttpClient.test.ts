@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: platformFetch }))
 
-import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
 import { beaOfficialReleaseTransportPolicy, createMacroCalendarHttpClient, fedFomcStatementTransportPolicy } from './macroCalendarHttpClient'
-import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import { getMacroCalendarOfficialSourceDescriptor, type MacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 
 const runAt = '2026-08-04T00:00:00.000Z'
 

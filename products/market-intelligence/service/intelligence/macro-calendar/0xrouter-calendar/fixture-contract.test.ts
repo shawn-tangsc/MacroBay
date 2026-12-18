@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-const fixtureDirectory = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
+const fixtureDirectory = join(process.cwd(), 'capabilities/event-watch/macro-calendar/0xrouter-calendar/fixtures')
 
 const expectedDescriptors = Object.freeze([
   Object.freeze({ descriptorId: 'macro-calendar-0xrouter-economic-data', endpointPath: '/cexdata/calendar/economic-data' }),

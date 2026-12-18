@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { createNarwhalCalendarAssembly } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
+import type { createNarwhalCalendarAssembly } from '@capabilities/event-watch'
 import { calendarStandardConservation } from '@capabilities/event-watch'
 import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import { readFredObservationForPeriod, readFredSeriesByPeriod } from '@capabilities/event-watch'
@@ -13,7 +13,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'
 import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
 
-import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
 import { requeueWebBackfillAbsences } from '../intelligence/macro-calendar/marketCalendarWebBackfillAbsence'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'

@@ -12,7 +12,7 @@ export type PolicyPathMarketLinkStore = Readonly<{
   read: (meetingDate: string) => PolicyPathMarketLink | undefined
 }>
 
-import type { createMacroCalendarSqlite } from '../macro-calendar/macroCalendarSqlite'
+import type { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { polymarketEventUrl } from '../polymarketEventUrl'
 
 type Database = ReturnType<typeof createMacroCalendarSqlite>['database']

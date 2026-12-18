@@ -24,9 +24,9 @@ import { writeFileSync } from 'node:fs'
 import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import { readStandardCalendarEventByKey }
-  from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarStandardMonthRead'
+  from '@capabilities/event-watch'
 import { nameForMetricKey }
-  from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCodeNames'
+  from '@capabilities/event-watch'
 import { interpretationPeriodLabelOf }
   from '../products/market-intelligence/service/intelligence/macro-calendar/calendarInterpretationPush'
 

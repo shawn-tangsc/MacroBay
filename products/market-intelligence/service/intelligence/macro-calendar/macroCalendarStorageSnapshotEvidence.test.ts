@@ -4,17 +4,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { createMacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
-import { createMacroCalendarRepository } from './macroCalendarRepository'
-import { createMacroCalendarSqlite } from './macroCalendarSqlite'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
+import { createMacroCalendarRepository } from '@capabilities/event-watch'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
-import { createBeaOfficialReleaseEvidence } from './bea-official-release/beaOfficialReleaseEvidence'
-import { createBeaOfficialReleaseRevisions } from './bea-official-release/beaOfficialReleaseRevisionFactory'
-import { createFedFomcDecisionEvidence } from './fed-statements/fedFomcDecisionEvidence'
-import { createFedFomcDecisionRefreshService } from './fed-statements/fedFomcDecisionRefreshService'
+import { createBeaOfficialReleaseEvidence } from '@capabilities/event-watch'
+import { createBeaOfficialReleaseRevisions } from '@capabilities/event-watch'
+import { createFedFomcDecisionEvidence } from '@capabilities/event-watch'
+import { createFedFomcDecisionRefreshService } from '@capabilities/event-watch'
 import { collectSnapshotEvidence } from './macroCalendarStorageSnapshotEvidence'
-import { createBlsEmploymentMvpRefreshService } from './bls-employment-refresh/blsEmploymentMvpRefreshService'
-import { createBlsEmploymentMvpEvidence } from './bls-employment-refresh/blsEmploymentMvpEvidence'
+import { createBlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
+import { createBlsEmploymentMvpEvidence } from '@capabilities/event-watch'
 
 const cleanup: Array<() => void> = []
 const at = '2026-08-26T12:45:00.000Z'
@@ -50,7 +50,7 @@ function bea(h: ReturnType<typeof harness>) {
   })![0]!
 }
 async function fed(h: ReturnType<typeof harness>, prior: boolean, replay = false) {
-  const fixture = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const fixture = (path: string) => readFileSync(new URL(`../../../../../capabilities/event-watch/macro-calendar/${path.replace(/^\.\//, '')}`, import.meta.url), 'utf8')
   const body = fixture('./fed-statements/fixtures/fed-fomc-decision-2026-07-29.html')
   const currentUrl = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm'
   const response = (descriptorId: string, text: string) => ({ ok: true as const, descriptorId, status: 200, acceptedBytes: Buffer.byteLength(text), body: text, contentType: 'text/html' })

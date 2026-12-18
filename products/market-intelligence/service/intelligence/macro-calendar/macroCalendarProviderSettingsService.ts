@@ -8,7 +8,7 @@ import {
   type SaveMacroCalendarProviderInput
 } from '@capabilities/event-watch'
 import type { MacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
-import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import type { MacroCalendarScheduleJobRuntime } from './macroCalendarScheduleJobRuntime'
 import { macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
 

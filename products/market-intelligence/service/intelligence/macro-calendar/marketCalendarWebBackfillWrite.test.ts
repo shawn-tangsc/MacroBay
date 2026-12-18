@@ -8,7 +8,7 @@ import { standardRowToMarketEvent } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import {
   enqueueWebBackfill, webBackfillSnippetMaximum, withoutWebBackfillActuals, writeWebBackfillValue
-} from './marketCalendarWebBackfill'
+} from '@capabilities/event-watch'
 
 /**
  * **写回那一半的判据**（Chief 2026-12-07 的五条，逐条一条用例）：

@@ -11,7 +11,9 @@ import { getNotificationRuntime } from '@platform/notifications'
 import {
   registerCalendarNotifyPort,
   registerEventLandedPort,
-  registerStreamLinePort
+  registerPolicyPathLinkPort,
+  registerStreamLinePort,
+  type PolicyPathLinkPort
 } from '@capabilities/event-watch'
 
 import { notifyCalendarRefreshFailed } from '../macro-calendar/0xrouter-calendar/marketCalendarRefreshNotifier'
@@ -20,8 +22,8 @@ import { beginCalendarCollectionStreamLine } from '../macro-calendar/macroCalend
 
 export function installLegacyCalendarPorts(): void {
   registerCalendarNotifyPort({
-    refreshFailed: async (notice, occurredAt) => {
-      await notifyCalendarRefreshFailed(
+    refreshFailed: (notice, occurredAt) => {
+      void notifyCalendarRefreshFailed(
         (request) => getNotificationRuntime().submit(request),
         notice,
         occurredAt
@@ -29,11 +31,11 @@ export function installLegacyCalendarPorts(): void {
     }
   })
   registerEventLandedPort({
-    landings: async (landings, announced) => {
-      await notifyMacroEventLandings(
+    landed: ({ landings, announced }) => {
+      void notifyMacroEventLandings(
         (request) => getNotificationRuntime().submit(request),
         landings,
-        announced
+        announced as unknown as Map<string, number>
       )
     }
   })
@@ -52,4 +54,8 @@ export function installLegacyCalendarPorts(): void {
       else stream.fail(outcome)
     }
   })
+}
+
+export function installLegacyPolicyPathLinkPort(port: PolicyPathLinkPort): void {
+  registerPolicyPathLinkPort(port)
 }

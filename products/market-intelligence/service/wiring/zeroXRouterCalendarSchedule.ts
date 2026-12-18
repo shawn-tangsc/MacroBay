@@ -8,7 +8,7 @@ import type { CalendarStandardWriteLayer } from '@capabilities/event-watch'
 import {
   createZeroXRouterCalendarScheduler,
   type ZeroXRouterCalendarAutomaticRefresh
-} from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
+} from '@capabilities/event-watch'
 import {
   readObservationWatermark, type StandardBackfillProviderId
 } from '@capabilities/event-watch'

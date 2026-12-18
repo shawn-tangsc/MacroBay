@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { reconcileCalendarImportance } from './marketCalendarImportanceReconciliation'
-import { createMacroCalendarRepository } from './macroCalendarRepository'
-import { createMacroCalendarSqlite } from './macroCalendarSqlite'
+import { createMacroCalendarRepository } from '@capabilities/event-watch'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 
 /**
  * S4 只读核对（Chief 2026-11-24）：「旧子有档 → 新判未分级 / 新判不同档 / 旧高 → 新高」三张单子，

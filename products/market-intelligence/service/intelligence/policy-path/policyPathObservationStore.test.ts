@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createMacroCalendarRepository, type MacroCalendarRepository } from '../macro-calendar/macroCalendarRepository'
+import { createMacroCalendarSqlite, migrateMacroCalendarSchema } from '@capabilities/event-watch'
+import { createPolicyPathObservationStore } from './policyPathObservationStore'
 import type { PolicyPathObservation } from '../../../contracts/policyPath'
 
-const open: MacroCalendarRepository[] = []
-const repository = (): MacroCalendarRepository => {
-  const created = createMacroCalendarRepository({ filePath: ':memory:' })
-  open.push(created)
-  return created
+const open: ReturnType<typeof createMacroCalendarSqlite>[] = []
+const makeStore = () => {
+  const db = createMacroCalendarSqlite(':memory:')
+  migrateMacroCalendarSchema(db.database)
+  open.push(db)
+  return createPolicyPathObservationStore(db.database)
 }
 afterEach(() => { while (open.length) open.pop()!.close() })
 
@@ -16,7 +18,7 @@ const observation = (at: string): PolicyPathObservation => ({ at, values, quote:
 
 describe('policy path observation store', () => {
   it('returns the series oldest to newest and drops a duplicate instant', () => {
-    const store = repository().policyObservations
+    const store = makeStore()
     store.append('2026-12-09', observation('2026-10-30T02:00:00.000Z'))
     store.append('2026-12-09', observation('2026-10-30T02:10:00.000Z'))
     store.append('2026-12-09', observation('2026-10-30T02:10:00.000Z'))
@@ -26,7 +28,7 @@ describe('policy path observation store', () => {
   })
 
   it('caps from the tail so the newest point survives — and says it truncated', () => {
-    const store = repository().policyObservations
+    const store = makeStore()
     for (const minute of ['00', '10', '20', '30']) store.append('2026-12-09', observation(`2026-10-30T02:${minute}:00.000Z`))
     const capped = store.list('2026-12-09', { limit: 2 })
     expect(capped.observations.map((row) => row.at)).toEqual(['2026-10-30T02:20:00.000Z', '2026-10-30T02:30:00.000Z'])
@@ -35,7 +37,7 @@ describe('policy path observation store', () => {
   })
 
   it('does not report truncation when the cap was never reached', () => {
-    const store = repository().policyObservations
+    const store = makeStore()
     for (const minute of ['00', '10']) store.append('2026-12-09', observation(`2026-10-30T02:${minute}:00.000Z`))
     expect(store.list('2026-12-09', { limit: 2 })).toEqual({
       observations: [
@@ -47,14 +49,14 @@ describe('policy path observation store', () => {
   })
 
   it('drops rows older than the window instead of counting them', () => {
-    const store = repository().policyObservations
+    const store = makeStore()
     for (const minute of ['00', '10', '20', '30']) store.append('2026-12-09', observation(`2026-10-30T02:${minute}:00.000Z`))
     const { observations } = store.list('2026-12-09', { from: '2026-10-30T02:20:00.000Z', limit: 10 })
     expect(observations.map((row) => row.at)).toEqual(['2026-10-30T02:20:00.000Z', '2026-10-30T02:30:00.000Z'])
   })
 
   it('keeps meetings apart and rejects a nonsense limit', () => {
-    const store = repository().policyObservations
+    const store = makeStore()
     store.append('2026-12-09', observation('2026-10-30T02:00:00.000Z'))
     store.append('2027-01-27', observation('2026-10-30T02:00:00.000Z'))
     expect(store.list('2026-12-09', { limit: 10 }).observations).toHaveLength(1)

@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import { parseZeroXRouterCentralBankActivities } from './zeroXRouterCentralBankActivitiesParser'
-import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
+import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
+import { parseZeroXRouterCentralBankActivities } from '@capabilities/event-watch'
+import { parseZeroXRouterEconomicData } from '@capabilities/event-watch'
 
 const databases: DatabaseSync[] = []
 afterEach(() => databases.splice(0).forEach(db => db.close()))

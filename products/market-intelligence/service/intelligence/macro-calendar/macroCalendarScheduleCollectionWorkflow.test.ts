@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { getMacroCalendarOfficialSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
+import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 import type { MacroCalendarSchedulePersistenceResult } from './macroCalendarSchedulePersistenceService'
 import { createMacroCalendarScheduleCollectionWorkflow } from './macroCalendarScheduleCollectionWorkflow'
 

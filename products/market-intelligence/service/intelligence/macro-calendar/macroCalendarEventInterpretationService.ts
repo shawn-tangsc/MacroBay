@@ -4,7 +4,7 @@ import type { MacroCalendarInterpretationInput, MacroCalendarInterpretationView 
 import { registeredEventNames } from '../../../contracts/indicatorNames'
 import { gradeCalendarEvent } from '@capabilities/event-watch'
 import { nameForMetricKey } from '@capabilities/event-watch'
-import type { MacroCalendarRepository } from './macroCalendarRepository'
+import type { MacroCalendarRepository } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEventInterpretationEnvelope'
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'

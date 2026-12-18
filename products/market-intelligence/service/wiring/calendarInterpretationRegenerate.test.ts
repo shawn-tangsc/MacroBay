@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
-import { migrateMacroCalendarSchema } from '../intelligence/macro-calendar/macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { readCalendarInterpretation } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'

@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { macroCalendarHealthHistoryPolicy } from './macroCalendarPolicy'
+import { macroCalendarHealthHistoryPolicy } from '@capabilities/event-watch'
 import { createMacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
-import { createMacroCalendarProviderProfileStore, createInMemoryMacroCalendarProviderProfileStorage, macroCalendarProviderDefinitions } from './macroCalendarProviderProfileStore'
+import { createMacroCalendarProviderProfileStore, createInMemoryMacroCalendarProviderProfileStorage, macroCalendarProviderDefinitions } from '@capabilities/event-watch'
 import { createMacroCalendarProviderRuntime } from './macroCalendarProviderRuntime'
 
 describe('macro calendar provider state', () => {

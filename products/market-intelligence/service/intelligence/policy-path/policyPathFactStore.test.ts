@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createMacroCalendarRepository, type MacroCalendarRepository } from '../macro-calendar/macroCalendarRepository'
+import { createMacroCalendarSqlite, migrateMacroCalendarSchema } from '@capabilities/event-watch'
+import { createPolicyPathFactStore } from './policyPathFactStore'
 
-const open: MacroCalendarRepository[] = []
-const repository = (): MacroCalendarRepository => {
-  const created = createMacroCalendarRepository({ filePath: ':memory:' })
-  open.push(created)
-  return created
+const open: ReturnType<typeof createMacroCalendarSqlite>[] = []
+const makeStore = () => {
+  const db = createMacroCalendarSqlite(':memory:')
+  migrateMacroCalendarSchema(db.database)
+  open.push(db)
+  return createPolicyPathFactStore(db.database)
 }
 
 afterEach(() => {
@@ -17,7 +19,7 @@ const statement = 'https://www.federalreserve.gov/newsevents/pressreleases/monet
 
 describe('policy path fact store', () => {
   it('keeps the projection marker when the decision arrives later', () => {
-    const store = repository().policyFacts
+    const store = makeStore()
     store.recordSchedule({ meetingDate: '2026-12-09', hasProjectionMaterials: true, detectedAt: '2026-10-30T00:00:00.000Z' })
     store.recordDecision({
       meetingDate: '2026-12-09',
@@ -38,7 +40,7 @@ describe('policy path fact store', () => {
   })
 
   it('does not lose the vote when a later schedule write has no tally', () => {
-    const store = repository().policyFacts
+    const store = makeStore()
     store.recordDecision({
       meetingDate: '2026-12-09',
       targetRange: { lowerPercent: 3.75, upperPercent: 4 },
@@ -55,13 +57,13 @@ describe('policy path fact store', () => {
   })
 
   it('reports nothing for a meeting it has never seen', () => {
-    expect(repository().policyFacts.read('2027-01-27')).toBeUndefined()
+    expect(makeStore().read('2027-01-27')).toBeUndefined()
   })
 })
 
 describe('policy path fact store overwrite semantics', () => {
   it('clears the previous dissents when a later statement is unanimous', () => {
-    const store = repository().policyFacts
+    const store = makeStore()
     store.recordDecision({
       meetingDate: '2026-12-09',
       targetRange: { lowerPercent: 3.75, upperPercent: 4 },

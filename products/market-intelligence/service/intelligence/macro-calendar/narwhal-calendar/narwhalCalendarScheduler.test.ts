@@ -1,9 +1,11 @@
+import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
+installLegacyCalendarPorts()
 import { describe, expect, it, vi } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
-import { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './narwhalCalendarJob'
-import { createNarwhalCalendarScheduler } from './narwhalCalendarScheduler'
+import { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from '@capabilities/event-watch'
+import { createNarwhalCalendarScheduler } from '@capabilities/event-watch'
 
 const runtime = { run: vi.fn(async () => ({ collector: { state: 'completed', pages: 1, releases: 0 }, firstPublishedCaptured: 0 })) } as never
 

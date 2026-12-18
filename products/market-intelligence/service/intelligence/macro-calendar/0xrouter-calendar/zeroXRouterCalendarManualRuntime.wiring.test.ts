@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
-import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
-import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
+import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
+import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 
 /**
  * **接线守卫**（架构师 2026-11-28，R1）。
@@ -23,7 +23,7 @@ const time = '2026-09-10T01:00:00.000Z'
 it('hands a page row its value identity through the live composition', async () => {
   expect(existsSync(new URL('./zeroXRouterCalendarManualRuntime.ts', import.meta.url))).toBe(true)
   const { createStoredManualCalendar, createZeroXRouterCalendarManualRuntime } = await import('./zeroXRouterCalendarManualRuntime')
-  const { createMacroCalendarEvidenceStore } = await import('../macroCalendarEvidenceStore')
+  const { createMacroCalendarEvidenceStore } = await import('@capabilities/event-watch')
   const directory = mkdtempSync(join(tmpdir(), 'mc-wiring-'))
   const storage = createMacroCalendarSqlite(join(directory, 'calendar.sqlite'))
   const rawRecords = createRawRecordStore()

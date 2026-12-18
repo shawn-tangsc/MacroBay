@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { marketCalendarObservationEventKey } from '../macro-calendar/marketCalendarObservationNormalization'
+import { marketCalendarObservationEventKey } from '@capabilities/event-watch'
 import { buildMarketAnalysisContext } from './marketAnalysisContextQuery'
 
 it('keeps the triggering event facts in the context when the budget is tight', async () => {

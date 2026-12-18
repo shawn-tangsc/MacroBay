@@ -1,4 +1,4 @@
-import { zeroXRouterCalendarSchedulerFeeds } from './0xrouter-calendar/zeroXRouterCalendarScheduler'
+import { zeroXRouterCalendarSchedulerFeeds } from '@capabilities/event-watch'
 
 /**
  * 自动日历任务该刷哪些 feed：**只刷读者没关掉的那些**，没建过档案的默认开。

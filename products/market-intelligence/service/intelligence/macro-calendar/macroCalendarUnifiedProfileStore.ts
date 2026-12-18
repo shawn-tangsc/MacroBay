@@ -1,6 +1,6 @@
 import type { SourceProfileStore } from '@capabilities/data-sources'
-import { defaultMacroCalendarProviderProfile, type MacroCalendarProviderProfile } from './macroCalendarProviderProfile'
-import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
+import { defaultMacroCalendarProviderProfile, type MacroCalendarProviderProfile } from '@capabilities/event-watch'
+import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 
 type SourceProfiles = Pick<SourceProfileStore, 'listProfiles' | 'saveProfile'>
 

@@ -63,7 +63,7 @@ describe('两张纯展示表', () => {
 
   it('这两张表不许进身份与标注资格那条链——结构守卫', () => {
     const identity = readFileSync(new URL('../../../../../capabilities/event-watch/macro-calendar/marketCalendarMetricIdentity.ts', import.meta.url), 'utf8')
-    const pairing = readFileSync(new URL('./marketCalendarEventPairing.ts', import.meta.url), 'utf8')
+    const pairing = readFileSync(new URL('../../../../../capabilities/event-watch/macro-calendar/marketCalendarEventPairing.ts', import.meta.url), 'utf8')
     for (const source of [identity, pairing]) {
       expect(source).not.toContain('marketCalendarDisplayNames')
       expect(source).not.toContain('marketCalendarMetricDisplayNames')

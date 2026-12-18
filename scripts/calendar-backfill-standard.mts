@@ -10,7 +10,7 @@
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
 import { backfillStandardRowsFromObservations }
-  from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarStandardBackfill'
+  from '@capabilities/event-watch'
 
 const [dbPath, ...flags] = process.argv.slice(2)
 if (dbPath === undefined) {

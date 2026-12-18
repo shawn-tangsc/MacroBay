@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { migrateMacroCalendarSchema } from '../intelligence/macro-calendar/macroCalendarSchema'
+import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 
 /**

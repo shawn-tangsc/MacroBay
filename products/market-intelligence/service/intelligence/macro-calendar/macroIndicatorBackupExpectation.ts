@@ -2,7 +2,7 @@ import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
 import { applyBackupExpectation, type MacroIndicatorBackupExpectationRejection } from '@capabilities/event-watch'
 import { backupExpectationIndicatorIdOf } from './macroIndicatorBackupExpectationSources'
 import { macroIndicatorCardRowKind } from '@capabilities/event-watch'
-import type { MacroCalendarLegacyMetricRow } from './macroCalendarRepository'
+import type { MacroCalendarLegacyMetricRow } from '@capabilities/event-watch'
 import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
 
 /**

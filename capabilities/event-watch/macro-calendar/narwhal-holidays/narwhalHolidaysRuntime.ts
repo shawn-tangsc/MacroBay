@@ -1,10 +1,11 @@
+import { CALENDAR_PRODUCT_ID, calendarJobId } from '../calendarProductIdentity'
 import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 
 import { narwhalExchangeClosuresUrl, narwhalHolidaysPolicy, narwhalHolidaysUrl } from './narwhalHolidaysPolicy'
 import { parseNarwhalExchangeClosures, parseNarwhalHolidays, type NarwhalDayNotesParse } from './narwhalHolidaysParser'
-import { countCalendarDayNotesWithoutName, readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from '@capabilities/event-watch'
-import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
+import { countCalendarDayNotesWithoutName, readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from './calendarDayNotesStore'
+import { beginCalendarCollectionStreamLine, failCollectionStream } from '../calendarCollectionStreamLine'
 
 /**
  * 休市表的年度拉取作业（R47 技术方案 §4）：**一个源、两类数据、一年两次请求**。
@@ -19,8 +20,8 @@ import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macr
  * 12 月预拉下一年：跨年那一刻读者打开日历，不需要等下一次作业。
  */
 export const narwhalHolidaysJobPolicy = Object.freeze({
-  handlerId: 'market-intelligence.refreshNarwhalHolidays',
-  definitionId: 'market-intelligence.refreshNarwhalHolidays.automatic',
+  handlerId: calendarJobId('refreshNarwhalHolidays'),
+  definitionId: calendarJobId('refreshNarwhalHolidays.automatic'),
   intervalMs: 24 * 60 * 60 * 1_000,
   jobTimeoutMs: 2 * 60 * 1_000,
   /** 12 月起预拉下一年（1 月那两天不需要等作业）。 */
@@ -258,7 +259,7 @@ export function registerNarwhalHolidaysJob(
     jobRuntime.setSchedule({
       id: policy.definitionId,
       owner: 'product',
-      productId: 'market-intelligence',
+      productId: CALENDAR_PRODUCT_ID,
       handlerId: policy.handlerId,
       title: policy.title,
       audience: 'user',

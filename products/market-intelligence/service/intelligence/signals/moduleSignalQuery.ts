@@ -2,7 +2,7 @@ import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../con
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
 import { signalWindow, type ModuleSignal } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
+import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { firstSeenReleaseWindowMs } from '../analysis/significanceChangeMatcher'
 import { calendarSurpriseSignals, calendarUnavailableSignals } from './calendarSurpriseSignals'
 import { buildEtfFlowAnomalySignal, etfFlowAnomalyUnavailableSignals } from './etfFlowAnomalySignal'

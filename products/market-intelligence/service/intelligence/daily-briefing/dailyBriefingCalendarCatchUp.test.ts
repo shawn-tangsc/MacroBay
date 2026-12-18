@@ -8,7 +8,7 @@ import {
 } from './dailyBriefingCalendarCatchUp'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { calendarFeedRegistry } from '@capabilities/event-watch'
-import { getMacroCalendarEvidenceSourceDescriptor } from '../macro-calendar/macroCalendarOfficialSourceRegistry'
+import { getMacroCalendarEvidenceSourceDescriptor } from '@capabilities/event-watch'
 
 const dataAsOf = '2026-11-05T07:00:00.000Z'
 const twoHoursAgo = '2026-11-05T05:00:00.000Z'

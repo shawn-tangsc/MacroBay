@@ -14,12 +14,12 @@
  * 覆盖运行时已经写好的行。
  */
 
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
-import { marketCalendarCountrySourceMappings } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountrySourceMappings'
-import { periodFromSourceTitle } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarSourcePeriodFromTitle'
-import { displayValueFromJson } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarValueEncoding'
+import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
+import { periodFromSourceTitle } from '@capabilities/event-watch'
+import { displayValueFromJson } from '@capabilities/event-watch'
 
 const [dbPath, ...flags] = process.argv.slice(2)
 if (dbPath === undefined) {

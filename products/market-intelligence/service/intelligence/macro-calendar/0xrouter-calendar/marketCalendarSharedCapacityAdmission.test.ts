@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from './marketCalendarEventRepository'
+import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from '@capabilities/event-watch'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
-import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
+import { parseZeroXRouterEconomicData } from '@capabilities/event-watch'
 
 /**
  * Shared-calendar manual admission, measured on a synthetic 525-event month.
@@ -16,7 +16,7 @@ import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
  * capacity and pagination paths stay covered without copying a provider response.
  * Nothing here touches the network or a credential.
  */
-const fixtureUrl = new URL('./fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
+const fixtureUrl = new URL('../../../../../../capabilities/event-watch/macro-calendar/0xrouter-calendar/fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
 const descriptorId = 'macro-calendar-0xrouter-economic-data' as const
 const month = '2026-10'
 // The live shared calendar file on 2026-10-14T15:50Z.

@@ -11,7 +11,7 @@ import {
 import { readNextReleaseForMetric } from '@capabilities/event-watch'
 import { readStandardActuals } from '../intelligence/macro-calendar/macroIndicatorStandardActuals'
 import { readPolymarketConsensus } from '../intelligence/macro-calendar/polymarketConsensus'
-import type { MacroCalendarRepository } from '../intelligence/macro-calendar/macroCalendarRepository'
+import type { MacroCalendarRepository } from '@capabilities/event-watch'
 
 /**
  * 三张关键指标卡的**只读**接线（从 `bootstrap.ts` 搬出，体积门禁只减不增）。

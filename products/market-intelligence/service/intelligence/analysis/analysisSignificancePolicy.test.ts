@@ -3,7 +3,7 @@ import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import {
   analysisSignificancePolicy, evaluateSignificance, significanceChangeHash, type SignificanceEvaluationInput
 } from './analysisSignificancePolicy'
-import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
+import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { providerSurpriseBaselineKey } from './providerReleaseSurprisePolicy'
 import { semanticKeyOf, type SignificanceBaseline, type SignificanceSignal } from './significanceChangeMatcher'
 

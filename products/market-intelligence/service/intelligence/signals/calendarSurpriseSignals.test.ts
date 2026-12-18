@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { isModuleSignal } from '../../../contracts/moduleSignal'
-import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
+import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { calendarSignalRule, calendarSurpriseSignals } from './calendarSurpriseSignals'
 
 const asOf = '2026-10-31T14:00:00.000Z'

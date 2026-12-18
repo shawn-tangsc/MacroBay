@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMacroCalendarRepository } from '../macro-calendar/macroCalendarRepository'
+import { createMacroCalendarSqlite, migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createPolicyPathMarketLinkStore } from './policyPathMarketLinkStore'
 
 // The table is created by the calendar migrations, so the test opens a real repository first.
 const store = () => {
-  const repository = createMacroCalendarRepository({ filePath: ':memory:' })
-  return { links: repository.policyMarketLinks, close: () => repository.close() }
+  const db = createMacroCalendarSqlite(':memory:')
+  migrateMacroCalendarSchema(db.database)
+  return { links: createPolicyPathMarketLinkStore(db.database), close: () => db.close() }
 }
 
 describe('market link store', () => {

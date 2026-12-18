@@ -1,11 +1,13 @@
+import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
+installLegacyCalendarPorts()
 import { describe, expect, it, vi } from 'vitest'
 
 import { jobTitleText, type JobDefinition, type JobHandler, type JobRunRecord } from '@platform/jobs'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
-import { beaOfficialReleaseJobPolicy, createBeaOfficialReleaseJobRuntime } from './beaOfficialReleaseJobRuntime'
-import { defaultMacroCalendarProviderProfile } from '../macroCalendarProviderProfile'
+import { beaOfficialReleaseJobPolicy, createBeaOfficialReleaseJobRuntime } from '@capabilities/event-watch'
+import { defaultMacroCalendarProviderProfile } from '@capabilities/event-watch'
 
 type Refresh = Parameters<typeof createBeaOfficialReleaseJobRuntime>[0]['refresh']['refresh']
 
