@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
 import { staticCockpitRender } from './cockpitStaticRender'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
-import type { CockpitCardText } from './cockpitText'
+import type { CockpitCardText } from '@capabilities/derivatives/ui'
 
 /**
  * 卡面派生层（2026-12-08）。判据有三类：
@@ -499,8 +499,17 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
   })
 
   it('渲染层里没有 rAF、没有定时器：动画只由 CSS 驱动', () => {
-    const dir = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit')
-    for (const name of ['CockpitCard.tsx', 'cockpitCardApply.ts', 'cockpitStaticRender.ts', 'CockpitCardSlot.tsx']) {
+    const productDir = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit')
+    // `cockpitCardApply` 已随包搬进能力层（W1）：扫描根跟着搬，否则这条守卫会找不到文件——
+    // 找不到文件必须是红，不是跳过。
+    const capabilityDir = resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit')
+    const scanned: ReadonlyArray<readonly [string, string]> = [
+      ['CockpitCard.tsx', productDir],
+      ['cockpitCardApply.ts', capabilityDir],
+      ['cockpitStaticRender.ts', productDir],
+      ['CockpitCardSlot.tsx', productDir]
+    ]
+    for (const [name, dir] of scanned) {
       const source = readFileSync(resolve(dir, name), 'utf8')
       expect(source, `${name} 不许逐帧驱动`).not.toContain('requestAnimationFrame')
       expect(source, `${name} 不许自带定时器`).not.toContain('setInterval')

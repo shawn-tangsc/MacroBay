@@ -14,7 +14,7 @@ import type { DashboardPositioningViewState } from '../../../pages/intelligence/
 import { CockpitDrawerSections } from './CockpitDrawerSections'
 import {
   cockpitDialGeometry, DIAL_HALF_SPAN_DEG, DIAL_HUB_PX, DIAL_HUB_RATIO, DIAL_NEEDLE_PX, DIAL_NEEDLE_RATIO
-} from './cockpitDialGeometry'
+} from '@capabilities/derivatives/ui'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import flowRaw from './assets/perp-cockpit-dial-flow.svg?raw'
 import riskRaw from './assets/perp-cockpit-dial-risk.svg?raw'

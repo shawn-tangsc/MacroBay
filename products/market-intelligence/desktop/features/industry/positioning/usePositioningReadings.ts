@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
-import type { FootprintAsset } from '../../../../contracts/footprintDensity'
+import type { FootprintAsset } from '@capabilities/derivatives/ui'
 
 /**
  * 卡面那三份读数（多空比 / 成交密集带 / 清算层）与它们各自的重试冷却（2026-12-09）。

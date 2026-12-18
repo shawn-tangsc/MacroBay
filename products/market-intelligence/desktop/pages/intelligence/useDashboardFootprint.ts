@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { intelligenceFuturesCrowdingClient } from '../../shared/ipc/intelligenceFuturesCrowdingClient'
 import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
-import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
+import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
 
 /**
  * 足迹图这一行自己的读取状态（2026-12-07）。

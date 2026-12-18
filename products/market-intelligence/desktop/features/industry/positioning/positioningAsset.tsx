@@ -2,7 +2,7 @@ import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-
 import { Tooltip } from '@platform/ui/components/tooltip'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { PositioningState } from '../../../../contracts/openInterestPositioning'
+import type { PositioningState } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import {
   formatDashboardChange,

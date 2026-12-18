@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { intelligenceFuturesCrowdingClient } from '../../shared/ipc/intelligenceFuturesCrowdingClient'
 import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
-import type { LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'
+import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 
 /**
  * 清算参考层自己的读取状态（2026-12-07）。

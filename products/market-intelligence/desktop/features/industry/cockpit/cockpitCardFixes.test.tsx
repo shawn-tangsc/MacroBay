@@ -13,8 +13,8 @@ import type { DashboardPositioningViewState } from '../../../pages/intelligence/
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { CockpitCardSlot } from './CockpitCardSlot'
-import { COCKPIT_CHART_LAYOUT } from './cockpitCardApply'
-import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
+import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
+import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '../positioning/positioningRatioModel'
 
 /**
@@ -250,7 +250,7 @@ describe('一段数据坏了不拖死整卡', () => {
    * 而且步骤名留在 `data-cockpit-apply-failed` 上（排障用，不上屏）。
    */
   it('多空比那一步抛错：读数与价位尺照常写，只记下坏掉的那一步', async () => {
-    const { renderCockpitCard } = await import('./cockpitCardApply')
+    const { renderCockpitCard } = await import('@capabilities/derivatives/ui')
     const { cockpitRenderFromView, cockpitCardView } = await import('./cockpitCardData')
     const artwork = (await import('./assets/perp-cockpit-v13-artwork.svg?raw')).default
     const root = document.createElement('div')

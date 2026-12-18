@@ -1,4 +1,4 @@
-import type { PositioningState } from '../../../../contracts/openInterestPositioning'
+import type { PositioningState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryMissingReason } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 
 export type PositioningPanelText = Readonly<{

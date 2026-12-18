@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { FootprintAsset, FootprintDensityResult } from '../../../../contracts/footprintDensity'
+import type { FootprintAsset, FootprintDensityResult } from '@capabilities/derivatives/ui'
 import {
   FOOTPRINT_BOX_PADDING, footprintPlot, type FootprintBox, type FootprintLiquidationBand
 } from './positioningFootprintModel'

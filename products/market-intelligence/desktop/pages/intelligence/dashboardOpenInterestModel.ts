@@ -3,11 +3,11 @@ import {
   isOpenInterestHistoryResult,
   type OpenInterestHistoryResult,
   type OpenInterestWindow
-} from '../../../contracts/openInterestHistory'
+} from '@capabilities/derivatives/ui'
 import {
   resolvePositioningState,
   type PositioningState
-} from '../../../contracts/openInterestPositioning'
+} from '@capabilities/derivatives/ui'
 import type { ModuleSignal, SignalSeverity } from '../../../contracts/moduleSignal'
 import type { ModuleSignalRead, ModuleSignalReadFailureCode } from '../../../contracts/moduleSignalRead'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'

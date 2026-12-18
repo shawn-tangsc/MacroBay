@@ -1,6 +1,6 @@
 import { Segmented } from '@platform/ui/components/segmented'
 
-import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
+import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { PositioningPanelText } from './positioningText'
 

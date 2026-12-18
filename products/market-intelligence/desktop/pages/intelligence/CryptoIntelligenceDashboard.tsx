@@ -19,7 +19,7 @@ import { useCockpitCardSources } from '../../features/industry/cockpit/cockpitCa
 import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
-import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/ui'
 import { CapitalConditionsPanel, useCapitalConditions, type IntelligenceCapitalConditionsClient } from '../../features/industry/capital-conditions'
 import { useCapitalLeadReadings } from '../../features/industry/capital-conditions/useCapitalLeadReadings'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'

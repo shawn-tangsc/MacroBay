@@ -11,8 +11,8 @@ import type { DashboardFundingRateHistoryState } from '../../../pages/intelligen
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { CockpitDrawer } from './CockpitDrawer'
 import { CockpitDrawerSections, type CockpitDrawerSectionsProps } from './CockpitDrawerSections'
-import type { CockpitExtraProps } from './cockpitExtraData'
-import { cockpitCombineTones, cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from './cockpitSectionTone'
+import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
+import { cockpitCombineTones, cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉里的状态灯（用户 2026-12-10）：

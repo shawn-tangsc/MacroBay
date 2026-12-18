@@ -1,4 +1,4 @@
-import { longShortRatioPolicy, type LongShortRatioPoint, type LongShortRatioResult, type LongShortRatioSeriesId } from '../../../../contracts/longShortRatio'
+import { longShortRatioPolicy, type LongShortRatioPoint, type LongShortRatioResult, type LongShortRatioSeriesId } from '@capabilities/derivatives/ui'
 
 /**
  * 多空比三条线的几何与文案数据（纯函数，无 React）。

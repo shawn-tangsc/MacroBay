@@ -4,13 +4,13 @@ import {
   longShortRatioPolicy,
   type LongShortRatioResult,
   type LongShortRatioSeriesId
-} from '../../../contracts/longShortRatio'
+} from '@capabilities/derivatives/ui'
 import {
   isLiquidationMapLevels,
   liquidationMapReferencePolicy,
   type LiquidationMapReferenceResult
-} from '../../../contracts/liquidationMapReference'
-import { coversWindow, footprintDensityPolicy, isFootprintBands, type FootprintDensityResult } from '../../../contracts/footprintDensity'
+} from '@capabilities/derivatives/ui'
+import { coversWindow, footprintDensityPolicy, isFootprintBands, type FootprintDensityResult } from '@capabilities/derivatives/ui'
 
 /**
  * 合约拥挤度三项的渲染层读口（2026-12-07）。

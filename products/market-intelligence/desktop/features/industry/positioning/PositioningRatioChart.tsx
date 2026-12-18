@@ -6,7 +6,7 @@ import { Segmented } from '@platform/ui/components/segmented'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
-import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
+import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { RATIO_BOX_PADDING, RATIO_SERIES_STYLE, ratioPlot, type RatioBox } from './positioningRatioModel'
 import type { PositioningPanelText } from './positioningText'
 

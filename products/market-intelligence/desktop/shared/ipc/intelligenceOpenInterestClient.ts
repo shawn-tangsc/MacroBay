@@ -6,7 +6,7 @@ import {
   openInterestUnavailable,
   type OpenInterestHistoryResult,
   type OpenInterestWindow
-} from '../../../contracts/openInterestHistory'
+} from '@capabilities/derivatives/ui'
 
 /**
  * The renderer's only door to the positioning series.

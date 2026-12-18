@@ -10,7 +10,7 @@ import { cockpitCardStatusTone } from './cockpitCardStatusTone'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
-import type { CockpitCardText } from './cockpitText'
+import type { CockpitCardText } from '@capabilities/derivatives/ui'
 
 import './cockpitCard.css'
 

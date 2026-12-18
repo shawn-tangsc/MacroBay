@@ -1,7 +1,7 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import type {
   CockpitExtraProps, CockpitExtraState, CockpitLiquidationHeatmap
-} from '../../features/industry/cockpit/cockpitExtraData'
+} from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉三块（爆仓历史柱 / 实时爆仓列表 / 巨鲸持仓）的渲染层读口（2026-12-09）。

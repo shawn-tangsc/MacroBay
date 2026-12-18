@@ -1,9 +1,9 @@
-import { cockpitPriceRuler, cockpitRiskReading } from '../../../../contracts/cockpitRisk'
-import { footprintDensityPolicy } from '../../../../contracts/footprintDensity'
-import { cockpitCardPolicy } from './cockpitCardPolicy'
-import { cockpitFlowRange, cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
-import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
-import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
+import { cockpitPriceRuler, cockpitRiskReading } from '@capabilities/derivatives/ui'
+import { footprintDensityPolicy } from '@capabilities/derivatives/ui'
+import { cockpitCardPolicy } from '@capabilities/derivatives/ui'
+import { cockpitFlowRange, cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from '@capabilities/derivatives/ui'
+import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
+import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 import type { PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
@@ -133,8 +133,8 @@ export type CockpitCardInputs = Readonly<{
 }>
 
 // 量程与角度各住在自己的模块里（本文件已到体积线）；这里只做转出，老调用点不用改。
-export { cockpitCardPolicy } from './cockpitCardPolicy'
-export { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
+export { cockpitCardPolicy } from '@capabilities/derivatives/ui'
+export { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from '@capabilities/derivatives/ui'
 
 /**
  * 从宿主那四份状态里取出卡面要的输入（2026-12-09）。

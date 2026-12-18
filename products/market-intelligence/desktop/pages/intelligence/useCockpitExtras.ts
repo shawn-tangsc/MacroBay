@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { intelligenceCockpitExtrasClient, cockpitExtrasUnavailable } from '../../shared/ipc/intelligenceCockpitExtrasClient'
-import type { CockpitExtraProps } from '../../features/industry/cockpit/cockpitExtraData'
+import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉三块的读取（2026-12-09）：**进页面读一次、切资产再读一次**，不轮询、不加定时器。

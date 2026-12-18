@@ -10,9 +10,9 @@ import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
-import type { CockpitCardText } from './cockpitText'
-import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
-import { cockpitTracePayload } from './cockpitTrace'
+import type { CockpitCardText } from '@capabilities/derivatives/ui'
+import { renderCockpitCard, type CockpitCardRender } from '@capabilities/derivatives/ui'
+import { cockpitTracePayload } from '@capabilities/derivatives/ui'
 
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 // 位图用 `?inline` 拿 data URI：构建后不再依赖相对路径，且 RGBA 原样保留（不许转 JPEG）。

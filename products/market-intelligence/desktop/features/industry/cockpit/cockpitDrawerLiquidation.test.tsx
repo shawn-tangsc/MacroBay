@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import type { CockpitExtraState, CockpitLiquidationOrderView } from './cockpitExtraData'
-import { cockpitVerdictLine } from './cockpitVerdictLine'
+import type { CockpitExtraState, CockpitLiquidationOrderView } from '@capabilities/derivatives/ui'
+import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
 
 /**
  * 强平判定那一行（2026-12-10 从独立段挪进抽屉页头；用户：「单独给他一趴好蠢」）。

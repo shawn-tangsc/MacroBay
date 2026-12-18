@@ -10,7 +10,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
-import type { CockpitExtraProps } from './cockpitExtraData'
+import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉第 ⑥–⑧ 段（2026-12-09）：爆仓历史柱 / 实时爆仓列表 / 巨鲸持仓。

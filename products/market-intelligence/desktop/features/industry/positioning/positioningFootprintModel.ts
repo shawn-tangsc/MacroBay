@@ -1,5 +1,5 @@
-import { footprintDensityPolicy, type FootprintAsset, type FootprintDensityResult, type FootprintPriceBand } from '../../../../contracts/footprintDensity'
-import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
+import { footprintDensityPolicy, type FootprintAsset, type FootprintDensityResult, type FootprintPriceBand } from '@capabilities/derivatives/ui'
+import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 
 /**
  * 足迹图（成交密集带）的几何（纯函数，无 React）。
