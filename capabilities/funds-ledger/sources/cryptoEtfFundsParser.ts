@@ -1,6 +1,4 @@
-import type { CredentialProbeFailureCode } from './credentialedProviderProbes'
-
-import { cryptoEtfAssetMetadata, cryptoEtfSourcePolicy, type CryptoEtfAssetKey, type CryptoEtfAssetSymbol } from '@capabilities/funds-ledger'
+import { cryptoEtfAssetMetadata, cryptoEtfSourcePolicy, type CryptoEtfAssetKey, type CryptoEtfAssetSymbol } from './cryptoEtfSourcePolicy'
 
 /**
  * 解析 `/api/v1/flows/{asset}/funds`。这个口**只含已定稿交易日**，所以它同时承担三态分离：
@@ -34,10 +32,11 @@ export type CryptoEtfFundsAudit = Readonly<{
   latestTradingDate: string
 }>
 
-/** 失败原因同样取自共享闭集；`no-settled-rows` 只在本模块内部流转。 */
-export type CryptoEtfFundsParseReason =
-  | Extract<CredentialProbeFailureCode, 'response-shape-invalid'>
-  | 'no-settled-rows'
+/**
+ * 失败原因：`response-shape-invalid` 与产品探针的失败码同字面量（同一句「源返回的形状不对」）；
+ * `no-settled-rows` 只在资金这条链内部流转（探针把它并到形状那一档）。包内不引产品类型。
+ */
+export type CryptoEtfFundsParseReason = 'response-shape-invalid' | 'no-settled-rows'
 
 export type CryptoEtfFundsParseResult =
   | Readonly<{ state: 'available'; days: readonly CryptoEtfSettledDay[]; audit: CryptoEtfFundsAudit }>

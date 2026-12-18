@@ -2,12 +2,11 @@ import { httpRequest } from '@platform/jobs'
 import type { CredentialProbeFailureCode } from './credentialedProviderProbes'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { cryptoEtfAuthorizationHeader, cryptoEtfFlowFundsUrl, cryptoEtfSourcePolicy, type CryptoEtfAssetKey } from '@capabilities/funds-ledger'
 import {
+  cryptoEtfAuthorizationHeader, cryptoEtfFlowFundsUrl, cryptoEtfSourcePolicy,
   parseCryptoEtfFundsResponse,
-  type CryptoEtfFundsAudit,
-  type CryptoEtfSettledDay
-} from './cryptoEtfFundsParser'
+  type CryptoEtfAssetKey, type CryptoEtfFundsAudit, type CryptoEtfSettledDay
+} from '@capabilities/funds-ledger'
 
 /**
  * CryptoETF 的单次读取。**本笔只用于「单独测一次 / 单独抓一次」**：不写库、不定时、不装配到

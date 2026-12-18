@@ -20,6 +20,13 @@ export {
 export { cryptoEtfRefreshSchedulePolicy } from './sources/cryptoEtfRefreshSchedule'
 export { parseDefillamaTvlPayload } from './sources/defillamaParser'
 export {
+  parseCryptoEtfFundsResponse,
+  type CryptoEtfFundsAudit,
+  type CryptoEtfFundsParseReason,
+  type CryptoEtfFundsParseResult,
+  type CryptoEtfSettledDay
+} from './sources/cryptoEtfFundsParser'
+export {
   computeEtfCumulativeFlow,
   etfFlowAnomalyPolicy,
   etfFlowPolicy,
