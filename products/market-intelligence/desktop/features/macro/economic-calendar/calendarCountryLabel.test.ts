@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarCountryLabel } from './calendarCountryLabel'
+import { calendarCountryLabel } from '@capabilities/event-watch/ui'
 
 /**
  * 三级回退的**唯一实现**的纯函数判据：三条输入三种输出，不需要 DOM 就能验。

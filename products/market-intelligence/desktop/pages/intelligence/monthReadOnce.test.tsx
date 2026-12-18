@@ -4,8 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import { readMonthOnce, resetMonthReadOnce } from './monthReadOnce'
-import { useCalendarCardData, type CalendarCardDataState } from './useCalendarCardData'
+import { readMonthOnce, resetMonthReadOnce } from '@capabilities/event-watch/ui'
+import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 import { useCalendarMonthReleases, type CalendarMonthReleases } from './useCalendarMonthReleases'
 
 /**
@@ -103,7 +104,7 @@ it('reads each month once across the card and the drawer, and they share the obj
   vi.stubGlobal('platform', { products: { invoke } })
 
   function Probe(): null {
-    latestCard = useCalendarCardData({ asOf, locale: 'zh' })
+    latestCard = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime })
     latestReleases = useCalendarMonthReleases({
       enabled: true, month, asOf, locale: 'zh',
       // 与宿主（`index.tsx`）同一个读口：同月只发一次。

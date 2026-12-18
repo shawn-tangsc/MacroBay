@@ -1,4 +1,4 @@
-import { providerLifecycleState } from '../../shared/marketCalendarEventLifecycle'
+import { providerLifecycleState } from '../../contracts/marketCalendarEventLifecycle'
 import type { CalendarCardEvent } from './projectUpcomingCalendarCard'
 import {
   marketCalendarReleaseGroupByMetricKey, tierOfMetricKey

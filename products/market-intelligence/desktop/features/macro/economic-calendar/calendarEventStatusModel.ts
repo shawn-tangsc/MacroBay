@@ -1,6 +1,6 @@
 import type { MarketCalendarRefreshAttempt } from '@capabilities/event-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { calendarDisplayDate, type CalendarEventItem } from './economicCalendarDayModel'
+import { calendarDisplayDate, type CalendarEventItem } from '@capabilities/event-watch/ui'
 
 /**
  * 渲染侧的状态词表。**它不是发布状态的第二份定义**：

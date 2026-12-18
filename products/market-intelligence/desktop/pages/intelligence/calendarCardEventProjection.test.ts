@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { marketCalendarEventLifecyclePolicy, providerLifecycleState } from '../../shared/marketCalendarEventLifecycle'
-import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
+import { marketCalendarEventLifecyclePolicy, providerLifecycleState } from '@capabilities/event-watch/browser'
+import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from '@capabilities/event-watch/ui'
 
 /**
  * 夹具按**真实签名**收窄（从函数参数取形状，不另写一份）：`provider` 这一侧的读数

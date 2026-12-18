@@ -5,10 +5,10 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { isMarketStructureEvent } from '../../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { optionsExpirySchedulePolicy } from '@capabilities/event-watch/browser'
-import { calendarItemType, isHighImportanceCalendarItem, type CalendarEventItem } from './economicCalendarDayModel'
+import { calendarItemType, isHighImportanceCalendarItem, type CalendarEventItem } from '@capabilities/event-watch/ui'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarEventStatus } from './calendarEventStatusModel'
-import { calendarCountryLabel } from './calendarCountryLabel'
+import { calendarCountryLabel } from '@capabilities/event-watch/ui'
 
 /* 这份样式表是这一族行与列表的**加载点**：以前由旧日历页 import，页面一删就没人加载，
    抽屉里的时刻与标题会挤成一行（用户 2026-11-15 报的正是这个）。挂着的是最终会渲染的那片叶子

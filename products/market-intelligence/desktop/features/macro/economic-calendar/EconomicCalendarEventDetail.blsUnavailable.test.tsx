@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { EconomicCalendarEventDetail } from './EconomicCalendarEventDetail'
-import type { EconomicCalendarEventView } from './economicCalendarModel'
+import type { EconomicCalendarEventView } from '@capabilities/event-watch/ui'
 
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
 const asOf = '2026-11-06T14:00:00.000Z'

@@ -6,7 +6,7 @@ import type { EconomicCalendarText } from '../../features/macro/economic-calenda
 import { MarketCalendarInspector } from '../../features/macro/economic-calendar/MarketCalendarEvents'
 import type { MarketValueWriteClient } from '../../features/macro/economic-calendar/MarketValueRows'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
-import { EventDetailLayer } from './EventDetailLayer'
+import { EventDetailLayer } from '@capabilities/event-watch/ui'
 import { OptionsExpiryDayBlock } from './OptionsExpiryDayBlock'
 import { OptionsExpiryTierDetail } from './OptionsExpiryTierDetail'
 import { optionsExpiryEventKey, type OptionsExpiryDayCopy, type OptionsExpiryTierCopy } from './optionsExpiryDayCopy'

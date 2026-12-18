@@ -4,21 +4,39 @@ import { ChevronLeft, ChevronRight, ListTree, RefreshCw, Star } from 'lucide-rea
 import { IconButton } from '@platform/ui/components/icon-button'
 
 import { LoadingState } from '@platform/ui/components/loading'
-import { useCalendarPushUpcoming } from './useCalendarPushUpcoming'
-import { MinicalPushUpcomingButton, MinicalPushUpcomingNote } from './MinicalPushUpcomingParts'
+import {
+  MinicalPushUpcomingButton, MinicalPushUpcomingNote,
+  type CalendarPushUpcomingState, type CalendarPushUpcomingText
+} from './MinicalPushUpcomingParts'
 import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
+import { marketStructureEventKeys } from '@capabilities/event-watch/browser'
 import { cellCountParts, hasStructureMark, minicalExpiryLabel } from './minicalCellCount'
 import { MinicalEventRows } from './MinicalEventRows'
 import { filterVisibleByTier } from '@capabilities/event-watch/browser'
 import { tierOfMetricKey } from '@capabilities/event-watch/browser'
-import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
-import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
-import { calendarDayNotesViewLevel, calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { holidayCellName, holidayCellWord, type HolidayCellWord } from '../../features/macro/economic-calendar/holidayDayMarker'
-import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
+import { marketEventCalendarDay } from './economicCalendarDayModel'
+import { calendarCountryLabel } from './calendarCountryLabel'
+import { calendarDayNotesViewLevel, calendarDayStatusSlot } from './dayStatusSlot'
+import { holidayCellName, holidayCellWord, type HolidayCellWord } from './holidayDayMarker'
+
+/** 迷你日历只读这几组文案；文案本身仍在产品文案表，由挂载处按语言解析后传入。 */
+export type MiniReleaseCalendarText = Readonly<{
+  minicalTitle: string
+  minicalMonth: string
+  minicalLegend: Readonly<Record<'done' | 'todo' | 'today' | 'holiday' | 'bar' | 'structure', string>>
+  minicalMarks: Readonly<Record<'tierOne' | 'expiry', string>>
+  minicalExpiryName: Readonly<{ monthly: string; quarterly: string }>
+  minicalTools: CalendarPushUpcomingText & Readonly<Record<
+    'prev' | 'next' | 'back' | 'refresh' | 'configure' | 'refreshing', string
+  >>
+  weekday: readonly string[]
+  minicalMore: string
+  minicalMoreAria: string
+  minicalNoData: string
+  minicalUnavailable: string
+}>
 
 /**
  * 抽屉里的迷你发布日历：一格一个日期，格内按名字列发布（条数按格子高度算，放不下的进右上角「+N」）。
@@ -95,8 +113,8 @@ export function minicalGridMinHeight(weekCount: number): number {
   return Math.max(minicalGridBaseHeight, weekCount * minicalCellMinRowHeight)
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry, expiryScaleUnknown, locale = 'zh-CN' }: Readonly<{
-  text: MacroIndicatorDrawerText
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, push, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry, expiryScaleUnknown }: Readonly<{
+  text: MiniReleaseCalendarText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
   /** 读者所在时区的今天 `YYYY-MM-DD`。 */
@@ -111,6 +129,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   state: 'idle' | 'loading' | 'ready' | 'unavailable'
   /** 只有手动刷新才显示等待；换月也在读，那时不该把整格换成转圈。 */
   refreshing: boolean
+  /** 手动触发丑牛播报的状态机由产品挂载处注入；不传则不摆那颗按钮（不造假按钮）。 */
+  push?: CalendarPushUpcomingState
   /** 手动触发丑牛播报（用户 2026-12-04）：按钮与通道判据在 `useCalendarPushUpcoming` 里。 */
   onSelectDay: (day: string) => void
   onMonthChange: (month: string) => void
@@ -189,11 +209,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * 「已过去那天有蓝条」和「未来那天算不出」，那时再说「没有标出」就自相矛盾。
    */
   expiryScaleUnknown?: string
-  /** 失败原因那句的文案档；不传按中文。 */
-  locale?: 'zh-CN' | 'en-US'
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
-  const push = useCalendarPushUpcoming({ open: true, locale, text: text.minicalTools })
   // 整月那句话归哪一句：判据在 `dayStatusSlot` 一处，这里只照它画（不自己比状态字符串）。
   const viewLevel = calendarDayNotesViewLevel(dayNotesState === undefined ? {} : { dayNotesState })
   const weeks = useMemo(() => buildWeeks(month, groupByDay(events, timeZone, now)), [month, events, timeZone, now])
@@ -342,10 +359,10 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           onSelect={() => onOpenCatalog()} resolveText={(key) => catalogAriaOf?.(key) ?? key} />}
         <button className="mk-textbtn" type="button" aria-label={text.minicalTools.configure} disabled={onConfigure === undefined}
           {...(onConfigure === undefined ? {} : { onClick: onConfigure })}>{text.minicalTools.configure}</button>
-        <MinicalPushUpcomingButton push={push} text={text.minicalTools} />
+        {push === undefined ? null : <MinicalPushUpcomingButton push={push} text={text.minicalTools} />}
       </span>
     </div>
-    <MinicalPushUpcomingNote push={push} />{refreshing ? <div className="mk-minical__busy"><LoadingState layout="inline" size="sm" label={text.minicalTools.refreshing} /></div> : <>
+    {push === undefined ? null : <MinicalPushUpcomingNote push={push} />}{refreshing ? <div className="mk-minical__busy"><LoadingState layout="inline" size="sm" label={text.minicalTools.refreshing} /></div> : <>
       <div className="mk-minical__wk">{text.weekday.map(day => <span key={day}>{day}</span>)}</div>
       <div className="mk-minical__grid" ref={gridRef}
         style={{ minHeight: minicalGridMinHeight(weeks.length) }}>

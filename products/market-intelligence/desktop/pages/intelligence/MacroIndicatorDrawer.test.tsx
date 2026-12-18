@@ -1092,8 +1092,13 @@ describe('key-indicator drawer', () => {
 
   it('carries no sample-data markers any more (ratchet)', () => {
     // 这一笔之后抽屉里没有任何示意数据：源码里再出现 MOCK / 示意数据 就是回退。
-    for (const file of ['MacroIndicatorDrawer.tsx', 'MiniReleaseCalendar.tsx', 'macroIndicatorDrawerText.ts', 'useCalendarMonthReleases.ts']) {
-      const source = readFileSync(`products/market-intelligence/desktop/pages/intelligence/${file}`, 'utf8')
+    for (const path of [
+      'products/market-intelligence/desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
+      'capabilities/event-watch/ui/calendar/MiniReleaseCalendar.tsx',
+      'products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawerText.ts',
+      'products/market-intelligence/desktop/pages/intelligence/useCalendarMonthReleases.ts'
+    ]) {
+      const source = readFileSync(path, 'utf8')
       expect(source).not.toMatch(/\bMOCK\b|mockTag/)
     }
   })
@@ -1188,8 +1193,11 @@ describe('key-indicator drawer', () => {
    * 抽屉与迷你日历里出现按 `importance` 排序/筛选/画记号，就是把它当成了数据。
    */
   it('never decides anything from 市场的占位重要性', () => {
-    for (const file of ['MacroIndicatorDrawer.tsx', 'MiniReleaseCalendar.tsx']) {
-      const source = readFileSync(`products/market-intelligence/desktop/pages/intelligence/${file}`, 'utf8')
+    for (const path of [
+      'products/market-intelligence/desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
+      'capabilities/event-watch/ui/calendar/MiniReleaseCalendar.tsx'
+    ]) {
+      const source = readFileSync(path, 'utf8')
       const code = source.split('\n').filter((line) => !line.trim().startsWith('//') && !line.trim().startsWith('*')).join('\n')
       expect(code).not.toMatch(/\.importance\b/)
     }
@@ -1772,4 +1780,3 @@ it('renders the injected calendar block above the day list, without reading the 
   // 顺序：块在前、列表在后（同一个滚动区里）。
   expect(injected!.compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
-

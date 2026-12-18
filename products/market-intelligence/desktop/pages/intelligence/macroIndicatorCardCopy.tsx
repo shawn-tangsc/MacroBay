@@ -3,7 +3,7 @@ import { Info } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'

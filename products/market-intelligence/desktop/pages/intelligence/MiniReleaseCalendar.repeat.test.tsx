@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import { MiniReleaseCalendar } from './MiniReleaseCalendar'
+import { MiniReleaseCalendar } from '@capabilities/event-watch/ui'
 import { productText } from '../../shared/i18n/productText'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 

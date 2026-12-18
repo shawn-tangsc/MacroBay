@@ -4,7 +4,7 @@ import type {
   UnmappedCalendarMonthRead,
   UnmappedCalendarObservation
 } from '@capabilities/event-watch/browser'
-import type { CalendarDayItem } from './economicCalendarDayModel'
+import type { CalendarDayItem } from '@capabilities/event-watch/ui'
 import { mergeCalendarDaySources } from './unmappedCalendarMerge'
 
 /**

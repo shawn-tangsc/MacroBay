@@ -1,5 +1,5 @@
 import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
-import { calendarDisplayTime, type CalendarDayItem } from './economicCalendarDayModel'
+import { calendarDisplayTime, type CalendarDayItem } from '@capabilities/event-watch/ui'
 
 /**
  * 两个来源（标准表 + 非标准表）合并成一天。

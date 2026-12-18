@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
+import { calendarUpcomingPolicy } from '@capabilities/event-watch/ui'
 
 it('states every card number once, frozen', () => {
   expect(calendarUpcomingPolicy.version).toBe('marketIntelligenceCalendarCardPolicy.v1')

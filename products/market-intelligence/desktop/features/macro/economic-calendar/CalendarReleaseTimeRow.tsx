@@ -7,11 +7,11 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { helpTrigger } from '@platform/ui/components/popover'
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { calendarDisplayDate } from './economicCalendarDayModel'
+import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 import { CalendarBackfillQuery } from './CalendarBackfillQuery'
 import type { CalendarBackfillItemView } from './useCalendarBackfill'
 import type { EconomicCalendarText } from './economicCalendarText'
-import { formatEconomicCalendarTime, resolveReleaseTimeWrite, toWallClock } from './economicCalendarModel'
+import { formatEconomicCalendarTime, resolveReleaseTimeWrite, toWallClock } from '@capabilities/event-watch/ui'
 
 /**
  * **发布时间**这一行，两块正文共用一份（用户 2026-12-10「这个发布时间要支持修改」）。

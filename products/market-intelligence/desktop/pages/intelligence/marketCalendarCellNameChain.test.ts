@@ -6,7 +6,7 @@ import { standardRowsToMarketEvents } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch/browser'
 import { filterVisibleByTier } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'
-import { buildWeeks, groupByDay } from './MiniReleaseCalendar'
+import { buildWeeks, groupByDay } from '@capabilities/event-watch/ui'
 
 /**
  * **月格露名的端到端判据**（Chief 2026-11-30）：真 SQLite → 标准表月读 → 适配成事件 →

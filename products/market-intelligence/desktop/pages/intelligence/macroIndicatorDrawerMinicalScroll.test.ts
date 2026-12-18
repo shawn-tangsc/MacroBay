@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { minicalGridMinHeight, visibleRowsFor } from './MiniReleaseCalendar'
+import { minicalGridMinHeight, visibleRowsFor } from '@capabilities/event-watch/ui'
 
 /**
  * 迷你发布日历必须**自己滚**，不许把溢出漏到抽屉正文上。

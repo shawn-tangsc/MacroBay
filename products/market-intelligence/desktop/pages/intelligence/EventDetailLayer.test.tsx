@@ -5,7 +5,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 
-import { EventDetailLayer } from './EventDetailLayer'
+import { EventDetailLayer } from '@capabilities/event-watch/ui'
 
 /**
  * 层级判据（用户 2026-11-17：同样一条详情，两个入口一上一下）。

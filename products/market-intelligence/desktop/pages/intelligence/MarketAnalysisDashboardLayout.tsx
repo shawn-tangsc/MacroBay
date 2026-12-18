@@ -11,8 +11,7 @@ import type { productText } from '../../shared/i18n/productText'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
-import { MarketCalendarCard } from './MarketCalendarCard'
-import { useCalendarCardData, type CalendarCardReactionReader } from './useCalendarCardData'
+import type { CalendarCardReactionReader } from '@capabilities/event-watch/ui'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import { findOpenTimelineEntry } from './analysisTimelineEntryLookup'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
@@ -253,7 +252,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const [selectedContext, setSelectedContext] = useState<{ key: string; label: string; eventKey: string; month: string }>()
   const sampleNow = useSampleNow()
   const [cardAsOf] = useState(() => sampleNow().toISOString())
-  const cardData = useCalendarCardData({ asOf: cardAsOf, locale: locale === 'en-US' ? 'en' : 'zh', ...(readCalendarReaction ? { readReaction: readCalendarReaction } : {}) })
   const timeline = useMarketAnalysisTimeline({
     text: {
       loading: text.analysisTimeline.loading,
@@ -305,7 +303,9 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   }
 
   const calendarCardNode = <AnalysisDashboardCalendarCard
-    cardData={cardData}
+    asOf={cardAsOf}
+    locale={locale === 'en-US' ? 'en' : 'zh'}
+    {...(readCalendarReaction ? { readReaction: readCalendarReaction } : {})}
     onOpenCalendar={onOpenCalendar}
     onSelectEvent={(eventKey, label, month) => {
       // Last selection wins：日历行清掉时间轴节点，再打开同一个左侧无遮罩抽屉去记上下文。

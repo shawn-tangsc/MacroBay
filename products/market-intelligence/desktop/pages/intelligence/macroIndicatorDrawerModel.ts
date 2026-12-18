@@ -1,5 +1,5 @@
-import { calendarDisplayTime } from '../../features/macro/economic-calendar/economicCalendarDayModel'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { calendarDisplayTime } from '@capabilities/event-watch/ui'
+import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 import { marketStructureRangeRules } from '@capabilities/event-watch/browser'
 import { filterVisibleByTier } from '@capabilities/event-watch/browser'
 import { tierOfMetricKey } from '@capabilities/event-watch/browser'
@@ -9,7 +9,7 @@ import { isOptionsExpiryEvent } from './optionsExpiryForDay'
 import { matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS } from '../../../contracts/policyPath'
 import { readEventMetricKeys } from '@capabilities/event-watch/browser'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import type { CalendarDayItem } from '@capabilities/event-watch/ui'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**

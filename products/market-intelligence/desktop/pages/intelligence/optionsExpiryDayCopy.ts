@@ -1,4 +1,11 @@
 import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
+import {
+  optionsExpiryCopyBase,
+  optionsExpiryEventKey,
+  optionsExpiryStateWordKey,
+  optionsExpiryTotalCopy as totalCopy,
+  type OptionsExpiryTotalCopy
+} from '@capabilities/event-watch/ui'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import type { OptionsExpiryVenueCurrency } from './optionsExpiryVenueLink'
 
@@ -20,20 +27,7 @@ import type { OptionsExpiryVenueCurrency } from './optionsExpiryVenueLink'
  *
  * 金额走全仓统一的 `formatDashboardNotional`，时刻由调用方用壳的格式化器按 UTC 渲染（带时区标识）。
  */
-export const optionsExpiryCopyBase = 'pages.intelligence.portal.calendar.optionsExpiry'
-
-/**
- * 标准表里期权主到期那一行的事件码（08:00 那个）。**数值位挂在它上面**，不另起一行——
- * 同一天两个名字、两个日期，读者会以为是两件事。码表那边（`marketCalendarCodeNames`）也有这个键，
- * 用例里交叉断言，改一边另一边会红。
- */
-export const optionsExpiryEventKey = 'evt.options-expiry'
-
-const stateWordKey = Object.freeze({
-  'not-collected': 'notConnected',
-  unreadable: 'temporarilyUnreadable',
-  'missing-underlying-price': 'notProvided'
-} as const)
+export { optionsExpiryCopyBase, optionsExpiryEventKey, type OptionsExpiryTotalCopy }
 
 export type OptionsExpiryLeg = Readonly<{
   symbol: 'BTC' | 'ETH'
@@ -118,37 +112,11 @@ export type OptionsExpirySeriesRow = Readonly<{
  * 标签（`sizeLabel`）自带 Deribit、是给详情写的（PRD §2③），并排就是一行两个 Deribit；
  * 卡片要的覆盖范围由来源位说清（PRD §2②）。
  */
-export type OptionsExpiryTotalCopy = Readonly<{
-  state: MarketCalendarOptionsExpiry['state']
-  /**
-   * 这一行的名字（定稿表 `title.monthly` / `title.quarterly`）。
-   * 不复用 readableNames：那张表没有这个事件码，回落会**把原始码印给读者**。
-   */
-  title: string
-  venue: string
-  value: string
-  /** ⓘ：单所口径那一句（数字标签旁的说明）。 */
-  help?: string
-}>
-
 export function optionsExpiryTotalCopy(
   entry: MarketCalendarOptionsExpiry,
   resolveKey: (key: string) => string
 ): OptionsExpiryTotalCopy {
-  const venue = resolveKey(`${optionsExpiryCopyBase}.venueOnly`)
-  // 季度末那一次（3/6/9/12 月）只多一句，不另提一档：Deribit 没有独立的季度合约。
-  const month = Number(entry.day.slice(5, 7))
-  const quarterly = month === 3 || month === 6 || month === 9 || month === 12
-  const title = resolveKey(`${optionsExpiryCopyBase}.title.${quarterly ? 'quarterly' : 'monthly'}`)
-  const value = entry.state !== 'available'
-    ? resolveKey(`${optionsExpiryCopyBase}.${stateWordKey[entry.state]}`)
-    : entry.totalNotionalUsd === undefined
-      ? resolveKey(`${optionsExpiryCopyBase}.notProvided`)
-      : formatDashboardNotional(entry.totalNotionalUsd)
-  const caveat = resolveKey(`${optionsExpiryCopyBase}.caveat`)
-  return caveat === ''
-    ? { state: entry.state, title, venue, value }
-    : { state: entry.state, title, venue, value, help: caveat }
+  return totalCopy(entry, resolveKey, formatDashboardNotional)
 }
 
 export function optionsExpiryDayCopy(
@@ -170,7 +138,7 @@ export function optionsExpiryDayCopy(
   const symbols = [['BTC', entry.btc], ['ETH', entry.eth]] as const
   const stateWord = entry.state === 'available'
     ? undefined
-    : resolveKey(`${optionsExpiryCopyBase}.${stateWordKey[entry.state]}`)
+    : resolveKey(`${optionsExpiryCopyBase}.${optionsExpiryStateWordKey[entry.state]}`)
   const legs = entry.state === 'not-collected'
     ? []
     : symbols.flatMap(([symbol, leg]) =>
@@ -378,4 +346,3 @@ function legCopy(
       .replace('{puts}', String(Math.round(leg.putShare * 100)))
   return share === undefined ? { symbol, amount } : { symbol, amount, share }
 }
-

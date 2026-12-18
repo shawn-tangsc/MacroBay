@@ -4,7 +4,7 @@ import { Info } from 'lucide-react'
 
 import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
-import { calendarDisplayDate, calendarDisplayTime } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { calendarDisplayDate, calendarDisplayTime } from '@capabilities/event-watch/ui'
 import {
   formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation
 } from '@capabilities/event-watch/browser'

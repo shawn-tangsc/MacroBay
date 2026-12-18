@@ -3,7 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { useCalendarCardData } from './useCalendarCardData'
+import { useCalendarCardData } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 import type { CalendarCardReaction } from './calendarCardReaction'
 
 /**
@@ -51,7 +52,7 @@ async function readProjection(readReaction?: (instant: string) => Promise<Calend
   stubPlatform()
   let latest: ReturnType<typeof useCalendarCardData> | undefined
   function Probe(): null {
-    latest = useCalendarCardData({ asOf, locale: 'zh', ...(readReaction ? { readReaction } : {}) })
+    latest = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime, ...(readReaction ? { readReaction } : {}) })
     return null
   }
   const host = document.createElement('div')

@@ -3,7 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { useCalendarCardData, type CalendarCardDataState } from './useCalendarCardData'
+import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
+import { useDataChangeRevision } from './useDataChangeRevision'
 
 /**
  * The card's three states: a slow read must only ever show loading, a real failure shows the error
@@ -64,7 +66,8 @@ function stubPlatform(): void {
 async function mount(): Promise<void> {
   stubPlatform()
   function Probe(): null {
-    latest = useCalendarCardData({ asOf, locale: 'zh' })
+    const revision = useDataChangeRevision({ panel: 'economic-calendar' })
+    latest = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime, revision })
     return null
   }
   const host = document.createElement('div')

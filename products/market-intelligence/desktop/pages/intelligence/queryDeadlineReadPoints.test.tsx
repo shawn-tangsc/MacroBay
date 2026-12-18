@@ -14,7 +14,8 @@ import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
 import { useDashboardSentimentOptionsCard } from './useDashboardSentimentOptionsCard'
 import { useDashboardFundingRateHistory } from './useDashboardFundingRateHistory'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
-import { useCalendarCardData } from './useCalendarCardData'
+import { useCalendarCardData } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 
 /**
  * 每个读口一条：**桩永不返回**（模拟 IPC 挂起）时，过了同一 deadline 必须落终态，
@@ -121,7 +122,7 @@ describe('every read point gives up when its read never settles', () => {
       value: { products: { invoke: () => new Promise(() => undefined) } }
     })
     try {
-      function Probe(): null { state = useCalendarCardData({ asOf, locale: 'zh' }).state; return null }
+      function Probe(): null { state = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime }).state; return null }
       vi.useFakeTimers()
       mount(() => root!.render(createElement(Probe)))
       await passDeadline()

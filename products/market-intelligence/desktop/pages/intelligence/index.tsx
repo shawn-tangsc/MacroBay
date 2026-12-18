@@ -22,9 +22,10 @@ import type { BusinessFocus } from '@capabilities/data-sources/ui'
 import { DailyBriefingGeneratedBanner } from './DailyBriefingGeneratedBanner'
 import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
-import { SelectedCalendarEventDrawer } from './SelectedCalendarEventDrawer'
+import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
+import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
 import type { SourceFilter } from '@capabilities/data-sources/ui'
-import { readMonthOnce } from './monthReadOnce'
+import { readMonthOnce } from '@capabilities/event-watch/ui'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
 
@@ -268,8 +269,11 @@ function IntelligencePageBody(): React.ReactElement {
             onClose={onClose}
             readMarketMonth={readMarketMonth}
             selection={selection}
-            text={text.calendar}
-          />}
+          >
+            {(body) => renderSelectedCalendarEventBody({
+              body, selection, now: sampleNow, client: macroEconomicCalendarClient, text: text.calendar, onClose
+            })}
+          </SelectedCalendarEventDrawer>}
         >
         <CryptoIntelligenceDashboard
           /* 格级启停：与抽屉、设置页**同一个单例**（一份存储），页面构造一次往下传。 */

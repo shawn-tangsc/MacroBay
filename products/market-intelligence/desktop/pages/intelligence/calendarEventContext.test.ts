@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { buildCalendarEventContextBlock } from './calendarEventContext'
-import type { CalendarCardRow } from './projectUpcomingCalendarCard'
+import { buildCalendarEventContextBlock } from '@capabilities/event-watch/ui'
+import type { CalendarCardRow } from '@capabilities/event-watch/ui'
 
 const text = { heading: '选中事件', state: '状态', released: '已公布', upcoming: '待公布', cancelled: '已取消', missing: '未公布', related: '同期事件', metric: { actual: '实际值', consensus: '市场预期', previous: '前值' } }
 const row = (overrides: Partial<CalendarCardRow> = {}): CalendarCardRow => ({

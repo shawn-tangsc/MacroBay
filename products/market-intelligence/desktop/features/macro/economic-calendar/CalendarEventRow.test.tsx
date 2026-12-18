@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { productText } from '../../../shared/i18n/productText'
 // 文案端口是组件 prop 的类型（两种语言的联合），测试的 render 助手要用它，不能绑死在中文那份上。
 import type { EconomicCalendarText } from './economicCalendarText'
-import type { CalendarEventItem } from './economicCalendarDayModel'
+import type { CalendarEventItem } from '@capabilities/event-watch/ui'
 
 // These cases mount the real row component (and read the stylesheet) instead of asserting data
 // shapes, so each one costs real React work. Six of them pass in under three seconds on an idle

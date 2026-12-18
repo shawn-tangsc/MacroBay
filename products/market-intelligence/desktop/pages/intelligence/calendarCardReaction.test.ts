@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { CrossAssetId } from '../../../contracts/crossAssetObservationContracts'
 import { attachReactions, createCalendarCardReactionReader, reactionAnchors, reactionReturns, calendarCardReactionPolicy } from './calendarCardReaction'
-import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
+import type { CalendarCardProjection, CalendarCardRow } from '@capabilities/event-watch/ui'
 
 /**
  * 日历卡片上的「±30 分」反应（原型 ④：已公布行下面那一行 QQQ/BTC/ETH/美元）。

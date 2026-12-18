@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import type { MacroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
-import { SelectedCalendarEventDrawer } from './SelectedCalendarEventDrawer'
+import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
+import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
 
 /**
  * The dashboard's event detail.
@@ -68,7 +69,13 @@ async function render(client: MacroEconomicCalendarClient, onClose = vi.fn(), re
   document.body.append(host)
   const localRoot = createRoot(host)
   root = localRoot
-  const drawer = createElement(SelectedCalendarEventDrawer, { client, selection, now: () => new Date(asOf), text, onClose, ...(readMarketMonth ? { readMarketMonth } : {}) })
+  const now = () => new Date(asOf)
+  const drawer = createElement(SelectedCalendarEventDrawer, {
+    client, selection, now, onClose,
+    ...(readMarketMonth ? { readMarketMonth } : {}),
+    children: (body: Parameters<typeof renderSelectedCalendarEventBody>[0]['body']) =>
+      renderSelectedCalendarEventBody({ body, selection, now, client, text, onClose })
+  })
   await act(async () => localRoot.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: drawer })))
   for (let attempt = 0; attempt < 8; attempt += 1) await act(async () => { await Promise.resolve() })
   return host
@@ -277,7 +284,7 @@ describe('the drawer pairs an official event with its admitted market observatio
   it('never pairs by timestamp: the source compares no scheduled time', async () => {
     const { readFileSync } = await import('node:fs')
     const { resolve } = await import('node:path')
-    const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/SelectedCalendarEventDrawer.tsx'), 'utf8')
+    const source = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/calendar/SelectedCalendarEventDrawer.tsx'), 'utf8')
     // B 的延伸：认成对只能走准入映射，时间比较一出现就是越界。
     expect(source).not.toMatch(/scheduledAt\s*(===|!==|==|!=)/)
   })

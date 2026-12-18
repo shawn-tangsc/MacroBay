@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../../shared/i18n/productText'
 import { CalendarEventRow } from './CalendarEventRow'
-import type { CalendarEventItem } from './economicCalendarDayModel'
+import type { CalendarEventItem } from '@capabilities/event-watch/ui'
 
 /**
  * 行尾「未提供」的两条判据：

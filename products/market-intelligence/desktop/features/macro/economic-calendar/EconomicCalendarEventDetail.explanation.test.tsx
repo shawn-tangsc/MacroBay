@@ -7,7 +7,7 @@ import { ConfirmProvider } from '@platform/ui/components/confirm'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import { EconomicCalendarEventDetail } from './EconomicCalendarEventDetail'
-import type { EconomicCalendarEventView } from './economicCalendarModel'
+import type { EconomicCalendarEventView } from '@capabilities/event-watch/ui'
 
 /**
  * 官方详情的「事件说明」（R36 #34）。官方四个源的标题键是另一套身份，产品定了接到同一段文案：

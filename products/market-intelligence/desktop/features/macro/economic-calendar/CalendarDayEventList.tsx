@@ -6,7 +6,7 @@ import type { MarketCalendarSource } from '@capabilities/event-watch/browser'
 import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
 import { CalendarEventRow } from './CalendarEventRow'
 import { UnmappedCalendarEventRow } from './UnmappedCalendarEventRow'
-import type { CalendarDayCoverage, CalendarDayItem } from './economicCalendarDayModel'
+import type { CalendarDayCoverage, CalendarDayItem } from '@capabilities/event-watch/ui'
 import type { EconomicCalendarText } from './economicCalendarText'
 
 /**

@@ -6,7 +6,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch/browser'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 // 「刚发布」的窗口只有一处定义（时钟环过去区那 3 天）：卡片这里读同一个常量，不另写一个 3。
 import { clockCardGeometry, clockDayGap } from '@capabilities/event-watch/ui'
 import { cellNoteFor, type CellNoteState } from './indicatorCellNotes'

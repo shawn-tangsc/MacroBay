@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { EconomicCalendarText } from './economicCalendarText'
-import type { CalendarDayItem } from './economicCalendarDayModel'
+import type { CalendarDayItem } from '@capabilities/event-watch/ui'
 import { CalendarBackfillGapRow } from './CalendarBackfillGapRow'
 import { CalendarBackfillQuery } from './CalendarBackfillQuery'
 import { calendarBackfillEventKeyOf, missingConsensus, useCalendarBackfillDay }

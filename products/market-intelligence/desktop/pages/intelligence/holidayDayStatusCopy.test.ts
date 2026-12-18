@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarDayNote } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
-import { holidayDayStatusCopy } from './holidayDayStatusCopy'
-import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
+import { holidayDayStatusCopy } from '@capabilities/event-watch/ui'
+import { calendarDayStatusSlot } from '@capabilities/event-watch/ui'
 
 /**
  * 日状态槽的渲染文案：**填占位**与**按 `note.join` 连段**这两件事的唯一实现。

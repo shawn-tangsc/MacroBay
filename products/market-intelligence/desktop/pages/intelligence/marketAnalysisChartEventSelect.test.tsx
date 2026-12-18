@@ -8,7 +8,8 @@ import { productText } from '../../shared/i18n/productText'
 import { createCrossAssetSnapshotQuery } from '../../../service/intelligence/cross-asset/crossAssetSnapshotQuery'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
-import { SelectedCalendarEventDrawer } from './SelectedCalendarEventDrawer'
+import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
+import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
 import type { SelectedCalendarEvent } from './selectedCalendarEvent'
 import { DASHBOARD_SOURCE_MODULES } from '../../settings/intelligence-sources/dashboardSourceModules'
 
@@ -245,7 +246,11 @@ describe('the same release reads the same on the line and in its drawer', () => 
     const client = pageClient({ state: 'available', asOf, event: coreCpiDetail }, [wire])
     const host = await renderSurface({
       renderEventDetailDrawer: (selection: SelectedCalendarEvent, onClose: () => void) =>
-        createElement(SelectedCalendarEventDrawer, { client: client as never, selection, now: () => new Date(asOf), text: portal.calendar, onClose })
+        createElement(SelectedCalendarEventDrawer, {
+          client: client as never, selection, now: () => new Date(asOf), onClose,
+          children: (body: Parameters<typeof renderSelectedCalendarEventBody>[0]['body']) =>
+            renderSelectedCalendarEventBody({ body, selection, now: () => new Date(asOf), client: client as never, text: portal.calendar, onClose })
+        })
     }, [wire])
 
     const line = host.querySelector<HTMLButtonElement>('[data-event-line]')
@@ -275,8 +280,14 @@ describe('the same release reads the same on the line and in its drawer', () => 
     const host = await renderSurface({
       readCalendarMonth: vi.fn(async () => ({ events: [provider], sources: [] })),
       renderEventDetailDrawer: (selection: SelectedCalendarEvent, onClose: () => void) =>
-        createElement(SelectedCalendarEventDrawer, { client: officialOnly as never, selection, now: () => new Date(asOf), text: portal.calendar, onClose,
-          readMarketMonth: async () => ({ events: [provider], sources: [] }) })
+        createElement(SelectedCalendarEventDrawer, {
+          client: officialOnly as never, selection, now: () => new Date(asOf), onClose,
+          readMarketMonth: async () => ({ events: [provider], sources: [] }),
+          children: (body: Parameters<typeof renderSelectedCalendarEventBody>[0]['body']) =>
+            renderSelectedCalendarEventBody({
+              body, selection, now: () => new Date(asOf), client: officialOnly as never, text: portal.calendar, onClose
+            })
+        })
     })
 
     const providerLine = [...host.querySelectorAll<HTMLElement>('[data-event-line]')].find(line => line.textContent === providerTitle)

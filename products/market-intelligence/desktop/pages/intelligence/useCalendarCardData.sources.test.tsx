@@ -3,7 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { useCalendarCardData, type CalendarCardDataState } from './useCalendarCardData'
+import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 
 /**
  * 日历卡按**来源启停**过滤（2026-11-11 三态规范）。
@@ -55,7 +56,7 @@ function stubPlatform(enabled: Readonly<Record<string, boolean>> | 'unreadable')
 async function mount(enabled: Readonly<Record<string, boolean>> | 'unreadable'): Promise<void> {
   stubPlatform(enabled)
   function Probe(): null {
-    latest = useCalendarCardData({ asOf, locale: 'zh' })
+    latest = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime })
     return null
   }
   const host = document.createElement('div')

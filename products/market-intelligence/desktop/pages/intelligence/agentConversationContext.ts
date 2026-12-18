@@ -1,5 +1,5 @@
 import type { AgentConversationContext, AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
-import type { CalendarCardRow } from './projectUpcomingCalendarCard'
+import type { CalendarCardRow } from '@capabilities/event-watch/ui'
 
 /**
  * Builds and identifies the panel's current conversation context.

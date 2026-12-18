@@ -3,7 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { useCalendarCardData } from './useCalendarCardData'
+import { useCalendarCardData } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 
 /**
  * 「还没读到」既不是「没有」，也不是「失败」。
@@ -53,7 +54,7 @@ async function mount(): Promise<{ states: string[]; reload: () => void }> {
   const states: string[] = []
   let latest: ReturnType<typeof useCalendarCardData> | undefined
   function Probe(): null {
-    latest = useCalendarCardData({ asOf, locale: 'zh' })
+    latest = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime })
     states.push(latest.state)
     return null
   }
@@ -100,7 +101,7 @@ it('keeps the rows it already has when a later read fails, and marks them as the
 
   let latest: ReturnType<typeof useCalendarCardData> | undefined
   function Probe(): null {
-    latest = useCalendarCardData({ asOf, locale: 'zh' })
+    latest = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime })
     return null
   }
   const host = document.createElement('div')

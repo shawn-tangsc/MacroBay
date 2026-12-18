@@ -1,6 +1,6 @@
 import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
-import { calendarCountryLabel } from './calendarCountryLabel'
-import { calendarDisplayTime } from './economicCalendarDayModel'
+import { calendarCountryLabel } from '@capabilities/event-watch/ui'
+import { calendarDisplayTime } from '@capabilities/event-watch/ui'
 import type { EconomicCalendarText } from './economicCalendarText'
 
 /**

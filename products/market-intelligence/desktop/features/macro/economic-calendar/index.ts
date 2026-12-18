@@ -26,4 +26,4 @@ export {
   type EconomicCalendarEventView,
   type EconomicCalendarPublicEvent,
   type EconomicCalendarTitleKey
-} from './economicCalendarModel'
+} from '@capabilities/event-watch/ui'

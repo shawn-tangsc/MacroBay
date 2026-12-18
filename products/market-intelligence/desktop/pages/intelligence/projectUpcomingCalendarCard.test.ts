@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { projectUpcomingCalendarCard, type CalendarCardEvent } from './projectUpcomingCalendarCard'
+import { projectUpcomingCalendarCard, type CalendarCardEvent } from '@capabilities/event-watch/ui'
 
 /**
  * 「接下来要看的」现在的形状（用户 2026-12-02 定，覆盖 2026-11-19 那版）：

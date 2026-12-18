@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { CalendarEventStatusPolicy } from './calendarEventStatusModel'
-import type { CalendarEventItem } from './economicCalendarDayModel'
+import type { CalendarEventItem } from '@capabilities/event-watch/ui'
 import { calendarEventStatus } from './calendarEventStatusModel'
 
 const now = '2026-09-11T04:00:00.000Z'

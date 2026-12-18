@@ -1,7 +1,7 @@
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
-import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
-import { isSessionOnlyCalendarEvent } from '../../features/macro/economic-calendar/calendarSessionRow'
+import { marketEventCalendarDay } from './economicCalendarDayModel'
+import { calendarCountryLabel } from './calendarCountryLabel'
+import { isSessionOnlyCalendarEvent } from './calendarSessionRow'
 
 /**
  * **月格的一格 = 这一天的条目**（从 `MiniReleaseCalendar` 抽出：那个文件到 500 行上限了）。

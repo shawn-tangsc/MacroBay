@@ -1,5 +1,5 @@
-import type { CalendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { holidayDayMarker, type HolidayDayMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
+import type { CalendarDayStatusSlot } from './dayStatusSlot'
+import { holidayDayMarker, type HolidayDayMarker } from './holidayDayMarker'
 
 /**
  * 日状态槽的**渲染文案**：把这天是什么日子拼成「一条主句 + 一段 ⓘ」。

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
-import { MiniReleaseCalendar } from './MiniReleaseCalendar'
+import { MiniReleaseCalendar } from '@capabilities/event-watch/ui'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**

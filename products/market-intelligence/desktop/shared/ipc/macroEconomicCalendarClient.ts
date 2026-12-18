@@ -20,7 +20,7 @@ import {
   type MacroCalendarInterpretationInput,
   type MacroCalendarInterpretationView
 } from '@capabilities/event-watch/browser'
-import { macroEconomicCalendarCaveatPolicy } from '../macroEconomicCalendarCaveatPolicy'
+import { macroEconomicCalendarCaveatPolicy } from '@capabilities/event-watch/ui'
 import { macroEconomicCalendarConsensusPolicy } from '../macroEconomicCalendarConsensusPolicy'
 import { sanitizePushUpcoming, type CalendarPushUpcomingView } from './calendarPushUpcomingReadback'
 import { createCalendarBackfillClientMethods, type CalendarBackfillClient } from './macroCalendarBackfillClient'

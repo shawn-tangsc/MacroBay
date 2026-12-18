@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarDayNote } from '@capabilities/event-watch/browser'
-import { calendarDayNotesViewLevel, calendarDayStatusSlot } from './dayStatusSlot'
+import { calendarDayNotesViewLevel, calendarDayStatusSlot } from '@capabilities/event-watch/ui'
 
 const base: MarketCalendarDayNote = {
   day: '2026-11-26', closed: { exchange: 'XNYS', dayType: 'full' },

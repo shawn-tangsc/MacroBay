@@ -5,8 +5,8 @@ import {
   type MarketCalendarSurpriseAssessment,
   type MarketCalendarSurpriseReason
 } from '@capabilities/event-watch/browser'
-import { providerAwaitingData } from '../../shared/marketCalendarEventLifecycle'
-import type { CalendarCardReaction } from './calendarCardReaction'
+import { providerAwaitingData } from '../../contracts/marketCalendarEventLifecycle'
+import type { CalendarCardReaction } from './calendarCardReactionModel'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
 
 /**

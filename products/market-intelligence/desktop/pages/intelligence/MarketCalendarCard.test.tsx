@@ -4,16 +4,37 @@ import { resolve } from 'node:path'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
+import { ShellLanguageProvider, useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
-import { MarketCalendarCard } from './MarketCalendarCard'
-import { holidayDayStatusCopy } from './holidayDayStatusCopy'
-import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
-import type { CalendarCardRow } from './projectUpcomingCalendarCard'
+import {
+  CalendarTextProvider, MarketCalendarCard as CapabilityMarketCalendarCard
+} from '@capabilities/event-watch/ui'
+import { formatReadableAnalysisValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { crossAssetSignedValue } from '../../features/industry/cross-asset/crossAssetFormat'
+import { holidayDayStatusCopy } from '@capabilities/event-watch/ui'
+import { calendarDayStatusSlot } from '@capabilities/event-watch/ui'
+import type { CalendarCardRow } from '@capabilities/event-watch/ui'
 import type { MarketCalendarDayNote } from '@capabilities/event-watch/browser'
+
+/** 产品挂载处注入：文案解析器、共用格式化函数、导航动作与示例时钟。 */
+type CardProps = Omit<Parameters<typeof CapabilityMarketCalendarCard>[0], 'format' | 'onOpenSourcesSettings'>
+function MarketCalendarCard(props: CardProps) {
+  const language = useShellLanguage()
+  return <CalendarTextProvider resolveText={(key) => resolveProductTextKey(language, key)}>
+    <CapabilityMarketCalendarCard {...props}
+      format={{
+        readableName: (names, kind, id) => readableAnalysisName(names as never, kind, id),
+        formatValue: (value, unit, locale) => formatReadableAnalysisValue(value, unit, locale),
+        signedValue: crossAssetSignedValue,
+        formatNotional: formatDashboardNotional
+      }}
+      onOpenSourcesSettings={() => undefined}
+    />
+  </CalendarTextProvider>
+}
 
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
 
@@ -513,7 +534,7 @@ it('leaves the country cell blank on a row that has no country, instead of print
  * 自己不读库、不新开 IPC。这条按**源码**核，注释不算数。
  */
 it('reads the expiry from the props it was given, and never from a second read', () => {
-  const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/MarketCalendarCard.tsx'), 'utf8')
+  const source = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/calendar/MarketCalendarCard.tsx'), 'utf8')
   // 只许 `import type`（类型不影响运行期）；取值入口一个都不许出现在卡片里。
   expect(source).not.toMatch(/import \{[^}]*\} from '\.\/useCalendarCardData'/u)
   for (const forbidden of ['readMarketCalendarMonth', 'marketCalendarClient', 'macroEconomicCalendarClient']) {

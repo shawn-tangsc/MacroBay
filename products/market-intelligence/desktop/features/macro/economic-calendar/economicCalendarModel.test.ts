@@ -14,8 +14,8 @@ import {
   shiftEconomicCalendarMonth,
   selectEconomicCalendarMonth,
   type EconomicCalendarPublicEvent
-} from './economicCalendarModel'
-import { macroEconomicCalendarCaveatPolicy } from '../../../shared/macroEconomicCalendarCaveatPolicy'
+} from '@capabilities/event-watch/ui'
+import { macroEconomicCalendarCaveatPolicy } from '@capabilities/event-watch/ui'
 
 describe('macro economic calendar query projection', () => {
   it('derives labels and categories from safe event family and title keys rather than static event keys', () => {

@@ -4,28 +4,35 @@ import { Button, Tooltip } from 'antd'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { helpTrigger } from '@platform/ui/components/popover'
 
-import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
 import type { CalendarCardSourcesState } from './useCalendarCardData'
 
-import '../../shared/styles/sourceAvailability.css'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { optionsExpiryEventKey, optionsExpiryTotalCopy, type OptionsExpiryTotalCopy } from './optionsExpiryDayCopy'
-import type { CrossAssetId } from '../../../contracts/crossAssetObservationContracts'
-import { formatReadableAnalysisValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
-import { crossAssetSignedValue } from '../../features/industry/cross-asset/crossAssetFormat'
+import { optionsExpiryEventKey, optionsExpiryTotalCopy, type OptionsExpiryTotalCopy } from './optionsExpiryCopy'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import { useSampleNow } from './SampleModeProvider'
-import { calendarCardReactionPolicy } from './calendarCardReaction'
-import type { MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
-import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
-import { calendarDayNotesViewLevel, calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { holidayMarkersOffCopy, holidayUnreadableMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
+import { calendarCardReactionPolicy } from './calendarCardReactionModel'
+import { calendarCountryLabel } from './calendarCountryLabel'
+import { calendarDayNotesViewLevel, calendarDayStatusSlot, type CalendarDayNotesState } from './dayStatusSlot'
+import { holidayMarkersOffCopy, holidayUnreadableMarker } from './holidayDayMarker'
 import { holidayDayMarkerCopy, holidayDayStatusCopy } from './holidayDayStatusCopy'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
+import { useCalendarText } from './CalendarTextContext'
+
+/** 卡片用到的跨资产线 id；类型不跨包 import（与产品跨资产契约同形）。 */
+export type CalendarCardAssetId = 'index' | 'btc' | 'eth'
+
+/** 指标/事件名表的结构形状（表本身留在产品，随文案经 props 传入）。 */
+export type CalendarCardReadableNames = Readonly<Record<string, Readonly<Record<string, string>>>>
+
+/** 共用取名/数值格式化规则留在产品，挂载处经 props 注入。 */
+export type CalendarCardFormat = Readonly<{
+  readableName: (names: CalendarCardReadableNames, kind: 'metric' | 'eventName', id: string | null | undefined) => string | null
+  formatValue: (value: number, unit: string | null, locale: 'zh-CN' | 'en-US') => string
+  signedValue: (value: number, unit: string) => string
+  formatNotional: (value: number) => string
+}>
 
 /**
  * The right column's calendar card: what to watch, read-only.
@@ -61,17 +68,17 @@ export type MarketCalendarCardText = Readonly<{
   surprise: Readonly<Record<'beat' | 'miss' | 'inline' | 'unavailable' | 'notComparable', string>>
   categories: Readonly<Record<'economic-indicator' | 'financial-event' | 'central-bank-activity', string>>
   /** 三条线的名字：跨资产那份词表（`crossAsset.assets`），卡片不再抄一份。 */
-  assets: Readonly<Record<CrossAssetId, string>>
+  assets: Readonly<Record<CalendarCardAssetId, string>>
   /** The dollar's own label: it is a macro-proxy curve, not one of the three collected symbols. */
   dxy: string
   /**
    * 指标与事件名的读法。这张卡是日历正文（chrome），跟着界面语言；只有已发布的分析正文才固定用
    * 模型输出语言（见 `conclusionReadableNames`）。
    */
-  readableNames: MarketAnalysisReadableNames
+  readableNames: CalendarCardReadableNames
 }>
 
-export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', calendarExtras, text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
+export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', calendarExtras, text, format, onOpenSourcesSettings, now, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
   projection: CalendarCardProjection
   /** 来源三态：没配置 / 没启用时整卡一句 + 一个动作；只有 `available` 才画事件。 */
   sourcesState?: CalendarCardSourcesState
@@ -92,6 +99,12 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
     optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
   }>
   text: MarketCalendarCardText
+  /** 共用取名/数值格式化函数，由产品挂载处注入。 */
+  format: CalendarCardFormat
+  /** 打开来源设置的导航动作，由产品挂载处注入。 */
+  onOpenSourcesSettings: () => void
+  /** 空投影时兜底月份的「现在」；示例模式的场景时钟由产品挂载处传进来。 */
+  now?: () => Date
   onOpenCalendar: (month: string) => void
   /**
    * Re-reading the card's months. Required, not optional: the failure state carries a retry action, and a
@@ -107,10 +120,10 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   onOpenEventInCalendar?: (eventKey: string, month: string) => void
   selectedEventKey?: string
 }>): React.ReactElement {
-  const resolveKey = useProductTextKey()
+  const resolveKey = useCalendarText()
   const formatTime = useShellTimeFormat()
   // 示例模式下月份兜底走场景时钟，否则卡片会去查一个没有示例数据的月份。
-  const sampleNow = useSampleNow()
+  const sampleNow = now ?? (() => new Date())
   // `formatShellInstant` returns `YYYY-MM-DD HH:mm GMT±n`; the card column is narrow, so it
   // shows the day and the clock and leaves the zone to the settings that produced it.
   const stamp = (entry: CalendarCardRow): string => {
@@ -121,9 +134,9 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   const month = projection.upcoming[0]?.month ?? projection.today[0]?.month ?? sampleNow().toISOString().slice(0, 7)
   const locale = useShellLanguage()
   const valuesOf = (entry: CalendarCardRow): string => [
-    entry.kind === 'released-changed' && entry.actual ? `${readableAnalysisName(text.readableNames, 'metric', 'actual')} ${entry.actual}` : null,
-    entry.consensus ? `${readableAnalysisName(text.readableNames, 'metric', 'consensus')} ${entry.consensus}` : null,
-    entry.previous ? `${readableAnalysisName(text.readableNames, 'metric', 'previous')} ${entry.previous}` : null
+    entry.kind === 'released-changed' && entry.actual ? `${format.readableName(text.readableNames, 'metric', 'actual')} ${entry.actual}` : null,
+    entry.consensus ? `${format.readableName(text.readableNames, 'metric', 'consensus')} ${entry.consensus}` : null,
+    entry.previous ? `${format.readableName(text.readableNames, 'metric', 'previous')} ${entry.previous}` : null
   ].filter(Boolean).join(' · ')
   /**
    * The row's surprise sentence. It never prints a number when there is no comparable magnitude:
@@ -136,7 +149,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
     }
     if (surprise.direction === 'inline') return text.surprise.inline
     const number = surprise.value !== null && surprise.unit !== null
-      ? formatReadableAnalysisValue(surprise.value, surprise.unit, locale)
+      ? format.formatValue(surprise.value, surprise.unit, locale)
       : null
     return number === null ? text.surprise[surprise.direction] : `${text.surprise[surprise.direction]} ${number}`
   }
@@ -170,7 +183,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   const rowText = (entry: CalendarCardRow): string => [
     stamp(entry),
     text.categories[entry.category],
-    readableAnalysisName(text.readableNames, 'eventName', entry.titleKey),
+    format.readableName(text.readableNames, 'eventName', entry.titleKey),
     statesSurprise(entry) ? null : valuesOf(entry),
     // The verdict is its own line on screen; on the clipboard it is appended so a pasted row still
     // says whether the print surprised the market.
@@ -207,7 +220,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
                 以前这里只认名字、缺了就整格消失——同一件事两个判断，用户看到的就是「一块有一块没有」。 */}
             <em className="mi-calendar-card__row-country" data-country>{calendarCountryLabel({ countryName: entry.countryName, countryCode: entry.countryCode }, { market: { unknownCountry: text.unknownCountry } })}</em>
             {expiryCopy === undefined
-              ? readableAnalysisName(text.readableNames, 'eventName', entry.titleKey)
+              ? format.readableName(text.readableNames, 'eventName', entry.titleKey)
               : expiryCopy.title}
           </span>
           {/* 到期那一块**不复用** `.mi-calendar-card__row-value`：那条是别的读数行在用的
@@ -241,7 +254,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
             onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation() }}>
             <IconButton
               ariaLabelKey="pages.intelligence.portal.calendarCard.openEventInCalendar"
-              ariaLabelParams={{ name: readableAnalysisName(text.readableNames, 'eventName', entry.titleKey) ?? '' }}
+              ariaLabelParams={{ name: format.readableName(text.readableNames, 'eventName', entry.titleKey) ?? '' }}
               icon={CalendarDays}
               onSelect={() => onOpenEventInCalendar(entry.eventKey, entry.month)}
               resolveText={resolveKey}
@@ -255,7 +268,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
             {/* Copying is not selecting: the click must not reach the row's own handler. */}
             <IconButton
               ariaLabelKey="pages.intelligence.portal.calendarCard.copyEvent"
-              ariaLabelParams={{ name: readableAnalysisName(text.readableNames, 'eventName', entry.titleKey) ?? '' }}
+              ariaLabelParams={{ name: format.readableName(text.readableNames, 'eventName', entry.titleKey) ?? '' }}
               icon={Copy}
               onSelect={() => { void navigator.clipboard?.writeText(rowText(entry)).catch(() => undefined) }}
               resolveText={resolveKey}
@@ -274,7 +287,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
               const value = entry.reaction?.[asset]
               if (value === null || value === undefined || value === 0) return null
               const label = asset === 'dxy' ? text.dxy : text.assets[asset]
-              return <span key={asset} data-reaction-asset={asset}>{label} {crossAssetSignedValue(value, '%')}</span>
+              return <span key={asset} data-reaction-asset={asset}>{label} {format.signedValue(value, '%')}</span>
             })}
           </small>
         </Tooltip> : null}
@@ -329,7 +342,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
     // 认行只认**事件码**：`titleKey` 是已本地化的名字，换界面语言就变（中文能对上、英文静默失效）。
     if (entry.eventNameKey !== optionsExpiryEventKey) return undefined
     const expiry = expiryByDay.get(entry.date)
-    return expiry === undefined ? undefined : optionsExpiryTotalCopy(expiry, resolveKey)
+    return expiry === undefined ? undefined : optionsExpiryTotalCopy(expiry, resolveKey, format.formatNotional)
   }
   return <section className="mi-calendar-card" aria-label={text.title}>
     <header>
@@ -389,7 +402,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
                 ? 'pages.intelligence.portal.data.sourcesNotEnabled'
                 : 'pages.intelligence.portal.data.temporarilyUnavailable')}
           </p>
-          <Button onClick={veil === 'unreadable' ? onRefresh : () => openIntelligenceSourcesSettings()} size="small">
+          <Button onClick={veil === 'unreadable' ? onRefresh : onOpenSourcesSettings} size="small">
             {resolveKey(veil === 'missing'
               ? 'pages.intelligence.portal.data.configureSources'
               : veil === 'disabled'

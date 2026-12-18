@@ -1,7 +1,20 @@
 import { LoadingSpinner } from '@platform/ui/components/loading'
 
-import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
-import type { CalendarPushUpcomingState } from './useCalendarPushUpcoming'
+/** 挂载处（产品）算好的「手动触发丑牛播报」状态；能力包只画，不碰 IPC。 */
+export type CalendarPushUpcomingState = Readonly<{
+  run?: () => Promise<unknown>
+  sending: boolean
+  note?: string
+  noteKind: 'status' | 'rejected'
+  trigger: () => Promise<void>
+  reasonText: (reasonCode: string | undefined) => string
+}>
+
+/** 按钮与状态句只读到的两个文案键（由挂载处按语言解析好传入）。 */
+export type CalendarPushUpcomingText = Readonly<{
+  pushUpcoming: string
+  pushUpcomingSending: string
+}>
 
 /**
  * 日期页手动触发丑牛播报的**两个纯展示件**（用户 2026-12-04）：
@@ -12,7 +25,7 @@ import type { CalendarPushUpcomingState } from './useCalendarPushUpcoming'
  */
 export function MinicalPushUpcomingButton(input: Readonly<{
   push: CalendarPushUpcomingState
-  text: MacroIndicatorDrawerText['minicalTools']
+  text: CalendarPushUpcomingText
 }>): React.ReactElement | null {
   if (input.push.run === undefined) return null
   return (

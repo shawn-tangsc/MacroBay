@@ -1,7 +1,7 @@
 import { isDecisionEventMetricKey } from '@capabilities/event-watch/browser'
+import { marketStructureEventKeys, marketStructurePriorityOf } from '@capabilities/event-watch/browser'
 import { tierOfMetricKey } from '@capabilities/event-watch/browser'
-import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndicatorDrawerModel'
-import { optionsExpiryEventKey } from './optionsExpiryDayCopy'
+import { optionsExpiryEventKey } from './optionsExpiryCopy'
 
 /**
  * **月格一格算几条、露哪几条**（用户 2026-12-01 定稿，Chief 转达）。

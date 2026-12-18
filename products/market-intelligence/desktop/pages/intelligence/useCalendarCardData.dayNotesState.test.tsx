@@ -5,8 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { useCalendarCardData, type CalendarCardDataState } from './useCalendarCardData'
+import { calendarDayStatusSlot } from '@capabilities/event-watch/ui'
+import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
+import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 
 /**
  * 休市标记那一路的三态**必须真的走到卡片上**（R47 §5.2 契约字段 `dayNotesState`）。
@@ -67,7 +68,7 @@ function stubPlatform(dayNotesState?: 'available' | 'unavailable' | 'disabled', 
 async function mount(dayNotesState?: 'available' | 'unavailable' | 'disabled', dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]): Promise<void> {
   stubPlatform(dayNotesState, dayNotes)
   function Probe(): null {
-    latest = useCalendarCardData({ asOf, locale: 'zh' })
+    latest = useCalendarCardData({ asOf, locale: 'zh', runtime: calendarCardDataRuntime })
     return null
   }
   const host = document.createElement('div')
@@ -145,7 +146,7 @@ function stubCrossMonth(): void {
 async function mountCrossMonth(): Promise<void> {
   stubCrossMonth()
   function Probe(): null {
-    latest = useCalendarCardData({ asOf: '2025-12-31T20:00:00.000Z', locale: 'zh' })
+    latest = useCalendarCardData({ asOf: '2025-12-31T20:00:00.000Z', locale: 'zh', runtime: calendarCardDataRuntime })
     return null
   }
   const host = document.createElement('div')

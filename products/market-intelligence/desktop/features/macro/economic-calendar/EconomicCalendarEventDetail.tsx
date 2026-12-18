@@ -21,13 +21,13 @@ import { CalendarBackfillAllAction } from './CalendarBackfillAllAction'
 import { useCalendarBackfill } from './useCalendarBackfill'
 import { calendarEventOfficialExplanation } from './calendarEventExplanation'
 import type { EconomicCalendarText } from './economicCalendarText'
-import type { EconomicCalendarEventView } from './economicCalendarModel'
+import type { EconomicCalendarEventView } from '@capabilities/event-watch/ui'
 
 /* 详情抽屉自己也要有加载点：任何表面（日历抽屉、事件详情）渲染这段正文时样式都在。
    与 `CalendarEventRow.tsx` 那一处是同一份表，CSS 全局，重复 import 由打包器去重。 */
 import './economicCalendar.css'
-import { calendarDisplayDate } from './economicCalendarDayModel'
-import { economicCalendarCaveats } from './economicCalendarModel'
+import { calendarDisplayDate } from '@capabilities/event-watch/ui'
+import { economicCalendarCaveats } from '@capabilities/event-watch/ui'
 
 /**
  * The one detail surface for an official calendar event.

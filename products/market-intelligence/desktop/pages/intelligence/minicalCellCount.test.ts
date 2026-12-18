@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cellCountParts, hasStructureMark, minicalExpiryLabel } from './minicalCellCount'
+import { cellCountParts, hasStructureMark, minicalExpiryLabel } from '@capabilities/event-watch/ui'
 import { marketStructureEventKeys, marketStructureNamePriority } from './macroIndicatorDrawerModel'
 
 /**

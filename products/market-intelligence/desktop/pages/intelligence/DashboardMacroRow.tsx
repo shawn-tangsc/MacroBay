@@ -2,7 +2,7 @@ import type { PolicyPathReading } from '../../../service/intelligence/policy-pat
 import type { productText } from '../../shared/i18n/productText'
 import type { CellReadDecision } from './dashboardCellEnabled'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 import { ClockCardSlot } from './ClockCardSlot'
 import { clockCardGeometry } from '@capabilities/event-watch/ui'
 import { ExpectationPanel } from './ExpectationPanel'

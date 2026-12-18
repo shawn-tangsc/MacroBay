@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { economicCalendarPresentationPolicy } from '../../features/macro/economic-calendar/economicCalendarModel'
+import { economicCalendarPresentationPolicy } from '@capabilities/event-watch/ui'
 import { productText } from './productText'
 
 /**

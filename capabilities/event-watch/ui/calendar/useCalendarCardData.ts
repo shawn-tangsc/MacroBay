@@ -1,19 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
-import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
-import { type MarketCalendarDayNotesState } from '@capabilities/event-watch/ui'
+import type { MarketCalendarDayNotesState } from './readMarketCalendarMonth'
 import { readMonthOnce } from './monthReadOnce'
-import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import type {
+  MacroEconomicCalendarEventView, MarketCalendarDayNote, MarketCalendarOptionsExpiry,
+  MarketCalendarPage, MarketCalendarQuery
+} from '@capabilities/event-watch/browser'
+import { calendarDisplayDate } from './economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
 import { countryNameOf } from '@capabilities/event-watch/browser'
-import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReaction'
+import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReactionModel'
 import { projectUpcomingCalendarCard, type CalendarCardEvent, type CalendarCardProjection } from './projectUpcomingCalendarCard'
-import { useDataChangeRevision } from './useDataChangeRevision'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+
+/** 官方月读的结果（结构形状；产品 IPC client 的结构部分，不搬 client）。 */
+export type CalendarCardOfficialMonthRead =
+  | Readonly<{ state: 'available'; asOf: string; events: readonly MacroEconomicCalendarEventView[] }>
+  | Readonly<{ state: 'unavailable'; failureCode: string }>
+
+/** 来源启停的只读投影快照（`known:false` = 配置读不到，不等于「都关了」）。 */
+export type CalendarCardSourcesRead = Readonly<{
+  all: readonly string[]
+  on: readonly string[]
+  known: boolean
+}>
+
+/**
+ * 读口的注入面：IPC client 与 deadline 包装都留在产品挂载处，这里只调用它们。
+ */
+export type CalendarCardDataRuntime = Readonly<{
+  official: Readonly<{ queryMonth: (input: { month: string; asOf: string }) => Promise<CalendarCardOfficialMonthRead> }>
+  market: Readonly<{ queryMonth: (input: MarketCalendarQuery) => Promise<MarketCalendarPage> }>
+  readEnabledSources: () => Promise<CalendarCardSourcesRead>
+  withDeadline: <T>(read: Promise<T>) => Promise<T>
+}>
 
 /**
  * Feeds the card from the calendar the page already has, read-only.
@@ -49,19 +69,6 @@ const MARKET_FEED_BY_EVENT_TYPE: Readonly<Record<string, string>> = {
  * - `available`：至少一条已启用——此时卡片只画**已启用来源**的事件，部分可用就照画。
  */
 export type CalendarCardSourcesState = 'missing' | 'disabled' | 'available'
-
-/**
- * 这一屏的日历来源与它们的启停。**只读投影**（面板视图），不自己猜「没配置」。
- * 读不到配置时返回 `known: false`：那时不过滤、也不把卡片判成三态之一——配置读失败不是日历读不到。
- */
-async function readEnabledCalendarSources(): Promise<Readonly<{ all: readonly string[]; on: readonly string[]; known: boolean }>> {
-  try {
-    const view = await intelligenceSourcesClient.getPanelView('economic-calendar')
-    if (view === undefined) return { all: [], on: [], known: false }
-    const sources = view.providers.flatMap(provider => provider.sources)
-    return { all: sources.map(source => source.sourceId), on: sources.filter(source => source.enabled).map(source => source.sourceId), known: true }
-  } catch { return { all: [], on: [], known: false } }
-}
 
 /** No rows yet. `empty` is the projection's own word for "read, nothing in the window". */
 const emptyProjection: CalendarCardProjection = { today: [], upcoming: [], state: 'empty' }
@@ -128,13 +135,17 @@ export function calendarCardMonths(asOf: string): readonly string[] {
   return months
 }
 
-export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readReaction }: Readonly<{
+export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readReaction, runtime, revision = 0 }: Readonly<{
   asOf: string; locale?: 'zh' | 'en'; reloadKey?: number
   /**
    * 读了才有「±30 分」那一行（原型 ④）。不注入、读失败、读回来是空，都是"卡片不画这一行"——
    * 一次跨资产读的缺席，绝不能让日历自己少一行。
    */
   readReaction?: CalendarCardReactionReader
+  /** 产品挂载处注入的 IPC 读口与 deadline 包装。 */
+  runtime: CalendarCardDataRuntime
+  /** 采集写库重读计数，由产品挂载处的 `useDataChangeRevision` 注入。 */
+  revision?: number
 }>): CalendarCardDataState {
   const [snapshot, setSnapshot] = useState<Readonly<{ projection: CalendarCardProjection; stale: boolean }>>()
   const [state, setState] = useState<CalendarCardLoadState>('loading')
@@ -146,8 +157,6 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
   // 「今天」按**显示时区**算，与迷你日历同一处口径（`calendarDisplayDate`）：换时区后跟着变。
   const timeZone = useShellTimeZone()
   const today = calendarDisplayDate(asOf, timeZone)
-  // 日历来源采集写库 → 重读这一窗；读数不会因此清空（下面那条已有：有行就留着，失败标 stale）。
-  const revision = useDataChangeRevision({ panel: 'economic-calendar' })
   /**
    * 读者按下的「重试」（`reload()`）：只有它会越过「同一个月刚失败就不重发」的窗口
    * （Chief 2026-12-10 止血流）。后台重读（采集写库、定时）不带这个意图，失败就该停下。
@@ -160,7 +169,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
     setState(current => current === 'ready' ? 'ready' : 'loading')
     // 来源启停是**投影**的事：读一次面板视图，按 `sourceId` 判断哪些日历来源现在启用。
     // 读不到配置时不做过滤，也不因此把卡片降级——配置读失败不是「日历读不到」。
-    const sourcesRead = readEnabledCalendarSources().then((enabled) => {
+    const sourcesRead = runtime.readEnabledSources().then((enabled) => {
       if (live) {
         // 配置读不到（`known:false`）不落「没配置」：那是把「不知道」说成「你没有」。
         setSourcesState(!enabled.known ? 'available'
@@ -172,9 +181,9 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
     const months = calendarCardMonths(asOf)
     void Promise.all(months.map(async month => {
       const [official, market] = await Promise.all([
-        withQueryDeadline(macroEconomicCalendarClient.queryMonth({ month, asOf })),
+        runtime.withDeadline(runtime.official.queryMonth({ month, asOf })),
         // Paged: reading one page hid the provider's later days from the card.
-        withQueryDeadline(readMonthOnce(marketCalendarClient, { month, locale, asOf },
+        runtime.withDeadline(readMonthOnce(runtime.market, { month, locale, asOf },
           userRetry.current ? { retry: true } : undefined))
       ])
       /**
@@ -259,7 +268,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
     })
     userRetry.current = false
     return () => { live = false }
-  }, [asOf, today, locale, attempt, readReaction, revision])
+  }, [asOf, today, locale, attempt, readReaction, revision, runtime])
   return {
     projection: snapshot?.projection ?? emptyProjection,
     state,

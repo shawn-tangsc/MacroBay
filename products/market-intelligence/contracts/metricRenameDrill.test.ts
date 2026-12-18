@@ -37,7 +37,7 @@ const CONSUMER_FILES = [
   'service/intelligence/macro-calendar/macroIndicatorReadService.ts',
   'desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
   'desktop/pages/intelligence/IndicatorCards.tsx',
-  'desktop/pages/intelligence/useCalendarCardData.ts'
+  'capabilities/event-watch/ui/calendar/useCalendarCardData.ts'
 ] as const
 
 /**

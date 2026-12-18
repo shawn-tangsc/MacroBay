@@ -15,7 +15,7 @@ import {
   holidayUnreadableMarker,
   type HolidayCellWord,
   type HolidayDayMarker
-} from './holidayDayMarker'
+} from '@capabilities/event-watch/ui'
 
 const base = '2026-11-26'
 const note = (overrides: Partial<MarketCalendarDayNote> = {}): MarketCalendarDayNote => ({
@@ -359,7 +359,7 @@ describe('假日子句是中性的，连接符是句号', () => {
 
   it('nothing capitalises at render time — the copy table is the only source of the sentence', () => {
     // 不许用 `toUpperCase()` 或拼首字母补大小写（那会造出第二份只差一个字母的句子）。
-    const source = readFileSync(new URL('./holidayDayMarker.ts', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../../../../../../capabilities/event-watch/ui/calendar/holidayDayMarker.ts', import.meta.url), 'utf8')
     expect(source).not.toMatch(/toUpperCase|toLocaleUpperCase/u)
   })
 })

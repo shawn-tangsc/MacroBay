@@ -1,5 +1,4 @@
-import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import { readMarketCalendarMonth, type MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
+import { readMarketCalendarMonth, type MarketCalendarMonthQueryClient, type MarketCalendarMonthRead } from './readMarketCalendarMonth'
 
 /**
  * 同一个月的日历读**只发一次**。
@@ -45,7 +44,7 @@ export type MonthReadOptions = Readonly<{
 }>
 
 export function readMonthOnce(
-  client: Pick<MarketCalendarClient, 'queryMonth'>,
+  client: MarketCalendarMonthQueryClient,
   key: MonthReadKey,
   options: MonthReadOptions = {}
 ): Promise<MarketCalendarMonthRead | null> {

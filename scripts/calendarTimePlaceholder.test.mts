@@ -24,7 +24,11 @@ import { describe, expect, it } from 'vitest'
  */
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const SCAN_ROOTS = ['products/market-intelligence/desktop', 'products/market-intelligence/desktop/pages']
+const SCAN_ROOTS = [
+  'products/market-intelligence/desktop',
+  'products/market-intelligence/desktop/pages',
+  'capabilities/event-watch/ui'
+]
 const COPY_TABLE = 'products/market-intelligence/desktop/shared/i18n/productText.ts'
 
 /**
@@ -47,7 +51,7 @@ const PLACEHOLDER = /待定|Time TBD|TBD/u
 export const KNOWN_FALLBACK_SITES: readonly string[] = [
   'products/market-intelligence/desktop/features/macro/economic-calendar/UnmappedCalendarEventRow.tsx',
   'products/market-intelligence/desktop/features/macro/economic-calendar/CalendarEventRow.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/MarketCalendarCard.tsx'
+  'capabilities/event-watch/ui/calendar/MarketCalendarCard.tsx'
 ]
 
 export type SourceFile = Readonly<{ file: string; text: string }>

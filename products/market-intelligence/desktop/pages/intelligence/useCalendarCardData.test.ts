@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { calendarCardMonths } from './useCalendarCardData'
+import { calendarCardMonths } from '@capabilities/event-watch/ui'
 
 // The card's window reaches back three days, so on the first days of a month it reaches into the
 // previous one. Reading only the current month made a release from 10-31 unreachable on 11-02.

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { providerAwaitingData, providerLifecycleState } from './marketCalendarEventLifecycle'
+import { providerAwaitingData, providerLifecycleState } from '@capabilities/event-watch/browser'
 
 /**
  * 「已到计划时刻、值还没到」这一格（读者 2026-10-16）。
