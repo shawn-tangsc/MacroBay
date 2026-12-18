@@ -115,7 +115,6 @@ async function mount(props: Readonly<{
     return createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitCardSlot, {
-ui: cockpitTestUi(),
 asset,
 onAssetChange: setAsset,
 now: () => new Date('2026-12-09T08:00:00.000Z'),

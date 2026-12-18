@@ -13,6 +13,8 @@ export type DerivativesAgentDeclaration = Readonly<{
   title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   color?: string
+  /** 头像：manifest 声明的相对路径（`assets/avatars/...`）。 */
+  avatar?: string
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
@@ -25,7 +27,7 @@ export const derivativesAgentDeclarations: readonly DerivativesAgentDeclaration[
     id: DERIVATIVES_DOG_AGENT_ID, role: 'lead' as const,
     title: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }),
     roleTitle: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
-    color: 'teal', order: 1100,
+    color: 'teal', avatar: 'assets/avatars/zodiac-dog.jpg', order: 1100,
     skills: Object.freeze(['positioning'])
   })
 ])

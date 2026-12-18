@@ -465,7 +465,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       </div>
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
-      <CockpitCardSlot ui={useCockpitUiRuntime()} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
+      <CockpitCardSlot asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
         {...(positioningCells === undefined ? {} : { cells: positioningCells })}
         positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
         {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}

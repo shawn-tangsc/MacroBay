@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { Segmented } from '@platform/ui/components/segmented'
 import { Info, Maximize2 } from 'lucide-react'
@@ -9,13 +10,13 @@ import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 
 import type { CockpitCardText } from './cockpitText'
-import type { DerivativesUiRuntime } from '../runtime'
 import { useDerivativesText } from '../../i18n'
+import { useDerivativesIdentity } from '../shared/derivativesIdentity'
 import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
 import { cockpitTracePayload } from './cockpitTrace'
 
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
-import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
+import dogUrl from '@avatars/zodiac-dog.jpg?inline'
 // 位图用 `?inline` 拿 data URI：构建后不再依赖相对路径，且 RGBA 原样保留（不许转 JPEG）。
 import faceUrl from './assets/perp-flow-face.png?inline'
 import needleUrl from './assets/perp-needle-cut.png?inline'
@@ -38,8 +39,6 @@ import './cockpitCard.css'
  * 3. 指针微摆 ±1.5°（双频正弦），`prefers-reduced-motion` 下静止。
  */
 export type CockpitCardProps = Readonly<{
-  /** 星标对、抽屉壳等由产品在挂载处注入（见 `DerivativesUiRuntime`）；文案来自包内码表。 */
-  ui: DerivativesUiRuntime
   /** 第一阶段：定稿里的冻结值；第二阶段换成 `cockpitCardView` 的真读数。 */
   render: CockpitCardRender
   asset: 'btc' | 'eth'
@@ -95,7 +94,7 @@ const ARTWORK_HTML = Object.freeze({ __html: ARTWORK })
 export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
   const { resolve: resolveText, text: copy } = useDerivativesText()
-  const { zodiac } = props.ui
+  const identity = useDerivativesIdentity()
   const text = copy.cockpit
 
   const render = useMemo(() => props.render, [props.render])
@@ -149,9 +148,9 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         {/* 卡名用 `h2` + `data-card-title-with-zodiac`：与「未羊 · 资金面」「子鼠 · 市场状态」同一结构，
             字号/字重/行高由共享的卡名档给，不再自己写一套。
             徽记移出 h2（用户 2026-12-09：灯要排在徽记与卡名之间），h2 里只剩卡名。 */}
-        <zodiac.mark moduleId="open-interest" glyphOnly />
+        <IdentityBadge {...identity} glyphOnly />
         <h2 data-card-title-with-zodiac>
-          <zodiac.name moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{text.cardName}</span>
+          <IdentityBadgeName {...identity} /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{text.cardName}</span>
           {props.fallback === true ? (
             // 「这一屏是样例」是说明，按界面通则收进 ⓘ（触发器紧跟卡名右侧，与其它卡的 ⓘ 同一位置）；
             // `data-cockpit-sample` 留着：真机与用例靠它认「这一屏是兜底值」，不靠一段正文。

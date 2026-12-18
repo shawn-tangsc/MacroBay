@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { Button, Switch } from 'antd'
 import { Segmented } from '@platform/ui/components/segmented'
+import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 
 import { LoadingState } from '@platform/ui/components/loading'
@@ -28,6 +29,7 @@ import { usePositioningReadings } from './usePositioningReadings'
 import { DerivativesUiProvider } from '../runtime'
 import type { DerivativesUiRuntime } from '../runtime'
 import { useDerivativesText } from '../../i18n'
+import { useDerivativesIdentity } from '../shared/derivativesIdentity'
 import { positioningCardStatusTone } from './positioningCardStatusTone'
 import { PositioningSignalDialog } from './positioningSignalDialog'
 import { positioningLiquidationNote, positioningLiquidationNoteText } from './positioningLiquidationNote'
@@ -142,7 +144,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     ratio: ratio.state,
     footprint: footprint.state
   })
-  const { zodiac } = ui
+  const identity = useDerivativesIdentity()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
   // 重试那一枚的文案归平台（`ui.state.action.retry`）：这行不造句，也不新造第二个「重试」。
@@ -171,9 +173,9 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     <header className="mi-positioning-panel__head" data-card-head>
       {/* 卡头顺序（ui-rules §5）：徽记 22 → 灯 → 卡名。灯在 DOM 里写在 h2 之后、靠 order 排第 2，
           读屏念「卡名 → 状态词」；灯不进 h2。抽屉里（embedded）没有徽记，顺序退化成「灯 → 卡名」。 */}
-      {embedded ? null : <zodiac.mark moduleId="open-interest" glyphOnly />}
+      {embedded ? null : <IdentityBadge {...identity} glyphOnly />}
       <h2 {...(embedded ? {} : { 'data-card-title-with-zodiac': '' })}>
-        {embedded ? null : <zodiac.name moduleId="open-interest" />}
+        {embedded ? null : <IdentityBadgeName {...identity} />}
         <span className="mi-card-zodiac__card-name">{text.pairTitle}</span>
       </h2>
       <span data-card-head-light><CardStatusLight tone={tone} /></span>

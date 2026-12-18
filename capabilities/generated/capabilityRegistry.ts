@@ -38,6 +38,7 @@ export const capabilityRegistry = [
             "en-US": "Contract desk"
           },
           "color": "teal",
+          "avatar": "assets/avatars/zodiac-dog.jpg",
           "order": 1100,
           "skills": [
             "positioning"

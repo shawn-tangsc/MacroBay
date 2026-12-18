@@ -27,7 +27,6 @@ describe('驾驶舱卡面不被父级重渲染拆掉', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
-ui: cockpitTestUi(),
 asset,
 onAssetChange: setAsset,
 now: () => new Date('2026-12-08T08:00:00.000Z')

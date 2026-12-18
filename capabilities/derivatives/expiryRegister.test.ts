@@ -107,6 +107,20 @@ describe('derivatives 临时件与到期登记', () => {
     expect(hits).toEqual([])
   })
 
+  it('T3 端口已拆：包内与产品不再出现 zodiac 注入与 CardZodiacMark 适配层', () => {
+    const files = productionFilesOf('capabilities/derivatives')
+      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
+      .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/positioning'))
+      .concat(['products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'])
+    const hits = files.filter((file) =>
+      /DerivativesZodiacPair|DerivativesZodiacProps|CardZodiacMark/u
+        .test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(hits).toEqual([])
+    expect(existsSync(join(ROOT, 'capabilities/derivatives/ui/cockpit/assets/perp-zodiac-dog.jpg'))).toBe(false)
+    expect(existsSync(join(ROOT, 'assets/avatars/zodiac-dog.jpg'))).toBe(true)
+  })
+
   it('README 登记了端口与到期项', () => {
     const readme = readFileSync(join(ROOT, 'capabilities/derivatives/README.md'), 'utf8')
     for (const token of ['SentimentBucketPolicy', '永久', 'C8', 'G11-4', 'fearGreedSnapshotPolicy', '转发壳']) {

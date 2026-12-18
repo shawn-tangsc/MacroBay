@@ -3,23 +3,19 @@ import { createContext, useContext, type ComponentType, type ReactNode } from 'r
 /**
  * 能力包与产品之间的**界面运行时端口**（架构师/界面设计 2026-12-19 裁定）。
  *
- * 包内文案已随 T1 搬进 `i18n/`（`useDerivativesText()`），这里只剩星标组件、抽屉壳、展开读数块与
- * 导航注入，全部**必填**：
+ * 包内文案已随 T1 搬进 `i18n/`，身份徽记已随 T3 直接 import 平台件；
+ * 这里只剩抽屉壳、展开读数块与导航注入，全部**必填**：
  * 缺一样就编译不过，包内不给自己兜一个「差不多」的版本（那会让遮罩/焦点这类契约悄悄少一层）。
  */
 
-/** 星标对：头像框 + 干支名。两者同一注入点，避免只换一半。 */
-export type DerivativesZodiacProps = Readonly<{
-  moduleId?: string
-  category?: string
-  /** 只画头像框，干支名交给卡名那一行（`name`）。 */
-  glyphOnly?: boolean
-}>
-
-/** 星标对是**函数**而不是 `ComponentType`：真实实现返回 `ReactElement | null`，两者都要能接。 */
-export type DerivativesZodiacPair = Readonly<{
-  mark: (props: DerivativesZodiacProps) => ReactNode
-  name: (props: DerivativesZodiacProps) => ReactNode
+export type DerivativesSignalDetailProps = Readonly<{
+  id: string
+  titleKey: string
+  rows?: readonly Readonly<{ labelKey: string; value: string }>[]
+  groups?: readonly Readonly<{ labelKey: string; rows: readonly Readonly<{ labelKey: string; value: string }>[] }>[]
+  noteKey?: string
+  /** 包内文案解析器（键是包内码表键）；通用展开块用它解析自己的键。 */
+  resolveText?: (key: string) => string
 }>
 
 /**
@@ -45,18 +41,7 @@ export type DerivativesSideDrawerProps = Readonly<{
   children: ReactNode
 }>
 
-export type DerivativesSignalDetailProps = Readonly<{
-  id: string
-  titleKey: string
-  rows?: readonly Readonly<{ labelKey: string; value: string }>[]
-  groups?: readonly Readonly<{ labelKey: string; rows: readonly Readonly<{ labelKey: string; value: string }>[] }>[]
-  noteKey?: string
-  /** 包内文案解析器（键是包内码表键）；通用展开块用它解析自己的键。 */
-  resolveText?: (key: string) => string
-}>
-
 export type DerivativesUiRuntime = Readonly<{
-  zodiac: DerivativesZodiacPair
   sideDrawer: ComponentType<DerivativesSideDrawerProps>
   /** 信号展开块（`SignalDetail`）：通用件留在产品，包内经注入用。 */
   signalDetail: (props: DerivativesSignalDetailProps) => ReactNode

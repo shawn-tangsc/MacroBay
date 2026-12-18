@@ -3,7 +3,6 @@ import type { DashboardPositioningViewState } from '../../model/dashboardOpenInt
 import type { PositioningCells } from '../../model/dashboardPositioningSourceState'
 import type { useDashboardRatio } from '../read/useDashboardRatio'
 import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
-import type { DerivativesUiRuntime } from '../runtime'
 import { useDerivativesText } from '../../i18n'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -28,7 +27,6 @@ import './cockpitCard.css'
 export type CockpitCardSlotProps = Readonly<{
   /** 资产由宿主持有：卡面与抽屉必须是同一份状态（技术文档 §4.2）。 */
   asset: 'btc' | 'eth'
-  ui: DerivativesUiRuntime
   onAssetChange: (asset: 'btc' | 'eth') => void
   /** 打开抽屉；入口按钮的 ref 由宿主拿着，用于关闭后回焦。 */
   onOpen?: () => void
@@ -138,7 +136,6 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
   return (
     <div className="mi-cockpit-card-slot" data-cockpit-ratio-state={ratioState} data-cockpit-funding-state={fundingState}>
       <CockpitCard
-        ui={props.ui}
         render={render}
         fallback={!live}
         tone={tone}

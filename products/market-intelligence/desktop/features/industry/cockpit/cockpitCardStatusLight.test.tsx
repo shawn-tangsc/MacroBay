@@ -95,7 +95,6 @@ async function mount(extra: Readonly<Record<string, unknown>> = {}): Promise<HTM
   roots.push(root)
   await act(async () => {
     root.render(createElement(CockpitCardSlot, {
-ui: cockpitTestUi(),
 asset: 'btc',
 onAssetChange: () => undefined,
 ...extra

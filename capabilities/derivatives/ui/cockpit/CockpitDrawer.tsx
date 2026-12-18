@@ -7,7 +7,7 @@ import type { useDashboardRatio } from '../read/useDashboardRatio'
 import { Segmented } from '@platform/ui/components/segmented'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
+import dogUrl from '@avatars/zodiac-dog.jpg?inline'
 import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
 import { DerivativesUiProvider } from '../runtime'
 import { useDerivativesText } from '../../i18n'
@@ -66,8 +66,8 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const { text: copy, resolve: resolveText } = useDerivativesText()
   const text = copy.cockpitDrawer
   const assetKey = props.asset === 'eth' ? text.assetEth : text.assetBtc
-  const { sideDrawer: SideDrawer } = props.ui
   const formatTime = useShellTimeFormat()
+  const { sideDrawer: SideDrawer } = props.ui
   /**
    * 页头的读数时刻（2026-12-09）。优先用调用方给的 `asOf`；没有就从宿主那份投影里取
    * `newestReadingAt`——它是「折叠前的最新一条读数」，比曲线末点准（7 天窗口按小时折叠，

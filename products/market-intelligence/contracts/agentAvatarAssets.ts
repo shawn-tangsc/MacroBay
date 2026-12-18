@@ -16,6 +16,6 @@ export const agentAvatarAssets: Readonly<Record<string, string>> = Object.freeze
   'zodiac-goat': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-goat.jpg',
   'zodiac-monkey': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-monkey.jpg',
   'zodiac-rooster': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-rooster.jpg',
-  'zodiac-dog': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-dog.jpg',
+  'zodiac-dog': 'assets/avatars/zodiac-dog.jpg',
   'zodiac-pig': 'products/market-intelligence/desktop/pages/intelligence/assets/agent-pig.jpg'
 })

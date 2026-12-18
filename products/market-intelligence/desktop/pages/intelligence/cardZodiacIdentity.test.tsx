@@ -10,7 +10,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
-import { CardZodiacMark, CardZodiacName } from './CardZodiacMark'
+import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 import { cardZodiacIdentityFor } from './cardZodiacIdentity'
 import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 
@@ -40,6 +40,30 @@ function render(node: React.ReactElement): HTMLElement {
 }
 
 const zodiacTable = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac
+
+/** 产品身份表 → 平台 IdentityBadge 的最小调用点（CardZodiacMark 适配层已随 S4 删除）。 */
+function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readonly<{
+  moduleId?: string
+  category?: string
+  glyphOnly?: boolean
+}>): React.ReactElement | null {
+  const identity = cardZodiacIdentityFor({
+    ...(moduleId === undefined ? {} : { moduleId }),
+    ...(category === undefined ? {} : { category })
+  }, key => resolveProductTextKey('zh-CN', key))
+  return <IdentityBadge {...identity} glyphOnly={glyphOnly} />
+}
+
+function CardZodiacName({ moduleId, category }: Readonly<{
+  moduleId?: string
+  category?: string
+}>): React.ReactElement | null {
+  const identity = cardZodiacIdentityFor({
+    ...(moduleId === undefined ? {} : { moduleId }),
+    ...(category === undefined ? {} : { category })
+  }, key => resolveProductTextKey('zh-CN', key))
+  return <IdentityBadgeName {...identity} />
+}
 
 describe('CardZodiacMark', () => {
   it('takes emoji, shape, colour and stem name from the one table', () => {
@@ -86,7 +110,7 @@ describe('CardZodiacMark', () => {
   })
 
   it('never spells an emoji or a stem name itself: both come from the one table', () => {
-    for (const file of ['CardZodiacMark.tsx', 'cardZodiacIdentity.ts']) {
+    for (const file of ['cardZodiacIdentity.ts']) {
       const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence', file), 'utf8')
       for (const emoji of ['🐭', '🐯', '🐐', '🐶', '🐉', '🐵', '🐷', '🐰', '🐍', '🐴', '🐔']) {
         expect(source, `${file} ${emoji}`).not.toContain(emoji)
@@ -139,9 +163,9 @@ describe('the four board cards mount the same identity', () => {
       "moduleId: 'capital'"
     ],
     [
-      // 持仓卡：卡在能力包里，经 `zodiac.mark` 注入。
+      // 持仓卡在能力包里，S4 起直接 import 平台 IdentityBadge，身份来自包内 manifest agents[]。
       'capabilities/derivatives/ui/positioning/PositioningPanel.tsx',
-      'moduleId="open-interest"'
+      'useDerivativesIdentity'
     ]
   ] as const
 

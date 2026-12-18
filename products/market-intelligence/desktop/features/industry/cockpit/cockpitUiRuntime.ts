@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 
 import type { DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 
-import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { SignalDetail } from '../shared/SignalDetail'
 import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
@@ -13,7 +12,6 @@ import { openIntelligenceSourcesSettings } from '../../../shared/navigation/prod
  */
 export function useCockpitUiRuntime(): DerivativesUiRuntime {
   return useMemo<DerivativesUiRuntime>(() => Object.freeze({
-    zodiac: Object.freeze({ mark: CardZodiacMark, name: CardZodiacName }),
     sideDrawer: MiSideDrawer,
     signalDetail: SignalDetail,
     openSourcesSettings: openIntelligenceSourcesSettings

@@ -76,7 +76,6 @@ function liquidationState(lastPrice: number, levels: readonly Readonly<{ price: 
 function Harness(props: Readonly<{ inputs: Inputs }>): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   return createElement(CockpitCardSlot, {
-ui: cockpitTestUi(),
 asset,
 onAssetChange: setAsset,
 now: () => new Date('2026-12-08T08:00:00.000Z'),
@@ -197,15 +196,14 @@ describe('标签确实由写值那一步写进去（不是靠美术层默认值�
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellLanguageProvider, { language: 'en-US', children: createElement(CockpitCardSlot, {
-        ui: cockpitTestUi(),
-        asset: 'btc' as const,
-        onAssetChange: () => undefined,
-        now: () => new Date('2026-12-08T08:00:00.000Z'),
-        positioning: positioning(V1.btc, V1.change24hPct),
-        funding: fundingState(V1.funding),
-        ratio: ratioState(2.4),
-        ...(V1.liquidation === undefined ? {} : { liquidation: V1.liquidation })
-      }) }))
+asset: 'btc' as const,
+onAssetChange: () => undefined,
+now: () => new Date('2026-12-08T08:00:00.000Z'),
+positioning: positioning(V1.btc, V1.change24hPct),
+funding: fundingState(V1.funding),
+ratio: ratioState(2.4),
+...(V1.liquidation === undefined ? {} : { liquidation: V1.liquidation })
+}) }))
     })
     // 美术层自带的默认值是定稿中文，只有`写值`跑过才会变成英文码表里的句子。
     expect(english.title).not.toBe(CARD.title)

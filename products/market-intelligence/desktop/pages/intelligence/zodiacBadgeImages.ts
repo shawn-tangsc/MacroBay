@@ -1,4 +1,4 @@
-import dogUrl from './assets/agent-dog.jpg'
+import dogUrl from '@avatars/zodiac-dog.jpg'
 import dragonUrl from './assets/agent-dragon.jpg'
 import goatUrl from './assets/agent-goat.jpg'
 import monkeyUrl from './assets/agent-monkey.jpg'
