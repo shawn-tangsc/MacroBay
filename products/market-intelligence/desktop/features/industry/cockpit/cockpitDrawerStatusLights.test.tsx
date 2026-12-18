@@ -13,6 +13,8 @@ import { CockpitDrawer } from './CockpitDrawer'
 import { CockpitDrawerSections, type CockpitDrawerSectionsProps } from './CockpitDrawerSections'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitCombineTones, cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from './cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 抽屉里的状态灯（用户 2026-12-10）：
@@ -87,6 +89,7 @@ async function mountSections(
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
         positioningText: POSITIONING, positioning, funding, extras,
         ...(ratio === undefined ? {} : { ratio })
@@ -134,6 +137,7 @@ describe('抽屉页头的汇总灯', () => {
       root.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(CockpitDrawer, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
           text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
           window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
           onClose: () => undefined

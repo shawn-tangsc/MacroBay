@@ -10,6 +10,8 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
 import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from './cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 抽屉第 ① 段：三只表放大（2026-12-09）。
@@ -74,6 +76,7 @@ async function mount(props: Readonly<{
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
       text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
       positioningText: POSITIONING_TEXT,
       ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
@@ -190,6 +193,7 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     roots.push(root)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
         positioningText: POSITIONING_TEXT, positioning,
         // 读数列那一份：available；页面开关那一份：默认关（idle）。

@@ -4,10 +4,10 @@ import { formatShellClock, formatShellTimeZoneLabel } from '@platform/ui/time/sh
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { Segmented } from '@platform/ui/components/segmented'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { useDerivativesUi } from '../runtime'
 
-import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
-import { RATIO_BOX_PADDING, RATIO_SERIES_STYLE, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
+import type { LongShortRatioResult } from '../../contracts/longShortRatio'
+import { RATIO_BOX_PADDING, RATIO_SERIES_STYLE, ratioPlot, RatioBox } from './positioningRatioModel'
 import type { PositioningPanelText } from './positioningText'
 
 /**
@@ -36,7 +36,7 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange, comp
    */
   compact?: boolean
 }>): React.ReactElement {
-  const resolveText = useProductTextKey()
+  const { text: resolveText } = useDerivativesUi()
   const [box, setBox] = useState<RatioBox>({ width: 0, height: 0, padding: RATIO_BOX_PADDING })
   const ref = useRef<HTMLDivElement>(null)
   const timeZone = useShellTimeZone()

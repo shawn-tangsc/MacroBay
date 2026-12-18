@@ -1,5 +1,4 @@
 import { ChevronRight, CircleSlash, Info } from 'lucide-react'
-import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { useEffect, useState } from 'react'
 
 import { Button, Switch } from 'antd'
@@ -13,42 +12,33 @@ import { Tooltip } from '@platform/ui/components/tooltip'
 import { STATE_VIEW_ACTION_KEYS, useStateViewText } from '@platform/ui/components/state'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
-import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
+import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
-import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import {
-  formatDashboardChange,
-  positioningStateFor,
-  type DashboardPositioningViewState,
-  type DashboardSignalChip
-} from '@capabilities/derivatives/ui'
+import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import { formatDashboardChange, positioningStateFor, DashboardPositioningViewState, DashboardSignalChip } from '../../model/dashboardOpenInterestModel'
 
-import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
+import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '../analysis/signalAnalysisSentence'
 import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'
 import { PositioningRatioChart } from './PositioningRatioChart'
-import { useDashboardRatio } from '@capabilities/derivatives/ui'
-import { useDashboardFootprint } from '@capabilities/derivatives/ui'
-import { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
+import { useDashboardRatio } from '../read/useDashboardRatio'
+import { useDashboardFootprint } from '../read/useDashboardFootprint'
+import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
 import { usePositioningReadings } from './usePositioningReadings'
+import { DerivativesUiProvider } from '../runtime'
+import type { DerivativesUiRuntime } from '../runtime'
+import type { DerivativesReadRuntime } from '../read/readRuntime'
 import { positioningCardStatusTone } from './positioningCardStatusTone'
 import { PositioningSignalDialog } from './positioningSignalDialog'
 import { positioningLiquidationNote, positioningLiquidationNoteText } from './positioningLiquidationNote'
-import type { FootprintAsset } from '@capabilities/derivatives/ui'
+import type { FootprintAsset } from '../../contracts/footprintDensity'
 import { footprintLiquidationBands } from './positioningFootprintModel'
 import { PositioningFootprintChart } from './PositioningFootprintChart'
 import { Asset } from './positioningAsset'
 // 窗口切换是独立一块：它只读一个值、调一个回调，和卡面排布无关。
 import { WindowTabs } from './positioningWindowTabs'
 import type { PositioningPanelText } from './positioningText'
-import {
-  projectPositioningCardState,
-  type PositioningCellReason,
-  type PositioningCells,
-  type PositioningCellState
-} from '@capabilities/derivatives/ui'
+import { projectPositioningCardState, PositioningCellReason, PositioningCells, PositioningCellState } from '../../model/dashboardPositioningSourceState'
 import { resolvePositioningNote } from './positioningNotes'
 // 三态怎么画在独立模块里：句式落在结构行上，卡片骨架不动（用户 2026-11-11 定的形态）。
 import { SourceStateLine, type SourceStateLineView } from './positioningSourceState'
@@ -102,6 +92,10 @@ export type PositioningPanelProps = Readonly<{
     enabled?: boolean
     setEnabled?: (on: boolean) => void
   }>
+  /** 文案解析、星标对、抽屉壳由产品在挂载处注入（见 `DerivativesUiRuntime`）。 */
+  ui: DerivativesUiRuntime
+  /** 三项读数的运行时端口（产品注入）。 */
+  readRuntime: DerivativesReadRuntime
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -118,7 +112,7 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page' }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page', ui, readRuntime }: PositioningPanelProps): React.ReactElement {
   const embedded = variant === 'embedded'
   // 三份读数与各自的重试冷却在独立 hook 里（`usePositioningReadings`）：谁读、开关归谁、冷却怎么算。
   const {
@@ -127,7 +121,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     liquidation, liquidationOn, setLiquidationOn,
     ratioLimited, footprintLimited,
     cooling, ratioRetryAt, footprintRetryAt, retryRatio, retryFootprint
-  } = usePositioningReadings({
+  } = usePositioningReadings(readRuntime, {
     ...(ratioEnabled === undefined ? {} : { ratioEnabled }),
     ...(footprintEnabled === undefined ? {} : { footprintEnabled }),
     ...(ratioState === undefined ? {} : { ratioState }),
@@ -149,12 +143,14 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     ratio: ratio.state,
     footprint: footprint.state
   })
-  const resolveProductKey = useProductTextKey()
+  const { text: resolveProductKey, zodiac } = ui
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
   // 重试那一枚的文案归平台（`ui.state.action.retry`）：这行不造句，也不新造第二个「重试」。
   const stateText = useStateViewText()
-  const analysisSentence = useSignalAnalysisSentence(positioning.state === 'available' ? positioning.signalAnalysis : undefined)
+  const analysisSentence = positioning.state === 'available' && positioning.signalAnalysis !== undefined
+    ? signalAnalysisBadgeSentence(positioning.signalAnalysis, signalAnalysisCopyLookup(resolveProductKey))
+    : undefined
   // 牌子本身就是入口（界面设计 v2，2026-11-08）：没有再单独一颗「口径说明」。牌子只在规则命中时
   // 存在——没有读数就没有可解释的口径，给入口等于给空盒子。
   // 牌子在弹层打开时**不重建**：焦点回位是 antd 在 afterClose 里把焦点送回「打开前的那个节点」，
@@ -176,9 +172,9 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     <header className="mi-positioning-panel__head" data-card-head>
       {/* 卡头顺序（ui-rules §5）：徽记 22 → 灯 → 卡名。灯在 DOM 里写在 h2 之后、靠 order 排第 2，
           读屏念「卡名 → 状态词」；灯不进 h2。抽屉里（embedded）没有徽记，顺序退化成「灯 → 卡名」。 */}
-      {embedded ? null : <CardZodiacMark moduleId="open-interest" glyphOnly />}
+      {embedded ? null : <zodiac.mark moduleId="open-interest" glyphOnly />}
       <h2 {...(embedded ? {} : { 'data-card-title-with-zodiac': '' })}>
-        {embedded ? null : <CardZodiacName moduleId="open-interest" />}
+        {embedded ? null : <zodiac.name moduleId="open-interest" />}
         <span className="mi-card-zodiac__card-name">{text.pairTitle}</span>
       </h2>
       <span data-card-head-light><CardStatusLight tone={tone} /></span>
@@ -235,7 +231,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   // 整卡「再试一次」把两格一起重读：两格都不可用时读者要的是「再读一次这张卡」。
   const cardRetry = (): void => { positioningRetry?.(); onReloadFunding?.() }
   // 未配置 / 未启用的动作永远有一颗真按钮：宿主没接线时落到共享导航（同一个目的地：设置 → 情报源）。
-  const cardOpenSources = onOpenSources ?? openIntelligenceSourcesSettings
+  const cardOpenSources = onOpenSources ?? (() => undefined)
   // 两个时刻都来自投影（同源）：曲线末点与折叠前的最新读数。这里不再 `at(-1)` 现取——
   // 各算一处，窗口切换时就会出现「写着 01:00 · 01:45，但曲线末点其实不是 01:00」。
   const pointAt = available ? positioning.pointAt : undefined
@@ -311,6 +307,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         : undefined
 
   return (
+    <DerivativesUiProvider runtime={ui}>
     <section className="mi-positioning-panel" data-state={positioning.state} data-funding-state={funding.state} data-window={window}
       data-stale={available && positioning.staleSince ? 'true' : undefined}>
       {embedded ? null : header(
@@ -478,6 +475,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         </p>
       ) : null}
     </section>
+    </DerivativesUiProvider>
   )
 }
 

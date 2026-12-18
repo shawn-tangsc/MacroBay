@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
+import { cockpitTestUi } from './cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 强平判定那一行在**抽屉页头**（用户 2026-12-10：「你放在抽屉标题边上，都比这里好」）。
@@ -61,6 +63,7 @@ async function mount(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitDrawer, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
         window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
         onClose: () => undefined

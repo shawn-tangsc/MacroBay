@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import { describe, expect, it } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -36,6 +37,7 @@ function Harness(): React.JSX.Element {
     }),
     open
       ? createElement(CockpitDrawer, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
           text: DRAWER, asset, onAssetChange: setAsset,
           window: '7d', onWindowChange: () => undefined,
           positioningText: POSITIONING, ratioAsset: asset, onRatioAssetChange: setAsset,
@@ -65,6 +67,7 @@ describe('抽屉页头（两行，2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
         window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
         positioning: {
@@ -105,6 +108,7 @@ describe('同一事实全页只出现一次（去重）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
         window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
         positioning: {
@@ -135,6 +139,7 @@ describe('并排的两组段（2026-12-09 用户要求）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
       }) }))
     })
@@ -163,6 +168,7 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
       }) }))
     })
@@ -176,6 +182,7 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
         positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never
       }) }))
@@ -193,6 +200,7 @@ describe('顶部横幅（2026-12-09）', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'eth', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
         positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never,
         extras: {
@@ -226,6 +234,7 @@ describe('内容区：没有可聚焦容器', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
       }) }))
     })
@@ -253,6 +262,7 @@ describe('抽屉页头：标的 + 读数时刻', () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
         window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
         positioning: {

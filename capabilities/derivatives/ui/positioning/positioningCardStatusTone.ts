@@ -1,15 +1,15 @@
 import type { CardStatusLightTone } from '@platform/ui/components/card-status-light'
 
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardRatioState } from '@capabilities/derivatives/ui'
-import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
-import type { PositioningCellState, PositioningCells } from '@capabilities/derivatives/ui'
+import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
+import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import type { DashboardRatioState } from '../read/useDashboardRatio'
+import type { DashboardFootprintState } from '../read/useDashboardFootprint'
+import type { PositioningCellState, PositioningCells } from '../../model/dashboardPositioningSourceState'
 import {
   cardSourceReadiness,
   cardSourceTone,
   type CardSourceReadiness
-} from '@capabilities/derivatives/ui'
+} from '../shared/cardSourceStatusTone'
 
 /**
  * 戌狗·永续持仓与资金费率这张卡的卡头灯（用户 2026-12-09 定，ui-rules §5）。

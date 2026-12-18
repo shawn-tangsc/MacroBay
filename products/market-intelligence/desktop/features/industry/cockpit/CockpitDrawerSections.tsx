@@ -1,5 +1,6 @@
 import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import { DerivativesUiProvider } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -13,9 +14,11 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { Popover } from '@platform/ui/components/popover'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
+import type { DerivativesReadRuntime, DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 
-import { PositioningPanel } from '../positioning/PositioningPanel'
-import { WindowTabs } from '../positioning/positioningWindowTabs'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { WindowTabs } from '@capabilities/derivatives/ui'
 import { CockpitDrawerDials } from '@capabilities/derivatives/ui'
 import { CockpitLiquidationBars } from '@capabilities/derivatives/ui'
 import {
@@ -27,17 +30,17 @@ import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
 import { cockpitDrawerSections, cockpitSectionLightText, COCKPIT_DRAWER_SECTION_IDS } from '@capabilities/derivatives/ui'
-import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
-import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
-import { liquidationOverlayBands } from '../positioning/positioningFootprintModel'
+import { PositioningRatioChart } from '@capabilities/derivatives/ui'
+import { PositioningFootprintChart } from '@capabilities/derivatives/ui'
+import { liquidationOverlayBands } from '@capabilities/derivatives/ui'
 import { footprintDensityPolicy } from '@capabilities/derivatives/ui'
-import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
-import { positioningLiquidationNote } from '../positioning/positioningLiquidationNote'
+import { footprintLiquidationBands } from '@capabilities/derivatives/ui'
+import { positioningLiquidationNote } from '@capabilities/derivatives/ui'
 import type { CockpitLiquidationSource } from '@capabilities/derivatives/ui'
 import type { useDashboardRatio } from '@capabilities/derivatives/ui'
 import type { useDashboardFootprint } from '@capabilities/derivatives/ui'
 import type { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
-import type { PositioningPanelText } from '../positioning/positioningText'
+import type { PositioningPanelText } from '@capabilities/derivatives/ui'
 
 /**
  * 抽屉正文的骨架（2026-12-08 第 3 阶段）：关键数字条 + 五块各一段 + 锚点导航 + 底部口径。
@@ -49,6 +52,8 @@ import type { PositioningPanelText } from '../positioning/positioningText'
  * ① 三只表 ② 持仓名义额+费率 ③ 多空比三线 ④ 成交密集带 ⑤ 强平判定一行。
  */
 export type CockpitDrawerSectionsProps = Readonly<{
+  ui: DerivativesUiRuntime
+  readRuntime: DerivativesReadRuntime
   text: CockpitDrawerText
   asset: 'btc' | 'eth'
   window: OpenInterestWindow
@@ -166,6 +171,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   const hiddenNotices = notices.length - shownNotices.length
 
   return (
+    <DerivativesUiProvider runtime={props.ui}>
     <div className="mi-cockpit-drawer">
       {/* 没有特别事项时整块不渲染（不占高度、不留空）。 */}
       {notices.length === 0 ? null : (
@@ -251,7 +257,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           * + 观测时间）：段头已有一行标题、读时刻页头已有，两行标题说的是同一件事。
           */}
         {props.positioning !== undefined && props.funding !== undefined && props.positioningText !== undefined
-          ? <PositioningPanel variant="embedded"
+          ? <PositioningPanel variant="embedded" ui={props.ui} readRuntime={props.readRuntime} onOpenSources={openIntelligenceSourcesSettings}
               positioning={props.positioning}
               funding={props.funding}
               window={props.window}
@@ -308,6 +314,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         <p>{text.sourceBands}</p>
       </section>
     </div>
+    </DerivativesUiProvider>
   )
 }
 

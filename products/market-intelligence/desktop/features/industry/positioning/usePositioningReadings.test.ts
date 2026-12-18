@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
  * 否则下次有人为了「到点自动恢复」又加回每秒一跳，行为看着对、卡顿原样回来。
  */
 const SOURCE = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/positioning/usePositioningReadings.ts'),
+  resolve(process.cwd(), 'capabilities/derivatives/ui/positioning/usePositioningReadings.ts'),
   'utf8'
 )
 

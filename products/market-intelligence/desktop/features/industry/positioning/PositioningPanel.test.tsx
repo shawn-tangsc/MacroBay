@@ -13,13 +13,15 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { PositioningPanel } from './PositioningPanel'
-import { positioningNoteKeys, resolvePositioningNote } from './positioningNotes'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { positioningNoteKeys, resolvePositioningNote } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
-const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.css'), 'utf8')
+const styles = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 9, 29, 0, 0) - minutesAgo * 60_000).toISOString()
 
@@ -49,6 +51,7 @@ const availablePositioning = positioning as Extract<DashboardPositioningViewStat
 
 const render = (props: Partial<Parameters<typeof PositioningPanel>[0]> = {}) =>
   renderToStaticMarkup(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
     funding, positioning, window: '7d', onWindowChange: () => undefined, text, ...props
   }) }))
 
@@ -103,6 +106,7 @@ async function mountPanel(renderProps: Partial<Parameters<typeof PositioningPane
   mountedRoots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
       funding, positioning, window: '7d', onWindowChange: () => undefined, text, ...renderProps
     }) }))
   })
@@ -207,6 +211,7 @@ describe('positioning panel', () => {
     document.body.append(container)
     const root = createRoot(container)
     act(() => { root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
       funding, positioning, window: '7d', onWindowChange, text
     }) })) })
     const options = [...container.querySelectorAll('[role="group"] button')] as HTMLButtonElement[]
@@ -491,6 +496,7 @@ describe('hover readout', () => {
     const root = createRoot(container)
     act(() => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         funding, positioning, window: '7d', onWindowChange: () => undefined, text
       }) }))
     })
@@ -533,6 +539,7 @@ describe('combined readout', () => {
     const root = createRoot(container)
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         funding, positioning, window: '7d', onWindowChange: () => undefined, text
       }) }))
     })

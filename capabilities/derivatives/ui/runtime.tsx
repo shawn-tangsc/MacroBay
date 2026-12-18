@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
+import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
 
 /**
  * 能力包与产品之间的**界面运行时端口**（架构师/界面设计 2026-12-19 裁定）。
@@ -47,10 +47,38 @@ export type DerivativesSideDrawerProps = Readonly<{
   children: ReactNode
 }>
 
+export type DerivativesSignalDetailProps = Readonly<{
+  id: string
+  titleKey: string
+  rows?: readonly Readonly<{ labelKey: string; value: string }>[]
+  groups?: readonly Readonly<{ labelKey: string; rows: readonly Readonly<{ labelKey: string; value: string }>[] }>[]
+  noteKey?: string
+}>
+
 export type DerivativesUiRuntime = Readonly<{
   text: DerivativesUiText
   zodiac: DerivativesZodiacPair
   sideDrawer: ComponentType<DerivativesSideDrawerProps>
   /** 卡头那张生肖头像（data URI）：切图归产品，包内不 import 产品资源。 */
   zodiacPortrait: string
+  /** 信号展开块（`SignalDetail`）：通用件留在产品，包内经注入用。 */
+  signalDetail: (props: DerivativesSignalDetailProps) => ReactNode
 }>
+
+
+/**
+ * 运行时上下文：给嵌套较深的包内组件（图表、表盘、窗口页签）用，避免把 `ui` 一层层手传。
+ * 顶层组件（`CockpitCard`、`PositioningPanel` 等）仍把 `ui` 作为**必填 prop** 收下，再在这里下发。
+ */
+const DerivativesUiContext = createContext<DerivativesUiRuntime | null>(null)
+
+export function DerivativesUiProvider({ runtime, children }: Readonly<{ runtime: DerivativesUiRuntime; children: ReactNode }>): ReactNode {
+  return <DerivativesUiContext.Provider value={runtime}>{children}</DerivativesUiContext.Provider>
+}
+
+/** 缺少 Provider 是装配错：直接抛，不退回任何默认文案或默认组件。 */
+export function useDerivativesUi(): DerivativesUiRuntime {
+  const value = useContext(DerivativesUiContext)
+  if (value === null) throw new Error('DerivativesUiProvider is required for cockpit/positioning components')
+  return value
+}

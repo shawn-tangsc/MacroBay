@@ -12,6 +12,8 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { cockpitTestUi } from './cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 「持仓名义额与资金费率」段的两行标题（用户 2026-12-10：「这两个标题怎么回事儿？去掉下面那个」）。
@@ -58,6 +60,7 @@ async function mount(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
         positioningText: POSITIONING, positioning, funding
       })
@@ -93,7 +96,7 @@ describe('「持仓名义额与资金费率」段：只留段头一行标题', (
   })
 
   it('页面模式那行卡头不受影响（同一个组件、默认 variant=page 仍画卡名与切换）', async () => {
-    const { PositioningPanel } = await import('../positioning/PositioningPanel')
+    const { PositioningPanel } = await import('@capabilities/derivatives/ui')
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -102,6 +105,7 @@ describe('「持仓名义额与资金费率」段：只留段头一行标题', (
       root.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
           positioning, funding, window: '7d', onWindowChange: () => undefined, text: POSITIONING
         })
       }))

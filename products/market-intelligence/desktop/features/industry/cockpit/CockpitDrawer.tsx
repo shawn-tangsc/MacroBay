@@ -9,7 +9,8 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import { DerivativesUiProvider } from '@capabilities/derivatives/ui'
+import type { DashboardPositioningViewState, DerivativesReadRuntime, DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
@@ -19,7 +20,7 @@ import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
 import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from '@capabilities/derivatives/ui'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
-import type { PositioningPanelText } from '../positioning/positioningText'
+import type { PositioningPanelText } from '@capabilities/derivatives/ui'
 
 import './cockpitDrawer.css'
 
@@ -35,6 +36,8 @@ import './cockpitDrawer.css'
  * 在第 3 阶段填进 `children`，数据在第 4 阶段接；在那之前正文是空的，不写占位废话。
  */
 export type CockpitDrawerProps = Readonly<{
+  ui: DerivativesUiRuntime
+  readRuntime: DerivativesReadRuntime
   text: CockpitDrawerText
   asset: 'btc' | 'eth'
   /** 资产切换与卡面共用同一份状态：抽屉里切，卡面跟着换。 */
@@ -117,6 +120,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const drawerLight = cockpitDrawerLight(drawerSections)
   const drawerLightText = cockpitDrawerLightText(text, drawerLight)
   return (
+    <DerivativesUiProvider runtime={props.ui}>
     <MiSideDrawer
       title={text.title}
       widthPx={cockpitDrawerWidthPx}
@@ -169,7 +173,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}
     >
       <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
-        <CockpitDrawerSections text={text} asset={props.asset} window={props.window}
+        <CockpitDrawerSections ui={props.ui} readRuntime={props.readRuntime} text={text} asset={props.asset} window={props.window}
           onWindowChange={props.onWindowChange}
           {...(props.positioningText === undefined ? {} : { positioningText: props.positioningText })}
           {...(props.ratioAsset === undefined ? {} : { ratioAsset: props.ratioAsset })}
@@ -184,5 +188,6 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           {...(props.funding === undefined ? {} : { funding: props.funding })} />
       </div>
     </MiSideDrawer>
+    </DerivativesUiProvider>
   )
 }

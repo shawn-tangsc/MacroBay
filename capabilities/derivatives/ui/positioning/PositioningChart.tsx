@@ -5,15 +5,9 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import {
-  dashboardPositioningPresentationPolicy,
-  formatDashboardChange,
-  formatDashboardNotional,
-  type DashboardPositioningPoint,
-  type DashboardPositioningViewState
-} from '@capabilities/derivatives/ui'
+import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import { useDerivativesUi } from '../runtime'
+import { dashboardPositioningPresentationPolicy, formatDashboardChange, formatDashboardNotional, DashboardPositioningPoint, DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
 import { axisTicks } from './positioningAxisTicks'
 import {
   MARKER_CHIP,
@@ -110,7 +104,7 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
   /** 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——五个刻度各印一遍 `GMT+8` 会互相压字。
       浮层里那一刻仍用完整口径（带时区），轴只回答「几点」。 */
   const formatTick = (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant)
-  const resolveProductKey = useProductTextKey()
+  const { text: resolveProductKey } = useDerivativesUi()
 
   /**
    * 横轴的时间点（2026-12-14）：持仓在就用持仓（15 分钟点，最密）；持仓还没到、费率已到，

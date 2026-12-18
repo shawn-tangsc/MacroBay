@@ -1,4 +1,4 @@
-import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
+import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
 
 /**
  * 持仓卡默认打开哪个窗口（用户 2026-11-24）：这张卡日常读的是最近一天的持仓变化与爆仓，

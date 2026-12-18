@@ -8,7 +8,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
-import { PositioningRatioChart } from './PositioningRatioChart'
+import { DerivativesUiProvider, PositioningRatioChart } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
 
 /**
  * 越界尖点必须在**渲染树里**看得见（2026-12-07 界面设计：model 算出 outliers、用例也断言了，
@@ -63,8 +64,11 @@ async function render(result: typeof spiked, copy: typeof text | typeof textEn =
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
-      children: createElement(PositioningRatioChart, {
-        result, text: copy as typeof text, asset: 'eth', onAssetChange: () => undefined
+      children: createElement(DerivativesUiProvider, {
+        runtime: cockpitTestUi(),
+        children: createElement(PositioningRatioChart, {
+          result, text: copy as typeof text, asset: 'eth', onAssetChange: () => undefined
+        })
       })
     }))
   })

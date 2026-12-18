@@ -5,11 +5,10 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
 import { Popover } from '@platform/ui/components/popover'
 
-import type { PositioningCellReason, PositioningCellState } from '@capabilities/derivatives/ui'
+import type { PositioningCellReason, PositioningCellState } from '../../model/dashboardPositioningSourceState'
 import type { PositioningPanelText } from './positioningText'
 
 // 三态的唯一实现：形态与颜色都在共享样式表里，这两个模块只引用类名，不写颜色、不覆写内部规则。
-import '../../../shared/styles/sourceAvailability.css'
 
 /**
  * 持仓卡两格的源可用性怎么画（三态：未配置 / 未启用 / 读不到，外加「没有数据」）。

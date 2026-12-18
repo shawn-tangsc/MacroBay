@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
-import { PositioningFootprintChart } from './PositioningFootprintChart'
+import { PositioningFootprintChart } from '@capabilities/derivatives/ui'
 
 /**
  * 窄窗口（用户 2026-12-07 截图：足迹图只剩标签和清算带，柱子没了）。

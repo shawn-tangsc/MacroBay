@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { FOOTPRINT_LABEL_ROOM } from './PositioningFootprintChart'
+import { FOOTPRINT_LABEL_ROOM } from '@capabilities/derivatives/ui'
 
 /**
  * 两处**数值守卫**（2026-12-07 界面设计指出：这两处当时只有人眼核过，没有断言）。
@@ -17,7 +17,7 @@ import { FOOTPRINT_LABEL_ROOM } from './PositioningFootprintChart'
  */
 const repoPath = (...parts: readonly string[]): string => resolve(process.cwd(), ...parts)
 const sampleModeCss = readFileSync(repoPath('products/market-intelligence/desktop/pages/intelligence/sampleMode.css'), 'utf8')
-const positioningCss = readFileSync(repoPath('products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.css'), 'utf8')
+const positioningCss = readFileSync(repoPath('capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
 const platformStyles = readFileSync(repoPath('apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
 
 const MINIMUM_BALANCE_CONTRAST = 3.5

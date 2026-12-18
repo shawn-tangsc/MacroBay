@@ -11,7 +11,9 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
-import { PositioningPanel } from './PositioningPanel'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 清算参考层（2026-12-07，用户真机问「清算层怎么没有」）。
@@ -128,6 +130,7 @@ async function render(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
       })
     }))
@@ -229,6 +232,7 @@ describe('足迹图上的清算参考层', () => {
         root.render(createElement(ShellTimeZoneProvider, {
           timeZone: 'UTC',
           children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
             funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
           })
         }))
@@ -281,6 +285,7 @@ describe('足迹图上的清算参考层', () => {
       root.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
           funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
         })
       }))
@@ -301,6 +306,7 @@ describe('足迹图上的清算参考层', () => {
       secondRoot.render(createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
           funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
         })
       }))

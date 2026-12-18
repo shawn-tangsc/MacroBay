@@ -12,9 +12,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import { formatDashboardNotional, type DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import { PositioningPanel } from './PositioningPanel'
-import { formatRate } from './PositioningChart'
-import { positioningEntryLinks } from './positioningEntryLinks'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { formatRate } from '@capabilities/derivatives/ui'
+import { positioningEntryLinks } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 持仓卡四颗外链入口（用户 2026-11-27）：BTC / ETH 各两条——持仓名义额与资金费率。
@@ -23,8 +25,8 @@ import { positioningEntryLinks } from './positioningEntryLinks'
  * 读屏名必须把可见的那个数念出来，没有数就不许出现一枚指向空处的箭头。
  */
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
-const CSS_PATH = 'products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.css'
-const COMPONENT_PATH = 'products/market-intelligence/desktop/features/industry/positioning/positioningEntryLink.tsx'
+const CSS_PATH = 'capabilities/derivatives/ui/positioning/PositioningPanel.css'
+const COMPONENT_PATH = 'capabilities/derivatives/ui/positioning/positioningEntryLink.tsx'
 const css = readFileSync(resolve(process.cwd(), CSS_PATH), 'utf8')
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 9, 29, 0, 0) - minutesAgo * 60_000).toISOString()
@@ -51,6 +53,7 @@ const positioning: DashboardPositioningViewState = {
 
 const render = (props: Partial<Parameters<typeof PositioningPanel>[0]> = {}) =>
   renderToStaticMarkup(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
     funding, positioning, window: '7d', onWindowChange: () => undefined, text, ...props
   }) }))
 
@@ -162,6 +165,7 @@ describe('持仓卡的四颗外链入口', () => {
     const root = createRoot(host)
     act(() => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         funding, positioning, window: '7d', onWindowChange: () => undefined, text
       }) }))
     })

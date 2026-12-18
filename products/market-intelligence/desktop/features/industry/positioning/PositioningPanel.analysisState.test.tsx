@@ -12,7 +12,9 @@ import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
 import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
-import { PositioningPanel } from './PositioningPanel'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 「分析到哪一步」那句话说得出、也**上得了屏**。
@@ -52,7 +54,8 @@ async function openDetails(state: DashboardPositioningViewState): Promise<string
       language: 'zh-CN',
       children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
-        children: createElement(PositioningPanel, { funding, positioning: state, window: '7d', onWindowChange: () => undefined, text })
+        children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime, funding, positioning: state, window: '7d', onWindowChange: () => undefined, text })
       })
     }))
   })

@@ -11,7 +11,9 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { PositioningPanel } from './PositioningPanel'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 「读不到」那一条脚注：一句话 + 平台既有那枚重试。
@@ -39,7 +41,8 @@ function render(state: DashboardPositioningViewState): string {
     language: 'zh-CN',
     children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
-      children: createElement(PositioningPanel, { funding, positioning: state, window: '7d', onWindowChange: () => undefined, text })
+      children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime, funding, positioning: state, window: '7d', onWindowChange: () => undefined, text })
     })
   }))
 }

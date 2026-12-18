@@ -7,6 +7,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { cockpitTestUi } from './cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 锚点导航整行已按用户 2026-12-09 的要求删除（用户：「这一整块我都不要了」）。
@@ -31,6 +33,7 @@ async function mount(): Promise<HTMLElement> {
   roots.push(root)
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
       text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
     }) }))
   })

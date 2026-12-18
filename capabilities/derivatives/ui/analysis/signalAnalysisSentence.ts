@@ -1,10 +1,7 @@
-import type { SignalAnalysisBadge } from '@capabilities/shared-contracts'
-
 import {
   SIGNAL_ANALYSIS_UNRECORDED_REASON,
-  toSignalAnalysisBadge
-} from '../../../../contracts/signalAnalysisBadge'
-import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
+  type SignalAnalysisBadge
+} from '@capabilities/shared-contracts'
 
 /**
  * 「这条信号的分析到哪一步」那一句。
@@ -54,11 +51,6 @@ export function signalAnalysisCopyLookup(resolveText: (key: string) => string): 
     if (query.part === 'failedReason') return resolveText(`${failureReasons}.${query.code}`)
     return resolveText(`${base}.reasonUnknown`)
   }
-}
-
-/** 服务侧状态 → 句子（旧入口，调用点不改）。 */
-export function signalAnalysisSentence(view: SignalAnalysisStateView, lookup: SignalAnalysisCopyLookup): string | undefined {
-  return signalAnalysisBadgeSentence(toSignalAnalysisBadge(view), lookup)
 }
 
 /** 徽章 → 句子：唯一实现，状态句、原因表的选择与兜底都在这里。 */

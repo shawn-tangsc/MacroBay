@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
-import { PositioningFootprintChart } from './PositioningFootprintChart'
+import { PositioningFootprintChart } from '@capabilities/derivatives/ui'
 
 /**
  * 轴的摆位（用户 2026-12-07 真机：「x 轴为什么放在右边？」）。

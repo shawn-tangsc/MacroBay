@@ -11,7 +11,9 @@ import { productText } from '../../../shared/i18n/productText'
 import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { PositioningPanel } from './PositioningPanel'
+import { PositioningPanel } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from '../cockpit/cockpitTestUi'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 多空比的资产切换（用户 2026-12-07：「这里没有 ETH 吗？」）。
@@ -107,6 +109,7 @@ async function render(): Promise<HTMLElement> {
     root.render(createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
+        ui: cockpitTestUi(), readRuntime: derivativesReadRuntime,
         funding, positioning, window: '24h', onWindowChange: () => undefined, text, ratioEnabled: true
       })
     }))

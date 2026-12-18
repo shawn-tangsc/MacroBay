@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { axisTicks } from './positioningAxisTicks'
+import { axisTicks } from '@capabilities/derivatives/ui'
 
 const hour = 3_600_000
 const start = Date.parse('2026-10-28T23:00:00.000Z')

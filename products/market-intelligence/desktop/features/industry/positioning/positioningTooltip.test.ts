@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
-import { POSITIONING_TOOLTIP, placePositioningTooltip } from './positioningTooltip'
+import { POSITIONING_TOOLTIP, placePositioningTooltip } from '@capabilities/derivatives/ui'
 
 /**
  * 浮层横向只有一个主人：`@platform/ui/chart/tooltipPlacement`。

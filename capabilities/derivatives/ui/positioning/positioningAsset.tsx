@@ -2,13 +2,9 @@ import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-
 import { Tooltip } from '@platform/ui/components/tooltip'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { PositioningState } from '@capabilities/derivatives/ui'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import {
-  formatDashboardChange,
-  formatDashboardNotional,
-  type DashboardPositioningPoint
-} from '@capabilities/derivatives/ui'
+import type { PositioningState } from '../../contracts/openInterestPositioning'
+import { useDerivativesUi } from '../runtime'
+import { formatDashboardChange, formatDashboardNotional, DashboardPositioningPoint } from '../../model/dashboardOpenInterestModel'
 
 import { formatRate } from './PositioningChart'
 import { PositioningEntryLink } from './positioningEntryLink'
@@ -67,7 +63,7 @@ export function Asset({ asset, text, rate, rateAgo, change, notional, state, hid
   hideRate?: boolean
   hideNotional?: boolean
 }>): React.ReactElement {
-  const resolveProductKey = useProductTextKey()
+  const { text: resolveProductKey } = useDerivativesUi()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
   const rateValue = rate ? formatRate(rate.ratePercent) : undefined

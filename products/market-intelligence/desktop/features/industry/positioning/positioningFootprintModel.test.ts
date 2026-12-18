@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FOOTPRINT_BOX_PADDING, footprintPlot, liquidationOverlayBands } from './positioningFootprintModel'
+import { FOOTPRINT_BOX_PADDING, footprintPlot, liquidationOverlayBands } from '@capabilities/derivatives/ui'
 
 const box = { width: 900, height: 240, padding: FOOTPRINT_BOX_PADDING }
 
