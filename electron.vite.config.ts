@@ -19,9 +19,27 @@ function blockDataSourcesUi(): Plugin {
   }
 }
 
+/**
+ * 能力注册表里的 **UI 装载器** 只属于渲染层：主进程读注册表只取声明与名册，
+ * 从不挂载卡片/抽屉。这些动态引用若被主进程打包跟着解析，会把 react/antd 与
+ * 渲染层依赖拖进主进程 bundle（G12 的同一个理由）。主进程构建里把它们外置，
+ * 保持引用形状但不解析目标。
+ */
+function externalizeCapabilityUiLoaders(): Plugin {
+  return {
+    name: 'externalize-capability-ui-loaders',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if (importer === undefined) return null
+      if (!/\/capabilities\/generated\/capabilityRegistry\.ts$/.test(importer)) return null
+      return /\/ui\//.test(id) ? { id, external: true } : null
+    }
+  }
+}
+
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin(), blockDataSourcesUi()],
+    plugins: [externalizeCapabilityUiLoaders(), externalizeDepsPlugin(), blockDataSourcesUi()],
     resolve: {
       alias: {
         '@platform': resolve(__dirname, 'platform'),
