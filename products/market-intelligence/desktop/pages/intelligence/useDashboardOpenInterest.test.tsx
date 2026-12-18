@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult } from '@capabilities/derivatives/ui'
 import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
 import type { DashboardPositioningViewState } from './dashboardOpenInterestModel'

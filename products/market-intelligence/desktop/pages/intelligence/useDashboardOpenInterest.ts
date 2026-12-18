@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { isCanonicalOpenInterestTime, type OpenInterestHistoryResult, type OpenInterestWindow } from '../../../contracts/openInterestHistory'
+import { isCanonicalOpenInterestTime, type OpenInterestHistoryResult, type OpenInterestWindow } from '@capabilities/derivatives/ui'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { chipAnalysisOf, projectDashboardPositioning, projectModuleSignalChip, type DashboardPositioningViewState } from './dashboardOpenInterestModel'
