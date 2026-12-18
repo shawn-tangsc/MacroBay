@@ -17,3 +17,4 @@ export {
   type NewsSentimentStorageReason
 } from '../contracts/newsSentimentStorage'
 export { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '../square-hot-topics/squareHotTopicsPatrol'
+export type { NewsSentimentFilters } from './newsSentiment/types'

@@ -4,12 +4,9 @@ import type { NewsSentimentSymbol, NewsSentimentWindow } from '@capabilities/int
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 
-export type NewsSentimentFilters = {
-  direction: 'all' | 'bullish' | 'bearish' | 'neutral' | 'mixed'
-  sourceId: 'all' | string
-  scope: 'market' | NewsSentimentSymbol
-  includeNeutral: boolean
-}
+import type { NewsSentimentFilters } from '@capabilities/intelligence/ui'
+
+export type { NewsSentimentFilters }
 
 export type UseNewsSentimentResult = Readonly<{
   view?: NewsSentimentView
