@@ -30,7 +30,7 @@ export const repeatedFailureBackoffPolicy = Object.freeze({
   maximumCooldownMs: 6 * 60 * 60 * 1_000
 })
 
-/** 账本上的具名原因（读者可见文案在 `productText` 的 triggerStatus.reasons 里同键）。 */
+/** 账本上的具名原因（读者可见文案在 derivatives 包内 i18n 的 triggerStatus.reasons 里同键）。 */
 export const REPEATED_FAILURE_BACKOFF_REASON = 'signal-repeated-failure-backoff'
 
 export type RepeatedFailureBackoffDecision =

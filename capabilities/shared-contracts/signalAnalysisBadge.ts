@@ -23,14 +23,14 @@ import type { SignalAnalysisStateView } from './signalAnalysisView'
 export type SignalAnalysisReasonDomain =
   /**
    * 决策原因，**两张表、有顺序**：
-   * ① `pages.intelligence.portal.dashboard.signalAnalysis.boardReasons`（牌子常量：不进账本的那些）
-   * ② `pages.intelligence.portal.analysisTimeline.triggerStatus.reasons`（账本判定原因）。
+   * ① 包内 i18n 的 `signalAnalysis.boardReasons`（牌子常量：不进账本的那些）
+   * ② 包内 i18n 的 `triggerStatus.reasons`（账本判定原因）。
    * 先①后②是行为的一部分（`signal-below-baseline` 只在①里），不算第四域。
    */
   | 'decision-ledger'
-  /** 运行失败码：`pages.intelligence.portal.analysisTimeline.failureReasons`。 */
+  /** 运行失败码：包内 i18n 的 `failureReasons`。 */
   | 'analysis-run'
-  /** 运行中止原因：`pages.intelligence.portal.dashboard.signalAnalysis.stoppedReasons`
+  /** 运行中止原因：包内 i18n 的 `signalAnalysis.stoppedReasons`
    *  （`run-cancelled` / `run-superseded` / `run-unrecognized` / `run-expired`）。 */
   | 'analysis-stop'
 

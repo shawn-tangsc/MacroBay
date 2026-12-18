@@ -17,7 +17,7 @@
  * 纳指那条腿现在走 QQQ 代理（真实纳指不在套餐里，`cf2474277`），名字里自认这一点。
  */
 
-/** 这四条族名对应的 reason 码，与 `productText` 的 `triggerStatus.reasons` 同一批键。 */
+/** 这四条族名对应的 reason 码，与 derivatives 包内 i18n 的 `triggerStatus.reasons` 同一批键。 */
 export type MarketStateRuleReasonCode =
   | 'market-state-sharp-move'
   | 'market-state-range-break'
