@@ -2,7 +2,7 @@ import type { NewsDocumentRecord } from '@capabilities/intelligence'
 import type { NewsSentimentStore } from '@capabilities/intelligence'
 import { isNewsBodyUsable } from '@capabilities/intelligence'
 import { logNewsSentimentScoring } from '@capabilities/intelligence'
-import { triggerNewsSentimentEscalation } from './newsSentimentAutoAnalysisReader'
+import { triggerNewsSentimentEscalation } from '@capabilities/intelligence'
 
 /**
  * 评分前的正文闸（用户 2026-12-10）。
