@@ -1,0 +1,37 @@
+/**
+ * we-media（新闻编辑部 · 巳蛇）能力包的公开入口。
+ *
+ * 迁包进行中（W1）：先搬「契约与形状」——发帖页、生成流水线、帖子库回写、详情抽屉共用的类型与解析。
+ * 运行时入口只导出主进程可用的符号；**不许静态导出 `.tsx`/CSS**（渲染层走 `./ui`）。
+ */
+export * from './contracts/publishBoard'
+export * from './contracts/postGenerationItems'
+export * from './contracts/postGenerationPost'
+export * from './contracts/postGenerationDeliveryFields'
+export { parseCardItems } from './contracts/postCardTraces'
+export {
+  cardTracesOf,
+  parseCardTraces,
+  EMPTY_CARD_TRACES,
+  type CardArgument,
+  type CardEmotion,
+  type CardTraces
+} from './contracts/cardTraces'
+export {
+  concludedStatusOf,
+  accountConflictOf,
+  hasPostOf,
+  latestWorkLogItemOf,
+  postConclusionOf,
+  runConclusionOf,
+  type PostConclusion,
+  type RunConclusion
+} from './contracts/postRunOutcome'
+export type { PostRunSource } from './contracts/postRunSource'
+export type { PostBoardReadPort } from './contracts/postBoardPort'
+export {
+  createPostRunSourceReader,
+  currentPostRunSourceReader,
+  setPostRunSourceReader,
+  type PostRunSourceReader
+} from './contracts/postRunSourceReader'

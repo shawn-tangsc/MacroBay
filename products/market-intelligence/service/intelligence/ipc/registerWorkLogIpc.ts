@@ -1,7 +1,7 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { WORK_LOG_IPC_METHODS } from '../../../contracts/workLogIpcMethods'
-import { currentPostRunSourceReader, type PostRunSourceReader } from '../askbot/postRunSource'
+import { currentPostRunSourceReader, type PostRunSourceReader } from '@capabilities/we-media'
 
 /**
  * 殿的产品只读口（B2）：五个读口（list/detail/activity/statusSummary/completeness）已改走

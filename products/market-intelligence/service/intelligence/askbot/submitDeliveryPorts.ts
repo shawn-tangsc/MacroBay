@@ -6,7 +6,7 @@
  */
 import { setSubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 
-import { normalizeDeliveryFields, parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
+import { normalizeDeliveryFields, parsedDeliveryFieldsOf } from '@capabilities/we-media'
 import { shortOrderId } from '../../../contracts/shortOrderId'
 import { POSTGEN_STEP_MARKERS, stepNameOfMarker } from './postGenerationStepMarkers'
 

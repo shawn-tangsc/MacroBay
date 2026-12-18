@@ -11,7 +11,7 @@
  * ③ 读者原话逐字进记录：payload.reader.feedback 原样存，不摘要、不改写。
  * ```
  */
-import { REVIEW_PUBLISH_WORDS, reviewWordOf } from '../../../contracts/postGenerationItems'
+import { REVIEW_PUBLISH_WORDS, reviewWordOf } from '@capabilities/we-media'
 
 export type PostReviseOutcome =
   | Readonly<{ ok: true; version: number; title: string; body: string; detail: string }>

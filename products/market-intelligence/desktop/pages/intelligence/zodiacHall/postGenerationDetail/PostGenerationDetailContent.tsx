@@ -24,7 +24,7 @@ import {
   type Resolve
 } from './postGenerationDetailParts'
 import { postGenerationStatusSegmentsOf } from './postGenerationStatus'
-import { latestWorkLogItemOf } from '../../../../../service/intelligence/askbot/postRunOutcome'
+import { latestWorkLogItemOf } from '@capabilities/we-media'
 import '../postRunDetail/postRunDetail.css'
 
 /**

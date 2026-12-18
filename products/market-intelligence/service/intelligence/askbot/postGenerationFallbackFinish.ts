@@ -21,7 +21,7 @@ import {
   type FallbackFinishRequest
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { postBodyOfStep } from '../../../contracts/postGenerationPost'
+import { postBodyOfStep } from '@capabilities/we-media'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 import type { WorkLogStore } from '../store/workLogStore'

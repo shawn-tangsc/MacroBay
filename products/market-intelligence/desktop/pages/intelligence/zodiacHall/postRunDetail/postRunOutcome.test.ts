@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PostRunSource } from '../../../../../contracts/postRunSource'
+import type { PostRunSource } from '@capabilities/we-media'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
 import { buildPostRunDetail } from './postRunDetailModel'
-import { accountConflictOf, hasPostOf, latestWorkLogItemOf, postConclusionOf, runConclusionOf } from '../../../../../service/intelligence/askbot/postRunOutcome'
+import { accountConflictOf, hasPostOf, latestWorkLogItemOf, postConclusionOf, runConclusionOf } from '@capabilities/we-media'
 
 /**
  * 一处结论、两个读口（用户 2026-12-12 定）：殿列表行与抽屉必须由**同一个投影**出结论。

@@ -1,5 +1,5 @@
-import type { PostRunSource } from '../../../contracts/postRunSource'
-import type { PublishBoardStore } from '../store/publishBoardStore'
+import type { PostBoardReadPort } from './postBoardPort'
+import type { PostRunSource } from './postRunSource'
 
 /**
  * 发帖记录读口（2026-12-12）：`requestKey → PostRunSource`。
@@ -29,7 +29,7 @@ export function currentPostRunSourceReader(): PostRunSourceReader | undefined {
 }
 
 export function createPostRunSourceReader(
-  board: Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
+  board: PostBoardReadPort
 ): PostRunSourceReader {
   return (requestKey: string): PostRunSource | null => {
     const key = requestKey.trim()

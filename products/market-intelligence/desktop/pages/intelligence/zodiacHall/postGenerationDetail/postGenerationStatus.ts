@@ -1,7 +1,7 @@
 import type { StatusPillTone } from '@platform/ui/components/status-pill'
 
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
-import { postConclusionOf } from '../../../../../service/intelligence/askbot/postRunOutcome'
+import { postConclusionOf } from '@capabilities/we-media'
 
 /**
  * 状态条的三段（界面设计 2026-12-13 不签意见）：首词 · 已发出 HH:MM · 手机 X。

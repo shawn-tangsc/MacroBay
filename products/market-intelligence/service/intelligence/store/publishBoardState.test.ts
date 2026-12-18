@@ -5,7 +5,7 @@ import {
   publishPostStates,
   toBoardState,
   type PublishPostState
-} from '../../../contracts/publishBoard'
+} from '@capabilities/we-media'
 
 /**
  * 状态映射的守卫（S20-15～17，用户 2026-12-10 拍）：

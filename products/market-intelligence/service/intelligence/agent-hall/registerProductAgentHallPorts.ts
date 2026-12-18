@@ -7,7 +7,7 @@ import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/co
 import { currentHallRecordVerdictPort, registerHallRecordVerdictPort } from '@platform/agent-hall/contracts/verdict'
 import { currentAgentHallCopyPort, registerAgentHallCopyPort } from '@platform/agent-hall/contracts/copy'
 
-import { currentPostRunSourceReader } from '../askbot/postRunSource'
+import { currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'

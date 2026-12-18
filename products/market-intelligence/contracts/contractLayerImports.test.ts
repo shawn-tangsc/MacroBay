@@ -32,7 +32,7 @@ const BASELINE: readonly string[] = Object.freeze([
 
 /** 事故那一对：契约侧一个字节都不许再指向这个服务文件。 */
 const CYCLE_PAIR = Object.freeze({
-  contract: 'products/market-intelligence/contracts/postGenerationDeliveryFields.ts',
+  contract: 'capabilities/we-media/contracts/postGenerationDeliveryFields.ts',
   service: 'products/market-intelligence/service/intelligence/askbot/postGenerationTraceFields.ts'
 })
 

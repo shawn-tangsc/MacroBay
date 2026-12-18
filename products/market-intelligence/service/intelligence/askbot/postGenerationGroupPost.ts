@@ -9,7 +9,7 @@
  * ```
  * 找不到真正文就返回 undefined——调用方**不许拿候选、已交句、审稿话当正文**，也不许推。
  */
-import { postBodyOfStep, postOf } from '../../../contracts/postGenerationPost'
+import { postBodyOfStep, postOf } from '@capabilities/we-media'
 
 /** 一棒交付的首行标记（与 11 个交付标记同名，只取这三个用于拼稿）。 */
 export const DRAFT_STEP_MARKER = '【正文】'

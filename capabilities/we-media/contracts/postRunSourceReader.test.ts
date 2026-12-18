@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PublishPostView } from '../../../contracts/publishBoard'
-import type { PublishBoardStore } from '../store/publishBoardStore'
-import { createPostRunSourceReader } from './postRunSource'
+import type { PublishPostView } from './publishBoard'
+import type { PostBoardReadPort } from './postBoardPort'
+import { createPostRunSourceReader } from './postRunSourceReader'
 
 /**
  * 发帖记录读口（2026-12-12）：殿抽屉要的三件——这一单的帖子、**这一版**的留痕、这一版的投递尝试。
@@ -35,7 +35,7 @@ describe('发帖记录读口', () => {
       getPost: vi.fn(() => postView()),
       getVersionTraces: vi.fn(() => ({ groupChat: [], chainSteps: null })),
       attemptsOf: vi.fn(() => [{ postId: 'post-1', version: 1, channelId: 'tg-1', attemptNo: 1, result: 'sent' as const, at: 10 }])
-    } as unknown as Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
+    } as unknown as Pick<PostBoardReadPort, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
 
     const source = createPostRunSourceReader(board)('post-1')
 
@@ -50,7 +50,7 @@ describe('发帖记录读口', () => {
       getPost: vi.fn(() => postView()),
       getVersionTraces: vi.fn(() => null),
       attemptsOf: vi.fn(() => [])
-    } as unknown as Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
+    } as unknown as Pick<PostBoardReadPort, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
 
     expect(createPostRunSourceReader(board)('post-1')?.traces).toEqual({})
   })
@@ -60,7 +60,7 @@ describe('发帖记录读口', () => {
       getPost: vi.fn(() => null),
       getVersionTraces: vi.fn(),
       attemptsOf: vi.fn()
-    } as unknown as Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
+    } as unknown as Pick<PostBoardReadPort, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
 
     expect(createPostRunSourceReader(board)('post-x')).toBeNull()
     expect(board.getVersionTraces).not.toHaveBeenCalled()
@@ -71,7 +71,7 @@ describe('发帖记录读口', () => {
       getPost: vi.fn(),
       getVersionTraces: vi.fn(),
       attemptsOf: vi.fn()
-    } as unknown as Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
+    } as unknown as Pick<PostBoardReadPort, 'getPost' | 'getVersionTraces' | 'attemptsOf'>
 
     expect(createPostRunSourceReader(board)('   ')).toBeNull()
     expect(board.getPost).not.toHaveBeenCalled()

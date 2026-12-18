@@ -4,7 +4,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
 import type { WorkLogStore } from '../store/workLogStore'
-import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
+import { createPostRunSourceReader, setPostRunSourceReader } from '@capabilities/we-media'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from './postGenerationNotifier'

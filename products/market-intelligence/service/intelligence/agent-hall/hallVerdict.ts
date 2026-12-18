@@ -13,7 +13,7 @@
  */
 import type { HallRecordVerdict, HallRecordVerdictPort, HallStatusChip, HallStatusChipTone, HallStatusLine } from '@platform/agent-hall/contracts/verdict'
 
-import type { PostRunSource } from '../../../contracts/postRunSource'
+import type { PostRunSource } from '@capabilities/we-media'
 import {
   accountConflictOf,
   concludedStatusOf,
@@ -21,7 +21,7 @@ import {
   runConclusionOf,
   type PostConclusion,
   type RunConclusion
-} from '../askbot/postRunOutcome'
+} from '@capabilities/we-media'
 
 const STATUS_KEY_BASE = 'pages.intelligence.portal.dashboard.workLog.status'
 const POST_OUTCOME_KEY_BASE = 'pages.intelligence.portal.dashboard.workLog.hall.postRun.outcome'

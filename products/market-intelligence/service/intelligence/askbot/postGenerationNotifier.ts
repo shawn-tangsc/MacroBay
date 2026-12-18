@@ -17,7 +17,7 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
+import { plainPostText, postBodyOfStep, splitPostOf } from '@capabilities/we-media'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 

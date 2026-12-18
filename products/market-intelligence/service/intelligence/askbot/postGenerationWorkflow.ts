@@ -40,8 +40,8 @@ import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdic
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
-import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
-import { PREP_REQUIRED_NAMES } from '../../../contracts/postGenerationItems'
+import { parsedDeliveryFieldsOf } from '@capabilities/we-media'
+import { PREP_REQUIRED_NAMES } from '@capabilities/we-media'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
 import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
@@ -59,7 +59,7 @@ import {
   recheckVerdictOf,
   refusalReasonOf,
   type PrepItemName
-} from '../../../contracts/postGenerationItems'
+} from '@capabilities/we-media'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
 import { appendRunVersion } from './postGenerationRecordWrite'

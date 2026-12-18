@@ -11,8 +11,8 @@
  * 老记录没有结构化字段时才回落到旧解析（`postOf`／`postBodyOfStep`）——**只读侧兜底**，不回写库、
  * 不迁移；`source` 写清这一份是 structured 还是 legacy。
  */
-import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
-import { postOf } from '../../../contracts/postGenerationPost'
+import { parsedDeliveryFieldsOf } from '@capabilities/we-media'
+import { postOf } from '@capabilities/we-media'
 
 type StepLike = Readonly<{ name: string; data: string; fields?: Readonly<Record<string, unknown>> }>
 

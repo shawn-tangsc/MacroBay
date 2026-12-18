@@ -9,7 +9,7 @@ import { ConfigProvider } from 'antd'
 import { ToastHost } from '@platform/ui/components/toast'
 import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 
-import type { PostRunSource } from '../../../../../contracts/postRunSource'
+import type { PostRunSource } from '@capabilities/we-media'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
 import { resolveProductTextKey } from '../../../../shared/i18n/productTextKey'
 import { buildPostRunDetail } from './postRunDetailModel'

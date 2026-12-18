@@ -7,8 +7,8 @@
  *
  * 判据只按行首项名/固定键取，不做内容评判；情绪、好坏一律不在这里判。
  */
-import { namedOf, prepRecordOf, type PrepItemName } from '../../../contracts/postGenerationItems'
-import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
+import { namedOf, prepRecordOf, type PrepItemName } from '@capabilities/we-media'
+import { parsedDeliveryFieldsOf } from '@capabilities/we-media'
 
 /**
  * 成品按项收的常量与纯解析已下沉到契约层（2026-12-14）。
@@ -27,7 +27,7 @@ export {
   type MaterialSheetName,
   type OutlineName,
   type ReviewRecord
-} from '../../../contracts/postGenerationItems'
+} from '@capabilities/we-media'
 
 /** 开工卡 15 项（沿用既有解析：项名固定、顺序固定）。 */
 export function prepOfText(text: string): Readonly<Record<PrepItemName, string | null>> {

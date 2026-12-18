@@ -1,6 +1,6 @@
 import type { WorkLogActivitySnapshot } from '../../../service/intelligence/store/workLogActivity'
 import type { WorkLogDetail, WorkLogPage } from '../../../service/intelligence/store/workLogStore'
-import type { PostRunSource } from '../../../contracts/postRunSource'
+import type { PostRunSource } from '@capabilities/we-media'
 import type { WorkLogActorStatus } from '../../../contracts/workLog'
 import {
   WORK_LOG_POST_RUN_SOURCE_METHOD, WORK_LOG_PRODUCT_ID

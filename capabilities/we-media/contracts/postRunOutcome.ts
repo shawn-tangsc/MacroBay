@@ -1,4 +1,4 @@
-import type { PostRunSource } from '../../../contracts/postRunSource'
+import type { PostRunSource } from './postRunSource'
 
 /**
  * 「这一单成没成」的**唯一投影**（2026-12-12 用户与架构师定）：殿列表那一行与抽屉结论
