@@ -1,3 +1,4 @@
+import type { EventGroupType } from '@capabilities/shared-contracts'
 import type { AnalysisKind } from './analysisKinds'
 import type { AnalysisDirectionTerm } from './analystSharedWriting'
 import type { FearGreedWork } from './marketAnalysisWorkRecord'
@@ -255,7 +256,7 @@ export type MarketAnalysisContextResult =
 
 export type AnalysisDomain = 'macro' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
 export type EventGroupStatus = 'open' | 'monitoring' | 'closed' | 'superseded'
-export type EventGroupType = 'macro' | 'market-reaction' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
+export type { EventGroupType } from '@capabilities/shared-contracts'
 export type AnalysisFreshness = 'fresh' | 'stale' | 'missing' | 'unavailable' | 'closed'
 export type AnalysisComparability = 'comparable' | 'proxy' | 'not-comparable'
 export type AnalysisScenarioHorizon = '0-15m' | '15m-2h' | '2h-24h' | '1d-3d'
