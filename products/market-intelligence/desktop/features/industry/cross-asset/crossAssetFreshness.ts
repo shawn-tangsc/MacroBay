@@ -1,6 +1,6 @@
 import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 // 「偏旧」的阈值只认仓里那一处定义：另开一个数，两处迟早漂成两种说法（界面设计 2026-11-16）。
-import { dashboardPositioningPresentationPolicy } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { dashboardPositioningPresentationPolicy } from '@capabilities/derivatives/ui'
 
 /**
  * 一条宏观读数是不是「偏旧」。

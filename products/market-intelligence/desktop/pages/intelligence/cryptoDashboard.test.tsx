@@ -37,7 +37,7 @@ const CryptoIntelligenceDashboard = (props: Parameters<typeof RawCryptoIntellige
 import { marketIntelligenceAgents } from './agentPortalModel'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellInstant, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
-import { projectDashboardPositioning, projectPositioningSourceRow } from './dashboardOpenInterestModel'
+import { projectDashboardPositioning, projectPositioningSourceRow } from '@capabilities/derivatives/ui'
 import { dashboardCellId } from './dashboardCellEnabled'
 
 const page = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/index.tsx'), 'utf8')

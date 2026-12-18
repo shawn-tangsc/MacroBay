@@ -29,7 +29,7 @@ import { CircleSlash, TriangleAlert } from 'lucide-react'
 
 import { CellStateCard, type CellStateKind } from '../../../pages/intelligence/DashboardCellState'
 // 「偏旧」的阈值只认仓里那一处定义：另开一个数，两处迟早漂成两种说法（界面设计 2026-11-16）。
-import { dashboardPositioningPresentationPolicy } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { dashboardPositioningPresentationPolicy } from '@capabilities/derivatives/ui'
 import { CrossAssetReadingLine } from './CrossAssetReadingLine'
 import { CrossAssetStatusHeading } from './CrossAssetStatusHeading'
 import { CrossAssetQuoteLegStatus } from './CrossAssetQuoteLegStatus'

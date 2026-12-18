@@ -6,7 +6,7 @@ import {
   optionsExpiryTotalCopy as totalCopy,
   type OptionsExpiryTotalCopy
 } from '@capabilities/event-watch/ui'
-import { formatDashboardNotional } from './dashboardOpenInterestModel'
+import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import type { OptionsExpiryVenueCurrency } from './optionsExpiryVenueLink'
 
 /**

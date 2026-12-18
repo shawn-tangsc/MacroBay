@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OpenInterestHistoryResult } from '@capabilities/derivatives/ui'
 import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
-import type { DashboardPositioningViewState } from './dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 
 const asOf = '2026-10-31T14:45:00.000Z'

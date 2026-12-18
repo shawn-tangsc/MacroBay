@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from './PositioningPanel'
 
 /**

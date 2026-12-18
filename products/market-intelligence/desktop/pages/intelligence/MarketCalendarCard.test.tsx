@@ -8,7 +8,7 @@ import { ShellLanguageProvider, useShellLanguage } from '@platform/ui/shell/Shel
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { formatDashboardNotional } from './dashboardOpenInterestModel'
+import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import {
   CalendarTextProvider, MarketCalendarCard as CapabilityMarketCalendarCard
 } from '@capabilities/event-watch/ui'

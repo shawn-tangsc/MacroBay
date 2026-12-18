@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { isCanonicalOpenInterestTime, type OpenInterestHistoryResult, type OpenInterestWindow } from '@capabilities/derivatives/ui'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
-import { chipAnalysisOf, projectDashboardPositioning, projectModuleSignalChip, type DashboardPositioningViewState } from './dashboardOpenInterestModel'
+import { chipAnalysisOf, projectDashboardPositioning, projectModuleSignalChip, type DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import { toSignalAnalysisBadge } from '../../../contracts/signalAnalysisBadge'
 import { moduleSignalClient } from '../../shared/ipc/moduleSignalClient'
 import { trackQuietRevision } from './useDataChangeRevision'
 import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
@@ -64,7 +65,11 @@ export function useDashboardOpenInterest(input: Readonly<{
         const projected = projectDashboardPositioning(result, asOf, window, reload)
         const read = await signals
         const chip = projectModuleSignalChip(read, 'open-interest', reload)
-        const analysis = chipAnalysisOf(read)
+        // 服务侧的分析状态在装配处映射成能力层能读的徽章：模型只认徽章，不认账本与运行。
+        const analysisBadges = read.state === 'available'
+          ? Object.fromEntries(Object.entries(read.analysis).map(([key, view]) => [key, toSignalAnalysisBadge(view)]))
+          : undefined
+        const analysis = chipAnalysisOf(read, analysisBadges)
         if (!active) return
         setState(projected.state === 'available'
           ? { ...projected, signal: chip, ...(analysis ? { signalAnalysis: analysis } : {}) }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
-import type { ModuleSignalRead } from '../../../contracts/moduleSignalRead'
+import type { ModuleSignal, ModuleSignalRead } from '@capabilities/shared-contracts'
 import { projectDashboardPositioning, projectModuleSignalChip } from './dashboardOpenInterestModel'
 
 const at = '2026-10-31T14:30:00.000Z'

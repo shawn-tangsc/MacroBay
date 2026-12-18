@@ -1,4 +1,4 @@
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { PositioningPanelText } from './positioningText'
 
 /**

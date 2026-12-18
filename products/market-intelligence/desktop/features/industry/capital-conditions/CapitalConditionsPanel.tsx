@@ -19,6 +19,7 @@ import { CapitalFlowDialog } from './CapitalFlowDialog'
 import { CapitalFlowLegend } from './CapitalFlowLegend'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import '../../../shared/styles/sourceAvailability.css'
+import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
 import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
 import type { SourceCellOff } from '../shared/sourceCellOff'
 import {
@@ -183,7 +184,12 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
     return { sentence: notice.sentence, action: { label: notice.action, run: notice.onAction } }
   }
   // 状态与信号并列：牌子上是「有没有这条信号」，这一句回答「这次分析到哪一步」。
-  const analysisSentence = useSignalAnalysisSentence(state.state === 'available' ? state.etfSignalAnalysis : undefined)
+  // 服务侧的分析状态在装配处映射成徽章：句子层只认徽章，三张码表仍由它选。
+  const analysisSentence = useSignalAnalysisSentence(
+    state.state === 'available' && state.etfSignalAnalysis !== undefined
+      ? toSignalAnalysisBadge(state.etfSignalAnalysis)
+      : undefined
+  )
   const alertChip = state.state === 'available' && state.etfSignal?.state === 'alert' ? state.etfSignal : undefined
   // 解释走「点开可关」的弹层；入口就是牌子本身，关掉焦点要回到它，读者不能掉回页面顶部。
   const [detailOpen, setDetailOpen] = useState(false)

@@ -8,7 +8,7 @@ import {
   formatDashboardChange,
   formatDashboardNotional,
   type DashboardPositioningPoint
-} from '../../../pages/intelligence/dashboardOpenInterestModel'
+} from '@capabilities/derivatives/ui'
 
 import { formatRate } from './PositioningChart'
 import { PositioningEntryLink } from './positioningEntryLink'

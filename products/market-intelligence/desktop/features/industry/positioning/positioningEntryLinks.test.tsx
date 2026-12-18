@@ -10,7 +10,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { formatDashboardNotional, type DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { formatDashboardNotional, type DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from './PositioningPanel'
 import { formatRate } from './PositioningChart'

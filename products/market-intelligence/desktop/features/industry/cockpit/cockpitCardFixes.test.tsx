@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { CockpitCardSlot } from './CockpitCardSlot'

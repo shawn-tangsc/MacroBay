@@ -4,7 +4,7 @@ import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch/brow
 import { calendarNamesFor } from '@capabilities/event-watch/browser'
 import { optionsExpirySchedulePolicy } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
-import { formatDashboardNotional } from './dashboardOpenInterestModel'
+import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTierCopy, optionsExpiryTotalCopy,
   type OptionsExpiryDayCopy } from './optionsExpiryDayCopy'
 

@@ -24,7 +24,7 @@ import {
   positioningStateFor,
   type DashboardPositioningViewState,
   type DashboardSignalChip
-} from '../../../pages/intelligence/dashboardOpenInterestModel'
+} from '@capabilities/derivatives/ui'
 
 import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
 import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'

@@ -4,7 +4,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { Modal } from '@platform/ui/components/modal'
 import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
-import { formatDashboardChange, type DashboardSignalChip } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { formatDashboardChange, type DashboardSignalChip } from '@capabilities/derivatives/ui'
 import { SignalDetail } from '../shared'
 import { positioningNoteKeys } from './positioningNotes'
 import type { PositioningPanelText } from './positioningText'

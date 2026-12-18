@@ -5,7 +5,7 @@ import { cockpitFlowRange, cockpitRiskRange, levelAngle, percentAngle, riskSideA
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 

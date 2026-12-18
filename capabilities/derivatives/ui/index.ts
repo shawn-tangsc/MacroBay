@@ -28,3 +28,4 @@ export * from '../contracts/fundingRateHistoryContracts'
 export * from '../contracts/cockpitDialScales'
 /* 读数模型（页面与驾驶舱共用）：只有纯函数与状态形状，没有取数。 */
 export * from '../model/dashboardFundingRateHistoryModel'
+export * from '../model/dashboardOpenInterestModel'

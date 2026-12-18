@@ -1,17 +1,18 @@
+import type {
+  ModuleSignal,
+  ModuleSignalRead,
+  ModuleSignalReadFailureCode,
+  SignalAnalysisBadge,
+  SignalSeverity
+} from '@capabilities/shared-contracts'
+
 import {
   isCanonicalOpenInterestTime,
   isOpenInterestHistoryResult,
   type OpenInterestHistoryResult,
   type OpenInterestWindow
-} from '@capabilities/derivatives/ui'
-import {
-  resolvePositioningState,
-  type PositioningState
-} from '@capabilities/derivatives/ui'
-import type { ModuleSignal, SignalSeverity } from '../../../contracts/moduleSignal'
-import type { ModuleSignalRead, ModuleSignalReadFailureCode } from '../../../contracts/moduleSignalRead'
-import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
-import type { SignalAnalysisStateView } from '../../../service/intelligence/analysis/signalAnalysisState'
+} from '../contracts/openInterestHistory'
+import { resolvePositioningState, type PositioningState } from '../contracts/openInterestPositioning'
 
 /**
  * The card's view of the positioning series.
@@ -80,7 +81,7 @@ export type DashboardPositioningViewState =
       /** What the module's rule says right now. Hidden means "nothing to say" — no chip at all. */
       signal: DashboardSignalChip
       /** 这条信号的分析到哪一步；与信号并列，不塞进 `signal`。 */
-      signalAnalysis?: SignalAnalysisStateView
+      signalAnalysis?: SignalAnalysisBadge
       /**
        * Re-reads the card. Carried on the view state because the error surface needs a recovery
        * action and the panel is the component that draws it, not the page that owns the hook.
@@ -262,15 +263,16 @@ const severityRank: Readonly<Record<SignalSeverity, number>> = Object.freeze({ h
  */
 /** The state of the signal this card's chip draws: the loudest one, the same rule the chip uses. */
 export function chipAnalysisOf(
-  read: ModuleSignalAnalysisRead | ModuleSignalRead | undefined,
+  read: ModuleSignalRead | undefined,
+  analysisByKey: Readonly<Record<string, SignalAnalysisBadge>> | undefined,
   moduleId: ModuleSignal['moduleId'] = 'open-interest'
-): SignalAnalysisStateView | undefined {
+): SignalAnalysisBadge | undefined {
   if (!read || read.state !== 'available') return undefined
   const mine = read.signals.filter(entry => entry.signal.moduleId === moduleId)
   if (mine.length === 0) return undefined
   const loudest = mine.reduce((best, entry) =>
     severityRank[entry.signal.severity] > severityRank[best.signal.severity] ? entry : best)
-  return (read as { analysis?: Readonly<Record<string, SignalAnalysisStateView>> }).analysis?.[loudest.signal.dedupeKey]
+  return analysisByKey?.[loudest.signal.dedupeKey]
 }
 
 export function projectModuleSignalChip(

@@ -16,7 +16,7 @@ import { productText } from '../../../shared/i18n/productText'
 import { PositioningPanel } from './PositioningPanel'
 import { positioningNoteKeys, resolvePositioningNote } from './positioningNotes'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.css'), 'utf8')

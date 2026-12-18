@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { PositioningCells } from '../../../pages/intelligence/dashboardPositioningSourceState'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'

@@ -1,6 +1,6 @@
 import type { CardStatusLightTone } from '@platform/ui/components/card-status-light'
 
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '../../../pages/intelligence/useDashboardRatio'
 import type { DashboardFootprintState } from '../../../pages/intelligence/useDashboardFootprint'

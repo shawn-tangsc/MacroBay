@@ -8,7 +8,7 @@ import {
   type CalendarCardReactionReader, useCalendarCardData
 } from '@capabilities/event-watch/ui'
 import { useSampleNow } from './SampleModeProvider'
-import { formatDashboardNotional } from './dashboardOpenInterestModel'
+import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 import { useDataChangeRevision } from './useDataChangeRevision'
 

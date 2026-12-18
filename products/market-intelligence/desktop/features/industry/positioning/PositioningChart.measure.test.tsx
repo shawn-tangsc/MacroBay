@@ -10,7 +10,7 @@ import { productText } from '../../../shared/i18n/productText'
 import { PositioningPanel } from './PositioningPanel'
 
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 
 /**
  * 图必须按**量到的像素**画（用户 2026-11-24）：量到的框就是坐标系，svg 不再靠 viewBox 缩放整幅。

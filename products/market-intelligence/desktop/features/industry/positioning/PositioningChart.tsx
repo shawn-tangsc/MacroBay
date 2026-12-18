@@ -13,7 +13,7 @@ import {
   formatDashboardNotional,
   type DashboardPositioningPoint,
   type DashboardPositioningViewState
-} from '../../../pages/intelligence/dashboardOpenInterestModel'
+} from '@capabilities/derivatives/ui'
 import { axisTicks } from './positioningAxisTicks'
 import {
   MARKER_CHIP,

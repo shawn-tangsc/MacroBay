@@ -10,7 +10,7 @@
  */
 import type { CellReadDecision } from './dashboardCellEnabled'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningUnavailableCause, DashboardPositioningViewState } from './dashboardOpenInterestModel'
+import type { DashboardPositioningUnavailableCause, DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 
 export type PositioningCellState = 'available' | 'missing' | 'disabled' | 'unreadable'
 

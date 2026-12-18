@@ -9,8 +9,9 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
 import { PositioningPanel } from './PositioningPanel'
 
 /**
@@ -37,7 +38,7 @@ function positioning(analysis: SignalAnalysisStateView): DashboardPositioningVie
     hints: [],
     hiddenHits: 0,
     signal: { state: 'alert', asset: 'btc', direction: 'long', dropPct: -1.9, volumeMultiple: 3.4, observedAt: at(15) },
-    signalAnalysis: analysis,
+    signalAnalysis: toSignalAnalysisBadge(analysis),
     onReload: () => undefined
   }
 }
