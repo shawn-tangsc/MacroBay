@@ -1,6 +1,85 @@
 # derivatives（戌狗 · 合约赌坊）
 
-迁移中（G11-1 阶段 1）：目录先建，公开入口暂转发 `capabilities/data-sources` 里的旧实现；文件尚未搬入，行为零变化。
-待搬：binanceFuturesPositioningParser（G11-4 搬入）。`capability.manifest.ts` 与 lead agent 后补。
+永续持仓量与资金费率这条线的能力包：合约域契约与形状、多空比/足迹/清算地图、持仓与资金费率
+两域的采集/解析/存储/读口、驾驶舱服务侧（读数拼装与运行期）、持仓说明 skill，以及戌狗
+（`zodiac-dog`，无小弟）的声明。
+
+## 管什么 / 不管什么
+
+- **管**：`contracts/`（合约域契约：`footprintDensity`、`longShortRatio`、`liquidationMapReference`、
+  `cockpitRisk`、`openInterestHistory`、`openInterestPositioning`、`fundingRateHistoryContracts`、
+  `futuresCrowdingReadPath`、`futuresCrowdingFacts`、`cockpitDialScales`、`sentimentBucketPort`、
+  `derivativesIdentity`）、`futures-crowding/`、`open-interest/`、`funding-rate/` 三域本体、
+  `store/`（持仓、资金费率、多空比/足迹与驾驶舱的存储）、`cockpit/`（驾驶舱服务侧读数拼装与运行期）、
+  `sources/`（G11-4 持仓/费率解析器与两支 funding fixtures）、`ui/`（驾驶舱纯模型与契约的渲染层入口）、
+  `agents/`、`skills/positioning`。
+- **不管**：驾驶舱卡面与抽屉组件、positioning 组件（`desktop/features/industry/cockpit/**`、
+  `positioning/**`）与 7 个读数模型仍留产品，等下一批随 C5 卡面搬入；产品页面挂载与看板布局、
+  文案表（`productText`）、角色名册与技能注册（`agentRoles`/`agentSkills`）、装配（`bootstrap`、
+  `wiring`）与通知事件登记仍在产品；`public-query/{fundingRateHistoryQuery,openInterestHistoryQuery,
+  fundingDomainContext}` 与 `signals/openInterest*` 也留产品。
+- **站点依赖**：`binance` 站点目录、凭据、限额与健康归 `capabilities/data-sources`；
+  `capabilities/data-sources` 不许反向 import 本包（G11）。
+
+## 布局与入口
+
+| 位置 | 放什么 |
+|---|---|
+| `index.ts` | 运行时入口（主进程/服务）：三域、存储、驾驶舱服务侧、契约与 manifest。不许 `.tsx`/CSS/react/antd，不转出 `./ui` |
+| `ui/index.ts`（`@capabilities/derivatives/ui`） | 渲染层入口：驾驶舱纯模型与合约域契约（渲染层只走这个入口，不取运行时入口——会拖进 node:sqlite） |
+| `contracts/` | 合约域契约、形状与跨文件纯数据 |
+| `futures-crowding/`、`open-interest/`、`funding-rate/` | 三域本体：客户端、采集、刷新与读口 |
+| `store/` | 本包自己的表与读口（`perpetualPositioningStore`、`fundingRateHistoryStore`、`futuresCrowdingStore`、`cockpitStore`） |
+| `cockpit/` | 驾驶舱服务侧：读数拼装、远程读与运行期 |
+| `sources/` | G11-4 的 `binanceFuturesPositioningParser` 与 `fixtures/`（两支 funding 夹具） |
+| `agents/` | 包声明用的纯数据角色表（戌狗单 lead） |
+| `skills/positioning/` | 戌狗技能 `positioning`（四步：四象限 → 大户持仓比 → 费率符号与松紧 → 下一拍看什么）与它的静态守卫 |
+| `capability.manifest.ts` | 能力包声明（agents / sources；cards 等 C5 卡面搬入后再补） |
+
+## 端口（能力包不 import 产品）
+
+形状与实现都在 `contracts/sentimentBucketPort.ts`；绑定集中在产品
+`service/intelligence/application/dataSourcePortBindings.ts`（随 `dataSourcePortBindings` 调用）。
+
+| 端口 | 语义 | 未绑时 | 到期 |
+|---|---|---|---|
+| `SentimentBucketPolicy`（`registerSentimentBucketPolicy` / `sentimentBucketPolicy`） | 恐惧贪婪五档边界（`sentiment` 那只刻度归情绪能力） | **必需端口**：抛 `sentiment-bucket-policy-unregistered` | **永久**（绑定来源：产品暂以 `fearGreedSnapshotPolicy` 同值注入；`sentiment` 建包后改由它提供，derivatives 不 import sentiment） |
+
+## 临时件与到期断言
+
+| 临时件 | 现在为什么存在 | 到期条件 | 到期后该消失的符号 |
+|---|---|---|---|
+| 产品 `contracts/{footprintDensity,longShortRatio,liquidationMapReference,cockpitRisk,openInterestHistory,openInterestPositioning,fundingRateHistoryContracts}.ts` 转发壳 | 旧引用路径零改过渡到包入口（渲染层取 `@capabilities/derivatives/ui`，主进程取 `@capabilities/derivatives`） | **C8 删旧** | 这些转发壳文件（引用全仓 0 命中后删） |
+| 产品 `contracts/{cockpitDialScale,intelligenceQueryContracts}.ts` 里的 derivatives 转发片段 | 同上；这两只文件还承载情绪档与其它契约 | **C8 删旧**（其余内容归位后） | 指向 `@capabilities/derivatives` / `@capabilities/derivatives/ui` 的转发导出 |
+| `capabilities/data-sources` 的 G11-4 残留 | 已清零（G11-4 已完成） | 已完成 | `parseBinanceFundingRatePayload` / `binanceFuturesPositioningParser` 在 data-sources 0 命中 |
+
+到期断言由 `expiryRegister.test.ts` 棘轮住：G11-4 残留必须 0 命中；`fearGreedSnapshotPolicy`
+在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳仍在且指向包入口；本 README
+的端口/到期登记在。
+
+## 今天仍留在产品侧（与到期）
+
+- **卡面与组件**：`desktop/features/industry/cockpit/**`（卡面、抽屉、表盘、清算热图）与
+  `positioning/**`（多空比/足迹/清算覆盖）以及 7 个读数模型 —— C5 随卡面搬入，界面设计复签其可见面。
+- **角色名册与技能注册**：`contracts/agentRoles.ts` 的 `zodiac-dog` 行与 `contracts/agentSkills.ts`
+  的 `positioning-skill-v1` 注册（module 已指包内；C3 前名册仍读产品表，双轨）；
+  `contracts/workLogActors.ts`、`workLogWritePoints` 仍定义戌狗的工作记录行。
+- **文案**：产品 `productText.ts`（过渡期由注入的文本解析器给组件）。
+- **装配与挂载**：`service/bootstrap.ts`、`intelligenceModuleRuntimes.ts`、`intelligenceModuleMarketData.ts`
+  （共享 7 文件只由殿开发写）、`wiring`、看板挂载与格级启停。
+- **读口与信号**：`public-query/{fundingRateHistoryQuery,openInterestHistoryQuery,fundingDomainContext}`、
+  `signals/openInterest*`、`jobs/registerIntelligenceJobs.ts` 的 `binance-futures-positioning` 采集分支与
+  `sourceCollectionStreamLine.ts` 的 `zodiac-dog` 归属行。
+
+## 守卫与验证
+
+- `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
+- `capabilities/derivatives/entry.test.ts`：运行时入口不碰 `.tsx`/CSS/react/antd、不转出 `./ui`；
+  `ui/index.ts` 传递依赖无 node-only；包内文件不绕回自己的 ui 入口。
+- `capabilities/derivatives/expiryRegister.test.ts`：G11-4 残留清零、`fearGreedSnapshotPolicy` 0 命中、
+  sentiment ↔ derivatives 双向 0 import、README 端口/到期登记。
+- `products/market-intelligence/contracts/derivativesPackageManifest.test.ts`：manifest 与产品角色表/技能注册对账。
+- 定向用例：`pnpm exec vitest run capabilities/derivatives`；两个 typecheck：
+  `pnpm -s typecheck:products`、`pnpm --filter @macrobay/desktop-shell typecheck`。
 
 维护者：殿开发。

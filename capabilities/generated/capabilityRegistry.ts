@@ -5,6 +5,52 @@ import type { GeneratedCapabilityEntry } from '@platform/capability-registry/typ
 
 export const capabilityRegistry = [
   {
+    id: "derivatives",
+    declaration: {
+      "id": "derivatives",
+      "version": 1,
+      "name": {
+        "zh-CN": "合约赌坊",
+        "en-US": "Contract desk"
+      },
+      "dependsOn": [],
+      "sources": [
+        {
+          "id": "binance-futures-positioning",
+          "source": "binance",
+          "endpoint": "https://fapi.binance.com/fapi/v1/fundingRate",
+          "parser": {
+            "module": "./sources/binanceFuturesPositioningParser.ts",
+            "export": "parseBinanceFundingRatePayload"
+          }
+        }
+      ],
+      "agents": [
+        {
+          "id": "zodiac-dog",
+          "role": "lead",
+          "title": {
+            "zh-CN": "戌狗",
+            "en-US": "Dog"
+          },
+          "roleTitle": {
+            "zh-CN": "合约赌坊",
+            "en-US": "Contract desk"
+          },
+          "color": "teal",
+          "order": 1100,
+          "skills": [
+            "positioning"
+          ]
+        }
+      ]
+    },
+    load: () => import("../derivatives/capability.manifest"),
+    loadSourceParsers: {
+      "binance-futures-positioning": () => import("../derivatives/sources/binanceFuturesPositioningParser.ts")
+    }
+  },
+  {
     id: "event-watch",
     declaration: {
       "id": "event-watch",
@@ -304,4 +350,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["event-watch","funds-ledger","intelligence","we-media"] as const
+export const capabilityIds = ["derivatives","event-watch","funds-ledger","intelligence","we-media"] as const

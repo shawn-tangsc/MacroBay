@@ -1,8 +1,8 @@
 /**
  * derivatives 能力（戌狗 · 合约赌坊）的公开入口。
  *
- * 迁移中：公开入口暂转发旧实现，已搬入的文件改为直接导出。
- * G11-4 已搬入持仓/费率源项解析器（`sources/`）。manifest 与 lead agent 后补。
+ * 迁移中：已搬入的文件从这里直接导出；能力包声明（`capability.manifest.ts`）也从这里转出，
+ * 产品与平台只当数据读。运行时入口不含 `.tsx`/CSS；渲染层走 `./ui` 入口。
  */
 export { parseBinanceFundingRatePayload } from './sources/binanceFuturesPositioningParser'
 
@@ -64,3 +64,8 @@ export {
 } from './cockpit/cockpitRuntime'
 export { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
 export type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
+
+export {
+  DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, derivativesCapabilityManifest,
+  type DerivativesAgentDeclaration, type DerivativesCapabilityManifest, type DerivativesSourceDeclaration
+} from './capability.manifest'

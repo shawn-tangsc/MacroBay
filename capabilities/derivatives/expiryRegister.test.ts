@@ -1,0 +1,86 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+/**
+ * derivatives 临时件到期清单的**棘轮**（设计 §11.5）。
+ *
+ * 四个判据（架构师 2026-12-19 裁定 / G11-4）：
+ * 1. G11-4 已完成：`capabilities/data-sources` 里持仓解析器符号 0 命中；
+ * 2. `fearGreedSnapshotPolicy` 在 derivatives 包内 0 命中（情绪五档只能走注入端口）；
+ * 3. sentiment ↔ derivatives 双向 import 各 0 命中；
+ * 4. 产品侧转发壳仍在（C8 才删），且都指向包入口；README 的端口/到期登记齐。
+ */
+const ROOT = join(import.meta.dirname, '../..')
+
+const PRODUCT_FORWARD_SHELLS = [
+  'products/market-intelligence/contracts/footprintDensity.ts',
+  'products/market-intelligence/contracts/longShortRatio.ts',
+  'products/market-intelligence/contracts/liquidationMapReference.ts',
+  'products/market-intelligence/contracts/cockpitRisk.ts',
+  'products/market-intelligence/contracts/openInterestHistory.ts',
+  'products/market-intelligence/contracts/openInterestPositioning.ts',
+  'products/market-intelligence/contracts/fundingRateHistoryContracts.ts'
+] as const
+
+function walk(dir: string, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) { walk(full, out); continue }
+    if (/\.(?:ts|tsx|mts)$/u.test(entry.name) && !/\.test\./u.test(entry.name)) out.push(full)
+  }
+  return out
+}
+
+function productionFilesOf(relativeDir: string): string[] {
+  return walk(join(ROOT, relativeDir))
+    .map((full) => relative(ROOT, full).split(sep).join('/'))
+}
+
+describe('derivatives 临时件与到期登记', () => {
+  it('G11-4 已清零：data-sources 里持仓解析器符号 0 命中', () => {
+    const files = productionFilesOf('capabilities/data-sources')
+    const hits = files.filter((file) =>
+      /binanceFuturesPositioningParser|parseBinanceFundingRatePayload/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(hits).toEqual([])
+  })
+
+  it('derivatives 包内 fearGreedSnapshotPolicy 0 命中，情绪五档走注入端口', () => {
+    const files = productionFilesOf('capabilities/derivatives')
+    expect(files.filter((file) => /fearGreedSnapshotPolicy/u.test(readFileSync(join(ROOT, file), 'utf8')))).toEqual([])
+    const port = readFileSync(join(ROOT, 'capabilities/derivatives/contracts/sentimentBucketPort.ts'), 'utf8')
+    expect(port).toContain('sentimentBucketPolicy')
+    expect(port).toContain('sentiment-bucket-policy-unregistered')
+  })
+
+  it('sentiment ↔ derivatives 双向 import 各 0 命中', () => {
+    const derivatives = productionFilesOf('capabilities/derivatives')
+    const derivativesImportingSentiment = derivatives.filter((file) =>
+      /(?:from\s+|import\s*\(\s*)['"]@capabilities\/sentiment/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(derivativesImportingSentiment).toEqual([])
+    const sentiment = productionFilesOf('capabilities/sentiment')
+    const sentimentImportingDerivatives = sentiment.filter((file) =>
+      /(?:from\s+|import\s*\(\s*)['"]@capabilities\/derivatives/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(sentimentImportingDerivatives).toEqual([])
+  })
+
+  it('产品侧 7 个转发壳还在（C8 才删），都指向 @capabilities/derivatives 入口', () => {
+    for (const shell of PRODUCT_FORWARD_SHELLS) {
+      const source = readFileSync(join(ROOT, shell), 'utf8')
+      expect(source, `${shell} 的转发目标`).toContain('@capabilities/derivatives')
+    }
+  })
+
+  it('README 登记了端口与到期项', () => {
+    const readme = readFileSync(join(ROOT, 'capabilities/derivatives/README.md'), 'utf8')
+    for (const token of ['SentimentBucketPolicy', '永久', 'C8', 'G11-4', 'fearGreedSnapshotPolicy', '转发壳']) {
+      expect(readme, `README 缺 ${token}`).toContain(token)
+    }
+  })
+})
