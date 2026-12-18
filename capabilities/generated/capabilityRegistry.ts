@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
@@ -43,9 +43,38 @@ export const capabilityRegistry = [
             "positioning"
           ]
         }
+      ],
+      "cards": [
+        {
+          "id": "contract-cockpit",
+          "component": "./ui/cockpit/CockpitCard"
+        },
+        {
+          "id": "perpetual-positioning",
+          "component": "./ui/positioning/PositioningPanel"
+        }
+      ],
+      "surfaces": [
+        {
+          "id": "contract-cockpit-drawer",
+          "kind": "drawer",
+          "title": {
+            "zh-CN": "戌狗 · 合约驾驶舱",
+            "en-US": "Dog · Contract Cockpit"
+          },
+          "component": "./ui/cockpit/CockpitDrawer",
+          "primary": true
+        }
       ]
     },
     load: () => import("../derivatives/capability.manifest"),
+    loadCardComponents: {
+      "contract-cockpit": () => import("../derivatives/ui/cockpit/CockpitCard"),
+      "perpetual-positioning": () => import("../derivatives/ui/positioning/PositioningPanel")
+    },
+    loadSurfaceComponents: {
+      "contract-cockpit-drawer": () => import("../derivatives/ui/cockpit/CockpitDrawer")
+    },
     loadSourceParsers: {
       "binance-futures-positioning": () => import("../derivatives/sources/binanceFuturesPositioningParser.ts")
     }

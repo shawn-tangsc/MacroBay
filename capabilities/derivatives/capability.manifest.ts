@@ -24,6 +24,18 @@ export type DerivativesCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly DerivativesAgentDeclaration[]
   sources: readonly DerivativesSourceDeclaration[]
+  cards: readonly DerivativesCardDeclaration[]
+  surfaces: readonly DerivativesSurfaceDeclaration[]
+}>
+
+export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
+
+export type DerivativesSurfaceDeclaration = Readonly<{
+  id: string
+  kind: 'drawer'
+  title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  component: string
+  primary?: boolean
 }>
 
 export type DerivativesSourceDeclaration = Readonly<{
@@ -38,7 +50,7 @@ export type DerivativesSourceDeclaration = Readonly<{
 
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
   id: 'derivatives',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /** 站点底座不是能力 id；与其它能力无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
@@ -52,6 +64,21 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
         module: './sources/binanceFuturesPositioningParser.ts',
         export: 'parseBinanceFundingRatePayload'
       })
+    })
+  ]),
+  /** 卡面：合约驾驶舱卡与永续持仓卡（卡组件在包内 `ui/`；挂载位置归产品看板）。 */
+  cards: Object.freeze([
+    Object.freeze({ id: 'contract-cockpit', component: './ui/cockpit/CockpitCard' }),
+    Object.freeze({ id: 'perpetual-positioning', component: './ui/positioning/PositioningPanel' })
+  ]),
+  /** 抽屉：合约驾驶舱整块（一个组件两处用：看板点卡片、殿点头像）。 */
+  surfaces: Object.freeze([
+    Object.freeze({
+      id: 'contract-cockpit-drawer',
+      kind: 'drawer' as const,
+      title: Object.freeze({ 'zh-CN': '戌狗 · 合约驾驶舱', 'en-US': 'Dog · Contract Cockpit' }),
+      component: './ui/cockpit/CockpitDrawer',
+      primary: true
     })
   ])
 })
