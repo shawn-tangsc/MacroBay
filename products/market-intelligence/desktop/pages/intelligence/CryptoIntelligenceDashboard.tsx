@@ -25,7 +25,7 @@ import { useCapitalLeadReadings } from '../../features/industry/capital-conditio
 import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import type { DashboardCapitalCellAvailability, DashboardCapitalCellOff } from '../../features/industry/capital-conditions/CapitalConditionsPanel'
 
-import { projectPositioningCells } from './dashboardPositioningSourceState'
+import { projectPositioningCells } from '@capabilities/derivatives/ui'
 import { useDashboardFeedStatus } from './useDashboardFeedStatus'
 import {
   cellLabel,

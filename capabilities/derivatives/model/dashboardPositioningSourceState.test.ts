@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { projectPositioningCardState, projectPositioningCell, projectPositioningCells } from './dashboardPositioningSourceState'
-import type { CellReadDecision } from './dashboardCellEnabled'
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import type { CellReadDecision } from '@capabilities/shared-contracts'
+import type { DashboardFundingRateHistoryState } from './dashboardFundingRateHistoryModel'
+import type { DashboardPositioningViewState } from './dashboardOpenInterestModel'
 
 const available: DashboardPositioningViewState = {
   state: 'available', window: '7d', onReload: () => undefined,

@@ -8,9 +8,9 @@
  * 两格同源（都读 `binance-futures-positioning`），但**启用是逐格的**：只关掉一格时另一格照旧显示，
  * 两格都不可用才整卡一句。
  */
-import type { CellReadDecision } from './dashboardCellEnabled'
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningUnavailableCause, DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import type { CellReadDecision } from '@capabilities/shared-contracts'
+import type { DashboardFundingRateHistoryState } from './dashboardFundingRateHistoryModel'
+import type { DashboardPositioningUnavailableCause, DashboardPositioningViewState } from './dashboardOpenInterestModel'
 
 export type PositioningCellState = 'available' | 'missing' | 'disabled' | 'unreadable'
 

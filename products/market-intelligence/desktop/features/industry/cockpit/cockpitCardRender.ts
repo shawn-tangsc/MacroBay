@@ -10,7 +10,7 @@
 import type { CockpitCardRender } from '@capabilities/derivatives/ui'
 import type { CockpitCardText } from '@capabilities/derivatives/ui'
 import type { CockpitCardView } from './cockpitCardData'
-import type { PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
+import type { PositioningCellState } from '@capabilities/derivatives/ui'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
 function cellNoteOf(

@@ -6,7 +6,7 @@ import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import type { PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
+import type { PositioningCellState } from '@capabilities/derivatives/ui'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
 /**

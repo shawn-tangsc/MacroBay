@@ -48,7 +48,7 @@ import {
   type PositioningCellReason,
   type PositioningCells,
   type PositioningCellState
-} from '../../../pages/intelligence/dashboardPositioningSourceState'
+} from '@capabilities/derivatives/ui'
 import { resolvePositioningNote } from './positioningNotes'
 // 三态怎么画在独立模块里：句式落在结构行上，卡片骨架不动（用户 2026-11-11 定的形态）。
 import { SourceStateLine, type SourceStateLineView } from './positioningSourceState'

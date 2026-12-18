@@ -4,7 +4,7 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
 import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
-import type { PositioningCellState, PositioningCells } from '../../../pages/intelligence/dashboardPositioningSourceState'
+import type { PositioningCellState, PositioningCells } from '@capabilities/derivatives/ui'
 import {
   cardSourceReadiness,
   cardSourceTone,

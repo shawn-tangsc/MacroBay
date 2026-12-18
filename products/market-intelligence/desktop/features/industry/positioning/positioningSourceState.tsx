@@ -5,7 +5,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
 import { Popover } from '@platform/ui/components/popover'
 
-import type { PositioningCellReason, PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
+import type { PositioningCellReason, PositioningCellState } from '@capabilities/derivatives/ui'
 import type { PositioningPanelText } from './positioningText'
 
 // 三态的唯一实现：形态与颜色都在共享样式表里，这两个模块只引用类名，不写颜色、不覆写内部规则。

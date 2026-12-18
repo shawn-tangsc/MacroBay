@@ -112,11 +112,10 @@ export type SourceEnabledMap = Readonly<Record<string, boolean>>
  * - `source-disabled`：选中的源被停用 → **数据未被启用**；
  * - `source-unknown`：源状态读不到 → **暂时读不到**（不许默认成启用）。
  */
-export type CellReadDecision =
-  | Readonly<{ kind: 'read'; sourceId: string; explicit: boolean }>
-  | Readonly<{ kind: 'not-enabled' }>
-  | Readonly<{ kind: 'source-disabled'; sourceId: string }>
-  | Readonly<{ kind: 'source-unknown'; sourceId: string }>
+/** 决策形状归共享契约（一侧定义、多处读）；这里只保留判定函数与格表。 */
+import type { CellReadDecision } from '@capabilities/shared-contracts'
+
+export type { CellReadDecision }
 
 export function decideCellRead(input: Readonly<{
   moduleId: string

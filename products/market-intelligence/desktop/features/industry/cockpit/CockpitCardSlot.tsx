@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { PositioningCells } from '../../../pages/intelligence/dashboardPositioningSourceState'
+import type { PositioningCells } from '@capabilities/derivatives/ui'
 import type { useDashboardRatio } from '@capabilities/derivatives/ui'
 import type { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
