@@ -8,7 +8,7 @@ import {
 } from '@platform/ui/dial/scale'
 
 import { fearGreedSnapshotPolicy } from './intelligenceQueryContracts'
-import { cockpitDialScales as derivativesDialScales } from '@capabilities/derivatives'
+import { cockpitDialScales as derivativesDialScales } from '@capabilities/derivatives/ui'
 
 /**
  * 驾驶舱三只弧表的**量程与刻度**（2026-12-08）。
