@@ -31,6 +31,7 @@
  * 只需改 `extractNewReply` 一处。
  */
 
+import { shouldLogFeedFrame } from './dshFeedLogging.ts'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './dshDsBotRoster.ts'
 import { botTurnRunning, joinTurnBotTexts } from './dshDsBotTurn.ts'
 import {
@@ -438,6 +439,8 @@ function ensureFeedStarted(deps: DsBotChatDeps): void {
   const origin = feedOrigin
   const cookie = feedCookie
   let lastEventId: string | null = null
+  /** 上一次记过日志的帧数：帧日志只在**计数变化**时记，见 `shouldLogFeedFrame`。 */
+  let lastLoggedFrameCount: number | null = null
   void (async () => {
     for (;;) {
       let endedCleanly = false
@@ -460,7 +463,8 @@ function ensureFeedStarted(deps: DsBotChatDeps): void {
           buffer += decoder.decode(value, { stream: true })
           const parsed = parseSseChunk(buffer)
           buffer = parsed.rest
-          if (parsed.events.length > 0) {
+          if (shouldLogFeedFrame(lastLoggedFrameCount, parsed.events.length)) {
+            lastLoggedFrameCount = parsed.events.length
             deps.log?.('dsh.channel-late-reply-feed', { phase: 'frames', count: parsed.events.length, lastId: lastEventId ?? '' })
           }
           for (const event of parsed.events) {

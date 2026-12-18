@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { createDsBotChat, extractNewReply } from './dshDsBotChat.ts'
+import { shouldLogFeedFrame } from './dshFeedLogging.ts'
 
 /** 频道用的「一句话进去、一句话出来」端口：五类失败分开、回复靠轮询、超时不靠 sleep 计时。 */
 
@@ -450,5 +454,34 @@ describe('一轮的边界：第一段文字不是最终答复（2026-12-13 真�
     })
     await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '收到，这条我来办。' })
     expect(logs).toContain('dsh.channel-bridge.chat-deadline-unsettled')
+  })
+})
+
+/**
+ * 帧日志降噪（2026-12-18）：`dsh.channel-late-reply-feed` 一天 3535 行里 2314 行是每帧一条，
+ * 真正有用的只有状态迁移。判据是「计数变化才记」，不是「少记一点」——把实现改回
+ * `parsed.events.length > 0` 时最后一条用例会红。
+ */
+describe('late reply feed frame logging', () => {
+  it('logs the first frame of a stream and any count change', () => {
+    expect(shouldLogFeedFrame(null, 1)).toBe(true)
+    expect(shouldLogFeedFrame(1, 6)).toBe(true)
+    expect(shouldLogFeedFrame(6, 2)).toBe(true)
+  })
+
+  it('drops a frame whose count is unchanged, and never logs an empty chunk', () => {
+    expect(shouldLogFeedFrame(1, 1)).toBe(false)
+    expect(shouldLogFeedFrame(6, 6)).toBe(false)
+    expect(shouldLogFeedFrame(null, 0)).toBe(false)
+    expect(shouldLogFeedFrame(3, 0)).toBe(false)
+  })
+})
+
+describe('late reply feed logging is actually wired to the decision', () => {
+  it('calls the shared decision instead of logging every non-empty chunk', () => {
+    // 只改纯函数、不改调用点，同样是一种回归：真机日志量由调用点决定。
+    const source = readFileSync(join(__dirname, 'dshDsBotChat.ts'), 'utf8')
+    expect(source).toContain('shouldLogFeedFrame(lastLoggedFrameCount, parsed.events.length)')
+    expect(source).not.toContain('if (parsed.events.length > 0) {')
   })
 })
