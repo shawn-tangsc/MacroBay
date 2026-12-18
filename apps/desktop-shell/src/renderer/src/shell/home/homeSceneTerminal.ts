@@ -6,8 +6,15 @@
  * 不能滚动」）。终端 DOM 只按 `SCENE_TERMINAL_LINE_LIMIT` 丢最旧行，避免无限增长。
  */
 import { HALL_STREAM_LIMIT } from '@platform/agent-hall/runtime/hallStreamLog'
+import type { HomeTerminalCategory } from '@platform/home/contracts'
 
-export type SceneTerminalLine = Readonly<{ tone: string; text: string }>
+export type SceneTerminalSegment = Readonly<{ text: string; danger?: true }>
+
+export type SceneTerminalLine = Readonly<{
+  category: HomeTerminalCategory
+  text: string
+  segments?: readonly SceneTerminalSegment[]
+}>
 
 export type SceneTerminalSeedOptions = Readonly<{
   /** 示例模式专用：保留旧「循环填充到铺满」样貌；真实模式必须不传（只画传入的行）。 */
@@ -40,15 +47,27 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
   const logLine = (line: SceneTerminalLine): void => {
     const row = document.createElement('div')
     row.className = 'mbh-row'
+    row.dataset.category = line.category
     const time = document.createElement('span')
-    time.className = 'is-dim'
     time.textContent = now()
-    const verb = document.createElement('span')
-    verb.className = `is-${line.tone}`
-    verb.textContent = line.text
     row.appendChild(time)
     row.appendChild(document.createTextNode(' '))
-    row.appendChild(verb)
+    const segments = line.segments
+    // 分段拼不回原文就按纯文本渲染、不染色（渲染层不搜任何词表）。
+    if (segments !== undefined && segments.length > 0 && segments.map((segment) => segment.text).join('') === line.text) {
+      for (const segment of segments) {
+        if (segment.danger === true) {
+          const danger = document.createElement('span')
+          danger.className = 'mbh-row-danger'
+          danger.textContent = segment.text
+          row.appendChild(danger)
+        } else {
+          row.appendChild(document.createTextNode(segment.text))
+        }
+      }
+    } else {
+      row.appendChild(document.createTextNode(line.text))
+    }
     // 读者滚在中间时来新行：不让正在看的行跳位（新行 prepend 在顶部，往下补回一行高度）。
     const scrolled = terminal.scrollTop > 0
     const beforeTop = terminal.scrollTop
@@ -72,7 +91,7 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
       && terminal.scrollHeight <= terminal.clientHeight + 2
       && guard < 80
     ) {
-      logLine(lines[index % lines.length] ?? { tone: 'dim', text: '' })
+      logLine(lines[index % lines.length] ?? { category: 'other', text: '' })
       index += 1
       guard += 1
     }

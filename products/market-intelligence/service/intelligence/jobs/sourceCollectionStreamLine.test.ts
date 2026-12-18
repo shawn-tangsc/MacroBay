@@ -83,7 +83,8 @@ describe('一轮采集：zsh 流水一行，工作记录不新增', () => {
 
     const lines = readHallLines()
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatchObject({ tone: 'ok' })
+    expect(lines[0]).toMatchObject({ category: 'collect' })
+    expect(lines[0]?.segments).toBeUndefined()
     expect(lines[0]?.text).toContain('申猴 · 定时采集 · CoinDesk RSS · 完成 · 新增 2 条')
     expect(lines[0]?.text).not.toContain('coindesk-rss')
     expect(lines[0]?.text).not.toContain('zodiac-')
@@ -104,7 +105,9 @@ describe('一轮采集：zsh 流水一行，工作记录不新增', () => {
 
     const lines = readHallLines()
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatchObject({ tone: 'mag' })
+    expect(lines[0]).toMatchObject({ category: 'collect' })
+    expect(lines[0]?.segments?.map((segment) => segment.text).join('')).toBe(lines[0]?.text)
+    expect(lines[0]?.segments?.filter((segment) => segment.danger === true).map((segment) => segment.text)).toEqual(['失败'])
     expect(lines[0]?.text).toContain('申猴 · 定时采集 · CoinDesk RSS · 失败 · feed unreachable')
     expect(lines[0]?.text).not.toContain('coindesk-rss')
     expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)

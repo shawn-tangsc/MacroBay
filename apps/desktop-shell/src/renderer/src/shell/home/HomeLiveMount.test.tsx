@@ -212,7 +212,7 @@ describe('首页真实模式：三态与数据', () => {
       },
       stream: async () => {
         fake.calls.push({ method: 'stream' })
-        return [{ seq: 1, at: T, tone: 'run', text: 'real stream line' }]
+        return [{ seq: 1, at: T, category: 'analysis', text: 'real stream line' }]
       }
     })
     const dom = await render(fake.ports)
@@ -280,7 +280,7 @@ describe('首页真实模式：三态与数据', () => {
       },
       stream: async () => {
         fake.calls.push({ method: 'stream' })
-        return [{ seq: 1, at: T, tone: 'run', text: 'line-new' }]
+        return [{ seq: 1, at: T, category: 'analysis', text: 'line-new' }]
       }
     })
     const dom = await render(fake.ports)

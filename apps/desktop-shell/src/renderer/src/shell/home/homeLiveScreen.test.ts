@@ -44,8 +44,8 @@ function itemOf(seq: number, actorKey: string, over: Partial<WorkLogListItem> = 
 }
 
 const lines: readonly HallLine[] = [
-  { seq: 1, at: T, tone: 'run', text: 'line-1' },
-  { seq: 2, at: T, tone: 'ok', text: 'line-2' }
+  { seq: 1, at: T, category: 'analysis', text: 'line-1' },
+  { seq: 2, at: T, category: 'collect', text: 'line-2' }
 ]
 
 describe('首页真实数据构建', () => {
@@ -167,8 +167,8 @@ describe('首页真实数据构建', () => {
     expect(screen.usage.title).toBe('今日用量 —')
     expect(screen.usage.meta).toContain('1 个角色在干活')
     expect(screen.terminalIntro).toEqual([
-      { tone: 'run', text: 'line-1' },
-      { tone: 'ok', text: 'line-2' }
+      { category: 'analysis', text: 'line-1' },
+      { category: 'collect', text: 'line-2' }
     ])
     const noDuty = buildHomeLiveScreen({
       language: 'zh-CN',
@@ -310,5 +310,26 @@ describe('首页真实数据构建', () => {
     } finally {
       warn.mockRestore()
     }
+  })
+})
+
+describe('首页真实模式终端行：类别与分段原样带出', () => {
+  it('HallLine 的 category/segments 原样投影给终端；不重排不改字', () => {
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items: [],
+      lines: [
+        { seq: 1, at: T, category: 'collect', text: '子鼠 · 定时采集 · 失败 · 原因', segments: [{ text: '子鼠 · 定时采集 · ' }, { text: '失败', danger: true }, { text: ' · 原因' }] },
+        { seq: 2, at: T, category: 'content', text: '巳蛇 · 写帖' }
+      ],
+      copyTexts: []
+    })
+    expect(screen.terminalIntro).toEqual([
+      { category: 'collect', text: '子鼠 · 定时采集 · 失败 · 原因', segments: [{ text: '子鼠 · 定时采集 · ' }, { text: '失败', danger: true }, { text: ' · 原因' }] },
+      { category: 'content', text: '巳蛇 · 写帖' }
+    ])
   })
 })

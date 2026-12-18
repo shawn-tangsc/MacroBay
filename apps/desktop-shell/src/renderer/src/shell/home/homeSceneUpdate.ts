@@ -10,15 +10,26 @@ export type TerminalPatch =
   | Readonly<{ kind: 'append'; lines: readonly SceneTerminalLine[] }>
   | Readonly<{ kind: 'reset' }>
 
-/** 旧前缀没变就只补新行；顺序/内容变了才重铺。 */
+function sameTerminalLine(left: SceneTerminalLine, right: SceneTerminalLine | undefined): boolean {
+  if (right === undefined) return false
+  if (left.category !== right.category || left.text !== right.text) return false
+  if ((left.segments === undefined) !== (right.segments === undefined)) return false
+  if (left.segments === undefined || right.segments === undefined) return true
+  return left.segments.length === right.segments.length && left.segments.every((segment, index) => {
+    const other = right.segments?.[index]
+    return other !== undefined && segment.text === other.text && (segment.danger === true) === (other.danger === true)
+  })
+}
+
+/** 旧前缀没变就只补新行；顺序/内容/分段变了才重铺。 */
 export function terminalPatchOf(
   previous: readonly SceneTerminalLine[],
   next: readonly SceneTerminalLine[]
 ): TerminalPatch {
-  if (next.length === previous.length && next.every((line, index) => line.tone === previous[index]?.tone && line.text === previous[index]?.text)) {
+  if (next.length === previous.length && next.every((line, index) => sameTerminalLine(line, previous[index]))) {
     return { kind: 'same' }
   }
-  if (next.length >= previous.length && previous.every((line, index) => next[index]?.tone === line.tone && next[index]?.text === line.text)) {
+  if (next.length >= previous.length && previous.every((line, index) => sameTerminalLine(line, next[index]))) {
     return { kind: 'append', lines: next.slice(previous.length) }
   }
   return { kind: 'reset' }

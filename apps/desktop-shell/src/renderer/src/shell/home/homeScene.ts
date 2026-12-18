@@ -22,7 +22,7 @@ import { buildSceneGraph, syncGraphBlobs, syncGraphPositions } from './homeScene
 import { placeSceneLabels, type SceneFloat } from './homeSceneLabels'
 import { installHoverShift } from './homeSceneHover'
 import { applySceneNodePositions, createSceneNodes, setSceneNodeStatus } from './homeSceneNodes'
-import { createSceneTerminal } from './homeSceneTerminal'
+import { createSceneTerminal, type SceneTerminalLine } from './homeSceneTerminal'
 import { sceneFlowSignatureOf, sceneGraphSignatureOf, terminalPatchOf } from './homeSceneUpdate'
 import type { ResolvedHomeFlow, ResolvedHomeScreen, ResolvedRoleStatus } from './homeScreenText'
 
@@ -155,17 +155,21 @@ export function mountHomeScene(
   const terminalWriter = createSceneTerminal(terminal, text.now)
   const logLine = terminalWriter.logLine
   const seedTerminal = (): void => {
-    const lines: { tone: string; text: string }[] = currentScreen.terminalIntro.map((line) => ({ tone: line.tone, text: line.text }))
+    const lines: SceneTerminalLine[] = currentScreen.terminalIntro.map((line) => ({
+      category: line.category,
+      text: line.text,
+      ...(line.segments === undefined ? {} : { segments: line.segments })
+    }))
     if (flowLogs) {
       for (const flow of currentScreen.flows) {
         if (flow.kind === 'external') {
-          lines.push({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
+          lines.push({ category: 'channel', text: `${text.terminal.channel} ${flow.title}` })
           continue
         }
         const from = byId(flow.from)?.role.name ?? ''
         const to = byId(flow.to)?.role.name ?? ''
-        lines.push({ tone: 'run', text: `${text.terminal.handoff} ${from} → ${to} · ${flow.title}` })
-        lines.push({ tone: 'ok', text: `${text.terminal.recv} ${to}` })
+        lines.push({ category: 'coordination', text: `${text.terminal.handoff} ${from} → ${to} · ${flow.title}` })
+        lines.push({ category: 'coordination', text: `${text.terminal.recv} ${to}` })
       }
     }
     terminalWriter.seed(lines, { repeatToFill: fillTerminal })
@@ -269,13 +273,13 @@ export function mountHomeScene(
       const master = nodes.states.find((node) => node.kind === 'external')
       if (master === undefined) return
       setSceneNodeStatus(master, 'active', text.status.active)
-      if (flowLogs) logLine({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
+      if (flowLogs) logLine({ category: 'channel', text: `${text.terminal.channel} ${flow.title}` })
       graph.channelPulse = 1
       const packet = spawnPacket(flow)
       await fly(packet, { x: master.x, y: master.y }, { x: master.x + 60, y: master.y - 58 }, 1200)
       packet.remove()
       setSceneNodeStatus(master, 'busy', text.status.busy)
-      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.sent} ${flow.title}` })
+      if (flowLogs) logLine({ category: 'channel', text: `${text.terminal.sent} ${flow.title}` })
       return
     }
 
@@ -303,7 +307,7 @@ export function mountHomeScene(
     })
 
     const packet = spawnPacket(flow)
-    if (flowLogs) logLine({ tone: 'run', text: `${text.terminal.handoff} ${from.role.name} → ${to.role.name} · ${flow.title}` })
+    if (flowLogs) logLine({ category: 'coordination', text: `${text.terminal.handoff} ${from.role.name} → ${to.role.name} · ${flow.title}` })
 
     const midX = (from.x + to.x) / 2
     const midY = (from.y + to.y) / 2
@@ -322,14 +326,14 @@ export function mountHomeScene(
     else setSceneNodeStatus(from, 'done', text.status.done)
     if (toIsMaster) {
       setSceneNodeStatus(to, 'active', text.status.active)
-      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
+      if (flowLogs) logLine({ category: 'coordination', text: `${text.terminal.recv} ${to.role.name}` })
     } else if (flow.tone === 'lime') {
       setSceneNodeStatus(to, 'done', text.status.done)
-      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.kept} ${to.role.name} · ${flow.title}` })
+      if (flowLogs) logLine({ category: 'coordination', text: `${text.terminal.kept} ${to.role.name} · ${flow.title}` })
     } else {
       const next: ResolvedRoleStatus = flow.toStatus ?? 'busy'
       setSceneNodeStatus(to, next, text.status[next])
-      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
+      if (flowLogs) logLine({ category: 'coordination', text: `${text.terminal.recv} ${to.role.name}` })
     }
   }
 
@@ -440,7 +444,7 @@ export function mountHomeScene(
     const patch = terminalPatchOf(terminalLines, nextLines)
     terminalLines = nextLines
     if (patch.kind === 'append') {
-      for (const line of patch.lines) logLine({ tone: line.tone, text: line.text })
+      for (const line of patch.lines) logLine(line)
     } else if (patch.kind === 'reset') {
       terminalWriter.clear()
       seedTerminal()

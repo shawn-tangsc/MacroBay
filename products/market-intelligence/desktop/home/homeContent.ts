@@ -41,9 +41,9 @@ export const homeContent: HomeScreenSnapshot = {
   title: t('生肖殿', 'Zodiac Hall'),
   terminalTitle: t('zsh · ~/zodiac-bus · live', 'zsh · ~/zodiac-bus · live'),
   terminalIntro: [
-    { tone: 'run', text: t('zodiac-bus · 密集网络首页 · 持续运转', 'zodiac-bus · dense bus home · always running') },
-    { tone: 'ok', text: t('READY 小道童调配中枢在线', 'READY chief dispatch online') },
-    { tone: 'gold', text: t('READY 祖师爷对外频道待命', 'READY founder channels standing by') }
+    { category: 'other', text: t('zodiac-bus · 密集网络首页 · 持续运转', 'zodiac-bus · dense bus home · always running') },
+    { category: 'coordination', text: t('READY 小道童调配中枢在线', 'READY chief dispatch online') },
+    { category: 'channel', text: t('READY 祖师爷对外频道待命', 'READY founder channels standing by') }
   ],
   duty: {
     actorId: 'external',

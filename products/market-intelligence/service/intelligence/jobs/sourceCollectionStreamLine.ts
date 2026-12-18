@@ -1,4 +1,4 @@
-import { appendHallLine, type HallLineTone } from '@platform/agent-hall'
+import { appendHallLine, hallLineSegmentsWithDanger } from '@platform/agent-hall'
 
 import type { ZodiacActorKey } from '../../../contracts/workLog'
 import { agentRoles } from '../../../contracts/agentRoles'
@@ -72,9 +72,19 @@ function sourceNameOf(sourceId: string, language: 'zh-CN' | 'en-US'): string {
   return language === 'en-US' ? definition.displayName : definition.displayNameZh ?? definition.displayName
 }
 
-function appendLine(tone: HallLineTone, text: string): void {
+const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
+
+/** 采集固定一类（`collect`，无论角色与结果）；失败词按生命周期词单独标红。 */
+function appendLine(text: string, dangerWord?: string): void {
   if (text.trim() === '') return
-  appendHallLine({ tone, text })
+  const segments = dangerWord === undefined
+    ? undefined
+    : hallLineSegmentsWithDanger(text, dangerWord, { occurrence: 'first' })
+  appendHallLine({
+    category: 'collect',
+    text,
+    ...(segments === undefined ? {} : { segments })
+  })
 }
 
 export type SourceCollectionStreamOutcome = Readonly<{
@@ -109,10 +119,10 @@ export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: stri
       if (settled) return
       settled = true
       if (outcome.counts === undefined) {
-        appendLine('ok', resolveProductTextKey(language, `${STREAM}.sourceCollectionDone`, base))
+        appendLine(resolveProductTextKey(language, `${STREAM}.sourceCollectionDone`, base))
         return
       }
-      appendLine('ok', resolveProductTextKey(language, `${STREAM}.sourceCollectionDoneWithCount`, {
+      appendLine(resolveProductTextKey(language, `${STREAM}.sourceCollectionDoneWithCount`, {
         ...base,
         added: outcome.counts.appended
       }))
@@ -125,10 +135,13 @@ export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: stri
         : outcome.reasonCode === 'collect.empty'
           ? resolveProductTextKey(language, `${STREAM}.sourceCollectionEmptyReason`)
           : ''
-      appendLine('mag', resolveProductTextKey(language, `${STREAM}.sourceCollectionFailed`, {
-        ...base,
-        reason: reason === '' ? resolveProductTextKey(language, `${STREAM}.sourceCollectionUnknownReason`) : reason
-      }))
+      appendLine(
+        resolveProductTextKey(language, `${STREAM}.sourceCollectionFailed`, {
+          ...base,
+          reason: reason === '' ? resolveProductTextKey(language, `${STREAM}.sourceCollectionUnknownReason`) : reason
+        }),
+        resolveProductTextKey(language, `${STATUS}.failed`)
+      )
     }
   })
 }

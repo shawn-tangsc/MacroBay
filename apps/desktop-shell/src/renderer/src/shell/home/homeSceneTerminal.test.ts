@@ -18,7 +18,7 @@ function terminalWithGeometry(clientHeight = 40, rowHeight = 20): HTMLDivElement
 }
 
 function lines(count: number) {
-  return Array.from({ length: count }, (_, index) => ({ tone: 'run', text: `line-${index}` }))
+  return Array.from({ length: count }, (_, index) => ({ category: 'analysis' as const, text: `line-${index}` }))
 }
 
 describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', () => {
@@ -50,7 +50,7 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     expect(terminal.firstElementChild?.textContent).toContain(`line-${HALL_STREAM_LIMIT + 19}`)
     expect(terminal.lastElementChild?.textContent).toContain('line-20')
 
-    writer.logLine({ tone: 'ok', text: 'new-line' })
+    writer.logLine({ category: 'collect', text: 'new-line' })
     expect(terminal.children).toHaveLength(100)
     expect(terminal.firstElementChild?.textContent).toContain('new-line')
     expect(terminal.lastElementChild?.textContent).toContain('line-21')
@@ -76,12 +76,12 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     // seed 时在顶部，滚到中间。
     scrollTop = 80
     const before = terminal.children.length
-    writer.logLine({ tone: 'ok', text: 'incoming' })
+    writer.logLine({ category: 'collect', text: 'incoming' })
     expect(terminal.children.length).toBe(before + 1)
     expect(scrollTop).toBe(100)
     // 读者回到顶部：新行插在最前，保持顶部跟随最新。
     scrollTop = 0
-    writer.logLine({ tone: 'ok', text: 'incoming-2' })
+    writer.logLine({ category: 'collect', text: 'incoming-2' })
     expect(scrollTop).toBe(0)
   })
 
@@ -95,5 +95,53 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     expect(demo.children.length).toBeGreaterThan(3)
     expect(demo.children.length).toBeLessThanOrEqual(HALL_STREAM_LIMIT)
     expect(demo.scrollHeight).toBeLessThanOrEqual(202)
+  })
+})
+
+describe('首页 zsh 终端：整行类别色 + 只有 danger 段标红', () => {
+  it('分段拼回原文；row 带 data-category，只有 danger 段是 .mbh-row-danger', () => {
+    const terminal = terminalWithGeometry(40)
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.logLine({
+      category: 'analysis',
+      text: '子鼠 · 行情观察 · 失败',
+      segments: [{ text: '子鼠 · 行情观察 · ' }, { text: '失败', danger: true }]
+    })
+    const row = terminal.firstElementChild as HTMLElement
+    expect(row.dataset.category).toBe('analysis')
+    expect(row.textContent).toBe('09:00 子鼠 · 行情观察 · 失败')
+    expect([...row.querySelectorAll('.mbh-row-danger')].map((node) => node.textContent)).toEqual(['失败'])
+  })
+
+  it('渲染层不搜词：普通文字含「失败」也不标红；分段拼不回原文按纯文本渲染不染色', () => {
+    const terminal = terminalWithGeometry(40)
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.logLine({ category: 'other', text: '普通内容成功与失败' })
+    writer.logLine({
+      category: 'analysis',
+      text: '原文整行',
+      segments: [{ text: '拼不回', danger: true }]
+    })
+    const rows = [...terminal.querySelectorAll('.mbh-row')]
+    // 最新在上：rows[0] 是后写的「原文整行」，rows[1] 是含「失败」二字的普通行。
+    expect(rows[0]?.textContent).toBe('09:00 原文整行')
+    expect(rows[1]?.textContent).toBe('09:00 普通内容成功与失败')
+    expect(rows[0]?.querySelector('.mbh-row-danger')).toBeNull()
+    expect(rows[1]?.querySelector('.mbh-row-danger')).toBeNull()
+    expect(rows[1]?.getAttribute('data-category')).toBe('other')
+  })
+
+  it('类别色 token 与危险色都在首页变量区，行按 data-category 上色', () => {
+    const css = readFileSync(join(import.meta.dirname, 'home.css'), 'utf8')
+    for (const name of ['collect', 'analysis', 'content', 'channel', 'coordination', 'other', 'danger']) {
+      expect(css).toContain(`--mbh-cat-${name}`)
+    }
+    expect(css).toMatch(/\.mbh-term \.mbh-row\[data-category='collect'\][^{]*\{[^}]*var\(--mbh-cat-collect\)/)
+    expect(css).toMatch(/\.mbh-term \.mbh-row-danger[^{]*\{[^}]*var\(--mbh-cat-danger\)/)
+  })
+
+  it('渲染层源码不搜「失败」/`failed` 词表：分段只由 danger 标记决定', () => {
+    const source = readFileSync(join(import.meta.dirname, 'homeSceneTerminal.ts'), 'utf8')
+    expect(source).not.toMatch(/失败|failed/iu)
   })
 })

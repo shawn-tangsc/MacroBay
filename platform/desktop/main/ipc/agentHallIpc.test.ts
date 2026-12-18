@@ -80,10 +80,10 @@ describe('agentHall.* 平台通道', () => {
     const handlers = installIpc()
     const stream = handlers.get(IpcChannels.agentHallStream)!
     expect(stream({})).toEqual({ state: 'available', lines: [] })
-    appendHallLine({ tone: 'run', text: 'line-1' })
+    appendHallLine({ category: 'analysis', text: 'line-1' })
     expect(stream({})).toEqual({
       state: 'available',
-      lines: [expect.objectContaining({ seq: 1, tone: 'run', text: 'line-1' })]
+      lines: [expect.objectContaining({ seq: 1, category: 'analysis', text: 'line-1' })]
     })
   })
 

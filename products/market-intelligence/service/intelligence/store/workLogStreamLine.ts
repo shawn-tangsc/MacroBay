@@ -13,7 +13,12 @@ import {
   workLogLifecycleStatuses,
   type WorkLogAction
 } from '@platform/agent-hall/contracts/workLog'
-import { appendHallLine, type HallLineTone } from '@platform/agent-hall/runtime/hallStreamLog'
+import {
+  appendHallLine,
+  hallLineSegmentsWithDanger,
+  type HallLineCategory,
+  type HallLineSegment
+} from '@platform/agent-hall/runtime/hallStreamLog'
 import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
@@ -24,6 +29,7 @@ const HALL = 'pages.intelligence.portal.dashboard.workLog.hall'
 const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
 
 export type HallStreamLineInput = Readonly<{
+  workKey: string
   actorKey: string
   titleKey: string
   titleParams?: Readonly<Record<string, unknown>>
@@ -57,15 +63,44 @@ function lifecycleOf(status: string): string {
   return (workLogLifecycleStatuses as readonly string[]).includes(mapped) ? mapped : 'running'
 }
 
-function toneOf(lifecycle: string, relation: 'handoff' | 'accepted' | null): HallLineTone {
-  if (relation === 'handoff') return 'gold'
-  if (lifecycle === 'succeeded') return 'ok'
-  if (lifecycle === 'failed') return 'mag'
-  if (lifecycle === 'running' || lifecycle === 'queued') return 'run'
-  return 'dim'
+const WORK_LOG_TITLE_PREFIX = 'pages.intelligence.portal.dashboard.workLog.title.'
+const CONTENT_TITLE_SUFFIXES = ['.snake.aiAction', '.rabbit.aiAction'] as const
+const CHANNEL_TITLE_SUFFIX = '.ox.calendarBroadcast'
+
+/**
+ * 行类别（界面设计 2026-12-18 口径，按顺序判第一条命中）：
+ * 1. 协调/群任务：有 handoff/acceptedFrom 或 workKey 以 `group:` 开头（采集行由写入方固定标 collect）；
+ * 2. 固定角色：chief → 协调（调配中枢），channel-bot → 频道（对外频道）；
+ * 3. 标题键后缀：`.snake.aiAction`/`.rabbit.aiAction` → 内容；`.ox.calendarBroadcast` → 频道；
+ *    其余已知 `workLog.title.*` → 分析；
+ * 4. 其他。
+ */
+export function hallStreamCategoryOf(
+  input: Readonly<{
+    actorKey: string
+    titleKey: string
+    workKey: string
+    handoffTo?: string
+    acceptedFrom?: string
+  }>
+): HallLineCategory {
+  const hasRelation =
+    (typeof input.handoffTo === 'string' && input.handoffTo.trim() !== '')
+    || (typeof input.acceptedFrom === 'string' && input.acceptedFrom.trim() !== '')
+  if (hasRelation || input.workKey.startsWith('group:')) return 'coordination'
+  if (input.actorKey === 'chief') return 'coordination'
+  if (input.actorKey === 'channel-bot') return 'channel'
+  if (CONTENT_TITLE_SUFFIXES.some((suffix) => input.titleKey.endsWith(suffix))) return 'content'
+  if (input.titleKey.endsWith(CHANNEL_TITLE_SUFFIX)) return 'channel'
+  if (input.titleKey.startsWith(WORK_LOG_TITLE_PREFIX)) return 'analysis'
+  return 'other'
 }
 
-export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{ tone: HallLineTone; text: string }> {
+export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
+  category: HallLineCategory
+  text: string
+  segments?: readonly HallLineSegment[]
+}> {
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
   const params = stringParamsOf(input.titleParams)
@@ -99,17 +134,30 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{ ton
     title: titleText,
     result: suffix === '' ? resultWord : suffix
   })
-  return Object.freeze({ tone: toneOf(lifecycle, relation), text })
+  const failedWord = resolveProductTextKey(language, `${STATUS}.failed`)
+  const segments = lifecycle === 'failed' && relation === null
+    ? hallLineSegmentsWithDanger(text, failedWord, { occurrence: 'last' })
+    : undefined
+  return Object.freeze({
+    category: hallStreamCategoryOf(input),
+    text,
+    ...(segments === undefined ? {} : { segments })
+  })
 }
 
 export function appendWorkLogStreamLine(input: HallStreamLineInput): void {
   const line = hallStreamLineTextOf(input)
   if (line.text.trim() === '') return
-  appendHallLine(line)
+  appendHallLine({
+    category: line.category,
+    text: line.text,
+    ...(line.segments === undefined ? {} : { segments: line.segments })
+  })
 }
 
 /** 机械层（`recordWork` / `beginAgentTask`）入参 → 概览行入参：动作即结果，交接带目标。 */
 export function hallStreamLineInputOfRuntime(input: Readonly<{
+  workKey: string
   actorKey: string
   event: WorkLogAction
   titleKey: string
@@ -119,6 +167,7 @@ export function hallStreamLineInputOfRuntime(input: Readonly<{
   acceptedFrom?: string
 }>): HallStreamLineInput {
   return Object.freeze({
+    workKey: input.workKey,
     actorKey: input.actorKey,
     titleKey: input.titleKey,
     ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),

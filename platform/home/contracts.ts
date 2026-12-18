@@ -13,6 +13,7 @@
  * 本文件只放形状与闭集：不放默认值、不放文案、不放校验逻辑（校验在 `readHomeContent.ts`）。
  */
 import type { LocalizedText } from '../product-manifest'
+import { HALL_LINE_CATEGORIES, type HallLineCategory } from '../agent-hall/contracts/stream'
 
 /** 座位性质（闭集）。只影响节点尺寸与连线分组，不携带业务含义。 */
 export const HOME_ROLE_KINDS = ['lead', 'external', 'member'] as const
@@ -33,9 +34,9 @@ export const HOME_ROLE_LIMIT = 14
 export const HOME_TASK_TONES = ['default', 'token', 'fail'] as const
 export type HomeTaskTone = (typeof HOME_TASK_TONES)[number]
 
-/** 终端行语气（闭集）。 */
-export const HOME_TERMINAL_TONES = ['dim', 'run', 'ok', 'gold', 'mag'] as const
-export type HomeTerminalTone = (typeof HOME_TERMINAL_TONES)[number]
+/** 终端行类别（闭集，与 zsh 流水同一份类别表）。 */
+export const HOME_TERMINAL_CATEGORIES = HALL_LINE_CATEGORIES
+export type HomeTerminalCategory = HallLineCategory
 
 /** 任务包语气（闭集）。 */
 export const HOME_FLOW_TONES = ['default', 'gold', 'mag', 'lime'] as const
@@ -83,9 +84,17 @@ export interface HomeTask {
   note?: LocalizedText
 }
 
-export interface HomeTerminalLine {
-  tone: HomeTerminalTone
+export interface HomeTerminalSegment {
   text: LocalizedText
+  /** 只有危险结果词这一段用红色；其余段跟随整行类别色。 */
+  danger?: true
+}
+
+export interface HomeTerminalLine {
+  category: HomeTerminalCategory
+  text: LocalizedText
+  /** 可选分段：拼接后必须与 text 逐字相同。 */
+  segments?: readonly HomeTerminalSegment[]
 }
 
 export interface HomeFlow {

@@ -268,7 +268,11 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   return Object.freeze({
     title: platformText[language].nav.home,
     terminalTitle: homeCopy.terminal.title,
-    terminalIntro: Object.freeze(input.lines.map((line) => Object.freeze({ tone: line.tone, text: line.text }))),
+    terminalIntro: Object.freeze(input.lines.map((line) => Object.freeze({
+      category: line.category,
+      text: line.text,
+      ...(line.segments === undefined ? {} : { segments: line.segments })
+    }))),
     duty,
     usage,
     roles: Object.freeze(roles),

@@ -19,8 +19,8 @@ import type {
   HomeScreenSnapshot,
   HomeTask,
   HomeTaskTone,
-  HomeTerminalLine,
-  HomeTerminalTone
+  HomeTerminalCategory,
+  HomeTerminalLine
 } from '@platform/home/contracts'
 import type { LocalizedText } from '@platform/product-manifest'
 
@@ -45,7 +45,13 @@ export type ResolvedHomeFloat = Omit<HomeFloat, 'text'> & { text: string }
 
 export type ResolvedHomeDuty = Omit<HomeDutyStrip, 'label' | 'facts'> & { label: string; facts: readonly string[] }
 
-export type ResolvedHomeTerminalLine = Omit<HomeTerminalLine, 'text'> & { text: string }
+export type ResolvedHomeTerminalSegment = Readonly<{ text: string; danger?: true }>
+
+export type ResolvedHomeTerminalLine = Readonly<{
+  category: HomeTerminalCategory
+  text: string
+  segments?: readonly ResolvedHomeTerminalSegment[]
+}>
 
 export type ResolvedHomeScreen = {
   title: string
@@ -71,7 +77,7 @@ export type ResolvedRoleKind = HomeRoleKind
 export type ResolvedRoleStatus = HomeRoleStatus
 export type ResolvedFlowTone = HomeFlowTone
 export type ResolvedTaskTone = HomeTaskTone
-export type ResolvedTerminalTone = HomeTerminalTone
+export type ResolvedTerminalCategory = HomeTerminalCategory
 
 export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLanguage): ResolvedHomeScreen {
   const text = (value: LocalizedText): string => pickHomeText(value, language)
@@ -112,7 +118,18 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
   return Object.freeze({
     title: text(screen.title),
     terminalTitle: text(screen.terminalTitle),
-    terminalIntro: screen.terminalIntro.map<ResolvedHomeTerminalLine>((line) => ({ tone: line.tone, text: text(line.text) })),
+    terminalIntro: screen.terminalIntro.map<ResolvedHomeTerminalLine>((line) => ({
+      category: line.category,
+      text: text(line.text),
+      ...(line.segments === undefined
+        ? {}
+        : {
+            segments: line.segments.map((segment) => ({
+              text: text(segment.text),
+              ...(segment.danger === true ? { danger: true as const } : {})
+            }))
+          })
+    })),
     duty: {
       label: text(screen.duty.label),
       facts: screen.duty.facts.map(text),

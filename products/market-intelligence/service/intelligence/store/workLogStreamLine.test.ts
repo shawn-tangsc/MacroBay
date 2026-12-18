@@ -11,6 +11,7 @@ import { registerAgentHallIpc } from '@platform/desktop/main/ipc/agentHallIpc'
 
 import { resetHallStreamLanguageForTests, setHallStreamLanguage } from '../workLogStreamLanguage'
 import { createWorkLogStore } from './workLogStore'
+import { hallStreamCategoryOf, hallStreamLineTextOf } from './workLogStreamLine'
 
 const TITLE_RAT = 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction'
 const TITLE_OX = 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction'
@@ -112,5 +113,39 @@ describe('工作记录顺带写 zsh 流水（§9.5）', () => {
     expect(english).toContain('Rat')
     expect(english).toContain('Running')
     expect(english).not.toContain('子鼠')
+  })
+})
+
+describe('zsh 流水类别与失败分段（界面设计 2026-12-18 口径）', () => {
+  const base = { workKey: 'run:x', actorKey: 'zodiac-rat', titleKey: TITLE_RAT, status: 'running' } as const
+
+  it('六类按顺序判：协调/群任务 → 固定角色 → 标题后缀 → 其他', () => {
+    expect(hallStreamCategoryOf({ ...base, workKey: 'group:g1' })).toBe('coordination')
+    expect(hallStreamCategoryOf({ ...base, handoffTo: 'zodiac-ox' })).toBe('coordination')
+    expect(hallStreamCategoryOf({ ...base, acceptedFrom: 'zodiac-ox' })).toBe('coordination')
+    expect(hallStreamCategoryOf({ ...base, actorKey: 'chief', titleKey: 'workLog.hall.chiefDispatch' })).toBe('coordination')
+    expect(hallStreamCategoryOf({ ...base, actorKey: 'channel-bot', titleKey: 'workLog.hall.channelReply' })).toBe('channel')
+    expect(hallStreamCategoryOf({ ...base, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction' })).toBe('content')
+    expect(hallStreamCategoryOf({ ...base, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rabbit.aiAction' })).toBe('content')
+    expect(hallStreamCategoryOf({ ...base, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.calendarBroadcast' })).toBe('channel')
+    expect(hallStreamCategoryOf(base)).toBe('analysis')
+    expect(hallStreamCategoryOf({ ...base, titleKey: 'internal.unknown.key' })).toBe('other')
+  })
+
+  it('失败行：分段拼回原文逐字不变，只有状态词那一段标危险；非失败不加危险段', () => {
+    const failed = hallStreamLineTextOf({ ...base, status: 'failed' })
+    expect(failed.category).toBe('analysis')
+    expect(failed.segments?.map((segment) => segment.text).join('')).toBe(failed.text)
+    expect(failed.segments?.filter((segment) => segment.danger === true)).toEqual([{ text: '失败', danger: true }])
+    expect(hallStreamLineTextOf(base).segments).toBeUndefined()
+    expect(hallStreamLineTextOf({ ...base, status: 'succeeded' }).segments).toBeUndefined()
+  })
+
+  it('英文失败词取同一套状态词文案 Failed', () => {
+    setHallStreamLanguage('en-US')
+    const failed = hallStreamLineTextOf({ ...base, status: 'failed' })
+    expect(failed.segments?.filter((segment) => segment.danger === true).map((segment) => segment.text)).toEqual(['Failed'])
+    expect(failed.segments?.map((segment) => segment.text).join('')).toBe(failed.text)
+    setHallStreamLanguage('zh-CN')
   })
 })

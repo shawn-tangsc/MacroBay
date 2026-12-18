@@ -14,7 +14,7 @@ function validSnapshot(): Record<string, unknown> {
   return {
     title: text('总览'),
     terminalTitle: text('shell'),
-    terminalIntro: [{ tone: 'run', text: text('boot') }],
+    terminalIntro: [{ category: 'other', text: text('boot') }],
     duty: { actorId: 'beta', label: text('值守'), facts: [text('今日 —')] },
     usage: { title: text('用量'), meta: text('演示') },
     roles: [

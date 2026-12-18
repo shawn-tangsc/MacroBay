@@ -18,7 +18,7 @@ import {
   HOME_ROLE_LIMIT,
   HOME_ROLE_STATUSES,
   HOME_TASK_TONES,
-  HOME_TERMINAL_TONES,
+  HOME_TERMINAL_CATEGORIES,
   type HomeDutyStrip,
   type HomeFloat,
   type HomeFlow,
@@ -31,8 +31,9 @@ import {
   type HomeScreenSnapshot,
   type HomeTask,
   type HomeTaskTone,
+  type HomeTerminalCategory,
   type HomeTerminalLine,
-  type HomeTerminalTone,
+  type HomeTerminalSegment,
   type HomeUsageCopy
 } from './contracts'
 import type { LocalizedText } from '../product-manifest'
@@ -141,11 +142,26 @@ function parseTask(entry: unknown, where: string, roleIds: ReadonlySet<string>):
   })
 }
 
-function parseTerminalLine(entry: unknown, where: string): HomeTerminalLine {
-  const record = objectOf(entry, where, ['tone', 'text'])
+function parseTerminalSegment(entry: unknown, where: string): HomeTerminalSegment {
+  const record = objectOf(entry, where, ['text', 'danger'])
+  if (record.danger !== undefined && record.danger !== true) fail(`${where}.danger`, 'must be true when present')
   return Object.freeze({
-    tone: oneOf<HomeTerminalTone>(record.tone, HOME_TERMINAL_TONES, `${where}.tone`),
-    text: textOf(record.text, `${where}.text`)
+    text: textOf(record.text, `${where}.text`),
+    ...(record.danger === true ? { danger: true as const } : {})
+  })
+}
+
+function parseTerminalLine(entry: unknown, where: string): HomeTerminalLine {
+  const record = objectOf(entry, where, ['category', 'text', 'segments'])
+  const segments = record.segments === undefined
+    ? undefined
+    : arrayOf(record.segments, `${where}.segments`).map((segment, index) =>
+        parseTerminalSegment(segment, `${where}.segments[${index}]`)
+      )
+  return Object.freeze({
+    category: oneOf<HomeTerminalCategory>(record.category, HOME_TERMINAL_CATEGORIES, `${where}.category`),
+    text: textOf(record.text, `${where}.text`),
+    ...(segments === undefined ? {} : { segments: Object.freeze(segments) })
   })
 }
 

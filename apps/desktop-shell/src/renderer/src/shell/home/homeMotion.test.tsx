@@ -16,7 +16,7 @@ import type { ResolvedHomeScreen } from './homeScreenText'
 const SNAPSHOT: ResolvedHomeScreen = {
   title: '生肖殿',
   terminalTitle: 'shell · demo',
-  terminalIntro: [{ tone: 'run', text: 'boot' }],
+  terminalIntro: [{ category: 'other', text: 'boot' }],
   duty: { actorId: 'lead', label: '值守', facts: ['今日 —'] },
   usage: { title: '用量', meta: '演示' },
   roles: [

@@ -351,6 +351,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     if (ownTransaction) emitNow(seq)
     else scheduleAfterCommit(seq)
     queueStreamLine(seq, {
+      workKey: entry.workKey,
       actorKey: entry.actorKey,
       titleKey: entry.titleKey,
       ...(normalized.titleParams === undefined ? {} : { titleParams: normalized.titleParams }),
