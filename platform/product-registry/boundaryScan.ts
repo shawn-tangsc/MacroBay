@@ -6,6 +6,9 @@
  * 悄悄扫不到东西，而守卫照样「绿」——这是最难被发现的一种假绿。
  *
  * 只做文本/路径解析，不做类型检查：边界守卫要在评审时给人一眼看懂的理由。
+ *
+ * 产品词门禁的文件级永久豁免（唯一）：本文件就是边界扫描实现，`@products/` 与 `../../products/`
+ * 字符串是判据不是依赖，因此不进 `check-product-vocabulary` 的欠账。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
