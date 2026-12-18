@@ -88,3 +88,23 @@ export function createNewsArrivalNotifier(input: Readonly<{
     await notifyNewsArrival(input.submit, notice, readNewsMagnitudeOfMaterials(materials))
   }
 }
+
+/**
+ * 判读素材的写口（2026-12-19 到达提醒「只发首次」）：返回**写入侧的事实**——
+ * `true` = 这次是该 `itemId` 的第一次 interpretation 侧写入；`false` = 此前已有过。
+ *
+ * 判据是「此前有没有过 interpretation 侧行」，不是「此前有没有量级」：第一次没量级、
+ * 第二次补出量级也不能当成新到达。**不查通知表**——那是结果，不是「这条新闻是否已判读过」的事实。
+ * 抽成工厂只为体积门禁（装配文件在基线上，只能变小）。
+ */
+export function createNewsMaterialWriter(
+  store: NewsMaterialStore
+): NonNullable<AnalysisLinePersistDeps['recordNewsMaterials']> {
+  return (rows) => {
+    const itemId = rows[0]?.itemId
+    if (itemId === undefined) return false
+    const first = !store.listByItem(itemId).some(row => row.source === 'interpretation')
+    store.append(rows)
+    return first
+  }
+}

@@ -493,7 +493,7 @@ it('素材写成功之后才请求到达提醒，并带上这一条的身份（2
     }).run
     expect(repository.claimRun(run.id, later)).toBe(true)
     const order: string[] = []
-    const recordNewsMaterials = vi.fn(() => { order.push('materials') })
+    const recordNewsMaterials = vi.fn(() => { order.push('materials'); return true })
     const notifyNewsArrivalFromMaterials = vi.fn(async (_input: Record<string, unknown>) => {
       order.push('notice')
     })
@@ -530,6 +530,40 @@ it('素材写失败就不请求到达提醒（不拿没落库的量级弹）', a
     await lineFor('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news-arrival-failed',
       recordNewsMaterials: () => { throw new Error('disk full') },
+      notifyNewsArrivalFromMaterials
+    })
+
+    expect(notifyNewsArrivalFromMaterials).not.toHaveBeenCalled()
+  } finally {
+    repository.close()
+  }
+})
+
+it('同一 itemId 的第二次判读不再请求到达提醒（只发首次）', async () => {
+  // 产品经理 2026-12-19：旧新闻/同一事件组重新判读都不再发；判据由素材写口出「这是不是首次
+  // interpretation 侧写入」。这里模拟写口返回 false（此前已写过），提醒侧不能自己改判。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    const triggered = snapshot(true)
+    const facts = [{ ...triggered.facts[0]!, subjectLabel: '某条新闻标题', sourceId: 'binance-square-news' }]
+    const withNews = {
+      ...triggered, facts,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withNews)
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-arrival-second' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withNews.id, snapshotHash: withNews.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const notifyNewsArrivalFromMaterials = vi.fn(async () => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: withNews, now: later, idFactory: () => 'mi-as-news-arrival-second',
+      recordNewsMaterials: () => false,
       notifyNewsArrivalFromMaterials
     })
 

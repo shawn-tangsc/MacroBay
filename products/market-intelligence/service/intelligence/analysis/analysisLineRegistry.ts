@@ -71,7 +71,16 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 把这次判读拆出的**素材行**写进素材表（用户 2026-12-13：按字段存，不按整段存）。
    * 表归评分侧那条线建，这里只交行；不注入＝不写（老装配一字不变），写失败只记诊断、不改判读结果。
    */
-  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => void
+  /**
+   * 把这次判读拆出的素材行写进素材表（用户 2026-12-13：按字段存，不按整段存）。
+   * 表归评分侧那条线建，这里只交行；不注入＝不写，写失败只记诊断、不改判读结果。
+   *
+   * 返回值是**写入侧出的事实**（2026-12-19 到达提醒「只发首次」）：`true` = 这次是该
+   * `itemId` 的第一次判读侧写入；`false`/`undefined` = 此前已有判读侧写入（老装配按不是首次处理）。
+   * 判据必须是「此前有没有过 interpretation 侧写入」，不是「此前有没有量级」——第一次没量级、
+   * 第二次补出量级也不能当成新到达。
+   */
+  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => boolean | void
   /**
    * 桌面到达提醒（2026-12-19 行为修复）：**素材写成功之后**调用。
    *

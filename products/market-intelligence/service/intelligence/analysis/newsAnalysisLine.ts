@@ -130,9 +130,10 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再从整段原文里解析。
     // 写失败只记一行诊断——素材是附加物，不许把一次成功的判读变成失败。
     let materialsWritten = false
+    let firstInterpretation = false
     if (deps.recordNewsMaterials !== undefined) {
       try {
-        deps.recordNewsMaterials(newsInterpretationMaterialRowsOf(record, deps.now))
+        firstInterpretation = deps.recordNewsMaterials(newsInterpretationMaterialRowsOf(record, deps.now)) === true
         materialsWritten = true
       } catch (error) {
         console.log(JSON.stringify({
@@ -147,7 +148,7 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
      * 而那一格没有写入点，提醒恒不触发。现在改在素材真的写下去之后：读口从 `news_material`
      * 取量级（装配侧），这里只交这一条的身份；写失败不发，抛错不影响已经成功的判读。
      */
-    if (materialsWritten && deps.notifyNewsArrivalFromMaterials !== undefined
+    if (materialsWritten && firstInterpretation && deps.notifyNewsArrivalFromMaterials !== undefined
       && publishedAt !== undefined && newsTitle !== undefined && newsTitle.length > 0) {
       try {
         await deps.notifyNewsArrivalFromMaterials({
