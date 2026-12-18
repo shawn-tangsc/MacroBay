@@ -1,8 +1,8 @@
 import { Button } from 'antd'
-import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { CircleSlash, Info, RefreshCw, TriangleAlert } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 import { Popover } from '@platform/ui/components/popover'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
@@ -15,6 +15,7 @@ import type {
   SentimentOptionsCardResult
 } from '../../../../contracts/intelligenceQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { cardZodiacIdentityFor } from '../../../pages/intelligence/cardZodiacIdentity'
 import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
 import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
 import { deribitOptionsUrl } from '../../../pages/intelligence/optionsExpiryVenueLink'
@@ -103,6 +104,8 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   cellOff?: SourceCellOff
 }>): React.ReactElement {
   const dataText = useProductTextKey()
+  // 身份解析（哪只动物配这个模块）归产品；徽记的画法在平台件里。
+  const zodiacIdentity = cardZodiacIdentityFor({ moduleId: 'fear-greed' }, dataText)
   /** 偏斜格名点开的地址（Deribit 的 BTC 期权页）；来源定义表给不出基址时是 undefined，退回纯文字。 */
   const skewSourceUrl = deribitOptionsUrl('BTC')
   const result = state.state === 'available' ? state.result : undefined
@@ -151,8 +154,8 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
         三个名字跟着三列一起收起来，下面已经被一张状态面替掉，留着名字等于给空格子立标题。 */}
     <div className="mi-defensive-premium__topbar">
       <div className="mi-defensive-premium__topbar-lead" data-card-head>
-        <CardZodiacMark moduleId="fear-greed" glyphOnly />
-        <h2 id={TITLE_ID} data-card-title-with-zodiac><CardZodiacName moduleId="fear-greed" /><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
+        <IdentityBadge {...zodiacIdentity} glyphOnly />
+        <h2 id={TITLE_ID} data-card-title-with-zodiac><IdentityBadgeName {...zodiacIdentity} /><span className="identity-badge__card-name">{text.title}</span></h2>
         {/* 警告灯在徽记与卡名之间（用户 2026-12-09）。DOM 写在 h2 之后、靠 order 排到第 2 位：
             读屏先念卡名，再念状态词。颜色只是第二信号，读屏名是「已更新／可能有旧数据／这次没读到／未启用」四句里的一句。 */}
         <span data-card-head-light><CardStatusLight tone={statusTone} /></span>

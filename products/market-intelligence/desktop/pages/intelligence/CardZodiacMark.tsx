@@ -1,24 +1,22 @@
-import './cardZodiacMark.css'
+import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { analysisPosterBadgeFor, analysisPosterBadgeKeyFor } from './analysisPosterBadges'
-import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
+import { cardZodiacIdentityFor } from './cardZodiacIdentity'
 
 /**
- * 看板卡标题前的生肖徽记：**22px 圆框 + emoji + 干支名**（用户 2026-12-04「这里几个标题前，
- * 也给我加上生肖和头像」；形态由界面设计 2026-12-04 签字，与时间轴同一套几何）。
+ * 看板卡标题前的身份徽记 —— **产品侧适配层**。
  *
- * 五条约束，缺一条就红：
+ * 画法已经搬进 `platform/ui/components/identity-badge`（四个消费者里有三个不在本产品里，
+ * 放产品里会逼它们反向 import）。这里只剩本产品的**身份解析**：模块 id → 那枚徽记的形状 /
+ * emoji / 色 token / 干支名 / 头像，全部来自 `analysisPosterBadges`、`zodiacBadgeImages`
+ * 与产品词表，零字面量（`cardZodiacIdentityFor` 里有三条逐字相同的规矩）。
  *
- * 1. **值只从唯一表取**：emoji 与色 token 走 `analysisPosterBadgeFor`（与时间轴同一枚键），
- *    干支名走 `triggerOrigin.zodiac.<key>`（与 `analysisPosterBadgeNameOf` 同一份文案）。零字面量。
- * 2. **颜色靠注入**：根节点写 `--mi-badge-color`，与 `AnalysisEntryBadge` 一字不差——
- *    不注入就退回 `var(--border)`，十二枚色等于没用。
- * 3. **不改布局**：`inline-flex` + `flex: none`，与标题同一行；不加新行、不动 ⓘ 与右角动作。
- * 4. **左缘对齐靠框**：框固定 `--mi-badge-box`（22px）。**不给干支名设固定宽度**——
- *    中文干支都是两字天然齐，设了固定位英文（Rat / Tiger / Dragon）反而空出一截。
- * 5. **窄档不写降级**：承载「卡宽」的容器今天不存在（唯有看板级容器，拿它顶替就是一条
- *    从未匹配过任何节点的死规则）；四档实测全部放得下。将来真出现更窄的卡档再加 `@container`。
+ * 为什么还留一层而不是让调用点直接渲染平台件：驾驶舱那条链按 `zodiac.mark` / `zodiac.name`
+ * 的形状注入（`DerivativesUiRuntime`），这一层就是那个形状的实现；等驾驶舱改直接 import
+ * 平台件（S4），这个文件随之删掉。
+ *
+ * 几何与文案在平台件里，这里**一个字都不写**：22px 框、分隔符、身份名继承标题字号都在
+ * `identityBadge.css` / `identityBadgeText.ts`。
  */
 export function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readonly<{
   /** 模块 id（与徽记表同一闭集）。与 `category` 二选一，模块优先。 */
@@ -35,40 +33,11 @@ export function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readon
   glyphOnly?: boolean
 }>): React.ReactElement | null {
   const resolve = useProductTextKey()
-  const key = analysisPosterBadgeKeyFor({
+  const identity = cardZodiacIdentityFor({
     ...(moduleId === undefined ? {} : { moduleId }),
     ...(category === undefined ? {} : { category })
-  })
-  const badge = analysisPosterBadgeFor({
-    ...(moduleId === undefined ? {} : { moduleId }),
-    ...(category === undefined ? {} : { category })
-  })
-  const zodiac = resolve(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${key}`)
-  // 来源未知不配生肖（用户 2026-12-03）：没有 emoji 也没有干支名时整枚不出现，不留空框占位。
-  if (badge.emoji === '' || zodiac === '') return null
-  /**
-   * 有真头像的生肖画图（用户 2026-12-06：鸡、兔换 agent 头像，三处同一张图）。
-   * 这里**只换图源，不动尺寸**——卡标题位固定 22px（2026-12-09 改），与时间轴那 26px 不是一个档，
-   * 也不该并成一档。
-   */
-  const image = analysisZodiacBadgeImageOf(key)
-  return <span
-    className="mi-card-zodiac"
-    data-zodiac={key}
-    /* 卡头顺序的第一位（用户 2026-12-09：灯挪到徽记与卡名之间）。
-       属性放这里，五张卡一处生效；视觉顺序由 `cardZodiacMark.css` 的 order 给，
-       DOM 顺序仍是「徽记 → 卡名 → 灯」，读屏先念卡名再念状态词。 */
-    data-card-head-mark=""
-    aria-hidden="true"
-    // 与 `AnalysisEntryBadge` 同一写法：色值不在组件里，只注入 token 名。
-    style={{ '--mi-badge-color': `var(${badge.colorToken})` } as React.CSSProperties}
-  >
-    <span className="mi-card-zodiac__glyph">{image === undefined ? badge.emoji : <img src={image} alt="" />}</span>
-    {glyphOnly ? null : <>
-      <span className="mi-card-zodiac__name">{zodiac}</span>
-      <span className="mi-card-zodiac__separator">{resolve('pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator')}</span>
-    </>}
-  </span>
+  }, resolve)
+  return <IdentityBadge {...identity} glyphOnly={glyphOnly} />
 }
 
 /**
@@ -84,18 +53,9 @@ export function CardZodiacName({ moduleId, category }: Readonly<{
   category?: string
 }>): React.ReactElement | null {
   const resolve = useProductTextKey()
-  const key = analysisPosterBadgeKeyFor({
+  const identity = cardZodiacIdentityFor({
     ...(moduleId === undefined ? {} : { moduleId }),
     ...(category === undefined ? {} : { category })
-  })
-  const badge = analysisPosterBadgeFor({
-    ...(moduleId === undefined ? {} : { moduleId }),
-    ...(category === undefined ? {} : { category })
-  })
-  const zodiac = resolve(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${key}`)
-  if (badge.emoji === '' || zodiac === '') return null
-  return <>
-    <span className="mi-card-zodiac__name">{zodiac}</span>
-    <span className="mi-card-zodiac__separator">{resolve('pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator')}</span>
-  </>
+  }, resolve)
+  return <IdentityBadgeName {...identity} />
 }

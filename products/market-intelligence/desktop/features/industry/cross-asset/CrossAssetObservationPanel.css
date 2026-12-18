@@ -94,7 +94,7 @@
 /* 卡名**只缩不撑**（`flex: 0 1 auto`）：撑满会把紧跟着的 ⓘ 顶到卡的最右边
    （用户 2026-12-09：「这个 icon 怎么离标题那么远」）。§5：ⓘ 紧跟卡名，只有右角动作才贴卡右边。 */
 .mi-cross-asset__header h2 { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
-/* 卡名先截断：截断规则由共享类 `.mi-card-zodiac__card-name` 提供（`cardZodiacMark.css`），
+/* 卡名先截断：截断规则由共享类 `.identity-badge__card-name` 提供（`platform/ui/components/identity-badge/identityBadge.css`），
    这里只负责「卡名可伸缩、右槽不动」——本文件本来就有「卡片与卡名都不许裁切」的守卫。 */
 /* 右槽：观测时间（若有）→ 至多一颗徽标 → 一颗动作。整槽推到最右，自己不再伸缩。 */
 .mi-cross-asset__heading-actions { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--mi-cross-asset-gap-small); white-space: nowrap; }

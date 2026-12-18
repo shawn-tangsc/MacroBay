@@ -37,7 +37,7 @@ const CryptoIntelligenceDashboard = (props: Parameters<typeof RawCryptoIntellige
 import { marketIntelligenceAgents } from './agentPortalModel'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellInstant, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
-import { projectDashboardPositioning, projectPositioningSourceRow } from '@capabilities/derivatives/ui'
+import { derivativesText, projectDashboardPositioning, projectPositioningSourceRow } from '@capabilities/derivatives/ui'
 import { dashboardCellId } from './dashboardCellEnabled'
 import { cockpitTestUi } from '../../features/industry/cockpit/cockpitTestUi'
 
@@ -439,7 +439,7 @@ describe('crypto intelligence dashboard', () => {
     expect(cockpit).not.toBeNull()
     // 源在、这次读失败 → 「没读到」（与「没配置」「没启用」分开的第三种说法）。
     expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('cell-unreadable')
-    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(text.dashboard.cockpit.cellUnreadable)
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(derivativesText['zh-CN'].cockpit.cellUnreadable)
   })
 
   it.each([
@@ -468,7 +468,7 @@ describe('crypto intelligence dashboard', () => {
      */
     const cockpit = container.querySelector('.mi-cockpit-card-slot')!
     const fundSlot = (): string | null => cockpit.querySelector('#fundVal')?.textContent ?? null
-    const words = text.dashboard.cockpit
+    const words = derivativesText['zh-CN'].cockpit
     /**
      * 四态在卡面各有各的词（格位先说「这一格能不能用」，再说这份源读到什么）：
      * 还在读 → 正在读；读到了确实没有 → 这段时间没有；读失败 → 没读到；缺一腿 → 未接。
@@ -520,7 +520,7 @@ describe('crypto intelligence dashboard', () => {
      */
     const cockpit = container.querySelector('.mi-cockpit-card-slot')!
     expect(cockpit).not.toBeNull()
-    const words = text.dashboard.cockpit
+    const words = derivativesText['zh-CN'].cockpit
     expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('cell-disabled')
     expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.cellDisabled)
     // 持仓那一格关掉：两张表的读数位写同一个词，副行整行不画（不写空串、不留示例值）。
@@ -1230,7 +1230,7 @@ describe('host wiring: cells switched off and sources judged', () => {
     // 卡在、而且**点得出是哪个源**（94d0f1934 起费率住在驾驶舱卡上；「去启用」那一颗归设置入口）。
     await settle(container, '.mi-cockpit-card-slot')
     const cockpit = container.querySelector('.mi-cockpit-card-slot')!
-    const words = dashboardText.cockpit
+    const words = derivativesText['zh-CN'].cockpit
     // 不许再拿「加载中」冒充：那是永远到不了的等待。
     expect(cockpit.textContent).not.toContain(words.fundingLoading)
     expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('source-disabled')
@@ -1240,7 +1240,7 @@ describe('host wiring: cells switched off and sources judged', () => {
     // 卡面不再自己放「启用数据」那一颗（源开关归设置）：入口只有卡头那颗开详情的按钮，
     // 详情里才有源状态与重读入口。
     expect([...cockpit.querySelectorAll<HTMLButtonElement>('button')].map(button => button.textContent ?? ''))
-      .not.toContain(dashboardText.positioning.enableData)
+      .not.toContain(derivativesText['zh-CN'].positioning.enableData)
     expect(cockpit.querySelector<HTMLButtonElement>(`button[aria-label="${words.openAria}"]`)).not.toBeNull()
   })
 
@@ -1257,7 +1257,7 @@ describe('host wiring: cells switched off and sources judged', () => {
     // 一格关了：那一格自己说，卡不会整张变成「源没有启用」。
     await settle(container, '.mi-cockpit-card-slot')
     const cockpit = container.querySelector('.mi-cockpit-card-slot')!
-    const words = dashboardText.cockpit
+    const words = derivativesText['zh-CN'].cockpit
     // 关的是**持仓**那一格：两张表写「未启用」……
     expect(cockpit.querySelector('#rv1')?.textContent).toBe(words.cellDisabled)
     // ……而费率那一格照旧**去读**（夹具里这份源读到「这段时间没有」）：一格关掉不许把另一格也抹掉。
@@ -1613,9 +1613,9 @@ describe('the defensive premium band', () => {
     expect(band.querySelectorAll('.mi-defensive-premium__col[data-half]')).toHaveLength(2)
     // 页面上只此一副恐惧贪婪仪表：旧的并排格已经摘掉，不是两处各画一个。
     expect(container.querySelectorAll('[data-sentiment-gauge]')).toHaveLength(1)
-    // 卡名在 h2 里的那个 span：2026-12-08 起 h2 前面还有一枚生肖徽记（`CardZodiacMark`），
+    // 卡名在 h2 里的那个 span：2026-12-08 起 h2 前面还有一枚身份徽记（`IdentityBadge`），
     // 断言整个 h2 的文本会把「寅虎 · 」也算进去——卡名只认那一截。
-    expect(band.querySelector('.mi-defensive-premium__topbar h2 .mi-card-zodiac__card-name')?.textContent)
+    expect(band.querySelector('.mi-defensive-premium__topbar h2 .identity-badge__card-name')?.textContent)
       .toBe(dashboardText.defensivePremium.title)
 
     // 偏斜未接入：右半说「未接入」并给查看来源，不写成读不到。
@@ -1791,7 +1791,7 @@ describe('the defensive premium band', () => {
     expect(skewTitleLink.getAttribute('aria-label')).toContain(dashboardText.defensivePremium.skew.name)
     // 头栏只剩四样（用户 2026-11-24）：卡名 + ⓘ + 窗口 + 一颗动作；两个格名不在头栏上。
     const topbar = card.querySelector('.mi-defensive-premium__topbar')!
-    expect(topbar.querySelector('h2 .mi-card-zodiac__card-name')?.textContent).toBe(dashboardText.defensivePremium.title)
+    expect(topbar.querySelector('h2 .identity-badge__card-name')?.textContent).toBe(dashboardText.defensivePremium.title)
     expect(topbar.querySelectorAll('h3')).toHaveLength(0)
     expect(topbar.textContent).toContain(dashboardText.defensivePremium.window)
     // 头栏三轨与三列同宽（1fr / 仪表 / 1fr），行高 **22**（用户 2026-12-09 骨架：卡头高 22，

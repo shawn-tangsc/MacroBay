@@ -1,9 +1,10 @@
 import { Info } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
 import { Popover as FocusPopover } from '@platform/ui/components/popover'
 
-import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
+import { cardZodiacIdentityFor } from '../../../pages/intelligence/cardZodiacIdentity'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
 import type { Text } from './crossAssetStatusRows'
 
@@ -20,7 +21,9 @@ export function CrossAssetStatusHeading({ text, resolveProductText, statusLight 
   /** 卡头状态灯（警告灯）：由调用方按行级状态算好 tone 再传进来，组件不认识数据。 */
   statusLight?: React.ReactNode
 }>): React.ReactElement {
-  return <div className="mi-cross-asset__header-left"><div className="mi-cross-asset__header-name" data-card-head><CardZodiacMark moduleId="market-state" glyphOnly /><h2 data-card-title-with-zodiac><CardZodiacName moduleId="market-state" /><span className="mi-card-zodiac__card-name">{text.statusTitle}</span></h2>
+  // 身份解析仍在产品侧（哪只动物配这个模块由 `analysisPosterBadges` 决定）；画法在平台件里。
+  const identity = cardZodiacIdentityFor({ moduleId: 'market-state' }, resolveProductText)
+  return <div className="mi-cross-asset__header-left"><div className="mi-cross-asset__header-name" data-card-head><IdentityBadge {...identity} glyphOnly /><h2 data-card-title-with-zodiac><IdentityBadgeName {...identity} /><span className="identity-badge__card-name">{text.statusTitle}</span></h2>
     {/* 灯在徽记与卡名之间（用户 2026-12-09）。DOM 里它写在 h2 之后、靠 order 排到第 2 位：
         读屏先念卡名，再念状态词。 */}
     {statusLight === undefined ? null : <span data-card-head-light>{statusLight}</span>}
