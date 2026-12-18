@@ -1,8 +1,3 @@
-import {
-  officialCalendarFeedsAvailability,
-  officialCalendarSourceIds,
-  type CalendarOfficialFeedsAvailability
-} from './officialCalendarAvailability'
 import type { SourceProjectionInput, SourceSiteDefinition } from './sourceProjectionInput'
 import type { SourceStaleMeasurements } from './pipelineHealth'
 import type { SourceStaleReason } from './sourceStaleness'
@@ -351,8 +346,13 @@ export function panelView(panelId: PanelId, state: ProjectionState, input: Sourc
     panel,
     providers: groupByProvider(sources, siteById),
     counts: { sources: sources.length, enabled: sources.filter((source) => source.enabled).length },
-    ...(panelId === 'economic-calendar'
-      ? { calendarOfficialFeeds: officialCalendarFeedsAvailability(sources, officialCalendarSourceIds(input.sources)) }
+    ...(panelId === 'economic-calendar' && input.calendarOfficialFeeds !== undefined
+      ? {
+          calendarOfficialFeeds: input.calendarOfficialFeeds.availability(
+            sources,
+            input.calendarOfficialFeeds.officialSourceIds(input.sources)
+          )
+        }
       : {})
   }
 }

@@ -1,5 +1,55 @@
-import type { EventMatch, EventRelevanceKind, NormalizedMarketEvent } from '../schema/marketEvent'
 import type { IntelligenceWatchlistSymbolProjection, MonitoringScope } from '../schema/intelligenceRelevanceScope'
+
+/*
+ * 事件形状的本地镜像：`schema/marketEvent` 归 event-watch（G11-2），
+ * 本文件随 intelligence 组在 G11-5 搬出 data-sources；在那之前不能反向
+ * import event-watch，先保持结构同形，届时改回 `@capabilities/event-watch`。
+ */
+type NormalizedMarketEvent = {
+  id: string
+  sourceId: string
+  sourceType: string
+  title: string
+  summary?: string
+  url?: string
+  publishedAt: string
+  detectedAt: string
+  category: string
+  symbols: string[]
+  assets: string[]
+  quoteAssets?: string[]
+  language?: string
+  sourceTrust: 'high' | 'medium' | 'low'
+  marketWideCritical?: boolean
+  impact?: {
+    direction: 'bullish' | 'bearish' | 'neutral' | 'mixed'
+    strength: number
+    confidence: number
+    horizon?: string
+    reasoning?: string[]
+    riskNotes?: string[]
+  }
+}
+
+type EventRelevanceKind =
+  | 'active-futures-position'
+  | 'active-spot-exposure'
+  | 'watchlist'
+  | 'position-and-watchlist'
+  | 'market-wide-critical'
+  | 'related-sector'
+  | 'irrelevant'
+
+type EventMatch = {
+  eventId: string
+  relevance: EventRelevanceKind
+  matchedSymbols: string[]
+  matchedAssets: string[]
+  matchReasons: string[]
+  watchlistInterestLevel?: 'low' | 'normal' | 'high'
+  matchedWatchlistVenues?: string[]
+  dataQualityCaveat?: string
+}
 
 export type EventMatchPolicy = {
   positionAndWatchlistOnly: boolean

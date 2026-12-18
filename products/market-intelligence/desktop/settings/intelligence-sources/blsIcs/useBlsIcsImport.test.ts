@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-import { useBlsIcsImport } from '@capabilities/data-sources/ui'
+import { useBlsIcsImport } from '@capabilities/event-watch/ui'
 
 let root: Root | undefined
 let restorePlatform: (() => void) | undefined

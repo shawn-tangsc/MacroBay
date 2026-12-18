@@ -2,7 +2,7 @@ import { Button } from 'antd'
 import { Upload } from 'lucide-react'
 import type { ReactElement } from 'react'
 
-import { useSourcesUi } from '../SourcesUiContext'
+import type { MacroEconomicCalendarUiClientPort } from '@capabilities/data-sources'
 import { ImportBlsIcsDialog } from './ImportBlsIcsDialog'
 import { useBlsIcsImport } from './useBlsIcsImport'
 
@@ -13,9 +13,11 @@ import { useBlsIcsImport } from './useBlsIcsImport'
  * 导入逻辑与对话框本身是从日历 feature 挪过来的，不反向依赖它；样式也随组件一起搬，
  * 因为对话框挂在 `body` 上、必须自带 token。
  */
-export function BlsIcsImportAction(props: { resolveText: (key: string) => string }): ReactElement {
-  const runtime = useSourcesUi()
-  const importer = useBlsIcsImport({ client: runtime.clients.macroEconomicCalendar })
+export function BlsIcsImportAction(props: {
+  resolveText: (key: string) => string
+  client: Pick<MacroEconomicCalendarUiClientPort, 'previewManualBlsIcs' | 'importManualBlsIcs'>
+}): ReactElement {
+  const importer = useBlsIcsImport({ client: props.client })
   return <>
     <Button
       className="source-provider-detail__name-action"

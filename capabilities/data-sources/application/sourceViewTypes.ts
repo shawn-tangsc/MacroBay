@@ -5,7 +5,7 @@ export type MarketCalendarWriteFailureView = Readonly<{
   lastSuccessAt?: string
 }>
 import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceCategory, SourceDefinition } from './providerRegistryTypes'
-import type { CalendarOfficialFeedsAvailability } from './officialCalendarAvailability'
+import type { CalendarOfficialFeedsAvailability } from './sourceProjectionInput'
 import type { SourceHealthFact } from './sourceProjection'
 import type { SourceStaleMeasurements } from './pipelineHealth'
 import type { SourceStaleReason } from './sourceStaleness'

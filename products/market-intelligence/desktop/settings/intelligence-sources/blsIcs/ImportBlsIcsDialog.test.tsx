@@ -9,7 +9,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { ImportBlsIcsDialog } from '@capabilities/data-sources/ui'
+import { ImportBlsIcsDialog } from '@capabilities/event-watch/ui'
 
 let root: Root | undefined
 

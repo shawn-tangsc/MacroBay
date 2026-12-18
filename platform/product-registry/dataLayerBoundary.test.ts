@@ -35,6 +35,8 @@ const DATA_SOURCES_ROOT = 'capabilities/data-sources'
 
 /** 跨根引用唯一允许的落点：`capabilities/<name>` 或它的 `index.ts`。 */
 const CAPABILITY_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+(?:/index(?:\\.tsx?)?)?$`, 'u')
+/** 能力包渲染层入口（设计 §2.3 的 `ui/index.ts`）：只给渲染层，主进程不得 import。 */
+const CAPABILITY_UI_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** data-sources 的渲染层入口（§3.1.1）：跨根只允许走到这一个 ui/ 目录入口。 */
 const DATA_SOURCES_UI_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** data-sources 的浏览器安全纯值入口（§3.1.1 补充，Chief 2026-12-18）：跨根只允许走到这个入口。 */
@@ -112,7 +114,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
       if (target === undefined || !isUnder(target, CAPABILITY_ROOT)) continue
-      if (CAPABILITY_ENTRY.test(target) || DATA_SOURCES_UI_ENTRY.test(target) || DATA_SOURCES_BROWSER_ENTRY.test(target)) continue
+      if (CAPABILITY_ENTRY.test(target) || CAPABILITY_UI_ENTRY.test(target) || DATA_SOURCES_UI_ENTRY.test(target) || DATA_SOURCES_BROWSER_ENTRY.test(target)) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)
     }
   }

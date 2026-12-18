@@ -11,8 +11,8 @@ function blockDataSourcesUi(): Plugin {
   return {
     name: 'block-data-sources-ui',
     resolveId(id) {
-      if (id === '@capabilities/data-sources/ui' || id.startsWith('@capabilities/data-sources/ui/')) {
-        this.error(`data-sources renderer entry cannot be imported from the main process: ${id}`)
+      if (/^@capabilities\/[^/]+\/ui(?:\/|$)/u.test(id)) {
+        this.error(`capability renderer entry cannot be imported from the main process: ${id}`)
       }
       return null
     }
@@ -74,6 +74,7 @@ export default defineConfig({
         // 与 tsconfig / vitest 的别名保持一致：`@renderer` = 渲染器源码根（renderer/src）。
         '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
         '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
+        '@capabilities/event-watch/ui': resolve(__dirname, 'capabilities/event-watch/ui/index.ts'),
         '@capabilities/data-sources/browser': resolve(__dirname, 'capabilities/data-sources/browser.ts'),
         '@platform': resolve(__dirname, 'platform'),
         '@capabilities': resolve(__dirname, 'capabilities'),

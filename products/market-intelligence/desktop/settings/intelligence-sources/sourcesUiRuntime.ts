@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { createElement, useMemo } from 'react'
 
 import type { SourcesUiResolveText, SourcesUiRuntime } from '@capabilities/data-sources'
+import { BlsIcsImportAction } from '@capabilities/event-watch/ui'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
@@ -79,7 +80,12 @@ export function buildSourcesUiRuntime(resolveText: SourcesUiResolveText): Source
       attributes: (template, sourceId) => sourceRowAttributes(template as SourceRowTemplate, sourceId)
     },
     navigation: { openProxySettings },
-    components: { ProcessingEntryRow }
+    components: {
+      ProcessingEntryRow,
+      sourceRowAction: (sourceId) => sourceId === 'macro-calendar-bls'
+        ? createElement(BlsIcsImportAction, { resolveText, client: macroEconomicCalendarClient })
+        : null
+    }
   }
 }
 

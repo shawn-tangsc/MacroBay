@@ -13,12 +13,18 @@ import { describe, expect, it } from 'vitest'
  * 这两条都只能靠源码断言：界面我不许自己启动（用户 2026-11-03）。
  */
 const SETTINGS_DIR = join(process.cwd(), 'capabilities/data-sources/ui')
+const PRODUCT_SOURCES_DIR = join(process.cwd(),
+  'products/market-intelligence/desktop/settings/intelligence-sources')
 
 describe('导入 ICS 的位置：那一条源项，不是标题行、不是另一条源项', () => {
   it('keys the action by the schedule source id, not by the provider', () => {
+    const runtime = readFileSync(join(PRODUCT_SOURCES_DIR, 'sourcesUiRuntime.ts'), 'utf8')
+    expect(runtime).toContain("sourceId === 'macro-calendar-bls'")
+    expect(runtime).toContain('BlsIcsImportAction')
     const pane = readFileSync(join(SETTINGS_DIR, 'SourcesSettingsPane.tsx'), 'utf8')
-    expect(pane).toContain("sourceId === 'macro-calendar-bls'")
-    expect(pane).toContain('<BlsIcsImportAction')
+    expect(pane).toContain('sourceRowAction')
+    expect(pane).toContain('runtime.components.sourceRowAction?.(sourceId)')
+    expect(pane).not.toContain('BlsIcsImportAction')
     // 按 provider 给的动作已经撤掉：标题行不再有插槽
     expect(pane).not.toContain('sourceAction=')
   })

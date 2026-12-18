@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 import type { SourceStaleMeasurements } from '../application/pipelineHealth'
 import type { SourceStaleReason } from '../application/sourceStaleness'
@@ -222,6 +222,8 @@ export type SourcesSourceRowsPort = Readonly<{
 
 export type SourcesComponentsPort = Readonly<{
   ProcessingEntryRow: ComponentType<Readonly<{ onOpen: () => void }>>
+  /** 源项行内动作（事件监听台等的专用导入入口）；宿主不提供就不画。 */
+  sourceRowAction?: (sourceId: string) => ReactNode
 }>
 
 export type SourcesUiRuntime = Readonly<{

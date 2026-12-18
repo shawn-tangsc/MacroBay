@@ -80,7 +80,7 @@ export type {
   IntelligenceEventCluster,
   IntelligenceItem,
   IntelligenceItemRevision
-} from './intelligenceRecord'
+} from '@capabilities/data-sources'
 
 export function createEmptyMarketEventState(now = new Date().toISOString()): MarketEventState {
   return { eventsById: {}, order: [], updatedAt: now }

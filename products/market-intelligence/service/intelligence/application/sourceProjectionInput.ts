@@ -1,4 +1,4 @@
-import {type IntelligenceCollectionOwner, type ProviderDefinition, type SourceProjectionInput } from '@capabilities/data-sources'
+import {type CalendarOfficialFeedsProjectionPort, type IntelligenceCollectionOwner, type ProviderDefinition, type SourceProjectionInput } from '@capabilities/data-sources'
 import {agentRegistry, allSources, panelRegistry, providerRegistry } from './providerRegistry'
 import {listIntelligenceSourceDefinitions } from './sourceCatalog'
 
@@ -8,7 +8,9 @@ import {listIntelligenceSourceDefinitions } from './sourceCatalog'
  * 当前源项表还在 data-sources 里，这里先把两张表拆开传；源项退回产品/能力包之后，
  * 只需把 `sources` 与 `collectionOwnerBySourceId` 换成产品侧的声明，投影函数不用再改。
  */
-export function productSourceProjectionInput(): SourceProjectionInput {
+export function productSourceProjectionInput(
+  calendarOfficialFeeds?: CalendarOfficialFeedsProjectionPort
+): SourceProjectionInput {
   const collectionOwnerBySourceId: Record<string, IntelligenceCollectionOwner> = {}
   for (const definition of listIntelligenceSourceDefinitions()) {
     collectionOwnerBySourceId[definition.sourceId] = definition.collectionOwner
@@ -18,7 +20,8 @@ export function productSourceProjectionInput(): SourceProjectionInput {
     sources: allSources(),
     collectionOwnerBySourceId,
     agents: agentRegistry,
-    panels: panelRegistry
+    panels: panelRegistry,
+    ...(calendarOfficialFeeds === undefined ? {} : { calendarOfficialFeeds })
   }
 }
 

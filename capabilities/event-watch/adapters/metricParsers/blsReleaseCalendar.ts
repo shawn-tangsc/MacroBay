@@ -1,4 +1,4 @@
-import type { MacroMetricKind } from '../../schema/macroMetricAdapterConfig'
+import type { MacroMetricKind } from '@capabilities/macro-research'
 
 /** Approximate 8:30 AM US Eastern in UTC (standard-time anchor; DST not modeled). */
 export const BLS_RELEASE_HOUR_UTC = 12

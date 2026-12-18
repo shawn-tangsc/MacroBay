@@ -97,7 +97,12 @@ export type { SourceConfigFact, SourceHealthFact } from './application/sourcePro
 export type { AgentView, PanelView, ProviderView, SettingsView, SourceHealthMarker, SourceHealthState, SourceView } from './application/sourceViewTypes'
 export { buildPipelineHealthSnapshot } from './application/pipelineHealth'
 export { agentView, countAgentGroups, countAgentSources, isFailingHealthState, panelCount, panelView, providerCount, providerHealthMarker, providerHealthState, settingsView, sourceConfigSurface, sourceHealthMarker, sourceHealthState } from './application/sourceProjection'
-export type { SourceProjectionInput, SourceSiteDefinition } from './application/sourceProjectionInput'
+export type {
+  CalendarOfficialFeedsAvailability,
+  CalendarOfficialFeedsProjectionPort,
+  SourceProjectionInput,
+  SourceSiteDefinition
+} from './application/sourceProjectionInput'
 
 export type { CredentialProbeFailureCode } from './schema/credentialProbeFailureCode'
 export type { IntelligenceSourceFreshnessStatus, SafeConnectionTestResult, SafeCredentialProviderConnectionResult, SafeCredentialSaveResult, SafeCredentialTestResult, SafeIntelligenceSourceDefinition, SafeIntelligenceSourceDetailView, SafeIntelligenceSourceHealthView, SafeIntelligenceSourcesPageState, SafeReplayWindowResult, SafeRunNowResult, SafeSourceScheduleRule, SafeZeroXRouterConnectionResult, SaveIntelligenceSourceProfileInput } from './schema/intelligenceSourcesContracts'
@@ -117,6 +122,12 @@ export {
   type SourceConfigParserInput,
   type SourceConfigParserResult
 } from './application/sourceConfigParserRegistry'
+export {
+  derivedReleaseCalendar,
+  registerDerivedReleaseCalendar,
+  resetDerivedReleaseCalendarForTests,
+  type DerivedReleaseCalendarPort
+} from './adapters/metricParsers/derivedReleaseCalendarPort'
 export { probeZeroXRouterConnection } from './application/zeroXRouterConnectionProbe'
 
 export {

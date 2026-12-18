@@ -1,6 +1,25 @@
 import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceDefinition } from './providerRegistryTypes'
 import type { IntelligenceCollectionOwner } from '../schema/intelligenceSource'
 
+export type CalendarOfficialFeedsAvailability =
+  | Readonly<{ state: 'disabled' }>
+  | Readonly<{ state: 'enabled' }>
+  | Readonly<{ state: 'unavailable'; reasonCode: string }>
+
+/**
+ * 日历官方腿判读的注入端口。
+ *
+ * 投影留在 data-sources，日历腿的「来源全关 / 可读 / 取不到」归 event-watch；
+ * 产品装配处把 event-watch 的实现接进来，data-sources 不反向依赖能力包（G11）。
+ */
+export type CalendarOfficialFeedsProjectionPort = Readonly<{
+  officialSourceIds: (sources: readonly SourceDefinition[]) => readonly string[]
+  availability: (
+    sources: readonly (SourceDefinition & Readonly<{ enabled: boolean }>)[],
+    officialSourceIds: readonly string[]
+  ) => CalendarOfficialFeedsAvailability
+}>
+
 /**
  * 投影输入：**站点级**与**源项级**分开传。
  *
@@ -16,4 +35,5 @@ export type SourceProjectionInput = Readonly<{
   collectionOwnerBySourceId?: Readonly<Record<string, IntelligenceCollectionOwner>>
   agents?: readonly AgentDefinition[]
   panels?: readonly PanelDefinition[]
+  calendarOfficialFeeds?: CalendarOfficialFeedsProjectionPort
 }>

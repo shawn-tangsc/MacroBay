@@ -7,7 +7,7 @@ import './dataSourcePortBindings'
 import {countAgentGroups as countAgentGroupsBase, countAgentSources as countAgentSourcesBase, createDefaultSourceProfile as createDefaultSourceProfileBase, createIntelligenceFetchText as createIntelligenceFetchTextBase, createSourceProfileStore as createSourceProfileStoreBase, disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase, executeIntelligenceFetchTarget as executeIntelligenceFetchTargetBase, migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase, panelCount as panelCountBase, panelView as panelViewBase, providerCount as providerCountBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase, resolveSourceCapabilities as resolveSourceCapabilitiesBase, settingsView as settingsViewBase, sourceDisplayNameFor as sourceDisplayNameForBase, agentView as agentViewBase, materializeDefaultSourceProfiles as materializeDefaultSourceProfilesBase, validateIntelligenceCredential as validateIntelligenceCredentialBase } from '@capabilities/data-sources'
 import {getProvider } from './providerRegistry'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
-import { productSourceProjectionInput } from './sourceProjectionInput'
+import { productSourceProjectionInputWithCalendar as productSourceProjectionInput } from './sourceProjectionCalendarInput'
 
 export function createDefaultSourceProfile(
   definition: Parameters<typeof createDefaultSourceProfileBase>[0],

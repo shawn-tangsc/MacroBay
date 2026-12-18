@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { parseBlsEconomicSeriesPayload } from './blsEconomicSeriesParser'
+import { registerDerivedReleaseCalendar, resetDerivedReleaseCalendarForTests } from './derivedReleaseCalendarPort'
 
 const SERIES = [
   {
@@ -41,6 +42,23 @@ const config = {
   autoReplayAfterParserUpgrade: true,
   adapterConfig: { series: SERIES }
 } as const
+
+beforeEach(() => {
+  registerDerivedReleaseCalendar({
+    caveat: 'derived-release-calendar',
+    resolveReleaseTime: ({ periodKey, metricKind }) => {
+      const month = Number(periodKey.slice(-2))
+      const year = Number(periodKey.slice(0, 4)) + (month === 12 ? 1 : 0)
+      const releaseMonth = month === 12 ? 1 : month + 1
+      const day = metricKind === 'employment' ? '03' : '13'
+      return `${year}-${String(releaseMonth).padStart(2, '0')}-${day}T12:30:00.000Z`
+    }
+  })
+})
+
+afterEach(() => {
+  resetDerivedReleaseCalendarForTests()
+})
 
 describe('parseBlsEconomicSeriesPayload', () => {
   it('computes CPI YoY from index observations instead of treating levels as percentages', () => {
