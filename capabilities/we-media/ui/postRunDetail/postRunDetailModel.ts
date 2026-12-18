@@ -1,7 +1,7 @@
 import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
-import type { PostRunSource } from '@capabilities/we-media/ui'
+import type { PostRunSource } from '../../contracts/postRunSource'
 import type { WorkLogDetail } from '@platform/agent-hall'
-import { accountConflictOf, runConclusionOf } from '@capabilities/we-media/ui'
+import { accountConflictOf, runConclusionOf } from '../../contracts/postRunOutcome'
 
 /**
  * 抽屉的**数据模型**（2026-12-12）：把「殿里的这一单」（`agent_hall_work_log`）与「帖子库里的这一单」
