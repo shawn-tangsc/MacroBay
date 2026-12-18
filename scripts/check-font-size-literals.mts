@@ -23,9 +23,10 @@ import {
   isPixelLiteral,
   sourceFilesUnder
 } from './ui-scan/cssDeclarations'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const BASELINE_PATH = join(REPOSITORY_ROOT, 'scripts', 'font-size-literal-baseline.json')
-const ROOTS = ['apps', 'platform', 'products', 'capabilities'] as const
+const ROOTS = GATE_SCAN_ROOTS['check-font-size-literals']
 
 type Baseline = Readonly<{ total: number; byRoot: Readonly<Record<string, number>> }>
 

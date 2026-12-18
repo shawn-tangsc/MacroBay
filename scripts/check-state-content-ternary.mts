@@ -15,9 +15,10 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const ROOT = resolve(process.cwd())
-const SCAN_ROOTS = ['apps/desktop-shell/src', 'products', 'capabilities']
+const SCAN_ROOTS = GATE_SCAN_ROOTS['check-state-content-ternary']
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'coverage', '.git', 'build', 'release', 'generated'])
 
 /** 状态判断：只在 JSX 三元里才算候选（`{cond ? (`），排除普通表达式与 if。 */

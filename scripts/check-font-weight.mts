@@ -25,9 +25,10 @@ import {
   inlineStyleValuesOf,
   sourceFilesUnder
 } from './ui-scan/cssDeclarations'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const BASELINE_PATH = join(REPOSITORY_ROOT, 'scripts', 'font-weight-baseline.json')
-const SCAN_ROOTS = ['apps', 'platform', 'products', 'capabilities'] as const
+const SCAN_ROOTS = GATE_SCAN_ROOTS['check-font-weight']
 /** 四档 + 继承关键字。`bold` 不在里面：它就是 700。 */
 const ALLOWED = new Set(['400', '500', '600', '650', 'normal', 'inherit', 'initial', 'unset', 'revert'])
 

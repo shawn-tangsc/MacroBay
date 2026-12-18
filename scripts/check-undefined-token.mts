@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 /**
  * 未定义 CSS 变量门禁：`.css` 里写了 `var(--x)`，但全仓 `.css` 里没有任何 `--x:` 定义。
@@ -27,7 +28,7 @@ import { join, relative, resolve } from 'node:path'
  * - 一旦有人在静态 CSS 里补了定义，条目同样过期。
  */
 
-export const SCAN_ROOTS = ['apps', 'platform', 'products', 'capabilities'] as const
+export const SCAN_ROOTS = GATE_SCAN_ROOTS['check-undefined-token']
 export const WHITELIST_PATH = 'scripts/undefined-token-whitelist.json'
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules'])

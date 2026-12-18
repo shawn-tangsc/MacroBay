@@ -16,10 +16,11 @@ import {
   scanDangerColor,
   type DangerColorUse
 } from '../tools/danger-color-guard/dangerColorGuard'
+import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 
 const ROOT = resolve(process.cwd())
 const BASELINE_PATH = join(ROOT, 'scripts', 'danger-color-baseline.json')
-const SCAN_ROOTS = ['apps', 'platform', 'products', 'capabilities']
+const SCAN_ROOTS = GATE_SCAN_ROOTS['check-danger-color']
 
 function collectCssFiles(directory: string, out: string[]): void {
   for (const name of readdirSync(directory)) {
