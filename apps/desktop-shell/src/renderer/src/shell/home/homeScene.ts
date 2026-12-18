@@ -55,10 +55,12 @@ export function mountHomeScene(
   environment: HomeSceneEnvironment,
   screen: ResolvedHomeScreen,
   text: HomeSceneText,
-  options: Readonly<{ flowLogs?: boolean }> = {}
+  options: Readonly<{ flowLogs?: boolean; fillTerminal?: boolean }> = {}
 ): HomeSceneHandle {
   /** 示例模式才把流程编排补进终端；真实模式终端只显示 `terminalIntro`（流水）。 */
   const flowLogs = options.flowLogs !== false
+  /** 示例模式保留旧「循环填充铺满」的终端样貌；真实模式只画真实流水，绝不重复。 */
+  const fillTerminal = options.fillTerminal === true
   const { root, stage, canvas, nodes: nodesLayer, floats: floatsLayer, packets: packetsLayer, terminal } = environment
   // 取不到 2D 上下文（无头环境/禁用 canvas）也要把节点、标签、终端画出来：这页的内容不是 canvas，
   // 只是光效。所以不在这里早退，只把「画光效」这一步跳过。
@@ -166,7 +168,7 @@ export function mountHomeScene(
         lines.push({ tone: 'ok', text: `${text.terminal.recv} ${to}` })
       }
     }
-    terminalWriter.seed(lines)
+    terminalWriter.seed(lines, { repeatToFill: fillTerminal })
   }
 
   // ---- 任务包 ----

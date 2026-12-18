@@ -194,7 +194,7 @@ export function HomePage({
       { root, stage, canvas, nodes, floats, packets, terminal },
       screenRef.current,
       createHomeSceneText(language, timeZone),
-      { flowLogs: example }
+      { flowLogs: example, fillTerminal: example }
     )
     sceneRef.current = scene
     return () => {
@@ -330,7 +330,12 @@ export function HomePage({
           <div className="mbh-panel mbh-panel-right">
             <h3>{screen.terminalTitle}</h3>
             {screen.terminalIntro.length === 0 ? <p className="mbh-term-empty">{copy.terminal.empty}</p> : null}
-            <div className="mbh-term" ref={terminalRef} />
+            <div
+              className="mbh-term"
+              ref={terminalRef}
+              tabIndex={0}
+              aria-label={screen.terminalTitle}
+            />
           </div>
         </footer>
       </div>

@@ -949,6 +949,10 @@
   color: var(--mbh-text-term);
   min-height: 0;
 }
+.mbh-term:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
 .mbh-term .mbh-row {
   white-space: nowrap;
   overflow: hidden;

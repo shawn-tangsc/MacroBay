@@ -156,4 +156,14 @@ describe('HomePage', () => {
     // 标题本身保留。
     expect(container?.querySelector('.mbh-brand h1')?.textContent).toBe('总览')
   })
+
+  it('zsh 终端可聚焦、可访问名取现有终端标题，不用 role=log', async () => {
+    await render('zh-CN')
+    const terminal = container?.querySelector('.mbh-term')
+    expect(terminal?.getAttribute('tabindex')).toBe('0')
+    expect(terminal?.getAttribute('aria-label')).toBe('shell · demo')
+    expect(terminal?.getAttribute('role')).toBeNull()
+    // 空态文字仍由数据决定（这张快照有 1 行，不画空态）。
+    expect(container?.querySelector('.mbh-term-empty')).toBeNull()
+  })
 })
