@@ -24,11 +24,11 @@ export const ACTOR_RING_HEX: Readonly<Record<string, string>> = Object.freeze({
   teal: '#0d9488',       // 戌狗 · 松石青（不是灰）
   magenta: '#d946ef',    // 亥猪 · 品红
   aqua: '#3dfff0',       // 小道童 · 品牌青
-  ivory: '#d4a24a'       // 祖师爷 · 古铜金（色值取代旧月白；键名沿用 ivory）
+  bronze: '#d4a24a'      // 祖师爷 · 古铜金
 })
 
-/** 取不到颜色时的中性回退（不是身份色，也不参与 14 色 ΔE / 彩度守卫）。 */
-export const ACTOR_RING_FALLBACK = '#7a86c9'
+/** 取不到颜色时的中性回退（比旧 #7a86c9 压暗/去饱和一档；不是身份色，与 14 色 ΔE ≥30）。 */
+export const ACTOR_RING_FALLBACK = '#7e86a8'
 
 /** 某只角色头像外圈的色值：名册投影给的 `color` 名 → 色值；没配或不在调色板里回退中性色。 */
 export function actorColorOf(color: string | undefined): string {

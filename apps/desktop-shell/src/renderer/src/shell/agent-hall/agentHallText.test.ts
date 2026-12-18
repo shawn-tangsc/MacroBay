@@ -36,8 +36,8 @@ describe('头像颜色与 URL', () => {
   it('名册 color 名 → 色值；没有或未知回中性灰；未启用降饱和', () => {
     expect(actorColorOf('sky')).toBe('#0ea5e9')
     expect(actorColorOf('teal')).toBe('#0d9488')
-    expect(actorColorOf('ivory')).toBe('#d4a24a')
-    expect(ACTOR_RING_FALLBACK).toBe('#7a86c9')
+    expect(actorColorOf('bronze')).toBe('#d4a24a')
+    expect(ACTOR_RING_FALLBACK).toBe('#7e86a8')
     expect(actorColorOf(undefined)).toBe(ACTOR_RING_FALLBACK)
     expect(actorColorOf('not-a-color')).toBe(ACTOR_RING_FALLBACK)
     expect(actorRingStyleOf({ color: 'sky', enabled: false })).toMatchObject({

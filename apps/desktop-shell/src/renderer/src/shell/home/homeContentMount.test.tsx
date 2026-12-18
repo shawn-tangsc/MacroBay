@@ -166,3 +166,29 @@ describe('HomeContentMount', () => {
     expect(example.querySelector('.mbh-root')).toBeNull()
   })
 })
+
+describe('HomeContentMount 示例流程流水角色色', () => {
+  it('示例模式流程行带发起方/祖师爷 roleColor：标题段用身份色；结果段不改字', async () => {
+    const demo = {
+      ...VALID,
+      roles: [
+        { id: 'lead', kind: 'lead', name: text('甲'), roleTitle: text('调度'), status: 'active', accent: '#3dfff0', roleColor: 'aqua' },
+        { id: 'external', kind: 'external', name: text('祖师爷'), roleTitle: text('对外'), status: 'busy', accent: '#d4a24a', roleColor: 'bronze' },
+        { id: 'ox', kind: 'member', name: text('乙'), roleTitle: text('观察'), status: 'done', accent: '#f97316', roleColor: 'orange' }
+      ],
+      flows: [
+        { kind: 'dispatch', from: 'lead', to: 'ox', label: text('派工'), title: text('调配 · 事件监听台'), tone: 'gold' },
+        { kind: 'external', label: text('频道推送'), title: text('X / 小红书'), tone: 'gold' }
+      ]
+    }
+    registry.value = { productId: 'sample-product', load: async () => ({ homeContent: demo }) }
+    const dom = await render('example')
+    const rows = [...dom.querySelectorAll('.mbh-row')]
+    const handoff = rows.find((row) => row.textContent?.includes('调配 · 事件监听台'))
+    expect(handoff).toBeDefined()
+    expect(handoff?.getAttribute('style') ?? handoff?.querySelector('.mbh-row__title')?.getAttribute('style')).toMatch(/#3dfff0|rgb\(61,\s*255,\s*240\)/iu)
+    const channel = rows.find((row) => row.textContent?.includes('X / 小红书'))
+    expect(channel).toBeDefined()
+    expect(channel?.querySelector('.mbh-row__title')?.getAttribute('style')).toMatch(/#d4a24a|rgb\(212,\s*162,\s*74\)/iu)
+  })
+})

@@ -98,7 +98,7 @@ function arrayOf(value: unknown, where: string): readonly unknown[] {
 
 function parseRole(entry: unknown, where: string): HomeRole {
   const record = objectOf(entry, where, [
-    'id', 'kind', 'name', 'roleTitle', 'status', 'accent', 'avatarUrl', 'ordinal', 'channels', 'usagePercent'
+    'id', 'kind', 'name', 'roleTitle', 'status', 'accent', 'roleColor', 'avatarUrl', 'ordinal', 'channels', 'usagePercent'
   ])
   const usagePercent = record.usagePercent
   if (usagePercent !== undefined) {
@@ -112,6 +112,7 @@ function parseRole(entry: unknown, where: string): HomeRole {
     roleTitle: textOf(record.roleTitle, `${where}.roleTitle`),
     status: oneOf<HomeRoleStatus>(record.status, HOME_ROLE_STATUSES, `${where}.status`),
     accent: stringOf(record.accent, `${where}.accent`),
+    ...(record.roleColor === undefined ? {} : { roleColor: stringOf(record.roleColor, `${where}.roleColor`) }),
     ...(record.avatarUrl === undefined ? {} : { avatarUrl: stringOf(record.avatarUrl, `${where}.avatarUrl`) }),
     ...(record.ordinal === undefined ? {} : { ordinal: stringOf(record.ordinal, `${where}.ordinal`) }),
     ...(record.channels === undefined ? {} : { channels: textsOf(record.channels, `${where}.channels`) }),

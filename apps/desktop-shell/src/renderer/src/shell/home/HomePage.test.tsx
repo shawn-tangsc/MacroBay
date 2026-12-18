@@ -157,12 +157,15 @@ describe('HomePage', () => {
     expect(container?.querySelector('.mbh-brand h1')?.textContent).toBe('总览')
   })
 
-  it('zsh 终端可聚焦、可访问名取现有终端标题，不用 role=log', async () => {
+  it('zsh 终端可聚焦、role=region、可访问名取现有终端标题（不用 role=log）', async () => {
     await render('zh-CN')
     const terminal = container?.querySelector('.mbh-term')
     expect(terminal?.getAttribute('tabindex')).toBe('0')
     expect(terminal?.getAttribute('aria-label')).toBe('shell · demo')
-    expect(terminal?.getAttribute('role')).toBeNull()
+    expect(terminal?.getAttribute('role')).toBe('region')
+    expect(terminal?.getAttribute('role')).not.toBe('log')
+    const region = container?.querySelector('[role="region"][aria-label="shell · demo"]')
+    expect(region).toBe(terminal)
     // 空态文字仍由数据决定（这张快照有 1 行，不画空态）。
     expect(container?.querySelector('.mbh-term-empty')).toBeNull()
   })

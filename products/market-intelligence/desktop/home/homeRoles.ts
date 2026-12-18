@@ -32,6 +32,7 @@ const t = (zh: string, en: string): { 'zh-CN': string; 'en-US': string } => ({ '
 export const homeRoles: readonly HomeRole[] = Object.freeze([
   {
     id: 'lead',
+    roleColor: 'aqua',
     kind: 'lead',
     name: t('小道童', 'Xiao Daotong'),
     roleTitle: t('Chief Bot · 调配中枢', 'Chief Bot · dispatch'),
@@ -42,6 +43,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'external',
+    roleColor: 'bronze',
     kind: 'external',
     name: t('祖师爷', 'Founder'),
     roleTitle: t('对外频道对接', 'Outbound channels'),
@@ -53,6 +55,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'rat',
+    roleColor: 'sky',
     kind: 'member',
     ordinal: '01',
     name: t('子鼠', 'Rat'),
@@ -64,6 +67,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'ox',
+    roleColor: 'orange',
     kind: 'member',
     ordinal: '02',
     name: t('丑牛', 'Ox'),
@@ -75,6 +79,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'tiger',
+    roleColor: 'red',
     kind: 'member',
     ordinal: '03',
     name: t('寅虎', 'Tiger'),
@@ -86,6 +91,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'rabbit',
+    roleColor: 'rose',
     kind: 'member',
     ordinal: '04',
     name: t('卯兔', 'Rabbit'),
@@ -97,6 +103,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'dragon',
+    roleColor: 'periwinkle',
     kind: 'member',
     ordinal: '05',
     name: t('辰龙', 'Dragon'),
@@ -108,6 +115,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'snake',
+    roleColor: 'green',
     kind: 'member',
     ordinal: '06',
     name: t('巳蛇', 'Snake'),
@@ -119,6 +127,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'horse',
+    roleColor: 'brown',
     kind: 'member',
     ordinal: '07',
     name: t('午马', 'Horse'),
@@ -130,6 +139,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'goat',
+    roleColor: 'yellow',
     kind: 'member',
     ordinal: '08',
     name: t('未羊', 'Goat'),
@@ -141,6 +151,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'monkey',
+    roleColor: 'violet',
     kind: 'member',
     ordinal: '09',
     name: t('申猴', 'Monkey'),
@@ -152,6 +163,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'rooster',
+    roleColor: 'lime',
     kind: 'member',
     ordinal: '10',
     name: t('酉鸡', 'Rooster'),
@@ -163,6 +175,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'dog',
+    roleColor: 'teal',
     kind: 'member',
     ordinal: '11',
     name: t('戌狗', 'Dog'),
@@ -174,6 +187,7 @@ export const homeRoles: readonly HomeRole[] = Object.freeze([
   },
   {
     id: 'pig',
+    roleColor: 'magenta',
     kind: 'member',
     ordinal: '12',
     name: t('亥猪', 'Pig'),

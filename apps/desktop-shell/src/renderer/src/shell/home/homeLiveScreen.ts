@@ -131,6 +131,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       roleTitle,
       status: liveStatusOf(fixed.agentId),
       accent: actorColorOf(fixed.color),
+      ...(fixed.color === undefined ? {} : { roleColor: fixed.color }),
       ...(avatarUrl === undefined ? {} : { avatarUrl })
     })
   }
@@ -150,6 +151,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       roleTitle,
       status: liveStatusOf(entry.agentId),
       accent: actorColorOf(entry.color),
+      ...(entry.color === undefined ? {} : { roleColor: entry.color }),
       ...(avatarUrl === undefined ? {} : { avatarUrl })
     })
   })

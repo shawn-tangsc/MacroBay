@@ -79,4 +79,11 @@ describe('首页静态快照', () => {
     }
     for (const id of result.value.externalLinks ?? []) expect(ids.has(id)).toBe(true)
   })
+
+  it('14 个角色都带身份色名（示例流程流水的发起方/祖师爷色从这里取）', () => {
+    const result = readHomeContentModule(homeModule)
+    if (!result.ok) throw new Error(result.reason)
+    expect(result.value.roles.every((role) => typeof role.roleColor === 'string' && role.roleColor !== '')).toBe(true)
+    expect(result.value.roles.slice(0, 2).map((role) => role.roleColor)).toEqual(['aqua', 'bronze'])
+  })
 })

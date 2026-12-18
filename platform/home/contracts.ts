@@ -58,6 +58,8 @@ export interface HomeRole {
   status: HomeRoleStatus
   /** 设计色值，只出现在数据里；壳 CSS 读 `--accent`。 */
   accent: string
+  /** 角色身份色名（zsh 标题段用；壳层 actorColors 是唯一色值出处）；缺省＝中性。 */
+  roleColor?: string
   /** 头像 URL（静态 import 后的产物 URL）；缺省时节点退化，不编造图。 */
   avatarUrl?: string
   /** 节点角标序号（如 `01`）；没有就不画。 */

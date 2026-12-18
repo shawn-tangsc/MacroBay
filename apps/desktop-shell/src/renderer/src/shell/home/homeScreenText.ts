@@ -87,6 +87,7 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
     kind: role.kind,
     status: role.status,
     accent: role.accent,
+    ...(role.roleColor === undefined ? {} : { roleColor: role.roleColor }),
     name: text(role.name),
     roleTitle: text(role.roleTitle),
     ...(role.avatarUrl === undefined ? {} : { avatarUrl: role.avatarUrl }),

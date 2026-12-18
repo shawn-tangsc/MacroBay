@@ -115,6 +115,7 @@ describe('首页 zsh 终端：最终配色（标题段身份色 / 结果段中�
     })
     const row = terminal.firstElementChild as HTMLElement
     expect(row.textContent).toBe('09:00 子鼠 · 行情观察台 · 行情观察 · 失败')
+    expect(row.querySelector('.mbh-row__time')?.textContent).toBe('09:00')
     const title = row.querySelector('.mbh-row__title')
     expect(colorAttr(title)).toMatch(/#0ea5e9|rgb\(14,\s*165,\s*233\)/iu)
     expect([...row.querySelectorAll('.mbh-row__result')].map((node) => node.textContent).join('')).toBe(' · ')
@@ -188,11 +189,13 @@ describe('首页 zsh 终端：最终配色（标题段身份色 / 结果段中�
   it('首页三个终端 token/类存在，类别色 --mbh-cat-* 不再落地，失败词字重 600', () => {
     const css = readFileSync(join(import.meta.dirname, 'home.css'), 'utf8')
     expect(css).toContain('--mbh-term-routine: #8e8e8e')
-    expect(css).toContain('--mbh-term-unknown: #b7c0e0')
+    expect(css).toContain('--mbh-term-unknown: var(--mbh-text-term)')
+    expect(css).toContain('--mbh-text-term: #b7c0e0')
     expect(css).toContain('--mbh-term-failure: #ff5c6c')
     expect(css).not.toContain('--mbh-cat-')
     expect(css).toMatch(/\.mbh-term \.mbh-row\.is-routine[^{]*\{[^}]*var\(--mbh-term-routine\)/)
     expect(css).toMatch(/\.mbh-term \.mbh-row\.is-unknown[^{]*\{[^}]*var\(--mbh-term-unknown\)/)
+    expect(css).toMatch(/\.mbh-term \.mbh-row \.mbh-row__time[^{]*\{[^}]*var\(--mbh-text-term-dim\)/)
     expect(css).toMatch(/\.mbh-term \.mbh-row \.mbh-row__failure[^{]*\{[^}]*color: var\(--mbh-term-failure\)[^}]*font-weight: 600/)
   })
 

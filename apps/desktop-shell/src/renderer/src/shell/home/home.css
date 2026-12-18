@@ -46,7 +46,7 @@
   --mbh-text-term-dim: #5c6288;
   /* zsh 流水最终配色：例行灰（定时采集）、中性（结果/未知）、失败红（只染失败词） */
   --mbh-term-routine: #8e8e8e;
-  --mbh-term-unknown: #b7c0e0;
+  --mbh-term-unknown: var(--mbh-text-term);
   --mbh-term-failure: #ff5c6c;
   --mbh-text-task-title: #e8eefc;
   --mbh-text-packet: #cffff8;
@@ -976,6 +976,9 @@
 }
 .mbh-term .mbh-row.is-unknown {
   color: var(--mbh-term-unknown);
+}
+.mbh-term .mbh-row .mbh-row__time {
+  color: var(--mbh-text-term-dim);
 }
 .mbh-term .mbh-row .mbh-row__failure {
   color: var(--mbh-term-failure);

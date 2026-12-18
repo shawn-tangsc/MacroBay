@@ -337,6 +337,7 @@ export function HomePage({
             <div
               className="mbh-term"
               ref={terminalRef}
+              role="region"
               tabIndex={0}
               aria-label={screen.terminalTitle}
             />

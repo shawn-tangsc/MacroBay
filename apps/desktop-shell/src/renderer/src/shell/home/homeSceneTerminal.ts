@@ -54,6 +54,7 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
     const identity = line.routine === true ? undefined : actorIdentityColorOf(line.roleColor)
     if (line.routine !== true && identity === undefined) row.classList.add('is-unknown')
     const time = document.createElement('span')
+    time.className = 'mbh-row__time'
     time.textContent = now()
     row.appendChild(time)
     row.appendChild(document.createTextNode(' '))

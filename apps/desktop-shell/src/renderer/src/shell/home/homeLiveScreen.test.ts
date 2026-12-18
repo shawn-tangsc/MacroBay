@@ -24,7 +24,7 @@ const declarations = [
   { actorKey: 'lead-b', enabled: false, payloadSchemaVersion: 1, eventKinds: [] as const, titleKeys: [], detailRef: [], payload: { fields: [] } }
 ]
 const fixedRoles = [
-  { agentId: 'channel-bot', seat: 'external' as const, title: title('祖师爷', 'Founder'), color: 'ivory' },
+  { agentId: 'channel-bot', seat: 'external' as const, title: title('祖师爷', 'Founder'), color: 'bronze' },
   { agentId: 'chief', seat: 'coordinator' as const, title: title('小道童', 'Chief'), color: 'aqua' }
 ]
 const projection: AgentHallProjection = {
@@ -122,7 +122,7 @@ describe('首页真实数据构建', () => {
       ['chief', '#3dfff0'],
       ['channel-bot', '#d4a24a'],
       ['lead-a', '#0ea5e9'],
-      ['lead-b', '#7a86c9']
+      ['lead-b', '#7e86a8']
     ])
     // 真实模式不画进度条（不编数字）。
     expect(screen.roles.every((role) => role.usagePercent === undefined)).toBe(true)

@@ -135,7 +135,7 @@ describe('zsh 流水最终配色分段（2026-12-18 最终版）', () => {
       ['zodiac-dog', titleOf('dog'), { object: 'BTC 清算' }, 'teal'],
       ['zodiac-pig', TITLE_RAT, undefined, 'magenta'],
       ['chief', 'workLog.hall.chiefDispatch', { target: '申猴' }, 'aqua'],
-      ['channel-bot', 'workLog.hall.channelReply', undefined, 'ivory']
+      ['channel-bot', 'workLog.hall.channelReply', undefined, 'bronze']
     ]
     for (const [actorKey, titleKey, titleParams, color] of cases) {
       const line = hallStreamLineTextOf({

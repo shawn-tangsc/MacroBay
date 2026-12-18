@@ -18,7 +18,7 @@ function validSnapshot(): Record<string, unknown> {
     duty: { actorId: 'beta', label: text('值守'), facts: [text('今日 —')] },
     usage: { title: text('用量'), meta: text('演示') },
     roles: [
-      { id: 'alpha', kind: 'lead', name: text('甲'), roleTitle: text('调度'), status: 'active', accent: '#3dfff0', usagePercent: 89 },
+      { id: 'alpha', kind: 'lead', name: text('甲'), roleTitle: text('调度'), status: 'active', accent: '#3dfff0', roleColor: 'sky', usagePercent: 89 },
       {
         id: 'beta',
         kind: 'external',
@@ -60,6 +60,7 @@ describe('readHomeScreenSnapshot', () => {
     expect(snapshot).not.toBeNull()
     expect(snapshot?.roles.map((role) => role.id)).toEqual(['alpha', 'beta', 'gamma'])
     expect(snapshot?.roles[0]?.usagePercent).toBe(89)
+    expect(snapshot?.roles[0]?.roleColor).toBe('sky')
     expect(snapshot?.flows[1]).toMatchObject({ kind: 'external', tone: 'lime' })
     expect(snapshot?.flows[1]).not.toHaveProperty('from')
     expect(snapshot?.flows[1]).not.toHaveProperty('to')

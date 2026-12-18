@@ -52,7 +52,7 @@ export const homeContent: HomeScreenSnapshot = {
     },
     {
       text: t('READY 祖师爷对外频道待命', 'READY founder channels standing by'),
-      roleColor: 'ivory',
+      roleColor: 'bronze',
       parts: [{ kind: 'title', text: t('READY 祖师爷对外频道待命', 'READY founder channels standing by') }]
     }
   ],

@@ -11,7 +11,7 @@ import { ACTOR_RING_FALLBACK, ACTOR_RING_HEX } from './actorColors'
  */
 const CARD_ORDER = [
   'aqua',
-  'ivory',
+  'bronze',
   'sky',
   'orange',
   'red',
@@ -76,7 +76,7 @@ describe('角色身份色 14 色调色板', () => {
     expect(Object.values(ACTOR_RING_HEX)).toHaveLength(14)
     expect(new Set(Object.values(ACTOR_RING_HEX)).size).toBe(14)
     expect(PLATFORM_ROLES.chief.color).toBe('aqua')
-    expect(PLATFORM_ROLES['channel-bot'].color).toBe('ivory')
+    expect(PLATFORM_ROLES['channel-bot'].color).toBe('bronze')
     expect(ACTOR_RING_HEX[PLATFORM_ROLES.chief.color]).toBeDefined()
     expect(ACTOR_RING_HEX[PLATFORM_ROLES['channel-bot'].color]).toBeDefined()
   })
@@ -86,8 +86,8 @@ describe('角色身份色 14 色调色板', () => {
       expect(chroma(ACTOR_RING_HEX[key]!), `${key} 彩度太低，接近灰`).toBeGreaterThanOrEqual(30)
     }
     // 回退色不是身份色，但也不是灰。
-    expect(chroma(ACTOR_RING_FALLBACK)).toBeGreaterThan(20)
-    expect(ACTOR_RING_FALLBACK).toBe('#7a86c9')
+    expect(chroma(ACTOR_RING_FALLBACK)).toBeGreaterThan(15)
+    expect(ACTOR_RING_FALLBACK).toBe('#7e86a8')
   })
 
   it('终端底 #0a0815 上 14 色对比度全部 ≥4.5（最低申猴 4.69）', () => {
@@ -102,5 +102,11 @@ describe('角色身份色 14 色调色板', () => {
       return deltaE(ACTOR_RING_HEX[key]!, ACTOR_RING_HEX[next]!)
     })
     expect(Math.min(...min)).toBeGreaterThanOrEqual(34)
+  })
+
+  it('回退色与 14 个身份色 ΔE 全部 ≥30', () => {
+    for (const key of CARD_ORDER) {
+      expect(deltaE(ACTOR_RING_FALLBACK, ACTOR_RING_HEX[key]!), `fallback vs ${key}`).toBeGreaterThanOrEqual(30)
+    }
   })
 })
