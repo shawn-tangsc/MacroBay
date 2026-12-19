@@ -331,6 +331,44 @@ export {
   type NewsSentimentTriggerFactVerdict
 } from './analysis/newsSentimentTriggerFactValidation'
 export { anchorsOf, noteDetachedAnswer } from './analysis/newsRoundDetachedNote'
+export { newsReadingLabelOf } from './analysis/newsReadingLabel'
+export {
+  NEWS_READING_BASELINE_MAX_GAP_MS,
+  newsNoBaselineNoticeOf,
+  newsReadingBaselineLineOf,
+  newsReadingBaselinesHaveComparison,
+  newsReadingBaselinesOf,
+  newsReadingGapTextOf,
+  type NewsReadingBaseline,
+  type NewsReadingHistoryLookup,
+  type NewsReadingHistoryPoint
+} from './analysis/newsReadingBaseline'
+export {
+  checkNewsReadings,
+  readingFactKeyOf,
+  readingFactsOf,
+  type NewsReadingCheckInput,
+  type NewsReadingCheckResult,
+  type NewsReadingCheckUnitKind,
+  type NewsReadingCheckVerdict,
+  type NewsReadingClaim,
+  type ReadingCheckFact
+} from './analysis/newsReadingCheck'
+export { createNewsReadingHistoryLookup } from './analysis/newsReadingHistoryStore'
+export { readingValueText } from './analysis/newsReadingValueText'
+export {
+  analysisFactValueGroupByMetric,
+  analysisModelVocabulary,
+  analysisVocabularyRequiredIds,
+  readableFactValueName
+} from './analysis/analysisModelVocabulary'
+export {
+  isMarketReactionFact,
+  marketAnalysisUnsafeOutputPolicy,
+  marketAnalysisValidationPolicy,
+  marketReactionEvidencePolicy,
+  marketReactionFactCoverageIncomplete
+} from './analysis/analysisConstants'
 export {
   magnitudeOfWeightedScoreAnswer,
   missingWeightedScoreItems,
