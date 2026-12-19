@@ -21,17 +21,17 @@ import { describe, expect, it } from 'vitest'
  *    「在跑的采集作业」，是为了迁移期不误报）。
  */
 const GUARDED = [
-  'service/intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarManualRuntime.ts',
-  'service/intelligence/macro-calendar/marketCalendarFreshnessFromJobs.ts',
-  'service/wiring/calendarReadings.ts',
-  'service/intelligence/daily-briefing/dailyBriefingCalendarCatchUp.ts'
+  'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarManualRuntime.ts',
+  'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarFreshnessFromJobs.ts',
+  'products/market-intelligence/service/wiring/calendarReadings.ts',
+  'capabilities/briefing/service/dailyBriefingCalendarCatchUp.ts'
 ]
 
 describe('新鲜度/补采路径不许用 feedByKind', () => {
   it('四份「判新不新、决要不要补、比补采结果」的文件里都没有 feedByKind', () => {
     const offenders: string[] = []
     for (const rel of GUARDED) {
-      const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence', rel), 'utf8')
+      const source = readFileSync(resolve(process.cwd(), rel), 'utf8')
       // 注释里说明「不要用 feedByKind」不算引用：只看真实代码行。
       for (const line of source.split('\n')) {
         if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue

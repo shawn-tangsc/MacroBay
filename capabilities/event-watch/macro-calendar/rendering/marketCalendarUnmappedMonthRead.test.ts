@@ -85,7 +85,7 @@ describe('边界：未映射观测只给日历渲染（不进简报、不进 AI 
     // 用户 2026-11-16：非标准表的数据只在日历组件里显示，不会被简报生成、也不进 AI 分析。
     // 反向红：把 import 加进其中任一文件 → 立刻红。
     const forbidden = [
-      'products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingSource.ts',
+      'capabilities/briefing/service/dailyBriefingSource.ts',
       'capabilities/briefing/service/dailyBriefingFactPacket.ts',
       'products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts',
       'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarPublicQueryService.ts'

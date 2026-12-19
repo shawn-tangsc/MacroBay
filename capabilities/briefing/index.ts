@@ -196,3 +196,23 @@ export { briefingWriteDecision, runBackfill, type WorkLogBriefingContent } from 
 /* A9：简报自己的分析侧投影（时间线的日报行）。 */
 export * from './analysis/analysisTimelineBriefing'
 export * from './jobs/ids'
+
+/* B1 余项：日报读口/生成链/事实补齐/jobs 与 IPC handler。 */
+export * from './service/briefingPosterRuntime'
+export * from './service/dailyBriefCoreFactPatch'
+export * from './service/dailyBriefFactEnsure'
+export * from './service/dailyBriefFactEnsureCache'
+export * from './service/dailyBriefFactEnsureStartup'
+export * from './service/dailyBriefingCalendarCatchUp'
+export * from './service/dailyBriefingJobs'
+export * from './service/dailyBriefingMacroBackfill'
+export * from './service/dailyBriefingMacroValueLookup'
+export * from './service/dailyBriefingMacroWebSource'
+export * from './service/dailyBriefingMarketAsOf'
+export * from './service/dailyBriefingNewsFallback'
+export * from './service/dailyBriefingReadingSources'
+export * from './service/dailyBriefingRenderLocalize'
+export * from './service/dailyBriefingSource'
+export * from './service/dailyBriefingSourceIssues'
+export * from './ipc/registerDailyBriefingIpc'
+export * from './ipc/registerDailyBriefingPeriodIpc'

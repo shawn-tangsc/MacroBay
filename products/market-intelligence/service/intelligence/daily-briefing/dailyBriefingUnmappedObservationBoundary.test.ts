@@ -19,7 +19,6 @@ const ROOTS = [
     dir: join(process.cwd(), 'products/market-intelligence/service/intelligence/daily-briefing')
   }
 ]
-const PRODUCT_ROOT = ROOTS[1]!.dir
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
@@ -54,7 +53,7 @@ describe('unmapped observations stay out of the daily briefing', () => {
   })
 
   it('still reads the calendar from the standard table only', () => {
-    const localize = readFileSync(join(PRODUCT_ROOT, 'dailyBriefingRenderLocalize.ts'), 'utf8')
+    const localize = readFileSync(join(ROOTS[0]!.dir, 'service/dailyBriefingRenderLocalize.ts'), 'utf8')
     // 简报的日历事件来源是标准表的月查询；这条断言与「未映射不进简报」是同一件事的两面。
     expect(localize).toContain('queryMarketCalendarMonth')
   })

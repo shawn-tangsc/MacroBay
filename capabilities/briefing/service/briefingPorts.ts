@@ -87,3 +87,35 @@ export function briefingNotificationPorts(hooks: Readonly<{
     ...(hooks?.log ? { log: hooks.log } : {})
   }
 }
+
+/** 日报落库/启动对账要调的产品工作记录写点（只取这两条，由装配根注入）。 */
+export type BriefingPosterWorkLogWrites = Readonly<{
+  briefingSaved: (entry: Readonly<{ key: string; occurredAt: string; content?: import('../store/workLogBriefingWrite').WorkLogBriefingContent }>) => boolean
+  backfillBusinessRows: (
+    kind: 'briefing',
+    entries: readonly Readonly<{ key: string; occurredAt: string; failureCode?: string; content?: import('../store/workLogBriefingWrite').WorkLogBriefingContent }>[],
+    window?: Readonly<{ limit: number; scanned: number; oldestAt?: string | null }>
+  ) => number
+}>
+
+/** 日报读来源定义/判定静默时要问的产品源目录与通知规则（由装配根注入）。 */
+export type BriefingSourceIssueDefinition = Readonly<{ category?: string; displayName: string }>
+
+export type BriefingSourceIssueSnapshot = Readonly<{
+  sourceId: string
+  consecutiveFailures: number
+  lastSuccessAt?: string
+  lastNewItemAt?: string
+  now: string
+}>
+
+export type BriefingSourceIssuePolicy = Readonly<{
+  sourceDefinitionOf: (sourceId: string) => BriefingSourceIssueDefinition | undefined
+  decideSourceIssue: (snapshot: BriefingSourceIssueSnapshot, defaultFreshnessMs: number) => 'consecutive-failed' | 'stale' | null
+  silenceWindowFor: (sourceId: string, now: string, timeZone: string) => number
+}>
+
+/** 日历补跑清单要找「这个源此刻有哪些作业定义」（由装配根注入产品作业表）。 */
+export type BriefingSourceJobIds = (
+  source: Readonly<{ sourceId: string; kind: string; collection: string }>
+) => readonly string[]
