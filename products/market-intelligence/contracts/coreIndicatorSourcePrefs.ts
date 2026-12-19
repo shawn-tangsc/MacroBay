@@ -1,10 +1,6 @@
 /**
- * 「指标 × 源」第二层配置的读写契约（渲染层 ↔ 主进程）。
+ * 搬迁转发壳（W3 `macro-research`）：本体在 `capabilities/macro-research/contracts/`。
  *
- * 缺键 = 开：`read()` 只回显式关掉的键，缺的键由调用方按「开」处理（新增指标/新增源不会一进来全是空）。
- * 本契约不暴露默认值，也不让渲染层自己拼路径或文件。
+ * 产品消费者这一轮一行不改；C9 删旧时删本文件。渲染层与主进程都只从这里取纯契约。
  */
-export type CoreIndicatorSourcePrefsClient = Readonly<{
-  read: () => Promise<Record<string, boolean>>
-  write: (preferenceKey: string, enabled: boolean) => Promise<void>
-}>
+export * from '@capabilities/macro-research/browser'

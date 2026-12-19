@@ -136,7 +136,8 @@ describe('码名', () => {
  */
 const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
 const CAPABILITY_ROOT = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
-const SCAN_ROOTS = [PRODUCT_ROOT, CAPABILITY_ROOT] as const
+const MACRO_RESEARCH_ROOT = join(process.cwd(), 'capabilities/macro-research/contracts')
+const SCAN_ROOTS = [PRODUCT_ROOT, CAPABILITY_ROOT, MACRO_RESEARCH_ROOT] as const
 
 /** 指标码的形状：`US.<测度>.<口径>.<量纲>`，四段起。两段的 `US.CPI` 是发布前缀，不是码。 */
 const CODE_LITERAL = /'([A-Z]{2,4})\.[A-Z0-9_]+(?:\.[A-Z0-9_]+){2,}'/g
@@ -204,7 +205,7 @@ const SOURCE_STYLE_FILES = [
 
 /** 这些文件必须被扫到（每个都带着 US 标准码）：守卫把遍历改窄就红，而不是悄悄变绿。 */
 const FILES_THAT_MUST_BE_SCANNED = [
-  'products/market-intelligence/contracts/metricKeyConcept.ts',
+  'capabilities/macro-research/contracts/metricKeyConcept.ts',
   'capabilities/event-watch/macro-calendar/macroCalendarReleaseValueMappingPolicy.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarCodeNames.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarDisplayNameTables.ts',

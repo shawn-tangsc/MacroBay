@@ -32,7 +32,7 @@ const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
  */
 const CONSUMER_FILES = [
   'service/intelligence/macro-calendar/polymarketConsensus.ts',
-  'contracts/policyPath.ts',
+  'capabilities/macro-research/contracts/policyPath.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarStandardBackfill.ts',
   'service/intelligence/macro-calendar/macroIndicatorReadService.ts',
   'desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
@@ -61,7 +61,7 @@ const CONSUMER_FILES = [
  * 那不是再往名单加一行的事：那段逻辑要拆出去。
  */
 const DATA_TABLES = new Set<string>([
-  'contracts/metricKeyConcept.ts',
+  'capabilities/macro-research/contracts/metricKeyConcept.ts',
   'capabilities/event-watch/macro-calendar/macroIndicatorCardGroups.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarCodeNames.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarDisplayNameTables.ts',
@@ -193,5 +193,11 @@ function productionSources(): Map<string, string> {
     }
   }
   visitCapability(capabilityRoot)
+  const macroResearchContractsRoot = join(process.cwd(), 'capabilities/macro-research/contracts')
+  for (const entry of readdirSync(macroResearchContractsRoot)) {
+    if (!entry.endsWith('.ts') || entry.endsWith('.test.ts')) continue
+    const full = join(macroResearchContractsRoot, entry)
+    files.set('capabilities/macro-research/contracts/' + entry, readFileSync(full, 'utf8'))
+  }
   return files
 }

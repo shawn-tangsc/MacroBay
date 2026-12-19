@@ -499,6 +499,61 @@ export const capabilityRegistry = [
     }
   },
   {
+    id: "macro-research",
+    declaration: {
+      "id": "macro-research",
+      "version": 1,
+      "name": {
+        "zh-CN": "宏观研究所",
+        "en-US": "Macro research"
+      },
+      "dependsOn": [],
+      "sources": [
+        {
+          "id": "policy-path-market",
+          "source": "policy-path",
+          "endpoint": "https://gamma-api.polymarket.com"
+        },
+        {
+          "id": "fred-rates-liquidity",
+          "source": "fred",
+          "endpoint": "https://api.stlouisfed.org/fred/series/observations"
+        },
+        {
+          "id": "bea-economic-series",
+          "source": "bea",
+          "endpoint": "https://apps.bea.gov/api/data"
+        },
+        {
+          "id": "bls-economic-series",
+          "source": "bls",
+          "endpoint": "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+        },
+        {
+          "id": "treasury-fiscal-data",
+          "source": "treasury",
+          "endpoint": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
+        }
+      ],
+      "agents": [
+        {
+          "id": "zodiac-dragon",
+          "role": "lead",
+          "title": {
+            "zh-CN": "辰龙",
+            "en-US": "Dragon"
+          },
+          "roleTitle": {
+            "zh-CN": "宏观研究所",
+            "en-US": "Macro research"
+          },
+          "color": "periwinkle",
+          "order": 500
+        }
+      ]
+    }
+  },
+  {
     id: "market-watch",
     declaration: {
       "id": "market-watch",
@@ -794,4 +849,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","market-watch","retrospect","sentiment","trading-desk","we-media"] as const
+export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","macro-research","market-watch","retrospect","sentiment","trading-desk","we-media"] as const
