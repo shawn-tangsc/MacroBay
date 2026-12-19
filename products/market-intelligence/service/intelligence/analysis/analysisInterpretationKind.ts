@@ -1,5 +1,5 @@
-import type { AnalysisKind } from '@capabilities/briefing/browser'
-import type { EventGroup } from '@capabilities/briefing/browser'
+import type { AnalysisKind, EventGroup } from '@capabilities/briefing/browser'
+import { interpretationKindForGroup as platformInterpretationKindForGroup } from '@platform/ai/analysis-run/run/interpretationKind'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**
@@ -21,9 +21,9 @@ export function interpretationKindForGroup(
   repository: Pick<MarketAnalysisRepository, 'listSnapshots'>,
   input?: Readonly<{ moduleId?: string | null }>
 ): AnalysisKind {
-  if (input?.moduleId !== undefined && input.moduleId !== null) {
-    return input.moduleId === 'news-sentiment' ? 'news' : 'market'
-  }
-  if (group.groupType === 'sentiment') return 'news'
-  return repository.listSnapshots(group.id).some(snapshot => snapshot.trigger !== undefined) ? 'news' : 'market'
+  return platformInterpretationKindForGroup(group, input, {
+    newsModuleId: 'news-sentiment',
+    newsGroupTypes: ['sentiment'],
+    hasTriggerSnapshot: eventGroupId => repository.listSnapshots(eventGroupId).some(snapshot => snapshot.trigger !== undefined)
+  })
 }
