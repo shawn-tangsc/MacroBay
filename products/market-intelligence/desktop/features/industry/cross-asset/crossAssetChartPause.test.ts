@@ -14,14 +14,14 @@ import { describe, expect, it } from 'vitest'
  * - 判据必须在 `echarts.init(` **之前** return ——放在 init 之后等于图照建、只是不画，白干；
  * - `paused` 必须在 effect 依赖里 ——漏了它，切回可见时不会补那一次（会等到下一次数据变化）。
  */
-const CHART = 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetReturnChart.tsx'
+const CHART = 'capabilities/market-watch/ui/CrossAssetReturnChart.tsx'
 
 describe('跨资产图在页签不可见时停工', () => {
   const source = readFileSync(resolve(process.cwd(), CHART), 'utf8')
 
   it('读页签可见性，并在 echarts.init 之前 return', () => {
     // 判据本体在 useChartVisibilityPause（体积门禁抽出去的），图表只消费它。
-    const hook = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cross-asset/useChartVisibilityPause.ts'), 'utf8')
+    const hook = readFileSync(resolve(process.cwd(), 'capabilities/market-watch/ui/useChartVisibilityPause.ts'), 'utf8')
     expect(hook).toContain('usePageVisibilityPaused()')
     const pauseAt = source.indexOf('useChartVisibilityPause()')
     expect(pauseAt).toBeGreaterThan(-1)

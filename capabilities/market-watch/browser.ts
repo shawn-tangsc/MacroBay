@@ -19,6 +19,7 @@ export * from './cross-asset/crossAssetIndexSource'
 export * from './cross-asset/crossAssetLegSession'
 export * from './cross-asset/crossAssetMacroCurves'
 export * from './cross-asset/crossAssetPolicy'
+export * from './cross-asset/crossAssetSnapshotQuery'
 export {
   crossAssetLegDirection, crossAssetReadingLegs, crossAssetReadingPolicy, crossAssetReadingScenarios,
   resolveCrossAssetReading, type CrossAssetReadingCorrelation, type CrossAssetReadingCorrelationInput,
