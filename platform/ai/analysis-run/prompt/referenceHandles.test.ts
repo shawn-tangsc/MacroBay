@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
+import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './referenceHandles'
 
 const snapshot = {
   facts: [
