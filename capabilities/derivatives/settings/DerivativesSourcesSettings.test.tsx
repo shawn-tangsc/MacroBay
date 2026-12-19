@@ -13,6 +13,21 @@ import { SettingsHubDrawer } from '@capabilities/settings-hub/ui'
 import { DerivativesSourcesSettings } from './DerivativesSourcesSettings'
 import type { DerivativesSettingsView } from './derivativesSettingsClient'
 
+/**
+ * settings-hub 挂载用例不走真实的 `@capabilities/derivatives/ui` 动态 import：
+ * 冷模块图下那条懒加载实测要 5s 以上，按真实时间等待会让单跑变红。loader 直接返回
+ * 本用例已经静态导入的真实组件（同一套组件与 DOM），组件的懒加载本身由生成装载表与
+ * tsc 钉住。
+ */
+vi.mock('@capabilities/generated/capabilitySettingsLoaders', async () => {
+  const { DerivativesSourcesSettings: Component } = await import('./DerivativesSourcesSettings')
+  return {
+    capabilitySettingsLoaders: {
+      'derivatives/contract-sources': () => Promise.resolve(Component)
+    }
+  }
+})
+
 const BINANCE = 'binance-futures-positioning'
 const RATIO = '0xrouter-futures-long-short-ratio'
 const LIQUIDATION = '0xrouter-futures-liquidation-map'
@@ -282,10 +297,6 @@ describe('derivatives 设置：positioning 四格 + quotes 的 BTC/ETH/纳指三
     await flush()
     await flush()
     await flush()
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (document.body.querySelector('.intelligence-detail-scroll > .business-settings__content')) break
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
-    }
     const setting = document.body.querySelector<HTMLElement>(
       '.settings-hub__setting[data-settings-setting="contract-sources"]'
     )
