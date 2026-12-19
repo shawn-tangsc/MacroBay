@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 import { findPushSourceAgent } from '@platform/notifications/runtime/notificationPushSource'
@@ -259,7 +260,7 @@ describe('macro event landed notifier', () => {
     expect(hit?.agentId).toBe(notificationAuthorOf('macro-calendar')!)
 
     // ③ 角色键来自产品清单；不是默认角色（回复落到默认角色等于这条没做）。
-    const registered = marketIntelligenceAgents.map((agent) => agent.id)
+    const registered = allAgentRoles.map((role) => role.agentId)
     expect(registered).toContain(notificationAuthorOf('macro-calendar')!)
     expect(notificationAuthorOf('macro-calendar')!).toMatch(/^[a-z0-9][a-z0-9-]*$/u)
     expect(marketIntelligenceAgents.find((agent) => agent.isDefault === true)?.id)

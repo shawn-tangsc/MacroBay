@@ -4,44 +4,24 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceSkills } from '../../../contracts/agentSkills'
-import { CALENDAR_EVIDENCE_SCOUT_AGENT_ID, marketIntelligenceAgents } from '../../../contracts/productAgents'
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 
 /**
  * 日历取证员（用户 2026-12-10 定：取证改成一次一条、零上下文的一次性任务）。
  *
- * 三条硬约束，删任一即红：
- * 1. **只读**：工具清单里没有任何写库/写文件能力（在清单里加一个写工具 → 红）；
- * 2. **三条禁令**：它的 SKILL.md 里「不带历史 / 不猜 / 不写库」都在（删一条 → 红）；
- * 3. **与解读是两个 profile**：这份取证的 id 与丑牛的发布后解读不是同一个（合并即红）。
+ * C3b-2（架构师 §11.2.4）：产品 manifest 不再登记独立的 `calendar-evidence-scout` agent——
+ * 实际在用的是 `event-watch/skills/calendar-evidence-scout` 技能与 `ox-division-fetcher`（铁角）角色。
+ * 这里守两件：技能仍注册且文件在；产品 agent 清单里不再有这条退役声明。
  */
 const SKILLS_DIR = join(import.meta.dirname, '../../../../../capabilities/event-watch/skills')
 const SCOUT_SKILL_ID = 'calendar-evidence-scout-skill-v1'
 
-const registration = marketIntelligenceAgents.find((agent) => agent.id === CALENDAR_EVIDENCE_SCOUT_AGENT_ID)
-
-describe('日历取证员（一次性、零上下文）', () => {
-  it('is registered with its own id and its own skill — never the interpretation profile', () => {
-    expect(CALENDAR_EVIDENCE_SCOUT_AGENT_ID).toBe('calendar-evidence-scout')
-    // 与「发布后解读」是两个 profile：不是丑牛本体（zodiac-ox），也不是宏观事件分析师。
-    expect(CALENDAR_EVIDENCE_SCOUT_AGENT_ID).not.toBe('zodiac-ox')
-    expect(CALENDAR_EVIDENCE_SCOUT_AGENT_ID).not.toBe('macro-event-analyst')
-    expect(registration, '取证员没在产品清单里注册').toBeDefined()
-    expect(registration!.skillIds).toEqual([SCOUT_SKILL_ID])
-    expect(registration!.skillIds).not.toContain('ox-macro-event-analysis-skill-v1')
-
-    // 技能真的注册过，文件也在。
+describe('日历取证员技能与退役声明', () => {
+  it('keeps the capability skill registered and removes the retired product agent declaration', () => {
     expect(marketIntelligenceSkills.map((skill) => skill.id)).toContain(SCOUT_SKILL_ID)
     expect(existsSync(join(SKILLS_DIR, 'calendar-evidence-scout', 'SKILL.md'))).toBe(true)
-  })
-
-  it('gives the scout read-only tools only — no database or file writing', () => {
-    const kinds = new Map(intelligenceAgentCapabilities.map((entry) => [entry.id as string, entry.kind as string]))
-    expect(registration!.toolIds).toEqual(['search_release_value'])
-    for (const toolId of registration!.toolIds!) {
-      // 能力目录的闭集判据：只许 read。写工具进来（如 operate_intelligence_source）当场红。
-      expect(kinds.get(toolId), `取证员被给了非只读工具 ${toolId}`).toBe('read')
-    }
+    expect(marketIntelligenceAgents.map((agent) => agent.id)).toEqual(['crypto-market-analyst'])
+    expect(marketIntelligenceAgents.map((agent) => agent.id)).not.toContain('calendar-evidence-scout')
   })
 
   it('defines the structured output contract in its skill, with the same prohibitions', () => {

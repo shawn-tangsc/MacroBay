@@ -1,46 +1,16 @@
 import type { ProductAgentRegistration } from '../../../platform/product-manifest'
 
-import { allAgentRoles } from './agentRoleCatalog'
-
 /**
- * 本产品的内置智能体声明（清单里的 `agents`）。
+ * 本产品的**产品级（非能力包）**智能体声明（清单里的 `agents`）。
  *
- * 单独成文件与 `marketIntelligenceSkills` 同一个理由：清单已到体积线，而这里是**纯数据**，
- * 不读环境、不判断。加一个助手只动这一处，清单那边只留一行引用。
+ * C3b-2（架构师 §11.2.4）：`macro-event-analyst`、`news-sentiment-analyst`、`daily-brief-editor`、
+ * `calendar-evidence-scout` 四条退役/残留声明撤掉；十二生肖等 22 个能力包 agent 只住能力注册表
+ * （`capabilities/generated/capabilityRegistry`），由 `product.manifest.ts` 的 `capabilities`
+ * 声明启用、平台 `productKnownAgents` 合成统一名册，不在产品 manifest 存副本。
  *
- * 每个助手的 `instructions` 都只有一句、指向自己的 skill——五段话术与推理顺序住
- * `skills/<name>/SKILL.md`，两处各写一份就是两份规则。
+ * 这里只留唯一在用的产品级 agent：`crypto-market-analyst`（频道默认助手、分析工作区固定 id、
+ * workflow `market-analysis-auto-run-v1` 的执行者）。
  */
-/**
- * 简报这条线产出通知的角色 id（手机「回复某条推送」据此把问题落回来）。
- *
- * 一份真源：清单里那一行与通知提交两处都读它。**不许在通知里手写中文标题**——标题是展示文案，
- * 会改；也不许从标题反解角色（通道线 `522e95da6` 只接受角色键）。
- */
-export const DAILY_BRIEF_EDITOR_AGENT_ID = 'daily-brief-editor'
-
-/**
- * 宏观日历这条线产出通知的角色 id（手机「回复某条推送」据此把问题落回来）。
- *
- * 一条真源：清单里那一行与通知提交都读它。
- *
- * 为什么不派给丑牛：它的职责写死是「只播三样，不解读、不代发」——读者在手机上回复一条播报通常是
- * 要问「这场发布意味着什么」，落到它身上只会被挡回来。宏观事件分析师才是按实际值/预期/前值给判断
- * 的那个角色。
- *
- * 这里**不写任何角色 id**：注册表必须从 `agentRoles` 那张表生成，字面量一进来，
- * `zodiacAgents` 那条守卫就分不清「注释里提了一句」与「又手写了一份」。
- */
-export const MACRO_EVENT_ANALYST_AGENT_ID = 'macro-event-analyst'
-
-/**
- * 日历**取证员**（用户 2026-12-10）：一次一条、零上下文的一次性任务。
- *
- * 与「发布后解读」是两个不同的 profile：解读挂丑牛本体那份 `ox-macro-event-analysis`，
- * 取证是这只单独的、只读、只回结构化结果的执行单元；两者不合并成一个 id。
- */
-export const CALENDAR_EVIDENCE_SCOUT_AGENT_ID = 'calendar-evidence-scout'
-
 export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
   {
     id: 'crypto-market-analyst',
@@ -52,61 +22,5 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
     toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
     workflowIds: ['market-analysis-auto-run-v1']
-  },
-  {
-    id: MACRO_EVENT_ANALYST_AGENT_ID,
-    title: '宏观事件分析师',
-    description: '按一场发布的实际值、预期与前值，给出条件式方向与参考动作。',
-    // 第二份技能是取数规矩（`calendar-release-value-lookup`）：它只回答「某一期那个测度到底是多少」，
-    // 与写法规矩（`macro-event-analysis`）分开放——两套规矩混在一份文件里，改一处另一处不会报错。
-    skillIds: ['macro-event-analysis-skill-v1', 'calendar-release-value-lookup-skill-v1'],
-    // 人工追问 / 现场核数用：日历该有值却没有时，去网上核那一期那一个测度。
-    // 自动回补不经过 agent（服务函数直调），这一条不接进自动链路。
-    toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'search_release_value'],
-    workflowIds: []
-  },
-  {
-    id: 'news-sentiment-analyst',
-    title: '舆情分析师',
-    description: '按一条已发布情报的强度与标的，给出条件式方向与参考动作。',
-    skillIds: ['news-sentiment-analysis-skill-v1'],
-    toolIds: ['get_market_analysis_context', 'explain_figure'],
-    workflowIds: []
-  },
-  {
-    id: DAILY_BRIEF_EDITOR_AGENT_ID,
-    title: '每日简报编辑',
-    description: '以交易分析师视角决定日报候选可见性并生成编辑层。',
-    skillIds: ['daily-brief-editor-skill-v1'],
-    toolIds: [],
-    workflowIds: []
-  },
-  {
-    id: CALENDAR_EVIDENCE_SCOUT_AGENT_ID,
-    title: '日历取证员',
-    description: '一条事件一次取证：共识、公布时刻或官网地址；只读检索，不写库，只回结构化结果。',
-    skillIds: ['calendar-evidence-scout-skill-v1'],
-    // 只读：唯一登记过的检索工具。抓取走平台联网口，清单里没有任何写库/写文件能力。
-    toolIds: ['search_release_value'],
-    workflowIds: []
   }
-,
-  /**
-   * 十二生肖（用户 2026-12-05：注册 12 个，且做成通用方式）。
-   *
-   * 一行一枚生肖来自 `contracts/agentRoles.ts`（唯一真源）；文案、工具、技能、顺序都读那一张表，
-   * 这里不手写任何一条。旧 agent 种子已退役，不再为每个角色维护一个薄壳模块。
-   *
-   * 与既有四条**并存**：用户 2026-12-05 明确「宏观事件分析师、舆情分析师暂时不要删，留着就好」，
-   * 所以申猴（重点舆情）、辰龙（宏观发布）是**新增**入口，旧的两个不动——同一个能力因此有两个入口，
-   * 这是用户拍板的现实，不是重复实现，别当 bug 删。
-   */
-  ...allAgentRoles.map((role): ProductAgentRegistration => ({
-    id: role.agentId,
-    title: role.title,
-    description: role.description,
-    skillIds: [...role.skillIds],
-    toolIds: [...role.toolIds],
-    workflowIds: []
-  }))
 ]

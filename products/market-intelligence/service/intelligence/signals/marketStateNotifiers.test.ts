@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 import type { MarketStateLegChange } from '@capabilities/market-watch/browser'
 import {
@@ -143,7 +144,7 @@ describe('who produced these notifications', () => {
 
   it('names a role from the product manifest — not a Chinese title, not the default agent', () => {
     // 角色键必须能在清单 `agents[]` 里查到：手写一个不存在的 id，平台只会把回复落回默认角色。
-    const registered = marketIntelligenceAgents.map(agent => agent.id)
+    const registered = allAgentRoles.map(role => role.agentId)
     expect(registered).toContain(MARKET_STATE_NOTIFICATION_AGENT_ID)
     // 中文标题不是身份：键里不许出现空格与汉字（否则就是把显示文案当 id 用）。
     expect(MARKET_STATE_NOTIFICATION_AGENT_ID).toMatch(/^[a-z0-9][a-z0-9-]*$/u)

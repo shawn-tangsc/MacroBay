@@ -90,6 +90,20 @@ export const marketIntelligenceProductManifest = {
     { id: 'explain_figure', title: '数字来源与算式', description: '读取某个数的来源、观测时刻与算式（不带参数则列出可查的族）。', module: './tools/provenance-explain' }
   ],
   skills: marketIntelligenceSkills,
+  capabilities: [
+    'briefing',
+    'derivatives',
+    'event-watch',
+    'funds-ledger',
+    'intelligence',
+    'macro-research',
+    'market-open',
+    'market-watch',
+    'retrospect',
+    'sentiment',
+    'trading-desk',
+    'we-media'
+  ],
   agents: marketIntelligenceAgents,
   workflows: [
     {
