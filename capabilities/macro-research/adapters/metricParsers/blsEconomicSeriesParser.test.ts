@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { parseBlsEconomicSeriesPayload } from './blsEconomicSeriesParser'
-import { registerDerivedReleaseCalendar, resetDerivedReleaseCalendarForTests } from './derivedReleaseCalendarPort'
 
 const SERIES = [
   {
@@ -42,23 +41,6 @@ const config = {
   autoReplayAfterParserUpgrade: true,
   adapterConfig: { series: SERIES }
 } as const
-
-beforeEach(() => {
-  registerDerivedReleaseCalendar({
-    caveat: 'derived-release-calendar',
-    resolveReleaseTime: ({ periodKey, metricKind }) => {
-      const month = Number(periodKey.slice(-2))
-      const year = Number(periodKey.slice(0, 4)) + (month === 12 ? 1 : 0)
-      const releaseMonth = month === 12 ? 1 : month + 1
-      const day = metricKind === 'employment' ? '03' : '13'
-      return `${year}-${String(releaseMonth).padStart(2, '0')}-${day}T12:30:00.000Z`
-    }
-  })
-})
-
-afterEach(() => {
-  resetDerivedReleaseCalendarForTests()
-})
 
 describe('parseBlsEconomicSeriesPayload', () => {
   it('computes CPI YoY from index observations instead of treating levels as percentages', () => {
@@ -155,5 +137,32 @@ describe('parseBlsEconomicSeriesPayload', () => {
         config
       )
     ).toThrow(/no series observations found/)
+  })
+})
+
+describe('parseBlsEconomicSeriesPayload (moved metric-parsers case)', () => {
+  it('parses BLS CPI fixture into YoY metric drafts from index levels', () => {
+    const drafts = parseBlsEconomicSeriesPayload(
+      {
+        Results: {
+          series: [
+            {
+              seriesID: 'CUSR0000SA0',
+              data: [
+                { year: '2026', period: 'M06', value: '310.500' },
+                { year: '2025', period: 'M06', value: '300.000' },
+                { year: '2026', period: 'M05', value: '309.000' },
+                { year: '2025', period: 'M05', value: '299.500' }
+              ]
+            }
+          ]
+        }
+      },
+      config
+    )
+    expect(drafts[0]?.metricKey).toBe('US_CPI_HEADLINE_YOY')
+    expect(drafts[0]?.actual).toBeCloseTo(3.5, 2)
+    expect(drafts[0]?.previous).toBeCloseTo(3.172, 2)
+    expect(drafts[0]?.releaseTime).toBe('2026-07-13T12:30:00.000Z')
   })
 })

@@ -352,8 +352,13 @@ function createMatchContext(): WorkspaceMatchContext {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(
-    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name),
-    'utf8'
-  )
+  // 宏观四支 fixtures 随 G11-3 迁入 macro-research，其余仍在 data-sources。
+  const roots = [
+    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures'),
+    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures')
+  ]
+  for (const root of roots) {
+    try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }
+  }
+  throw new Error(`fixture not found: ${name}`)
 }

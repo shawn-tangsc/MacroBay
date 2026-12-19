@@ -21,13 +21,8 @@ const TEMPORARIES: ReadonlyArray<{
   needle: RegExp
 }> = [
   {
-    name: 'derivedReleaseCalendarPort → G11-3（parser 搬进 macro-research 后删）',
-    allowed: [
-      'capabilities/data-sources/adapters/metricParsers/derivedReleaseCalendarPort.ts',
-      'capabilities/data-sources/adapters/metricParsers/blsEconomicSeriesParser.ts',
-      'capabilities/data-sources/index.ts',
-      'products/market-intelligence/service/intelligence/application/dataSourcePortBindings.ts'
-    ],
+    name: 'derivedReleaseCalendarPort → G11-3（已到期：parser 搬进 macro-research，端口与注册已删）',
+    allowed: [],
     needle: /derivedReleaseCalendar/i
   },
   {

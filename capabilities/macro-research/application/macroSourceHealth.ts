@@ -1,5 +1,5 @@
 import { isMacroSourceAdapterConfig, macroDefaultFreshnessWindowMs } from '../schema/macroMetricAdapterConfig'
-import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 /** 没有按来源配置新鲜度时用的缺省窗口（6 小时）：来源覆盖视图与来源通知共用这一个值。 */
 export const DEFAULT_SOURCE_FRESHNESS_MS = 6 * 60 * 60 * 1000

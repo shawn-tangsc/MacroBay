@@ -122,12 +122,6 @@ export {
   type SourceConfigParserInput,
   type SourceConfigParserResult
 } from './application/sourceConfigParserRegistry'
-export {
-  derivedReleaseCalendar,
-  registerDerivedReleaseCalendar,
-  resetDerivedReleaseCalendarForTests,
-  type DerivedReleaseCalendarPort
-} from './adapters/metricParsers/derivedReleaseCalendarPort'
 export { probeZeroXRouterConnection } from './application/zeroXRouterConnectionProbe'
 
 export {

@@ -1,7 +1,6 @@
 import type { MacroSeriesDefinition } from '../../schema/macroMetricAdapterConfig'
-import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
-import { derivedReleaseCalendar } from './derivedReleaseCalendarPort'
+import type { IntelligenceSourceConfig, MetricIntelligenceEventDraft } from '@capabilities/data-sources'
+import { BLS_RELEASE_CALENDAR_CAVEAT, resolveBlsReleaseTime } from '@capabilities/event-watch/browser'
 
 type BlsObservation = {
   year?: string
@@ -69,8 +68,7 @@ function buildMetricDraft(input: {
   observationByKey: Map<string, { value: number; observation: BlsObservation }>
 }): MetricIntelligenceEventDraft | null {
   const period = input.latestKey
-  const releaseCalendar = derivedReleaseCalendar()
-  const releaseTime = releaseCalendar.resolveReleaseTime({ periodKey: period, metricKind: input.meta.metricKind })
+  const releaseTime = resolveBlsReleaseTime({ periodKey: period, metricKind: input.meta.metricKind })
 
   if (input.meta.key === 'US_CPI_HEADLINE_YOY' || input.meta.key === 'US_CPI_CORE_YOY') {
     const yoy = computeYearOverYearPercent(input.latestKey, input.observationByKey)
@@ -98,7 +96,7 @@ function buildMetricDraft(input: {
         periodName: input.latest.observation.periodName,
         indexLevel: input.latest.value,
         computedYoY: roundMetric(yoy),
-        releaseCalendarCaveat: releaseCalendar.caveat
+        releaseCalendarCaveat: BLS_RELEASE_CALENDAR_CAVEAT
       })
     }
   }
@@ -132,7 +130,7 @@ function buildMetricDraft(input: {
         seriesId: input.seriesId,
         employmentLevel: input.latest.value,
         monthlyChange: roundMetric(monthlyChange),
-        releaseCalendarCaveat: releaseCalendar.caveat
+        releaseCalendarCaveat: BLS_RELEASE_CALENDAR_CAVEAT
       })
     }
   }
@@ -159,7 +157,7 @@ function buildMetricDraft(input: {
       rawValueJson: JSON.stringify({
         seriesId: input.seriesId,
         periodName: input.latest.observation.periodName,
-        releaseCalendarCaveat: releaseCalendar.caveat
+        releaseCalendarCaveat: BLS_RELEASE_CALENDAR_CAVEAT
       })
     }
   }

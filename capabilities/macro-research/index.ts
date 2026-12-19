@@ -4,8 +4,8 @@
  * 主进程/服务的唯一运行时入口：只导出服务与契约（不导出 `.tsx`/CSS；渲染层走 `./ui` 与 `./browser`）。
  * 声明与角色数据也经这里转出，产品与平台只当数据读。
  *
- * 迁移中（W3 第①层 · 契约/声明）：G11-3 的四个宏观 parser、取数目标、适配配置与源健康仍从
- * data-sources 转发，G11-3 随第④层搬入后改为本包直出；宏观序列半等子鼠 W2 拆完后再接。
+ * 迁移中（W3 第①+④层）：契约已在 `./contracts`，G11-3 的四个宏观 parser、取数目标、适配配置与
+ * 源健康已搬入包内直出；宏观序列半、policy-path 与判读层按后续批次搬入。
  */
 export { macroResearchCapabilityManifest, type MacroResearchCapabilityManifest } from './capability.manifest'
 export {
@@ -14,24 +14,20 @@ export {
   type MacroResearchAgentDeclaration
 } from './agents/roles'
 
-export {
-  parseBeaEconomicSeriesPayload
-} from '../data-sources/adapters/metricParsers/beaEconomicSeriesParser'
-export {
-  parseBlsEconomicSeriesPayload
-} from '../data-sources/adapters/metricParsers/blsEconomicSeriesParser'
+export { parseBeaEconomicSeriesPayload } from './adapters/metricParsers/beaEconomicSeriesParser'
+export { parseBlsEconomicSeriesPayload } from './adapters/metricParsers/blsEconomicSeriesParser'
 export {
   parseFredRatesLiquidityPayload,
   readFredObservations
-} from '../data-sources/adapters/metricParsers/fredRatesLiquidityParser'
+} from './adapters/metricParsers/fredRatesLiquidityParser'
 export {
   parseTreasuryFiscalDataPayload,
   readTreasuryTgaCloses
-} from '../data-sources/adapters/metricParsers/treasuryFiscalDataParser'
+} from './adapters/metricParsers/treasuryFiscalDataParser'
 export {
   resolveMacroMetricFetchTargets,
   resolveMacroProbeTarget
-} from '../data-sources/adapters/resolveMacroMetricFetchTargets'
+} from './adapters/resolveMacroMetricFetchTargets'
 export {
   isMacroRequestMode,
   isMacroSourceAdapterConfig,
@@ -42,11 +38,11 @@ export {
   type MacroSeriesDefinition,
   type MacroSourceAdapterConfig,
   type MacroTreasuryEndpointDefinition
-} from '../data-sources/schema/macroMetricAdapterConfig'
+} from './schema/macroMetricAdapterConfig'
 export {
   DEFAULT_SOURCE_FRESHNESS_MS,
   isSourceStaleAsOf,
   readMacroReleaseCadence,
   resolveMacroFreshnessWindowMs
-} from '../data-sources/application/macroSourceHealth'
+} from './application/macroSourceHealth'
 export { evaluateMacroRules } from '@capabilities/intelligence'

@@ -1,6 +1,5 @@
 import type { MacroSeriesDefinition } from '../../schema/macroMetricAdapterConfig'
-import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceConfig, MetricIntelligenceEventDraft } from '@capabilities/data-sources'
 
 type FredObservation = {
   date?: string

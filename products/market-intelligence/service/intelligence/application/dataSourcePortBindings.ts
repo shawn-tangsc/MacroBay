@@ -6,16 +6,11 @@
  */
 import {
   isZeroXRouterSource,
-  registerDerivedReleaseCalendar,
   registerMetricFetchTargetsResolver,
   registerMetricSourceParser,
   registerSourceConfigParser,
   type IntelligenceCollectionPreset
 } from '@capabilities/data-sources'
-import {
-  BLS_RELEASE_CALENDAR_CAVEAT,
-  resolveBlsReleaseTime
-} from '@capabilities/event-watch/browser'
 import { parseBinanceFundingRatePayload, registerSentimentBucketPolicy } from '@capabilities/derivatives'
 import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
 import {
@@ -42,10 +37,6 @@ const MACRO_POLLING_INTERVAL_SEC: Readonly<Record<IntelligenceCollectionPreset, 
 })
 
 export function installLegacyDataSourcePorts(): void {
-  registerDerivedReleaseCalendar({
-    resolveReleaseTime: resolveBlsReleaseTime,
-    caveat: BLS_RELEASE_CALENDAR_CAVEAT
-  })
   registerMetricSourceParser('alternative-fear-greed', (payload, config) =>
     parseAlternativeFearGreedPayload(payload, config))
   registerMetricSourceParser('coingecko-market', (payload, config) =>

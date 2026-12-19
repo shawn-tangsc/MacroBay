@@ -128,7 +128,14 @@ describe('metricRestApiAdapter.collect', () => {
 })
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
+  const roots = [
+    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures'),
+    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures')
+  ]
+  for (const root of roots) {
+    try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }
+  }
+  throw new Error(`fixture not found: ${name}`)
 }
 
 function macroFixtureForSource(sourceId: (typeof MACRO_SOURCE_IDS)[number]): string {

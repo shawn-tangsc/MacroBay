@@ -517,22 +517,38 @@ export const capabilityRegistry = [
         {
           "id": "fred-rates-liquidity",
           "source": "fred",
-          "endpoint": "https://api.stlouisfed.org/fred/series/observations"
+          "endpoint": "https://api.stlouisfed.org/fred/series/observations",
+          "parser": {
+            "module": "./adapters/metricParsers/fredRatesLiquidityParser.ts",
+            "export": "parseFredRatesLiquidityPayload"
+          }
         },
         {
           "id": "bea-economic-series",
           "source": "bea",
-          "endpoint": "https://apps.bea.gov/api/data"
+          "endpoint": "https://apps.bea.gov/api/data",
+          "parser": {
+            "module": "./adapters/metricParsers/beaEconomicSeriesParser.ts",
+            "export": "parseBeaEconomicSeriesPayload"
+          }
         },
         {
           "id": "bls-economic-series",
           "source": "bls",
-          "endpoint": "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+          "endpoint": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+          "parser": {
+            "module": "./adapters/metricParsers/blsEconomicSeriesParser.ts",
+            "export": "parseBlsEconomicSeriesPayload"
+          }
         },
         {
           "id": "treasury-fiscal-data",
           "source": "treasury",
-          "endpoint": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
+          "endpoint": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/",
+          "parser": {
+            "module": "./adapters/metricParsers/treasuryFiscalDataParser.ts",
+            "export": "parseTreasuryFiscalDataPayload"
+          }
         }
       ],
       "agents": [

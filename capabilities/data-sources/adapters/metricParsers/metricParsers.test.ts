@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseBlsEconomicSeriesPayload } from './blsEconomicSeriesParser'
 import { parseBinanceSpotMarketPayload } from './binanceSpotMarketParser'
 
 const config = {
@@ -33,32 +32,6 @@ const config = {
 } as const
 
 describe('metric parsers', () => {
-  it('parses BLS CPI fixture into YoY metric drafts from index levels', () => {
-    const drafts = parseBlsEconomicSeriesPayload(
-      {
-        Results: {
-          series: [
-            {
-              seriesID: 'CUSR0000SA0',
-              data: [
-                { year: '2026', period: 'M06', value: '310.500' },
-                { year: '2025', period: 'M06', value: '300.000' },
-                { year: '2026', period: 'M05', value: '309.000' },
-                { year: '2025', period: 'M05', value: '299.500' }
-              ]
-            }
-          ]
-        }
-      },
-      config
-    )
-
-    expect(drafts[0]?.metricKey).toBe('US_CPI_HEADLINE_YOY')
-    expect(drafts[0]?.actual).toBeCloseTo(3.5, 2)
-    expect(drafts[0]?.previous).toBeCloseTo(3.172, 2)
-    expect(drafts[0]?.releaseTime).toBe('2026-07-13T12:30:00.000Z')
-  })
-
   it('parses Binance ETH ticker fixture', () => {
     const drafts = parseBinanceSpotMarketPayload(
       {

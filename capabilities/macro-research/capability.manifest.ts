@@ -6,9 +6,9 @@
  * 现阶段（2026-12-19，W3 第一批 · ① 契约/声明）：
  * - `agents` 的唯一真源是 `agents/roles.ts`（双轨：产品 `contracts/agentRoles.ts` 仍是运行时名册，
  *   C3 才切注册表；漂移由产品侧 `macroResearchPackageManifest.test.ts` 钉住）。
- * - `sources` 先声明本包负责的五个源项（站点 id 按 `providerDefinitions` 的 providerId）：
- *   FRED / BEA / [secret] / 财政部 / FOMC 决议市场；G11-3 的四个 parser 随第④层搬入后再补
- *   parser 指针，这里先声明 id / source / endpoint。
+ * - `sources` 声明本包负责的五个源项（站点 id 按 `providerDefinitions` 的 providerId）：
+ *   FRED / BEA / [secret] / 财政部 / FOMC 决议市场；前四条的 parser 已在包内
+ *   `adapters/metricParsers/`（第④层 G11-3 搬入），`policy-path-market` 由产品自有作业采集，无 parser。
  * - `dependsOn` 暂空：本层尚未引用 event-watch（契约在 ① 的后半批搬入时才经
  *   `@capabilities/event-watch/browser` 取纯值）；event-watch manifest 目前仍写
  *   `dependsOn: ['macro-research']`，待第⑧层删 `PolicyPathLinkPort` 与那条反向边后补 `['event-watch']`。
@@ -55,22 +55,38 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
     Object.freeze({
       id: 'fred-rates-liquidity',
       source: 'fred',
-      endpoint: 'https://api.stlouisfed.org/fred/series/observations'
+      endpoint: 'https://api.stlouisfed.org/fred/series/observations',
+      parser: Object.freeze({
+        module: './adapters/metricParsers/fredRatesLiquidityParser.ts',
+        export: 'parseFredRatesLiquidityPayload'
+      })
     }),
     Object.freeze({
       id: 'bea-economic-series',
       source: 'bea',
-      endpoint: 'https://apps.bea.gov/api/data'
+      endpoint: 'https://apps.bea.gov/api/data',
+      parser: Object.freeze({
+        module: './adapters/metricParsers/beaEconomicSeriesParser.ts',
+        export: 'parseBeaEconomicSeriesPayload'
+      })
     }),
     Object.freeze({
       id: 'bls-economic-series',
       source: 'bls',
-      endpoint: 'https://api.bls.gov/publicAPI/v2/timeseries/data/'
+      endpoint: 'https://api.bls.gov/publicAPI/v2/timeseries/data/',
+      parser: Object.freeze({
+        module: './adapters/metricParsers/blsEconomicSeriesParser.ts',
+        export: 'parseBlsEconomicSeriesPayload'
+      })
     }),
     Object.freeze({
       id: 'treasury-fiscal-data',
       source: 'treasury',
-      endpoint: 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/'
+      endpoint: 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/',
+      parser: Object.freeze({
+        module: './adapters/metricParsers/treasuryFiscalDataParser.ts',
+        export: 'parseTreasuryFiscalDataPayload'
+      })
     })
   ])
 })

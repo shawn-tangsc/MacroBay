@@ -238,10 +238,11 @@ function createMatchContext(): WorkspaceMatchContext {
 }
 
 function loadFixture(name: string): string {
-  // 持仓/费率两支 fixtures 已随 G11-4 迁入 derivatives 包，其余仍在 data-sources。
+  // 持仓/费率 fixtures 随 G11-4 迁入 derivatives，宏观四支随 G11-3 迁入 macro-research，其余仍在 data-sources。
   const roots = [
     path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures'),
-    path.join(__dirname, '../../../../../capabilities/derivatives/sources/fixtures')
+    path.join(__dirname, '../../../../../capabilities/derivatives/sources/fixtures'),
+    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures')
   ]
   for (const root of roots) {
     const file = path.join(root, name)
