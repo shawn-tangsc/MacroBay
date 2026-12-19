@@ -16,16 +16,30 @@
 
 ## 入口与声明
 
+### 公开入口面（有什么、为什么没有别的）
+
+| 入口 | 现状 | 说明 |
+|---|---|---|
+| `index.ts` | **有**，唯一运行时公开入口（主进程/服务） | 按层转出 `analysis/`、`jobs/`、`records/` 的纯判定与记录内容、manifest 与酉鸡角色声明、读数归属表；不导出 `.tsx`/CSS |
+| `browser.ts` | **无** | 本能力没有渲染层/客户端要用的纯值（没有自己的采集客户端与卡片），等有 UI 或客户端消费者时再建 |
+| `ui/index.ts` | **无** | 能力卡片与可见面尚未做（等界面设计出原型、用户点头后建 `ui/` 并在 manifest 声明 `cards`） |
+| `settings/` | **无** | 读者无可配设置：三场时刻固定、分析总开关是产品级设置 |
+| `sources/` / `store/` / `entry/` | **无** | 本能力不采数、不拥有数据表、没有自己的工具入口（读数由五个能力包公开入口给，工具 handler 仍产品） |
+| manifest `jobs` / `texts` | **未声明** | 盘口的 job handler 在 `jobs/` 里，但注册仍由产品 `registerMarketAnalysisJobs.ts` 做（等 C 阶段平台按 manifest `jobs` 注册）；文案仍留产品 i18n |
+
+### 关键文件
+
 - `index.ts` —— **唯一运行时公开入口**（主进程/服务）：按层转出 `analysis/`、`jobs/`、`records/` 的纯判定与
-  记录内容、manifest 与酉鸡角色声明、以及读数归属表。渲染层入口 `ui/index.ts` **尚未建**（本包还没有可见面）。
+  记录内容、manifest 与酉鸡角色声明、以及读数归属表。不导出 `.tsx`/CSS、不被包内文件 import。
 - `capability.manifest.ts` —— `id: 'market-open'`、`version: 2`、name（开盘钟楼 / Market bell）、summary；
   `dependsOn` 五个读数能力（`market-watch`、`derivatives`、`funds-ledger`、`sentiment`、`event-watch`）；
   `agents` 取 `./agents/roles.ts`。**无** `sources`（本包不采数）、**无** `settings`（读者无可配设置）、
-  **无** `cards` / `entrypoints`（能力卡片待界面设计出原型、用户点头；本包不拥有自己的工具入口）。
-  声明内容每变一次 version 必 +1。
+  **无** `cards` / `surfaces`（能力卡片待界面设计出原型、用户点头）、**无** `entrypoints`（本包不拥有自己的
+  工具入口）、**无** `jobs` / `texts`（见上表）。声明内容每变一次 version 必 +1。
 - `agents/roles.ts` —— 酉鸡（`zodiac-rooster`，lead，酉鸡 / Rooster，开盘钟楼 / Market bell，lime，order 1000）
   的纯数据声明；`skills: ['session-open', 'plain-speech']`；没有小弟。`avatar` 暂未声明（见「留产品」）。
 - `entry.test.ts` —— 守卫：`index.ts` 不碰 `.tsx`/CSS/react/antd；包内生产文件不 import 产品、不点名产品 id。
+- `README.md` —— 本文件（逐目录/关键文件说明、留产品与到期条件、验证方式）。
 
 ## analysis/ —— 纯判定层
 
@@ -40,7 +54,9 @@
 | `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `analysisOrchestrator`（上一盘的读数） |
 | `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 产品时间轴 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
 | `sessionOpenReadings.ts` | `sessionOpenReadingOwners`（读数 → 归属能力）、`sessionOpenReadingCapabilities`、`sessionOpenReadingOwnerOf`；`dependsOn` 与它一致 | 守卫 `sessionOpenReadings.test.ts`；供后续接线查归属 |
-| `*.test.ts` | `sessionOpenContext.test.ts`（三场常态与触发键解析）、`previousSession.test.ts`（上一盘，含手动无模块那一档）、`sessionOpenReadings.test.ts`（归属 = profile metric = dependsOn；各能力公开入口确导出读口） | 随包 |
+| `sessionOpenContext.test.ts` | 对应 `sessionOpenContext.ts`：三场常态逐场有值且三场措辞不同；只从槽位触发键解析，手动/日历/空键返回 null | 随包 |
+| `previousSession.test.ts` | 对应 `previousSession.ts`：手动无名模块的「立即分析」算上一盘；带模块的重跑不算 | 随包 |
+| `sessionOpenReadings.test.ts` | 对应 `sessionOpenReadings.ts`：profile 的 metric 集合 = 归属表 = `dependsOn`；五个归属能力公开入口确实导出对应读口 | 随包 |
 
 ## jobs/ —— 盘口节奏（到点 / 覆盖窗 / 补跑 / 次数）
 
@@ -50,7 +66,8 @@
 | `sessionSlotCoverage.ts` | `slotDedupeDay`（UTC 日去重）、`slotInstantsWithin`、`dueSessionSlots`、`slotInstantAtOrBefore`、`SessionSlotInstant`：按读者时区算开盘瞬时，只补最新一场 | 包内 tick；产品 `analysisSignificancePolicy`（去重键）、`analysisOrchestrator`、`triggerStatusProjection`、`analysisNewsSentimentEvidence` |
 | `sessionSlotTick.ts` | `analysisSlotTickPolicy`（v2：拍间隔取共享拍、每场每日最多两次自动尝试、用尽记 `slot-attempts-exhausted`）、`hasSlotAnchor`、`createAnalysisSlotTick`（到点/跳过/排队的唯一决策） | 产品 `jobs/registerMarketAnalysisRuntime.ts` 组装 tick；`jobs/registerMarketAnalysisJobs.ts` 取 `intervalMs` 定义 job（job 注册仍留产品到 C 阶段） |
 | `sessionSlotChecks.ts` | `createSessionSlotChecks`：`isDelivered`（覆盖窗内成功过一次）、`isAbandoned`（窗内试过、窗关）、`attemptsToday`（从运行行计数，没有第二个计数器） | 产品 `registerMarketAnalysisRuntime.ts` 注入数据源 |
-| `*.test.ts` | `sessionSlotCoverage.test.ts`（UTC 去重日、读者时区开盘）、`sessionSlotTick.test.ts`（最新一场、两次尝试、无锚点） | 随包 |
+| `sessionSlotCoverage.test.ts` | 对应 `sessionSlotCoverage.ts`：去重日用 UTC（换时区不重不漏）、开盘瞬时按读者时区算 | 随包 |
+| `sessionSlotTick.test.ts` | 对应 `sessionSlotTick.ts`：只服务最新一场、每场每日最多两次尝试、无锚点判 `no-anchor`、拍间隔取自共享拍 | 随包 |
 
 ## records/ —— 记录内容
 
@@ -59,15 +76,17 @@
 | `sessionOpenWorkLog.ts` | `SESSION_OPEN_SUMMARY_MISSING`（缺口句，点名 8 小时不全；诊断码不上屏）、`sessionOpenWorkLogSummary`（`sessionNarrative` 的前两段，原样搬、不裁句）、同判据 `isSessionOpenTrigger`（包入口转出的是 `analysis/sessionOpenPlanRule` 那一份，同一判据） | 产品 `workLogRunContent` / `workLogLateRows`；包内 `sessionOpenRowContent` |
 | `sessionOpenRowContent.ts` | `sessionOpenRowContent` / `SessionOpenRowRun` / `SessionOpenRowContent`：盘口成功行的 payload 只写 `summary`（前两段）、`session`（从触发键推三场）、`queuedAt`（UTC 原值）；**不存** `lateCatchUp` 布尔（换时区会打架，殿读口按当前读者时区现算）、**不写** `focusRef`（无生产者）；摘要缺失时只记具名诊断 `MI_WORKLOG_SUMMARY_MISSING` | 产品 `store/workLogRunContent.ts` 的酉鸡分支 |
 | `roosterRecord.ts` | `roosterActorDeclaration`（`WorkLogActorDeclaration`）：酉鸡记录结构，`payloadSchemaVersion: 2`，三格 `session` / `lateCatchUp`（读口现算）/ `focusRef`（保留缺口，无生产者无读口），`labelKeys` 与 `valueKeys` 两语 | 产品 `contracts/workLogActors.ts` 经转发壳取它；殿读口/详情按这份结构显示 |
-| `*.test.ts` | `sessionOpenWorkLog.test.ts`（摘要前两段/空白段/缺口句/三键）、`sessionOpenRowContent.test.ts`（三场、只存时区无关事实、缺摘要仍写场次与排队时刻） | 随包 |
+| `sessionOpenWorkLog.test.ts` | 对应 `sessionOpenWorkLog.ts`：摘要只取前两段、空白段当没有、两段全缺返回 undefined（不写「无数据」）、缺口句点名 8 小时、三键闭集 | 随包 |
+| `sessionOpenRowContent.test.ts` | 对应 `sessionOpenRowContent.ts`：三场各对一格、认不出的触发键的行无内容；只写 `session`/`queuedAt` 不写迟到布尔与 `focusRef`；缺摘要仍写场次与排队时刻并留 `MI_WORKLOG_SUMMARY_MISSING` 诊断 | 随包 |
 
 ## skills/
 
 - `skills/session-open/SKILL.md` —— 盘口这一档的写法与取数清单（五问、四段无标题、动作只写动作不写点位与数字、
   缺口只写一次、每问取数表、能查到的读口、不能做什么）。内容从产品 `agents/skills/session-open/SKILL.md`
   原样移入；产品 `contracts/agentSkills.ts` 的 `session-open-skill-v1.module` 指向本目录。
-- 守卫在**产品侧** `agents/agents/sessionOpenSkillDataSources.test.ts`：读本包 SKILL.md，校验五问齐全、
-  Q4「不新取」在、引用的 `get_*` 工具在产品的只读工具目录里存在（工具目录仍留产品）。
+- 包内无 SKILL.md 的单独用例；守卫在**产品侧** `agents/agents/sessionOpenSkillDataSources.test.ts`：读本包
+  SKILL.md，校验五问齐全、Q4「不新取」在、引用的 `get_*` 工具在产品的只读工具目录里存在（工具目录仍留产品）。
+- 入口与包纯度见 `entry.test.ts`（`pnpm exec vitest run capabilities/market-open` 一并跑）。
 
 ## 依赖（读口）
 
