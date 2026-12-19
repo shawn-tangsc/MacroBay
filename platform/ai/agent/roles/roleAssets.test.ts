@@ -123,14 +123,14 @@ describe('头像路径按两种基址解析', () => {
 
   it('产品侧角色素材（十二生肖）走同一个解析器，不带第二种拼法', () => {
     const resolved = resolveAssetPath({
-      asset: 'products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg',
+      asset: 'assets/avatars/zodiac-rat.jpg',
       packaged: false,
       cwd: '/repo',
-      exists: existsOnly(['/repo/products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg'])
+      exists: existsOnly(['/repo/assets/avatars/zodiac-rat.jpg'])
     })
     expect(resolved).toEqual({
       ok: true,
-      path: '/repo/products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg',
+      path: '/repo/assets/avatars/zodiac-rat.jpg',
       source: 'development'
     })
   })

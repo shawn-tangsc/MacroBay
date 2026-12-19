@@ -1,12 +1,12 @@
 import dogUrl from '@avatars/zodiac-dog.jpg'
-import dragonUrl from './assets/agent-dragon.jpg'
-import goatUrl from './assets/agent-goat.jpg'
-import monkeyUrl from './assets/agent-monkey.jpg'
-import oxUrl from './assets/agent-ox.jpg'
-import rabbitUrl from './assets/agent-rabbit.jpg'
-import ratUrl from './assets/agent-rat.jpg'
-import roosterUrl from './assets/agent-rooster.jpg'
-import tigerUrl from './assets/agent-tiger.jpg'
+import dragonUrl from '@avatars/zodiac-dragon.jpg'
+import goatUrl from '@avatars/zodiac-goat.jpg'
+import monkeyUrl from '@avatars/zodiac-monkey.jpg'
+import oxUrl from '@avatars/zodiac-ox.jpg'
+import rabbitUrl from '@avatars/zodiac-rabbit.jpg'
+import ratUrl from '@avatars/zodiac-rat.jpg'
+import roosterUrl from '@avatars/zodiac-rooster.jpg'
+import tigerUrl from '@avatars/zodiac-tiger.jpg'
 
 import type { AnalysisPosterBadgeKey } from './analysisPosterBadges'
 
@@ -14,7 +14,7 @@ import type { AnalysisPosterBadgeKey } from './analysisPosterBadges'
  * 十二生肖徽记的**真头像**（用户 2026-12-06 20:0x：「鸡、兔的头像换成 agent 的头像」，
  * 20:3x：「帮我把 12 生肖殿的头像都换了」）。
  *
- * 图源是产品角色包里的那 12 张（`products/market-intelligence/desktop/pages/intelligence/assets/agent-<animal>.jpg`，512×512、35–48 KB）：
+ * 图源是产品角色包里的那 12 张（`assets/avatars/zodiac-<animal>.jpg`，512×512、35–48 KB）：
  * DSH 侧 bot 头像用的就是同一批字节，这里复制进渲染层资源目录供打包，**不另画、不用 emoji 顶**。
  *
  * 键是**徽记键**（时间轴／卡片／详情共用的那份闭集），不是动物名——同一种动物可能挂两枚徽记
