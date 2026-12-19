@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { POLICY_PATH_OUTCOMES, type PolicyPathDistribution } from '../../../contracts/policyPath'
+import { POLICY_PATH_OUTCOMES, type PolicyPathDistribution } from '../contracts/policyPath'
 import {
   baselineGapDays,
   decideCurveShift,

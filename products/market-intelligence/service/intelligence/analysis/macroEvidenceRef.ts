@@ -1,17 +1,6 @@
 /**
- * The event identity carried by a macro evidence reference.
+ * 搬迁转发壳（W3 `macro-research`）：本体在 `capabilities/macro-research/analysis/`。
  *
- * `macro-calendar:<sourceId>:<eventKey>` keeps the event key losslessly, including the dots
- * in official keys (`US.CPI.RELEASE.2026-M08`) that `factId` sanitises to dashes. Kept as a
- * dependency-free leaf so context construction can read it without pulling in the matcher
- * (which imports the macro calendar) and creating an import cycle.
+ * 产品消费者这一轮一行不改；C9 删旧时删本文件。
  */
-export function eventKeyOfEvidenceRef(evidenceRefId: string | null | undefined): string | null {
-  if (typeof evidenceRefId !== 'string') return null
-  const first = evidenceRefId.indexOf(':')
-  if (first < 0) return null
-  const rest = evidenceRefId.slice(first + 1)
-  const second = rest.indexOf(':')
-  if (second < 0) return null
-  return rest.slice(second + 1) || null
-}
+export * from '@capabilities/macro-research/browser'
