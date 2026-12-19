@@ -253,6 +253,27 @@ export { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarP
 export type { MacroCalendarProviderProfileStore } from './macro-calendar/macroCalendarProviderProfileStore'
 export { createMacroCalendarRepository } from './macro-calendar/macroCalendarRepository'
 export type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from './macro-calendar/macroCalendarRepository'
+export {
+  createMacroEconomicCalendarQueryService,
+  macroEconomicCalendarQueryPolicy
+} from './macro-calendar/macroEconomicCalendarQueryService'
+export type {
+  MacroCalendarReleaseTimeOverrides,
+  MacroEconomicCalendarEventResult,
+  MacroEconomicCalendarFomcMeetingView,
+  MacroEconomicCalendarMonthResult,
+  MacroEconomicCalendarNextFomcResult,
+  MacroEconomicCalendarQueryService,
+  MacroEconomicCalendarUpcomingFomcResult
+} from './macro-calendar/macroEconomicCalendarQueryService'
+export {
+  conventionReleaseInstant,
+  macroCalendarConventionTimePolicy,
+  resolveDisplayedReleaseTime
+} from './macro-calendar/macroCalendarConventionTime'
+export type { MacroCalendarTimeProvenance } from './macro-calendar/macroCalendarConventionTime'
+export { projectReaderVisibleEvents } from './macro-calendar/macroCalendarReaderProjection'
+export type { ReaderProjectableEvent } from './macro-calendar/macroCalendarReaderProjection'
 export { createMacroCalendarScheduleRevisions } from './macro-calendar/macroCalendarScheduleRevisionFactory'
 export { migrateMacroCalendarSchema } from './macro-calendar/macroCalendarSchema'
 export { createMacroCalendarSqlite } from './macro-calendar/macroCalendarSqlite'
