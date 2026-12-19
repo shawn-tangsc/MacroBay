@@ -255,6 +255,8 @@ export function DerivativesSourcesSettings(props: DerivativesSourcesSettingsProp
         tone="danger">{saveFailure}</InlineNotice>}
     <div className="intelligence-detail-scroll">
       <div className="business-settings__content" data-business-content="dashboard">
+        {/* 与旧 BusinessSettingsContent 同一位置/层级：内容区页头只写当前业务名。 */}
+        <h3 className="intelligence-section-title">{resolve('settings.businessTabs.dashboard')}</h3>
         <div className="business-module-grid">
           {DERIVATIVES_SETTINGS_GROUPS.map((group) => {
             const cells: DashboardCellShape[] = group.cells.map((cell) => ({

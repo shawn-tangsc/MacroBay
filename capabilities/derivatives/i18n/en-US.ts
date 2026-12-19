@@ -286,6 +286,7 @@ export const derivativesTextEn = {
     loading: 'Loading…',
     saveFailed: 'Save failed. Try again.',
     saveFailureRetry: 'Retry',
+    businessTabs: { dashboard: 'Dashboard' },
     dashboardModuleTitles: { marketState: 'Market state' },
     cells: {
       oi: '永续持仓名义额',

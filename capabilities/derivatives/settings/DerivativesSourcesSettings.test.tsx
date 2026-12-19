@@ -8,6 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { toSaveProfileInput } from '@capabilities/data-sources/ui'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import { SettingsHubDrawer } from '@capabilities/settings-hub/ui'
 
 import { DerivativesSourcesSettings } from './DerivativesSourcesSettings'
 import type { DerivativesSettingsView } from './derivativesSettingsClient'
@@ -149,6 +150,10 @@ describe('derivatives 设置：positioning 四格 + quotes 的 BTC/ETH/纳指三
     const { host } = await render()
     expect([...host.querySelectorAll<HTMLElement>('[data-business-card]')].map((node) => node.getAttribute('data-business-card')))
       .toEqual(['positioning', 'quotes'])
+    const content = host.querySelector<HTMLElement>('.intelligence-detail-scroll > .business-settings__content[data-business-content="dashboard"]')
+    const heading = content?.querySelector<HTMLElement>(':scope > h3.intelligence-section-title')
+    expect(heading?.textContent).toBe('看板')
+    expect(heading?.nextElementSibling?.className).toBe('business-module-grid')
     expect([...host.querySelectorAll<HTMLElement>('.business-card__title')].map((node) => node.textContent))
       .toEqual(['永续持仓与资金费率', '市场状态'])
     expect([...host.querySelectorAll<HTMLElement>('.business-cell__title')].map((node) => node.textContent))
@@ -252,11 +257,46 @@ describe('derivatives 设置：positioning 四格 + quotes 的 BTC/ETH/纳指三
 
   it('uses the package copy table in English while the cell labels match the old screen', async () => {
     const { host } = await render({}, { language: 'en-US' })
+    expect(host.querySelector<HTMLElement>('.business-settings__content > h3.intelligence-section-title')?.textContent)
+      .toBe('Dashboard')
     expect([...host.querySelectorAll<HTMLElement>('.business-card__title')].map((node) => node.textContent))
       .toEqual(['Perpetual positioning & funding', 'Market state'])
     expect([...host.querySelectorAll<HTMLElement>('.business-card__label')].map((node) => node.textContent))
       .toContain('Binance futures positioning')
     expect([...host.querySelectorAll<HTMLElement>('.business-cell__title')].map((node) => node.textContent))
       .toEqual(['永续持仓名义额', '资金费率', '多空比', '清算地图', 'BTC', 'ETH', '纳指'])
+  })
+
+  it('mounts through settings-hub with the same title/grid DOM hierarchy and seven rows', async () => {
+    installBridge()
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(SettingsHubDrawer, {
+        initialEntry: 'module:derivatives' as const,
+        open: true,
+        onClose: () => undefined
+      }))
+    })
+    await flush()
+    await flush()
+    await flush()
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (document.body.querySelector('.intelligence-detail-scroll > .business-settings__content')) break
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    }
+    const setting = document.body.querySelector<HTMLElement>(
+      '.settings-hub__setting[data-settings-setting="contract-sources"]'
+    )
+    expect(setting).not.toBeNull()
+    const content = setting!.querySelector<HTMLElement>(
+      '.intelligence-detail-scroll > .business-settings__content[data-business-content="dashboard"]'
+    )
+    expect(content).not.toBeNull()
+    const heading = content!.querySelector<HTMLElement>(':scope > h3.intelligence-section-title')
+    expect(heading?.textContent).toBe('看板')
+    expect(heading?.nextElementSibling?.className).toBe('business-module-grid')
+    expect(setting!.querySelectorAll('[data-cell-id]')).toHaveLength(7)
   })
 })

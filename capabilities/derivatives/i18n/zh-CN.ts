@@ -308,6 +308,7 @@ export const derivativesTextZh = {
     loading: '加载中…',
     saveFailed: '保存失败，请重试。',
     saveFailureRetry: '重试',
+    businessTabs: { dashboard: '看板' },
     dashboardModuleTitles: { marketState: '市场状态' },
     cells: {
       oi: '永续持仓名义额',
