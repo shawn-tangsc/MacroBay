@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { buildOptionSkewChainFixture } from './optionSkewChainFixture'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
-import type { OptionSkewPointStore } from './optionSkewPointStore'
+import type { OptionSkewPointStore } from '@capabilities/sentiment'
 import type { OptionSkewPoint } from './optionSkewPolicy'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import type { OptionSkewChainFixture } from './optionSkewChainFixture'

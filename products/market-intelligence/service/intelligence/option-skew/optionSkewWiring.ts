@@ -2,15 +2,17 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobRuntime } from '@platform/jobs'
+import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
 
 import { createDeribitOptionsClient } from './deribitOptionsClient'
-import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewStoreRead } from './optionSkewPointStore'
 import { createDeribitDvolClient } from './deribitDvolClient'
-import { createDvolPointStore } from './deribitDvolStore'
 import { readDvol, type DvolIndex, type DvolReadResult } from '../volatility/dvolReading'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
-import { optionsExpiryWritePort } from '@capabilities/sentiment'
+import {
+  createDvolPointStore, createOptionSkewPointStore, EMPTY_DVOL_STORE, EMPTY_OPTION_SKEW_STORE,
+  optionsExpiryWritePort, readFetchFailureCode, type OptionSkewStoreRead
+} from '@capabilities/sentiment'
 
 /**
  * 期权偏斜采集的**唯一装配点**：创建存储与运行时，把读口接给公开查询、把探针接给「测试连接」。
@@ -66,9 +68,13 @@ export function wireOptionSkew(deps: {
     probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
   }>) => void
 }): OptionSkewWiring {
-  const store = createOptionSkewPointStore({ filePath: join(deps.dataDir, 'option-skew-points.json') })
+  const store = createOptionSkewPointStore({
+    storage: createJsonFileStorage(join(deps.dataDir, 'option-skew-points.json'), EMPTY_OPTION_SKEW_STORE)
+  })
   /** DVOL 日点单独一份文件：与偏斜各存各的，一条腿读坏不连累另一份。 */
-  const dvolStore = createDvolPointStore({ filePath: join(deps.dataDir, 'deribit-dvol-points.json') })
+  const dvolStore = createDvolPointStore({
+    storage: createJsonFileStorage(join(deps.dataDir, 'deribit-dvol-points.json'), EMPTY_DVOL_STORE)
+  })
   const runtime = createOptionSkewRuntime({
     jobRuntime: deps.jobRuntime,
     store,

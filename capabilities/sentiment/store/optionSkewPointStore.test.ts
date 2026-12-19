@@ -3,13 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
+
 import { createOptionSkewPointStore } from './optionSkewPointStore'
-import type { OptionSkewPoint } from './optionSkewPolicy'
+import { EMPTY_OPTION_SKEW_STORE, type OptionSkewPoint } from '../option-skew/optionSkewPolicy'
 
 async function tempStore(): Promise<{ store: ReturnType<typeof createOptionSkewPointStore>; filePath: string }> {
   const directory = await mkdtemp(join(tmpdir(), 'option-skew-'))
   const filePath = join(directory, 'option-skew-points.json')
-  return { store: createOptionSkewPointStore({ filePath }), filePath }
+  return { store: createOptionSkewPointStore({ storage: createJsonFileStorage(filePath, EMPTY_OPTION_SKEW_STORE) }), filePath }
 }
 
 function point(day: string, riskReversal: number, observedAt = `${day}T05:00:00.000Z`): OptionSkewPoint {
@@ -47,7 +49,7 @@ describe('option skew point store', () => {
     const { store, filePath } = await tempStore()
     await store.load()
     await store.recordPoint(point('2026-11-20', 6.7))
-    const reopened = createOptionSkewPointStore({ filePath })
+    const reopened = createOptionSkewPointStore({ storage: createJsonFileStorage(filePath, EMPTY_OPTION_SKEW_STORE) })
     await reopened.load()
     expect(reopened.readSnapshot().points).toHaveLength(1)
   })

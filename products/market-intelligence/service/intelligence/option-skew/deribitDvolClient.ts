@@ -12,31 +12,8 @@ import { optionSkewPolicy } from './optionSkewPolicy'
  * - DVOL 是加密期权市场的隐含波动率指数（Deribit 口径），与 VIX 各说各的，不合并；
  * - 缺哪一条就写缺哪一条，不许拿另一条顶替，也不许把「读不到」写成「波动率低」。
  */
-export type DvolIndex = 'BTC' | 'ETH'
-
-export type DvolReading = Readonly<{
-  index: DvolIndex
-  /** 指数当前值（百分数刻度：68.37 表示 68.37%）。 */
-  value: number
-  observedAt: string
-}>
-
-export type DvolFailureCode = 'connection-unavailable' | 'upstream-http-error' | 'upstream-shape-invalid'
-
-export type DvolSnapshot =
-  | Readonly<{
-    state: 'available'
-    readings: readonly DvolReading[]
-    /** 这一轮没读到的那条腿；BTC 与 ETH 各自独立，不互相顶替。 */
-    missing: readonly DvolIndex[]
-    observedAt: string
-  }>
-  | Readonly<{ state: 'unavailable'; failureCode: DvolFailureCode }>
-
-export type DeribitDvolClient = Readonly<{
-  /** 一次读两个指数；两个都失败才算这一轮不可用。 */
-  fetchDvol: (nowMs: number) => Promise<DvolSnapshot>
-}>
+export type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '@capabilities/sentiment'
+import type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '@capabilities/sentiment'
 
 const REQUEST_TIMEOUT_MS = 30_000
 

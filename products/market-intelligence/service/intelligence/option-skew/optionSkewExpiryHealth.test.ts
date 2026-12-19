@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
+
 import { optionsExpirySourceState } from '../../wiring/calendarReadings'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
@@ -12,7 +14,7 @@ import { writeOptionsExpiryRound } from '@capabilities/event-watch'
 import { readOptionsExpiryMonthSchedule, writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 import { buildOptionSkewChainFixture } from './optionSkewChainFixture'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
-import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewPointStore } from './optionSkewPointStore'
+import { createOptionSkewPointStore, EMPTY_OPTION_SKEW_STORE, readFetchFailureCode, type OptionSkewPointStore } from '@capabilities/sentiment'
 import { createOptionSkewRuntime } from './optionSkewRuntime'
 
 /**
@@ -39,7 +41,9 @@ function availableSnapshot(fixture: ReturnType<typeof buildOptionSkewChainFixtur
 /** 真 store（落到临时目录）：要验的正是「哪个字段被写了」。 */
 function realStore(): OptionSkewPointStore {
   const directory = `/tmp/macrobay-option-skew-${Math.random().toString(36).slice(2)}`
-  return createOptionSkewPointStore({ filePath: `${directory}/points.json` })
+  return createOptionSkewPointStore({
+    storage: createJsonFileStorage(`${directory}/points.json`, EMPTY_OPTION_SKEW_STORE)
+  })
 }
 
 const snapshot = (overrides: Partial<OptionsExpirySnapshot> = {}): OptionsExpirySnapshot => Object.freeze({

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
+
 import { createDvolPointStore, EMPTY_DVOL_STORE, utcDayOf } from './deribitDvolStore'
 
 const snapshot = (observedAt: string, btc: number | undefined, eth: number | undefined) => ({
@@ -22,7 +24,7 @@ function filePath(): string {
 
 describe('DVOL 日点存储', () => {
   it('starts empty and says so instead of inventing a reading', async () => {
-    const store = createDvolPointStore({ filePath: filePath() })
+    const store = createDvolPointStore({ storage: createJsonFileStorage(filePath(), EMPTY_DVOL_STORE) })
     await store.load()
     expect(store.readLatest('BTC')).toBeUndefined()
     expect(store.readLatest('ETH')).toBeUndefined()
@@ -30,7 +32,7 @@ describe('DVOL 日点存储', () => {
   })
 
   it('keeps one point per index per UTC day and replaces the same day', async () => {
-    const store = createDvolPointStore({ filePath: filePath() })
+    const store = createDvolPointStore({ storage: createJsonFileStorage(filePath(), EMPTY_DVOL_STORE) })
     await store.load()
     await store.recordSnapshot(snapshot('2026-12-13T01:24:00.000Z', 68.37, 74.89))
     expect(store.readLatest('BTC')).toEqual({ index: 'BTC', day: '2026-12-13', observedAt: '2026-12-13T01:24:00.000Z', value: 68.37 })
@@ -44,7 +46,7 @@ describe('DVOL 日点存储', () => {
   })
 
   it('keeps each index independent: one leg missing is not zero and not the other leg', async () => {
-    const store = createDvolPointStore({ filePath: filePath() })
+    const store = createDvolPointStore({ storage: createJsonFileStorage(filePath(), EMPTY_DVOL_STORE) })
     await store.load()
     await store.recordSnapshot(snapshot('2026-12-13T01:24:00.000Z', 68.37, undefined))
     expect(store.readLatest('BTC')!.value).toBe(68.37)
@@ -52,7 +54,7 @@ describe('DVOL 日点存储', () => {
   })
 
   it('records a failed round without touching the stored readings', async () => {
-    const store = createDvolPointStore({ filePath: filePath() })
+    const store = createDvolPointStore({ storage: createJsonFileStorage(filePath(), EMPTY_DVOL_STORE) })
     await store.load()
     await store.recordSnapshot(snapshot('2026-12-12T01:00:00.000Z', 66.5, 73.1))
     await store.recordFailure({ at: '2026-12-13T01:00:00.000Z', failureCode: 'connection-unavailable' })

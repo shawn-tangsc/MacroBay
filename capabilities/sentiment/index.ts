@@ -9,6 +9,9 @@
 export { parseAlternativeFearGreedPayload } from './sources/alternativeFearGreedParser'
 
 export * from './contracts'
+export * from './option-skew/optionSkewPolicy'
+export * from './store/optionSkewPointStore'
+export { createDvolPointStore, DVOL_RETENTION_DAYS, EMPTY_DVOL_STORE, type DvolPointStore, type DvolStorePoint, type DvolStoreState } from './store/deribitDvolStore'
 /* 临时由根入口转出 browser 常量，待平台 G3 放开 `@capabilities/sentiment/browser` 后产品改直接引该入口。 */
 export { fearGreedStaleAfterMs } from './browser'
 

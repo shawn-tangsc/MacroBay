@@ -1,4 +1,4 @@
-import { createJsonFileStorage, type JsonFileStorage } from '@platform/storage/jsonFileStorage'
+import type { JsonFileStorage } from '@platform/storage/jsonFileStorage'
 
 import {
   EMPTY_OPTION_SKEW_STORE,
@@ -6,7 +6,7 @@ import {
   roundOneDecimal,
   type OptionSkewPoint,
   type OptionSkewStoreState
-} from './optionSkewPolicy'
+} from '../option-skew/optionSkewPolicy'
 
 /**
  * **到期规模只认这一个**：链有没有抓到。
@@ -46,10 +46,9 @@ export type OptionSkewPointStore = Readonly<{
  * not be able to look like yesterday's value is still current.
  */
 export function createOptionSkewPointStore(deps: {
-  filePath: string
-  storage?: JsonFileStorage<OptionSkewStoreState>
+  storage: JsonFileStorage<OptionSkewStoreState>
 }): OptionSkewPointStore {
-  const storage = deps.storage ?? createJsonFileStorage<OptionSkewStoreState>(deps.filePath, EMPTY_OPTION_SKEW_STORE)
+  const { storage } = deps
   let state: OptionSkewStoreState = EMPTY_OPTION_SKEW_STORE
   let loaded = false
   let unreadable = false

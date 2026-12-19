@@ -1,3 +1,4 @@
+import type { OptionSkewStoreRead } from '@capabilities/sentiment'
 import { randomUUID } from 'node:crypto'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
@@ -99,7 +100,6 @@ import type { MarketCalendarFreshness } from '@capabilities/event-watch/browser'
 import { createMarketCalendarReadSurface, type MarketCalendarBinding } from './marketCalendarReadSurface'
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
-import type { OptionSkewStoreRead } from '../option-skew/optionSkewPointStore'
 
 
 export type MarketIntelligencePublicQueryService = {

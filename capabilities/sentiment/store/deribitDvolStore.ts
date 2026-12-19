@@ -1,6 +1,6 @@
-import { createJsonFileStorage, type JsonFileStorage } from '@platform/storage/jsonFileStorage'
+import type { JsonFileStorage } from '@platform/storage/jsonFileStorage'
 
-import type { DvolIndex, DvolSnapshot } from './deribitDvolClient'
+import type { DvolIndex, DvolSnapshot } from '../contracts/dvolContracts'
 
 /**
  * DVOL 的落库（用户 2026-12-13：DVOL 只有实时读数、页面上看不到它）。
@@ -87,10 +87,9 @@ function trim(points: readonly DvolStorePoint[], today: string): readonly DvolSt
  * 读不出来是「读不到」，不是「没有」——上层据此回 `unavailable`，不回空序列。
  */
 export function createDvolPointStore(deps: {
-  filePath: string
-  storage?: JsonFileStorage<DvolStoreState>
+  storage: JsonFileStorage<DvolStoreState>
 }): DvolPointStore {
-  const storage = deps.storage ?? createJsonFileStorage<DvolStoreState>(deps.filePath, EMPTY_DVOL_STORE)
+  const { storage } = deps
   let state: DvolStoreState = EMPTY_DVOL_STORE
   let loaded = false
 
