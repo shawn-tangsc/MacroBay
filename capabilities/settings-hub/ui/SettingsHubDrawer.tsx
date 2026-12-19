@@ -27,6 +27,7 @@ import {
 } from './settingsHubDiscovery'
 import { resolveSettingsHubText, type SettingsHubTextKey } from './settingsHubText'
 import type { SettingsHubPaneState, SettingsHubSettingComponentProps } from './settingsHubTypes'
+import { SettingsHubAiAnalysis } from './SettingsHubAiAnalysis'
 
 import './settingsHub.css'
 
@@ -55,6 +56,7 @@ type SettingComponent = ComponentType<SettingsHubSettingComponentProps>
 
 const ENTRY_SOURCES: SettingsHubEntryId = 'sources'
 const ENTRY_RUN_LOG: SettingsHubEntryId = 'runLog'
+const ENTRY_AI_ANALYSIS: SettingsHubEntryId = 'aiAnalysis'
 
 /**
  * 设置抽屉壳（能力层通用件）：左栏导航/分组、pane 容器、保存栏、脏检查与丢弃确认。
@@ -77,7 +79,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
   const normalizedInitial = useMemo<SettingsHubEntryId>(() => {
     const wanted = props.initialEntry
     if (wanted === undefined) return ENTRY_SOURCES
-    if (wanted === ENTRY_SOURCES || wanted === ENTRY_RUN_LOG) return wanted
+    if (wanted === ENTRY_SOURCES || wanted === ENTRY_RUN_LOG || wanted === ENTRY_AI_ANALYSIS) return wanted
     const found = modules.find((module) => settingsHubModuleEntryId(module.capabilityId) === wanted)
     return found === undefined ? ENTRY_SOURCES : settingsHubModuleEntryId(found.capabilityId)
   }, [modules, props.initialEntry])
@@ -167,6 +169,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
   const handleSourcesDraft = (dirty: boolean): void => { setPaneState({ dirty }) }
 
   const renderCommonPane = (): ReactElement => {
+    if (entry === ENTRY_AI_ANALYSIS) return <SettingsHubAiAnalysis onState={handlePaneState} />
     const common = props.commonSettings
     if (common === undefined) return <StateView state="disabled" reasonCode="capability-not-wired" />
     if (entry === ENTRY_SOURCES) {
@@ -221,7 +224,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
   }
 
   let pane: ReactNode
-  if (entry === ENTRY_SOURCES || entry === ENTRY_RUN_LOG) pane = renderCommonPane()
+  if (entry === ENTRY_SOURCES || entry === ENTRY_RUN_LOG || entry === ENTRY_AI_ANALYSIS) pane = renderCommonPane()
   else pane = renderModulePane(activeModule)
 
   const saveBar = paneState.dirty && paneState.save !== undefined
@@ -264,6 +267,13 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
             onClick={() => requestNavigation(ENTRY_RUN_LOG, undefined)}
             type="button">
             {t('settingsHub.runLog')}
+          </button>
+          <button
+            aria-current={entry === ENTRY_AI_ANALYSIS ? 'page' : undefined}
+            className={`settings-hub__nav-item${entry === ENTRY_AI_ANALYSIS ? ' active' : ''}`}
+            onClick={() => requestNavigation(ENTRY_AI_ANALYSIS, undefined)}
+            type="button">
+            {t('settingsHub.aiAnalysis')}
           </button>
         </section>
         {modules.length === 0 ? null : <section className="settings-hub__nav-group" data-settings-group="modules">

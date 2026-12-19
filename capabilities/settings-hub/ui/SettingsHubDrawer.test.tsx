@@ -108,7 +108,7 @@ describe('SettingsHubDrawer', () => {
   it('renders common entries and capability modules discovered from the registry', async () => {
     await mount(<SettingsHubDrawer open onClose={() => undefined} />)
     const items = [...document.body.querySelectorAll<HTMLButtonElement>('.settings-hub__nav-item')]
-    expect(items.map((item) => item.textContent)).toEqual(['数据源', '运行日志', '甲', '乙'])
+    expect(items.map((item) => item.textContent)).toEqual(['数据源', '运行日志', 'AI 分析', '甲', '乙'])
     expect(items.filter((item) => item.getAttribute('aria-current') === 'page')).toHaveLength(1)
     expect(buttonByText('丙')).toBeUndefined()
     expect(document.body.querySelector('[data-settings-group="general"] .settings-hub__nav-group-title')?.textContent).toBe('通用设置')

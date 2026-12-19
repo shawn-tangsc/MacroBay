@@ -5,6 +5,7 @@
  * 壳内部通过生成的能力注册表与 `capabilitySettingsLoaders` 发现/加载各能力 `settings/` 组件。
  */
 export { SettingsHubDrawer, type SettingsHubCommonSettingsProps, type SettingsHubDrawerProps } from './SettingsHubDrawer'
+export { SettingsHubAiAnalysis } from './SettingsHubAiAnalysis'
 export {
   settingsHubLabelOf,
   settingsHubModuleEntryId,

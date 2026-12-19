@@ -25,7 +25,7 @@ export type SettingsHubRegistryEntry = Readonly<{
   }>
 }>
 
-export type SettingsHubCommonEntryId = 'sources' | 'runLog'
+export type SettingsHubCommonEntryId = 'sources' | 'runLog' | 'aiAnalysis'
 export type SettingsHubModuleEntryId = `module:${string}`
 export type SettingsHubEntryId = SettingsHubCommonEntryId | SettingsHubModuleEntryId
 

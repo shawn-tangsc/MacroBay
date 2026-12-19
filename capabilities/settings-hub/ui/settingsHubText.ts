@@ -7,6 +7,11 @@ export type SettingsHubTextKey =
   | 'settingsHub.modulesGroup'
   | 'settingsHub.sources'
   | 'settingsHub.runLog'
+  | 'settingsHub.aiAnalysis'
+  | 'settingsHub.aiAnalysisTitle'
+  | 'settingsHub.aiAnalysisEnabled'
+  | 'settingsHub.aiAnalysisEnabledHint'
+  | 'settingsHub.aiAnalysisSaveFailed'
   | 'settingsHub.save'
   | 'settingsHub.saving'
   | 'settingsHub.loading'
@@ -21,6 +26,11 @@ const ZH_CN: Record<SettingsHubTextKey, string> = {
   'settingsHub.modulesGroup': '模块设置',
   'settingsHub.sources': '数据源',
   'settingsHub.runLog': '运行日志',
+  'settingsHub.aiAnalysis': 'AI 分析',
+  'settingsHub.aiAnalysisTitle': 'AI 分析设置',
+  'settingsHub.aiAnalysisEnabled': '开启 AI 分析',
+  'settingsHub.aiAnalysisEnabledHint': '关闭后不再自动分析，也不会调用模型。',
+  'settingsHub.aiAnalysisSaveFailed': '保存失败，请重试。',
   'settingsHub.save': '保存',
   'settingsHub.saving': '保存中…',
   'settingsHub.loading': '正在加载',
@@ -36,6 +46,11 @@ const EN_US: Record<SettingsHubTextKey, string> = {
   'settingsHub.modulesGroup': 'Modules',
   'settingsHub.sources': 'Data sources',
   'settingsHub.runLog': 'Run log',
+  'settingsHub.aiAnalysis': 'AI analysis',
+  'settingsHub.aiAnalysisTitle': 'AI analysis settings',
+  'settingsHub.aiAnalysisEnabled': 'Enable AI analysis',
+  'settingsHub.aiAnalysisEnabledHint': 'When off, nothing is analysed automatically and no model is called.',
+  'settingsHub.aiAnalysisSaveFailed': 'Could not save. Retry.',
   'settingsHub.save': 'Save',
   'settingsHub.saving': 'Saving…',
   'settingsHub.loading': 'Loading',
