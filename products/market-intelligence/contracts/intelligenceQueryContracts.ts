@@ -83,68 +83,20 @@ export type EvidenceExcerptQueryInput = {
   maxExcerptChars?: number
 }
 
-export type FearGreedSnapshotQueryInput = {
-  asOf: string
-}
-
-export type FearGreedSnapshotBucket = 'extreme-fear' | 'fear' | 'neutral' | 'greed' | 'extreme-greed'
-
-export type FearGreedSnapshotResult =
-  | { state: 'available'; asOf: string; score: number; bucket: FearGreedSnapshotBucket; observedAt: string }
-  | { state: 'empty'; asOf: string }
-  | { state: 'unavailable'; failureCode: 'fear-greed-query-unavailable' }
-
-export const fearGreedSnapshotPolicy = {
-  sourceId: 'alternative-fear-greed',
-  metricKey: 'FEAR_GREED_INDEX',
-  score: { minimum: 0, maximum: 100, integer: true },
-  /**
-   * The band a score falls in, with the tone that band prints in.
-   *
-   * One row per band: the range, its key and its colour. Giving the colour a table of its own is how a
-   * threshold moves in one and not the other, and a reader sees 恐惧 painted green.
-   */
-  buckets: [
-    { maximum: 24, key: 'extreme-fear', tone: 'down' },
-    { maximum: 49, key: 'fear', tone: 'down' },
-    { maximum: 50, key: 'neutral', tone: 'flat' },
-    { maximum: 74, key: 'greed', tone: 'up' },
-    { maximum: 100, key: 'extreme-greed', tone: 'up' }
-  ] as const,
-  unavailableFailureCode: 'fear-greed-query-unavailable',
-  canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-} as const
-
-export function isCanonicalFearGreedSnapshotTime(value: unknown): value is string {
-  if (typeof value !== 'string' || !fearGreedSnapshotPolicy.canonicalUtcMillisPattern.test(value)) return false
-  try {
-    return new Date(value).toISOString() === value
-  } catch {
-    return false
-  }
-}
-
-export function isFearGreedSnapshotScore(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) &&
-    value >= fearGreedSnapshotPolicy.score.minimum && value <= fearGreedSnapshotPolicy.score.maximum
-}
-
-export function resolveFearGreedSnapshotBucket(value: unknown): FearGreedSnapshotBucket | undefined {
-  if (!isFearGreedSnapshotScore(value)) return undefined
-  return fearGreedSnapshotPolicy.buckets.find((bucket) => value <= bucket.maximum)?.key
-}
-
-/**
- * The tone a band prints in, read from the same row that answers which band it is.
- *
- * These hexes are the move colours, but here they colour a *judgement*, not a direction: 恐惧 red is not
- * "falling". The two meanings share a palette deliberately — one red, not a fifth — which is why the note
- * lives here and beside the CSS rule.
- */
-export function fearGreedBucketTone(value: unknown): 'up' | 'down' | 'flat' | undefined {
-  if (!isFearGreedSnapshotScore(value)) return undefined
-  return fearGreedSnapshotPolicy.buckets.find((bucket) => value <= bucket.maximum)?.tone
-}
+/* 恐惧与贪婪快照的形状与档位口径已随能力包迁入 `capabilities/sentiment/contracts/`（S5 后整包迁移 ①）；
+   这里保留转发壳到 C8，消费者这一轮一行不改。 */
+export {
+  fearGreedBucketTone,
+  fearGreedSnapshotPolicy,
+  isCanonicalFearGreedSnapshotTime,
+  isFearGreedSnapshotScore,
+  resolveFearGreedSnapshotBucket
+} from '@capabilities/sentiment'
+export type {
+  FearGreedSnapshotBucket,
+  FearGreedSnapshotQueryInput,
+  FearGreedSnapshotResult
+} from '@capabilities/sentiment'
 
 export type {
   CapitalConditionsSnapshotQueryInput,
@@ -337,86 +289,19 @@ export type MarketIntelligenceQueryResult<TData> = {
 }
 
 /* ------------------------------------------------------------------ *
- * 恐惧与防跌溢价（情绪 + 期权偏斜）一张卡：一条复合查询、两段独立状态
+ * 恐惧与防跌溢价（情绪 + 期权偏斜）一张卡：形状已迁入能力包，这里只转发到 C8
  * ------------------------------------------------------------------ */
-
-export type SentimentOptionsWindowDays = 30 | 90
-
-export type SentimentOptionsCardQueryInput = {
-  asOf: string
-  timeZone: string
-  windowDays: SentimentOptionsWindowDays
-}
-
-/**
- * The premium's direction over the latest five non-empty days. One vocabulary only: 走阔 / 收窄 /
- * 基本没动 are rendered from these keys, never re-derived in the renderer.
- */
-export type OptionSkewDirection =
-  | { kind: 'steeper' | 'flatter' | 'flat' }
-  | { kind: 'unknown'; reason: 'insufficient' | 'stale' | 'discontinuous' }
-
-export type { DvolCardSection, DvolReadingView, SentimentOptionsCardResult, VixCardSection, VixSeriesPoint } from './intelligenceSentimentOptionsContracts'
-
-export type FearGreedSeriesPoint = {
-  day: string
-  observedAt: string
-  score: number
-  bucket: FearGreedSnapshotBucket
-}
-
-export type OptionSkewSeriesPoint = {
-  day: string
-  observedAt: string
-  riskReversal: number
-}
-
-export type FearGreedCardSection =
-  | {
-      state: 'available'
-      score: number
-      bucket: FearGreedSnapshotBucket
-      /** Instant of the release that owns the latest day. Never rendered; only judged for staleness. */
-      observedAt: string
-      /** The source's day label. This is what the card prints. */
-      latestDay: string
-      /** Whole days between the reader's today and `latestDay`, already clamped at 0 by the server. */
-      daysAgo: number
-      stale: boolean
-      seriesStart: string
-      /** Newest first, one point per source day. */
-      points: readonly FearGreedSeriesPoint[]
-      percentile?: { value: number; basisDays: number; from: string; to: string }
-    }
-  | { state: 'empty' }
-  | { state: 'unavailable'; failureCode: 'fear-greed-query-unavailable' }
-
-export type OptionSkewCardSection =
-  | {
-      state: 'available'
-      latest: {
-        riskReversal: number
-        observedAt: string
-        tenorDays: 30
-        putIv25: number
-        callIv25: number
-        expiries: readonly [string, string]
-      }
-      direction: OptionSkewDirection
-      observedAt: string
-      latestDay: string
-      daysAgo: number
-      stale: boolean
-      seriesStart: string
-      /** Newest first, one point per UTC day. */
-      points: readonly OptionSkewSeriesPoint[]
-    }
-  | { state: 'empty' }
-  /** The registered source is not connected yet (readiness planned/pending). Not a failure. */
-  | { state: 'not-connected' }
-  | { state: 'unavailable'; failureCode: 'option-skew-query-unavailable' }
-  | {
-      state: 'unavailable'
-      failureCode: 'option-skew-collect-unavailable'
-      cause: 'connection-unavailable' | 'upstream-http-error'
-    }
+export type {
+  DvolCardSection,
+  DvolReadingView,
+  FearGreedCardSection,
+  FearGreedSeriesPoint,
+  OptionSkewCardSection,
+  OptionSkewDirection,
+  OptionSkewSeriesPoint,
+  SentimentOptionsCardQueryInput,
+  SentimentOptionsCardResult,
+  SentimentOptionsWindowDays,
+  VixCardSection,
+  VixSeriesPoint
+} from '@capabilities/sentiment'

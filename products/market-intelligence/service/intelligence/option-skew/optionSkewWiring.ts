@@ -10,10 +10,7 @@ import { createDvolPointStore } from './deribitDvolStore'
 import { readDvol, type DvolIndex, type DvolReadResult } from '../volatility/dvolReading'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
-import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch/browser'
-import { purgeOptionsExpirySnapshots, writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
-import { purgeOptionsExpiryDays, writeOptionsExpiryRound } from '@capabilities/event-watch/browser'
-import { writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
+import { optionsExpiryWritePort } from '@capabilities/sentiment'
 
 /**
  * 期权偏斜采集的**唯一装配点**：创建存储与运行时，把读口接给公开查询、把探针接给「测试连接」。
@@ -84,17 +81,7 @@ export function wireOptionSkew(deps: {
     ...(deps.log === undefined ? {} : {
       log: (entry) => deps.log?.(entry.level, 'option-skew.round', { message: entry.message })
     }),
-    ...(deps.database === undefined ? {} : {
-      expirySnapshots: {
-        write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
-        // 按档落行（v25）：与旧表双写，各自一个事务；新表失败不许影响旧表那一笔，反之亦然。
-        writeDays: (rows, round) => writeOptionsExpiryRound(deps.database!, rows, round, optionsExpirySnapshotPolicy.sourceId),
-        writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(
-          deps.database!, months, observedAt, optionsExpirySnapshotPolicy.sourceId
-        ),
-        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today) + purgeOptionsExpiryDays(deps.database!, today)
-      }
-    })
+    ...(deps.database === undefined ? {} : { expirySnapshots: optionsExpiryWritePort(deps.database) })
   })
   // 两份存储各自 load：DVOL 那份读坏了不影响偏斜启动（读取口回 unavailable，不回空序列）。
   const ready = Promise.all([store.load(), dvolStore.load().catch(() => undefined)])

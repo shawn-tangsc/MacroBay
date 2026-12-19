@@ -4,7 +4,7 @@ import {
   isFearGreedSnapshotScore,
   resolveFearGreedSnapshotBucket
 } from '../../../contracts/intelligenceQueryContracts'
-import { marketPulsePolicy } from '../../../contracts/marketPulse'
+import { fearGreedStaleAfterMs } from '@capabilities/sentiment'
 import { dashboardEconomicCalendarSourcePolicy } from './dashboardEconomicCalendarModel'
 
 export const dashboardFearGreedPresentationPolicy = {
@@ -94,7 +94,7 @@ export function projectDashboardFearGreedSnapshot(value: unknown, asOf: string):
       const ageMs = Date.parse(asOf) - Date.parse(value.observedAt)
       if (bucket && value.bucket === bucket) {
         // 读到了就是读到了：新鲜度自己降一档，不再并进「读不到」。
-        return ageMs <= marketPulsePolicy.fearGreedStaleAfterMs
+        return ageMs <= fearGreedStaleAfterMs
           ? { state: 'available', score: value.score, bucket, observedAt: value.observedAt }
           : { state: 'stale', score: value.score, bucket, observedAt: value.observedAt }
       }

@@ -2,14 +2,14 @@
  * Stable Market Intelligence public query IPC method ids.
  * Cross-product service consumers must use these ids with product IPC invoke.
  */
+import { SENTIMENT_PUBLIC_QUERY_METHODS } from '@capabilities/sentiment'
 
 export const INTELLIGENCE_PUBLIC_QUERY_METHODS = {
   querySentimentSnapshot: 'intelligence.querySentimentSnapshot',
   querySentimentSeries: 'intelligence.querySentimentSeries',
   queryRelatedEvents: 'intelligence.queryRelatedEvents',
   queryImpactTimeline: 'intelligence.queryImpactTimeline',
-  queryFearGreedSnapshot: 'intelligence.queryFearGreedSnapshot',
-  querySentimentOptionsCard: 'intelligence.querySentimentOptionsCard',
+  ...SENTIMENT_PUBLIC_QUERY_METHODS,
   queryFundingRateHistory: 'intelligence.queryFundingRateHistory',
   queryOpenInterestHistory: 'intelligence.queryOpenInterestHistory',
   /** 合约拥挤度三项（2026-12-07）：只进图、不进六问快照；按需读，没有采集作业。 */

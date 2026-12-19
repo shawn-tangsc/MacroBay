@@ -13,7 +13,7 @@ import {
 } from '../../../contracts/intelligenceQueryContracts'
 import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOptionsContracts'
 import { volatilityWindowOf } from '../../../contracts/sentimentVolatilityWindow'
-import { marketPulsePolicy } from '../../../contracts/marketPulse'
+import { fearGreedStaleAfterMs } from '@capabilities/sentiment'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { readFearGreedDailyPoints } from './fearGreedDailyPoints'
@@ -217,7 +217,7 @@ function fearGreedSection(input: SentimentOptionsCardQueryInput & SentimentOptio
   const latest = read.days[0]
   if (!latest) return { state: 'empty' }
   const daysAgo = Math.max(0, calendarDaysBetween(latest.day, localDayLabel(input.asOf, input.timeZone)))
-  const stale = Date.parse(input.asOf) - Date.parse(latest.observedAt) > marketPulsePolicy.fearGreedStaleAfterMs
+  const stale = Date.parse(input.asOf) - Date.parse(latest.observedAt) > fearGreedStaleAfterMs
   const points = read.days
     .filter((point) => point.day >= windowStartDay(input.asOf, input.windowDays) && point.day <= utcDayLabel(input.asOf))
     .map((point) => ({ day: point.day, observedAt: point.observedAt, score: point.score, bucket: point.bucket }))

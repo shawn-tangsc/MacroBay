@@ -4,6 +4,7 @@ import type {
   FundingRateHistoryResult
 } from './intelligenceQueryContracts'
 import { etfFlowStaleAfterMs } from '@capabilities/funds-ledger/browser'
+import { fearGreedStaleAfterMs } from '@capabilities/sentiment'
 
 /**
  * The four readings the daily brief shows, flattened into six rows.
@@ -20,7 +21,7 @@ import { etfFlowStaleAfterMs } from '@capabilities/funds-ledger/browser'
  * service's own six-hour gate, so this layer adds no second staleness rule for it.
  */
 export const marketPulsePolicy = Object.freeze({
-  fearGreedStaleAfterMs: 36 * 60 * 60 * 1_000,
+  fearGreedStaleAfterMs,
   fundingStaleAfterMs: 12 * 60 * 60 * 1_000,
   fundingChangeWindowMs: 24 * 60 * 60 * 1_000,
   etfStaleAfterMs: etfFlowStaleAfterMs,

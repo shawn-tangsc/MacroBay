@@ -8,6 +8,10 @@
  */
 export { parseAlternativeFearGreedPayload } from './sources/alternativeFearGreedParser'
 
+export * from './contracts'
+/* 临时由根入口转出 browser 常量，待平台 G3 放开 `@capabilities/sentiment/browser` 后产品改直接引该入口。 */
+export { fearGreedStaleAfterMs } from './browser'
+
 export {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, sentimentCapabilityManifest,
   type SentimentAgentDeclaration, type SentimentCapabilityManifest,
