@@ -116,7 +116,7 @@
 
 ### `capital-conditions/`
 
-稳定币一路的全部实现，与产品侧 7 个转发壳一一对应：
+稳定币一路的全部实现（产品旧路径已随 C8 删除，不再有转发壳）：
 
 - `capitalConditionsHttpClient.ts`：传输策略（稳定币快照 `/stablecoins` 与历史
   `/stablecoincharts/all`、1 MiB / 2 MiB 响应上限、`redirect: 'manual'`、`cache: 'no-store'` +
@@ -202,11 +202,12 @@ ETF 两源（主 CryptoETF、备 0xRouter）的读数窗口与定稿修订：
 - `capitalWorkLogContent.ts`：从一份快照与闸门判定生成资金面工作记录的内容（标题参数、摘要、四段正文、
   触发键、对象），`capitalWorkLogContentOfRun.ts` 从运行库按 runId 取回并解析失败/事实（读 `node:sqlite`）；
   两者都有测试。
-- 旧路径：产品 `analysis/analysisCapitalQuietDay.ts` 是转发壳；产品 `analysis/analysisSessionProfiles.ts`
-  只是按能力包 browser 入口聚合档位。产品侧 `fundsSkillSteps.test.ts`、`stablecoinTriggerPolicy.test.ts`、
+- 旧路径：产品 `analysis/analysisCapitalQuietDay.ts` 仍是 C6 遗留的小转发壳（产品分析路由/用例还在用
+  `analysisCapitalQuietDay.test.ts`，实现只在包内）；产品 `analysis/analysisSessionProfiles.ts` 只是按能力包
+  browser 入口聚合档位。产品侧 `fundsSkillSteps.test.ts`、`stablecoinTriggerPolicy.test.ts`、
   `capitalWorkRecordWriter.test.ts`、`capitalWorkContentNoGate.test.ts`、`analysisSessionCapital*.test.ts`
-  仍留作集成用例（读包入口/旧壳）；`signals/capitalStablecoinSignal.ts` 现为转发壳，产品
-  `signals/capitalStablecoinSignal.test.ts` 通过它测同一实现。
+  仍留作集成用例（读包入口）；`signals/capitalStablecoinSignal.ts` 已删，产品
+  `signals/capitalStablecoinSignal.test.ts` 的 import 改指 `@capabilities/funds-ledger`。
 
 ### `signals/`
 
@@ -292,12 +293,12 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
 - `CapitalSourceSettings.test.tsx`：9 例——模型分组/文案、三行渲染、英文名、备用格互斥写 payload、改档
   `saveProfile` payload、写失败回滚/重试、读失败 error+重试、源关掉时的跳转回调。
 
-**与旧屏的关系（现状）**：产品侧 S9 已把旧「采集与数据」业务设置分支清掉（`SourcesSettingsPane` 只剩
-站点级 `sources`），产品抽屉的 `sourcesData` 槽当前是空 `null`；`capabilities/settings-hub` 已建骨架，会按
-manifest `settings` 发现本组件并经生成的 `capabilitySettingsLoaders.ts` 懒加载，但 settings-hub 尚未在产品
-挂载（S10）。等价证据仍在产品侧
-`products/market-intelligence/desktop/settings/intelligence-sources/fundsLedgerSettings.equivalence.test.tsx`
-（同一份数据下新旧 capital 卡 DOM 逐项相同、切换与改档写入 payload 相等）。
+**与旧屏的关系（现状）**：旧产品「采集与数据」设置屏已随 S9 退场（产品旧设置抽屉文件已删），产品侧的
+新旧等价用例 `products/market-intelligence/desktop/settings/intelligence-sources/fundsLedgerSettings.equivalence.test.tsx`
+也随旧屏一并删除，不要再引用它。S10 已落：`products/market-intelligence/desktop/pages/intelligence/SettingsHubMount.tsx`
+把 `SettingsHubDrawer` 挂进 `CryptoIntelligenceDashboard`，设置中心按 manifest `settings` 发现本组件并经生成的
+`capabilitySettingsLoaders.ts` 懒加载 `CapitalSourceSettings`。当前证据是包内 `CapitalSourceSettings.test.tsx`
+（9 例：三格渲染/互斥切换/改档 payload/失败回滚重试/读失败/源未开启回调）。
 
 ## 跨层依赖（谁用谁）
 
@@ -317,15 +318,14 @@ manifest `settings` 发现本组件并经生成的 `capabilitySettingsLoaders.ts
 
 ## 留产品侧（不在本包，含到期条件）
 
-- **12 个旧路径转发壳**只转发包入口（消费者这一轮一行未改；`etf/` 下 4 个壳已在 `869de6eab` 删除）：
-  - `contracts/`：`capitalConditionsQueryContracts.ts`、`etfFlows.ts`、`stablecoinDailySeries.ts`；
-  - `service/intelligence/capital-conditions/`：`capitalConditionsHttpClient.ts`、
-    `capitalConditionsRefreshService.ts`、`capitalConditionsSnapshotQuery.ts`、
-    `capitalConditionsSourceIntegration.ts`、`settledSegmentDrift.ts`、
-    `stablecoinCapitalCurrentStateStore.ts`、`stablecoinCapitalParser.ts`；
-  - `service/intelligence/signals/etfFlowAnomalySignal.ts`；
-  - `service/intelligence/store/etfCurrentStateStore.ts`。
-  **到期**：C8 删旧时删壳（壳内注释写着本体路径）。
+- **旧路径转发壳（C8/A1 已清）**：C8 slice 2d（`bb99b384c`，2026-12-19）已删掉 funds-ledger 的
+  12 个旧路径壳——`contracts/` 3 个（`capitalConditionsQueryContracts`、`etfFlows`、`stablecoinDailySeries`）、
+  `service/intelligence/capital-conditions/` 7 个、`signals/etfFlowAnomalySignal.ts`、
+  `store/etfCurrentStateStore.ts`；A1 留在产品的 `signals/capitalStablecoinSignal.ts` 已于 2026-12-20 收口删除，
+  其测试改指 `@capabilities/funds-ledger`。**仍有一个分析路径小壳**：
+  `products/market-intelligence/service/intelligence/analysis/analysisCapitalQuietDay.ts`（C6 遗留的转发壳，产品
+  `analysisCapitalQuietDay.test.ts` 与 `analysisSessionDialogueExecution.ts` 还从这里取；**到期**：A1/A9 把这处
+  分析路径迁干净时删壳，实现只在包内 `analysis/capitalQuietDay.ts`）。
 - `service/intelligence/capital-conditions/stablecoinCapitalUpdateNotifier.ts` + 其用例：产品通知编排
   （提醒链路 P1「值变了」），import 产品 `notificationEventKeys` 与 `signals/notificationSentenceTemplate`，
   唯一调用方是产品装配 `intelligenceModuleMarketData.ts`。键 `capital-flow-stablecoin-update:{day}`、
@@ -366,10 +366,12 @@ manifest `settings` 发现本组件并经生成的 `capabilitySettingsLoaders.ts
   渲染层与装配照旧读 `marketPulsePolicy.etfStaleAfterMs`（取值路径不变）。因此 C8 判据「删掉整包产品照常
   启动」对本包**暂不成立**（briefing 与产品链仍挂在本包 `browser` 上）。**到期条件**：C8 前把阈值收进平台
   契约，或产品留一份、包内注入。
-- **设置面待接**：`capabilities/settings-hub` 当前只传 `onState` 给模块设置组件，没有 `onOpenSourceConfig`；
-  源被关掉时整行在 `cellRow` 里仍是 `role=button` 但无动作（不造假控件的处理需要壳的导航口或把该回调传给
-  模块设置面）。**到期条件**：S10 挂载 settings-hub 时一并接好（传回调，或提供到通用「数据源」入口的导航），
-  同时把产品抽屉 `sourcesData` 空槽收掉。
+- **设置面待接（settings-hub 回调）**：S10 已把 `SettingsHubDrawer` 经
+  `products/market-intelligence/desktop/pages/intelligence/SettingsHubMount.tsx` 挂进
+  `CryptoIntelligenceDashboard`；但 `capabilities/settings-hub/ui/SettingsHubDrawer.tsx` 渲染模块设置时只传
+  `onState`，没传 `onOpenSourceConfig`。源被关掉时 `capabilities/data-sources/ui/cellRow.tsx` 只看 `sourceOff` 就给
+  `role=button` / `tabIndex=0`，回调 `undefined` 时点击无动作（假控件）。已请殿开发在十二生肖殿接线。**到期
+  条件**：settings-hub 把 `onOpenSourceConfig`（或到通用「数据源」入口的导航）传给模块设置面。
 - **`etfFlowStaleAfterMs` 的读取路径**：包内 `ui/capitalEtfReading.ts` 从本包 `browser` 取阈值；
   渲染层不再读产品 `marketPulsePolicy`（产品只做转出）。任何新 UI 文件请从 `browser` 取，不要再写 96h 或
   反向 import 产品。
