@@ -1,60 +1,202 @@
 # data-sources（数据源站点底座）
 
-**不是能力包。** 在能力层根下与十二个能力包同级，但：不占十二格、没有 lead 智能体、没有 `capability.manifest.ts`，
-构建期扫描按目录名显式排除，只经自己的公开入口。
+**不是能力包。** 在能力层根下与十二个能力包同级，但：不占十二格、没有 lead 智能体、没有
+`capability.manifest.ts`，构建期扫描按目录名显式排除，只经自己的公开入口。
 
-## 只管「站点」这一层
+## 管什么 / 不管什么
 
-- **站点（源）**：同一个网站 / 供应商（如 Binance、FRED、0xRouter、Narwhal、BLS、BEA、Fed）的登记、
-  凭据引用与校验、连接测试、**按源共享的限速/并发/退避**、源级健康与新鲜度、采集运行记录、原始报文与保留期，
-  以及「设置 → 数据源」那屏的来源配置界面。
-- **源项不归这里**：某个站点上的某一个接口 / 数据系列（日历 feed、宏观序列、ETF 净流、新闻解析器等）
-  归服务它的**能力包**，由能力包 manifest 的 `sources` 声明；同一 `(source, endpoint)` 只有一个 owner。
-  `calendarFeedRegistry`、`macroMarketSeries`、`providerSourceDefinitions` 等都在各自能力包或产品侧，**本目录不保留副本**。
+- **管站点级**（同一个网站 / 供应商，如 Binance、FRED、0xRouter、Narwhal、[secret]、BEA、Fed、Alternative.me、
+  Deribit）：
+  - 站点登记与目录（`providerSites`、`providerLinks`、`providerRegistryTypes`）；
+  - 凭据引用、校验、连接测试与凭据探测失败码；
+  - 按源共享的限速/并发/退避（`sourceRequestGovernance`）、源级健康、新鲜度与停止采集原因；
+  - 源 profile（采集预设等）、runtime config、采集运行记录（`syncRun*`）、原始报文与内容寻址存储、保留期；
+  - 「设置 → 数据源」的**站点级**配置页：来源树、站点详情、启用/停用、测试连接、健康、运行日志。
+- **不管源项级**：某个站点上的某一个接口 / 数据系列（日历 feed、宏观序列、ETF 净流、新闻源项、市场行情源项等）
+  的内容口径、解析器归属、选择与频率配置，归服务它的**能力包**，由能力包 manifest 的 `sources` 声明；
+  同一 `(source, endpoint)` 只有一个 owner。源项配置界面在这些能力包顶层 `settings/`，设置抽屉壳在
+  `capabilities/settings-hub/`；本目录不保留它们的实现副本。
 
-## 公开入口（只有三个）
+## 公开入口
 
 | 入口 | 给谁 | 规矩 |
 |---|---|---|
-| `index.ts`（运行时） | 主进程、服务、其他能力、产品 | 只导 `.ts` 契约/服务/存储/纯函数；**不得静态导出 `.tsx` / CSS / `./ui/*`**（G12） |
-| `ui/index.ts`（别名 `@capabilities/data-sources/ui`） | **只有渲染层** | 配置页组件与样式；主进程不得 import（G12） |
-| `browser.ts`（别名 `@capabilities/data-sources/browser`） | 渲染层 | 浏览器安全的纯函数/常量（与运行时同一实现、不含 node-only 模块），供 value import |
+| `index.ts`（运行时） | 主进程、服务、其他能力、产品 | 只导出 `.ts` 契约/服务/存储/纯函数；**不得静态导出 `.tsx` / CSS / `./ui/*`**（G12） |
+| `@capabilities/data-sources/ui`（`ui/index.ts`） | **只有渲染层** | 站点配置页组件与共享展示件；主进程不得 import（G12）；不得反向 import 能力包（G11） |
+| `browser.ts`（`@capabilities/data-sources/browser`） | 渲染层/主进程共用的纯值面 | 浏览器安全的纯函数、常量、纯数据表；与运行时同一实现、不含 node-only 模块 |
 
-**G13**：渲染层对 `@capabilities/data-sources` 的非 type value import 即红（必须走 `ui` 或 `browser` 入口，或 `import type`）。
-**G3**：跨根只经 `index.ts`；`ui/` 是 data-sources 显式允许的第二个渲染层入口。
+- **G13**：渲染层对 `@capabilities/data-sources` 的非 type value import 即红（必须走 `ui` 或 `browser`，或 `import type`）。
+- **G3**：跨根只经 `index.ts`（`ui/`/`browser.ts` 是本包显式允许的另外两个入口）；能力包用 data-sources 只能
+  从这些公开入口取，不深引内部文件。
 
-## 目录
+## 目录与关键文件
 
-- `adapters/`：通用采集机制（RSS / HTML / 状态页 / REST 轮询、metric adapter、解析器注册表等），以及少量仍待随能力包搬走的域 parser/fixtures。
-- `application/`：站点级服务与纯逻辑——source profile store、默认 profile、凭据校验、runtime config、源显隐/投影、轻量请求治理（限额/并发/退避）、运行记录、健康与新鲜度、请求自检、启动恢复等；也仍暂含少量待迁的源项级判读文件（见「迁移现状」）。
-- `contracts/`：与平台/产品/能力共用的端口契约（如 `syncRunRecords.ts`、`sourcesUiPorts.ts`）。
-- `retention/`、`storage/`、`store/`、`schema/`：原始记录与内容寻址存储、保留期、凭据/源/记录形状。
-- `ui/`：**站点级**来源配置页（来源树、站点详情、开关、连接测试、同步运行记录、代理横幅、提示横幅、过滤器；通用源项行与频率读数展示件供能力包 `settings/` 复用），只经 `@capabilities/data-sources/ui` 或 `@capabilities/data-sources/browser` 取值。**能力自己的设置界面（源项配置、业务设置内容、核心指标；以及各能力自己的 AI/处理、提醒、日报设置）不在本目录**，归各能力包顶层 `settings/`（设计 §3.4.4）；设置抽屉本身是能力层通用能力 `capabilities/settings-hub/`，它转载本目录的 `ui/` 作为通用设置区（数据源、运行日志），再按能力名挂各能力 `settings/`；产品只留打开/挂载入口。
+```text
+capabilities/data-sources/
+├── index.ts                  # 运行时公开入口（契约/服务/存储/纯函数）
+├── browser.ts                # 浏览器安全纯值入口
+├── contracts/                # 公共端口与运行记录形状
+├── schema/                   # 源/记录/层/翻译/安全视图等类型与闭集
+├── adapters/                 # 通用采集器与 parser 注册表、fixtures
+├── application/              # 站点级服务与纯逻辑；configView/ 为配置页展示纯件
+├── storage/                  # 内容寻址报文存储
+├── store/                    # 凭据/运行态/翻译/原始记录落盘实现
+├── retention/                # 保留期策略与目标
+└── ui/                       # 站点级配置页 UI + 供能力 settings 复用的通用展示件
+```
+
+### `index.ts` 与 `browser.ts`
+
+- `index.ts` 按职责分组转出（不写成第二实现）：
+  - 站点/提供方目录与政策：`providerSites`、`providerLinks`、`providerRegistryTypes`、`narwhalSourcePolicy`、
+    `zeroXRouterSourcePolicy`、`sourceRetirementPolicy`、`sourceRegistryConsistency`、`sourceRegistryPorts`；
+  - 源 profile / runtime config / 校验：`sourceProfileStore`、`sourceProfileGuards`、`defaultSourceProfiles`、
+    `sourceRuntimeConfig`、`sourceConfigParserRegistry`、`sourceCapabilities`、`runtimeFingerprint`、
+    `sourceStartupRecoveryPolicies`、`keylessSourceDefaultsMigration`、`sourceRequestGovernance`、
+    `zeroXRouterConnectionProbe`；
+  - 采集与适配：`sourceCollectionRun`、`rssPollerAdapter`、`htmlPagePollerAdapter`、`restApiPollerAdapter`、
+    `statuspagePollerAdapter`、`metricRestApiAdapter`、`metricSourceParserRegistry`、`resolveMetricFetchTargets`、
+    `intelligenceHttpClient` / `intelligenceHttpFetch`、`binanceAnnouncementsParser`、`okxAnnouncementsParser`、
+    `githubReleasesParser`、`extractBaseAsset`；
+  - 记录/归档/翻译/状态：`rawRecordStore`、`rawRecordStorage`、`rawRecordPayloadExternalization`、
+    `intelligenceArchiveService`、`intelligenceCredentialStore`、`intelligenceRuntimeState*`、
+    `intelligenceTranslation*`（缓存/模型/提示词/失败归并）、`contentAddressedPayloads`、
+    `barRetentionPolicy`/`rawRecordRetentionPolicy`、`eventTypeNormalizer`、`publishedAtNormalizer`、
+    `normalizeRecordParsing`、`revisionResolver`、`sourceStaleness`、`cellEnabledStore`；
+  - 配置/投影纯件：`sourceProjection`、`pipelineHealth`、`sourceViewTypes`、`sourceProjectionInput`、
+    `configView/*`（`connectionFailureSentence`、`intelligenceCredentialResultPolicy`、`providerDetailContract`、
+    `providerSwitchBlock`、`sourceHealthTone`、`staleReasonLines`、`sourceCadence`、`collectionPolicyLabels`）；
+  - 类型/契约：`contracts/syncRunRecords`、`contracts/sourcesUiPorts`、`contracts/intelligenceTranslationFailure`、
+    `schema/*`（源、层、记录、指标事件、翻译、源安全视图、凭据探测码）。
+- `browser.ts`：只转出纯值/纯函数，供渲染层 value import；当前含 `syncRunRecords`、`sourceProjection` 的视图与
+  健康判定、`configView/*` 的纯件、`providerSites`、`providerLinks`、`narwhalSourcePolicy`、`zeroXRouterSourcePolicy`。
+  往这里加东西前先确认传递闭包没有 `node:*`/React/antd（守卫检查）。
+
+### `contracts/`
+
+- `sourcesUiPorts.ts`：数据源配置界面的注入端口类型。
+  - `SourcesUiSiteRuntime`（S9 后产品挂载面使用的**站点级**端口）：`resolveText`、`clients`
+    （`intelligenceSources`、`syncRun`）、`sourceControl`、`calendar.feedOf`、`market.dashboardTabModules`、
+    `sourceRows`、`navigation`、`components.sourceRowAction?`。
+  - `SourcesUiRuntime`（完整端口，仅给能力包 `settings/` 复用共享展示件）：在站点端口基础上带源项级
+    `clients`（含 `coreIndicatorSourcePrefs`、`macroEconomicCalendar`）、完整 `calendar`（指标分组/目录/偏好键/
+    代理映射）、`market`（`collectJobPrefix`、`modulesForBusiness`、`sourceCountForBusiness`、`cellIdOf`、
+    `cellEnabledOrDefault`、`officialCoverage`）与 `components.ProcessingEntryRow`。
+  - 各组件/端口形状（`IntelligenceSourcesClientPort`、`CoreIndicatorSourcePrefsClientPort`、
+    `MacroEconomicCalendarUiClientPort`、`SyncRunClientPort`、`SourceControlPort`、`SourceCadenceReadout` 等）。
+- `syncRunRecords.ts`：运行日志记录/查询/汇总/窗口/上限的形状与纯函数（`SYNC_RUN_*` 常量）。
+- `intelligenceTranslationFailure.ts`：翻译失败码闭集、批量失败归并/原因分布/自动关闭判定。
+
+### `schema/`
+
+- `intelligenceSource.ts`、`intelligenceLayer.ts`：源与采集层/来源范围的登记形状；
+- `intelligenceRecord.ts`、`intelligenceMetricEvent.ts`、`intelligenceTranslation.ts`：原始记录、指标事件、翻译记录
+  与安全视图形状/闭集；
+- `intelligenceSourcesContracts.ts`：设置视图/详情/安全化视图/连接测试/保存结果/IPC 方法等对外契约与纯函数；
+- `credentialProbeFailureCode.ts`：凭据探测失败码闭集；
+- `intelligenceRelevanceScope.ts`：相关性范围闭集/形状。
+
+### `adapters/`
+
+- 通用采集器：`rssPoller.ts`、`htmlPagePoller.ts`、`restApiPoller.ts`、`statuspagePoller.ts`、
+  `metricRestApiAdapter.ts`、`sourceAdapter.ts`；
+- parser 注册与纯工具：`metricSourceParserRegistry.ts`（能力/产品注册 parser）、`resolveMetricFetchTargets.ts`
+  （注册解析器/取数目标）、`metricParsers/extractBaseAsset.ts`（基础资产提取，持仓/行情共用）、
+  `binanceAnnouncementsParser.ts`、`okxAnnouncementsParser.ts`、`githubReleasesParser.ts`；
+- HTTP/取文：`intelligenceHttpClient.ts`、`intelligenceHttpFetch.ts`（走平台网络策略/代理，不在能力层直连外网）；
+- `fixtures/`：对应 parser 的静态夹具，测试/回放共用；不得放进运行时必需数据。
+
+### `application/`
+
+站点级服务与纯逻辑（`configView/` 另述）：
+
+- 源登记/投影/一致性：`providerSites.ts`、`providerLinks.ts`、`providerRegistryTypes.ts`、
+  `sourceRegistryPorts.ts`、`sourceRegistryConsistency.ts`、`sourceProjection.ts`、`sourceProjectionInput.ts`、
+  `sourceViewTypes.ts`、`pipelineHealth.ts`、`sourceDisplayNames.ts`、`sourceRetirementPolicy.ts`、
+  `v2RequiredSources.ts`、`monitoringScope.ts`、`clusterKeys.ts`；
+- profile/配置/运行时：`sourceProfileStore.ts`、`defaultSourceProfiles.ts`、`sourceProfileGuards.ts`、
+  `sourceRuntimeConfig.ts`、`sourceConfigParserRegistry.ts`、`runtimeFingerprint.ts`、
+  `keylessSourceDefaultsMigration.ts`、`sourceStartupRecoveryPolicies.ts`、`revisionResolver.ts`；
+- 请求治理/健康：`sourceRequestGovernance.ts`（按源限额/并发/退避共享）、`sourceStaleness.ts`、
+  `sourceHealthThresholdDebt.ts`、`zeroXRouterConnectionProbe.ts`、`zeroXRouterHttpTransport.ts`、
+  `narwhalSourcePolicy.ts`、`zeroXRouterSourcePolicy.ts`、`sourceCapabilities.ts`；
+- 采集/记录/归档：`sourceCollectionRun.ts`、`rawRecordStore.ts`、`rawRecordPayloadLayout.ts`、
+  `rawRecordPayloadExternalization.ts`、`intelligenceArchiveService.ts`、`intelligenceSourceCheckpoint.ts`、
+  `intelligencePipelineFixtureRecords.ts`、`cellEnabledStore.ts`、`intelligenceCredentialValidation.ts`；
+- 归一化/翻译：`eventTypeNormalizer.ts`、`publishedAtNormalizer.ts`、`normalizeRecordParsing.ts`、
+  `intelligenceTranslationHelpers.ts`、`intelligenceTranslationCache.ts`、`intelligenceTranslationModel.ts`、
+  `intelligenceTranslationOutcome.ts`、`intelligenceTranslationPrompt.ts`；
+- `application/configView/`：配置页与 `browser.ts`/`ui/` 共用的纯展示件——`collectionPolicyLabels.ts`、
+  `connectionFailureSentence.ts`、`intelligenceCredentialResultPolicy.ts`、`providerDetailContract.ts`、
+  `providerSwitchBlock.ts`、`sourceCadence.ts`、`sourceHealthTone.ts`、`staleReasonLines.ts`。
+
+### `storage/`、`store/`、`retention/`
+
+- `storage/contentAddressedPayloads.ts`：原始报文内容寻址（hash、读/写校验、payload 目录解析，写入前验字节）；
+- `store/`：落盘实现——`intelligenceCredentialStore.ts`（凭据 JSON/内存存储与默认 ref）、
+  `rawRecordStorage.ts`（原始记录快照/JSON 存储）、`intelligenceRuntimeStateStorage.ts` 与
+  `intelligenceRuntimeStateHistoryStorage.ts`（运行态及历史）、`intelligenceTranslationStorage.ts`（翻译存储）、
+  `legacyTableRetirement.ts`（旧表退役与对账）；
+- `retention/`：`barRetention.ts`（行情 bar 保留期与截止）、`rawRecordRetention.ts`（原始记录保留目标/日志）、
+  `retainedStore.ts`（可保留存储形状）。
+
+### `ui/`（站点页 + 通用展示件）
+
+唯一渲染层入口 `ui/index.ts`，只转出组件/纯件/样式，不做注册：
+
+- 站点配置页：
+  - `SourcesSettingsPanel.tsx`：挂载在设置抽屉/设置页的两栏容器；`SourcesUiProvider` + 加载/错误/空/就绪四态；
+    只接受站点级字段（`pane="sources"`），不再有业务设置分支；
+  - `SourcesSettingsPane.tsx`：左来源树 + 右单源详情（`SettingsSourceTree` + `SourceConfigSurface`）；保存失败提示与
+    重试；`sourceRowAction` 插槽可选；
+  - `SettingsSourceTree.tsx` / `filter/*`：来源树、六项来源筛选（全部/日历/看板/舆情/待接入/进阶）与源筛选组件；
+  - `ProviderDetail.tsx`、`ProviderSourceRow.tsx`、`SourceConfigSurface.tsx`、`SourceRows.tsx`：站点详情、启用开关、
+    凭据展示/保存/测试连接/立即运行、健康与采集策略行；
+  - `SyncRunSection.tsx`、`SyncRunAggregates.tsx`、`SyncRunAnalysisCell.tsx`、`syncRunRowText.ts`：运行日志查询/
+    汇总/分析单元/文案；
+  - `NetworkProxyBanner.tsx`、`NoticeBanner.tsx`、`useProxyConfigured.ts`：代理与提示条；
+  - `SourcesUiContext.tsx`：`SourcesUiProvider`（接受站点或完整运行时）、`useSourcesSiteUi()`（站点组件）、
+    `useSourcesUi()`（能力设置共享展示件）；
+  - `useIntelligenceSourcesSettings.ts`、`sourceWrites.ts`、`intelligenceSourceProfileEditor.ts`、
+    `intelligenceSourceDisplay.ts`、`useSourceCadence.ts`、`useSourceRowTests.ts`、`events/settingsRevision.ts`、
+    `sourcesText.ts`、`browserSafe.ts`：设置读写 hook、写路径、测试连接、保存失败重试、域信号等纯件；
+  - 样式：`intelligence-sources.css`、`sync-run-section.css`、`frequencyReadout.css`、`filter/sourceFilterList.css`。
+- **供能力包 `settings/` 复用的通用展示件**（留在 `data-sources/ui` 是有意的）：`BusinessSettingsContent.tsx`
+  （业务内容区，能力设置传入自己的 runtime/文案/开关回调）、`cellGroupsOf` / `providerGroupsOf` /
+  `otherBusinessGroups`、`BusinessCardFrequencyRow.tsx`、`cellRow.tsx`、`FrequencyReadout.tsx`。
+  S9 已删除旧业务整屏 `BusinessSettingsView`、`CoreIndicatorsSourcesView` 与 0 消费者的 `SourceSpecificSection`；
+  `data-sources/ui/index.ts` 不再导出它们。能力包设置页的自身实现不在这里存放。
 
 ## 边界与规矩
 
-- **G11**：本目录**不得 import 任何能力包**，也不得持有源项目录的副本（如日历 feed 清单）。方向只能反过来：
-  能力包 → `@capabilities/data-sources`；产品 → 两者。
-- **G2 / G3**：不 import 产品代码、不出现产品 id 与产品词；产品身份、文案与页面挂载位留产品。
-- **站点级**配置只有一处：填 key、启用开关、测试连接、按源限额、健康、保留期都在这一套配置页。
-  源项级配置界面归各能力包 `settings/`（设计 §3.4.4），不在此新开入口。
-- 同一站点下的多个接口**共用一份**限额/并发/退避状态——这是「数据源管理必须统一」的原因。
-- 「源就绪」与「能力启用」是两件事，不合并成一个开关。
-- 不新建本地定时器/队列：采集由平台 `@platform/jobs` 调度；解析器 / 取数目标 / 配置解析由能力/产品经注册端口注入。
+- **G11**：本目录**不得 import 任何能力包**，也不得持有源项目录副本（日历 feed 清单、指标目录等只在拥有它的能力/
+  产品侧）；方向只能反过来：能力包 → `@capabilities/data-sources`；产品 → 两者。
+- **G2 / G3**：不 import 产品代码、不出现产品 id 与产品词；产品身份、文案与页面挂载位留产品。跨根只经公开入口。
+- **G12 / G13**：主进程不得 import `ui/`（或任一能力 `ui/`）；渲染层非 type value import 必须走 `ui` 或 `browser`；
+  `ui/index.ts` 与 `browser.ts` 的传递闭包不得含 `node:*`（浏览器安全）。
+- **站点级配置只有一处**：填 key、启用开关、测试连接、按源限额、健康、保留期、来源树/站点详情都在 `ui/`；
+  源项级配置（业务格/日历源项/舆情源项/核心指标/内容处理等）归各能力包 `settings/`，不在这里新开入口。
+- 同一站点下多个接口**共用一份**限额/并发/退避状态——源框架治理按站点/源共享，不在各能力重造计数器。
+- 「源就绪」与「能力启用」是两件事，不合并成一个开关；写失败不伪装成功，读不到不写成空或 0。
+- 不新建本地定时器/队列：采集调度走平台 `@jobs`；parser/config/fetch 目标经注册端口注入；外部请求走平台网络层。
 
-## 迁移现状（2026-12-18）
+## 现状、在途与到期条件（2026-12-19）
 
-最初抽取时，若干**源项级**文件曾一度放在这里；按设计文档要求正在分批搬回服务它的能力包：
-
-- **已落**：G11-1 三处注册端口（`metricRestApiAdapter` 解析器注册表、`resolveMetricFetchTargets`、`sourceRuntimeConfig` 的 configParser）与 `index.ts` 停止导出域件；
-  G11-2 日历四件（`blsReleaseCalendar`、`officialCalendarAvailability`、`marketEventStore`、`schema/marketEvent`）+ `ui/blsIcs/*` 搬入 `capabilities/event-watch/`；
-  G11-4 derivatives 的 `binanceFuturesPositioningParser` 与两支 funding fixtures 搬入 `capabilities/derivatives/sources/`；
-  G0 群任务通用件从 `askbot/` 提到 `platform/ai/agent/capabilities/group/`。
-- **仍留在本目录、待对应能力包批次搬出**（搬出前保持原样，不删不瘦身）：`application/impactRules/*`、`sourceClassifiers/*`、评分/聚类/评估与五个 `schema/intelligence*`（→ `intelligence`，G11-5）；
-  `macroMetricAdapterConfig` 与宏观 parser 相关（→ `macro-research`，G11-3）；`cryptoEtf*`（→ `funds-ledger`）；
-  恐贪 / 行情 parser 与相关 fixtures（→ `sentiment`/`market-watch`，G11-4）。
-- **临时端口（到期要删）**：`derivedReleaseCalendarPort` → G11-3 随 macro-research 搬走后删；
-  `symbolExposureMatcher` 里的事件形状镜像 → G11-5 搬走 intelligence 时收回并改公开入口。
-- `capabilities/data-sources` 的「不是能力包」扫描排除、两个公开入口与 G11/G12/G13 守卫都已落地；完整规范见 `capabilities/README.md` 与 `docs-private/02-architecture/capability-authoring.md`。
-
-维护者：殿开发；归属口径：观潮项目总架构师。
+- **已收口**：
+  - G11-1/2/4 与 S1–S8 的能力 `settings/` 迁移已落；
+  - S9：`SourcesSettingsPane` 业务分支删除；`BusinessSettingsView` / `CoreIndicatorsSourcesView` /
+    `SourceSpecificSection` 退出 `data-sources/ui`；产品 `sourcesUiRuntime` 只保留站点级段；
+    `dashboardSourceModules` 收成看板模块表；来源树/详情/运行日志仍只读站点级运行时；
+  - 旧产品抽屉的「数据源」屏仍挂 `SourcesSettingsPanel`（`pane="sources"`）；旧「采集与数据」屏随
+    S9 删除旧业务组件后在旧抽屉里暂为空壳（S10 切 settings-hub 时连同旧抽屉/`settingsDrawer` 声明一起删）。
+- **仍在外面的过渡件**：
+  - `SourcesUiRuntime` 的完整形态只服务能力设置复用共享展示件；产品挂载面只用 `SourcesUiSiteRuntime`，
+    不得把 item 级端口再接回产品；
+  - 当前目录仍保留若干采集/解析/翻译/归档实现（`adapters/*`、`application/intelligenceTranslation*`、
+    `rawRecordStore` 等）供现有公开入口消费；若后续确认某份实现只属单个能力，随该能力批次搬出，并在同笔提交从
+    `index.ts`/`browser.ts`/`ui/index.ts` 的导出与守卫白名单同步移除，不留第二份副本。
+- **到期条件**：① S10 落 settings-hub 后，删除产品旧抽屉及本目录 `SourcesSettingsPane`/`SourcesSettingsPanel` 的
+  兼容挂载参数（若不再使用）；② 能力 `settings/` 不再复用某个通用展示件时，从 `ui/index.ts` 与该文件一起删；
+  ③ 完整 `SourcesUiRuntime` 若无消费者，收窄或删除，不再作为「产品端口」保留。
+- 维护者：殿开发；归属口径：观潮项目总架构师。设计依据：`docs-private/02-architecture/capability-layer-design-2026-12-17.md`
+  §3.4.4 与 §11.5 S9；通用能力层规则见 `capabilities/README.md`。
