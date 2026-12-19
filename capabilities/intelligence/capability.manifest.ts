@@ -11,7 +11,10 @@
  * - `entrypoints` 已落：包内可按 id 触达的只有 `get_square_hot_topics`（工具 id，不是 handlerId——
  *   handlerId 带产品前缀，写进能力包就是 G2 红）。`newsSentimentSignals`、到达提醒与判读层是编排
  *   内部件，不进 `entrypoints`：声明跑在实现前面会长出假入口。
- * - `sources` 不写：采集管线归站点底座 `data-sources`，写进来校验红。
+ * - `sources` 已落：本包名下的四个新闻源项（SEC RSS / CoinDesk RSS / 币安公告 / OKX 公告）。
+ *   采集管线仍归站点底座 `data-sources`（它只登记站点与机制，不登记能力包名下的源项）。
+ * - `settings` 已落：舆情源项配置（四个新闻源，`sources` 指向本包这四个源项）+ 内容处理屏
+ *   （非源项类设置，不写 `sources`）。组件在 `settings/`，由 `ui/index.ts` 转出。
  * - `texts` 不写：可见文案仍留产品 `productText`，由注入的解析器给组件。
  * - `cards` 已落：新闻情绪卡，组件在 `ui/news-sentiment/NewsSentimentCard`，界面设计已签三项
  *   （改前改后组件与文案键对照、值集 3/5/6 不变、无新增可见文案键或键名漂移）。
@@ -28,11 +31,32 @@ import {
 
 export { INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration }
 
+export type IntelligenceSourceDeclaration = Readonly<{
+  id: string
+  /** 站点 id（`binance` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
+  source: string
+  endpoint: string
+  cadence?: string
+}>
+
+export type IntelligenceSettingDeclaration = Readonly<{
+  id: string
+  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  /** 包内相对路径（相对能力包根目录），必须在 `./settings/` 下且文件真实存在。 */
+  component: string
+  /** 可选：这个设置面配置本包哪些源项；非空、去重，必须是本包 `sources` 的子集。 */
+  sources?: readonly string[]
+}>
+
 export type IntelligenceCapabilityManifest = Readonly<{
   id: string
   version: number
   name: Readonly<{ 'zh-CN': string; 'en-US': string }>
   dependsOn: readonly string[]
+  /** 本包名下的源项（四个新闻源；源项配置设置面的 `sources` 只能引用这里）。 */
+  sources: readonly IntelligenceSourceDeclaration[]
+  /** 能力设置面（S0 契约；component 在 `./settings/` 下，文件名即导出名，经 `ui/index.ts` 转出）。 */
+  settings: readonly IntelligenceSettingDeclaration[]
   agents: readonly IntelligenceAgentDeclaration[]
   /** 包内可按 id 触达的入口；目前只有广场热点那个只读工具。 */
   entrypoints: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
@@ -42,9 +66,28 @@ export type IntelligenceCapabilityManifest = Readonly<{
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   id: 'intelligence',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze([]),
+  sources: Object.freeze([
+    Object.freeze({ id: 'sec-rss', source: 'sec', endpoint: 'https://www.sec.gov/news/pressreleases.rss' }),
+    Object.freeze({ id: 'coindesk-rss', source: 'coindesk', endpoint: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }),
+    Object.freeze({ id: 'binance-announcements', source: 'binance', endpoint: 'https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query' }),
+    Object.freeze({ id: 'okx-latest-announcements', source: 'okx', endpoint: 'https://www.okx.com/api/v5/support/announcements' })
+  ]),
+  settings: Object.freeze([
+    Object.freeze({
+      id: 'news-sources',
+      title: Object.freeze({ 'zh-CN': '舆情源项配置', 'en-US': 'News source settings' }),
+      component: './settings/NewsSourcesSettings',
+      sources: Object.freeze(['sec-rss', 'coindesk-rss', 'binance-announcements', 'okx-latest-announcements'])
+    }),
+    Object.freeze({
+      id: 'content-processing',
+      title: Object.freeze({ 'zh-CN': '内容处理', 'en-US': 'Content processing' }),
+      component: './settings/ProcessingSettingsPanel'
+    })
+  ]),
   agents: intelligenceAgentDeclarations,
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_square_hot_topics', access: 'public' as const })

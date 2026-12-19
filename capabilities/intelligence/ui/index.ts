@@ -51,3 +51,8 @@ export type {
   NewsSentimentUnavailableView,
   NewsSentimentView
 } from '../contracts/newsSentimentUiContracts'
+/* 能力设置面（2026-12-19 S2）：真实实现在 `../settings/`，只经这里跨根转出；
+ * 生成表 `capabilitySettingsLoaders` 按 `settings[].component` 的文件名取同名导出。 */
+export { NewsSourcesSettings } from '../settings/NewsSourcesSettings'
+export { ProcessingEntryRow } from '../settings/ProcessingEntryRow'
+export { ProcessingSettingsPanel, type ProcessingSection } from '../settings/ProcessingSettingsPanel'

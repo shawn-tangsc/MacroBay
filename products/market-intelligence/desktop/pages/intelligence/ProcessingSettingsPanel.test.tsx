@@ -17,8 +17,14 @@ const { getSettings, saveSettings, translationState } = vi.hoisted(() => ({
   translationState: { current: {} as Record<string, unknown> }
 }))
 
-vi.mock('../../shared/ipc/newsSentimentClient', () => ({
-  newsSentimentClient: { getSettings, saveSettings }
+// S2：内容处理屏已搬进能力包，设置读写改走 `invokeRegisteredMethod`；mock 落在那一层，
+// 方法名与旧产品客户端同一组（`intelligence.getNewsSentimentSettings` / `...saveNewsSentimentSettings`）。
+vi.mock('@platform/desktop/ipc/invokeRegisteredMethod', () => ({
+  invokeRegisteredMethod: async (method: string, payload?: unknown) => {
+    if (method === 'intelligence.getNewsSentimentSettings') return getSettings()
+    if (method === 'intelligence.saveNewsSentimentSettings') return saveSettings(payload)
+    throw new Error(`unexpected method: ${method}`)
+  }
 }))
 vi.mock('../../settings/intelligence-sources/useIntelligenceTranslationSettings', () => ({
   useIntelligenceTranslationSettings: () => translationState.current
@@ -104,10 +110,10 @@ const scoringSwitch = (): HTMLInputElement | null => switchRow().querySelector('
 describe('ProcessingSettingsPanel · 区块容器的框只由平台组件给', () => {
   it('屏里不再写第二份边框/圆角/底色（两套数必然一处改、另一处不跟）', () => {
     const root = process.cwd()
-    const panel = readFileSync(join(root, 'products/market-intelligence/desktop/pages/intelligence/ProcessingSettingsPanel.tsx'), 'utf8')
+    const panel = readFileSync(join(root, 'capabilities/intelligence/settings/ProcessingSettingsPanel.tsx'), 'utf8')
     expect(panel).toContain("from '@platform/ui/components/settings-section'")
 
-    const css = readFileSync(join(root, 'products/market-intelligence/desktop/pages/intelligence/ProcessingSettingsPanel.css'), 'utf8')
+    const css = readFileSync(join(root, 'capabilities/intelligence/settings/ProcessingSettingsPanel.css'), 'utf8')
     // 只许写平台那件表达不了的（对齐、状态小字位置）；`.settings-section` 本体一条规则都不许有。
     expect(css).not.toMatch(/\.settings-section(?!__)\s*\{/)
     expect(css).not.toMatch(/\.settings-section__(header|body)\s*\{/)
@@ -155,7 +161,7 @@ describe('ProcessingSettingsPanel · 控制件一律从控件列左缘起', () =
     }
 
     // 同一份 CSS 也不许给控件列或行加「顶到最右」的写法。
-    const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/ProcessingSettingsPanel.css'), 'utf8')
+    const css = readFileSync(join(process.cwd(), 'capabilities/intelligence/settings/ProcessingSettingsPanel.css'), 'utf8')
     // 注释里提到这两句是**说明**，只在规则里禁：先剥注释再比。
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
     expect(rules).not.toMatch(/margin-left:\s*auto/)

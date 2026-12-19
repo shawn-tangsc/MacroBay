@@ -129,7 +129,7 @@ describe('舆情卡内部那行「内容处理」入口', () => {
   it('keeps the styles in their own file and leaves the two reader-edited stylesheets alone', () => {
     const root = process.cwd()
     const read = (path: string): string => readFileSync(join(root, path), 'utf8')
-    expect(read('products/market-intelligence/desktop/pages/intelligence/processingEntryRow.css')).toContain('.business-card__processing-entry')
+    expect(read('capabilities/intelligence/settings/processingEntryRow.css')).toContain('.business-card__processing-entry')
     expect(read('products/market-intelligence/desktop/settings/config-drawer/configDrawer.css')).not.toContain('business-card__processing-entry')
     expect(read('capabilities/data-sources/ui/intelligence-sources.css')).not.toContain('business-card__processing-entry')
   })
