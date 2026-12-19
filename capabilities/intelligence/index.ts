@@ -394,6 +394,13 @@ export {
   type TriggeredNewsOutcome
 } from './analysis/analysisTriggeredNewsFact'
 export {
+  newsAnalysisUsageSql,
+  summarizeNewsAnalysisUsage,
+  type NewsUsageDay,
+  type NewsUsageIoRow,
+  type NewsUsageRun
+} from './analysis/newsAnalysisUsage'
+export {
   magnitudeOfWeightedScoreAnswer,
   missingWeightedScoreItems,
   newsWeightedScoreQuestion,

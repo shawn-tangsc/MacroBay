@@ -1,5 +1,7 @@
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import type { AnalysisRun } from '@capabilities/briefing/browser'
+import { analysisRunDisplayStatusOf } from '@capabilities/shared-contracts'
+
+export { analysisRunDisplayStatusOf }
 
 /**
  * 失败 / 正常没干活的**读者面归类与一句人话**（2026-12-20 用户：「失败两个字只能是真的失败才行」）。
@@ -17,17 +19,6 @@ const SCORE_ITEM_NAMES: Readonly<Record<string, string>> = Object.freeze({
 })
 
 const VALID_BELOW_THRESHOLD = /^score=(\d+)$/u
-
-/** 读侧归类：把旧的 `failed` 历史行按原因码读回它本来的语义。新写入的状态原样返回。 */
-export function analysisRunDisplayStatusOf(
-  run: Readonly<{ status: AnalysisRun['status']; failureCode?: string | null; failureDetailCode?: string | null }>
-): AnalysisRun['status'] {
-  if (run.status !== 'failed') return run.status
-  if (run.failureCode === MARKET_ANALYSIS_ERROR_CODES.eventStale) return 'stale'
-  if (run.failureCode === MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold
-    && VALID_BELOW_THRESHOLD.test(run.failureDetailCode ?? '')) return 'skipped'
-  return run.status
-}
 
 /** 真失败 / 正常没干活 / 已过期的一句人话（写进殿行 `payload.detail`，也用于读侧旧行补句）。 */
 export function analysisFailureSentenceOf(
