@@ -25,6 +25,7 @@ export const marketWatchAgentDeclarations: readonly MarketWatchAgentDeclaration[
     id: MARKET_WATCH_RAT_AGENT_ID, role: 'lead' as const,
     title: Object.freeze({ 'zh-CN': '子鼠', 'en-US': 'Rat' }),
     roleTitle: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
-    color: 'sky', order: 100
+    color: 'sky', order: 100,
+    skills: Object.freeze(['market-state'])
   })
 ])

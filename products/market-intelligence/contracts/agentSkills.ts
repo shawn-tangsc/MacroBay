@@ -36,7 +36,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'market-state-skill-v1',
     title: '行情观察台（子鼠）',
     description: '读跨资产五条腿与相对强弱，用四态表达读数状态；不做预测点位，不越界到其它模块。',
-    module: './agents/skills/market-state'
+    module: '@capabilities/market-watch/skills/market-state'
   },
   {
     id: 'daily-review-skill-v1',

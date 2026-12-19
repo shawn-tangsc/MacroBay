@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
  * 这是这一档唯一不能含糊的地方——`missing` 与 `insufficient` 的读者说法相反
  * （源没给 vs 读不到），留给模型自己猜就会把「确实没有」写成「拿不到」。
  */
-const SKILL = readFileSync(join(import.meta.dirname, '..', 'skills', 'market-state', 'SKILL.md'), 'utf8')
+const SKILL = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'capabilities', 'market-watch', 'skills', 'market-state', 'SKILL.md'), 'utf8')
 
 describe('子鼠 skill：读不到的原因落到读者那一句', () => {
   it('maps every unavailable reason to the reader-facing state', () => {

@@ -37,7 +37,7 @@ export type MarketWatchSourceDeclaration = Readonly<{
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   id: 'market-watch',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),

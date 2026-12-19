@@ -62,6 +62,8 @@ extraResources:
     to: skills/capabilities/derivatives
   - from: capabilities/intelligence/skills
     to: skills/capabilities/intelligence
+  - from: capabilities/market-watch/skills
+    to: skills/capabilities/market-watch
   - from: capabilities/retrospect/skills
     to: skills/capabilities/retrospect
   - from: capabilities/trading-desk/skills
