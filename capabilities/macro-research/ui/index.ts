@@ -19,3 +19,6 @@ export { stateLine, chipText, publishedTag, updatedTag, countdownTag, formatValu
 export * from './macro-indicator/indicatorCellNotes'
 export * from './macro-indicator/releaseCountdown'
 export * from './macro-indicator/macroIndicatorCardCopy'
+export * from './macro-indicator/macroIndicatorDrawerMeasure'
+export * from './macro-indicator/macroIndicatorMinicalText'
+export * from './macro-indicator/macroDrawerActionsCopy'
