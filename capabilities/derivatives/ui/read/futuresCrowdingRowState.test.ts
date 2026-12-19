@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CellReadDecision } from './dashboardCellEnabled'
+import type { CellReadDecision } from '@capabilities/shared-contracts'
 import {
   futuresCrowdingRowState,
   mayQueryFuturesCrowding,

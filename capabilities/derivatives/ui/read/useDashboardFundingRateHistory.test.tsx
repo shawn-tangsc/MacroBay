@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
+import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import { useDashboardFundingRateHistory } from './useDashboardFundingRateHistory'
 
 const asOf = '2026-10-31T14:45:00.000Z'
