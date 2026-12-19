@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { renderAnalystSharedWritingRules } from '../../../contracts/analystSharedWriting'
-import { buildSessionOpenQuestionMessage, calendarEventQuestions, sessionOpenQuestions, type SessionOpenQuestion } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, calendarEventQuestions, type SessionOpenQuestion } from './analysisSessionDialoguePrototype'
+import { sessionOpenQuestions } from '@capabilities/market-open'
 import { SESSION_PROFILES } from './analysisSessionProfiles'
 
 /**

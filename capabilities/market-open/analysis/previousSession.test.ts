@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { previousSessionOf } from './analysisPreviousSession'
+import { previousSessionOf } from './previousSession'
 
 /**
  * 「上一个盘口」的取数（用户 16:5x 质问「12 分钟前就有读数，怎么算没有上一盘」）。

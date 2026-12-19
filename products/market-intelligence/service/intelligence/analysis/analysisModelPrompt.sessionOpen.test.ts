@@ -1,10 +1,15 @@
 import { expect, it } from 'vitest'
 
-import { analysisSessionContext, sessionBriefForTriggerKey } from './analysisSessionContext'
+import { analysisSessionContext } from '@capabilities/market-open'
+
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { slotInstantAtOrBefore } from './analysisSlotCoverage'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 
+/**
+ * 盘口常态如何进入提示词（产品侧）：先验从 `@capabilities/market-open` 取，提示词组装留产品。
+ * 纯数据的校验在 `capabilities/market-open/analysis/sessionOpenContext.test.ts`。
+ */
 const snapshot: EvidenceSnapshot = {
   id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', snapshotHash: 'snapshot-hash', asOf: '2026-10-14T09:05:00.000Z',
   dataCutoff: '2026-10-14T09:05:00.000Z', profileId: 'crypto-market-analysis-v1', facts: [], missingDomains: [],
@@ -14,32 +19,6 @@ const snapshot: EvidenceSnapshot = {
 
 const body = (session?: Parameters<typeof buildAnalysisMessages>[2]) =>
   JSON.parse(buildAnalysisMessages(snapshot, [], session)[1]!.content as string)
-
-it('describes every open once, as a prior to test rather than a conclusion', () => {
-  for (const slot of ['asia', 'europe', 'us'] as const) {
-    const brief = analysisSessionContext[slot]
-    expect(brief.slot).toBe(slot)
-    expect(brief.localTime).toMatch(/^\d{2}:00$/)
-    expect(brief.liquidity.length).toBeGreaterThan(0)
-    expect(brief.typicalVolatility.length).toBeGreaterThan(0)
-    expect(brief.typicalTradingStyle.length).toBeGreaterThan(0)
-    expect(brief.dominantDrivers.length).toBeGreaterThan(0)
-    expect(brief.checkpoints.length).toBeGreaterThan(0)
-  }
-  // The three opens must not be described by the same words, or the difference the reader asked for
-  // is not in the prompt at all.
-  expect(new Set(['asia', 'europe', 'us'].map(slot => analysisSessionContext[slot as 'asia'].typicalTradingStyle)).size).toBe(3)
-  expect(new Set(['asia', 'europe', 'us'].map(slot => analysisSessionContext[slot as 'asia'].typicalVolatility)).size).toBe(3)
-})
-
-it('resolves a session only from a slot trigger key', () => {
-  expect(sessionBriefForTriggerKey('schedule.asia.open')?.label).toBe('亚洲盘')
-  expect(sessionBriefForTriggerKey('schedule.europe.open')?.label).toBe('欧洲盘')
-  expect(sessionBriefForTriggerKey('schedule.us.open')?.label).toBe('美洲盘')
-  for (const key of ['manual.refresh', 'calendar.refresh', 'staleness.floor', null, undefined]) {
-    expect(sessionBriefForTriggerKey(key), String(key)).toBeNull()
-  }
-})
 
 it('names the open a delayed catch-up is serving', () => {
   // 09:05 catching up the 00:00 open: the prompt must carry both instants, or the model reads the

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { CALENDAR_EVENT_FACT_CAP, calendarEventFactsOf, calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { CALENDAR_EVENT_FACT_CAP, calendarEventFactsOf, calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from './analysisSessionDialogueSlices'
+import { sessionOpenSlicesOf } from '@capabilities/market-open'
 import { calendarEventProfile, fearGreedProfile } from './analysisSessionProfiles'
 
 /**

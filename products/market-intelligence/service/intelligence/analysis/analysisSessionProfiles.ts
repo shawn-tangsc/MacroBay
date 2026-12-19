@@ -1,7 +1,7 @@
 import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
-import { sessionOpenProfile } from './analysisSessionProfiles.sessionOpen'
+import { sessionOpenProfile } from '@capabilities/market-open'
 import { calendarEventProfile } from './analysisSessionProfiles.calendar'
 import { ustRatesProfile } from './analysisSessionProfiles.ustRates'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'

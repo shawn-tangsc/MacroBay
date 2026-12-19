@@ -3,7 +3,8 @@ import type { StructuredModelTaskResult } from '@platform/ai/invocation/structur
 import type { AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
 import type { SessionSliceFamily } from './analysisSessionDialogueSlices'
 
-import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
+import { sessionOpenQuestionSet } from '@capabilities/market-open'
 
 /**
  * 盘口档的**五问**编排（用户 2026-12-06 17:2x）：Q1→Q5 逐问，每问只带前文与这一问需要的读数；

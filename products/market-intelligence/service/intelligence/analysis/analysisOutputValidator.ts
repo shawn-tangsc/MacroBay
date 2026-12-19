@@ -37,7 +37,7 @@ import {
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
-import { sessionPlanDefect } from './analysisSessionPlanRule'
+import { sessionPlanDefect } from '@capabilities/market-open'
 import {
   divergenceDefectOf,
   isAnalysisDivergenceBlock,

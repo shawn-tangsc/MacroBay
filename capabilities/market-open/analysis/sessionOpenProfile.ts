@@ -1,11 +1,12 @@
 /**
- * Owner: products/market-intelligence/service/intelligence/analysis。
+ * 盘口（酉鸡）一份配置（② 层从产品的 `analysisSessionProfiles.sessionOpen.ts` 搬入）。
  *
- * 盘口（酉鸡）一份配置。2026-12-09 从 `analysisSessionProfiles` 拆出：一档一个文件，各线改各的。
+ * 一档一份配置：每问读数白名单、族名、四段顺序；问题题面在 `./sessionOpenQuestions.ts`。
  */
-import { sessionOpenQuestions } from './analysisSessionDialoguePrototype'
-import { specsOf } from './analysisSessionQuestionSpecs'
-import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
+import { specsOf, type SessionProfile, type SessionQuestionFamily } from '@capabilities/shared-contracts'
+
+import { sessionOpenQuestions } from './sessionOpenQuestions'
+
 const SESSION_OPEN_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   previous: { zh: '8 小时价格窗口的读数', en: 'the 8-hour price-window readings' },
   judgement: {
@@ -34,7 +35,7 @@ const SESSION_OPEN_METRICS: Readonly<Record<string, readonly string[]>> = Object
   chip: []
 })
 
-/** 辰龙那档每问的族名（旧切片函数也读这一份，避免两处各写一句）。 */
+/** 盘口每问的族名与段序：顺序按 skill（过去 8 小时 → 原因 → 后面 8 小时 → 动作）。 */
 export const sessionOpenProfile: SessionProfile = Object.freeze({
   id: 'session-open',
   questions: specsOf(sessionOpenQuestions, SESSION_OPEN_METRICS, ['previous', 'judgement'], ['expectation'], SESSION_OPEN_FAMILIES),
@@ -52,5 +53,3 @@ export const sessionOpenProfile: SessionProfile = Object.freeze({
   planQuestionId: 'plan',
   chipQuestionId: 'chip'
 })
-
-/** 发布解读（辰龙）：七问，前两问是骨架；传导与定价合成一段。 */

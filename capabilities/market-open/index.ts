@@ -10,3 +10,17 @@ export {
   marketOpenAgentDeclarations,
   type MarketOpenAgentDeclaration
 } from './agents/roles'
+
+/* ② 盘口 profile / 问题 / 切片 / 上下文 / plan（纯判定层）。 */
+export { sessionOpenQuestions, sessionOpenQuestionSet } from './analysis/sessionOpenQuestions'
+export { sessionOpenProfile } from './analysis/sessionOpenProfile'
+export { sessionOpenSlicesOf, type SessionOpenSliceFact } from './analysis/sessionOpenSlices'
+export {
+  analysisSessionContext,
+  sessionBriefForTriggerKey,
+  analysisSessionPromptRules,
+  type AnalysisSessionBrief
+} from './analysis/sessionOpenContext'
+export { buildSessionOpenActionMessages } from './analysis/sessionOpenPlanPrompt'
+export { isSessionOpenTrigger, isSessionPlanBlock, sessionPlanDefect } from './analysis/sessionOpenPlanRule'
+export { previousSessionOf, type PreviousSession, type PreviousSessionReading } from './analysis/previousSession'

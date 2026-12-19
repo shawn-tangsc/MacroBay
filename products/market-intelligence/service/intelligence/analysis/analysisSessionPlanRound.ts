@@ -1,6 +1,6 @@
 import type { StructuredModelMessage, StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import { isSessionPlanBlock } from './analysisSessionPlanRule'
+import { isSessionPlanBlock } from '@capabilities/market-open'
 
 /**
  * 盘口的**第二轮**：只补两段动作（用户 2026-12-06）。

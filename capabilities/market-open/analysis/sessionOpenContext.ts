@@ -1,4 +1,4 @@
-import { slotForTriggerKey, type AnalysisSessionSlot } from './analysisSchedulePolicy'
+import { slotForTriggerKey, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
 
 /**
  * What is typical of one session, so the model can test it against this session's evidence.

@@ -7,9 +7,9 @@ import {
   failurePolicyOf,
   parsePlanLines,
   parseSessionOpenChip,
-  sessionOpenQuestions,
   untracedProseNumber
 } from './analysisSessionDialoguePrototype'
+import { sessionOpenQuestions } from '@capabilities/market-open'
 
 /**
  * 「一问一答、说人话」原型（用户 2026-12-06）：四问、每问只带该轮要的东西、末尾一行芯片、

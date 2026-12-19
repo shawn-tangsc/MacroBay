@@ -11,7 +11,7 @@ import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { describeSnapshotChange } from './snapshotChange'
-import { analysisSessionPromptRules, type AnalysisSessionBrief } from './analysisSessionContext'
+import { analysisSessionPromptRules, type AnalysisSessionBrief } from '@capabilities/market-open'
 import { renderSharedRulesBlock } from './analysisSharedRules'
 
 export type AnalysisSessionInput = Readonly<{
