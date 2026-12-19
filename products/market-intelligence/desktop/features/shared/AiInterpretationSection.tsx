@@ -17,10 +17,11 @@ import './AiInterpretationSection.css'
 /**
  * 「AI 解读」小节：**舆情详情与日历事件详情共用一份**（R37）。
  *
- * 结构（界面设计定稿）：标题 + 常驻 ⓘ → 元信息一行 → 正文 / 状态。四态：
+ * 结构（界面设计定稿）：标题 + 常驻 ⓘ → 元信息一行 → 正文 / 状态。五态：
  * - `idle`：**整节不渲染**（不留标题占位）；
  * - `pending`：标题 + ⓘ + `LoadingState`(inline, sm) + 「正在生成」；
  * - `failed`：标题 + ⓘ + 一句原因 + `.text-action`「再试一次」（`canRetry` 为假时不给按钮）；
+ * - `notice`：非失败、无动作的结局（已跳过 / 事件已过时效）：状态词 + 原因句，不给按钮；
  * - `ready`：标题 + ⓘ + 可见元信息（生成时刻 + 「N 条证据」，N = `evidenceRefCount`）+ 正文；
  *   运行 id / 快照 / 事实条数 / 时点 / 覆盖域进审计折叠。
  *
@@ -46,6 +47,12 @@ export type AiInterpretationSectionProps =
     state: 'failed'
     failure: Readonly<{ sentence: string; canRetry: boolean }>
     onRetry?: () => void
+  }>
+  | Readonly<{
+    /** 非失败、无动作的结局（如已跳过 / 事件已过时效）：状态词 + 原因句。 */
+    state: 'notice'
+    status: string
+    sentence: string
   }>
   | Readonly<{
     state: 'ready'
@@ -109,6 +116,13 @@ export function AiInterpretationSection(props: AiInterpretationSectionProps): Re
         {props.failure.canRetry && props.onRetry !== undefined
           ? <Button className="text-action" onClick={props.onRetry} size="small" type="text">{copy.retry}</Button>
           : null}
+      </p>
+    ) : null}
+
+    {props.state === 'notice' ? (
+      <p className="mi-ai-interpretation__notice" data-ai-interpretation-notice>
+        <span className="mi-ai-interpretation__notice-status">{props.status}</span>
+        <span>{props.sentence}</span>
       </p>
     ) : null}
 

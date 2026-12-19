@@ -4,8 +4,12 @@
  * 一格一句：每个码给「读者看到的一句」与「能做什么」，动作是闭集里的一个 token，界面据此接
  * 设置页 / 重试 / 刷新 / 查看原因，不去匹配句子。表外的码不直通——落到兜底那一句。
  */
+import { derivativesText } from '@capabilities/derivatives/ui'
+
 export const analysisNewsInterpretationResultText = {
   'zh-CN': {
+    /** 非失败结局的状态词（2026-12-20 产品定稿）：原因句复用 `failureReasons` 现有两句。 */
+    status: { skipped: '已跳过', stale: '事件已过时效' },
     states: {
       'analysis-not-enabled': { sentence: '还没开启 AI 分析', action: '打开 AI 分析' },
       'analysis-provider-not-ready': { sentence: '模型还没配置好，解读跑不了', action: '去配置模型' },
@@ -19,6 +23,8 @@ export const analysisNewsInterpretationResultText = {
       'no-judgment': { sentence: '这条还没有情绪判定，等判定写下来才能解读', action: null },
       // 运行被打断/卡住：它不是「跑完了」，也不是「没能开始」——那句话会说错话（没有与拿不到要分开）。
       'analysis-run-interrupted': { sentence: '这次解读没跑完（应用关了或运行时中断），可再试一次', action: '再试一次' },
+      'analysis-news-score-below-threshold': { sentence: derivativesText['zh-CN'].failureReasons['analysis-news-score-below-threshold'], action: null },
+      'analysis-event-stale': { sentence: derivativesText['zh-CN'].failureReasons['analysis-event-stale'], action: null },
       'not-eligible': { sentence: '这条不在可单独解读的范围内', action: null },
       // 结构性原因：这条新闻**在库里**，只是标题没落库（v5 之前的行）。重试无用，也不许写成
       // 「刷新后再试」——那是把「我们没记下来」说成「你等一下就好」。
@@ -30,6 +36,7 @@ export const analysisNewsInterpretationResultText = {
     fallback: { sentence: '这次没能开始解读', action: null }
   },
   'en-US': {
+    status: { skipped: 'Skipped', stale: 'Past its time window' },
     states: {
       'analysis-not-enabled': { sentence: 'AI analysis is off', action: 'Turn on AI analysis' },
       'analysis-provider-not-ready': { sentence: 'No model is configured, so the reading cannot run', action: 'Configure a model' },
@@ -40,6 +47,8 @@ export const analysisNewsInterpretationResultText = {
       'insufficient-facts:market-facts-below-minimum': { sentence: 'Fewer than two market readings are available, so a reading would have to invent them; not running it', action: 'See why' },
       'no-judgment': { sentence: 'This item has no sentiment judgment yet; it can be read once one is written', action: null },
       'analysis-run-interrupted': { sentence: 'The interpretation was interrupted (the app closed or the runtime stopped); try again', action: 'Try again' },
+      'analysis-news-score-below-threshold': { sentence: derivativesText['en-US'].failureReasons['analysis-news-score-below-threshold'], action: null },
+      'analysis-event-stale': { sentence: derivativesText['en-US'].failureReasons['analysis-event-stale'], action: null },
       'not-eligible': { sentence: 'This item is not something that can be read on its own', action: null },
       // Structural: the news item exists, but its headline was never stored (rows before v5). Retrying
       // cannot help, and "refresh and try again" would blame the reader for our missing column.

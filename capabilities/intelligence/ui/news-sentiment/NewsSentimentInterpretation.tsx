@@ -56,12 +56,23 @@ export function NewsSentimentInterpretation(props: Readonly<{
   if (props.submitting) return <Slot onReadResult={props.onReadResult} state="pending" />
   if (view === undefined) return null
   if (view.state === 'none') {
-    // 跑过但没结果（`lastRun`）：必须显示失败态 + 再试一次，不能退回「从没点过」。
+    // 跑过但没结果（`lastRun`）：必须给结论，不能退回「从没点过」。
     if (view.lastRun === undefined) return null
-    const mapped = interpretationCopy({ ...(view.lastRun.failureCode === null ? {} : { failureCode: view.lastRun.failureCode }) })
+    const status = view.lastRun.status
+    const mapped = interpretationCopy({
+      ...(view.lastRun.failureCode === null ? {} : { failureCode: view.lastRun.failureCode }),
+      status
+    })
+    const reason = text(mapped.sentenceKey)
+    // 合法低分（skipped）与过时效（stale）不是失败：显示状态词 + 原因句，不给无效重试。
+    if (status === 'skipped' || status === 'stale') {
+      const statusWord = text(`pages.intelligence.portal.dashboard.newsInterpretationResult.status.${status}`)
+      return <Slot status={statusWord} sentence={reason} state="notice" />
+    }
+    // 真失败（failed / invalid-output / 被中断等）才保留重试。
     const sentence = mapped.sentenceKey === interpretationCopy({}).sentenceKey
       ? runFailed
-      : text(mapped.sentenceKey)
+      : reason
     return <Slot
       failure={{ sentence: sentence || runFailed, canRetry: true }}
       onRetry={props.onRetrySubmit}

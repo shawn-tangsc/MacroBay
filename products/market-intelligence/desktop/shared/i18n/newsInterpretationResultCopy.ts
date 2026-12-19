@@ -67,8 +67,9 @@ const BY_STATE: Readonly<Record<NewsInterpretationResultState, CopyEntry>> = Obj
 })
 
 /**
- * 运行自己的失败码（不是写端点那套闭集）。`lastRun` 只带 failureCode、不带 detail，
- * 「应用关了」与「运行时卡住」两个成因共用一句。
+ * 运行自己的码（不是写端点那套闭集）。`lastRun` 只带 failureCode、不带 detail：
+ * 中断/卡住共用一句；`analysis-event-stale` 与合法低分（`lastRun.status === 'skipped'`）
+ * 不是失败，复用现有原因句且不给动作；低于门槛同码的 `failed`（score-missing）仍落兜底。
  */
 const BY_NOT_ELIGIBLE_REASON: Readonly<Record<NewsInterpretationNotEligibleReason, CopyEntry>> = Object.freeze({
   // 结构性原因：标题没落库。重试无用（所以 `action: null`），也不能并进「不在范围内」——
@@ -79,7 +80,9 @@ const BY_NOT_ELIGIBLE_REASON: Readonly<Record<NewsInterpretationNotEligibleReaso
 })
 
 const BY_RUN_FAILURE_CODE: Readonly<Record<string, CopyEntry>> = Object.freeze({
-  [MARKET_ANALYSIS_ERROR_CODES.runInterrupted]: state(MARKET_ANALYSIS_ERROR_CODES.runInterrupted)
+  [MARKET_ANALYSIS_ERROR_CODES.runInterrupted]: state(MARKET_ANALYSIS_ERROR_CODES.runInterrupted),
+  [MARKET_ANALYSIS_ERROR_CODES.eventStale]: state(MARKET_ANALYSIS_ERROR_CODES.eventStale),
+  [MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold]: state(MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold)
 })
 
 const BY_INSUFFICIENT: Readonly<Record<NewsInterpretationInsufficientReason, CopyEntry>> = Object.freeze({
@@ -93,6 +96,8 @@ export function newsInterpretationResultCopy(input: Readonly<{
   /** 写端点的 `no-judgment` / `not-eligible`：不是失败，是「本来就不该开始」。 */
   state?: string
   failureCode?: string
+  /** `lastRun` 的运行终态（`skipped` / `stale` / `failed` …）；写端点请求没有这一项。 */
+  status?: string
   /** 只在 `insufficient-facts` 这一档有意义。 */
   insufficientReason?: string
   /** 只在 `not-eligible` 这一档有意义：能给出读者能用的原因时用它的句子。 */
@@ -102,8 +107,22 @@ export function newsInterpretationResultCopy(input: Readonly<{
     return BY_NOT_ELIGIBLE_REASON[input.notEligibleReason as NewsInterpretationNotEligibleReason]
   }
   if (input.state !== undefined && input.state in BY_STATE) return BY_STATE[input.state as NewsInterpretationResultState]
+  // 只拿到运行终态（没有 failureCode）时也认得出「已跳过 / 已过时效」：这两个结局不是失败。
+  if (input.failureCode === undefined && input.status === 'skipped') {
+    return BY_RUN_FAILURE_CODE[MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold]
+  }
+  if (input.failureCode === undefined && input.status === 'stale') {
+    return BY_RUN_FAILURE_CODE[MARKET_ANALYSIS_ERROR_CODES.eventStale]
+  }
   if (input.failureCode !== undefined && input.failureCode in BY_CODE) return BY_CODE[input.failureCode as NewsInterpretationFailureCode]
-  if (input.failureCode !== undefined && input.failureCode in BY_RUN_FAILURE_CODE) return BY_RUN_FAILURE_CODE[input.failureCode]
+  if (input.failureCode !== undefined && input.failureCode in BY_RUN_FAILURE_CODE) {
+    // 同码两态：只有 `skipped` 才是「已跳过」；`failed`（score-missing）留给兜底，不冒充正常跳过。
+    if (
+      input.failureCode === MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold
+      && input.status !== 'skipped'
+    ) return FALLBACK
+    return BY_RUN_FAILURE_CODE[input.failureCode]
+  }
   if (input.insufficientReason !== undefined && input.insufficientReason in BY_INSUFFICIENT) {
     return BY_INSUFFICIENT[input.insufficientReason as NewsInterpretationInsufficientReason]
   }

@@ -66,9 +66,39 @@ describe('「AI 解读」结果条文案（R37 §9.4）', () => {
     expect(states.sort()).toEqual([
       'analysis-event-group-not-found', 'analysis-initial-request-failed', 'analysis-initial-request-unavailable',
       'analysis-not-enabled', 'analysis-provider-not-ready', 'analysis-run-interrupted',
+      'analysis-news-score-below-threshold', 'analysis-event-stale',
       'insufficient-facts:market-facts-below-minimum', 'insufficient-facts:trigger-evidence-missing',
       'no-judgment', 'not-eligible', 'news-title-not-recorded', 'item-not-found'
     ].sort())
+  })
+
+  it('非失败结局：只给原因句、不给动作；原因是现有两句（不另造）', () => {
+    const skipped = newsInterpretationResultCopy({ failureCode: 'analysis-news-score-below-threshold', status: 'skipped' })
+    const stale = newsInterpretationResultCopy({ failureCode: 'analysis-event-stale', status: 'stale' })
+    expect(skipped.action).toBeNull()
+    expect(stale.action).toBeNull()
+    expect(resolve(skipped.sentenceKey, 'zh-CN')).toBe('申猴给这条新闻的权重评分不够，后面没有继续解读，也没有推送。')
+    expect(resolve(skipped.sentenceKey, 'en-US')).toBe('The analyst scored this story too low to continue, so it was not published or pushed.')
+    expect(resolve(stale.sentenceKey, 'zh-CN')).toBe('这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。')
+    expect(resolve(stale.sentenceKey, 'en-US')).toBe('The event this story reports happened too long ago to interpret, so it was not published or pushed.')
+    // 只给终态（没有 failureCode）也认得出这两个非失败结局。
+    expect(newsInterpretationResultCopy({ status: 'skipped' }).sentenceKey).toBe(skipped.sentenceKey)
+    expect(newsInterpretationResultCopy({ status: 'stale' }).sentenceKey).toBe(stale.sentenceKey)
+  })
+
+  it('同码的 failed（score-missing）不冒充已跳过：仍落兜底，留给失败态', () => {
+    const failed = newsInterpretationResultCopy({ failureCode: 'analysis-news-score-below-threshold', status: 'failed' })
+    const skipped = newsInterpretationResultCopy({ failureCode: 'analysis-news-score-below-threshold', status: 'skipped' })
+    expect(failed.sentenceKey).toBe(newsInterpretationResultCopy({}).sentenceKey)
+    expect(skipped.sentenceKey).not.toBe(failed.sentenceKey)
+  })
+
+  it('两个非失败状态词两语都有句子', () => {
+    const base = 'pages.intelligence.portal.dashboard.newsInterpretationResult.status'
+    expect(resolve(`${base}.skipped`, 'zh-CN')).toBe('已跳过')
+    expect(resolve(`${base}.stale`, 'zh-CN')).toBe('事件已过时效')
+    expect(resolve(`${base}.skipped`, 'en-US')).toBe('Skipped')
+    expect(resolve(`${base}.stale`, 'en-US')).toBe('Past its time window')
   })
 
   it('「库里没有这条」也有自己那句：找不到不等于不够格', () => {

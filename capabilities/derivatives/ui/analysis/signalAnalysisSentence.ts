@@ -16,7 +16,7 @@ import {
  * |---|---|---|
  * | `decision-ledger`（skipped） | ①牌子常量 ②账本判定原因 | `signalAnalysis.boardReasons` → `triggerStatus.reasons` |
  * | `analysis-run`（failed） | 只查一张 | `failureReasons` |
- * | `analysis-stop`（stopped） | 只查一张 | `signalAnalysis.stoppedReasons` |
+ * | `analysis-stop`（stopped） | ①`stoppedReasons` ②`analysis-` 码回落 `failureReasons`（与 skipped 同法） | `signalAnalysis.stoppedReasons` → `failureReasons` |
  *
  * 合成一张表，失败那次会拿 `analysis-*` 去账本表里查，查不到就渲染出空句子——有状态、没解释，
  * 比不给状态更糟。码一律不上屏：查不到就落「原因没记录」，那是兜底，不该是常态。
@@ -43,7 +43,12 @@ export function signalAnalysisCopyLookup(resolveText: (key: string) => string): 
   return (query) => {
     if (query.part === 'offByReader') return resolveText(`${base}.offByReader`)
     if (query.part === 'state') return resolveText(`${base}.states.${query.code}`)
-    if (query.part === 'stoppedReason') return resolveText(`${base}.stoppedReasons.${query.code}`)
+    if (query.part === 'stoppedReason') {
+      // 运行过期（`run.status === 'stale'`）带的是 `analysis-*` 失败码表里的码（如 `analysis-event-stale`）：
+      // 第二处回落只认 `analysis-` 前缀，不串表。
+      return resolveText(`${base}.stoppedReasons.${query.code}`)
+        || (query.code.startsWith('analysis-') ? resolveText(`${failureReasons}.${query.code}`) : '')
+    }
     if (query.part === 'skippedReason') {
       // 牌子常量先查自己的表：它们不进时间轴闭集（没有任何账本行会带它们），账本那张表里也没有。
       // 运行正常跳过（2026-12-20，`run.status === 'skipped'`）带的是 `analysis-*` 失败码表里的码

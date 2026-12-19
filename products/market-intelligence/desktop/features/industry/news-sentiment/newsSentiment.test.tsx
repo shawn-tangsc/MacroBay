@@ -1131,6 +1131,70 @@ describe('AI 解读入口（只读接口驱动）', () => {
     expect(section?.getAttribute('data-state')).toBe('failed')
     expect(section?.querySelector('button.text-action')).not.toBeNull()
   })
+
+  it('skipped lastRun shows 已跳过 + reason and gives no retry', async () => {
+    const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.newsInterpretationResult
+    stubRead({
+      ...baseRead,
+      state: 'none',
+      evidenceFingerprint: undefined,
+      lastRun: {
+        runId: 'run-skipped', status: 'skipped',
+        failureCode: 'analysis-news-score-below-threshold', finishedAt: '2026-12-19T16:16:00.000Z'
+      }
+    })
+    await mountDrawer()
+    await act(async () => {})
+    await act(async () => {})
+    const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
+    expect(section?.getAttribute('data-state')).toBe('notice')
+    expect(section?.textContent).toContain(copy.status.skipped)
+    expect(section?.textContent).toContain(copy.states['analysis-news-score-below-threshold'].sentence)
+    expect(section?.textContent).not.toContain('可再试一次')
+    expect(section?.querySelector('button.text-action')).toBeNull()
+  })
+
+  it('stale lastRun shows 事件已过时效 + reason and gives no retry', async () => {
+    const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.newsInterpretationResult
+    stubRead({
+      ...baseRead,
+      state: 'none',
+      evidenceFingerprint: undefined,
+      lastRun: {
+        runId: 'run-stale', status: 'stale',
+        failureCode: 'analysis-event-stale', finishedAt: '2026-12-15T16:16:00.000Z'
+      }
+    })
+    await mountDrawer()
+    await act(async () => {})
+    await act(async () => {})
+    const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
+    expect(section?.getAttribute('data-state')).toBe('notice')
+    expect(section?.textContent).toContain(copy.status.stale)
+    expect(section?.textContent).toContain(copy.states['analysis-event-stale'].sentence)
+    expect(section?.textContent).not.toContain('可再试一次')
+    expect(section?.querySelector('button.text-action')).toBeNull()
+  })
+
+  it('failed lastRun keeps the failure state and the retry, and does not pose as skipped', async () => {
+    const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.newsInterpretationResult
+    stubRead({
+      ...baseRead,
+      state: 'none',
+      evidenceFingerprint: undefined,
+      lastRun: {
+        runId: 'run-failed', status: 'failed',
+        failureCode: 'analysis-news-score-below-threshold', finishedAt: '2026-12-19T16:16:00.000Z'
+      }
+    })
+    await mountDrawer()
+    await act(async () => {})
+    await act(async () => {})
+    const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
+    expect(section?.getAttribute('data-state')).toBe('failed')
+    expect(section?.querySelector('button.text-action')).not.toBeNull()
+    expect(section?.textContent).not.toContain(copy.status.skipped)
+  })
 })
 
 describe('AI 解读：点击触发（写端点）只把结果落到右栏', () => {

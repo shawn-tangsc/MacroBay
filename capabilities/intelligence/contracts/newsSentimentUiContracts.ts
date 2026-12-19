@@ -68,6 +68,8 @@ export type NewsInterpretationCopyInput = Readonly<{
   failureCode?: string
   insufficientReason?: string
   notEligibleReason?: string
+  /** `lastRun` 的运行终态（`skipped` / `stale` / `failed` …）；写端点请求没有这一项。 */
+  status?: string
 }>
 
 /** 解读结果文案映射的输出：句子键 + 动作 token（可见文案零字面量）。 */
@@ -93,6 +95,12 @@ export type NewsInterpretationSectionProps =
     state: 'failed'
     failure: Readonly<{ sentence: string; canRetry: boolean }>
     onRetry?: () => void
+  }>
+  | Readonly<{
+    /** 非失败、无动作的结局（如已跳过 / 事件已过时效）：状态词 + 原因句，不给重试。 */
+    state: 'notice'
+    status: string
+    sentence: string
   }>
   | Readonly<{
     state: 'ready'

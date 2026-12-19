@@ -78,6 +78,17 @@ describe('AiInterpretationSection', () => {
     expect(section(host)?.querySelector('button.text-action')).toBeNull()
   })
 
+  it('notice shows the status word and reason, with no retry, loading or audit', () => {
+    const host = render({ state: 'notice', status: '已跳过', sentence: '申猴给这条新闻的权重评分不够，后面没有继续解读，也没有推送。' })
+    const el = section(host)!
+    expect(el.getAttribute('data-state')).toBe('notice')
+    expect(el.querySelector('[data-ai-interpretation-notice]')?.textContent).toContain('已跳过')
+    expect(el.textContent).toContain('申猴给这条新闻的权重评分不够')
+    expect(el.querySelector('button.text-action')).toBeNull()
+    expect(el.querySelector('.loading-state')).toBeNull()
+    expect(el.querySelector('details')).toBeNull()
+  })
+
   it('ready shows the meta line with the evidence count, the body, and the audit folded away', () => {
     const host = render(READY)
     const meta = section(host)?.querySelector('[data-ai-interpretation-meta]') as HTMLElement

@@ -70,6 +70,11 @@ describe('signalAnalysisSentence：读者原句逐字相等（中文）', () => 
       .toBe('这次运行被取消了')
   })
 
+  it('stopped 的事件过时效码（analysis-event-stale）回落到失败码表，不说成「被取代」', () => {
+    expect(sentenceOf('zh-CN', view({ analysisState: 'stopped', analysisReason: 'analysis-event-stale' })))
+      .toBe('这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。')
+  })
+
   it('原因缺失 → 直接「原因没记录」，不拿阶段名冒充码', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'failed' }))).toBe('原因没记录')
     expect(sentenceOf('zh-CN', view({ analysisState: 'skipped' }))).toBe('原因没记录')
@@ -100,6 +105,11 @@ describe('signalAnalysisSentence：读者原句逐字相等（英文）', () => 
   it('stopped', () => {
     expect(sentenceOf('en-US', view({ analysisState: 'stopped', analysisReason: 'run-cancelled' })))
       .toBe('This run was cancelled')
+  })
+
+  it('stopped with the stale failure code falls back to the failure table', () => {
+    expect(sentenceOf('en-US', view({ analysisState: 'stopped', analysisReason: 'analysis-event-stale' })))
+      .toBe('The event this story reports happened too long ago to interpret, so it was not published or pushed.')
   })
 
   it('已判但不达门槛', () => {
