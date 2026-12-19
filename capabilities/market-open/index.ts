@@ -57,3 +57,10 @@ export {
   type SessionOpenRowContent
 } from './records/sessionOpenRowContent'
 export { roosterActorDeclaration } from './records/roosterRecord'
+
+/* ⑥ 读口接线：盘口五问读数归属的能力（dependsOn 同这一份）。 */
+export {
+  sessionOpenReadingOwners,
+  sessionOpenReadingCapabilities,
+  sessionOpenReadingOwnerOf
+} from './analysis/sessionOpenReadings'
