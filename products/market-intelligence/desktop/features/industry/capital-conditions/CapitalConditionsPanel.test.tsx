@@ -667,6 +667,27 @@ describe('CapitalConditionsPanel', () => {
     expect(document.querySelector('.mi-capital-signal-dialog')).not.toBeNull()
   })
 
+  it('shows the analysis sentence and its row label after the analysis keys moved into the capability', async () => {
+    // T1 后分析句的键住在 derivatives 包内码表（`signalAnalysis.label` / `signalAnalysis.states.*`）；
+    // 挂载处必须能从包内解析出来，否则「这次分析」整组不显示、读者看不到分析到哪一步。
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const state = {
+      ...alertState(),
+      etfSignalAnalysis: { analysisOffByReader: false, analysisState: 'published' as const }
+    }
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state })))
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-capital-conditions__signal')!.click())
+
+    const dialog = document.querySelector<HTMLElement>('.mi-capital-signal-dialog')!
+    const content = dialog.textContent ?? ''
+    expect(content).toContain(text.signalDetailGroupAnalysis)
+    expect(content).toContain('分析到哪一步')
+    expect(content).toContain('分析已出，可以在时间轴里看到')
+  })
+
   // 标题与 ⓘ 必须真的同一行、相邻：它在窄容器里掉到第二行，是因为被推到了行尾。
   it('keeps the title and its info button in one non-wrapping row', async () => {
     const { container } = await renderAlert()

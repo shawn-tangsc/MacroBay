@@ -177,7 +177,7 @@ export function EtfFlowAnomalySignalDetailDialog({ open, onClose, chip, verified
     ...(analysis
       ? [{
           labelKey: 'pages.intelligence.portal.dashboard.capitalConditions.signalDetailGroupAnalysis',
-          rows: [{ labelKey: 'pages.intelligence.portal.dashboard.signalAnalysis.label', value: analysis }]
+          rows: [{ labelKey: 'signalAnalysis.label', value: analysis }]
         }]
       : []),
     {
