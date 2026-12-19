@@ -1,4 +1,5 @@
 import { computeEtfCumulativeFlow } from '@capabilities/funds-ledger/browser'
+import { fact } from '@capabilities/shared-contracts'
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
 import { resolvePositioningState } from '@capabilities/derivatives/browser'
@@ -48,7 +49,7 @@ export { projectCrossAsset } from './crossAssetFactProjection'
 export { observation }
 export type { MarketAnalysisDomainObservation }
 
-const CONTEXT_FACT_CONFIDENCE = 1
+export { fact }
 
 export function defaultObservation(domain: AnalysisDomain): MarketAnalysisDomainObservation {
   return Object.freeze({
@@ -280,26 +281,6 @@ export function projectMacroCalendar(
     return
   }
   observations.macro = observation('available', 'fresh', factCount, factCount, [])
-}
-
-export function fact(domain: AnalysisDomain, subject: string, metric: string, value: string | number | null, unit: string | null, sourceId: string, observedAt: string | null, asOf: string, comparability: AgentFact['comparability'], identitySuffix = '', options: Readonly<{ identityFromEventOnly?: boolean; subjectLabel?: string; sourceUrl?: string }> = {}): AgentFact {
-  // `identityFromEventOnly` is for observations whose collection instant changes on every
-  // refresh (the 0xRouter macro route): with the instant in the identity, re-collecting the
-  // same values produced a whole new set of facts, so the frozen "what changed" record read
-  // as "everything removed + everything added" every 30 minutes. Domains whose time component
-  // distinguishes data points (funding) keep the default.
-  const identity = (options.identityFromEventOnly && identitySuffix
-    ? [domain, subject, metric, identitySuffix]
-    : [domain, subject, metric, observedAt ?? asOf, identitySuffix]).filter(Boolean).join('-')
-  return {
-    factId: `mi-fact-${identity}`.replace(/[^a-zA-Z0-9-]/g, '-'), domain, subject, metric, value, unit, sourceId, sourceLabel: sourceId, observedAt, asOf,
-    freshness: 'fresh', confidence: CONTEXT_FACT_CONFIDENCE, comparability, evidenceRefId: null,
-    // `subjectLabel` is how a fact is *said*, never which fact it is: it is not part of `factId`, and
-    // the change diff compares values (design 141 §3.4). It exists for the calendar facts whose
-    // subject is only their kind — `economic-indicator` tells a reader nothing about which release.
-    ...(options.subjectLabel ? { subjectLabel: options.subjectLabel } : {}),
-    ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {})
-  }
 }
 
 /** True while a calendar fact's subject is only the *kind* of calendar item it came from. */

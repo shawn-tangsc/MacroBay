@@ -1,4 +1,9 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY, type EventGroupType } from '@capabilities/shared-contracts'
+import type { AnalysisDomain, MarketAnalysisQueryState } from '@capabilities/shared-contracts'
+
+/** 公共只读语义已上移 shared-contracts；这里保留转出，旧调用方不改。 */
+export { MARKET_ANALYSIS_QUERY_STATES } from '@capabilities/shared-contracts'
+export type { AnalysisDomain, MarketAnalysisQueryState }
 import type {
   AnalysisConclusion as PlatformAnalysisConclusion,
   AnalysisSummary as PlatformAnalysisSummary,
@@ -152,15 +157,6 @@ export const MARKET_ANALYSIS_DOMAIN_ADMISSIONS = Object.freeze([
   'temporarily-paused'
 ] as const)
 
-export const MARKET_ANALYSIS_QUERY_STATES = Object.freeze([
-  'available',
-  'empty',
-  'stale',
-  'unavailable',
-  'missing',
-  'not-comparable'
-] as const)
-
 export const MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT = Object.freeze({
   sourceId: 'realmarketapi-market', symbol: 'USTEC', marketType: 'index' as const,
   session: 'us-cash-session', limitation: 'us-cash-session'
@@ -181,9 +177,7 @@ export type MarketAnalysisCrossAssetInstrument = typeof MARKET_ANALYSIS_CROSS_AS
 export type MarketAnalysisErrorCode = (typeof MARKET_ANALYSIS_ERROR_CODES)[keyof typeof MARKET_ANALYSIS_ERROR_CODES]
 
 export type MarketAnalysisDomainAdmission = typeof MARKET_ANALYSIS_DOMAIN_ADMISSIONS[number]
-export type MarketAnalysisQueryState = typeof MARKET_ANALYSIS_QUERY_STATES[number]
 
-export type AnalysisDomain = 'macro' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
 export type EventGroupStatus = 'open' | 'monitoring' | 'closed' | 'superseded'
 export type { EventGroupType } from '@capabilities/shared-contracts'
 

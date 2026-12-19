@@ -1,4 +1,5 @@
 import type { AgentFact, SourceHealthFlag } from '@capabilities/briefing/browser'
+import { safeQuery } from '@capabilities/shared-contracts'
 import type {
   MarketIntelligenceQueryResult,
   SourceCoverageAsOf,
@@ -14,9 +15,7 @@ import type { MarketIntelligencePublicQueryService as PublicQueryService } from 
  * 事实投影与上下文构造共用它们。
  */
 
-export async function safeQuery<T>(query: () => Promise<T>): Promise<T | undefined> {
-  try { return await query() } catch { return undefined }
-}
+export { safeQuery }
 
 export async function safeSourceHealth(service: Pick<PublicQueryService, 'getSourceHealth'>, asOf: string): Promise<MarketIntelligenceQueryResult<SourceHealthData> | undefined> {
   const result = await safeQuery(() => service.getSourceHealth({ asOf }))

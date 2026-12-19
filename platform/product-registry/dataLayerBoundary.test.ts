@@ -646,6 +646,72 @@ function treeFiles(roots: readonly string[]): ScannedFile[] {
   return readScanned(roots.flatMap((root) => filesUnder(join(REPO_ROOT, root))))
 }
 
+const SHARED_CONTRACTS_ROOT = 'capabilities/shared-contracts'
+/** B1-shared 的公共只读语义函数：全仓只允许在 shared-contracts 有一处定义，别处只能转出。 */
+const SHARED_READ_SEMANTICS_FUNCTIONS = ['observation', 'mergeDomainObservation', 'safeProject', 'safeQuery', 'fact'] as const
+
+/**
+ * B1-shared（2026-12-20）：shared-contracts 是能力层共用的底座，不得运行时 import 任何能力包
+ * （type-only 不产生运行时边，允许）。
+ */
+export function sharedContractsCapabilityImportViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!isUnder(path, SHARED_CONTRACTS_ROOT)) continue
+    for (const { line, specifier } of runtimeImportSpecifiers(source, path)) {
+      const target = resolveSpecifier(path, specifier)
+      if (target === undefined || !isUnder(target, CAPABILITY_ROOT) || isUnder(target, SHARED_CONTRACTS_ROOT)) continue
+      offenders.push(`${path}:${line} imports ${specifier}（shared-contracts 不得运行时 import 能力包）`)
+    }
+  }
+  return offenders
+}
+
+/**
+ * B1-shared：同一函数全仓只允许一个定义，且必须在 shared-contracts。按定义模式扫（函数声明
+ * 与导出的箭头函数常量，跳过测试夹具），别处的同名文件只许 `export ... from` 转出。
+ */
+export function sharedReadSemanticsDefinitionViolations(
+  files: readonly ScannedFile[],
+  functions: readonly string[] = SHARED_READ_SEMANTICS_FUNCTIONS
+): string[] {
+  const scans = functions.map((name) => ({
+    name,
+    patterns: [
+      new RegExp(`(?:^|\\n)[ \\t]*(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+${name}\\s*[<(]`, 'gu'),
+      new RegExp(`(?:^|\\n)[ \\t]*export\\s+const\\s+${name}\\s*=\\s*(?:async\\s+)?\\(`, 'gu')
+    ]
+  }))
+  const hitsByName = new Map<string, Array<{ path: string; line: number }>>(functions.map((name) => [name, []]))
+  for (const { path, source } of files) {
+    if (/\.test\.(?:ts|tsx)$/u.test(path)) continue
+    for (const { name, patterns } of scans) {
+      for (const pattern of patterns) {
+        for (const match of source.matchAll(pattern)) {
+          hitsByName.get(name)!.push({ path, line: source.slice(0, match.index ?? 0).split('\n').length })
+        }
+      }
+    }
+  }
+  const offenders: string[] = []
+  for (const name of functions) {
+    const hits = hitsByName.get(name)!
+    if (hits.length === 0) {
+      offenders.push(`missing ${name} definition in ${SHARED_CONTRACTS_ROOT}（公共只读语义必须有且仅有一处实现）`)
+    }
+    for (const hit of hits) {
+      if (!isUnder(hit.path, SHARED_CONTRACTS_ROOT)) {
+        offenders.push(`${hit.path}:${hit.line} defines ${name}（公共只读语义只允许在 ${SHARED_CONTRACTS_ROOT} 定义，别处只能转出）`)
+      }
+    }
+    const sharedHits = hits.filter((hit) => isUnder(hit.path, SHARED_CONTRACTS_ROOT))
+    for (const extra of sharedHits.slice(1)) {
+      offenders.push(`${extra.path}:${extra.line} redefines ${name}（同一函数全仓只允许一个定义）`)
+    }
+  }
+  return offenders
+}
+
 /** 夹具：一行 `export … from '<说明符>'`。用模板拼，避免守卫把自己文件里的这行当成违规。 */
 function fromSpecifier(specifier: string): string {
   return `export { thing } from '${specifier}'`
@@ -677,6 +743,42 @@ describe('the capability layer keeps the three-layer direction', () => {
   it('keeps the capability layer off the network (G6)', () => {
     const offenders = capabilityNetworkViolations(treeFiles([CAPABILITY_ROOT]))
     expect(offenders, offenders.join('\n')).toEqual([])
+  })
+})
+
+describe('shared-contracts stay below the capability layer (B1-shared)', () => {
+  it('has zero runtime import of any capability package', () => {
+    const offenders = sharedContractsCapabilityImportViolations(treeFiles([SHARED_CONTRACTS_ROOT]))
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('flags a runtime import of a capability package, allows type-only (red fixture)', () => {
+    const offenders = sharedContractsCapabilityImportViolations([
+      { path: 'capabilities/shared-contracts/bad.ts', source: "import { x } from '@capabilities/briefing/browser'" },
+      { path: 'capabilities/shared-contracts/bad-relative.ts', source: "import '../../capabilities/event-watch/browser'" },
+      { path: 'capabilities/shared-contracts/type-only.ts', source: "import type { AnalysisDomain } from '@capabilities/briefing/browser'" }
+    ])
+    expect(offenders).toEqual([
+      'capabilities/shared-contracts/bad.ts:1 imports @capabilities/briefing/browser（shared-contracts 不得运行时 import 能力包）',
+      'capabilities/shared-contracts/bad-relative.ts:1 imports ../../capabilities/event-watch/browser（shared-contracts 不得运行时 import 能力包）'
+    ])
+  })
+
+  it('defines each shared read-semantics function exactly once, inside shared-contracts', () => {
+    const offenders = sharedReadSemanticsDefinitionViolations(treeFiles([CAPABILITY_ROOT, 'platform', PRODUCT_ROOT]))
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('flags a second definition outside shared-contracts (red fixture)', () => {
+    const offenders = sharedReadSemanticsDefinitionViolations([
+      { path: 'capabilities/shared-contracts/analysisFact.ts', source: 'export function fact<T>(domain: T) { return domain }' },
+      { path: 'products/market-intelligence/service/old.ts', source: 'export function fact(domain: string) { return domain }' },
+      { path: 'platform/ai/old.ts', source: 'export const safeQuery = async (q: () => Promise<unknown>) => q()' }
+    ], ['fact', 'safeQuery'])
+    expect(offenders).toEqual([
+      'products/market-intelligence/service/old.ts:1 defines fact（公共只读语义只允许在 capabilities/shared-contracts 定义，别处只能转出）',
+      'platform/ai/old.ts:1 defines safeQuery（公共只读语义只允许在 capabilities/shared-contracts 定义，别处只能转出）'
+    ])
   })
 })
 

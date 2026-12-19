@@ -33,6 +33,9 @@
 | `crossAssetContract.ts` | 跨资产窗口/资产/宏观代理闭集、IPC 方法名与网格步长唯一推导（market-watch 契约与渲染、event-watch 日历卡片反应共用） | `crossAssetContractPolicy`、`crossAssetMethods`、`crossAssetCurveStrideMs`、`CrossAssetRange`/`CrossAssetId`/`CrossAssetMacroProxyId` |
 | `crossAssetEventLine.ts` | 图上一条事件线的纯形状（market-watch 画线、event-watch 日历页选记录对象共用；不含合并/去重/绘制口径） | `CrossAssetEventLineSource`、`CrossAssetEventLineEvent`、`CrossAssetEventLine` |
 | `notionalFormat.ts` | 看板金额统一格式化（derivatives 与 event-watch 共用，避免 event-watch 引 derivatives） | `formatDashboardNotional` |
+| `analysisDomainObservation.ts` | 公共只读语义：查询状态闭集、分析域闭集、单域观测与合并/兜底（briefing 契约与各能力/产品域投影共用） | `MARKET_ANALYSIS_QUERY_STATES`、`MarketAnalysisQueryState`、`AnalysisDomain`、`MarketAnalysisDomainObservation`、`observation`、`mergeDomainObservation`、`safeProject` |
+| `analysisFact.ts` | 不绑定产品域的分析事实构造器（domain 参数化，全仓唯一实现） | `fact` |
+| `safeQuery.ts` | 只读查询的安全包装：读失败收敛为 `undefined` | `safeQuery` |
 | `analysisSessionProfile.test.ts` | 档位形状守卫 | — |
 | `signalAnalysisBadge.test.ts` | 徽章状态/原因域与闭集守卫 | — |
 
