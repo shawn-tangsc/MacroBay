@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogEntryInput } from '../../../contracts/workLog'
-import { appendNextVersion } from '../askbot/workLogAppendNext'
+import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 import { createWorkLogStore } from './workLogStore'
 
 let database: DatabaseSync
@@ -35,9 +35,11 @@ describe('同一 workKey 三路并发写', () => {
   it('三路都拿过期版本：写出的 revision 是 1/2/3，不撞车、不丢行', () => {
     const store = createWorkLogStore(database)
     // 三路都以为自己该写第 1 版（路径各自算版本的真实形状）。
-    const first = appendNextVersion(store, entry(1), { throwOnFailure: true })
-    const second = appendNextVersion(store, entry(1), { throwOnFailure: true })
-    const third = appendNextVersion(store, entry(1), { throwOnFailure: true })
+    const append = (input: WorkLogEntryInput) =>
+      appendVersioned(store, input, () => input.payload, { throwOnFailure: true })
+    const first = append(entry(1))
+    const second = append(entry(1))
+    const third = append(entry(1))
 
     expect([first, second, third]).toEqual([1, 2, 3])
     const rows = database
@@ -48,7 +50,8 @@ describe('同一 workKey 三路并发写', () => {
 
   it('写失败会抛（throwOnFailure）：调用方留痕，不静默丢行', () => {
     const store = createWorkLogStore(database)
-    appendNextVersion(store, entry(1), { throwOnFailure: true })
+    const first = entry(1)
+    appendVersioned(store, first, () => first.payload, { throwOnFailure: true })
     // 同一 revision 直接撞库（绕过版本算法的手写路径）：错误必须冒出来。
     expect(() =>
       store.appendWorkLog({ ...entry(1), payload: { conflict: true } })

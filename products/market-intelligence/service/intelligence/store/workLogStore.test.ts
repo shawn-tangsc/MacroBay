@@ -9,7 +9,7 @@ import { workLogPolicy, type WorkLogEntryInput, type ZodiacActorKey } from '../.
 import { workLogActorOf, workLogActors } from '../../../contracts/workLogActors'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'
-import { isReportableWorkLogOf } from './workLogListFilter'
+import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 
 /**
  * 十二生肖殿的表与唯一写者。这里守的是**能反向变红**的五件事：

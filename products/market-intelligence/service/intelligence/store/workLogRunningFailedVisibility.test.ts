@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from './workLogStore'
-import { isReportableWorkLogOf } from './workLogListFilter'
+import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 
 /**
  * 「进行中」与「失败」的子鼠行必须出得去（用户 2026-12-15：殿里看不到子鼠在跑，也看不到失败）。

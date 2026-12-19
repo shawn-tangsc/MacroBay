@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createEvidenceTaskRecorder } from './calendarEvidenceTaskRecord'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
-import { isReportableWorkLogOf } from './workLogListFilter'
+import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
 
 /**

@@ -53,6 +53,8 @@ describe('系统级单发不写殿', () => {
     const wire = read('intelligence/askbot/wirePostBoard.ts')
     expect(wire).toContain('writeAskBotWorkLog')
     const sink = read('intelligence/askbot/askBotWorkLogSink.ts')
-    expect(sink).toContain('appendNextVersion')
+    // C8：产品薄壳 `workLogAppendNext` 删掉后，sink 直接走平台版本算法写口。
+    expect(sink).toContain('@platform/agent-hall/runtime/versionedAppend')
+    expect(sink).toContain('appendVersioned')
   })
 })

@@ -19,7 +19,7 @@ import {
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import type { WorkLogStore } from '../store/workLogStore'
 import { runPostRevise } from '@capabilities/we-media'
-import { appendMergedVersion } from './workLogAppendNext'
+import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -135,7 +135,7 @@ export function wirePostRevise(input: Readonly<{
            * `payload` 快照重拼整份，中间别的写者记的键（`reviseChannel` 尤其）会被冲掉，改版就发不回去。
            * 这里只覆盖改版自己那三样：reader／revise／post.title·body。
            */
-          const written = appendMergedVersion(input.workLog, {
+          const written = appendVersioned(input.workLog, {
             workKey,
             revision: version,
             actorKey: latest.actorKey,

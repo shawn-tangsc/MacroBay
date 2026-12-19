@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { appendNextVersion } from '../askbot/workLogAppendNext'
+import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type WorkLogEntryInput } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { titleKeyOf } from './workLogActorResolution'
 import { webBackfillObjectOf } from './workLogLateRows'
@@ -60,7 +60,7 @@ export function createEvidenceTaskRecorder(
     const revision = Number(latest?.revision ?? 0) + 1
     const summary = summaryOf(input)
     try {
-      appendNextVersion(deps.workLog, {
+      const row = {
         workKey,
         revision,
         actorKey: 'zodiac-ox',
@@ -85,7 +85,8 @@ export function createEvidenceTaskRecorder(
         status: unifiedWriteStatusOf(input.status),
         titleKey,
         triggerRuleId: null
-      }, { throwOnFailure: true })
+      } satisfies WorkLogEntryInput
+      appendVersioned(deps.workLog, row, () => row.payload, { throwOnFailure: true })
       return true
     } catch (error) {
       // 与 W7/W8 同一条：取证已经入队/落库，日志写不进去只是日志的事。

@@ -1,11 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { appendNextVersion } from '../askbot/workLogAppendNext'
+import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
 import {
   WORK_LOG_UNIFIED_EVENT_KIND,
   unifiedWriteStatusOf,
   workLogPolicy,
   type WorkLogAiActionStatus,
+  type WorkLogEntryInput,
   type WorkLogRuleTriggerStatus,
   type WorkLogStatus,
   type ZodiacActorKey
@@ -255,14 +256,15 @@ export function createWorkLogWritePoints(input: Readonly<{
       ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),
       ...(input.payload === undefined ? {} : { payload: input.payload })
     }
-    appendNextVersion(workLog, {
+    const row = {
       ...base,
       revision: nextRevision(input.workKey),
       eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
       status: unifiedWriteStatusOf(input.status),
       titleKey,
       triggerRuleId: null
-    }, { throwOnFailure: true })
+    } satisfies WorkLogEntryInput
+    appendVersioned(workLog, row, () => row.payload, { throwOnFailure: true })
     return true
   }
 
@@ -294,7 +296,7 @@ export function createWorkLogWritePoints(input: Readonly<{
     )
     const object = input.object ?? ruleContent?.object ?? (typeof base.titleParams?.object === 'string' ? base.titleParams.object : undefined)
     const summary = input.summary ?? ruleContent?.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId })
-    appendNextVersion(workLog, {
+    const row = {
       ...base,
       revision: nextRevision(input.workKey),
       eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
@@ -304,7 +306,8 @@ export function createWorkLogWritePoints(input: Readonly<{
       ...(object === undefined ? {} : { titleParams: { object } }),
       // 规则触发那一行的摘要按「规则命中」写；调用方给了就用它的。**算不出就不写这个字段。**
       ...(summary === undefined ? {} : { payload: { summary } })
-    }, { throwOnFailure: true })
+    } satisfies WorkLogEntryInput
+    appendVersioned(workLog, row, () => row.payload, { throwOnFailure: true })
     return true
   }
 

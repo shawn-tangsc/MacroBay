@@ -1,8 +1,8 @@
 import { agentRoles } from '../../../contracts/agentRoles'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, zodiacActorKeys, type WorkLogActorDeclaration, type ZodiacActorKey } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, zodiacActorKeys, type WorkLogActorDeclaration, type WorkLogEntryInput, type ZodiacActorKey } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
-import { appendNextVersion } from '../askbot/workLogAppendNext'
+import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
 /**
  * `ask_bot` 的**产品侧**记录写入（§13.3）：巳蛇发帖台在自己的调用栈里直接写 `agent_hall_work_log`，
@@ -85,7 +85,7 @@ export function writeAskBotWorkLog(
     /* 读不到就照常尝试写，让写入口的拒绝门说话 */
   }
   try {
-    appendNextVersion(workLog, {
+    const row = {
       workKey: `askbot:${entry.requestKey}`,
       revision: entry.revision ?? 1,
       actorKey,
@@ -113,7 +113,8 @@ export function writeAskBotWorkLog(
         ...(entry.deliveryAt === undefined ? {} : { deliveryAt: entry.deliveryAt }),
         ...(entry.step === undefined ? {} : { step: entry.step })
       }
-    }, { throwOnFailure: true })
+    } satisfies WorkLogEntryInput
+    appendVersioned(workLog, row, () => row.payload, { throwOnFailure: true })
   } catch (error) {
     // 同一 requestKey 是 DSH 重放/重试的正常形状：唯一键撞上就是「已经记过」。
     if (String(error).includes('UNIQUE constraint failed')) return 'duplicate'
