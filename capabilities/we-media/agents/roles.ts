@@ -25,6 +25,7 @@ export type WeMediaRoleRow = Readonly<{
   formAge?: number
   heightCm?: number
   moduleName?: string
+  moduleNameEn?: string
   ownerAgentId?: string
   groupKind?: 'owner' | 'deputy'
 }>
@@ -34,7 +35,7 @@ export const weMediaLeadRole: WeMediaRoleRow = Object.freeze(
   {
     zodiacKey: 'publishReview', emoji: '🐍', zh: '巳蛇', en: 'Snake',
     agentId: 'zodiac-snake', color: 'green', title: '巳蛇 · 新闻编辑部',
-    beastAge: 1300, formAge: 33, heightCm: 172, moduleName: '新闻编辑部',
+    beastAge: 1300, formAge: 33, heightCm: 172, moduleName: '新闻编辑部', moduleNameEn: 'Newsroom',
     // 用户 2026-12-11：巳蛇可能单独产品化，用户来自任何垂直领域——职业素养通用，领域由输入决定。
     description: '编辑部主任：定观点、挑版面、定身份、审稿、拍板；判的是「这条对它的目标读者有没有价值、能不能成热帖」，'
       + '不是某个固定领域；具体句子交给写手，不代笔。',

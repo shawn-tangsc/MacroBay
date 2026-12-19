@@ -1237,7 +1237,7 @@ export const capabilityRegistry = [
           },
           "roleTitle": {
             "zh-CN": "新闻编辑部",
-            "en-US": "新闻编辑部"
+            "en-US": "Newsroom"
           },
           "displayTitle": "巳蛇 · 新闻编辑部",
           "color": "green",

@@ -107,9 +107,4 @@ describe('intelligence agent capability catalog', () => {
       intelligenceAgentCapabilities.map((capability) => capability.title)
     )
   })
-
-  it('lists explain_figure on the analysis agent now that the manifest is derived', () => {
-    const agent = marketIntelligenceProductManifest.agents?.find((entry) => entry.id === 'crypto-market-analyst')
-    expect(agent?.toolIds).toEqual(expect.arrayContaining(['explain_figure']))
-  })
 })

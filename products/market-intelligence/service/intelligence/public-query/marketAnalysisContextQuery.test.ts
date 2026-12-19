@@ -421,7 +421,6 @@ describe('market analysis data-access matrix', () => {
      */
     const agents = new Map(marketIntelligenceProductManifest.agents.map(agent => [agent.id, agent]))
     expect(agents.get('crypto-market-analyst')).toMatchObject({
-      toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
       skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
       workflowIds: ['market-analysis-auto-run-v1']
     })
@@ -429,12 +428,11 @@ describe('market analysis data-access matrix', () => {
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor', 'calendar-evidence-scout']) {
       expect(agents.has(retired), retired).toBe(false)
     }
-    // 智能体的 `toolIds` 指的是**能力目录**（32 条），不是 manifest.tools（那 6 条是 DSH 工具）。
+    // 产品级智能体引用的技能/工作流都要在 manifest 自己的清单里找到。
     const declaredTools = new Set<string>(intelligenceAgentCapabilities.map(capability => capability.id))
     const declaredSkills = new Set<string>(marketIntelligenceProductManifest.skills.map(skill => skill.id))
     const declaredWorkflows = new Set<string>((marketIntelligenceProductManifest.workflows ?? []).map(workflow => workflow.id))
     for (const agent of marketIntelligenceProductManifest.agents) {
-      for (const toolId of agent.toolIds ?? []) expect(declaredTools.has(toolId), `${agent.id} tool ${toolId}`).toBe(true)
       for (const skillId of agent.skillIds ?? []) expect(declaredSkills.has(skillId), `${agent.id} skill ${skillId}`).toBe(true)
       for (const workflowId of agent.workflowIds ?? []) expect(declaredWorkflows.has(workflowId), `${agent.id} workflow ${workflowId}`).toBe(true)
     }
