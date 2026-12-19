@@ -12,7 +12,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'daily-brief-editor-skill-v1',
     title: '每日简报 AI 编辑',
     description: '以交易分析师视角决定日报候选的展示与 why，缺失结论可带来源补查。',
-    module: './agents/skills/daily-brief-editor'
+    module: '@capabilities/briefing/skills/daily-brief-editor'
   },
   {
     id: 'calendar-release-value-lookup-skill-v1',
