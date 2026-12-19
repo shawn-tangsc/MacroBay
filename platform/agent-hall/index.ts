@@ -203,3 +203,9 @@ export {
   type GroupTaskMonitorWorkLogPorts
 } from './integration/groupTaskMonitorWorkLogPorts'
 export { wireGroupTaskMonitorJob } from './integration/wireGroupTaskMonitorJob'
+
+export { readRunningChainsBefore, type RunningChainRow } from './store/workLogReconcileRows'
+export {
+  PURGED_RECONCILED_WORK_LOG_TABLE, purgeMistakenReconciledWorkLogs, reportReconciledWorkLogPurge,
+  type ReconciledPurgeReport, type ReconciledPurgeSample
+} from './store/workLogReconciledPurge'

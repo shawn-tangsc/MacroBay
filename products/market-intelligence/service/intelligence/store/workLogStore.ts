@@ -33,7 +33,7 @@ import { createWorkLogStreamQueue } from './workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { purgeMistakenCollectionWorkLogs } from './workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
-import { readRunningChainsBefore } from './workLogReconcileRows'
+import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 

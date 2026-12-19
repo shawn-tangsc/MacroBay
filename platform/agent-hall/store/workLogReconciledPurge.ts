@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { workLogPolicy } from '../contracts/workLog'
 
 /**
  * 一次性清理「重启后误补」的 reconcile 行（2026-12-18 缺陷）。

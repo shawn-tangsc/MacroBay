@@ -10,7 +10,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { existsSync } from 'node:fs'
 
-import { purgeMistakenReconciledWorkLogs } from '../products/market-intelligence/service/intelligence/store/workLogReconciledPurge.ts'
+import { purgeMistakenReconciledWorkLogs } from '../platform/agent-hall/store/workLogReconciledPurge.ts'
 
 const args = process.argv.slice(2)
 const dbPath = args.find((arg) => !arg.startsWith('--'))
