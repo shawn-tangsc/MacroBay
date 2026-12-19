@@ -8,12 +8,14 @@ export const capabilityRegistry = [
     id: "briefing",
     declaration: {
       "id": "briefing",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "日报社",
         "en-US": "Daily briefing"
       },
-      "dependsOn": [],
+      "dependsOn": [
+        "funds-ledger"
+      ],
       "settings": [
         {
           "id": "daily-briefing",

@@ -8,7 +8,7 @@
  *   漂移由产品侧 `briefingPackageManifest.test.ts` 逐项对齐。
  * - `settings` 声明本包的日报设置面：期次增删改、生成设置、AI 设置（编辑开关 / 联网搜索）。
  *   它是非源项类设置（本包今天没有 `sources`），所以不写 `sources`。
- * - `dependsOn` 为空：日报消费各能力读数，但这一批只搬设置面与它的契约 / 文案，不依赖别的能力包入口。
+ * - `dependsOn`：`funds-ledger`（`contracts/marketPulse.ts` 的 ETF 陈旧窗口取自 `@capabilities/funds-ledger/browser` 的 `etfFlowStaleAfterMs`，单一处定义，不在本包另写一份阈值）。
  * - `cards` / `surfaces` / `entrypoints` / `texts` 不写：日报页面、挂载位与整包迁移仍按 W5 排期。
  */
 import {
@@ -37,9 +37,9 @@ export type BriefingCapabilityManifest = Readonly<{
 
 export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.freeze({
   id: 'briefing',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '日报社', 'en-US': 'Daily briefing' }),
-  dependsOn: Object.freeze([]),
+  dependsOn: Object.freeze(['funds-ledger']),
   agents: briefingAgentDeclarations,
   jobs: Object.freeze([Object.freeze({ id: DAILY_BRIEFING_JOB })]),
   settings: Object.freeze([
