@@ -551,6 +551,28 @@ export const capabilityRegistry = [
           }
         }
       ],
+      "settings": [
+        {
+          "id": "core-indicators",
+          "title": {
+            "zh-CN": "核心指标",
+            "en-US": "Core indicators"
+          },
+          "component": "./settings/CoreIndicatorsSourcesSettings.tsx"
+        },
+        {
+          "id": "policy-treasury-sources",
+          "title": {
+            "zh-CN": "利率与美债数据源",
+            "en-US": "Policy path and Treasury data sources"
+          },
+          "component": "./settings/MacroSourceCellsSettings.tsx",
+          "sources": [
+            "policy-path-market",
+            "fred-rates-liquidity"
+          ]
+        }
+      ],
       "agents": [
         {
           "id": "zodiac-dragon",
@@ -566,7 +588,10 @@ export const capabilityRegistry = [
           "color": "periwinkle",
           "order": 500
         }
-      ]
+      ],
+      "texts": {
+        "module": "./i18n/index.ts"
+      }
     }
   },
   {

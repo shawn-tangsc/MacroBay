@@ -9,5 +9,7 @@ export const capabilitySettingsLoaders = {
   "funds-ledger/capital": () => import("@capabilities/funds-ledger/ui").then((module) => module.CapitalSourceSettings),
   "intelligence/news-sources": () => import("@capabilities/intelligence/ui").then((module) => module.NewsSourcesSettings),
   "intelligence/content-processing": () => import("@capabilities/intelligence/ui").then((module) => module.ProcessingSettingsPanel),
+  "macro-research/core-indicators": () => import("@capabilities/macro-research/ui").then((module) => module.CoreIndicatorsSourcesSettings),
+  "macro-research/policy-treasury-sources": () => import("@capabilities/macro-research/ui").then((module) => module.MacroSourceCellsSettings),
   "sentiment/fear-greed-sources": () => import("@capabilities/sentiment/ui").then((module) => module.FearGreedSourcesSettings)
 } as const satisfies Readonly<Record<string, () => Promise<unknown>>>
