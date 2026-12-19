@@ -63,6 +63,20 @@ export {
 } from './contracts/detailProjection'
 
 export { createWorkLogReader, type WorkLogReader } from './read/workLogReader'
+export {
+  createHallIndex,
+  createHallIndexWriter,
+  hallIndexPolicy,
+  hallIndexWorkIdOf,
+  type HallIndex,
+  type HallIndexActor,
+  type HallIndexEntry,
+  type HallIndexKind,
+  type HallIndexRow,
+  type HallIndexState,
+  type HallIndexWriteResult,
+  type HallIndexWriter
+} from './store/hallIndex'
 
 export {
   currentAgentHallReadPorts,

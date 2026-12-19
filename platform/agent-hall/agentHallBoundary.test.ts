@@ -16,11 +16,15 @@ const HALL_DIR = import.meta.dirname
 const REPO_ROOT = join(HALL_DIR, '../..')
 
 /**
- * 唯一允许的历史遗留：迁移常量里的旧表名。**只许出现在存储迁移实现里**（别的文件出现它，
- * 说明有人在读旧表）；新表名是 。
+ * 允许的历史遗留：只许出现在对应存储实现里，别的文件出现说明有人在读旧表/旧错误前缀。
+ * - `store/workLogStore.ts`：旧表名 `mi_work_log`（迁移常量）。
+ * - `store/hallIndex.ts`：旧表名 `mi_zodiac_hall_index` 与 `zodiac-hall:` 错误前缀（现网库表与调用方契约）；
+ *   列名由表名派生，主代理人闭集由能力注册表名册驱动，没有写死角色名。
  */
-const LEGACY_ALLOWED_FILE = 'store/workLogStore.ts'
-const LEGACY_ALLOWED = ['mi_work_log']
+const LEGACY_ALLOWED_BY_FILE: Readonly<Record<string, readonly string[]>> = {
+  'store/workLogStore.ts': ['mi_work_log'],
+  'store/hallIndex.ts': ['mi_zodiac_hall_index', 'zodiac-hall']
+}
 
 /** 产品/能力内部模块：通用层一律不许直接引。 */
 const FORBIDDEN_IMPORT_FRAGMENTS = [
@@ -73,9 +77,8 @@ describe('agent-hall 通用层边界', () => {
     const offenders: string[] = []
     for (const file of FILES) {
       let text = file.text
-      if (rel(file.full).endsWith(LEGACY_ALLOWED_FILE)) {
-        for (const allowed of LEGACY_ALLOWED) text = text.split(allowed).join('')
-      }
+      const allowed = Object.entries(LEGACY_ALLOWED_BY_FILE).find(([suffix]) => rel(file.full).endsWith(suffix))?.[1]
+      for (const token of allowed ?? []) text = text.split(token).join('')
       for (const word of FORBIDDEN_WORDS) {
         if (text.includes(word)) offenders.push(`${rel(file.full)} :: ${word}`)
       }
