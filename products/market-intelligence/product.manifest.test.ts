@@ -118,7 +118,6 @@ describe('market-intelligence product manifest', () => {
       '../../shared/ipc/intelligenceFundingRateHistoryClient',
       '../../shared/ipc/intelligenceOpenInterestClient',
       '../../shared/ipc/intelligenceCapitalConditionsClient',
-      '../../shared/ipc/intelligenceSourcesClient',
       '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
       '../../shared/ipc/cellEnabledClient',
       '../../shared/ipc/crossAssetObservationClient',
