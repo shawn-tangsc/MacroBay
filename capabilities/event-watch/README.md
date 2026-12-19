@@ -23,7 +23,8 @@
 | `ui/index.ts`（`@capabilities/event-watch/ui`） | 渲染层入口（仅渲染层） | 转出设置面容组件、日历卡/迷你日历/钟面/抽屉壳、读口 hook、纯日历 helper 与设置子组件。不引运行时入口 `index.ts`。 |
 | `settings/` | 本包全部设置界面（渲染层） | 公开组件经 `ui/index.ts` 转出；组件与就近 CSS、文案、纯模型、客户端都在包内；不 import 产品、不写产品 id、不碰 `node:*`、不 import `settings-hub`。 |
 | `agents/`、`skills/` | 包声明用纯数据 + 技能正文 | 角色表由 `capability.manifest.ts` 引用；skill 以目录形式随包打包（`calendar-broadcast` 等四本）。 |
-| `sources/`、顶层 `assets/`、顶层 `i18n/` | **本包当前没有** | 本包源项是日历 feed 与官方日历（声明在 `capability.manifest.ts` 的 `sources`）；时钟图片在 `ui/clock/assets/`；设置文案在 `settings/calendarSettingsText.ts`。 |
+| `i18n/` | 本包自有文案（纯数据） | `macroCalendar.ts`：日历源设置文案（两语）；经 `browser.ts` / `index.ts` 转出，产品旧路径为转发壳。 |
+| `sources/`、顶层 `assets/` | **本包当前没有** | 本包源项是日历 feed 与官方日历（声明在 `capability.manifest.ts` 的 `sources`）；时钟图片在 `ui/clock/assets/`。 |
 
 ## 逐目录与关键文件
 
@@ -213,6 +214,7 @@
 | 文件/目录 | 管什么 |
 |---|---|
 | `index.ts` | 渲染层唯一公开入口：转出日历卡、迷你日历、钟面、抽屉壳、设置面与设置子组件、读口 hook、纯日历 helper |
+| `read/` | 日历域渲染层读 client：`macroEconomicCalendarClient.ts`、`macroCalendarProviderClient.ts`、`macroCalendarBackfillClient.ts`、`marketCalendarClient.ts`、`macroIndicatorClient.ts`、`intelligenceReminderClient.ts`、`calendarBroadcastRetryClient.ts`、`oxCalendarTaskClient.ts`、`calendarPushUpcomingReadback.ts` 与共识准入策略；统一经 `invokeRegisteredMethod` 查生成路由表，不写产品 id。产品旧路径均为薄转发壳 |
 | `calendar/` | 日历渲染与纯模型：`MarketCalendarCard.tsx`（看板日历卡）、`MiniReleaseCalendar.tsx`（迷你日历）、`MinicalEventRows.tsx` / `MinicalPushUpcomingParts.tsx` / `calendarUpcomingPolicy.ts`（即将发布与播报按钮片段）、`SelectedCalendarEventDrawer.tsx` / `EventDetailLayer.tsx`（抽屉壳/详情层）、`CalendarTextContext.tsx`、`readMarketCalendarMonth.ts` / `useCalendarCardData.ts` / `monthReadOnce.ts`（读口 hook）、`calendarCardEventProjection.ts` / `calendarCardReactionModel.ts` / `calendarCountryLabel.ts` / `calendarEventContext.ts` / `calendarSessionRow.ts` / `dayStatusSlot.ts` / `economicCalendarDayModel.ts` / `economicCalendarModel.ts` / `holidayDayMarker.ts` / `holidayDayStatusCopy.ts` / `macroEconomicCalendarCaveatPolicy.ts` / `minicalCellCount.ts` / `minicalDayItems.ts` / `optionsExpiryCopy.ts`（含 `isOptionsExpiryEvent` 唯一判据）/ `projectUpcomingCalendarCard.ts` |
 | `clock/` | 钟面卡片与可选详情：`ClockCard.tsx`、`ClockFace.tsx`、`ClockCategoryDetail.tsx`、`ClockStructureDetail.tsx`、`useUpcomingStructureDays.ts`、`clockCardModel.ts` / `clockCardSvg.ts` / `clockCardText.ts` / `clockCardTextFormat.ts` / `clockCenterFace.ts` / `clockPlaqueLayout.ts` / `clockRingArrows.ts` / `clockRingCategories.ts` / `clockScheduleMetrics.ts`、`clockCard.css` |
 | `clock/assets/` | 钟面图片资源（`clock-rim.webp`） |
@@ -247,11 +249,11 @@
 | 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
 | 装配与作业/IPC 注册接线 | `service/wiring/calendar*`、`service/bootstrap.ts`、`service/intelligence/macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts`、`service/intelligence/application/calendarPortBindings.ts` | 作业/端口随平台注册表切换（C4/C5/C7）；**IPC handler 注册（productId 绑定）按 §3.4.4 留在产品，能力侧客户端走 `invokeRegisteredMethod`** |
 | 日历采集/回填派单/证据组/分析待跑行等产品侧服务 | `service/intelligence/macro-calendar/` 下的 `macroCalendarScheduleBackend.ts`、`macroCalendarScheduleJobRuntime.ts`、`macroCalendarCollectionService.ts`、`macroCalendarHttpClient.ts`、`macroCalendarProviderRuntime.ts`、`macroCalendarProviderSettingsService.ts`、`macroCalendarProviderHealthStore.ts`、`macroCalendarUnifiedProfileStore.ts`、`macroCalendarReleaseTimeOverrideStore.ts`、`macroCalendarWriteActions.ts`、`enabledCalendarFeeds.ts`、`calendarEvidenceGroup.ts` / `calendarEvidenceGroupAttach.ts`、`calendarValueFilledJudge.ts`、`calendarReleaseAggregation.ts` / `calendarReleaseRunOutcome.ts`、`calendarStartupStep.ts`、`marketCalendarWebBackfillDispatch.ts` / `marketCalendarWebBackfillPresence.ts` / `marketCalendarWebBackfillRecord.ts` / `marketCalendarWebBackfillPush.ts` / `marketCalendarWebBackfillAbsence.ts` / `marketCalendarWebBackfillLookup.ts` / `marketCalendarWebMetadataTick.ts`、`marketCalendarUnmappedReasonBackfill.ts`、`marketCalendarReleaseAnalysisScheduling.ts`、`macroCalendarBriefingCatchUp.ts`、`macroCalendarLinkedQueryService.ts` | 随对应批次迁入能力包或平台注册表（C4/C5/C7）；当前与能力包内的标准表/播报/解读/提醒实现配合，能力包不反向依赖它们 |
-| 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`CalendarDayDetailLayers`、`OptionsExpiryDayBlock`、`calendarMinicalWithPush` 等）及产品看板行 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
+| 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`macroIndicatorDrawerSlots`、`CryptoIntelligenceDashboard`、`calendarDashboardInjectedProps` 等）及产品看板行；日历域 UI（含 `CalendarDayDetailLayers`、`calendarMinicalWithPush`、看板日历卡）的实现已搬进 `ui/`，旧路径为转发壳 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
 | 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |
 | 日历查询服务的旧路径转发壳 | `service/intelligence/macro-calendar/macroEconomicCalendarQueryService.ts`、`macroCalendarConventionTime.ts`、`macroCalendarReaderProjection.ts` | 所有产品消费方改从 `@capabilities/event-watch` 取后删壳（当前 bootstrap / public-query / policy-path / IPC 仍走旧路径） |
 | 通知事件登记与批准表 | 产品 `product.manifest.ts` / `contracts/notificationEventKeys.ts` / `contracts/notificationApprovals.ts`（`market-intelligence.calendar.*` 等） | 平台/能力注册表接通知事件登记后（C4/C7 侧），事件 id 常量已由 `application/eventWatchIdentity.ts` 收口 |
-| 产品 IPC 客户端（productId 绑定） | `desktop/shared/ipc/macroEconomicCalendarClient.ts`、`intelligenceReminderClient.ts` 等 | 能力自有客户端（`settings/calendarSourcesClient.ts`）调用同一批方法；旧客户端随旧屏在 S10/S9 退出 |
+| 产品 IPC 客户端旧路径转发壳 | `desktop/shared/ipc/` 下的 `macroEconomicCalendarClient.ts`、`macroCalendarProviderClient.ts`、`macroCalendarBackfillClient.ts`、`marketCalendarClient.ts`、`macroIndicatorClient.ts`、`intelligenceReminderClient.ts`、`calendarBroadcastRetryClient.ts`、`calendarPushUpcomingReadback.ts`、`oxCalendarTaskClient.ts`；以及 `desktop/shared/macroEconomicCalendarConsensusPolicy.ts`、`desktop/shared/i18n/text/settings/macroCalendar.ts` | 实现已迁入 `ui/read/` 与 `i18n/`；旧路径只做转发壳，随旧屏在 S10/S9 退出 |
 | 界面非阻塞备注（2026-12-18） | `MiniReleaseCalendar` 的 `push` 由产品挂载处注入（`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`） | 不传不报错，但会静默没有播报按钮；随挂载位迁移解决 |
 
 ## 守卫与验证
