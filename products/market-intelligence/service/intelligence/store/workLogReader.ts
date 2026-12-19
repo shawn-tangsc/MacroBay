@@ -21,7 +21,7 @@ import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusi
 import type { AnalysisBody } from '../analysis/analysisBodyRead'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
-import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
+import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { marketStateDetailOf } from '@capabilities/market-watch'
 
 export type {
@@ -79,7 +79,7 @@ export function createWorkLogReader(
     readerTimeZoneOf?: () => string
   }>
 ): WorkLogReaderWithBodyResolver {
-  const policy = createWorkLogActorPolicy(marketIntelligenceAgentRoster)
+  const policy = createWorkLogActorPolicy(capabilityRegistryAgentRoster)
   const mutable = {
     interpretationBody: options?.interpretationBody,
     analysisBody: options?.analysisBody

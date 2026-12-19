@@ -28,7 +28,7 @@ import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentH
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
 import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
-import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
+import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { hallStreamLineInputOfRuntime } from './workLogStreamLine'
 import { createWorkLogStreamQueue } from './workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
@@ -67,9 +67,9 @@ if (actorDeclarationOf('zodiac-rat') === undefined) {
   registerActorDeclarations(workLogActors)
 }
 
-/** 产品侧名册策略（名册来自 agent-hall/agentRoster 的投影，不另列名单）。 */
+/** 名册策略：写校验与 lead 口径都来自能力注册表的同一份名册（C3/C8）。 */
 function agentHallActorPolicy(): WorkLogActorPolicy {
-  return createWorkLogActorPolicy(marketIntelligenceAgentRoster)
+  return createWorkLogActorPolicy(capabilityRegistryAgentRoster)
 }
 
 

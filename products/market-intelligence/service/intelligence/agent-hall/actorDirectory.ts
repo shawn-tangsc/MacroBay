@@ -5,8 +5,6 @@ import {
 } from '@platform/agent-hall/contracts/actorDirectory'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 
-import { marketIntelligenceAgentRoster } from './agentRoster'
-
 function entryOf(agent: RosterAgent): AgentDirectoryEntry {
   return Object.freeze({
     agentId: agent.agentId,
@@ -19,12 +17,11 @@ function entryOf(agent: RosterAgent): AgentDirectoryEntry {
 }
 
 /**
- * 记录取名/取色的名字表：覆盖能力注册表里的 lead/deputy + 产品旧表其余 10 只（及其 deputy）。
- * 旧表另外保留为写校验名册；显示岗位格仍只取投影 `roster` 的 lead（`capabilityRegistryAgentRoster`）。
+ * 记录取名/取色的名字表：能力注册表里的 lead/deputy 全量（22 只）。
+ * 显示岗位格仍只取投影 `roster` 的 lead（`capabilityRegistryAgentRoster`）。
  */
 function buildProductActorDirectory(): readonly AgentDirectoryEntry[] {
   const byId = new Map<string, AgentDirectoryEntry>()
-  for (const agent of marketIntelligenceAgentRoster.list()) byId.set(agent.agentId, entryOf(agent))
   for (const agent of capabilityRegistryAgentRoster.list()) byId.set(agent.agentId, entryOf(agent))
   return Object.freeze([...byId.values()].sort((left, right) =>
     (left.order ?? 0) - (right.order ?? 0) || left.agentId.localeCompare(right.agentId)))

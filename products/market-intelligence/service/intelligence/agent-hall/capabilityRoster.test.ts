@@ -16,12 +16,11 @@ import { resetAgentHallCopyPortForTests } from '@platform/agent-hall/contracts/c
 import { resetAgentDirectoryForTests } from '@platform/agent-hall/contracts/actorDirectory'
 
 import { ensureProductAgentHallPorts } from './registerProductAgentHallPorts'
-import { marketIntelligenceAgentRoster } from './agentRoster'
 import { createWorkLogStore } from '../store/workLogStore'
 
 /**
- * C3 显示侧提前：殿显示的岗位名册只来自能力注册表（期望的 lead / capability 集合从生成注册表
- * 的声明派生，不手写包名或 id），写校验仍用产品旧表（其余 10 只可写可读）。
+ * C3/C8：殿显示与写校验的名册都来自能力注册表（期望的 lead / capability 集合从生成注册表的
+ * 声明派生，不手写包名或 id）。
  */
 describe('C3 display roster comes from the capability registry', () => {
   it('display roster leads and capabilities match the generated registry declarations', () => {
@@ -49,14 +48,11 @@ describe('C3 display roster comes from the capability registry', () => {
       expect(role?.role).toBe('deputy')
       expect(policy.leadOf(deputy)).toMatch(/^zodiac-(ox|snake)$/u)
     }
-    // 没进注册表的角色（例如子鼠）不在显示名册里，也不会因为产品旧表仍在就有格。
+    // 22 只全部进注册表：12 生肖 lead + 6 写手 + 4 小弟。
     const displayIds = new Set(agents.map((agent) => agent.agentId))
-    for (const legacy of marketIntelligenceAgentRoster.list()) {
-      if (registryAgentIds.has(legacy.agentId)) continue
-      expect(displayIds.has(legacy.agentId), legacy.agentId).toBe(false)
-    }
-    expect(displayIds.has('zodiac-rat')).toBe(false)
-    expect(policy.leadActorKeys).not.toContain('zodiac-rat')
+    expect(displayIds.size).toBe(22)
+    expect(policy.leadActorKeys).toHaveLength(12)
+    expect(policy.leadActorKeys).toContain('zodiac-rat')
   })
 
   it('adding one capability entry to the registry automatically adds one lead slot', () => {
@@ -110,13 +106,13 @@ describe('C3 display roster comes from the capability registry', () => {
     expect(projection.directory?.some((entry) => entry.agentId === 'zodiac-ox')).toBe(true)
   })
 
-  it('write policy keeps the product old roster: the other ten can still write and read', () => {
-    const writePolicy = createWorkLogActorPolicy(marketIntelligenceAgentRoster)
+  it('write policy uses the registry roster: every capability agent can write and read', () => {
+    const writePolicy = createWorkLogActorPolicy(capabilityRegistryAgentRoster)
     expect(writePolicy.leadActorKeys).toHaveLength(12)
     for (const actorKey of ['zodiac-rat', 'zodiac-monkey', 'zodiac-tiger', 'zodiac-goat', 'zodiac-dragon', 'zodiac-rabbit', 'zodiac-rooster', 'zodiac-dog', 'zodiac-horse', 'zodiac-pig']) {
       expect(writePolicy.isWritable(actorKey), actorKey).toBe(true)
     }
-    // 真实写读一次：不在显示名册里的老鼠仍可 recordWork/读回。
+    // 真实写读一次：注册表里的子鼠可写可读（产品写口配的是同一份注册表名册）。
     const database = new DatabaseSync(':memory:')
     try {
       const store = createWorkLogStore(database)

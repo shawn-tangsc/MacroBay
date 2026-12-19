@@ -19,7 +19,7 @@ export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
   ensureProductActorDirectory()
-  // 显示名册从能力注册表构建（当前只有 event-watch / we-media 两包）；写校验名册仍用产品旧表。
+  // 显示与写校验共用能力注册表构建的同一份名册；产品旧表已由 C8 删除。
   if (currentAgentRoster() === undefined) registerAgentRoster(capabilityRegistryAgentRoster)
   if (currentAgentHallCopyPort() === undefined) {
     registerAgentHallCopyPort({
