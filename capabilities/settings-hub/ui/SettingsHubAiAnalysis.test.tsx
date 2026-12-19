@@ -73,6 +73,10 @@ describe('SettingsHubAiAnalysis', () => {
     await flush()
     expect(latest?.failure).toBe('保存失败，请重试。')
     expect(latest?.dirty).toBe(true)
+    // 失败句上屏走平台 InlineNotice（danger 档，role="alert"），不是一行裸文字。
+    const notice = host.querySelector('[data-inline-notice="danger"]')
+    expect(notice?.getAttribute('role')).toBe('alert')
+    expect(notice?.textContent).toContain('保存失败，请重试。')
   })
 
   it('shows an error state instead of drawing an off switch when the setting cannot be read', async () => {

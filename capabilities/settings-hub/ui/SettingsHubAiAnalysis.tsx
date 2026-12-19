@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from 'rea
 import { Switch } from 'antd'
 
 import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
+import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { LoadingState } from '@platform/ui/components/loading'
 import { SettingsRow } from '@platform/ui/components/settings-row'
@@ -109,7 +110,7 @@ export function SettingsHubAiAnalysis({ onState }: Readonly<{
   }
 
   return <div className="settings-hub__ai-analysis" data-settings-ai-analysis="true">
-    {failure === undefined ? null : <p className="settings-hub__ai-analysis-failure" role="alert">{failure}</p>}
+    {failure === undefined ? null : <InlineNotice tone="danger">{failure}</InlineNotice>}
     <SettingsSection title={t('settingsHub.aiAnalysisTitle')} variant="flat">
       <SettingsRow
         rowClassName="settings-hub__row"

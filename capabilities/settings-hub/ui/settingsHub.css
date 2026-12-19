@@ -111,12 +111,6 @@
   min-width: 0;
 }
 
-.settings-hub__ai-analysis-failure {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--font-meta);
-  line-height: var(--line-meta);
-}
 
 .settings-hub__row {
   display: grid;
