@@ -1,6 +1,6 @@
 /**
- * 看板「模块 → 格 → 源」清单：**一份数据，三处渲染**
- * （业务设置的模块卡片、源详情那行「用在哪些模块」、情报源那面按模块分组的树）。
+ * 看板**模块表**（S9 收口）：模块 → 格 → 源只留看板判断与来源树按模块分组需要的这一份；
+ * 源项设置屏的格→源绑定已归各能力包 `settings/`，业务设置/核心指标画面已从 data-sources 退出。
  *
  * 来源：`docs-private/iterations/dashboard-modules-by-panel-2026-11-10.md`（按看板实际用到的模块，
  * 顺序照文档）。**这里只写 id 与文案键，不写文案**：卡头文字走产品文案表；永续持仓那一格
@@ -11,7 +11,7 @@
  * - 一行一项：`格名 → 源`。**备源拆成单独一行**（`美元` / `美元（备用）`），值那栏只写源名——
  *   备源是真实的回落关系，不是说明句，不塞进括号挂在值里（用户 2026-11-11 定）。
  * - 一个源被多个模块用就**在每个模块下各出现一次**（读者按模块找源）。
- * - 反查（源 → 模块）由 `modulesUsingSource` 算，组件里不许再存第二份映射。
+ * - 格 id 统一由 `cellIdOf` 算，别处不拼字符串。
  */
 import type { MarketFactId } from '../../../contracts/factSources'
 
@@ -168,72 +168,6 @@ export const DASHBOARD_SOURCE_MODULES: readonly DashboardSourceModule[] = [
   ])
 ]
 
-/**
- * 曾经这里有一张「AI 分析用」卡（`binance-spot-market` / `okx-api-announcements` /
- * `coingecko-market` / `defillama-tvl`）。
- *
- * 它**按用途字段推出来的，不是真的**（用户 2026-11-11 追问后查清并删除）：这四个源在注册表里
- * 标成 `purposes: ['analysis']`，那个值只表示「不供看板 / 日历 / 日报 / 舆情用」，**没有任何分析面
- * 读它们**——分析侧的源访问表里没有它们（`marketAnalysisContextQuery.ts` 甚至给 OKX 两条写着
- * 「没有分析面读它们」）。它们的真实角色是指标事件源：抓数 → 分类器 / 影响规则 → 事件管道。
- *
- * 所以别再加回来：要给它们做界面，先证明有分析面在读。
- */
-export const DASHBOARD_TAB_MODULES: readonly DashboardSourceModule[] = DASHBOARD_SOURCE_MODULES
-
-/** 反查：这个源被哪些模块用（详情那行「用在哪些模块」读它，顺序与卡片一致）。 */
-export function modulesUsingSource(sourceId: string): readonly DashboardSourceModule[] {
-  return DASHBOARD_TAB_MODULES.filter((module) => module.sourceIds.includes(sourceId))
-}
-
-/**
- * 反查：这个源在**采集与数据**里有哪些格（`cellId` + 是否备用行）。
- *
- * 「数据源」那一行的启用状态要和「采集与数据」的开关一致（用户 2026-11-12），
- * 所以两处必须从同一张表取格：这里只做反查，不另存一份格清单。
- */
-export function cellsUsingSource(sourceId: string): readonly { cellId: string; fallback: boolean }[] {
-  return DASHBOARD_SOURCE_MODULES.flatMap((module) => module.cells
-    .filter((cell) => cell.sourceId === sourceId)
-    .map((cell) => ({ cellId: cellIdOf(module.id, cell), fallback: cell.fallback === true })))
-}
-
-/**
- * 一格在界面上的启用值：**缺键按卡片默认**（主格开、备用行关）。
- *
- * 「采集与数据」的卡片与「数据源」的行状态读同一个函数——第二个表达式（`?? cell.fallback !== true`）
- * 就是两套口径的开始，所以只留这一处。
- */
-export function cellEnabledOrDefault(value: boolean | undefined, fallback: boolean): boolean {
-  return value ?? !fallback
-}
-
-/**
- * 三张业务各自挂哪些模块（用户 2026-11-11）：
- * - 看板 = 主列那 6 个模块（不挂源的「最新 AI 结论」与「来源状态条」不在清单里）；
- * - 日历 = 经济日历那个模块（六个日历源，平铺列源名）；
- * - 舆情 = 新闻／舆情那个模块（四个源，平铺列源名）。
- * 副标题里的数字从这里算，不写死。
- */
-export const BUSINESS_MODULE_IDS = {
-  dashboard: ['policy-path', 'fear-greed', 'capital', 'positioning', 'quotes'],
-  calendar: ['macro-calendar'],
-  sentiment: ['news'],
-  /* 第四项不是模块卡（按指标列源），所以没有模块；空数组让 `modulesForBusiness` 返回空而不是崩。 */
-  coreIndicators: []
-} as const
-
-export function modulesForBusiness(business: keyof typeof BUSINESS_MODULE_IDS): readonly DashboardSourceModule[] {
-  return BUSINESS_MODULE_IDS[business].map(
-    (id) => DASHBOARD_SOURCE_MODULES.find((module) => module.id === id)!
-  )
-}
-
-/** 这张业务用到多少个源（去重；副标题「N 个源」读它）。按 cells 现算——卡片少一行，这里的数就变。 */
-export function sourceCountForBusiness(business: keyof typeof BUSINESS_MODULE_IDS): number {
-  return new Set(modulesForBusiness(business).flatMap((module) => module.cells.map((cell) => cell.sourceId))).size
-}
-
 /** 全局格 id：`<moduleId>:<cellKey>`。卡片、看板判断、存储都读它。 */
 export function cellIdOf(moduleId: string, cell: DashboardCell): string {
   return `${moduleId}:${cell.cellKey}`
@@ -246,7 +180,7 @@ export function cellIdOf(moduleId: string, cell: DashboardCell): string {
 export function duplicateCellIds(): readonly string[] {
   const seen = new Set<string>()
   const dupes = new Set<string>()
-  for (const module of DASHBOARD_TAB_MODULES) {
+  for (const module of DASHBOARD_SOURCE_MODULES) {
     for (const cell of module.cells) {
       const id = cellIdOf(module.id, cell)
       if (seen.has(id)) dupes.add(id)
@@ -264,7 +198,7 @@ export function duplicateCellIds(): readonly string[] {
 export function duplicateCardCells(): readonly string[] {
   const seen = new Set<string>()
   const dupes = new Set<string>()
-  for (const module of DASHBOARD_TAB_MODULES) {
+  for (const module of DASHBOARD_SOURCE_MODULES) {
     for (const cell of module.cells) {
       const key = `${cell.sourceId}::${cell.cellKey}`
       if (seen.has(key)) dupes.add(key)
@@ -273,13 +207,3 @@ export function duplicateCardCells(): readonly string[] {
   }
   return [...dupes]
 }
-
-/**
- * 官方日历源在「业务设置」里各自管什么（读者语言，产品口径）。
- * 这是市场参数，由产品提供给数据源配置界面；data-sources 不写死源 id 与覆盖口径。
- */
-export const OFFICIAL_CALENDAR_COVERAGE: Readonly<Record<string, string>> = Object.freeze({
-  'macro-calendar-fed': '利率决议',
-  'macro-calendar-bea': 'GDP / PCE',
-  'macro-calendar-bls': 'CPI / 就业'
-})
