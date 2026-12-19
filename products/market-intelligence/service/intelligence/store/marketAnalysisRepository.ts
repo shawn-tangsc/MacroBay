@@ -212,10 +212,12 @@ function createRepository(
       // W6 的补记也走这里：`runtime-stopped` / `run-stalled` / `restart-expired` 是启动对账的三种原因码，
       // 它们的 occurred_at 用运行开始那一刻、detail_ref.reconciled=true。
       return withWorkLogTransaction(sqlite.database, () => {
-        const result = sqlite.database.prepare('update mi_analysis_runs set status=?, completed_at=coalesce(?,completed_at), failure_code=coalesce(?,failure_code), failure_detail_code=coalesce(?,failure_detail_code), notification_episode_run_id=coalesce(notification_episode_run_id,?) where id=? and status not in (\'succeeded\',\'failed\',\'cancelled\',\'invalid-output\',\'stale\',\'superseded\')').run(value.status, value.completedAt ?? null, value.failureCode ?? null, value.failureDetailCode ?? null, failureEpisodeFor(sqlite.database, value.id, value.status), value.id)
+        const result = sqlite.database.prepare('update mi_analysis_runs set status=?, completed_at=coalesce(?,completed_at), failure_code=coalesce(?,failure_code), failure_detail_code=coalesce(?,failure_detail_code), notification_episode_run_id=coalesce(notification_episode_run_id,?) where id=? and status not in (\'succeeded\',\'failed\',\'cancelled\',\'invalid-output\',\'stale\',\'superseded\',\'skipped\')').run(value.status, value.completedAt ?? null, value.failureCode ?? null, value.failureDetailCode ?? null, failureEpisodeFor(sqlite.database, value.id, value.status), value.id)
         // 运行八态 → 日志五态的唯一映射（hall §7.3）：出错才是 failed；
         // 被取代/过期/取消是「开始过、没产出、但不是出错」＝ abandoned。
-        const logStatus = value.status === 'failed' || value.status === 'invalid-output' ? 'failed' : 'abandoned'
+        // `skipped`（2026-12-20）：条件不成立所以正常没干活——殿上单独一条「已跳过」，不是已中止。
+        const logStatus = value.status === 'failed' || value.status === 'invalid-output' ? 'failed'
+          : value.status === 'skipped' ? 'skipped' : 'abandoned'
         if (Number(result.changes) === 1) runLog.finished(value.id, logStatus, value.completedAt, value.failureCode, value.failureDetailCode)
         return Number(result.changes) === 1
       })

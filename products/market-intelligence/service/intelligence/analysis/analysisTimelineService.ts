@@ -12,6 +12,7 @@ import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from './analysisPredictionView'
 import { triggerSubjectLabel } from './analysisTimelineSubject'
 import {getSource } from '../application/providerRegistry'
+import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 
@@ -181,7 +182,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
     const dataSources = readDataSources(snapshot)
     // `failureDetailCode` 跟着详情走（用户 2026-11-30）：失败原因要到得了界面，界面才有「为什么」可说；
     // 这一列是写入时的事实记录，这里只透传，不重判。
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(triggerNews === undefined ? {} : { triggerNews }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: analysisRunDisplayStatusOf(run), failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(triggerNews === undefined ? {} : { triggerNews }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**

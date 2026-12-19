@@ -48,7 +48,14 @@ export function createAnalysisFailedRunRepository(
         : marketAnalysisTimelineLimits.pageItems
       const [kindClause, kindParameters] = kindWhere('mi_analysis_runs', input.analysisKind)
       const position = input.cursor ? decodeRunCursor(input.cursor) : undefined
-      const filters = [kindClause, "status in ('failed','invalid-output','cancelled')"]
+      /**
+       * 失败页只列真失败（2026-12-20）：历史 `failed` 行里，过时效（`analysis-event-stale`）与
+       * 合法分数低于门槛（`score=<n>`）不是失败——读侧按原因码归类，不再出现在失败列表。
+       */
+      const filters = [
+        kindClause,
+        "(status in ('failed','invalid-output','cancelled') and not (failure_code = 'analysis-event-stale' or (failure_code = 'analysis-news-score-below-threshold' and failure_detail_code like 'score=%')))"
+      ]
       const parameters: (string | number)[] = [...kindParameters]
       if (position) {
         filters.push('(queued_at < ? or (queued_at = ? and id < ?))')

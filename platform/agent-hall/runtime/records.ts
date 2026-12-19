@@ -86,6 +86,8 @@ export type WorkRecordInputWithoutMechanics = Readonly<{
   parentRevision?: number
   /** 终态/收口的原因键（与 handoff 的 reasonKey 同义；收口行直接用它）。 */
   reasonKey?: string
+  /** 条件不成立没干活（`skipped`）的终态覆盖：只和 `stop` 搭配，其余事件按动作映射。 */
+  terminal?: 'skipped' | 'refused'
   idempotencyKey?: string
 }>
 
@@ -114,7 +116,8 @@ function prepare(input: WorkRecordInputWithoutMechanics, revision: number): Prep
     ...(input.handoff?.reasonKey === undefined ? {} : { reasonKey: input.handoff.reasonKey }),
     ...(input.reasonKey === undefined ? {} : { reasonKey: input.reasonKey }),
     ...(input.acceptedFrom === undefined ? {} : { acceptedFrom: input.acceptedFrom }),
-    ...(input.parentRevision === undefined ? {} : { parentRevision: input.parentRevision })
+    ...(input.parentRevision === undefined ? {} : { parentRevision: input.parentRevision }),
+    ...(input.terminal === undefined ? {} : { terminal: input.terminal })
   }
 }
 

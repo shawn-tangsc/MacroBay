@@ -7,6 +7,7 @@ import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun } from '@capabilities/intelligence'
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
+import { analysisFailureSentenceOf } from '../analysis/analysisRunFailureDisplay'
 
 /**
  * 「运行那一行写什么内容」的**唯一拼法**（从 `workLogWritePoints` 抽出来，Chief 2026-12-12）。
@@ -25,7 +26,7 @@ export type RunContent = Readonly<{
 export function runContentOf(input: Readonly<{
   database: DatabaseSync
   runId: string
-  status: 'running' | 'succeeded' | 'failed' | 'abandoned'
+  status: 'running' | 'succeeded' | 'failed' | 'abandoned' | 'skipped'
   triggerKey: string
   /**
    * 这一跑排队的那一刻（UTC 原值）：盘口行只存事实，「是不是迟到补跑」由殿读口
@@ -51,7 +52,23 @@ export function runContentOf(input: Readonly<{
     ?? fearGreedWorkLogContentOfRun(database, runId)
     // 申猴：运行 → itemId → 判定 → 「对象 + 结果」；跨库取值由注入的读口给（Chief 2026-12-11）。
     ?? newsWorkLogContentOfRun(database, runId, input.newsJudgementOf)
-  return content
+  if (content !== undefined) return content
+  /**
+   * 失败 / 已过期 / 已跳过行没有业务内容（没有摘要、没有判定）：2026-12-20 起把
+   * `failure_code + failure_detail_code` 翻成一句人话写进 `payload.detail`，殿行不再落
+   * 「未记录原因」。读不到运行行或没有可说的码就返回 undefined（不编原因）。
+   */
+  if (status === 'failed' || status === 'abandoned' || status === 'skipped') {
+    const row = database
+      .prepare('select failure_code, failure_detail_code from mi_analysis_runs where id=?')
+      .get(runId) as { failure_code?: unknown; failure_detail_code?: unknown } | undefined
+    const sentence = analysisFailureSentenceOf(
+      typeof row?.failure_code === 'string' ? row.failure_code : undefined,
+      typeof row?.failure_detail_code === 'string' ? row.failure_detail_code : undefined
+    )
+    return sentence === undefined ? undefined : { payload: { detail: sentence } }
+  }
+  return undefined
 }
 
 /** 子鼠：`content` 三个分支只取有内容那一支；不适用/读不到都当作「这一支没内容」。 */

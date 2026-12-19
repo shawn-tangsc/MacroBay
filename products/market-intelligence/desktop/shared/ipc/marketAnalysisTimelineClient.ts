@@ -82,7 +82,7 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       const value = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, {})
       // 键集只有一份（`marketAnalysisLatestAttemptFields`），与服务端投影配对；漏登记会让它静默返回 null。
       if (!isExactRecord(value, marketAnalysisLatestAttemptFields) || !isText(value.id) ||
-        !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded'].includes(value.status as string) ||
+        !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded', 'skipped'].includes(value.status as string) ||
         (value.failureCode !== null && !isText(value.failureCode)) || !isCanonicalTime(value.queuedAt) ||
         !Number.isSafeInteger(value.evidenceCount) || Number(value.evidenceCount) < 0) return null
       return value as MarketAnalysisAttempt

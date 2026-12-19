@@ -1,6 +1,13 @@
 /** 一条运行的阶段：首篇、复盘、修正。 */
 export type AnalysisPhase = 'initial' | 'review' | 'correction'
-export type AnalysisRunStatus = 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded'
+/**
+ * 运行终态闭集。
+ *
+ * `skipped`（2026-12-20 架构师裁定）：条件不成立所以**正常没干活**（例如新闻权重评分有效但低于进列表
+ * 门槛），不是失败；`stale` 是事件已过时效。只有 `failed`/`invalid-output` 算失败。
+ */
+export type AnalysisRunStatus =
+  | 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded' | 'skipped'
 
 /**
  * Which criterion the trigger-focus rule used on this run (`missing-trigger-focus`).

@@ -46,7 +46,11 @@ export function signalAnalysisCopyLookup(resolveText: (key: string) => string): 
     if (query.part === 'stoppedReason') return resolveText(`${base}.stoppedReasons.${query.code}`)
     if (query.part === 'skippedReason') {
       // 牌子常量先查自己的表：它们不进时间轴闭集（没有任何账本行会带它们），账本那张表里也没有。
-      return resolveText(`${base}.boardReasons.${query.code}`) || resolveText(`${triggerStatus}.reasons.${query.code}`)
+      // 运行正常跳过（2026-12-20，`run.status === 'skipped'`）带的是 `analysis-*` 失败码表里的码
+      // （如 `analysis-news-score-below-threshold`）：第三处回落只认 `analysis-` 前缀，不串表。
+      return resolveText(`${base}.boardReasons.${query.code}`)
+        || resolveText(`${triggerStatus}.reasons.${query.code}`)
+        || (query.code.startsWith('analysis-') ? resolveText(`${failureReasons}.${query.code}`) : '')
     }
     if (query.part === 'failedReason') return resolveText(`${failureReasons}.${query.code}`)
     return resolveText(`${base}.reasonUnknown`)

@@ -26,6 +26,7 @@ import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { marketStateDetailOf } from '@capabilities/market-watch'
+import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from '../analysis/analysisRunFailureDisplay'
 
 export type {
   WorkLogCompletenessActor,
@@ -127,12 +128,50 @@ export function createWorkLogReader(
     ...(options?.readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf: options.readerTimeZoneOf })
   })
 
+  /**
+   * 历史行读侧归类（2026-12-20）：库里的旧 `failed` 行不改写，读出来按 `failure_code` 归类——
+   * 过时效读成 `stopped`（已中止，原因写清事件已过时效）、合法低分读成 `skipped`（已跳过）；
+   * 并把 `failure_code + failure_detail_code` 翻成一句人话补进 `payload.detail`，殿行不再落
+   * 「未记录原因」。只碰带 `detailRef.runId` 的分析运行行。
+   */
+  const normalizeRunItem = (item: WorkLogListItem): WorkLogListItem => {
+    const runId = item.detailRef.runId
+    if (typeof runId !== 'string' || runId === '') return item
+    const failureCode = typeof item.detailRef.failureCode === 'string' ? item.detailRef.failureCode : null
+    const failureDetailCode = typeof item.detailRef.failureDetailCode === 'string' ? item.detailRef.failureDetailCode : null
+    let status: WorkLogListItem['status'] = item.status
+    if (item.status === 'failed') {
+      const display = analysisRunDisplayStatusOf({ status: 'failed', failureCode, failureDetailCode })
+      if (display === 'stale') status = 'stopped'
+      else if (display === 'skipped') status = 'skipped'
+    }
+    const existing = typeof item.payload?.detail === 'string' ? item.payload.detail.trim() : ''
+    const sentence = existing !== '' || (status !== 'failed' && status !== 'skipped' && status !== 'stopped')
+      ? undefined
+      : analysisFailureSentenceOf(failureCode, failureDetailCode)
+    if (status === item.status && sentence === undefined) return item
+    return Object.freeze({
+      ...item,
+      status,
+      ...(sentence === undefined ? {} : { payload: Object.freeze({ ...(item.payload ?? {}), detail: sentence }) })
+    })
+  }
+  const normalizePage = (page: WorkLogPage): WorkLogPage => Object.freeze({
+    ...page,
+    items: page.items.map(normalizeRunItem),
+    ...(page.hiddenFixedRoleItems === undefined ? {} : { hiddenFixedRoleItems: page.hiddenFixedRoleItems.map(normalizeRunItem) })
+  })
+  const normalizeDetail = (detail: WorkLogDetail): WorkLogDetail => Object.freeze({
+    ...detail,
+    items: detail.items.map(normalizeRunItem)
+  })
+
   return Object.freeze({
     statusSummary: platform.statusSummary,
     completeness: platform.completeness,
-    list: platform.list,
+    list: (input?: WorkLogListQueryInput): WorkLogPage => normalizePage(platform.list(input)),
     detail: (workKey: string): WorkLogDetail => {
-      const base = platform.detail(workKey)
+      const base = normalizeDetail(platform.detail(workKey))
       const rowDetail = (base as { rowDetail?: { marketStateDetail?: WorkLogDetail['marketStateDetail'] } }).rowDetail
       const marketStateDetail = rowDetail?.marketStateDetail
       if (marketStateDetail === undefined) return base

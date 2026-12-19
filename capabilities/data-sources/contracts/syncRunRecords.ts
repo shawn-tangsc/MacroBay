@@ -105,7 +105,7 @@ export type SyncRunCounts = Readonly<{ total: number; succeeded: number; failed:
 /** One analysis run, as much as the run log needs to answer "did this produce anything". */
 export type SyncRunAnalysisResult = Readonly<{
   runId: string
-  state: 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded'
+  state: 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded' | 'skipped'
   /**
    * Both codes travel with the record and are shown only when the reader opens it: the visible
    * sentence is copy, the code is diagnosis.

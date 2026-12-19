@@ -77,7 +77,7 @@ function readRow(value: unknown): SyncRunRow | undefined {
 }
 
 const analysisStates: ReadonlySet<SyncRunAnalysisResult['state']> = new Set([
-  'queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded'
+  'queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded', 'skipped'
 ])
 
 /**

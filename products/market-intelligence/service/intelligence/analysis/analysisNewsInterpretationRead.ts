@@ -4,6 +4,7 @@ import { buildEvidenceFingerprint } from './analysisHash'
 import { prepareMarketAnalysisSnapshot, type PreparationDependencies } from './analysisSnapshotPreparation'
 import { isNewsSeveritySource } from './analysisItemSeverity'
 import { isStalledAnalysisRun } from './analysisRunStaleness'
+import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
 
 /**
@@ -153,17 +154,20 @@ function finishedAt(run: AnalysisRun): string {
 
 /** 这些终态意味着「点过了，但没有正文可读」。 */
 const UNPRODUCTIVE_RUN_STATUSES: ReadonlySet<AnalysisRun['status']> =
-  new Set<AnalysisRun['status']>(['failed', 'invalid-output', 'cancelled', 'stale', 'superseded'])
+  new Set<AnalysisRun['status']>(['failed', 'invalid-output', 'cancelled', 'stale', 'superseded', 'skipped'])
 
 /**
  * 最近一次运行没产出时，把失败报给界面（读者据此看到失败态 + 重试，而不是停在「正在生成」）。
  * 只报最近一次：更早的失败已被后一次尝试覆盖，报它会让读者以为点过一次失败就永远失败。
  */
 function lastRunOf(entry: Readonly<{ run: AnalysisRun }> | undefined): NewsInterpretationLastRun | undefined {
-  if (!entry || !UNPRODUCTIVE_RUN_STATUSES.has(entry.run.status)) return undefined
+  if (!entry) return undefined
+  // 历史行不改写：按 failure_code 归类（旧的 failed + event-stale / 低于门槛读成 stale / skipped）。
+  const status = analysisRunDisplayStatusOf(entry.run)
+  if (!UNPRODUCTIVE_RUN_STATUSES.has(status)) return undefined
   return {
     runId: entry.run.id,
-    status: entry.run.status as NewsInterpretationLastRun['status'],
+    status: status as NewsInterpretationLastRun['status'],
     failureCode: entry.run.failureCode ?? null,
     finishedAt: entry.run.completedAt ?? null
   }

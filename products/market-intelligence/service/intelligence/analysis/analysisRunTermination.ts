@@ -25,7 +25,7 @@ export function createRunTermination(deps: RunTerminationDeps): Readonly<{
   fail: (id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode?: string) => Promise<AnalysisOrchestratorResult>
   announceRunOutcome: (triggerKey: string) => Promise<void>
 }> {
-  return createPlatformRunTermination({
+  const platform = createPlatformRunTermination({
     repository: deps.repository,
     now: deps.now,
     isGateExempt,
@@ -46,5 +46,28 @@ export function createRunTermination(deps: RunTerminationDeps): Readonly<{
     ...(deps.notifyAnalysisNotice === undefined
       ? {}
       : { notifyAnalysisNotice: (input) => deps.notifyAnalysisNotice!({ decision: input.decision as AnalysisFailureNoticeDecision, occurredAt: input.occurredAt }) })
+  })
+  /**
+   * 2026-12-20 状态语义（架构师裁定）：`event-stale` 终态 `stale`；合法给分但低于进列表门槛是
+   * `skipped`。两者都**不是失败**，不告警也不发失败通知；只有真失败走平台的 `fail`。
+   */
+  const nonFailureTerminalOf = (errorCode: string, detail: string | undefined): 'stale' | 'skipped' | undefined => {
+    if (errorCode === MARKET_ANALYSIS_ERROR_CODES.eventStale) return 'stale'
+    if (errorCode === MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold
+      && detail !== undefined && /^score=\d+$/u.test(detail)) return 'skipped'
+    return undefined
+  }
+  return Object.freeze({
+    cancel: platform.cancel,
+    announceRunOutcome: platform.announceRunOutcome,
+    fail: async (id, status, errorCode, failureDetailCode) => {
+      const detail = failureDetailCode ?? errorCode
+      const terminal = nonFailureTerminalOf(errorCode, detail)
+      if (terminal === undefined) return platform.fail(id, status, errorCode, failureDetailCode)
+      deps.repository.updateRunStatus({
+        id, status: terminal, completedAt: deps.now(), failureCode: errorCode, failureDetailCode: detail
+      })
+      return { status: terminal, errorCode }
+    }
   })
 }

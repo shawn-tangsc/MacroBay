@@ -3,6 +3,7 @@ import { renderPlatformEventCopy } from '@platform/notifications/producers/platf
 
 import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
 import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
+import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
 import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 
 /**
@@ -27,7 +28,7 @@ export type AnalysisRunLine = 'event' | 'calendar' | 'scheduled' | 'news'
  * `cancelled` is neutral, not a failure: the reader closed the window or the app quit. Counting it as
  * a failure would send "the model service may be having problems" for something we stopped ourselves.
  */
-export type AnalysisRunOutcomeStatus = 'succeeded' | 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded'
+export type AnalysisRunOutcomeStatus = 'succeeded' | 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded' | 'skipped'
 
 const isFailure = (status: AnalysisRunOutcomeStatus): boolean => status === 'failed' || status === 'invalid-output'
 const isNeutral = (status: AnalysisRunOutcomeStatus): boolean => !isFailure(status) && status !== 'succeeded'
@@ -262,6 +263,7 @@ export function analysisRunOutcomesOf(runs: readonly Readonly<{
   triggerKey: string
   status: string
   failureCode: string | null
+  failureDetailCode?: string | null
   queuedAt: string
 }>[]): readonly AnalysisRunOutcome[] {
   return [...runs]
@@ -269,7 +271,12 @@ export function analysisRunOutcomesOf(runs: readonly Readonly<{
     .map(run => ({
       id: run.id,
       line: analysisRunLineOf(run.triggerKey),
-      status: run.status as AnalysisRunOutcomeStatus,
+      // 历史行不改写：按 `failure_code` 归类——旧的 failed + event-stale / 低于门槛不再算失败。
+      status: analysisRunDisplayStatusOf({
+        status: run.status as AnalysisRunOutcomeStatus,
+        failureCode: run.failureCode,
+        failureDetailCode: run.failureDetailCode ?? null
+      }) as AnalysisRunOutcomeStatus,
       failureCode: run.failureCode,
       queuedAt: run.queuedAt
     }))

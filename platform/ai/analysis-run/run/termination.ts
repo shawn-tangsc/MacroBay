@@ -1,7 +1,8 @@
 import type { AnalysisRun } from '../contracts/analysisRun'
 
 export type AnalysisOrchestratorResult = Readonly<{
-  status: 'succeeded' | 'failed' | 'invalid-output' | 'cancelled'
+  /** `stale`/`skipped`（2026-12-20）：正常结束但没有产出——不是失败，不发失败通知。 */
+  status: 'succeeded' | 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'skipped'
   errorCode?: string
 }>
 

@@ -25,7 +25,7 @@ export type SignalTriggerLedgerState = Readonly<{
 
 export type SignalAnalysisRunState = Readonly<{
   /** The store's own status union; anything this projection does not know reads as `stopped`. */
-  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded' | string
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded' | 'skipped' | string
   failureCode: string | null
 }>
 
@@ -91,6 +91,10 @@ export function projectSignalAnalysisState(input: Readonly<{
   if (run.status === 'succeeded') return { analysisOffByReader, analysisState: 'published' }
   if (run.status === 'failed' || run.status === 'invalid-output') {
     return { analysisOffByReader, analysisState: 'failed', analysisReason: run.failureCode ?? undefined }
+  }
+  // 正常跳过（例如新闻权重评分有效但低于门槛，2026-12-20）：不是失败，原因码仍用失败码表里的那一句。
+  if (run.status === 'skipped') {
+    return { analysisOffByReader, analysisState: 'skipped', analysisReason: run.failureCode ?? undefined }
   }
   // 停下来的运行：不是失败，也不是「还没轮到」。
   if (run.status === 'cancelled') return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_CANCELLED }

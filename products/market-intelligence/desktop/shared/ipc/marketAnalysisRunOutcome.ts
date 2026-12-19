@@ -1,5 +1,6 @@
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
+import { analysisRunDisplayStatusOf } from '../../../service/intelligence/analysis/analysisRunFailureDisplay'
 
 const PRODUCT_ID = 'market-intelligence'
 const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
@@ -7,7 +8,7 @@ const MAX_TEXT_LENGTH = 2_000
 
 /** 运行状态闭集：与运行记录同形，渲染层只认这几档。 */
 export const MARKET_ANALYSIS_RUN_STATUSES = [
-  'queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded'
+  'queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded', 'skipped'
 ] as const
 
 export type MarketAnalysisRunStatus = (typeof MARKET_ANALYSIS_RUN_STATUSES)[number]
@@ -64,11 +65,17 @@ function sanitizeRunOutcome(value: unknown): MarketAnalysisRunOutcomeLoad {
     (candidate.failureCode !== null && !isText(candidate.failureCode)) || !isCanonicalTime(candidate.queuedAt) ||
     (candidate.startedAt !== null && !isCanonicalTime(candidate.startedAt)) ||
     (candidate.completedAt !== null && !isCanonicalTime(candidate.completedAt))) return { state: 'unreadable' }
+  // 历史行不改写：按 failure_code / detail 归类（旧 failed + event-stale / 低于门槛读成 stale / skipped）。
+  const displayStatus = analysisRunDisplayStatusOf({
+    status: candidate.status as MarketAnalysisRunStatus,
+    failureCode: (candidate.failureCode ?? null) as string | null,
+    failureDetailCode: typeof candidate.failureDetailCode === 'string' ? candidate.failureDetailCode : null
+  })
   return {
     state: 'available',
     run: {
       id: candidate.id as string,
-      status: candidate.status as MarketAnalysisRunStatus,
+      status: displayStatus as MarketAnalysisRunStatus,
       failureCode: (candidate.failureCode ?? null) as string | null,
       queuedAt: candidate.queuedAt as string,
       startedAt: (candidate.startedAt ?? null) as string | null,

@@ -233,7 +233,7 @@ export type MarketAnalysisTimelineDetail = Readonly<{
     id: string
     eventGroupId: string
     analysisPhase: 'initial' | 'review' | 'correction'
-    status: 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded'
+    status: 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded' | 'skipped'
     asOf: string
     dataCutoff: string
     evidenceCount: number

@@ -25,7 +25,7 @@ export function registerIntelligenceWorkLogWiring(input: Readonly<{
     runStateOf: (workKey) => {
       const run = workKey.startsWith('run:') ? input.getRun(workKey.slice(4)) : undefined
       if (run === undefined) return 'unknown'
-      return ['succeeded', 'failed', 'cancelled', 'invalid-output', 'stale', 'superseded'].includes(run.status) ? 'terminal' : 'active'
+      return ['succeeded', 'failed', 'cancelled', 'invalid-output', 'stale', 'superseded', 'skipped'].includes(run.status) ? 'terminal' : 'active'
     },
     emit: (payload) => { emitAgentHallActivity(payload) }
   }))

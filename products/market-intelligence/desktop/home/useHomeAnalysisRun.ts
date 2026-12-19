@@ -19,7 +19,7 @@ import { useAnalysisRequestState } from '../pages/intelligence/useAnalysisReques
  */
 
 /** 运行结束但没发布的那几档：都是这一次运行的终点（不是「还在跑」）。 */
-const TERMINAL_RUN_STATUSES = ['failed', 'invalid-output', 'cancelled', 'stale', 'superseded'] as const
+const TERMINAL_RUN_STATUSES = ['failed', 'invalid-output', 'cancelled', 'stale', 'superseded', 'skipped'] as const
 
 export type HomeAnalysisRun = Readonly<{
   requestState: ReturnType<typeof useAnalysisRequestState>[0]

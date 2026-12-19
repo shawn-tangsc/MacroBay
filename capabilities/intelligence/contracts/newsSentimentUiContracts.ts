@@ -233,7 +233,8 @@ export type NewsInterpretationEvidenceScope = Readonly<{
 
 export type NewsInterpretationLastRun = Readonly<{
   runId: string
-  status: 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded'
+  /** `skipped`（2026-12-20）：权重评分有效但低于门槛，正常跳过，不是失败。 */
+  status: 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded' | 'skipped'
   failureCode: string | null
   /** 运行结束时刻；旧记录可能只有排队时刻。 */
   finishedAt: string | null

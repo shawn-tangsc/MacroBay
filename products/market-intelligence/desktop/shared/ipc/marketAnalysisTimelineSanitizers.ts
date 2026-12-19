@@ -199,7 +199,7 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
   // the IPC, and an absent optional field must not fail the whole detail.
   const change = sanitizeChangeView(value.change)
   if (!isText(value.id) || !isText(value.eventGroupId) || !['initial', 'review', 'correction'].includes(value.analysisPhase as string) ||
-    !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded'].includes(value.status as string) ||
+    !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded', 'skipped'].includes(value.status as string) ||
     change === false ||
     !isCanonicalTime(value.asOf) || !isCanonicalTime(value.dataCutoff) || typeof value.evidenceCount !== 'number' || !Number.isSafeInteger(value.evidenceCount) || value.evidenceCount < 0) return undefined
   // 脏值不认、也不连累整张详情：不是文本就当它没带（与 `proseLanguage` 同一条规矩）。

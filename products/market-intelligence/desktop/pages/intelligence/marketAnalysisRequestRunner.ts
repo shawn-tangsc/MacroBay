@@ -94,7 +94,7 @@ export function createAnalysisRequestRunner(deps: Readonly<{
     const latest = loaded.attempt
     // `stale`/`superseded` never publish either: they are terminal for this reader's purposes,
     // and leaving them out made the poll run to its limit and report a failure with no reason.
-    const terminalFailure = latest && ['failed', 'invalid-output', 'cancelled', 'stale', 'superseded'].includes(latest.status)
+    const terminalFailure = latest && ['failed', 'invalid-output', 'cancelled', 'stale', 'superseded', 'skipped'].includes(latest.status)
     if (terminalFailure) {
       deps.setRequestState('failed')
       deps.setRequestFailure('run')

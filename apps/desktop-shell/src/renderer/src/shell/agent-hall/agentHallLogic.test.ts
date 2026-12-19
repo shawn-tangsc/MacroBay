@@ -64,6 +64,12 @@ describe('壳层卡片行判据', () => {
     expect(failedReasonLineOf({ status: 'failed', payload: { detail: '原因在这。第二句' }, unrecordedText: '未记录原因' })).toBe('原因在这')
     expect(failedReasonLineOf({ status: 'refused', payload: {}, summary: '拒绝写', unrecordedText: '未记录原因' })).toBe('拒绝写')
     expect(failedReasonLineOf({ status: 'failed', payload: { detail: 'create-room-refused' }, summary: '', unrecordedText: '未记录原因' })).toBe('未记录原因')
+    // 2026-12-20：已跳过 / 已中止（事件过时效）行也要带原因；不拿业务 summary 当原因，没有就不编。
+    expect(failedReasonLineOf({ status: 'skipped', payload: { detail: '第一问权重评分有效但低于进列表门槛，按规则没有继续解读。' }, unrecordedText: '未记录原因' }))
+      .toBe('第一问权重评分有效但低于进列表门槛，按规则没有继续解读')
+    expect(failedReasonLineOf({ status: 'stopped', payload: { detail: '事件已过时效，按规则不解读、也不推送。' }, unrecordedText: '未记录原因' }))
+      .toBe('事件已过时效，按规则不解读、也不推送')
+    expect(failedReasonLineOf({ status: 'stopped', payload: {}, summary: '这是业务摘要', unrecordedText: '未记录原因' })).toBe('')
   })
 
   it('活动条：真实执行者名 + 步骤词；停住给停住句；认不出角色用中性词不印 slug', () => {

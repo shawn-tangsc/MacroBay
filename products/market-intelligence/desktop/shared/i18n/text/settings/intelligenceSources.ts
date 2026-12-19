@@ -23,7 +23,8 @@ export const intelligenceSourcesText = {
         running: '进行中',
         queued: '排队中',
         stale: '已过期',
-        superseded: '已被取代'
+        superseded: '已被取代',
+        skipped: '已跳过'
       },
       notApplicable: '—',
       notApplicableHint: '这个任务不产生分析记录',
@@ -677,7 +678,8 @@ export const intelligenceSourcesText = {
         running: 'Running',
         queued: 'Queued',
         stale: 'Stale',
-        superseded: 'Superseded'
+        superseded: 'Superseded',
+        skipped: 'Skipped'
       },
       notApplicable: '—',
       notApplicableHint: 'This task does not produce an analysis',

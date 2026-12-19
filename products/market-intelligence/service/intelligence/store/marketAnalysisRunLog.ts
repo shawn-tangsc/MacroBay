@@ -16,7 +16,7 @@ import { RECONCILED_RUN_DETAIL_CODES, type RunLogRow, type WorkLogWritePoints } 
 export type RunLogRecorder = Readonly<{
   started: (runId: string, startedAt: string) => void
   succeeded: (runId: string, completedAt: string) => void
-  finished: (runId: string, status: 'failed' | 'abandoned', completedAt?: string, failureCode?: string, failureDetailCode?: string) => void
+  finished: (runId: string, status: 'failed' | 'abandoned' | 'skipped', completedAt?: string, failureCode?: string, failureDetailCode?: string) => void
 }>
 
 export function createRunLogRecorder(input: Readonly<{
@@ -27,7 +27,7 @@ export function createRunLogRecorder(input: Readonly<{
 }>): RunLogRecorder {
   const { database, workLogPoints, runUsageInputsOf } = input
 
-  function write(runId: string, event: 'start' | 'finish' | 'fail' | 'stop', occurredAt: string, detailRefExtra?: Readonly<Record<string, unknown>>): void {
+  function write(runId: string, event: 'start' | 'finish' | 'fail' | 'stop' | 'skip', occurredAt: string, detailRefExtra?: Readonly<Record<string, unknown>>): void {
     const row: RunLogRow | undefined = workLogPoints.runLogRowFor(
       runId,
       event === 'start' ? 'running' : event === 'finish' ? 'succeeded' : event === 'fail' ? 'failed' : 'abandoned'
@@ -55,20 +55,23 @@ export function createRunLogRecorder(input: Readonly<{
           payload: row.payload ?? {}
         })
       } else if (event === 'fail') handle.fail('', extra)
+      else if (event === 'skip') handle.stop('', { ...extra, terminal: 'skipped' })
       else handle.stop('', extra)
       return
     }
+    const recordEvent = event === 'skip' ? 'stop' : event
     appendNextRecord(
       {
         workKey: row.workKey,
         actorId: row.actorKey,
-        event,
+        event: recordEvent,
         occurredAt,
         titleKey: row.titleKey,
         ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
         detailRef,
         payload: row.payload ?? {},
-        moduleId: row.moduleId
+        moduleId: row.moduleId,
+        ...(event === 'skip' ? { terminal: 'skipped' as const } : {})
       },
       { throwOnFailure: true }
     )
@@ -86,7 +89,7 @@ export function createRunLogRecorder(input: Readonly<{
       const reconciled = failureDetailCode !== undefined && RECONCILED_RUN_DETAIL_CODES.includes(failureDetailCode)
       const endedAt = completedAt ?? run?.startedAt ?? run?.queuedAt ?? new Date().toISOString()
       const occurredAt = reconciled ? run?.startedAt ?? run?.queuedAt ?? endedAt : endedAt
-      write(runId, status === 'failed' ? 'fail' : 'stop', occurredAt, {
+      write(runId, status === 'failed' ? 'fail' : status === 'skipped' ? 'skip' : 'stop', occurredAt, {
         ...(failureCode === undefined ? {} : { failureCode }),
         ...(failureDetailCode === undefined || failureDetailCode === null ? {} : { failureDetailCode }),
         ...(reconciled ? { reconciled: true } : {})

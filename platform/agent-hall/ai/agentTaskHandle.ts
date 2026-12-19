@@ -29,6 +29,11 @@ export type AgentTaskSettlement = Readonly<{
   titleParams?: Readonly<Record<string, string | number | boolean | null>>
   detailRef?: Readonly<Record<string, unknown>>
   payload?: Readonly<Record<string, unknown>>
+  /**
+   * 只和 `stop` 搭配：条件不成立所以没干活（`skipped`）——殿上显示「已跳过」而不是「已中止」。
+   * 不给就是原来的 `stopped`；`finish`/`fail` 不看这个字段。
+   */
+  terminal?: 'skipped'
 }>
 
 export type AgentTaskRunInput = Readonly<{
@@ -105,7 +110,7 @@ export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
     usage = addAgentTurnUsage(usage, next)
   }
 
-  const settle = (event: 'finish' | 'fail' | 'stop', payload?: Readonly<Record<string, unknown>>, detailRef?: Readonly<Record<string, unknown>>, extra?: AgentTaskSettlement) => {
+  const settle = (event: 'finish' | 'fail' | 'stop', payload?: Readonly<Record<string, unknown>>, detailRef?: Readonly<Record<string, unknown>>, extra?: AgentTaskSettlement, terminal?: 'skipped') => {
     if (settled) return
     settled = true
     // 用量字段由入口独占：调用方 payload 里的旧 tokens 一律丢掉，换成入口累计值。
@@ -118,7 +123,8 @@ export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
       event,
       occurredAt: extra?.occurredAt ?? rec.now(),
       payload: { ...base, ...agentTurnUsagePayloadOf(usage) },
-      ...(detailRef === undefined ? {} : { detailRef })
+      ...(detailRef === undefined ? {} : { detailRef }),
+      ...(terminal === undefined ? {} : { terminal })
     })
   }
 
@@ -186,7 +192,8 @@ export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
       settle('finish', result.payload, result.detailRef, result)
     },
     fail: (reason: string, extra?: AgentTaskSettlement): void => settle('fail', extra?.payload ?? { reason }, extra?.detailRef, extra),
-    stop: (reason: string, extra?: AgentTaskSettlement): void => settle('stop', extra?.payload ?? { reason }, extra?.detailRef, extra)
+    stop: (reason: string, extra?: AgentTaskSettlement): void =>
+      settle('stop', extra?.payload ?? { reason }, extra?.detailRef, extra, extra?.terminal)
   })
 }
 

@@ -106,11 +106,16 @@ export function failedReasonLineOf(input: Readonly<{
   /**
    * 终态 failed 与 **refused** 都要带原因（界面设计 2026-12-14）：判「不能出」也是合格结论，
    * 读者行上就要看到那句「不写：<原因>」原话，不用点进抽屉才知道为什么。
+   * `skipped`（已跳过）与 `stopped`（已中止，2026-12-20：`stale` 事件过时效走这一档）同样要带原因；
+   * 但它们只认 `payload.detail`（不拿业务 summary 当原因），没有就不编。
    * 成功／进行中保持原样。
    */
-  if (input.status !== 'failed' && input.status !== 'refused') return ''
+  const terminalReason = input.status === 'failed' || input.status === 'refused'
+  const quietReason = input.status === 'skipped' || input.status === 'stopped'
+  if (!terminalReason && !quietReason) return ''
   const detail = typeof input.payload?.detail === 'string' ? input.payload.detail.trim() : ''
-  const raw = detail !== '' ? detail : (input.summary ?? '').trim()
+  const raw = terminalReason ? (detail !== '' ? detail : (input.summary ?? '').trim()) : detail
+  if (quietReason && raw === '') return ''
   const first = (raw.split(/[。\n]/u)[0] ?? '').trim()
   const cleaned = first
     .replace(/create-room-refused\s*[：:]\s*/giu, '')
@@ -119,7 +124,7 @@ export function failedReasonLineOf(input: Readonly<{
     .replace(/\s{2,}/gu, ' ')
     .trim()
   // 只剩英文/码 = 翻不出人话，照实说没记到，不印码。
-  if (cleaned === '' || !/[\u4e00-\u9fa5]/u.test(cleaned)) return input.unrecordedText
+  if (cleaned === '' || !/[\u4e00-\u9fa5]/u.test(cleaned)) return terminalReason ? input.unrecordedText : ''
   // **不截断**（用户 2026-12-14）：原因截了就永远读不到；放不下由组合函数去压对象、由 CSS 给对象省略号。
   return cleaned
 }
