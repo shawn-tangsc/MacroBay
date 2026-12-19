@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isCanonicalOpenInterestTime, type OpenInterestHistoryResult, type OpenInterestWindow } from '../../contracts/openInterestHistory'
 import { chipAnalysisOf, projectDashboardPositioning, projectModuleSignalChip, type DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
 import { toSignalAnalysisBadge, type ModuleSignalAnalysisRead } from '@capabilities/shared-contracts'
-import { trackQuietRevision } from './trackQuietRevision'
+import { trackQuietRevision } from '@platform/ui/async/quietRevision'
 import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 /**

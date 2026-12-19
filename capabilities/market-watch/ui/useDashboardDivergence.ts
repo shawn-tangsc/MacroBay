@@ -2,14 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { MarketDivergenceResult } from '../contracts/marketDivergence'
 import { projectDashboardDivergence, type DashboardDivergenceViewState } from './dashboardDivergenceModel'
+import { trackQuietRevision } from '@platform/ui/async/quietRevision'
 import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
-
-/** 与产品的 `trackQuietRevision` 同一判据：revision 变化＝后台重读，不清空旧读数。 */
-function trackQuietRevision(previous: { current: number | undefined }, revision: number | undefined): boolean {
-  const quiet = previous.current !== undefined && previous.current !== revision
-  previous.current = revision
-  return quiet
-}
 
 /**
  * One query per mount. The reading is as-of a single instant by construction, so re-reading on

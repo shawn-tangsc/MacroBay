@@ -255,7 +255,6 @@
 | `futuresCrowdingRowState.ts` | 足迹/多空比两行的可见性、四态（hidden/loading/ready/empty/unreadable）与按需读前置判据；`CellReadDecision` 取共享契约 |
 | `useDashboardOpenInterest.ts` | 持仓看板读数 hook（24h/7d 窗口、信号 chip 与分析徽章、重试/失败/后台重读）；`signalClient` 由挂载处注入（产品旧路径壳默认接 `moduleSignalClient`） |
 | `useDashboardFundingRateHistory.ts` | 资金费率历史看板读数 hook（首读/后台重读/disabled/waiting 语义） |
-| `trackQuietRevision.ts` | 两支持仓 hook 共用的「后台重读」纯判据（从产品 `useDataChangeRevision` 随迁的本地 helper） |
 
 同目录测试：`futuresCrowdingRequestCache.test.ts`、`intelligenceFuturesCrowdingClient.test.ts`、
 `intelligenceCockpitExtrasClient.test.ts`、`intelligenceFundingRateHistoryClient.test.ts`、

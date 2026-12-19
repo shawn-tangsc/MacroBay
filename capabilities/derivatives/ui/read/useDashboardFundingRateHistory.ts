@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { isCanonicalFundingRateHistoryTime } from '../../contracts/fundingRateHistoryContracts'
 import { projectDashboardFundingRateHistory, type DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
-import { trackQuietRevision } from './trackQuietRevision'
+import { trackQuietRevision } from '@platform/ui/async/quietRevision'
 import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 /**
