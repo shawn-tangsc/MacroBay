@@ -1917,15 +1917,20 @@
   outline-offset: -2px;
 }
 
-/* 背后的源没开启：这一项不可编辑，边框红辉光，整行可点跳到那个源的配置页（用户 2026-11-11）。 */
+/* 背后的源没开启：这一项不可编辑，边框红辉光（用户 2026-11-11）。
+   只有宿主提供了「跳到该源配置」的回调、整行确实是按钮时，才给指针与悬停底色；
+   缺回调时是纯展示行，不能看起来还可点。 */
 .business-card__row[data-source-disabled='true'] {
   border-color: color-mix(in srgb, var(--danger) 60%, var(--border));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent),
     0 0 10px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.business-card__row[data-source-disabled='true'][role='button'] {
   cursor: pointer;
 }
 
-.business-card__row[data-source-disabled='true']:hover {
+.business-card__row[data-source-disabled='true'][role='button']:hover {
   background: color-mix(in srgb, var(--danger) 10%, var(--surface-soft));
 }
 
