@@ -1,9 +1,9 @@
 import { dialNeedleRotationDeg, dialValueAngleDeg } from '@platform/ui/dial/scale'
 import { fearGreedDialGeometry, fearGreedDialScale } from './fearGreedDialScale'
 
-import arcUrl from './assets/fear-greed-arc.png'
-import knobUrl from './assets/fear-greed-knob.png'
-import needleUrl from './assets/fear-greed-needle.png'
+import arcUrl from '../../../../assets/capabilities/sentiment/fear-greed-arc.png'
+import knobUrl from '../../../../assets/capabilities/sentiment/fear-greed-knob.png'
+import needleUrl from '../../../../assets/capabilities/sentiment/fear-greed-needle.png'
 
 /**
  * 恐惧贪婪仪表：金属拟物弧 + 位图针 + 中央旋钮（用户 2026-12-08）。

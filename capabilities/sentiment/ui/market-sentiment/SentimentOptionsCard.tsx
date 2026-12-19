@@ -8,23 +8,24 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
+import type { IdentityBadgeData } from '@platform/ui/components/identity-badge'
 import type {
   DvolCardSection,
   DvolReadingView,
   OptionSkewCardSection,
   SentimentOptionsCardResult
-} from '../../../../contracts/intelligenceQueryContracts'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { cardZodiacIdentityFor } from '../../../pages/intelligence/cardZodiacIdentity'
-import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
-import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
-import { deribitOptionsUrl } from '../../../pages/intelligence/optionsExpiryVenueLink'
+} from '../../browser'
+import { useSentimentText } from '../../i18n'
+import type { DashboardSentimentOptionsState } from '../read/useDashboardSentimentOptionsCard'
+import type { DashboardFearGreedState } from '../read/dashboardFearGreedModel'
+import { deribitOptionsUrl } from './optionsExpiryVenueLink'
+import { fearGreedIdentity } from './fearGreedIdentity'
+import { defensivePremiumCardText, type DefensivePremiumCardText } from './defensivePremiumCardText'
 import { SentimentGauge } from './SentimentGauge'
 import { ChartPlaceholder, FearGreedChart, SkewChart } from './DefensivePremiumCharts'
 import { buildVolatilityOverlay } from './defensivePremiumVolatility'
-import type { SourceCellOff } from '../shared/sourceCellOff'
-import type { DefensivePremiumCardText } from './defensivePremiumCardText'
-import '../../../shared/styles/sourceAvailability.css'
+import type { SourceCellOff } from './sourceCellOff'
+import './sourceAvailability.css'
 import './defensivePremiumVolatility.css'
 import './defensivePremiumDvol.css'
 
@@ -96,16 +97,17 @@ const SKEW_HEADING_ID = 'mi-defensive-premium-skew-heading'
  *
  * 两条线各画各的轴：指数 0–100 和百分点不能叠在一张图上。偏斜没接入就写未接入，不画一条假平线。
  */
-export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cellOff }: Readonly<{
+export function SentimentOptionsCard({ state, onRefresh, onViewSource, cellOff, identity }: Readonly<{
   state: DashboardSentimentOptionsState
-  text: DefensivePremiumCardText
   onRefresh: () => void
   onViewSource: () => void
   cellOff?: SourceCellOff
+  /** 卡头身份数据；缺省用包内寅虎身份。 */
+  identity?: IdentityBadgeData
 }>): React.ReactElement {
-  const dataText = useProductTextKey()
-  // 身份解析（哪只动物配这个模块）归产品；徽记的画法在平台件里。
-  const zodiacIdentity = cardZodiacIdentityFor({ moduleId: 'fear-greed' }, dataText)
+  const { language, resolve: dataText } = useSentimentText()
+  const text = defensivePremiumCardText(language)
+  const zodiacIdentity = identity ?? fearGreedIdentity(language)
   /** 偏斜格名点开的地址（Deribit 的 BTC 期权页）；来源定义表给不出基址时是 undefined，退回纯文字。 */
   const skewSourceUrl = deribitOptionsUrl('BTC')
   const result = state.state === 'available' ? state.result : undefined

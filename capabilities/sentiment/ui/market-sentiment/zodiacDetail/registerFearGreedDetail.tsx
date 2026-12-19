@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react'
 
 import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { registerHallDetailContent, resolveHallDetailDefault } from '@platform/agent-hall/desktop/detailRegistry'
+import { registerHallDetailContent, resolveHallDetailDefault, type HallDetailView } from '@platform/agent-hall/desktop/detailRegistry'
+import { resolveSentimentText, type SentimentTextLanguage } from '../../../i18n'
 import { FearGreedDetailBody } from './FearGreedDetailBody'
 import { fearGreedDetailOf, type FearGreedDetailAnalysis, type FearGreedDetailFact, type FearGreedDetailView } from './fearGreedDetailModel'
 
@@ -17,7 +18,7 @@ import { fearGreedDetailOf, type FearGreedDetailAnalysis, type FearGreedDetailFa
  * 数据从 `WorkLogDetail.analysis` 取（殿开发落的那一块）：没有它时不解出视图，内容区留空。
  * 这一层只做「detail → 模型」的适配与运行时形状检查，样式与文案在组件和文案表里。
  */
-type DetailWithAnalysis = WorkLogDetail & Readonly<{ analysis?: unknown }>
+type DetailWithAnalysis = HallDetailView & Readonly<{ analysis?: unknown }>
 
 function isFact(value: unknown): value is FearGreedDetailFact {
   if (value === null || typeof value !== 'object') return false
@@ -27,7 +28,7 @@ function isFact(value: unknown): value is FearGreedDetailFact {
 }
 
 /** 运行时收窄：字段类型不对的部分整块丢掉，不猜、不补默认值。 */
-export function analysisOfDetail(detail: WorkLogDetail): FearGreedDetailAnalysis | undefined {
+export function analysisOfDetail(detail: HallDetailView): FearGreedDetailAnalysis | undefined {
   const raw = (detail as DetailWithAnalysis).analysis
   if (raw === null || typeof raw !== 'object') return undefined
   const candidate = raw as Record<string, unknown>
@@ -56,15 +57,14 @@ export function analysisOfDetail(detail: WorkLogDetail): FearGreedDetailAnalysis
   }
 }
 
-function FearGreedDetailContent(props: Readonly<{
-  view: FearGreedDetailView
-  resolveText: (key: string, params?: Record<string, string | number>) => string
-}>): ReactElement {
+function FearGreedDetailContent(props: Readonly<{ view: FearGreedDetailView }>): ReactElement {
+  const language = useShellLanguage() as SentimentTextLanguage
   const timeZone = useShellTimeZone()
+  const resolveText = (key: string, params?: Record<string, string | number>) => resolveSentimentText(language, key, params)
   return (
     <FearGreedDetailBody
       view={props.view}
-      resolveText={props.resolveText}
+      resolveText={resolveText}
       formatInstant={(iso) => formatShellCompactInstant(iso, { timeZone })}
     />
   )
@@ -77,6 +77,6 @@ export function registerFearGreedDetail(): void {
     const view = fearGreedDetailOf(analysisOfDetail(detail))
     // 没有 `analysis` 时退回壳的通用默认块（数据缺席不能把原来的默认字段块顶成空槽）。
     if (view === undefined) return resolveHallDetailDefault('zodiac-tiger')?.(detail, resolveText) ?? null
-    return <FearGreedDetailContent view={view} resolveText={resolveText} />
+    return <FearGreedDetailContent view={view} />
   })
 }

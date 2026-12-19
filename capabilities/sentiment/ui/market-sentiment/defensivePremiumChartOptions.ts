@@ -2,7 +2,7 @@ import type { ComposeOption } from 'echarts/core'
 import type { LineSeriesOption } from 'echarts/charts'
 import type { GridComponentOption, TooltipComponentOption } from 'echarts/components'
 
-import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../browser'
 import { CHART_FONT_FAMILY as FONT } from './defensivePremiumChartTheme'
 import type { ChartFonts, ChartPalette } from './defensivePremiumChartTheme'
 import { fitSkewAxis } from './skewAxisFit'

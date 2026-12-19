@@ -4,6 +4,7 @@ export const sentimentCopyZh = {
     "intelligence": {
       "portal": {
         "dashboard": {
+          "sentiment": {"title": "市场情绪", "fearGreed": "恐惧与贪婪", "observedAt": "观测时间", "gaugeMarkers": {"fear": "极恐", "neutral": "中性", "greed": "极贪"}},
           "defensivePremium": {
             "title": "恐惧与防跌溢价",
             "titleInfo": "把「恐惧与贪婪」和「BTC 期权的防跌溢价」放在一起读：一边是市场怕不怕，一边是买下跌保护贵不贵。它回答情绪落在哪一档、保费在往哪边动，以及两者合起来是什么局面——只表达组合，不给方向，也不给买卖点。两半口径不同：恐惧贪婪是全球加密情绪指数，防跌溢价来自 BTC、Deribit 单所的期权；两者不能相加，也不能互相印证；两半各自怎么读，看那一格自己的 ⓘ。两半的日期都是数据源日（UTC）。数据来源：恐惧贪婪来自 Alternative.me，偏斜来自 Deribit。",
@@ -171,6 +172,9 @@ export const sentimentCopyZh = {
               }
             }
           }
+        },
+        "analysisWorkspace": {
+          "triggerOrigin": {"zodiac": {"fear-greed": "寅虎"}}
         },
         "data": {
           "sourcesNotEnabledWithSource": "来源没有启用（{source}）",

@@ -7,11 +7,10 @@ import { describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
-import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
+import type { DashboardSentimentOptionsState } from '../read/useDashboardSentimentOptionsCard'
 import { defensivePremiumCardText } from './defensivePremiumCardText'
 import { SentimentOptionsCard } from './SentimentOptionsCard'
-import type { DvolCardSection } from '../../../../contracts/intelligenceQueryContracts'
+import type { DvolCardSection } from '../../browser'
 
 /**
  * DVOL 那一条（用户 2026-12-13 拍定 B：偏斜读数行下另起一行）。
@@ -57,7 +56,6 @@ function render(language: 'zh-CN' | 'en-US', value: DashboardSentimentOptionsSta
       timeZone: 'UTC',
       children: createElement(SentimentOptionsCard, {
         state: value,
-        text: defensivePremiumCardText(productText[language].pages.intelligence.portal.dashboard),
         onRefresh: () => undefined,
         onViewSource: () => undefined
       })
@@ -231,7 +229,7 @@ describe('DVOL 那一行的结构（用户 2026-12-13 截图「怎么都这样�
     /* 结构断言看不出「行内还能断」，所以这一条直接钉样式文件里那两条**只作用于本行**的规则：
        整行不许 `overflow-wrap: anywhere`（上次「截 / 至」被拆开就是它），时刻那段必须 nowrap。
        拿掉其中任意一条这条就红——真机上再量一次是界面设计那一签的事。 */
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/market-sentiment/defensivePremiumDvol.css', 'utf8')
+    const css = readFileSync('capabilities/sentiment/ui/market-sentiment/defensivePremiumDvol.css', 'utf8')
     const row = /\.mi-defensive-premium__dvol \{([\s\S]*?)\}/.exec(css)?.[1] ?? ''
     expect(row).not.toContain('overflow-wrap: anywhere')
     const asOf = /\.mi-defensive-premium__dvol-asof \{([\s\S]*?)\}/.exec(css)?.[1] ?? ''

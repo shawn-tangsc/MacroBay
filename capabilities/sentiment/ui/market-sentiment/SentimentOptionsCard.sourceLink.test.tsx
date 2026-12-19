@@ -6,11 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
-import { deribitOptionsUrl } from '../../../pages/intelligence/optionsExpiryVenueLink'
+import { deribitOptionsUrl } from './optionsExpiryVenueLink'
 import { defensivePremiumCardText } from './defensivePremiumCardText'
 import { SentimentOptionsCard } from './SentimentOptionsCard'
-import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
+import type { DashboardSentimentOptionsState } from '../read/useDashboardSentimentOptionsCard'
 
 /**
  * 「BTC 期权偏斜（Deribit）」这个格名必须真的渲染成一个链接（用户 2026-11-27）。
@@ -23,7 +22,7 @@ import type { DashboardSentimentOptionsState } from '../../../pages/intelligence
  * 如果哪天有人把「答不出来」改成画空链接，读者点了没反应，这条会红。
  */
 /** 卡面文案由宿主装配（档位词来自同一份 `fearGreed`），这里走同一条装配，不手搓第二套。 */
-const text = defensivePremiumCardText(productText['zh-CN'].pages.intelligence.portal.dashboard)
+const text = defensivePremiumCardText('zh-CN')
 
 const available: DashboardSentimentOptionsState = {
   state: 'available',
@@ -49,7 +48,7 @@ function render(state: DashboardSentimentOptionsState): string {
     children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(SentimentOptionsCard, {
-        state, text, onRefresh: () => undefined, onViewSource: () => undefined
+        state, onRefresh: () => undefined, onViewSource: () => undefined
       })
     })
   }))

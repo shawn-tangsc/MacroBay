@@ -28,7 +28,7 @@ const SOURCE_LABEL = '0xRouter 聚合行情'
 
 const CALL_SITES = [
   'capabilities/funds-ledger/ui/capitalTables.tsx',
-  'products/market-intelligence/desktop/features/industry/market-sentiment/SentimentOptionsCard.tsx'
+  'capabilities/sentiment/ui/market-sentiment/SentimentOptionsCard.tsx'
 ]
 
 describe('「这一格没启用」的句子', () => {

@@ -1,4 +1,4 @@
-import type { CockpitDialScale } from '../../../../contracts/cockpitDialScale'
+import type { DialScale } from '@platform/ui/dial/scale'
 
 /**
  * 恐惧贪婪那只弧表的量程（用户 2026-12-08 换金属拟物仪表）。
@@ -17,7 +17,7 @@ import type { CockpitDialScale } from '../../../../contracts/cockpitDialScale'
  *
  * 所以整条弧是 **−19.5° … 197.5°，跨度 217°**（不是 180°：切图两端向下垂过了水平线）。
  *
- * 换算到 `CockpitDialScale` 的坐标系（SVG：0° = 三点钟、**顺时针**为正）：
+ * 换算到 `DialScale` 的坐标系（SVG：0° = 三点钟、**顺时针**为正）：
  * 左端（0 分，恐惧）＝ 360 − 197.5 = **162.5°**，右端（100 分，贪婪）＝ **19.5°**；
  * 从 0 分走到 100 分是**顺时针增加**，中途经过弧顶（270° = 正上），所以 `sweepDeg` 是 **+217**。
  *
@@ -25,7 +25,7 @@ import type { CockpitDialScale } from '../../../../contracts/cockpitDialScale'
  * - 0 分 → 针转 252.5°（左偏下），6 分 → 265.5°（仍在左侧）；
  * - 50 分 → 针转 1°（几乎正上）——**不许出现「6 分指在中间」**。
  */
-export const fearGreedDialScale: CockpitDialScale = Object.freeze({
+export const fearGreedDialScale: DialScale = Object.freeze({
   minimum: 0,
   maximum: 100,
   startDeg: 162.5,

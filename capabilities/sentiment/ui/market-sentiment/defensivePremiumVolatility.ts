@@ -1,4 +1,4 @@
-import type { FearGreedSeriesPoint, VixCardSection } from '../../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSeriesPoint, VixCardSection } from '../../browser'
 
 /**
  * 恐惧贪婪图上叠 VIX 的**归一化模型**（用户 2026-12-13 拍定：单轴、同一窗口起点 = 100）。

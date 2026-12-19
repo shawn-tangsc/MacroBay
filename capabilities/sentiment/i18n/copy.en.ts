@@ -4,6 +4,7 @@ export const sentimentCopyEn = {
     "intelligence": {
       "portal": {
         "dashboard": {
+          "sentiment": {"title": "Market sentiment", "fearGreed": "Fear & Greed", "observedAt": "Observed at", "gaugeMarkers": {"fear": "Extreme fear", "neutral": "Neutral", "greed": "Extreme greed"}},
           "defensivePremium": {
             "title": "Fear & Greed and Downside Premium",
             "titleInfo": "Read the Fear & Greed index together with the cost of downside protection from BTC options: one side is how afraid the market is, the other is how expensive it is to insure against a fall. It answers which band sentiment sits in, which way the premium is moving, and what the two together describe — the pairing only, with no direction and no trade signal. The two halves measure different things: Fear & Greed is a global crypto sentiment index, while the downside premium comes from BTC options on Deribit alone; they cannot be added together or used to confirm each other — how to read each half is in that half's own ⓘ. Dates on both halves are the data source's day (UTC). Sources: Fear & Greed from Alternative.me; skew from Deribit.",
@@ -171,6 +172,9 @@ export const sentimentCopyEn = {
               }
             }
           }
+        },
+        "analysisWorkspace": {
+          "triggerOrigin": {"zodiac": {"fear-greed": "Tiger"}}
         },
         "data": {
           "sourcesNotEnabledWithSource": "The source is off ({source})",

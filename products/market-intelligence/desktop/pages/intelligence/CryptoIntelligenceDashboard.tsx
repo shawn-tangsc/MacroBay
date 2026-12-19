@@ -66,8 +66,8 @@ import { createPortal } from 'react-dom'
 import { MacroIndicatorDrawer, type CalendarDrawerRequest } from './MacroIndicatorDrawer'
 import { useCurveReleaseEvents } from './useCurveReleaseEvents'
 import { DashboardMacroRow } from './DashboardMacroRow'
-import { SentimentOptionsCard } from '../../features/industry/market-sentiment/SentimentOptionsCard'
-import { defensivePremiumCardText } from '../../features/industry/market-sentiment/defensivePremiumCardText'
+import { SentimentOptionsCard } from '@capabilities/sentiment/ui'
+import { cardZodiacIdentityFor } from './cardZodiacIdentity'
 import { useDashboardSentimentOptionsCard } from './useDashboardSentimentOptionsCard'
 import { useCoalescedRevision } from './useCoalescedRevision'
 import { intelligenceSentimentOptionsCardClient, type IntelligenceSentimentOptionsCardClient } from '../../shared/ipc/intelligenceSentimentOptionsCardClient'
@@ -450,7 +450,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       {/* 恐惧与防跌溢价：整行一条带，落在「同一起点收益率」之后、资金面之前（界面定稿落法 A）。
           卡里左半就是原来资金面带里那副仪表：读口、组件、锚点都只此一份。 */}
       <div className="mi-crypto-dashboard__defensive-premium-row">
-        <SentimentOptionsCard state={sentimentOptions.state} text={defensivePremiumCardText(text)}
+        <SentimentOptionsCard state={sentimentOptions.state} identity={cardZodiacIdentityFor({ moduleId: 'fear-greed' }, resolveProductKey)}
           onRefresh={sentimentOptions.reload} onViewSource={() => onManageSource()}
           {...(fearGreedCellOff === undefined ? {} : { cellOff: fearGreedCellOff })} />
       </div>

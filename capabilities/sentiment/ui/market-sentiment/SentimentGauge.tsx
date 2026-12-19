@@ -1,8 +1,8 @@
 import { LoadingSpinner } from '@platform/ui/components/loading'
 
-import type { FearGreedSnapshotBucket } from '../../../../contracts/intelligenceQueryContracts'
-import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
-import type { SourceCellOff } from '../shared/sourceCellOff'
+import type { FearGreedSnapshotBucket } from '../../browser'
+import type { DashboardFearGreedState } from '../read/dashboardFearGreedModel'
+import type { SourceCellOff } from './sourceCellOff'
 import { FearGreedDial } from './FearGreedDial'
 
 /**

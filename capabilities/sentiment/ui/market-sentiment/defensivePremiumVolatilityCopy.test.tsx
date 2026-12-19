@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
-import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
+import type { DashboardSentimentOptionsState } from '../read/useDashboardSentimentOptionsCard'
 import { defensivePremiumCardText } from './defensivePremiumCardText'
 import { SentimentOptionsCard } from './SentimentOptionsCard'
 
@@ -69,7 +68,6 @@ function renderWith(value: DashboardSentimentOptionsState): string {
       timeZone: 'UTC',
       children: createElement(SentimentOptionsCard, {
         state: value,
-        text: defensivePremiumCardText(productText['zh-CN'].pages.intelligence.portal.dashboard),
         onRefresh: () => undefined,
         onViewSource: () => undefined
       })
@@ -84,7 +82,6 @@ function render(language: 'zh-CN' | 'en-US', value: DashboardSentimentOptionsSta
       timeZone: 'UTC',
       children: createElement(SentimentOptionsCard, {
         state: value,
-        text: defensivePremiumCardText(productText[language].pages.intelligence.portal.dashboard),
         onRefresh: () => undefined,
         onViewSource: () => undefined
       })

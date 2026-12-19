@@ -154,7 +154,7 @@ describe('the four board cards mount the same identity', () => {
       "moduleId: 'market-state'"
     ],
     [
-      'products/market-intelligence/desktop/features/industry/market-sentiment/SentimentOptionsCard.tsx',
+      'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
       "moduleId: 'fear-greed'"
     ],
     [

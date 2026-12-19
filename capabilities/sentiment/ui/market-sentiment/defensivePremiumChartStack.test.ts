@@ -10,11 +10,11 @@ import { CHART_MODULES } from './DefensivePremiumCharts'
 import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 
 const root = process.cwd()
-const OPTIONS_FILE = 'products/market-intelligence/desktop/features/industry/market-sentiment/defensivePremiumChartOptions.ts'
-const CHARTS_FILE = 'products/market-intelligence/desktop/features/industry/market-sentiment/DefensivePremiumCharts.tsx'
+const OPTIONS_FILE = 'capabilities/sentiment/ui/market-sentiment/defensivePremiumChartOptions.ts'
+const CHARTS_FILE = 'capabilities/sentiment/ui/market-sentiment/DefensivePremiumCharts.tsx'
 /** 第二条 echarts 栈：跨资产同起点收益率图（自带 `CHART_MODULES` 注册守卫）。 */
-const CROSS_CHARTS_FILE = 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetReturnChart.tsx'
-const CROSS_OPTIONS_FILE = 'products/market-intelligence/desktop/features/industry/cross-asset/crossAssetReturnChartOptions.ts'
+const CROSS_CHARTS_FILE = 'capabilities/market-watch/ui/CrossAssetReturnChart.tsx'
+const CROSS_OPTIONS_FILE = 'capabilities/market-watch/ui/crossAssetReturnChartOptions.ts'
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
@@ -28,7 +28,7 @@ function sourceFiles(directory: string): string[] {
 
 /** 仓库里所有 `echarts` 的 import / require（只认代码行，不认注释与字符串断言）。 */
 function echartsImporters(): string[] {
-  const roots = ['apps', 'platform', 'products'].map(name => resolve(root, name))
+  const roots = ['apps', 'platform', 'products', 'capabilities'].map(name => resolve(root, name))
   const hit = new Set<string>()
   for (const directory of roots) {
     for (const file of sourceFiles(directory)) {

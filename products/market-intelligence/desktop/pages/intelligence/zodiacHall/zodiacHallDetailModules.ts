@@ -12,7 +12,7 @@ import { allAgentRoles } from '../../../../contracts/agentRoles'
 
 import './zodiacHallDetailDefaults'
 import '@capabilities/we-media/ui'
-import { registerFearGreedDetail } from '../../../features/industry/market-sentiment/zodiacDetail/registerFearGreedDetail'
+import { registerFearGreedDetail } from '@capabilities/sentiment/ui'
 
 // 发稿线两个详情页已搬进能力包（W5）：角色显示名与帖子库读口由产品在挂载时注入，
 // 能力包自己不 import 产品（注册由 `@capabilities/we-media/ui` 的副作用完成）。

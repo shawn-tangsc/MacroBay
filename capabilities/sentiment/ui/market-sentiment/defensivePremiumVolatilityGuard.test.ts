@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import type { FearGreedSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSeriesPoint } from '../../browser'
 import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 import { fearGreedChartOption } from './defensivePremiumChartOptions'
 import { CHART_FONTS_FALLBACK } from './defensivePremiumChartTheme'
 import { buildVolatilityOverlay, VOLATILITY_AXIS_STEP } from './defensivePremiumVolatility'
-import { volatilityWindowOf } from '../../../../contracts/sentimentVolatilityWindow'
+import { volatilityWindowOf } from '../../browser'
 
 const day = (value: string): string => value
 

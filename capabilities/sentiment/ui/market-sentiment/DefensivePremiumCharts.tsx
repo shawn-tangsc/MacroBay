@@ -6,7 +6,7 @@ import { SVGRenderer } from 'echarts/renderers'
 
 import { LoadingState } from '@platform/ui/components/loading'
 
-import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../browser'
 import type { VolatilityOverlay } from './defensivePremiumVolatility'
 import type { ChartFonts, ChartOption, ChartPalette } from './defensivePremiumChartOptions'
 import { fearGreedChartOption, readChartFonts, readChartPalette, skewChartOption } from './defensivePremiumChartOptions'

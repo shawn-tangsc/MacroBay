@@ -5,8 +5,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
-import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
+import { sentimentText } from '../../i18n/tables'
+import type { DashboardFearGreedState } from '../read/dashboardFearGreedModel'
 import { SentimentGauge } from './SentimentGauge'
 import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 import { CHART_FONTS_FALLBACK } from './defensivePremiumChartOptions'
@@ -21,7 +21,7 @@ import { fearGreedDialGeometry, fearGreedDialScale } from './fearGreedDialScale'
  * 与两侧格名同一行、行高 22），所以画布仍占满 168、与两侧走势图等高居中。图本身是装饰（aria-hidden）。
  * 日期、状态词、三个区间标签都不在这里——日期归恐惧贪婪格。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard
+const text = sentimentText['zh-CN'].pages.intelligence.portal.dashboard
 const buckets = text.fearGreed.buckets
 const observedAt = '2026-08-04T10:00:00.000Z'
 const available: DashboardFearGreedState = { state: 'available', score: 22, bucket: 'extreme-fear', observedAt }
