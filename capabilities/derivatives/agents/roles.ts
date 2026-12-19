@@ -5,6 +5,7 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；漂移由产品侧
  * `derivativesPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type DerivativesAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -29,5 +30,28 @@ export const derivativesAgentDeclarations: readonly DerivativesAgentDeclaration[
     roleTitle: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
     color: 'teal', avatar: 'assets/avatars/zodiac-dog.jpg', order: 1100,
     skills: Object.freeze(['positioning'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const derivativesAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "open-interest",
+    emoji: "🐶",
+    zh: "戌狗",
+    en: "Dog",
+    agentId: "zodiac-dog",
+    color: "teal",
+    title: "戌狗 · 合约赌坊",
+    beastAge: 1450,
+    formAge: 40,
+    heightCm: 178,
+    moduleName: "合约赌坊",
+    moduleNameEn: "Contract desk",
+    description: "看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。",
+    skillIds: ["positioning-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_open_interest_history", "get_funding_rate_history", "get_daily_pulse", "get_market_analysis_context", "get_source_health"],
+    order: "1100",
+    avatar: "assets/avatars/zodiac-dog.jpg"
   })
 ])

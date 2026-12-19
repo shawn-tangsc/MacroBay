@@ -354,3 +354,5 @@ export {
   eventWatchAgentDeclarations, eventWatchCapabilityManifest, EVENT_WATCH_OX_AGENT_ID,
   type EventWatchAgentDeclaration, type EventWatchCapabilityManifest
 } from './capability.manifest'
+
+export { eventWatchAgentRoles } from './agents/roles'

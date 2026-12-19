@@ -8,6 +8,7 @@
  * 技能已随 fear-greed 技能搬入本包 `skills/fear-greed`；产品共享表
  * `contracts/agentSkills.ts` 的模块路径行由所有者改到本包入口。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type SentimentAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -31,5 +32,27 @@ export const sentimentAgentDeclarations: readonly SentimentAgentDeclaration[] = 
     roleTitle: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
     color: 'red', order: 300,
     skills: Object.freeze(['fear-greed', 'plain-speech'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const sentimentAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "fear-greed",
+    emoji: "🐯",
+    zh: "寅虎",
+    en: "Tiger",
+    agentId: "zodiac-tiger",
+    color: "red",
+    title: "寅虎 · 情绪交易所",
+    beastAge: 980,
+    formAge: 29,
+    heightCm: 190,
+    moduleName: "情绪交易所",
+    moduleNameEn: "Sentiment exchange",
+    description: "看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。",
+    skillIds: ["fear-greed-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_fear_greed_snapshot", "get_sentiment_options_card", "get_daily_pulse", "get_latest_conclusion", "get_evidence_excerpt"],
+    order: "0300"
   })
 ])

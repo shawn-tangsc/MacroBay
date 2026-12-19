@@ -7,3 +7,5 @@
 export { tradingDeskCapabilityManifest } from './capability.manifest'
 export type { TradingDeskAgentDeclaration, TradingDeskCapabilityManifest } from './capability.manifest'
 export { TRADING_DESK_PIG_AGENT_ID, tradingDeskAgentDeclarations } from './agents/roles'
+
+export { tradingDeskAgentRoles } from './agents/roles'

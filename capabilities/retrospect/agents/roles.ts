@@ -7,6 +7,7 @@
  * 好让显示名册（注册表驱动）与殿里的岗位格有据可依。产品 `contracts/agentRoles.ts`
  * 保留旧行双轨（C3 才切注册表），漂移由产品侧 `retrospectPackageManifest.test.ts` 逐项对齐。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type RetrospectAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -30,5 +31,28 @@ export const retrospectAgentDeclarations: readonly RetrospectAgentDeclaration[] 
     roleTitle: Object.freeze({ 'zh-CN': '复盘台', 'en-US': 'Review desk' }),
     color: 'brown', order: 700,
     skills: Object.freeze(['daily-review', 'plain-speech'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const retrospectAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "dailyReview",
+    emoji: "🐴",
+    zh: "午马",
+    en: "Horse",
+    agentId: "zodiac-horse",
+    color: "brown",
+    title: "午马 · 复盘台",
+    beastAge: 2100,
+    formAge: 38,
+    heightCm: 195,
+    moduleName: "复盘台",
+    moduleNameEn: "Review desk",
+    enabled: false,
+    description: "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。",
+    skillIds: ["daily-review-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "query_macro_calendar", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
+    order: "0700"
   })
 ])

@@ -64,3 +64,5 @@ export {
   sessionOpenReadingCapabilities,
   sessionOpenReadingOwnerOf
 } from './analysis/sessionOpenReadings'
+
+export { marketOpenAgentRoles } from './agents/roles'

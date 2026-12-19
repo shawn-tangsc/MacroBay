@@ -5,6 +5,7 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；显示名册已从本包声明
  * 经能力注册表构建。漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type FundsLedgerAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -27,5 +28,27 @@ export const fundsLedgerAgentDeclarations: readonly FundsLedgerAgentDeclaration[
     roleTitle: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
     color: 'yellow', order: 800,
     skills: Object.freeze(['funds'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const fundsLedgerAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "capital",
+    emoji: "🐐",
+    zh: "未羊",
+    en: "Goat",
+    agentId: "zodiac-goat",
+    color: "yellow",
+    title: "未羊 · 资金账房",
+    beastAge: 760,
+    formAge: 36,
+    heightCm: 160,
+    moduleName: "资金账房",
+    moduleNameEn: "Funds ledger",
+    description: "看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。",
+    skillIds: ["funds-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_capital_conditions_snapshot", "get_daily_pulse", "get_market_analysis_context", "get_source_health", "get_evidence_excerpt"],
+    order: "0800"
   })
 ])

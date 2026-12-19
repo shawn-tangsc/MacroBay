@@ -100,3 +100,5 @@ export * from './store/marketStateStepNames'
 export * from './store/marketStateWorkLogContentOfRun'
 export * from './store/marketStateRuleWorkLogContent'
 export * from './jobs/marketStateWeeklyRegimeJob'
+
+export { marketWatchAgentRoles } from './agents/roles'

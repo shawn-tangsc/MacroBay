@@ -75,3 +75,5 @@ export {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, derivativesCapabilityManifest,
   type DerivativesAgentDeclaration, type DerivativesCapabilityManifest, type DerivativesSourceDeclaration
 } from './capability.manifest'
+
+export { derivativesAgentRoles } from './agents/roles'

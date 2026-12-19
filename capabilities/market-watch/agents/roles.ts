@@ -5,6 +5,7 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；漂移由产品侧
  * `marketWatchPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type MarketWatchAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -27,5 +28,27 @@ export const marketWatchAgentDeclarations: readonly MarketWatchAgentDeclaration[
     roleTitle: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
     color: 'sky', order: 100,
     skills: Object.freeze(['market-state'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const marketWatchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "market-state",
+    emoji: "🐭",
+    zh: "子鼠",
+    en: "Rat",
+    agentId: "zodiac-rat",
+    color: "sky",
+    title: "子鼠 · 行情观察台",
+    beastAge: 720,
+    formAge: 34,
+    heightCm: 118,
+    moduleName: "行情观察台",
+    moduleNameEn: "Market watch",
+    description: "看 BTC/ETH 与跨资产的相对强弱和当下状态；读数带出处与时点，判不出就说不判。",
+    skillIds: ["market-state-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_market_analysis_context", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "get_market_divergence", "get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_evidence_excerpt", "get_source_health"],
+    order: "0100"
   })
 ])

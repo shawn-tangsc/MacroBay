@@ -68,3 +68,5 @@ export * from './policy-path/policyPathQueryService'
 export * from './policy-path/policyPathRuntime'
 export * from './signals/ustRatesSignal'
 export * from './analysis/providerReleaseSurprisePolicy'
+
+export { macroResearchAgentRoles } from './agents/roles'

@@ -5,6 +5,7 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；漂移由产品侧
  * `macroResearchPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type MacroResearchAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -27,5 +28,27 @@ export const macroResearchAgentDeclarations: readonly MacroResearchAgentDeclarat
     roleTitle: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
     color: 'periwinkle', order: 500,
     skills: Object.freeze(['macro-event-analysis', 'plain-speech'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const macroResearchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "macro-calendar",
+    emoji: "🐉",
+    zh: "辰龙",
+    en: "Dragon",
+    agentId: "zodiac-dragon",
+    color: "periwinkle",
+    title: "辰龙 · 宏观研究所",
+    beastAge: 3600,
+    formAge: 45,
+    heightCm: 205,
+    moduleName: "宏观研究所",
+    moduleNameEn: "Macro research",
+    description: "按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。",
+    skillIds: ["macro-event-analysis-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_macro_market_snapshot", "get_macro_rates_snapshot", "get_policy_path", "explain_figure", "query_macro_calendar", "get_market_analysis_context"],
+    order: "0500"
   })
 ])

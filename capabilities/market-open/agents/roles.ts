@@ -7,6 +7,7 @@
  *
  * 技能随 ⑤ 层搬进本包后再补到这里的 `skills`（文件没到位前先声明会被构建期校验判红）。
  */
+import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
 export type MarketOpenAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -30,5 +31,27 @@ export const marketOpenAgentDeclarations: readonly MarketOpenAgentDeclaration[] 
     roleTitle: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
     color: 'lime', order: 1000,
     skills: Object.freeze(['session-open', 'plain-speech'])
+  })
+])
+
+/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
+export const marketOpenAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
+  Object.freeze({
+    zodiacKey: "scheduledOpen",
+    emoji: "🐔",
+    zh: "酉鸡",
+    en: "Rooster",
+    agentId: "zodiac-rooster",
+    color: "lime",
+    title: "酉鸡 · 开盘钟楼",
+    beastAge: 330,
+    formAge: 30,
+    heightCm: 145,
+    moduleName: "开盘钟楼",
+    moduleNameEn: "Market bell",
+    description: "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。",
+    skillIds: ["session-open-skill-v1", "plain-speech-skill-v1"],
+    toolIds: ["get_cross_asset_snapshot", "get_market_analysis_context", "get_macro_market_snapshot", "query_macro_calendar", "get_latest_conclusion", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
+    order: "1000"
   })
 ])

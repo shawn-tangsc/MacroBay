@@ -310,3 +310,5 @@ export {
   type IntelligenceWatchlistScope,
   type MonitoringScope
 } from '@capabilities/data-sources'
+
+export { intelligenceAgentRoles } from './agents/roles'

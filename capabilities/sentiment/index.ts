@@ -38,3 +38,5 @@ export {
   type SentimentAgentDeclaration, type SentimentCapabilityManifest,
   type SentimentSettingDeclaration, type SentimentSourceDeclaration
 } from './capability.manifest'
+
+export { sentimentAgentRoles } from './agents/roles'

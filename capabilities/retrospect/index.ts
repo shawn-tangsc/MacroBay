@@ -7,3 +7,5 @@
 export { retrospectCapabilityManifest } from './capability.manifest'
 export type { RetrospectAgentDeclaration, RetrospectCapabilityManifest } from './capability.manifest'
 export { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations } from './agents/roles'
+
+export { retrospectAgentRoles } from './agents/roles'
