@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { DailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
+import type { DailyBriefingSettingsClient } from './dailyBriefingSettingsClient'
 
 /**
  * The two facts the brief page needs from settings, and when to read them again.
@@ -16,7 +16,7 @@ import type { DailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
  * again", and the page passes the same counter to the push block so nothing keeps a stale copy.
  */
 export function useBriefingSettingsFacts(client: Readonly<{
-  getSettings?: DailyBriefingClient['getSettings']
+  getSettings?: DailyBriefingSettingsClient['getSettings']
 }>): Readonly<{
   webSearchEnabled: boolean | null
   languageFallback: string | null

@@ -3,12 +3,12 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { BriefingPeriod } from '../../../contracts/dailyBriefingPeriod'
-import { dailyBriefingGenerationGrid } from '../../../contracts/dailyBriefing'
-import { productText } from '../../shared/i18n/productText'
+import { dailyBriefingGenerationGrid } from '../contracts/dailyBriefingPolicy'
+import type { BriefingPeriod } from '../contracts/dailyBriefingPeriod'
+import { briefingSettingsText } from '../i18n/briefingSettingsText'
 import { BriefingPeriodDialog } from './BriefingPeriodDialog'
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
+const text = briefingSettingsText['zh-CN']
 
 const period = (overrides: Partial<BriefingPeriod> = {}): BriefingPeriod => ({
   id: 'period_a',

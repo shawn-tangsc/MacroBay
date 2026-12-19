@@ -6,8 +6,8 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { Popover } from '@platform/ui/components/popover'
 import { SettingsRow } from '@platform/ui/components/settings-row'
 
-import type { BriefingPeriod } from '../../../contracts/dailyBriefingPeriod'
-import type { DailyBriefingText } from './dailyBriefingText'
+import type { BriefingPeriod } from '../contracts/dailyBriefingPeriod'
+import type { BriefingSettingsText } from '../i18n/briefingSettingsText'
 
 /**
  * 「生成」区块里的期列表：读失败 / 读中 / 空态 / 一期一行，四态各自说自己的事。
@@ -16,16 +16,16 @@ import type { DailyBriefingText } from './dailyBriefingText'
  * 抽出来不改任何 DOM：类名、`data-*`、可访问名、行尾按钮的兄弟关系全部原样，只是把参数收成一份。
  * ⚠ 空态那句话进 ⓘ（说明句不进正文），这条 `check:body-prose` 看着。
  */
-const EDIT_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.editRow'
-const DELETE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.deleteRow'
-const RETRY_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.retryLoad'
-const EMPTY_HINT_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.emptyHint'
+const EDIT_KEY = 'briefingSettings.settings.periods.editRow'
+const DELETE_KEY = 'briefingSettings.settings.periods.deleteRow'
+const RETRY_KEY = 'briefingSettings.settings.periods.retryLoad'
+const EMPTY_HINT_KEY = 'briefingSettings.settings.periods.emptyHint'
 
 export function BriefingPeriodList({ periods, periodsFailed, copy, resolveText, languageName, onRetry, onEdit, onRemove }: Readonly<{
   /** `null` 是「还没读到」；`[]` 是「确实一期都没有」——两件事，不共用同一个空态。 */
   periods: readonly BriefingPeriod[] | null
   periodsFailed: boolean
-  copy: DailyBriefingText['settings']['periods']
+  copy: BriefingSettingsText['settings']['periods']
   resolveText: (key: string) => string
   languageName: (locale: string) => string
   onRetry: () => void

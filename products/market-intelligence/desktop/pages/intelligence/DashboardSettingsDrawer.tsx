@@ -7,7 +7,7 @@ import { ConfigSettingsDrawer } from '../../settings/config-drawer/ConfigSetting
 import { NotificationSettingsPanel } from '../../settings/intelligence-notification/NotificationSettingsPanel'
 import { AnalysisSettingsPanel } from './AnalysisSettingsPanel'
 import { ConfigDrawerPanel } from './ConfigDrawerPanel'
-import { DailyBriefingSettingsPanel, type BriefingSection } from './DailyBriefingSettingsPanel'
+import { DailyBriefingSettingsPanel, type BriefingSection } from '@capabilities/briefing/ui'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 import { ProcessingSettingsPanel, type ProcessingSection } from './ProcessingSettingsPanel'
 import { RunLogDrawerPanel } from './RunLogDrawerPanel'

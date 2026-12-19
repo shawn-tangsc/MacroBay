@@ -7,11 +7,10 @@
 
 import { dailyBriefingPolicy } from './policies'
 import { briefingGenerationStageIds, type BriefingGenerationTrace } from './conclusion'
-import type { DailyBriefingLocale, DailyBriefingReadingState, FactImportanceTier } from './readings'
+import { isDailyBriefingLocale } from '@capabilities/briefing'
+import type { DailyBriefingReadingState, FactImportanceTier } from './readings'
 
-export function isDailyBriefingLocale(value: unknown): value is DailyBriefingLocale {
-  return value === 'zh-CN' || value === 'en-US'
-}
+export { isDailyBriefingLocale }
 
 export function isDailyBriefingEditionDate(value: unknown): value is string {
   if (typeof value !== 'string' || !dailyBriefingPolicy.editionDatePattern.test(value)) return false

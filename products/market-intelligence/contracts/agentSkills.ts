@@ -120,7 +120,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'daily-briefing-skill-v1',
     title: '日报社（卯兔）',
     description: '读当天六行读数与已发布结论讲人话；读不到日报正文、不生成不重生成。',
-    module: './agents/skills/daily-briefing'
+    module: '@capabilities/briefing/skills/daily-briefing'
   },
   {
     id: 'funds-skill-v1',

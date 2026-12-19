@@ -2,18 +2,24 @@ import { Button, Select } from 'antd'
 import { useState } from 'react'
 
 import { Modal } from '@platform/ui/components/modal'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
-
-import { dailyBriefingGenerationPolicy, dailyBriefingGenerationTimes, type DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import { type DailyBriefingLocale } from '../contracts/dailyBriefingLocale'
+import {
+  dailyBriefingGenerationPolicy,
+  dailyBriefingGenerationTimes
+} from '../contracts/dailyBriefingPolicy'
 import {
   briefingPeriodConflict,
   briefingPeriodDraftIssue,
   type BriefingPeriod,
   type BriefingPeriodDraft
-} from '../../../contracts/dailyBriefingPeriod'
-import type { DailyBriefingText } from './dailyBriefingText'
-import { briefingGenerationGridHint } from './dailyBriefingText'
+} from '../contracts/dailyBriefingPeriod'
+import {
+  briefingGenerationGridHint,
+  briefingSettingsResolver,
+  type BriefingSettingsText
+} from '../i18n/briefingSettingsText'
 
 /**
  * Adding (or editing) one scheduled period: the hour it runs, the window it reads, the language it
@@ -23,7 +29,7 @@ import { briefingGenerationGridHint } from './dailyBriefingText'
  */
 export function BriefingPeriodDialog({ open, text, periods, editing, saving = false, onSave, onClose }: Readonly<{
   open: boolean
-  text: DailyBriefingText
+  text: BriefingSettingsText
   /** Every saved period, for the uniqueness verdict. */
   periods: readonly BriefingPeriod[]
   /** Present when the dialog edits an existing row; the id stays, only the values change. */
@@ -37,7 +43,8 @@ export function BriefingPeriodDialog({ open, text, periods, editing, saving = fa
     windowHours: editing?.windowHours ?? dailyBriefingGenerationPolicy.defaultWindowHours,
     language: editing?.language ?? 'zh-CN' as DailyBriefingLocale
   }))
-  const resolveProductText = useProductTextKey()
+  const language = useShellLanguage()
+  const resolveProductText = briefingSettingsResolver(language)
   const copy = text.periodDialog
   const issue = briefingPeriodDraftIssue(draft)
   const conflict = issue ? undefined : briefingPeriodConflict(periods, draft, editing?.id)
@@ -55,7 +62,7 @@ export function BriefingPeriodDialog({ open, text, periods, editing, saving = fa
     onClose={onClose}
     open={open}
     resolveText={resolveProductText}
-    titleKey="pages.intelligence.portal.dashboard.dailyBriefing.periodDialog.title"
+    titleKey="briefingSettings.periodDialog.title"
     width="standard"
   >
     <div className="mi-briefing-period-dialog" data-period-dialog="true">

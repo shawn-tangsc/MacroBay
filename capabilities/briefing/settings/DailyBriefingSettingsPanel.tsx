@@ -11,35 +11,40 @@ import { Popover } from '@platform/ui/components/popover'
 import { SettingsRow } from '@platform/ui/components/settings-row'
 import { SettingsSection } from '@platform/ui/components/settings-section'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
+import { navigateTo } from '@platform/workspace/navigation/navigationRequest'
 
-import type { BriefingPeriod, BriefingPeriodDraft } from '../../../contracts/dailyBriefingPeriod'
-import { dailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
-import { dailyBriefingPeriodClient } from '../../shared/ipc/dailyBriefingPeriodClient'
-import { productText } from '../../shared/i18n/productText'
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
+import type { BriefingPeriod, BriefingPeriodDraft } from '../contracts/dailyBriefingPeriod'
+import { briefingSettingsResolver, briefingSettingsText } from '../i18n/briefingSettingsText'
 import { BriefingPeriodDialog } from './BriefingPeriodDialog'
 import { BriefingPeriodList } from './BriefingPeriodList'
 import './briefingSettingsScreen.css'
+import { dailyBriefingSettingsClient } from './dailyBriefingSettingsClient'
 import { useDailyBriefingAiSettings } from './useDailyBriefingAiSettings'
 
-/** 一期一条排期：定义 id = 产品基 id + 期 id；按 productId 与前缀两重认。 */
-const BRIEFING_JOB_PREFIX = 'market-intelligence.dailyBriefing.'
-const BRIEFING_PRODUCT_ID = 'market-intelligence'
+/**
+ * 一期一条排期：定义 id = `<某产品>.dailyBriefing.<期 id>`。
+ * 能力包不写产品 id，只按能力自己的 `dailyBriefing` 段与期 id 后缀认定义（同一能力的方法/作业段）。
+ */
+const BRIEFING_JOB_MARKER = '.dailyBriefing.'
 
-const EDIT_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.editRow'
-const DELETE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.deleteRow'
-const AUTO_RETRY_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.autoRetry'
-const AUTO_REASON_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.autoUnknownReason'
-const PERIOD_RETRY_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.retryLoad'
-const WEB_SEARCH_CONFIGURE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.webSearchBannerConfigure'
-const WEB_SEARCH_PROVIDERS_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.webSearchBannerProviders'
-const WEB_SEARCH_DETAIL_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.webSearchUnsupported'
-const WEB_SEARCH_SETUP_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.webSearchNeedsSetup'
-const WEB_SEARCH_BOTH_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.webSearchBannerBothDetails'
-const EMPTY_HINT_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.emptyHint'
-const GENERATION_NOTE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.generationSettings.note'
-const GENERATION_NOTE_LABEL_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.generationSettings.noteLabel'
+/** 把平台设置送到「网页搜索」那一页：走平台唯一导航入口，与旧产品包装发出的同一条事件。 */
+function openWebSearchSettings(): void {
+  navigateTo({ page: 'settings', panel: 'web-search' })
+}
+
+const EDIT_KEY = 'briefingSettings.settings.periods.editRow'
+const DELETE_KEY = 'briefingSettings.settings.periods.deleteRow'
+const AUTO_RETRY_KEY = 'briefingSettings.settings.periods.autoRetry'
+const AUTO_REASON_KEY = 'briefingSettings.settings.periods.autoUnknownReason'
+const PERIOD_RETRY_KEY = 'briefingSettings.settings.periods.retryLoad'
+const WEB_SEARCH_CONFIGURE_KEY = 'briefingSettings.aiSettings.webSearchBannerConfigure'
+const WEB_SEARCH_PROVIDERS_KEY = 'briefingSettings.aiSettings.webSearchBannerProviders'
+const WEB_SEARCH_DETAIL_KEY = 'briefingSettings.aiSettings.webSearchUnsupported'
+const WEB_SEARCH_SETUP_KEY = 'briefingSettings.aiSettings.webSearchNeedsSetup'
+const WEB_SEARCH_BOTH_KEY = 'briefingSettings.aiSettings.webSearchBannerBothDetails'
+const EMPTY_HINT_KEY = 'briefingSettings.settings.periods.emptyHint'
+const GENERATION_NOTE_KEY = 'briefingSettings.generationSettings.note'
+const GENERATION_NOTE_LABEL_KEY = 'briefingSettings.generationSettings.noteLabel'
 
 /** 宿主把屏上报的四样交给抽屉的底部保存栏（壳不读数据、不知道保存的是什么）。 */
 export type BriefingScreenState = Readonly<{
@@ -60,7 +65,7 @@ type ScheduleRead =
  * 版式照 `2026-11-10-drawer-four-screens-redesign.md`：设置页那套区块与行（区块标题 13/650，
  * 行 44，控件**左缘对齐标签列右边界**、不右对齐），保存交给抽屉底部那条统一栏（屏只上报状态）。
  *
- * 数据自己读、自己存：期列表走 `dailyBriefingPeriodClient`（弹框立即写，不进草稿），AI 设置走
+ * 数据自己读、自己存：期列表走 `dailyBriefingSettingsClient`（弹框立即写，不进草稿），AI 设置走
  * `useDailyBriefingAiSettings`（**脏只认它的 `dirty` 一处**）。排期注册状态只从
  * `platform.jobs.listSchedules()` 的投影按期比对，不从启用开关推断、不拿「有期」当代理。
  */
@@ -71,17 +76,17 @@ type ScheduleRead =
 export type BriefingSection = 'generation' | 'ai' | 'webSearch'
 
 export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly<{
-  /** 把「有没有改动 / 保存中 / 失败句 / 保存动作」报给抽屉壳。 */
-  onState: (state: BriefingScreenState) => void
+  /** 把「有没有改动 / 保存中 / 失败句 / 保存动作」报给抽屉壳（settings-hub 可缺省）。 */
+  onState?: (state: BriefingScreenState) => void
   /** 屏内定位（只作初值、只成功滚一次）。 */
   initialSection?: BriefingSection
 }>): React.ReactElement {
   const language = useShellLanguage()
-  const text = productText[language].pages.intelligence.portal.dashboard.dailyBriefing
+  const text = briefingSettingsText[language]
   const copy = text.settings.periods
-  // 点分键解析全产品只有一处（`useProductTextKey`：展平表 + 未知键回空串），这里不再自己走一遍嵌套对象。
-  const resolveText = useProductTextKey()
-  const ai = useDailyBriefingAiSettings({ client: dailyBriefingClient, enabled: true })
+  // 本包自己的点分键解析（未知键回空串，与产品解析器同一条）。
+  const resolveText = briefingSettingsResolver(language)
+  const ai = useDailyBriefingAiSettings({ client: dailyBriefingSettingsClient, enabled: true })
   const confirm = useConfirm()
 
   const [periods, setPeriods] = useState<readonly BriefingPeriod[] | null>(null)
@@ -97,7 +102,7 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
 
   const loadPeriods = (): void => {
     setPeriodsFailed(false)
-    void dailyBriefingPeriodClient.list(language)
+    void dailyBriefingSettingsClient.list(language)
       .then((saved) => setPeriods(saved))
       .catch(() => { setPeriodsFailed(true); setPeriods(null) })
   }
@@ -110,15 +115,20 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
     if (bridge?.listSchedules === undefined) { setSchedule({ state: 'failed' }); return }
     void bridge.listSchedules()
       .then((definitions) => {
-        const registeredIds = new Set(definitions
-          .filter((definition) => definition.productId === BRIEFING_PRODUCT_ID && definition.id.startsWith(BRIEFING_JOB_PREFIX) && definition.registered !== false)
-          .map((definition) => definition.id))
+        const registeredPeriodIds = new Set(definitions
+          .filter((definition) => definition.registered !== false)
+          .flatMap((definition) => {
+            const marker = definition.id.lastIndexOf(BRIEFING_JOB_MARKER)
+            if (marker <= 0) return []
+            const periodId = definition.id.slice(marker + BRIEFING_JOB_MARKER.length)
+            return periodId.length > 0 ? [periodId] : []
+          }))
         setPeriods((current) => {
           if (current === null) { setSchedule({ state: 'ready', registered: false }); return current }
-          const expected = current.map((period) => `${BRIEFING_JOB_PREFIX}${period.id}`)
-          const everyPeriodRegistered = expected.length > 0 && expected.every((id) => registeredIds.has(id))
+          const expected = current.map((period) => period.id)
+          const everyPeriodRegistered = expected.length > 0 && expected.every((id) => registeredPeriodIds.has(id))
           // 孤立注册（期已删、定义还在）不算已注册：它说明注册没跟上；也不发明第四态。
-          const orphan = [...registeredIds].some((id) => !expected.includes(id))
+          const orphan = [...registeredPeriodIds].some((id) => !expected.includes(id))
           setSchedule({ state: 'ready', registered: everyPeriodRegistered && !orphan })
           return current
         })
@@ -133,8 +143,8 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
     setPeriodWriteFailed(undefined)
     const target = editing
     void (target === undefined
-      ? dailyBriefingPeriodClient.create(draft, language)
-      : dailyBriefingPeriodClient.update(target.id, draft, language))
+      ? dailyBriefingSettingsClient.create(draft, language)
+      : dailyBriefingSettingsClient.update(target.id, draft, language))
       .then((result) => {
         if (result.state !== 'saved') { setPeriodWriteFailed('save'); return }
         setAdding(false)
@@ -154,7 +164,7 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
       tone: 'danger',
       onConfirm: () => {
         setPeriodWriteFailed(undefined)
-        void dailyBriefingPeriodClient.remove(period.id, language)
+        void dailyBriefingSettingsClient.remove(period.id, language)
           .then(() => loadPeriods())
           .catch(() => setPeriodWriteFailed('remove'))
       }
@@ -192,13 +202,13 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
   useEffect(() => {
     const next = screenState()
     emitted.current = next
-    onStateRef.current(next)
+    onStateRef.current?.(next)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, saving, failure])
   // 卸载 = 这一屏不再存在：必须把脏清掉，否则切走后宿主还挂着，关抽屉会误拦。
   useEffect(() => {
     const report = onStateRef.current
-    return () => { report({ ...emitted.current, dirty: false }) }
+    return () => { report?.({ ...emitted.current, dirty: false }) }
   }, [])
 
   // 只有确实有期时才显示这一行：没有期时由期列表自己的空态说。

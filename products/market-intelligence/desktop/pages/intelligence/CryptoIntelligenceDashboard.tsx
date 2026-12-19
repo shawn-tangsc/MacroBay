@@ -3,7 +3,7 @@ import { Button } from 'antd'
 import type { BusinessFocus } from '@capabilities/data-sources/ui'
 import type { ConfigDrawerMenu } from '../../settings/config-drawer/drawerPreviewRows'
 import type { SourceFilter } from '@capabilities/data-sources/ui'
-import { DailyBriefingSettingsPanel, type BriefingScreenState } from './DailyBriefingSettingsPanel'
+import { DailyBriefingSettingsPanel, type BriefingScreenState } from '@capabilities/briefing/ui'
 import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 

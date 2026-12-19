@@ -25,7 +25,6 @@ const SCREEN_FILES = [
   'products/market-intelligence/desktop/pages/intelligence/DashboardSourcesPanel.tsx',
   'products/market-intelligence/desktop/pages/intelligence/ProcessingSettingsPanel.tsx',
   'products/market-intelligence/desktop/pages/intelligence/AnalysisSettingsPanel.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/DailyBriefingSettingsPanel.tsx',
   'products/market-intelligence/desktop/settings/intelligence-notification/NotificationSettingsPanel.tsx',
   'products/market-intelligence/desktop/pages/intelligence/RunLogDrawerPanel.tsx',
   `${DRAWER_DIR}/ConfigSettingsDrawer.tsx`

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { DailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
+import type { DailyBriefingSettingsClient } from './dailyBriefingSettingsClient'
 
 /**
  * 日报「AI 编辑」那一段的**读写**：读者可改的两样（使用 AI 编辑 / 允许补查）与它们的状态。
@@ -31,7 +31,7 @@ export type DailyBriefingAiSettingsState = Readonly<{
 
 /** Reads and writes the brief's editorial preference: on/off and WebSearch. */
 export function useDailyBriefingAiSettings(input: Readonly<{
-  client: Pick<DailyBriefingClient, 'getSettings' | 'saveSettings'>
+  client: Pick<DailyBriefingSettingsClient, 'getSettings' | 'saveSettings'>
   /** The host defers reading until its surface opens; default is to read immediately. */
   enabled?: boolean
 }>): DailyBriefingAiSettingsState {

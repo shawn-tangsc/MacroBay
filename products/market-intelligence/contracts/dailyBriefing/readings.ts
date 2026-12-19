@@ -4,8 +4,8 @@
  * Split out of `contracts/dailyBriefing.ts` so the reading vocabulary can change without dragging
  * the document or the conclusion shapes into the same diff.
  */
-
-export type DailyBriefingLocale = 'zh-CN' | 'en-US'
+import type { DailyBriefingLocale } from '@capabilities/briefing'
+export type { DailyBriefingLocale }
 export type DailyBriefLedePattern = 'event-shock' | 'surprise-gap' | 'tension' | 'structure' | 'setup' | 'outlier' | 'falsification'
 /**
  * 支持的文档 schema 与 policy 版本：**闭集只在这里定义一次**，类型也从它派生。
