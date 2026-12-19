@@ -1,0 +1,131 @@
+/* 新闻分析详情页（用户 2026-12-13 原型 v2）：只走 token 与字号档位。
+   结构与原型一致：结论头 → 分区（标签 + 内容）→ 折叠（平台 CollapsibleGroup）。 */
+
+/* 主标题与参考页（发稿单详情）同规格：17 / 1.45 / 500。平台没有 17 这一档，
+   所以按参考页的做法在根部声明一处局部尺寸，文件内只用 var()。 */
+.zodiac-hall__na-scope {
+  --na-fs-title: 17px;
+  /* 正文行高只这一处（与参考页 1.62 同档）；标题行高 1.45 属标题规格，单独保留。 */
+  --na-lh-body: 1.62;
+}
+
+/* 容器宽度说明：这里是**宽容器**（殿抽屉 520，原型 520）；舆情卡片那套是**窄容器**（≤360），
+   两套阈值各自服务自己的容器，不合并。 */
+
+.zodiac-hall__na-hero { padding: 12px 0 10px; border-bottom: 1px solid var(--border); }
+.zodiac-hall__na-object { margin: 0; font-size: var(--na-fs-title); font-weight: 500; line-height: 1.45; color: var(--text); }
+.zodiac-hall__na-object a { color: var(--text); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.zodiac-hall__na-object a:hover { color: var(--accent); }
+.zodiac-hall__na-object a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+/* 头部只有两行：标题 + 来源·时间，行距 8px（多行长结论已删，不再挤）。 */
+.zodiac-hall__na-meta-line { margin: 8px 0 0; font-size: var(--font-meta); color: var(--muted); }
+
+.zodiac-hall__na-block { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.zodiac-hall__na-block:last-of-type { border-bottom: 0; }
+.zodiac-hall__na-label { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--font-body); font-weight: 600; color: var(--text); }
+.zodiac-hall__na-count { font-weight: 400; font-size: var(--font-meta); color: var(--muted); }
+.zodiac-hall__na-text { margin: 0; font-size: var(--font-body); line-height: var(--na-lh-body); color: var(--text); }
+.zodiac-hall__na-audience { margin: 6px 0 0; font-size: var(--font-meta); color: var(--muted); }
+
+/* 量级三字段 */
+.zodiac-hall__na-mag { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.zodiac-hall__na-mag-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface-soft); }
+.zodiac-hall__na-mag-k { font-size: var(--font-meta); color: var(--muted); }
+.zodiac-hall__na-mag-v { font-size: var(--font-card-title); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.zodiac-hall__na-mag-v small { font-weight: 400; font-size: var(--font-meta); color: var(--muted); }
+
+/* 读数核对 */
+.zodiac-hall__na-reads { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.zodiac-hall__na-reads li { font-size: var(--font-meta); color: var(--text); font-variant-numeric: tabular-nums; }
+.zodiac-hall__na-when { color: var(--muted); }
+
+.zodiac-hall__na-deep-state { margin: 0 0 4px; font-size: var(--font-body); font-weight: 600; color: var(--text); }
+.zodiac-hall__na-deep { margin: 0; font-size: var(--font-body); color: var(--text); }
+
+/* 原始问答：一行一问；点开看题面要点与原文答复 */
+.zodiac-hall__na-qa { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; }
+.zodiac-hall__na-qa-item { border: 1px solid transparent; border-radius: 6px; }
+.zodiac-hall__na-qa-item[data-open='true'] { border-color: var(--border); background: var(--surface-soft); }
+.zodiac-hall__na-qa-head { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+  width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; }
+.zodiac-hall__na-qa-head:hover { background: var(--surface-soft); }
+.zodiac-hall__na-qa-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.zodiac-hall__na-qa-n { font-size: var(--font-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.zodiac-hall__na-qa-q { font-size: var(--font-body); color: var(--text); min-width: 0; }
+.zodiac-hall__na-qa-more { display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px 38px; }
+.zodiac-hall__na-qa-label { font-size: var(--font-meta); color: var(--muted); }
+.zodiac-hall__na-qa-text { margin: 0; padding: 8px 10px; border-radius: 6px;
+  background: var(--surface-raised, var(--surface-soft)); font-size: var(--font-meta); line-height: var(--na-lh-body);
+  color: var(--text); white-space: pre-wrap; }
+
+/* 这次怎么跑了 */
+.zodiac-hall__na-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 0; padding: 0 0 12px; }
+.zodiac-hall__na-meta-row { display: contents; }
+.zodiac-hall__na-meta dt { font-size: var(--font-meta); color: var(--muted); }
+.zodiac-hall__na-meta dd { margin: 0; font-size: var(--font-meta); color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* 拆解块：键值行（事件类 / 实体 / 引句） */
+.zodiac-hall__na-kv { display: grid; gap: 6px; margin: 0; }
+.zodiac-hall__na-kv .kv { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; }
+.zodiac-hall__na-kv .kv__k { color: var(--muted); font-size: var(--font-meta); }
+.zodiac-hall__na-kv .kv__v { color: var(--text); font-size: var(--font-body); }
+.zodiac-hall__na-kv q { color: var(--text); }
+.zodiac-hall__na-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--border);
+  border-radius: 999px; font-style: normal; font-size: var(--font-meta); color: var(--muted); }
+
+/* 解析值不同 */
+.zodiac-hall__na-warn { margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: var(--font-meta); line-height: var(--line-meta);
+  color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+
+/* 三档判定 */
+.zodiac-hall__na-gates { display: grid; gap: 4px; padding: 2px 8px 12px 38px; }
+.zodiac-hall__na-gate { display: grid; grid-template-columns: 76px 56px minmax(0, 1fr); gap: 8px; font-size: var(--font-meta); }
+.zodiac-hall__na-gate-name { color: var(--muted); }
+.zodiac-hall__na-gate-ok { color: var(--accent); }
+.zodiac-hall__na-gate-no { color: var(--muted); }
+.zodiac-hall__na-gate-mag { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 分组常在时的空态句（折叠展开后只有这一行） */
+.zodiac-hall__na-empty { margin: 0; padding: 8px 0; font-size: var(--font-meta); color: var(--muted); }
+
+/* 折叠外观照发稿单详情页那组覆盖（用户 2026-12-14：同一展示要一样）：
+   只在本页作用域里覆盖，不动共享 collapsibleGroup.css；字号用平台三档，不另立 --xx-fs-*。 */
+.zodiac-hall__na-scope .collapsible-group {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+}
+.zodiac-hall__na-scope .collapsible-group .ant-collapse-header {
+  padding: 10px 0;
+  background: none;
+}
+.zodiac-hall__na-scope .collapsible-group__title {
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 400;
+}
+.zodiac-hall__na-scope .collapsible-group__meta {
+  color: var(--muted);
+  font-size: var(--font-meta);
+}
+.zodiac-hall__na-scope .collapsible-group__chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transform: rotate(0deg);
+}
+.zodiac-hall__na-scope .collapsible-group__chevron[data-open='true'] {
+  transform: rotate(90deg);
+}
+.zodiac-hall__na-scope .collapsible-group .ant-collapse-content-box {
+  padding: 0 0 12px;
+}
+
+/* 清单四项 + 算式（用户 2026-12-15）：每项一行「S1 规模 2」+ 依据小字；四项齐才画算式。 */
+.zodiac-hall__na-checklist { display: grid; gap: 4px; margin: 8px 0 0; }
+/* 标签列按内容宽：写死 96px 会把「S1 规模」和「S4 可信度」挤成两种对齐（界面设计 2026-12-15）。 */
+.zodiac-hall__na-check-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.zodiac-hall__na-check-row dt { font-size: var(--font-meta); color: var(--muted); }
+.zodiac-hall__na-check-row dd { margin: 0; font-size: var(--font-meta); color: var(--text); font-variant-numeric: tabular-nums; }
+.zodiac-hall__na-check-reason { margin-left: 8px; color: var(--muted); }
+.zodiac-hall__na-formula { margin: 6px 0 0; font-size: var(--font-meta); color: var(--muted); font-variant-numeric: tabular-nums; }

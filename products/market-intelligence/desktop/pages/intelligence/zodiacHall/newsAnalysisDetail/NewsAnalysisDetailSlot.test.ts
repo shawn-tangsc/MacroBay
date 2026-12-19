@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { newsInterpretationTemplateText } from '../../../../../contracts/newsInterpretationTemplateText'
-import { newsAnalysisDetailTextOf } from './NewsAnalysisDetailSlot'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
+import { newsAnalysisDetailTextOf } from '@capabilities/intelligence/ui'
 
 /**
  * 「发生了什么」这块与推送同一份来源（用户 2026-12-14：读者拿推送的段标题去详情里找，找不到）。

@@ -12,7 +12,9 @@ import {
   NewsAnalysisDetailContent,
   type NewsAnalysisDetailData,
   type NewsAnalysisDetailText
-} from './NewsAnalysisDetailContent'
+} from '@capabilities/intelligence/ui'
+
+const DETAIL_CSS = join(__dirname, '../../../../../../../capabilities/intelligence/ui/zodiacHall/newsAnalysisDetail/newsAnalysisDetail.css')
 
 /**
  * 详情页 v2 判据（用户 2026-12-13，原型 v2）：
@@ -167,7 +169,7 @@ describe('头部只留两行（用户 2026-12-14：这里太挤）', () => {
     const hero = view.querySelector('.zodiac-hall__na-hero')!
     expect(hero.children[0]?.className).toContain('zodiac-hall__na-object')
     expect(hero.children[1]?.className).toContain('zodiac-hall__na-meta-line')
-    const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
+    const css = readFileSync(DETAIL_CSS, 'utf8')
     expect(css).toMatch(/\.zodiac-hall__na-meta-line \{[^}]*margin: 8px 0 0/)
   })
 })
@@ -244,7 +246,7 @@ describe('缺态四档（用户 2026-12-14 定：缺少 ≠ 读不到）', () =>
 
 describe('结论头与折叠：与参考页同一套', () => {
   it('结论头：主标题走 17/1.45/500（读 CSS 规格断言）', () => {
-    const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
+    const css = readFileSync(DETAIL_CSS, 'utf8')
     expect(css).toContain('--na-fs-title: 17px')
     expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*font-size: var\(--na-fs-title\)/)
     expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*font-weight: 500/)
@@ -252,7 +254,7 @@ describe('结论头与折叠：与参考页同一套', () => {
   })
 
   it('折叠外观照发稿单那组覆盖：无边框、只留底线、头行 10px、标题 400、箭头 90°', () => {
-    const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
+    const css = readFileSync(DETAIL_CSS, 'utf8')
     const scoped = (selector: string): string => {
       const start = css.indexOf(`.zodiac-hall__na-scope ${selector}`)
       return start === -1 ? '' : css.slice(start, css.indexOf('}', start) + 1)
