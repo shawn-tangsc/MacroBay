@@ -195,8 +195,7 @@
 
 - `roles.ts`：纯数据角色声明——丑牛 `zodiac-ox`（lead，事件监听台）+ 铁角 `ox-division-fetcher` /
   弯角 `ox-division-checker` 两位常驻小弟（`owner: zodiac-ox`）；`capability.manifest.ts` 引用它。
-  运行时写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨，由产品侧
-  `eventWatchPackageManifest.test.ts` 对账）。
+  角色行由本包唯一声明，产品侧 `eventWatchPackageManifest.test.ts` 对账。
 
 ### `skills/`
 
@@ -245,7 +244,6 @@
 
 | 留产品的部分 | 在哪 | 到期条件 |
 |---|---|---|
-| 角色名册与技能注册（写校验名册双轨） | `products/market-intelligence/contracts/agentRoles.ts`、`agentSkills.ts`、`productAgents.ts` | C3/C6 切能力注册表后删产品表；包侧 `agents/` 已先行声明并由 `eventWatchPackageManifest.test.ts` 对账 |
 | 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
 | 装配与作业/IPC 注册接线 | `service/wiring/calendar*`、`service/bootstrap.ts`、`service/intelligence/macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts`、`service/intelligence/application/calendarPortBindings.ts` | 作业/端口随平台注册表切换（C4/C5/C7）；**IPC handler 注册（productId 绑定）按 §3.4.4 留在产品，能力侧客户端走 `invokeRegisteredMethod`** |
 | 日历采集/回填派单/证据组/分析待跑行等产品侧服务 | `service/intelligence/macro-calendar/` 下的 `macroCalendarScheduleBackend.ts`、`macroCalendarScheduleJobRuntime.ts`、`macroCalendarCollectionService.ts`、`macroCalendarHttpClient.ts`、`macroCalendarProviderRuntime.ts`、`macroCalendarProviderSettingsService.ts`、`macroCalendarProviderHealthStore.ts`、`macroCalendarUnifiedProfileStore.ts`、`macroCalendarReleaseTimeOverrideStore.ts`、`macroCalendarWriteActions.ts`、`enabledCalendarFeeds.ts`、`calendarEvidenceGroup.ts` / `calendarEvidenceGroupAttach.ts`、`calendarValueFilledJudge.ts`、`calendarReleaseAggregation.ts` / `calendarReleaseRunOutcome.ts`、`calendarStartupStep.ts`、`marketCalendarWebBackfillDispatch.ts` / `marketCalendarWebBackfillPresence.ts` / `marketCalendarWebBackfillRecord.ts` / `marketCalendarWebBackfillPush.ts` / `marketCalendarWebBackfillAbsence.ts` / `marketCalendarWebBackfillLookup.ts` / `marketCalendarWebMetadataTick.ts`、`marketCalendarUnmappedReasonBackfill.ts`、`marketCalendarReleaseAnalysisScheduling.ts`、`macroCalendarBriefingCatchUp.ts`、`macroCalendarLinkedQueryService.ts` | 随对应批次迁入能力包或平台注册表（C4/C5/C7）；当前与能力包内的标准表/播报/解读/提醒实现配合，能力包不反向依赖它们 |

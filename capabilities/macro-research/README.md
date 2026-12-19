@@ -39,8 +39,8 @@
   `settings/` 两个设置组件、`ui/policy-path/` 卡与抽屉及文本注入点、`ui/macro-indicator/` 卡片/抽屉/
   注入面/文案投影与纯模型；只转出、不注册。
 - **能力包声明** `capability.manifest.ts`（version 1）：
-  - `agents`：辰龙 lead（`zodiac-dragon`，技能 `macro-event-analysis` + `plain-speech`；双轨期产品
-    `contracts/agentRoles.ts` 仍是运行时名册，漂移由产品侧 `macroResearchPackageManifest.test.ts` 钉住）；
+  - `agents`：辰龙 lead（`zodiac-dragon`，技能 `macro-event-analysis` + `plain-speech`；角色行由本包维护，
+    漂移由产品侧 `macroResearchPackageManifest.test.ts` 钉住）；
   - `sources` 五条：`policy-path-market`（站点 `policy-path`，无 parser）、`fred-rates-liquidity`、
     `bea-economic-series`、`bls-economic-series`、`treasury-fiscal-data`（后四条带 parser 指针）；
   - `settings` 两条：`core-indicators`（无 `sources`，组件 `./settings/CoreIndicatorsSourcesSettings.tsx`）、
@@ -145,7 +145,7 @@
 ### `agents/` 与 `skills/`
 
 - `agents/roles.ts`：辰龙（`zodiac-dragon`）lead 声明（title / roleTitle / color / order / skills）；纯数据，
-  与产品 `contracts/agentRoles.ts` 双轨，漂移由产品侧守卫钉住；C3 切注册表后删产品行。
+  角色行由本包唯一声明，漂移由产品侧守卫钉住。
 - `skills/macro-event-analysis/SKILL.md`：辰龙「宏观发布」技能本体；产品 `contracts/agentSkills.ts` 的
   `module` 已指向 `@capabilities/macro-research/skills/macro-event-analysis`，打包条目见
   `electron-builder.yml`。
@@ -235,8 +235,7 @@
 - **共享文件待殿开发落（唯一写者）**：
   - `productText.ts`：产品旧键待 S9 删（`pages.intelligence.portal.dashboard.policyPath`、
     `calendar.holiday`，以及 `i18n/` 已持有副本的 `settings.intelligenceSources.*`）；
-  - `contracts/agentRoles.ts`、`workLogActors.ts`、`workLogWritePoints.ts`：C3 名册/工作日志接管前双轨保留
-    `zodiac-dragon` 行，C3 后删产品行；
+  - `workLogWritePoints.ts`：产品写点装配留产品；角色声明与记录内容已归本包；
   - `bootstrap.ts` 等：agent 读口/tools 与 IPC handler 注册留产品接线，C 阶段平台接管时改；
   - 设置抽屉入口：`capabilitySettingsLoaders` 已生成 `macro-research/core-indicators` 与
     `macro-research/policy-treasury-sources`，旧设置抽屉壳由全局 S10（settings-hub）切换。

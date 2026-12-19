@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * 1. G11-4 已完成：`capabilities/data-sources` 里持仓解析器符号 0 命中；
  * 2. `fearGreedSnapshotPolicy` 在 derivatives 包内 0 命中（情绪五档只能走注入端口）；
  * 3. sentiment ↔ derivatives 双向 import 各 0 命中；
- * 4. 产品侧转发壳仍在（C8 才删），且都指向包入口；README 的端口/到期登记齐。
+ * 4. 产品侧转发壳已按 C8 删旧（0 存在）；README 的端口/到期登记齐。
  */
 const ROOT = join(import.meta.dirname, '../..')
 
@@ -70,10 +70,9 @@ describe('derivatives 临时件与到期登记', () => {
     expect(sentimentImportingDerivatives).toEqual([])
   })
 
-  it('产品侧 7 个转发壳还在（C8 才删），都指向 @capabilities/derivatives 入口', () => {
+  it('产品侧 7 个转发壳已按 C8 删旧，全部不存在', () => {
     for (const shell of PRODUCT_FORWARD_SHELLS) {
-      const source = readFileSync(join(ROOT, shell), 'utf8')
-      expect(source, `${shell} 的转发目标`).toContain('@capabilities/derivatives')
+      expect(existsSync(join(ROOT, shell)), `${shell} 仍存在`).toBe(false)
     }
   })
 

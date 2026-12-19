@@ -4,8 +4,7 @@
  * 这里**只放 id**：谁是主笔、蛇的 actorKey。显示名/emoji 不在这里抄一份——那是角色表的事，
  * 装配期经 `agents/agentDirectory` 从名册送进来。
  *
- * 到期：W6 把巳蛇与六写手的声明搬进 `we-media/agents/` 之后，这两个常量从声明里派生，
- * 产品 `contracts/agentRoles.ts` 改为引用本包（唯一写者殿开发落）。
+ * 巳蛇与六写手的声明已在 `we-media/agents/`，这两个常量从声明派生；产品只读本包公开入口。
  */
 export const SNAKE_ACTOR_KEY = 'zodiac-snake'
 

@@ -2,8 +2,8 @@
  * 卯兔（日报社）的 agent 声明：1 位主代理人，没有常驻小弟。
  *
  * **纯数据**：不 import 任何实现、不读环境、不做判断——`capability.manifest.ts` 是数据入口。
- * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；显示名册已从本包声明
- * 经能力注册表构建。漂移由产品侧 `briefingPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
+ * 角色行在本包 `agents/roles.ts` 维护，manifest 经 `agentDeclarationFromRole` 投影；
+ * 显示与写校验名册读同一份能力注册表。漂移由产品侧 `briefingPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
 import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
 import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'

@@ -4,8 +4,8 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 现阶段（2026-12-19，W2 第一批 · ① 契约/声明）：
- * - `agents` 的唯一真源是 `agents/roles.ts`（双轨：产品 `contracts/agentRoles.ts` 仍是运行时名册，
- *   C3 才切注册表；漂移由产品侧 `marketWatchPackageManifest.test.ts` 钉住）。
+ * - `agents` 的唯一真源是 `agents/roles.ts`；产品与平台读同一份能力注册表，
+ *   漂移由产品侧 `marketWatchPackageManifest.test.ts` 钉住。
  * - `sources` 声明本包负责的四个行情源项；两支行情解析器的 parser 仍暂在 data-sources /
  *   intelligence（G11-4 随另一批搬入时补 parser 指针），这里先声明 id / source / endpoint。
  * - `settings`（S6 quotes 美元/黄金主备格）与 `cards` 随对应批次补；本批不改行为。

@@ -4,8 +4,8 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 状态（2026-12-19，W4 收口）：
- * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
- *   名册，C3 才切注册表；漂移由产品侧 `intelligencePackageManifest.test.ts` 钉住）。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
+ *   漂移由产品侧 `intelligencePackageManifest.test.ts` 钉住。
  * - `dependsOn` 为空：采集管线归站点底座 `data-sources`（排除目录，写进来会被校验判红），
  *   本包只依赖平台与底座，不依赖别的能力包。
  * - `entrypoints` 已落：包内可按 id 触达的只有 `get_square_hot_topics`（工具 id，不是 handlerId——

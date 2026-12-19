@@ -37,8 +37,8 @@
   `settings`（`quotes`，`./settings/QuotesSourceSettings.tsx`，`sources` 两条）、
   `cards`（`cross-asset-observation` → `./ui/CrossAssetObservationPanel`）。
 - **`agents/roles.ts`** — 子鼠声明数据（`MARKET_WATCH_RAT_AGENT_ID = 'zodiac-rat'`，`lead`，标题
-  `子鼠`，角色名 `行情观察台`，`color: 'sky'`，`order: 100`，`skills: ['market-state']`）。C3 前与
-  产品 `contracts/agentRoles.ts` 双轨，漂移由产品侧 `marketWatchPackageManifest.test.ts` 对齐。
+  `子鼠`，角色名 `行情观察台`，`color: 'sky'`，`order: 100`，`skills: ['market-state']`）。角色行由本包唯一声明，
+  漂移由产品侧 `marketWatchPackageManifest.test.ts` 对齐。
 - **`skills/market-state/SKILL.md`** — 子鼠的 instructions、可查读口（`get_cross_asset_snapshot`
   等）、状态表达与写法规则；产品 `contracts/agentSkills.ts` 指向这里。
 
@@ -205,7 +205,7 @@
   `marketStateTickReading.ts`、`marketStateNotifiers.ts`、`marketStateNotificationWiring.ts`、
   `marketStateRegimeNotification.ts`、`moduleSignalQuery.ts`。阻塞在产品契约/端口：
   `contracts/moduleSignal`（`moduleSignalPolicy` 闭集）、通知事件键
-  （`contracts/marketStateNotificationEvents`）、`contracts/agentRoles`、分析编排
+  （`contracts/marketStateNotificationEvents`）、分析编排
   （`contracts/marketAnalysisContracts`、`analysisTriggerSourcePolicy`）。**到期条件：上述契约/端口
   迁出或开放后随 ⑤ 收口**。
 - **IPC 注册与产品装配**：`cross-asset/registerCrossAssetIpc.ts`、

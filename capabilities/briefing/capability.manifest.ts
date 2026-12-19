@@ -4,8 +4,8 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 状态（2026-12-19，S8）：
- * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
- *   名册，C3 才切注册表；漂移由产品侧 `briefingPackageManifest.test.ts` 逐项对齐）。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
+ *   漂移由产品侧 `briefingPackageManifest.test.ts` 逐项对齐。
  * - `settings` 声明本包的日报设置面：期次增删改、生成设置、AI 设置（编辑开关 / 联网搜索）。
  *   它是非源项类设置（本包今天没有 `sources`），所以不写 `sources`。
  * - `dependsOn` 为空：日报消费各能力读数，但这一批只搬设置面与它的契约 / 文案，不依赖别的能力包入口。

@@ -4,8 +4,8 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 现阶段（2026-12-19，⑦ 建包收口）：
- * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
- *   名册，C3 才切注册表；漂移由产品侧 `sentimentPackageManifest.test.ts` 钉住）。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
+ *   漂移由产品侧 `sentimentPackageManifest.test.ts` 钉住。
  * - `sources` 声明本包名下的两条源项：`alternative-fear-greed`（G11-4 搬入包内的解析器）与
  *   `deribit-options`（期权偏斜的取数/解析/存储/jobs 已随包，作业装配仍由产品注入身份与 jobId）；
  *   两者的站点底座都在 `capabilities/data-sources`。

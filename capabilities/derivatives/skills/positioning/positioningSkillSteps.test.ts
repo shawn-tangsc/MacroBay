@@ -63,7 +63,7 @@ describe('positioning SKILL.md', () => {
   it('says how a failure and a work record are stored, without gating output', () => {
     expect(SKILL).toContain('失败按一次运行记')
     expect(SKILL).toContain('不写半份稿')
-    // 殿上一行 = 一次状态变化；payload 三样与 `contracts/workLogActors.ts` 的 zodiac-dog 同口径。
+    // 殿上一行 = 一次状态变化；payload 三样与本包 `contracts/workLogActorDeclaration.ts` 的 zodiac-dog 同口径。
     expect(SKILL).toContain('殿上一行 = 一次状态变化')
     expect(SKILL).toContain('持仓这一腿的窗口与覆盖')
     expect(SKILL).toContain('费率这一腿的窗口与覆盖')

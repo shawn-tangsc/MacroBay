@@ -65,7 +65,7 @@
 - `entry.test.ts` —— 入口守卫：运行时入口不碰 `.tsx`/CSS/react/antd、不转出 `./ui`；`ui/index.ts` 传递依赖
   无 node-only；包内文件不绕回自己的 ui 入口。
 - `expiryRegister.test.ts` —— 到期棘轮：G11-4 残留清零、`fearGreedSnapshotPolicy` 0 命中、sentiment ↔
-  derivatives 双向 0 import、产品转发壳仍在且指向包入口、README 端口/到期登记。
+  derivatives 双向 0 import、产品转发壳已按 C8 删旧（0 存在）、README 端口/到期登记。
 - `README.md` —— 本文件。
 
 ## 顶层目录逐项
@@ -74,14 +74,14 @@
 
 | 文件 | 管什么 / 导出 | 备注 |
 |---|---|---|
-| `footprintDensity.ts` | 足迹密集带策略 `footprintDensityPolicy`、`FootprintPriceBand` / `FootprintDensityResult` 形状、覆盖判据 `coversWindow`、形状判定与 `footprintUnavailable` | 产品 `contracts/footprintDensity.ts` 仍为转发壳（C8 删） |
-| `longShortRatio.ts` | 多空比策略 `longShortRatioPolicy`（三条序列、7 天窗口、缺口上限、限流码）、`LongShortRatioResult` 与点形状、覆盖/缺口判据 | 产品 `contracts/longShortRatio.ts` 转发壳（C8） |
-| `liquidationMapReference.ts` | 清算地图估算参考层 `liquidationMapReferencePolicy`（7 天、只取 Binance、估算标记）、`LiquidationMapReferenceResult` 与档位校验 | 产品 `contracts/liquidationMapReference.ts` 转发壳（C8） |
-| `cockpitRisk.ts` | 驾驶舱风险尺：`clusterLiquidationBands`、`cockpitRiskReading`、`cockpitPriceRuler`、`niceStep` 与对应类型 | 产品 `contracts/cockpitRisk.ts` 转发壳（C8） |
+| `footprintDensity.ts` | 足迹密集带策略 `footprintDensityPolicy`、`FootprintPriceBand` / `FootprintDensityResult` 形状、覆盖判据 `coversWindow`、形状判定与 `footprintUnavailable` | 产品 `contracts/footprintDensity.ts` 转发壳已按 C8 删除 |
+| `longShortRatio.ts` | 多空比策略 `longShortRatioPolicy`（三条序列、7 天窗口、缺口上限、限流码）、`LongShortRatioResult` 与点形状、覆盖/缺口判据 | 产品 `contracts/longShortRatio.ts` 转发壳已按 C8 删除 |
+| `liquidationMapReference.ts` | 清算地图估算参考层 `liquidationMapReferencePolicy`（7 天、只取 Binance、估算标记）、`LiquidationMapReferenceResult` 与档位校验 | 产品 `contracts/liquidationMapReference.ts` 转发壳已按 C8 删除 |
+| `cockpitRisk.ts` | 驾驶舱风险尺：`clusterLiquidationBands`、`cockpitRiskReading`、`cockpitPriceRuler`、`niceStep` 与对应类型 | 产品 `contracts/cockpitRisk.ts` 转发壳已按 C8 删除 |
 | `cockpitDialScales.ts` | 合约三只弧表刻度表：`riskDistance`、`volatility`、`volatilityEdges` 与 `cockpitDialScales`（几何函数在平台 `platform/ui/dial/scale.ts`） | 渲染层经 `ui/index.ts` 取，服务侧 `cockpit/cockpitDials.ts` 取包内同一份 |
 | `openInterestHistory.ts` | 持仓历史策略 `openInterestHistoryPolicy`（7d/24h 窗口、分页/桶、端点）、窗口与形状校验 | 渲染层经 `browser.ts`；产品壳 `contracts/openInterestHistory.ts` 指 `/browser`（C8） |
 | `openInterestPositioning.ts` | 持仓定位状态机 `positioningPolicy` / `resolvePositioningState`、六档定位 id、爆仓提示与条形形状 | 渲染层经 `browser.ts`；产品壳指 `/browser`（C8） |
-| `fundingRateHistoryContracts.ts` | 资金费率历史读口形状 `FundingRateHistoryResult`、8 小时结算点与精度策略 `fundingRateHistoryPolicy`、校验函数 | 产品 `contracts/fundingRateHistoryContracts.ts` 转发壳（C8） |
+| `fundingRateHistoryContracts.ts` | 资金费率历史读口形状 `FundingRateHistoryResult`、8 小时结算点与精度策略 `fundingRateHistoryPolicy`、校验函数 | 产品 `contracts/fundingRateHistoryContracts.ts` 转发壳已按 C8 删除 |
 | `futuresCrowdingReadPath.ts` | 拥挤度三源的采集/新鲜度节律 `FUTURES_CROWDING_CADENCE_MS` / `FUTURES_CROWDING_FRESHNESS_MS`、读源与存储写形状 | 包内 collector / reader 共用 |
 | `futuresCrowdingFacts.ts` | 拥挤度快照事实键 `FUTURES_CROWDING_FACT_METRICS`、`densestFootprintBand`、`footprintDistancePercent` 与快照类型 | 供快照投影与图表 |
 | `publicQueryMethods.ts` | 按需读方法 id：`DERIVATIVES_PUBLIC_QUERY_METHODS`（queryLongShortRatio / queryLiquidationMapReference / queryFootprintDensity / queryCockpitExtras） | 包内客户端只写方法 id，路由由平台 `invokeRegisteredMethod` 查生成表 |
@@ -254,7 +254,7 @@
 
 - `agents/roles.ts` —— `DERIVATIVES_DOG_AGENT_ID = 'zodiac-dog'`、`derivativesAgentDeclarations`（唯一 lead：
   戌狗 / Dog，合约赌坊 / Contract desk，teal，avatar `assets/avatars/zodiac-dog.jpg`，order 1100，skills `['positioning']`）；
-  无小弟。纯数据，不 import 实现；C3 前产品 `contracts/agentRoles.ts` 仍是运行时名册（双轨），漂移由产品侧
+  无小弟。纯数据，不 import 实现；角色行由本包唯一声明，漂移由产品侧
   `derivativesPackageManifest.test.ts` 钉住。
 - `skills/positioning/SKILL.md` —— 戌狗技能：逐资产四步（四象限 → 只用大户持仓比 → 费率符号与松紧 → 下一拍看什么），
   含精度、触发+冷却、失败与记录口径；产品 `contracts/agentSkills.ts` 的 `positioning-skill-v1.module` 指向
@@ -279,9 +279,9 @@
 
 | 临时件 | 现在为什么存在 | 到期条件 | 到期后该消失的符号/文件 |
 |---|---|---|---|
-| 产品 `contracts/{footprintDensity,longShortRatio,liquidationMapReference,cockpitRisk,fundingRateHistoryContracts}.ts` 转发壳（指向 `@capabilities/derivatives`） | 旧引用路径零改过渡到包入口 | **C8 删旧** | 这些转发壳文件（引用全仓 0 命中后删） |
-| 产品 `contracts/{openInterestHistory,openInterestPositioning}.ts` 转发壳（指向 `@capabilities/derivatives/browser`） | 渲染层可达契约只取浏览器安全入口，避免拖进 node-only 运行时入口 | **C8 删旧** | 这两个转发壳文件 |
-| 产品 `contracts/{cockpitDialScale,intelligenceQueryContracts}.ts` 里的 derivatives 转发片段（指向 `@capabilities/derivatives/ui` / 类型） | 这两只文件还承载情绪档与其它契约，暂留转发 | **C8 删旧**（其余内容归位后） | 指向 `@capabilities/derivatives` / `@capabilities/derivatives/ui` 的转发导出 |
+| 产品 `contracts/{footprintDensity,longShortRatio,liquidationMapReference,cockpitRisk,fundingRateHistoryContracts}.ts` 转发壳（指向 `@capabilities/derivatives`） | 旧引用路径零改过渡到包入口 | **已完成（C8 已删）** | 这些转发壳文件（引用全仓 0 命中后删） |
+| 产品 `contracts/{openInterestHistory,openInterestPositioning}.ts` 转发壳（指向 `@capabilities/derivatives/browser`） | 渲染层可达契约只取浏览器安全入口，避免拖进 node-only 运行时入口 | **已完成（C8 已删）** | 这两个转发壳文件 |
+| 产品 `contracts/{cockpitDialScale,intelligenceQueryContracts}.ts` 里的 derivatives 转发片段（指向 `@capabilities/derivatives/ui` / 类型） | 这两只文件还承载情绪档与其它契约，暂留转发 | **已完成（C8 已删）** | 指向 `@capabilities/derivatives` / `@capabilities/derivatives/ui` 的转发导出 |
 | `capabilities/data-sources` 的 G11-4 残留 | 已清零（G11-4 已完成） | 已完成 | `parseBinanceFundingRatePayload` / `binanceFuturesPositioningParser` 在 data-sources 0 命中 |
 | `DerivativesUiRuntime.text` 端口 | T1 已拆：组件直接 import 包内 `useDerivativesText()` | 已完成 | `DerivativesUiText` / 产品侧文案解析器装配在包内与 cockpit 装配点 0 命中 |
 | `DerivativesReadRuntime` 读数注入端口 | T2 已拆：hooks 直接 import 包内客户端，产品侧 `derivativesReadRuntime.ts` 已删 | 已完成 | `DerivativesReadRuntime` / `readRuntime` 注入 prop 在包内与产品装配点 0 命中；客户端内 `market-intelligence` 0 命中 |
@@ -292,7 +292,7 @@
 | 产品 `desktop/settings/intelligence-sources/dashboardSourceModules.ts` 的 positioning / quotes 格→源行 | 看板判断与来源树按模块分组仍读这一份模块表（S9 已把源项设置绑定归包内 `settings/derivativesSettingsModel.ts`，两份目前并存） | 无到期（看板模块顺序/业务归属归产品）；若以后看板格表也收归能力层，再合并 | 这两份格→源绑定合并成一份后，产品表中 derivatives 的重复行 |
 
 到期断言由 `expiryRegister.test.ts` 棘轮住：G11-4 残留必须 0 命中；`fearGreedSnapshotPolicy`
-在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳仍在且指向包入口；本 README
+在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳已按 C8 删旧（0 存在）；本 README
 的端口/到期登记在。
 
 ## 今天仍留在产品侧（与到期条件）
@@ -305,11 +305,9 @@
   `analysisOutputValidator`、`triggerStatusProjection`、`signalAnalysisState.ts` / `signalAnalysisRead.ts`
   与产品 `contracts/signalAnalysisBadge.ts` 的映射仍在产品；本包只提供 `ui/analysis` 句子层与 `model/` 投影。
   到期：产品分析编排留产品（设计 §4.1 / §11.6），只把读口与纯形状留在包内。
-- **角色名册与技能注册（双轨到 C3）**：`contracts/agentRoles.ts` 的 `zodiac-dog` 行（含
-  `skillIds: ['positioning-skill-v1', 'plain-speech-skill-v1']`）、`contracts/agentSkills.ts` 的
-  `positioning-skill-v1` 注册（module 已指 `@capabilities/derivatives/skills/positioning`）、
-  `contracts/workLogActors.ts` 的戌狗记录行与 `service/intelligence/store/workLogWritePoints.ts` 的工作记录点。
-  到期：**C3** 切名册/技能注册后删产品行（C3/C6 前由 `derivativesPackageManifest.test.ts` 钉住漂移）。
+- **角色名册与技能注册已归本包**：`agents/roles.ts` 的 `zodiac-dog` 行、
+  `skills/positioning/SKILL.md` 的技能本体、`contracts/workLogActorDeclaration.ts` 的戌狗记录声明
+  都在本包；产品写点只调平台写口，`derivativesPackageManifest.test.ts` 钉住漂移。
 - **装配与共享 7 文件（只由殿开发写，本线只提清单）**：
   - `service/intelligence/intelligenceModuleRuntimes.ts`、`service/intelligence/intelligenceModuleMarketData.ts`：
     从 `@capabilities/derivatives` 取 runtime / 存储 / read 并装配；到期：平台按能力/清单注册 runtime 后回收。

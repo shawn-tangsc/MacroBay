@@ -16,7 +16,7 @@ import { retrospectAgentRoles } from './agents/roles'
  * 2. 复盘技能已搬进本包（`skills/daily-review/SKILL.md`），产品技能根不再留副本；
  * 3. 包内 0 个 `.tsx`：占位期没有卡片组件；
  * 4. README 登记了「占位」与技能归属（`@capabilities/retrospect/skills/daily-review`）；
- * 5. 双轨期产品角色表仍保留 `zodiac-horse` 一行，且仍是未启用。
+ * 5. 本包角色行保留 `zodiac-horse` 一行，且仍是未启用。
  */
 const ROOT = join(import.meta.dirname, '../..')
 const PRODUCT_SKILLS = join(ROOT, 'products/market-intelligence/skills')

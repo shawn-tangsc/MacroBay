@@ -2,7 +2,7 @@
  * 能力包智能体完整角色行（C8）：每个包在自己 `agents/roles.ts` 里带着本包主代理人/小弟的全部元数据，
  * 产品与构建脚本只经各包公开入口取，不再在产品侧维护一张 22 行总表。
  *
- * 字段与产品原 `contracts/agentRoles.ts` 的 `AgentRole` 一一对应；manifest 里的 `agents[]` 是它给
+ * 字段与角色行声明形状一一对应；manifest 里的 `agents[]` 是它给
  * 平台注册表/壳显示用的投影（id、role、title、roleTitle、color、order、skills）。
  */
 export type CapabilityAgentRoleRow = Readonly<{

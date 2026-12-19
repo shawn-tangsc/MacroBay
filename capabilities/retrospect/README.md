@@ -25,10 +25,10 @@
 |---|---|
 | `capability.manifest.ts` | **能力包唯一声明，纯数据**。导出 `retrospectCapabilityManifest`（`id: 'retrospect'`、`version: 1`、名称「复盘台 / Review desk」、中英 summary、`dependsOn: []`、`agents`）。不 import 任何实现、不读环境、不做判断。占位期只声明这些；`cards / surfaces / sources / entrypoints / internalTools / jobs / texts` 均**未声明**（见下「尚未声明的部分」）。 |
 | `index.ts` | **运行时公开入口**（主进程/服务）。占位期只转出 `capability.manifest.ts` 与 `agents/roles.ts` 的声明、类型、`RETROSPECT_HORSE_AGENT_ID`、`retrospectAgentDeclarations`。**不导出 `.tsx` / CSS**；将来有渲染层组件时另走 `ui/index.ts`，本入口不转出 `./ui`。 |
-| `agents/roles.ts` | **午马的身份声明，纯数据**。`RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'`；`retrospectAgentDeclarations` 只有 1 条：`role: 'lead'`、名称「午马 / Horse」、岗位「复盘台 / Review desk」、颜色 `brown`、排序 `700`、技能 `['daily-review', 'plain-speech']`。类型允许 `deputy` 与 `owner`，占位期没有小弟。显示元数据沿用产品 `contracts/agentRoles.ts` 的午马行（一字不差），双轨期由产品侧 `retrospectPackageManifest.test.ts` 对账。 |
+| `agents/roles.ts` | **午马的身份声明，纯数据**。`RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'`；`retrospectAgentDeclarations` 只有 1 条：`role: 'lead'`、名称「午马 / Horse」、岗位「复盘台 / Review desk」、颜色 `brown`、排序 `700`、技能 `['daily-review', 'plain-speech']`。类型允许 `deputy` 与 `owner`，占位期没有小弟。显示元数据由本包角色行唯一声明，产品侧 `retrospectPackageManifest.test.ts` 对账。 |
 | `skills/daily-review/SKILL.md` | **本包唯一的技能**，2026-12-19 从产品 `agents/skills/daily-review` 原样搬入。今天内容仍是旧定位（同一场发布的第二次运行：只写跟首份比变了/没变/比不了，`RetrospectiveRecord` 七段，模型只写 `narrative`）；产品侧 `contracts/agentSkills.ts` 的 `daily-review-skill-v1` 指向 `@capabilities/retrospect/skills/daily-review`，产品技能根不再留副本。按「持仓 + 复盘」重写的新 skill 尚在设计稿，未落进本目录。 |
 | `entry.test.ts` | **公开入口纯度守卫**（占位期版）：① `index.ts` 不碰 `.tsx` / CSS / react / antd / 产品代码；② 包根只允许 `index.ts` 与 `capability.manifest.ts` 两个运行时 `.ts` 入口（`.test.ts` 不算），多出一个即红。判据写成纯函数并在文件内先跑一次红。 |
-| `expiryRegister.test.ts` | **占位包到期清单棘轮**：断言占位期不声明 `cards / surfaces / sources / entrypoints / internalTools / jobs / texts`；技能已在本包且产品技能根无副本；包内 0 个 `.tsx`；README 登记占位、到期条件与 `@capabilities/retrospect/skills/daily-review`；双轨期产品角色表仍保留 `zodiac-horse` 且 `enabled: false`。**到期条件：W6 复盘功能落地时转正，本文件连同占位声明一起消失**（清单须与实现同笔更新）。 |
+| `expiryRegister.test.ts` | **占位包到期清单棘轮**：断言占位期不声明 `cards / surfaces / sources / entrypoints / internalTools / jobs / texts`；技能已在本包且产品技能根无副本；包内 0 个 `.tsx`；README 登记占位、到期条件与 `@capabilities/retrospect/skills/daily-review`；本包角色行保留 `zodiac-horse` 且 `enabled: false`。**到期条件：W6 复盘功能落地时转正，本文件连同占位声明一起消失**（清单须与实现同笔更新）。 |
 | `README.md` | 本说明。 |
 | `settings/` | **今天不存在**，按 §3.4.4 预留：将来本包全部设置界面（交易所账户连接配置、只读 Key 校验、同步策略与交易同步开关、刷新快照/清凭证/重同步等）放这里，只在渲染层用，公开组件经 `ui/index.ts` 转出（尚未声明 `settings`）。 |
 | `ui/`、`sources/`、`store/`、`jobs/`、`i18n/`、`contracts/` | **今天都不存在**。R52 技术设计与 11 号设计稿已规划：只读交易所源、持仓快照与交易账本的包内存储、同步/对账定时任务、持仓卡片/详情与驾驶舱/配置面组件、两语文案、契约；占位期不建空目录、不声明假入口。 |
@@ -58,10 +58,10 @@
 另跑 `pnpm -s typecheck:products`。`entry.test.ts` 与 `expiryRegister.test.ts` 的断言目前都是绿的；
 任何声明字段新增都必须先过到期清单（到期条件未到就加声明，等于提前长出假入口）。
 
-## 双轨与漂移
+## 与产品侧的边界
 
-产品 `contracts/agentRoles.ts` 仍保留午马那一行（本轮不删、不提前切注册表，C3 才切），
-本包声明与它的一致性由产品侧 `products/market-intelligence/contracts/retrospectPackageManifest.test.ts` 钉住；
+角色行由本包 `agents/roles.ts` 唯一声明（产品旧表已删除），
+产品侧 `products/market-intelligence/contracts/retrospectPackageManifest.test.ts` 只做一致性对账；
 技能已归本包，产品侧 `contracts/agentSkills.ts` 的 `daily-review-skill-v1` 指向
 `@capabilities/retrospect/skills/daily-review`，产品技能目录不留副本。
 旧定位的「同一场发布的第二次运行」设计稿仍是本包 skill 与 manifest 文案的来源；新定位设计稿

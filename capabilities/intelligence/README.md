@@ -15,8 +15,8 @@
   `skills/news-sentiment-analysis`。
 - **不管**：站点级源目录、凭据、限额、源健康（`capabilities/data-sources`，且底座不许反向 import
   本包，G11）；其它能力包的域（日历、宏观、行情、情绪、资金、合约、日报等）；产品页面挂载、
-  看板布局、产品文案表、IPC 注册与引导装配、通知事件键、角色名册（C3 前仍是产品
-  `contracts/agentRoles.ts` 运行时名册，双轨）；平台 AI 运行时、调度与通知基础设施。
+  看板布局、产品文案表、IPC 注册与引导装配、通知事件键；角色名册由能力注册表提供；
+  平台 AI 运行时、调度与通知基础设施。
 - **留底座的过渡转发**：`intelligenceLayer` / `intelligenceRelevanceScope` 两组 schema 的 canonical
   在 `@capabilities/data-sources`（采集底座内部仍在用，搬入会触发 G11 反向依赖）；`index.ts` 末尾
   只保留 **13 个**过渡转发（7 个类型 + 6 个值/类型），只转发、不在这里定义第二份形状，G11 收口时收回。
@@ -236,9 +236,8 @@
 
 ## 仍留产品侧（与到期条件）
 
-- **角色名册与技能注册（双轨到 C3）**：`contracts/agentRoles.ts` 的申猴/青尾/墨尾三行仍是运行时写校验名册，
-  `contracts/agentSkills.ts` 的 `news-sentiment-analysis-skill-v1` 行仍在；**到期**：C3 注册表切换后删产品行。
-  漂移由 `contracts/intelligencePackageManifest.test.ts` 钉住（agent 名单/主人/显示字段/技能路径/无产品 id），
+- **角色名册与技能注册已归本包**：`agents/roles.ts` 的申猴/青尾/墨尾三行与技能本体由本包维护，
+  能力注册表统一读取。漂移由 `intelligencePackageManifest.test.ts` 钉住（agent 名单/主人/显示字段/技能路径/无产品 id），
   `agents/agents/monkeyRoles.test.ts` 读本包 SKILL.md 核职责与「抓取不归它」。
 - **产品转发壳（到 C8/S10）**：
   - `desktop/pages/intelligence/ProcessingSettingsPanel.tsx`、`ProcessingEntryRow.tsx` 只转发

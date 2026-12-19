@@ -75,7 +75,7 @@
 |---|---|---|
 | `sessionOpenWorkLog.ts` | `SESSION_OPEN_SUMMARY_MISSING`（缺口句，点名 8 小时不全；诊断码不上屏）、`sessionOpenWorkLogSummary`（`sessionNarrative` 的前两段，原样搬、不裁句）、同判据 `isSessionOpenTrigger`（包入口转出的是 `analysis/sessionOpenPlanRule` 那一份，同一判据） | 产品 `workLogRunContent` / `workLogLateRows`；包内 `sessionOpenRowContent` |
 | `sessionOpenRowContent.ts` | `sessionOpenRowContent` / `SessionOpenRowRun` / `SessionOpenRowContent`：盘口成功行的 payload 只写 `summary`（前两段）、`session`（从触发键推三场）、`queuedAt`（UTC 原值）；**不存** `lateCatchUp` 布尔（换时区会打架，殿读口按当前读者时区现算）、**不写** `focusRef`（无生产者）；摘要缺失时只记具名诊断 `MI_WORKLOG_SUMMARY_MISSING` | 产品 `store/workLogRunContent.ts` 的酉鸡分支 |
-| `roosterRecord.ts` | `roosterActorDeclaration`（`WorkLogActorDeclaration`）：酉鸡记录结构，`payloadSchemaVersion: 2`，三格 `session` / `lateCatchUp`（读口现算）/ `focusRef`（保留缺口，无生产者无读口），`labelKeys` 与 `valueKeys` 两语 | 产品 `contracts/workLogActors.ts` 经转发壳取它；殿读口/详情按这份结构显示 |
+| `roosterRecord.ts` | `roosterActorDeclaration`（`WorkLogActorDeclaration`）：酉鸡记录结构，`payloadSchemaVersion: 2`，三格 `session` / `lateCatchUp`（读口现算）/ `focusRef`（保留缺口，无生产者无读口），`labelKeys` 与 `valueKeys` 两语 | 产品写点与殿读口经本包公开入口读取；详情按这份结构显示 |
 | `sessionOpenWorkLog.test.ts` | 对应 `sessionOpenWorkLog.ts`：摘要只取前两段、空白段当没有、两段全缺返回 undefined（不写「无数据」）、缺口句点名 8 小时、三键闭集 | 随包 |
 | `sessionOpenRowContent.test.ts` | 对应 `sessionOpenRowContent.ts`：三场各对一格、认不出的触发键的行无内容；只写 `session`/`queuedAt` 不写迟到布尔与 `focusRef`；缺摘要仍写场次与排队时刻并留 `MI_WORKLOG_SUMMARY_MISSING` 诊断 | 随包 |
 
@@ -103,14 +103,11 @@
 
 ## 今天仍留在产品侧（与到期条件）
 
-- **角色名册与技能注册**：`contracts/agentRoles.ts` 的酉鸡行（`zodiac-rooster`）与 `contracts/agentSkills.ts`
-  的 `session-open-skill-v1` 仍留产品，**双轨到 C3**（C3 切注册表后删产品行）；漂移由
-  `contracts/marketOpenPackageManifest.test.ts`（角色/技能/元数据对齐）与
-  `agents/agents/sessionOpenSkillDataSources.test.ts`（技能引用）钉住。
-- **共享 7 文件（等殿开发落，本线只交清单）**：
-  1. `contracts/workLogActors.ts:2` 仍 `import { roosterActorDeclaration } from './workLogActorsRooster'`；
-     改指 `@capabilities/market-open` 后，**到期删** `contracts/workLogActorsRooster.ts`（现为转发壳）与
-     本包 README 该条（C8）。
+- **角色名册与技能注册已归本包**：酉鸡行（`zodiac-rooster`）与 `session-open-skill-v1` 在
+  `agents/roles.ts` / `skills/session-open/`，能力注册表统一读取；对齐由
+  `marketOpenPackageManifest.test.ts`（角色/技能/元数据）与
+  `sessionOpenSkillDataSources.test.ts`（技能引用）钉住。
+- **旧工作记录转发壳**：已在 C8 删除；角色声明与记录内容由本包直接提供。
   2. `store/workLogWritePoints.ts:20` 仍从 `./workLogLateRows` 引 `sessionOpenRowContent`（未使用）；
      改指 `@capabilities/market-open` 或删后，**到期删** `store/workLogLateRows.ts` 顶部那行对包的转发导出。
 - **产品读/写接线**：`store/workLogRunContent.ts`（调 `isSessionOpenTrigger`/`sessionOpenRowContent`）、

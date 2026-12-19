@@ -11,7 +11,7 @@
   工作记录内容（`analysis/`）、期权偏斜采集 runtime 与装配（`jobs/`）、fear-greed 两格设置（`settings/`）、
   看板恐贪合并卡与殿运行详情（`ui/`）、两语码表（`i18n/`）、寅虎技能（`skills/fear-greed/`）。
 - **不管**：站点目录、凭据、限额与源健康底座（`capabilities/data-sources`）；产品看板布局、导航与面板顺序
-  （产品挂载）；角色运行时名册（C3 前仍是产品 `contracts/agentRoles.ts`）；恐惧贪婪的分析编排
+  （产品挂载）；角色运行时名册由能力注册表提供；恐惧贪婪的分析编排
   （`analysisSessionProfiles.fearGreed`、`analysisFearGreedWork`、run/orchestrator、work record 汇总）与
   跨能力聚合读口（`public-query/*`，见下）；options-expiry 标准表与月排期存储归 `capabilities/event-watch`。
 
@@ -20,8 +20,7 @@
 ### 根目录
 
 - **`capability.manifest.ts`（version 2）**：本包唯一声明（纯数据，不 import 实现、不读环境、不做判断）。
-  - `agents`：寅虎（lead，`zodiac-tiger`，技能 `fear-greed` + `plain-speech`；显示元数据与产品
-    `contracts/agentRoles.ts` 双轨对齐）。
+  - `agents`：寅虎（lead，`zodiac-tiger`，技能 `fear-greed` + `plain-speech`；显示元数据由本包角色行维护）。
   - `sources`：`alternative-fear-greed`（站点 `alternative-me`，parser 指向 `./sources/alternativeFearGreedParser.ts`）
     与 `deribit-options`（站点 `deribit`）。
   - `settings`：`fear-greed-sources`（恐惧与防跌溢价），绑定上面两条源项，组件
@@ -177,7 +176,7 @@
 ### `agents/`
 
 - `roles.ts`：寅虎唯一 lead 声明（无小弟）、技能清单与显示元数据；`capability.manifest.ts` 直接引用。
-  C3 前产品 `contracts/agentRoles.ts` 仍是运行时名册，双轨漂移由产品侧 `sentimentPackageManifest.test.ts` 钉住。
+  角色行由本包唯一声明，漂移由产品侧 `sentimentPackageManifest.test.ts` 钉住。
 
 ### `skills/fear-greed/`
 
@@ -195,7 +194,6 @@
 | `products/market-intelligence/service/intelligence/option-skew/{optionSkewPolicy,optionSkewWiring}.ts`、`optionSkewJobId.ts` | 产品薄壳只补 `productId: 'market-intelligence'` 与 `jobId`，保持 `bootstrap` 调用签名 | 平台按启用清单装配作业、身份/job id 由平台注入时删除薄壳（C 阶段） |
 | `products/market-intelligence/service/intelligence/application/optionSkewPortBindings.ts` + 本包 `contracts/optionsExpiryWritePort.ts` | options-expiry 写实现仍归 `event-watch`；本包只声明必需写端口，产品装配绑定现有实现，未绑抛 `options-expiry-write-port-unregistered` | `@capabilities/event-watch` 运行时入口公开 options-expiry 写口后：sentiment 直引并加 `dependsOn: ['event-watch']`，删端口、产品绑定与未绑用例 |
 | 分析编排：`analysisSessionProfiles.fearGreed.ts`、`analysisFearGreedWork.ts`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 中对包内 `fearGreedWorkLogContentOfRun` 的调用 | §11.5.6 裁定编排与 work record 汇总归产品；包只提供规则、信号与内容 | 留产品（不搬） |
-| `products/market-intelligence/contracts/agentRoles.ts` 的寅虎行 | C3 前运行时名册仍读产品角色表，manifest 是能力声明（双轨） | C3 名册切能力注册表后删产品行；漂移测试同步收口 |
 | `products/market-intelligence/desktop/shared/i18n/productText.ts` 的 `analysisWorkspace.triggerOrigin.zodiac.fear-greed`、产品 `analysisConclusionPushBadges` 对应词 | 产品结论详情的触发来源行与十二徽记表读**整张**干支名表，分析推送测试逐项对它；其余 sentiment 专属键已删 | C3/结论详情收口时改读包内码表或统一到名册 |
 | `products/market-intelligence/desktop/settings/intelligence-sources/dashboardSourceModules.ts` 的 `fear-greed` 模块行 | 旧业务设置/源详情按模块排顺序仍由产品持有；格→源绑定与设置模型已在包内 | S10 设置抽屉收口后按能力 `settings` 声明取用 |
 | `products/market-intelligence/desktop/shared/i18n/useProductOrSentimentTextKey.ts`、`productTextTable.ts` 的 `resolveProductOrSentimentTextKey`、设置页 `useSourcesUiRuntime` 的包回退 | 产品宿主在旧键删除后仍要解析包内句子（含 workLog tiger 行、设置模块名） | C3/C8 产品文案收口后随宿主的包入口直读一起删 |

@@ -4,8 +4,8 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 现阶段（2026-12-19，S3）：
- * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
- *   名册，C3 才切注册表；漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住）。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
+ *   漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住。
  * - `dependsOn: ['event-watch']` 是真实依赖：`contracts/etfFlows.ts` 的「连续美股交易日」判据取自
  *   丑牛包的浏览器入口，不是重复实现的一份。
  * - `sources` 里住着两条 parser（DeFiLlama TVL、CryptoETF 资金流）；另两条是 capital 三格设置面

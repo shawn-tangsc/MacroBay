@@ -36,7 +36,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 ### `agents/`
 
 - `roles.ts`：卯兔（`zodiac-rabbit`）身份行、`briefingAgentDeclarations`、`BRIEFING_RABBIT_AGENT_ID`。
-  双轨期产品 `contracts/agentRoles.ts` 仍是运行时名册真源，漂移由产品 `briefingPackageManifest.test.ts` 钉住；C3 后切注册表。
+  角色行由本包唯一声明，漂移由产品 `briefingPackageManifest.test.ts` 钉住。
 
 ### `schema/`
 
@@ -156,7 +156,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   依赖产品分析编排/公开查询聚合/源项目录/工作记录端口；保持产品→能力引用，按用户口径留作产品侧耦合处（到期：C 阶段或设计指定层）。
 - 产品分析时间线集成：`hallBriefingRow.ts`、`hallBriefingMerge.ts` 与其测试、`desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts` 留产品（分析时间线展示）。
 - 旧契约/服务/UI 转发壳（`products/market-intelligence/contracts/dailyBriefing*` 等、`service/intelligence/daily-briefing/*.ts`、`desktop/pages/intelligence/*briefing*`）：指能力包公开入口，C8/C9 删壳。
-- 产品 `contracts/agentRoles.ts`、`service/intelligence/store/workLog*`、`desktop/shared/i18n/productText.ts`、`product.manifest.ts`、`service/bootstrap.ts`、`service/intelligence/intelligenceModule*.ts`：共享 7 文件仍由殿开发唯一写；产品 `productText` 中日报设置同句副本按 S9 由文案表 owner 清理，旧设置抽屉入口待 S10。
+- 产品 `service/intelligence/store/workLog*`、`desktop/shared/i18n/productText.ts`、`product.manifest.ts`、`service/bootstrap.ts`、`service/intelligence/intelligenceModule*.ts`：共享 7 文件仍由殿开发唯一写；产品 `productText` 中日报设置同句副本按 S9 由文案表 owner 清理，旧设置抽屉入口待 S10。
 - 同值文案双份（界面设计 W5 复签登记）：`i18n/briefingUiText.ts` 与产品 `desktop/shared/i18n/productText.ts` 的
   `dailyBriefingGeneratedBanner` / `analysisWorkspace.conclusionDirection` / `policyPath` / `triggerOrigin.zodiac.dailyBriefing`
   逐值同值；`i18n/briefingNotificationCopy.ts` 与产品 `desktop/shared/i18n/text/notifications.ts` 的三条日报通知

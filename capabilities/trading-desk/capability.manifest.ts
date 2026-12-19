@@ -5,9 +5,8 @@
  *
  * 现阶段（2026-12-19）：
  * - 本包是**占位**：交易功能未实现、未启用，只有声明、技能与说明；不写功能代码、不改任何行为。
- * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；显示元数据沿用产品 `contracts/agentRoles.ts`
- *   的亥猪行（标题 / 岗位名 / 颜色 / 排序）。产品表这轮不删、保留旧行双轨（C3 才切注册表），
- *   漂移由产品侧 `tradingDeskPackageManifest.test.ts` 钉住。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；显示元数据（标题 / 岗位名 / 颜色 / 排序）
+ *   随本包角色行维护。漂移由产品侧 `tradingDeskPackageManifest.test.ts` 钉住。
  * - `cards` 暂不声明：空态卡片等界面设计给形态、用户点头后再做（Chief 口径）。
  * - 无 `sources` / `entrypoints` / `jobs`：交易功能还没实现，声明跑在实现前面只会长出假入口。
  */

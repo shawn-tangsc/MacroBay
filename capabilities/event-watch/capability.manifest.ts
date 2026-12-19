@@ -2,8 +2,8 @@
  * event-watch（丑牛 · 事件监听台）的能力包声明。
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。
- * - `agents` 双轨：产品 `contracts/agentRoles.ts` 的名册仍是运行时真源，C3 才切注册表；
- *   产品角色表这轮不删（漂移由 `eventWatchPackageManifest.test.ts` 钉住）。
+ * - `agents` 唯一真源是本包 `agents/roles.ts`；产品与平台读同一份能力注册表，
+ *   漂移由 `eventWatchPackageManifest.test.ts` 钉住。
  * - `entrypoints` / `cards` / `surfaces` 是给后续注册表（C4/C5/C7）的声明；产品今天仍持有
  *   入口处理器、卡片挂载与设置抽屉挂载位（§11.3.4）。
  */

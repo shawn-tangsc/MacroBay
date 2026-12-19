@@ -40,7 +40,7 @@
 - `id`：`funds-ledger`；`name`：资金账房 / Funds ledger；`dependsOn: ['event-watch']`（`contracts/etfFlows.ts`
   的连续美股交易日判据取 `@capabilities/event-watch/browser`，是真边）。
 - `agents`：来自 `agents/roles.ts`——`zodiac-goat`（lead，未羊，yellow，order 800，skills `['funds']`），
-  没有小弟。双轨期产品 `contracts/agentRoles.ts` 仍是运行时写校验名册（C3 才切注册表），漂移由产品侧
+  没有小弟。角色行由本包唯一声明，运行时写校验与显示读同一份能力注册表，漂移由产品侧
   `fundsLedgerPackageManifest.test.ts` 逐项钉住。
 - `sources` 四条：
   - `defillama-tvl`：站点 `defillama`，`https://api.llama.fi/v2/chains`，parser

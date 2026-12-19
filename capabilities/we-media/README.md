@@ -99,7 +99,7 @@
 
 | 文件 | 管什么 |
 |---|---|
-| `roles.ts` | **七条身份行（纯数据，唯一真源）**：巳蛇 + 白鳞/青鳞/墨鳞/金鳞/银鳞/苍鳞。不 import 任何实现、不读环境、不做判断；产品 `contracts/agentRoles.ts` 反向从这里取 |
+| `roles.ts` | **七条身份行（纯数据，唯一真源）**：巳蛇 + 白鳞/青鳞/墨鳞/金鳞/银鳞/苍鳞。不 import 任何实现、不读环境、不做判断；产品只从本包公开入口读取 |
 | `agentDirectory.ts` | 角色显示名／emoji 的装配期登记与查询（`registerPostAgentDirectory` / `postAgentInfoOf` / `postAgentIdByTitle` / `isPostAgentName`） |
 | `writerStyles.ts` | 稳定 id：`SNAKE_ACTOR_KEY`、`POST_WRITER_ID_BY_STYLE`（只放 id，不抄显示名） |
 
@@ -178,7 +178,7 @@
 - **产品侧保留的详情测试**：`PostRunDetailBody.test.tsx`（断言真实产品文案，经公开入口的集成测试）、
   `registerSnakeHallDetail.test.tsx`（只留分层断言：`zodiacHallDetailDefaults` 不含业务类型）。
 - **`product.manifest.ts` 的 `capabilities` 数组与 `texts` 声明**：属 C 阶段（`ProductManifest` 今天没有 `capabilities` 字段）。
-- 身份行已搬进本包并反向：产品 `contracts/agentRoles.ts` 从 `@capabilities/we-media/capability.manifest` 取
+- 身份行已搬进本包：产品与平台从 `@capabilities/we-media/capability.manifest` 取
   `weMediaLeadRole` / `weMediaDeputyRoles`，产品表不再自己定义这 7 行。
 
 ## 守卫与用例

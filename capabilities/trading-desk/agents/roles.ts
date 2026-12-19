@@ -4,8 +4,8 @@
  * **纯数据**：不 import 任何实现、不读环境、不做判断——`capability.manifest.ts` 是数据入口。
  *
  * 本包此刻是**占位**（Chief 2026-12-19 派）：交易功能还没实现、也没启用，声明先落，
- * 好让显示名册（注册表驱动）与殿里的岗位格有据可依。产品 `contracts/agentRoles.ts`
- * 保留旧行双轨（C3 才切注册表），漂移由产品侧 `tradingDeskPackageManifest.test.ts` 逐项对齐。
+ * 好让显示名册（注册表驱动）与殿里的岗位格有据可依。角色行由本包唯一声明，
+ * 漂移由产品侧 `tradingDeskPackageManifest.test.ts` 逐项对齐。
  */
 import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
 import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
@@ -13,7 +13,7 @@ export type TradingDeskAgentDeclaration = CapabilityAgentDeclaration
 
 export const TRADING_DESK_PIG_AGENT_ID = 'zodiac-pig'
 
-/** 显示元数据沿用产品角色表（`agentRoles.ts` 的亥猪行）：标题、岗位名、颜色、排序一字不差。 */
+/** 显示元数据由本包角色行唯一声明：标题、岗位名、颜色、排序。 */
 export const tradingDeskAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "marketTrading",

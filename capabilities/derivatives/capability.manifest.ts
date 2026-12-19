@@ -4,8 +4,8 @@
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
  * 现阶段（2026-12-19，D2）：
- * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
- *   名册，C3 才切注册表；漂移由产品侧 `derivativesPackageManifest.test.ts` 钉住）。
+ * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
+ *   漂移由产品侧 `derivativesPackageManifest.test.ts` 钉住。
  * - `sources` 声明本包三个源项：币安合约持仓/费率（G11-4 的 parser 随包）与 0xRouter 的
  *   多空比、清算地图（按需读，无采集 parser）。
  * - `cards` / `surfaces` 等驾驶舱卡面与抽屉搬入后再补；`texts` 已随 T1 搬进包内 `i18n/`

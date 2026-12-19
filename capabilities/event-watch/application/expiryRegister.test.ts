@@ -38,8 +38,7 @@ const TEMPORARIES: ReadonlyArray<{
       'capabilities/data-sources/ui/SourcesSettingsPane.tsx',
       'capabilities/data-sources/ui/ProviderDetail.tsx',
       'capabilities/data-sources/ui/SourceConfigSurface.tsx',
-      'capabilities/data-sources/contracts/sourcesUiPorts.ts',
-      'products/market-intelligence/desktop/settings/intelligence-sources/sourcesUiRuntime.ts'
+      'capabilities/data-sources/contracts/sourcesUiPorts.ts'
     ],
     needle: /sourceRowAction/
   }
