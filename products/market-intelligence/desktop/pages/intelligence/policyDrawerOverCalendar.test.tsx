@@ -96,13 +96,13 @@ describe('policy drawer stacked over the calendar drawer', () => {
     await act(async () => detail!.click())
     await flush()
     expect(document.querySelector('.mk-minical')).not.toBeNull()
-    const policy = document.querySelector('aside.mi-analysis-drawer--overlay')
+    const policy = document.querySelector('aside.side-drawer--overlay')
     expect(policy).not.toBeNull()
     // ② 层级是量出来的：政策层（--layer-modal-top）高于平台 drawer 的 1000。
     const style = document.createElement('style')
     style.textContent = [
       readFileSync('platform/ui/tokens/tokens.css', 'utf8'),
-      readFileSync('products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css', 'utf8')
+      readFileSync('platform/ui/components/side-drawer/sideDrawer.css', 'utf8')
     ].join('\n')
     document.head.append(style)
     try {
@@ -114,7 +114,7 @@ describe('policy drawer stacked over the calendar drawer', () => {
     await act(async () => { policy!.querySelector('button')?.focus() })
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
     await flush()
-    expect(document.querySelector('aside.mi-analysis-drawer--overlay')).toBeNull()
+    expect(document.querySelector('aside.side-drawer--overlay')).toBeNull()
     expect(document.querySelector('.mk-minical')).not.toBeNull()
     expect(document.activeElement).toBe(detail)
   })

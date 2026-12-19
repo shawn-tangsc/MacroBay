@@ -14,9 +14,9 @@ import { describe, expect, it } from 'vitest'
  * 2. 那四个数（420 上限 / 380 下限 / 44% / 760 封顶）就是设计的结论，改它等于改设计；
  * 3. 正文里没有低于 meta 档（11px）的字号——9.5 / 10 / 10.5 那一批正是这次收掉的档外值。
  */
-const directory = join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence')
 const drawerCss = readFileSync(join(process.cwd(), 'capabilities/macro-research/ui/policy-path/policyPathDrawer.css'), 'utf8')
-const workspaceCss = readFileSync(join(directory, 'marketAnalysisWorkspace.css'), 'utf8')
+/* 53fc8180d 把侧抽屉壳搬进 platform：overlay 尺寸与滚动规则在 sideDrawer.css 的 .side-drawer* 上。 */
+const shellCss = readFileSync(join(process.cwd(), 'platform/ui/components/side-drawer/sideDrawer.css'), 'utf8')
 
 function ruleBody(css: string, selector: string): string[] {
   return [...css.matchAll(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}\\s*\\{([^}]*)\\}`, 'gu'))]
@@ -25,7 +25,7 @@ function ruleBody(css: string, selector: string): string[] {
 
 describe('policy drawer shell sizing', () => {
   it('shrinks only the overlay variant, leaving the inline analysis drawer at its own width', () => {
-    const [overlay = ''] = ruleBody(workspaceCss, '.mi-analysis-drawer--overlay')
+    const [overlay = ''] = ruleBody(shellCss, '.side-drawer--overlay')
     expect(overlay).toContain('width: clamp(380px, 44%, 420px)')
     expect(overlay).toContain('top: 42px')
     expect(overlay).toContain('bottom: 0')
@@ -33,17 +33,17 @@ describe('policy drawer shell sizing', () => {
     expect(overlay).toContain('border-radius: 0 12px 12px 0')
     expect(overlay).toContain('overflow: hidden')
     // 基础规则仍是「按变量取宽」，没有被这两档尺寸污染：分析详情还在用它。
-    const [base = ''] = ruleBody(workspaceCss, '.mi-analysis-drawer')
-    expect(base).toContain('width: min(var(--mi-drawer-width), 100%)')
+    const [base = ''] = ruleBody(shellCss, '.side-drawer')
+    expect(base).toContain('width: min(var(--side-drawer-width), 100%)')
     expect(base).not.toContain('clamp(380px, 44%, 420px)')
     expect(base).not.toContain('top: 42px')
   })
 
   it('keeps one scrolling surface and stops the scroll from dragging the layer behind it', () => {
-    const [overlayBody = ''] = ruleBody(workspaceCss, '.mi-analysis-drawer--overlay .mi-analysis-drawer__body')
+    const [overlayBody = ''] = ruleBody(shellCss, '.side-drawer--overlay .side-drawer__body')
     expect(overlayBody).toContain('overscroll-behavior: contain')
     // 二级滚动条出现过一次就会把抽屉变成两条滚动：网格仍然是三行（头 / 正文 / 脚）。
-    const [base = ''] = ruleBody(workspaceCss, '.mi-analysis-drawer')
+    const [base = ''] = ruleBody(shellCss, '.side-drawer')
     expect(base).toContain('grid-template-rows: auto minmax(0, 1fr) auto')
     expect(drawerCss).not.toMatch(/overflow(-y)?:\s*(auto|scroll)/u)
   })
