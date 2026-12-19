@@ -4,7 +4,7 @@ import {
   FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB,
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
-import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
+import { analysisSlotTickPolicy } from '@capabilities/market-open'
 import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'

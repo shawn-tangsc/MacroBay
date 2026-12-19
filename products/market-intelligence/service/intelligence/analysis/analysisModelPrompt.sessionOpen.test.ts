@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { analysisSessionContext } from '@capabilities/market-open'
 
 import { buildAnalysisMessages } from './analysisModelPrompt'
-import { slotInstantAtOrBefore } from './analysisSlotCoverage'
+import { slotInstantAtOrBefore } from '@capabilities/market-open'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 
 /**

@@ -24,3 +24,27 @@ export {
 export { buildSessionOpenActionMessages } from './analysis/sessionOpenPlanPrompt'
 export { isSessionOpenTrigger, isSessionPlanBlock, sessionPlanDefect } from './analysis/sessionOpenPlanRule'
 export { previousSessionOf, type PreviousSession, type PreviousSessionReading } from './analysis/previousSession'
+export { slotCatchUpOf, sessionSlotCatchUpOf } from './analysis/slotCatchUp'
+
+/* ③ jobs：盘口节奏（到点/覆盖窗/补跑/次数）。 */
+export { marketOpenSchedulePolicy } from './jobs/sessionSlotSchedule'
+export {
+  slotDedupeDay,
+  slotInstantsWithin,
+  slotInstantAtOrBefore,
+  dueSessionSlots,
+  type SessionSlotInstant,
+  type DueSessionSlotsInput
+} from './jobs/sessionSlotCoverage'
+export {
+  analysisSlotTickPolicy,
+  hasSlotAnchor,
+  createAnalysisSlotTick,
+  type SlotTickOutcome,
+  type SlotTickResult,
+  type SlotTickDependencies
+} from './jobs/sessionSlotTick'
+export {
+  createSessionSlotChecks,
+  type SessionSlotCheckSources
+} from './jobs/sessionSlotChecks'

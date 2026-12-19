@@ -9,7 +9,7 @@ import type { MarketIntelligencePublicQueryService } from '../public-query/publi
 import type { NewsPolarity, NewsSentimentQuery, NewsSentimentSymbol } from '@capabilities/intelligence'
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
-import { slotInstantsWithin } from './analysisSlotCoverage'
+import { slotInstantsWithin } from '@capabilities/market-open'
 
 /**
  * 重点舆情进入自动分析。

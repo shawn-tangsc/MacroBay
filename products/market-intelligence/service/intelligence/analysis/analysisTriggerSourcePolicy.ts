@@ -1,6 +1,7 @@
 import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
 import { moduleSignalPolicy, signalModuleIdOfTriggerKey, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
-import { analysisSessionSlots, dailyMacroTriggerPolicy, isDailyMacroTriggerKey, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
+import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
+import { dailyMacroTriggerPolicy, isDailyMacroTriggerKey } from './analysisSchedulePolicy'
 
 /**
  * Which caller asked for this analysis, and what that means for the significance gate.

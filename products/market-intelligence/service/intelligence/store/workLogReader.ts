@@ -19,8 +19,8 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { AnalysisBody } from '../analysis/analysisBodyRead'
-import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
-import { sessionSlotCatchUpOf } from '../analysis/triggerStatusProjection'
+import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
+import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
 import { marketStateDetailOf } from './marketStateDetailFacts'
 

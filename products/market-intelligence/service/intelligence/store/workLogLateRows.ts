@@ -5,7 +5,7 @@ import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type 
 import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
 import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
-import { slotForTriggerKey } from '../analysis/analysisSchedulePolicy'
+import { slotForTriggerKey } from '@capabilities/shared-contracts'
 import type { WorkLogBriefingContent } from './workLogBriefingWrite'
 import { titleKeyOf } from './workLogActorResolution'
 import { readerPeriodLabelOf } from '@capabilities/event-watch/browser'

@@ -1,6 +1,8 @@
 import { instantForWallClock } from '@platform/time/timeZoneClock'
 
-import { analysisSchedulePolicy, type AnalysisSessionSlot } from './analysisSchedulePolicy'
+import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
+
+import { marketOpenSchedulePolicy } from './sessionSlotSchedule'
 
 /**
  * 去重键的日界：**固定 UTC**（计数语义）。
@@ -41,7 +43,7 @@ export type SessionSlotInstant = Readonly<{
 export function slotInstantsWithin(
   now: Date,
   timeZone: string,
-  policy = analysisSchedulePolicy
+  policy = marketOpenSchedulePolicy
 ): readonly SessionSlotInstant[] {
   const nowMs = now.getTime()
   if (!Number.isFinite(nowMs)) return []
@@ -85,7 +87,7 @@ export type DueSessionSlotsInput = Readonly<{
    * on every tick for as long as the catch-up window lasts.
    */
   isAbandoned?: (instant: SessionSlotInstant) => boolean
-  policy?: typeof analysisSchedulePolicy
+  policy?: typeof marketOpenSchedulePolicy
   /** 读者时区：开盘的墙上小时按它换算成瞬时。 */
   timeZone: string
 }>
@@ -98,7 +100,7 @@ export type DueSessionSlotsInput = Readonly<{
  * superseded, and running it would spend a model call describing a market that no longer exists.
  */
 export function dueSessionSlots(input: DueSessionSlotsInput): readonly SessionSlotInstant[] {
-  const policy = input.policy ?? analysisSchedulePolicy
+  const policy = input.policy ?? marketOpenSchedulePolicy
   const now = new Date(input.now)
   if (!Number.isFinite(now.getTime())) return []
   // The single newest open decides everything: if it is served, or was attempted and missed, there
@@ -119,7 +121,7 @@ export function slotInstantAtOrBefore(
   slot: AnalysisSessionSlot,
   at: Date,
   timeZone: string,
-  policy = analysisSchedulePolicy
+  policy = marketOpenSchedulePolicy
 ): string | null {
   if (!Number.isFinite(at.getTime())) return null
   const hour = policy.slots.find(entry => entry.slot === slot)?.hour

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { slotDedupeDay, slotInstantAtOrBefore, slotInstantsWithin } from './analysisSlotCoverage'
+import { slotDedupeDay, slotInstantAtOrBefore, slotInstantsWithin } from './sessionSlotCoverage'
 
 describe('slotDedupeDay', () => {
   it('uses the UTC day, so a dedupe key does not move when the reader changes time zone', () => {

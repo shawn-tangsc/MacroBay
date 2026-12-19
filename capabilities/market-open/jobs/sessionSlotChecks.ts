@@ -1,5 +1,7 @@
-import { analysisSchedulePolicy, triggerKeyForSlot } from '../analysis/analysisSchedulePolicy'
-import type { SessionSlotInstant } from '../analysis/analysisSlotCoverage'
+import { triggerKeyForSlot } from '@capabilities/shared-contracts'
+
+import { marketOpenSchedulePolicy } from './sessionSlotSchedule'
+import type { SessionSlotInstant } from './sessionSlotCoverage'
 
 /**
  * What the tick asks about one open, answered from the rows that already exist.
@@ -27,7 +29,7 @@ export function createSessionSlotChecks(deps: SessionSlotCheckSources) {
      */
     isDelivered(instant: SessionSlotInstant): boolean {
       const from = instant.atMs
-      const to = from + analysisSchedulePolicy.coverageWindowMs
+      const to = from + marketOpenSchedulePolicy.coverageWindowMs
       const key = triggerKeyForSlot(instant.slot)
       return deps.listRuns().some(run => run.triggerKey === key && run.status === 'succeeded' &&
         Date.parse(run.queuedAt) >= from && Date.parse(run.queuedAt) < to)
@@ -39,7 +41,7 @@ export function createSessionSlotChecks(deps: SessionSlotCheckSources) {
      * `sessionSlotChangeHash`), so a row at or after the open's instant is that open's attempt.
      */
     isAbandoned(instant: SessionSlotInstant): boolean {
-      if (Date.parse(deps.now()) - instant.atMs <= analysisSchedulePolicy.coverageWindowMs) return false
+      if (Date.parse(deps.now()) - instant.atMs <= marketOpenSchedulePolicy.coverageWindowMs) return false
       const key = triggerKeyForSlot(instant.slot)
       return deps.listEventGroups().flatMap(group => deps.listTriggerLedger(group.id))
         .some(row => row.triggerKey === key && row.decision === 'queued' && Date.parse(row.createdAt) >= instant.atMs)

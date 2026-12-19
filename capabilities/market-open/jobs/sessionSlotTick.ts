@@ -1,5 +1,7 @@
-import { analysisSchedulePolicy, type AnalysisSessionSlot } from './analysisSchedulePolicy'
-import { dueSessionSlots, type SessionSlotInstant } from './analysisSlotCoverage'
+import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
+
+import { marketOpenSchedulePolicy } from './sessionSlotSchedule'
+import { dueSessionSlots, type SessionSlotInstant } from './sessionSlotCoverage'
 
 /**
  * The session slot tick: the clock that keeps a conclusion at every open.
@@ -17,7 +19,7 @@ import { dueSessionSlots, type SessionSlotInstant } from './analysisSlotCoverage
 
 export const analysisSlotTickPolicy = Object.freeze({
   version: 'marketAnalysisSlotTickPolicy.v2',
-  intervalMs: analysisSchedulePolicy.tickIntervalMs,
+  intervalMs: marketOpenSchedulePolicy.tickIntervalMs,
   /**
    * Two attempts per open per day: the first, and one supplement.
    *

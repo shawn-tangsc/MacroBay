@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
 
-import { analysisSchedulePolicy } from './analysisSchedulePolicy'
-import { analysisSlotTickPolicy, createAnalysisSlotTick } from './analysisSlotTick'
-import type { SessionSlotInstant } from './analysisSlotCoverage'
+import { marketOpenSchedulePolicy } from './sessionSlotSchedule'
+import { analysisSlotTickPolicy, createAnalysisSlotTick } from './sessionSlotTick'
+import type { SessionSlotInstant } from './sessionSlotCoverage'
 
 /** Local wall clock, so the assertions hold in whatever timezone the suite runs in. */
 const local = (day: number, hour: number) => new Date(2026, 9, day, hour)
@@ -27,7 +27,7 @@ const slotsOf = (calls: readonly unknown[]) => (calls as readonly [SessionSlotIn
 it('declares its period from the schedule policy', () => {
   expect(analysisSlotTickPolicy.version).toBe('marketAnalysisSlotTickPolicy.v2')
   expect(analysisSlotTickPolicy.intervalMs).toBe(15 * 60 * 1_000)
-  expect(analysisSlotTickPolicy.intervalMs).toBe(analysisSchedulePolicy.tickIntervalMs)
+  expect(analysisSlotTickPolicy.intervalMs).toBe(marketOpenSchedulePolicy.tickIntervalMs)
   expect(Object.isFrozen(analysisSlotTickPolicy)).toBe(true)
 })
 
