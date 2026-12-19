@@ -248,6 +248,17 @@ export type { MacroCalendarProviderProfile } from './macro-calendar/macroCalenda
 export { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore, macroCalendarProviderDefinitions } from './macro-calendar/macroCalendarProviderProfileStore'
 export type { MacroCalendarProviderProfileStore } from './macro-calendar/macroCalendarProviderProfileStore'
 export { createMacroCalendarRepository } from './macro-calendar/macroCalendarRepository'
+export { reconcileCalendarImportance } from './macro-calendar/marketCalendarImportanceReconciliation'
+export type { CalendarImportanceReconciliation, ReconcileBucket, ReconcileFamilyCount, ReconcileSample } from './macro-calendar/marketCalendarImportanceReconciliation'
+export { promoteSourceIdentities } from './macro-calendar/marketCalendarSourcePromotion'
+export type { PromotionCounts } from './macro-calendar/marketCalendarSourcePromotion'
+export { calendarValueEncodingRepairPolicy, countDoubleEncodedValueRows, repairMaterializedValueEncoding } from './macro-calendar/marketCalendarValueEncodingRepair'
+export type { ValueEncodingRepairReport } from './macro-calendar/marketCalendarValueEncodingRepair'
+export { calendarRevisionCompactionPolicy, compactCalendarRevisionRows, planCalendarRevisionCompaction } from './macro-calendar/marketCalendarRevisionCompaction'
+export type { CalendarRevisionCompactionFailure, CalendarRevisionCompactionIo, CalendarRevisionCompactionPlan, CalendarRevisionCompactionReport } from './macro-calendar/marketCalendarRevisionCompaction'
+export { calendarRevisionRetentionPolicy, ensureCalendarRevisionArchiveTable, inspectCalendarRevisionArchives, readArchivedRevisions, runCalendarRevisionRetention } from './macro-calendar/marketCalendarRevisionRetention'
+export type { CalendarRevisionArchiveDeps, CalendarRevisionArchiveIo, CalendarRevisionRetentionFailure, CalendarRevisionRetentionReport } from './macro-calendar/marketCalendarRevisionRetention'
+
 export type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from './macro-calendar/macroCalendarRepository'
 export {
   createMacroEconomicCalendarQueryService,

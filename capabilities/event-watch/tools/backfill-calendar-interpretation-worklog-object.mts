@@ -13,16 +13,15 @@
  * 对象的写法与运行时**同一处**：事件名走 `nameForMetricKey`（日历页取名也是它），期次写 `YYYY-MM 期`。
  * 名字或事件查不到就**跳过并报原因**——不编一个对象（空对象照样被筛，还多一份假内容）。
  *
- * 用法：
- *   npx tsx scripts/backfill-calendar-interpretation-worklog-object.mts          # 演练
- *   npx tsx scripts/backfill-calendar-interpretation-worklog-object.mts --apply  # 真写
+ * 用法（数据目录用 `--data-dir` 或 `MACROBAY_DATA_DIR` 给出，含 market-analysis.sqlite 与 macro-calendar.sqlite）：
+ *   npx tsx capabilities/event-watch/tools/backfill-calendar-interpretation-worklog-object.mts --data-dir <目录>          # 演练
+ *   npx tsx capabilities/event-watch/tools/backfill-calendar-interpretation-worklog-object.mts --data-dir <目录> --apply  # 真写
  */
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 
-import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
-import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
+import { openSqliteDatabase } from '../../../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../platform/storage/sqlite/tempDirectoryReadiness'
 import { readStandardCalendarEventByKey }
   from '@capabilities/event-watch'
 import { nameForMetricKey }
@@ -30,10 +29,20 @@ import { nameForMetricKey }
 import { interpretationPeriodLabelOf }
   from '@capabilities/event-watch'
 
-const apply = process.argv.includes('--apply')
+const args = process.argv.slice(2)
+const apply = args.includes('--apply')
+const dataDirIndex = args.indexOf('--data-dir')
+const dataDir = dataDirIndex === -1 ? process.env.MACROBAY_DATA_DIR : args[dataDirIndex + 1]
+if (dataDirIndex !== -1 && (dataDir === undefined || dataDir.trim() === '')) {
+  console.error('--data-dir 后面要跟数据目录')
+  process.exit(1)
+}
+if (dataDir === undefined || dataDir.trim() === '') {
+  console.error('缺数据目录：用 --data-dir <目录>，或设置 MACROBAY_DATA_DIR（市场分析库与日历库所在目录）')
+  process.exit(1)
+}
 // 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
 markTempDirectoryVerified()
-const dataDir = join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence')
 const hallPath = join(dataDir, 'market-analysis.sqlite')
 const calendarPath = join(dataDir, 'macro-calendar.sqlite')
 

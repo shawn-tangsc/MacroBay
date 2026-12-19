@@ -3,7 +3,7 @@
  * **旧档去向的只读核对**（R44 技术方案 §3.1 / §9 S4）。
  *
  * 用法：
- *   pnpm tsx scripts/calendar-importance-reconcile.mts <库路径> [--limit <每桶样本数>]
+ *   tsx capabilities/event-watch/tools/calendar-importance-reconcile.mts <库路径> [--limit <每桶样本数>]
  *
  * 三张单子：
  *   1. 旧列有档 → 我们按表**新判**为未分级（降级；每一族要么补一行表、要么留一条批准记录）
@@ -21,15 +21,15 @@
 
 import { writeFileSync } from 'node:fs'
 
-import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
-import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../platform/storage/sqlite/tempDirectoryReadiness'
+import { openSqliteDatabase } from '../../../platform/storage/sqlite/openSqliteDatabase'
 import {
   reconcileCalendarImportance, type CalendarImportanceReconciliation, type ReconcileSample
-} from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarImportanceReconciliation'
+} from '@capabilities/event-watch'
 
 const [databasePath, ...flags] = process.argv.slice(2)
 if (databasePath === undefined) {
-  console.error('用法：calendar-importance-reconcile.mts <库路径> [--limit <每桶样本数>] [--csv <输出路径>]')
+  console.error('用法：capabilities/event-watch/tools/calendar-importance-reconcile.mts <库路径> [--limit <每桶样本数>] [--csv <输出路径>]')
   process.exit(1)
 }
 const csvIndex = flags.indexOf('--csv')

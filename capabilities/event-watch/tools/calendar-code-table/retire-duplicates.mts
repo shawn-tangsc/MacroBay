@@ -4,7 +4,7 @@
  * 用户口径：同一事实不许有两个身份（密歇根那条还是一级指标）。新码表按国家重建时，把老表里
  * 已有的概念又建了一份，族名/测度编码不同但指的是同一件事。
  *
- * 用法：`npx tsx scripts/calendar-code-table/retire-duplicates.mts [--apply]`
+ * 用法：`npx tsx capabilities/event-watch/tools/calendar-code-table/retire-duplicates.mts [--apply]`
  *
  * 三条规则：
  * - **重复判定只看表内事实**：同 `countryCode` 且 `zhFull` 相同，或同 `countryCode` 且 `enFull` 相同；
@@ -16,8 +16,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const APPLY = process.argv.includes('--apply')
-const CODE_TABLE = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCodeTable.ts'
-const COUNTRY_TABLE = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountryCodeTable.ts'
+const CODE_TABLE = 'capabilities/event-watch/macro-calendar/marketCalendarCodeTable.ts'
+const COUNTRY_TABLE = 'capabilities/event-watch/macro-calendar/marketCalendarCountryCodeTable.ts'
 
 const ROW = /^  ["']([^"']+)["']: \{(.+)\},$/
 function field(body: string, key: string): string {

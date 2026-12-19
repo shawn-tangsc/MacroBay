@@ -2,7 +2,7 @@
  * 一次性迁移：解读表的旧键形状 → 标准表 UUID（用户 2026-12-13）。
  *
  * 用法（真库只读一次、写一次，幂等）：
- *   node --experimental-strip-types scripts/migrate-calendar-interpretation-keys.mts --db "<calendar.sqlite>" [--apply]
+ *   node --experimental-strip-types capabilities/event-watch/tools/migrate-calendar-interpretation-keys.mts --db "<calendar.sqlite>" [--apply]
  *
  * 规矩：
  * 1. **先导出 INSERT 语句备份**，导出行数与待迁移行数不等就**中断**（上次那 4 行就是因为过滤条件写错、等于没备份）；
@@ -11,8 +11,8 @@
  */
 import { writeFileSync } from 'node:fs'
 
-import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
-import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
+import { openSqliteDatabase } from '../../../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../platform/storage/sqlite/tempDirectoryReadiness'
 import {
   isEventKeyUuidShaped, legacyInterpretationIdentityOf, legacyInterpretationRowsOf,
   migrateLegacyInterpretationKeys

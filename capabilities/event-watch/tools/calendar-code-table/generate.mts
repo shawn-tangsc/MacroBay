@@ -4,7 +4,7 @@
  * 用户 2026-11-18：码表是**应用内置的数据资产**，随安装包发布，运行时只读；生成与补名这类事
  * 放这里跑一次、提交数据文件即可——**产品代码里不留任何推断逻辑**。
  *
- * 用法：`npx tsx scripts/calendar-code-table/generate.mts`
+ * 用法：`npx tsx capabilities/event-watch/tools/calendar-code-table/generate.mts`
  *
  * 2026-11-18 改：数据文件从 `.ts` 源码改成了 **JSON**。原来在这里用正则改 TS 字符串字面量，
  * 一个 `K'in applications` 的撇号就能把整行切坏（25 条类型错）；数据是数据，读写结构化字段，
@@ -14,8 +14,9 @@
  * `name-incomplete`，不编造。
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-const DATA = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountryCodeTable.json'
+const DATA = fileURLToPath(new URL('../../macro-calendar/marketCalendarCountryCodeTable.json', import.meta.url))
 
 type Row = { code: string; names: { zhFull: string; enFull: string; enShort: string; zhShort: string } }
 const table = JSON.parse(readFileSync(DATA, 'utf8')) as Record<string, Row>

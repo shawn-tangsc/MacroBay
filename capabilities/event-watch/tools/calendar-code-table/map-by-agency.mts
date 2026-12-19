@@ -5,7 +5,7 @@
  * （INSEE / Ifo / CIPS / 达拉斯联储…）。机构归属是公开事实，据此定国家**不是猜**；定出国家后
  * 身份才完整，才轮得到「走正常映射」。
  *
- * 用法：`npx tsx scripts/calendar-code-table/map-by-agency.mts <库路径> [--apply]`
+ * 用法：`npx tsx capabilities/event-watch/tools/calendar-code-table/map-by-agency.mts <库路径> [--apply]`
  *
  * 身份重建的三步，每步都只认事实：
  * 1. **国家**来自 `agency-country.mts`；标题里没有机构名、或机构名指向两个国家 → **不判**；
@@ -18,20 +18,21 @@
  * 走正常链路完成。
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { openSqliteDatabase } from '../../platform/storage/sqlite/openSqliteDatabase'
-import { markTempDirectoryVerified } from '../../platform/storage/sqlite/tempDirectoryReadiness'
+import { fileURLToPath } from 'node:url'
+import { openSqliteDatabase } from '../../../../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../../platform/storage/sqlite/tempDirectoryReadiness'
 
 import { countryByAgency } from './agency-country.mts'
 
 const [databasePath, ...flags] = process.argv.slice(2)
 if (databasePath === undefined) {
-  console.error('用法：npx tsx scripts/calendar-code-table/map-by-agency.mts <库路径> [--apply]')
+  console.error('用法：npx tsx capabilities/event-watch/tools/calendar-code-table/map-by-agency.mts <库路径> [--apply]')
   process.exit(1)
 }
 const apply = flags.includes('--apply')
 
-const MAPPINGS = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountrySourceMappings.ts'
-const TABLE_DIR = 'products/market-intelligence/service/intelligence/macro-calendar'
+const TABLE_DIR = fileURLToPath(new URL('../../macro-calendar', import.meta.url))
+const MAPPINGS = fileURLToPath(new URL('../../macro-calendar/marketCalendarCountrySourceMappings.ts', import.meta.url))
 
 const PERIOD = [/^第[一二三四]季度/, /^\d{4}年/, /^\d{1,2}月/, /^\d{1,2}-\d{1,2}月/, /\((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\)/i, /\(Q[1-4]\)/i]
 const STAGE = [/\(Preliminary\)/i, /\(Final\)/i, /\(Revised\)/i, /^初值/, /^终值/, /^修正值/, /\(初值\)/, /\(终值\)/, /\(修正值\)/]

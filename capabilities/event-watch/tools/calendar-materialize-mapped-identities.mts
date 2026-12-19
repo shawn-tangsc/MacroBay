@@ -6,7 +6,7 @@
  * 之后再没人写回来。观测表里这 845 条**全都有行**，所以能按映射补：国家来自观测，
  * 码来自映射表（**必须同国家**），期次按映射的 `periodRule` 从发布时刻算。
  *
- * 用法：`pnpm tsx scripts/calendar-materialize-mapped-identities.mts <库路径> [--apply]`
+ * 用法：`pnpm tsx capabilities/event-watch/tools/calendar-materialize-mapped-identities.mts <库路径> [--apply]`
  * 幂等：已有同国家+同码+同期的行就现有值不动；补过的条目从 `mi_calendar_unmapped` 移除。
  *
  * **`parser_version` 是「一次性补库」的标记**：跑过就留着，用来事后认出这批行
@@ -15,8 +15,8 @@
  */
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
-import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
+import { openSqliteDatabase } from '../../../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../platform/storage/sqlite/tempDirectoryReadiness'
 import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
 import { periodFromSourceTitle } from '@capabilities/event-watch'
 import { displayValueFromJson } from '@capabilities/event-watch'

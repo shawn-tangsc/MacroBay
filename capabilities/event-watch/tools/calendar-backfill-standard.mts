@@ -7,8 +7,8 @@
  * 问的是同一个函数（第一版在这里各写一套，事件型整类静默消失）。
  */
 
-import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
-import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../platform/storage/sqlite/tempDirectoryReadiness'
+import { openSqliteDatabase } from '../../../platform/storage/sqlite/openSqliteDatabase'
 import { backfillStandardRowsFromObservations }
   from '@capabilities/event-watch'
 

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-const FILE = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountryCodeTable.ts'
+const FILE = fileURLToPath(new URL('../../macro-calendar/marketCalendarCountryCodeTable.ts', import.meta.url))
 const VERIFIED = '2026-11-18'
 
 type Page = Readonly<{ agency: string; url: string; pageKind: 'release' | 'data-api' | 'meeting' | 'statement'; basis: string }>

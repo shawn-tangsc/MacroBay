@@ -1,9 +1,9 @@
 /**
  * **码表维护工具（离线，不进应用）**：按一张「归并判定表」建出表里还没有的码。
  *
- * 用户 2026-11-18：码表是**应用内置的数据资产**，生成/补名都放 `scripts/` 跑一次，产品代码不留推断。
+ * 用户 2026-11-18：码表是**应用内置的数据资产**，生成/补名都放 `capabilities/event-watch/tools/` 跑一次，产品代码不留推断。
  *
- * 用法：`npx tsx scripts/calendar-code-table/add-missing-codes.mts <判定表.csv>`
+ * 用法：`npx tsx capabilities/event-watch/tools/calendar-code-table/add-missing-codes.mts <判定表.csv>`
  *
  * 三条口径（与码表本身一致，不现场发明）：
  * - **中文名来自源标题，剥掉期次与阶段词**（`9月` / `第三季度` / `初值` / `终值`）——期次属于那一行，不属于码；
@@ -15,15 +15,16 @@
  * 插入后整表仍按 code 升序——找不到插入位就报错退出，不静默追加到末尾。
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const CSV = process.argv[2]
 if (CSV === undefined) {
-  console.error('用法：npx tsx scripts/calendar-code-table/add-missing-codes.mts <判定表.csv>')
+  console.error('用法：npx tsx capabilities/event-watch/tools/calendar-code-table/add-missing-codes.mts <判定表.csv>')
   process.exit(1)
 }
 
-const CODES = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCodeTable.ts'
-const COUNTRY = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountryCodeTable.ts'
+const CODES = fileURLToPath(new URL('../../macro-calendar/marketCalendarCodeTable.ts', import.meta.url))
+const COUNTRY = fileURLToPath(new URL('../../macro-calendar/marketCalendarCountryCodeTable.ts', import.meta.url))
 
 /** 期次与阶段两张词表：剥掉它们，名字里不留「哪一期」。 */
 const PERIOD = [
