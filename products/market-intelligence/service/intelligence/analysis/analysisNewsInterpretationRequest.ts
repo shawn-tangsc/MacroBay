@@ -7,6 +7,7 @@ import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { EnqueueAnalysisRunInput, EnqueueAnalysisRunOutcome } from '../jobs/analysisRunEnqueue'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { interpretationKindForGroup } from './analysisInterpretationKind'
 import { newsSentimentTriggerPolicy } from '@capabilities/intelligence'
 import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
@@ -66,6 +67,7 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
     }
     // 准入只有一处（`interpretationAdmission`）：抽屉右键、只读菜单、遗留手动刷新共用。
     const admission = interpretationAdmission(item, {
+      catalog: productSourceCatalogReader,
       ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),
       now: deps.now
     })

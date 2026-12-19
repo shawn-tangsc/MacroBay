@@ -14,6 +14,7 @@ import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { withFearGreedWork } from './analysisFearGreedWork'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
@@ -261,7 +262,7 @@ export function createAnalysisOrchestrator(
         ...(newsAnchor === undefined ? {} : { newsAnchor }),
         ...(triggeredNews === undefined ? {} : { triggeredNews })
       }
-      const newsRule = newsIdentityRuleOf(withChange.facts ?? [], deps.timeZone(), proseLanguage ?? 'zh-CN')
+      const newsRule = newsIdentityRuleOf(withChange.facts ?? [], deps.timeZone(), proseLanguage ?? 'zh-CN', productSourceCatalogReader)
       const brief = sessionBriefForTriggerKey(runRecord.triggerKey)
       const openInstant = brief ? slotInstantAtOrBefore(brief.slot, new Date(runRecord.queuedAt), deps.timeZone()) : null
       const session = brief && openInstant ? { brief, openInstant } : undefined

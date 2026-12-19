@@ -401,6 +401,29 @@ export {
   type NewsUsageRun
 } from './analysis/newsAnalysisUsage'
 export {
+  buildNewsIdentityLine,
+  newsIdentityStamp,
+  newsSourceLabelOf,
+  type NewsIdentityLineInput
+} from './analysis/analysisNewsIdentityLine'
+export {
+  NEWS_EXCERPT_LIMIT,
+  applyNewsIdentityFallback,
+  checkNewsIdentity,
+  identityRuleForCheck,
+  newsIdentityRejectionOf,
+  newsIdentityRuleOf,
+  settleNewsIdentity,
+  withIdentityInParagraphs,
+  withNewsIdentityLine
+} from './analysis/analysisNewsIdentityRule'
+export {
+  interpretationAdmission,
+  type InterpretationAdmissionDeps,
+  type InterpretationAdmissionReason,
+  type InterpretationAdmissionResult
+} from './analysis/analysisNewsInterpretationAdmission'
+export {
   magnitudeOfWeightedScoreAnswer,
   missingWeightedScoreItems,
   newsWeightedScoreQuestion,

@@ -6,6 +6,7 @@ import { isNewsSeveritySource } from './analysisItemSeverity'
 import { isStalledAnalysisRun } from './analysisRunStaleness'
 import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 「AI 解读」的只读判读：这条新闻有没有已有解读、是哪份证据的。
@@ -96,6 +97,7 @@ export function createNewsInterpretationReader(
     const item = lookup.state === 'not-found' ? undefined : lookup.item
     // 菜单可用性也走同一处准入：没有判定/没有发布时间/来源不在表里时，不声称「此刻能解读」。
     const admission = interpretationAdmission(item, {
+      catalog: productSourceCatalogReader,
       ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),
       now: deps.now
     })

@@ -3,9 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import {
   NEWS_EXCERPT_LIMIT, applyNewsIdentityFallback, checkNewsIdentity, identityRuleForCheck, newsIdentityRejectionOf,
-  newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine
+  newsIdentityRuleOf as baseNewsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine
 } from './analysisNewsIdentityRule'
-import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
+import { buildNewsIdentityLine as baseBuildNewsIdentityLine, newsSourceLabelOf as baseNewsSourceLabelOf } from './analysisNewsIdentityLine'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+
+const catalog = productSourceCatalogReader
+const newsIdentityRuleOf = (
+  facts: Parameters<typeof baseNewsIdentityRuleOf>[0],
+  timeZone: string,
+  language: 'zh-CN' | 'en-US'
+) => baseNewsIdentityRuleOf(facts, timeZone, language, catalog)
+const buildNewsIdentityLine = (input: Parameters<typeof baseBuildNewsIdentityLine>[0]) => baseBuildNewsIdentityLine(input, catalog)
+const newsSourceLabelOf = (sourceId: string) => baseNewsSourceLabelOf(sourceId, catalog)
 
 /**
  * 舆情解读必须围绕那条新闻（用户 2026-12-02 验收：「AI 的解释必须围绕这一条新闻走，再对市场做预测」）。

@@ -7,6 +7,7 @@ import { createModelNetworkReadinessGate } from './modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from './analysisUpstreamRetry'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { buildNewsIdentityLine } from './analysisNewsIdentityLine'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { newsIdentityRejectionOf } from './analysisNewsIdentityRule'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
@@ -2151,7 +2152,7 @@ describe('news identity line: computed once, used by both the check and the publ
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
     const summary = (commitSuccessfulAnalysis.mock.calls[0]![0] as Record<string, unknown>).summary as Record<string, unknown>
     const conclusion = summary.conclusion as Record<string, unknown>
-    const identityLine = buildNewsIdentityLine({ publishedAt, sourceId: 'binance-square-news', title, timeZone: 'UTC' })
+    const identityLine = buildNewsIdentityLine({ publishedAt, sourceId: 'binance-square-news', title, timeZone: 'UTC' }, productSourceCatalogReader)
     expect(String(conclusion.summary).startsWith(identityLine)).toBe(true)
     // 拼接处要有稳定分隔：身份行与正文不许粘成一句（读者会把它读成一个长句）。
     expect(String(conclusion.summary).slice(identityLine.length)).toMatch(/^\s/)

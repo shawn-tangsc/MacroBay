@@ -3,6 +3,7 @@ import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
 import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { runNewsInterpretationRounds, type NewsRoundInvokeText } from './newsInterpretationRoundsRun'
 import type { NewsReadingHistoryLookup } from './newsReadingBaseline'
 import { analysisToolBudgetPolicy } from './analysisToolBudget'
@@ -83,7 +84,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
         snapshot: input.snapshot,
         invokeText,
         language: input.proseLanguage ?? 'zh-CN',
-        ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId) } : {}),
+        ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId, productSourceCatalogReader) } : {}),
         ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
         timeoutMs: input.timeoutMs,
         ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),

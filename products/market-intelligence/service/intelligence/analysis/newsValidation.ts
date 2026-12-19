@@ -10,6 +10,7 @@ import {
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsIdentityRuleOf, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 
@@ -173,7 +174,8 @@ export function validateNewsInterpretation(
   const identityLine = context.identityLine ?? newsIdentityRuleOf(
     snapshot.facts as unknown as readonly Readonly<Record<string, unknown>>[],
     context.timeZone,
-    context.proseLanguage ?? 'zh-CN'
+    context.proseLanguage ?? 'zh-CN',
+    productSourceCatalogReader
   )?.identityLine
   if (identityLine === undefined) return result
   return {
