@@ -19,8 +19,10 @@ import type {
   MiniReleaseCalendar as EventWatchMiniReleaseCalendar
 } from '@capabilities/event-watch/ui'
 
-import type { PolicyPathDistribution, PolicyPathExpectationEvent, PolicyPathOutcome } from '../../contracts/policyPath'
+import type { PolicyPathOutcome } from '../../contracts/policyPath'
 import type { PolicyPathReading } from '../../policy-path/policyPathQueryService'
+import type { ExpectationChartText, ExpectationEvent, ExpectationPoint } from '../expectation/ExpectationChart'
+import type { ExpectationMeetingSeries, ExpectationSeries, ExpectationSeriesEvent } from '../expectation/useExpectationSeries'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { MappingRulesText } from '../mapping-rules/MappingRulesDialog'
@@ -79,30 +81,6 @@ export type OptionsExpiryDayCopy = Readonly<{
   helpLines: readonly string[]
   venueOpen: string
   venueOpenAria: string
-}>
-
-/** 预期曲线上一个点（产品 `ExpectationChart.tsx` 的 `ExpectationPoint` 同形）。 */
-export type ExpectationPoint = Readonly<{ at: string; bp: number; values: PolicyPathDistribution }>
-
-/** 曲线上的事件标注（与契约 `expectationEventMoves` 同一形状）。 */
-export type ExpectationEvent = PolicyPathExpectationEvent
-
-/** 预期曲线的全部文案（产品 `ExpectationChart.tsx` 的 `ExpectationChartText` 同形）。 */
-export type ExpectationChartText = Readonly<{
-  aria: string
-  outcomes: Readonly<Record<PolicyPathOutcome, string>>
-  expectation: string
-  vsYesterday: string
-  flat: string
-  noHistory: string
-  legendCurrent: string
-  legendFollowing: string
-  seriesNote: string
-  seriesNoteNarrow: string
-  seriesGapNote?: string
-  seriesGapNoteNarrow?: string
-  justOpened: string
-  notComparable: string
 }>
 
 /** 产品文案表里抽屉本体读到的那一支（整张表仍留产品，宿主把整份对象原样传入）。 */
@@ -211,25 +189,6 @@ export type CalendarDayBackfillEntryInput = Readonly<{
 export type CalendarDayBackfillEntry = Readonly<{
   row: ReactNode
   trailingOf: (item: CalendarDayItem) => ReactNode
-}>
-
-export type ExpectationSeriesEvent = Readonly<{
-  at: string; label: string; eventNameKey?: string; measureKeys?: readonly string[]; seriesId?: string
-}>
-
-export type ExpectationMeetingSeries = Readonly<{
-  meetingDate: string
-  points: readonly ExpectationPoint[]
-}>
-
-export type ExpectationSeries = Readonly<{
-  points: readonly ExpectationPoint[]
-  currentMeetingDate?: string
-  following?: ExpectationMeetingSeries
-  latestBp?: number
-  delta?: number
-  truncatedDays?: number
-  eventMarks: readonly ExpectationEvent[]
 }>
 
 // ——— 组件槽位的 props（产品组件经挂载位适配后传入） ———
