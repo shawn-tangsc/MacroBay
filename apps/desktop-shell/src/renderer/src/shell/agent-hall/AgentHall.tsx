@@ -59,8 +59,8 @@ export type AgentHallProps = Readonly<{
   hasMore?: boolean
   loadingEarlier?: boolean
   onOpen: (workKey: string) => void
-  /** C7-1：头像入口 open/choose 选中的 surface；C7-2 由容器接上实际抽屉渲染。 */
-  onOpenSurface?: (surface: HallSurfaceDeclaration) => void
+  /** C7-1：头像入口 open/choose 选中的 surface；trigger 用于关闭后回焦。 */
+  onOpenSurface?: (surface: HallSurfaceDeclaration, trigger?: HTMLElement | null) => void
   /** 小弟 → 所属主代理人；主代理人与固定角色返回 undefined（退回原键）。 */
   leadOf: (actorKey: string) => string | undefined
 }>
@@ -76,6 +76,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
   const [surfaceMenu, setSurfaceMenu] = useState<Readonly<{
     anchor: { x: number; y: number }
     surfaces: readonly HallSurfaceDeclaration[]
+    trigger: HTMLElement | null
   }> | null>(null)
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -148,10 +149,14 @@ export function AgentHall(props: AgentHallProps): ReactElement {
                   setSelectedActor((previous) => (previous === actor.actorKey ? null : actor.actorKey))
                   if (surfaceEntry.state === 'open') {
                     setSurfaceMenu(null)
-                    props.onOpenSurface?.(surfaceEntry.surface)
+                    props.onOpenSurface?.(surfaceEntry.surface, event.currentTarget)
                   } else if (surfaceEntry.state === 'choose') {
                     const rect = event.currentTarget.getBoundingClientRect()
-                    setSurfaceMenu({ anchor: { x: rect.left, y: rect.bottom }, surfaces: surfaceEntry.surfaces })
+                    setSurfaceMenu({
+                      anchor: { x: rect.left, y: rect.bottom },
+                      surfaces: surfaceEntry.surfaces,
+                      trigger: event.currentTarget
+                    })
                   } else {
                     setSurfaceMenu(null)
                   }
@@ -346,8 +351,9 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         }))}
         onSelect={(key) => {
           const chosen = surfaceMenu?.surfaces.find((surface) => surface.id === key)
+          const trigger = surfaceMenu?.trigger ?? null
           setSurfaceMenu(null)
-          if (chosen !== undefined) props.onOpenSurface?.(chosen)
+          if (chosen !== undefined) props.onOpenSurface?.(chosen, trigger)
         }}
         onClose={() => setSurfaceMenu(null)}
         ariaLabelKey="surfaceMenu"

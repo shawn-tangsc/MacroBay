@@ -23,6 +23,7 @@ import { hallDisplayRosterOf, hallLeadActors, hallNameRosterOf, policyOf } from 
 import { hallCopyOf, platformHallResolveText } from './text'
 import { AgentHall, type HallActorCell } from './AgentHall'
 import { TaskDetailDrawer } from './TaskDetailDrawer'
+import { SurfaceHost } from './SurfaceHost'
 import { registerGenericDetailDefaults, setDetailDefaultsContext } from './detailDefaults'
 import './agentHall.css'
 
@@ -38,7 +39,9 @@ export type AgentHallContainerProps = Readonly<{
   timeOf?: (iso: string) => string
   dayOf?: (iso: string) => string
   /** C7-1：surface 选中后的回调；C7-2 由容器接上实际抽屉渲染。 */
-  onOpenSurface?: (surface: HallSurfaceDeclaration) => void
+  onOpenSurface?: (surface: HallSurfaceDeclaration, trigger?: HTMLElement | null) => void
+  /** 用例注入假 surface 装载器；生产走生成的 capabilitySurfaceLoaders。 */
+  surfaceLoaders?: Parameters<typeof SurfaceHost>[0]['loaders']
 }>
 
 function useResolvedLanguage(): AppLanguage {
@@ -197,6 +200,18 @@ function HallBody(input: Readonly<{
     [props.detailOf, client, input]
   )
   const onClose = useCallback(() => input.setDetail(null), [input])
+  const [surface, setSurface] = useState<Readonly<{
+    declaration: HallSurfaceDeclaration
+    returnFocusTo: HTMLElement | null
+  }> | null>(null)
+  const onOpenSurface = useCallback((declaration: HallSurfaceDeclaration, trigger?: HTMLElement | null) => {
+    if (props.onOpenSurface !== undefined) {
+      props.onOpenSurface(declaration, trigger)
+      return
+    }
+    setSurface({ declaration, returnFocusTo: trigger ?? null })
+  }, [props.onOpenSurface])
+  const onCloseSurface = useCallback(() => setSurface(null), [])
 
   /** 滚到底自动加载：列表底部零高度哨兵进视口就取更早一页；到底/在飞由 feed 自己挡。 */
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -272,7 +287,7 @@ function HallBody(input: Readonly<{
         hasMore={input.feed.hasMore}
         loadingEarlier={input.feed.loadingOlder}
         onOpen={onOpen}
-        onOpenSurface={input.props.onOpenSurface}
+        onOpenSurface={onOpenSurface}
         leadOf={leadOf}
         />
         {/* 滚到底的哨兵：零高度、不上屏、不给读屏念；进视口就加载下一批。 */}
@@ -288,6 +303,15 @@ function HallBody(input: Readonly<{
           timeOf={input.timeOf}
           leadOf={leadOf}
         />
+        {surface === null ? null : (
+          <SurfaceHost
+            surface={surface.declaration}
+            language={language}
+            onClose={onCloseSurface}
+            {...(surface.returnFocusTo === null ? {} : { returnFocusTo: surface.returnFocusTo })}
+            {...(props.surfaceLoaders === undefined ? {} : { loaders: props.surfaceLoaders })}
+          />
+        )}
       </div>
     </ShellLanguageProvider>
   )

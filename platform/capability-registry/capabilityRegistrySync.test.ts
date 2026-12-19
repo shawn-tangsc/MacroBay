@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
+  CAPABILITY_SURFACE_LOADERS_PATH,
   discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
-  renderCapabilitySettingsLoadersFile
+  renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile
 } from '@platform/capability-registry'
 
 /**
@@ -33,7 +34,7 @@ describe('G8 capability registry consistency guard', () => {
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content, settingsLoadersContent } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -54,6 +55,14 @@ describe('G8 capability registry consistency guard', () => {
       '设置装载表与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
     ).toBe(settingsLoadersContent)
     expect(actualLoaders).toContain('export const capabilitySettingsLoaders =')
+    const surfaceLoadersPath = join(process.cwd(), CAPABILITY_SURFACE_LOADERS_PATH)
+    expect(existsSync(surfaceLoadersPath), '缺少生成的 capabilitySurfaceLoaders.ts').toBe(true)
+    const actualSurfaceLoaders = readFileSync(surfaceLoadersPath, 'utf8')
+    expect(
+      actualSurfaceLoaders,
+      '能力入口装载表与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(surfaceLoadersContent)
+    expect(actualSurfaceLoaders).toContain('export const capabilitySurfaceLoaders =')
   })
 
   it('generator is idempotent: second run writes nothing', async () => {
@@ -63,10 +72,12 @@ describe('G8 capability registry consistency guard', () => {
       expect(first.changed).toBe(true)
       const afterFirst = readFileSync(first.filePath, 'utf8')
       const loadersAfterFirst = readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')
+      const surfaceLoadersAfterFirst = readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')
       const second = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
       expect(second.changed).toBe(false)
       expect(readFileSync(first.filePath, 'utf8')).toBe(afterFirst)
       expect(readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')).toBe(loadersAfterFirst)
+      expect(readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')).toBe(surfaceLoadersAfterFirst)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -128,5 +139,33 @@ describe('G8 capability registry consistency guard', () => {
     expect(content).toContain(
       'export const capabilitySettingsLoaders = {} as const satisfies Readonly<Record<string, () => Promise<unknown>>>'
     )
+  })
+
+  it('renders the surface loaders file and skips surfaces without a component', () => {
+    const content = renderCapabilitySurfaceLoadersFile([{
+      capabilityId: 'demo',
+      directory: '/tmp/demo',
+      manifestPath: '/tmp/demo/capability.manifest.ts',
+      manifest: {
+        id: 'demo',
+        version: 1,
+        name: { 'zh-CN': '示例', 'en-US': 'Demo' },
+        agents: [{ id: 'demo-lead', role: 'lead' }],
+        surfaces: [
+          { id: 'drawer-one', kind: 'drawer', title: { 'zh-CN': '抽屉', 'en-US': 'Drawer' }, component: './ui/One.tsx' },
+          { id: 'detail-only', kind: 'drawer', title: { 'zh-CN': '仅详情', 'en-US': 'Detail only' } },
+          { id: 'explicit', kind: 'panel', title: { 'zh-CN': '面板', 'en-US': 'Panel' }, component: { module: './ui/Two', export: 'TwoSurface' } }
+        ]
+      }
+    }])
+    const load = 'import('
+    expect(content).toContain(
+      `  "demo/drawer-one": () => ${load}"@capabilities/demo/ui").then((module) => module.One)`
+    )
+    expect(content).toContain(
+      `  "demo/explicit": () => ${load}"@capabilities/demo/ui").then((module) => module.TwoSurface)`
+    )
+    expect(content).not.toContain('detail-only')
+    expect(renderCapabilitySurfaceLoadersFile([])).toContain('export const capabilitySurfaceLoaders = {}')
   })
 })

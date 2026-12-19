@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { capabilitySurfaceLoaders } from '@capabilities/generated/capabilitySurfaceLoaders'
+
 import {
   capabilitySurfacesPortFromRegistry,
   registerCapabilitySurfacesPort,
@@ -31,7 +33,7 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
       }])
     ])
     expect(port.surfacesOf('cap-a')).toEqual([{
-      id: 'contract-cockpit-drawer', kind: 'drawer', title: title('驾驶舱'),
+      id: 'contract-cockpit-drawer', capabilityId: 'cap-a', kind: 'drawer', title: title('驾驶舱'),
       component: { module: './ui/cockpit/CockpitDrawer', export: 'CockpitDrawer' }, primary: true
     }])
     expect(port.surfacesOf('cap-unknown')).toEqual([])
@@ -64,10 +66,20 @@ describe('C7-1 capabilitySurfacesPortFromRegistry', () => {
     expect(() => registerCapabilitySurfacesPort([])).toThrow(/already registered/u)
   })
 
-  it('real registry exposes only the derivatives surface now (others lack component/title → detail-only)', () => {
+  it('real registry exposes derivatives cockpit and macro-research policy path; others stay detail-only', () => {
     const port = capabilitySurfacesPortFromRegistry()
     expect(port.surfacesOf('derivatives').map((surface) => surface.id)).toEqual(['contract-cockpit-drawer'])
-    for (const capabilityId of ['event-watch', 'macro-research', 'sentiment', 'we-media', 'intelligence']) {
+    expect(port.surfacesOf('derivatives')[0]?.component).toEqual({
+      module: './ui/cockpit/CockpitSurface', export: 'CockpitSurface'
+    })
+    expect(port.surfacesOf('macro-research').map((surface) => surface.id)).toEqual(['policy-path-drawer'])
+    expect(port.surfacesOf('macro-research')[0]?.component).toEqual({
+      module: './ui/policy-path/PolicyPathSurface', export: 'PolicyPathSurface'
+    })
+    expect(Object.keys(capabilitySurfaceLoaders)).toEqual(expect.arrayContaining([
+      'derivatives/contract-cockpit-drawer', 'macro-research/policy-path-drawer'
+    ]))
+    for (const capabilityId of ['event-watch', 'sentiment', 'we-media', 'intelligence']) {
       expect(port.surfacesOf(capabilityId), capabilityId).toEqual([])
     }
   })

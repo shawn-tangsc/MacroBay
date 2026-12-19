@@ -9,6 +9,8 @@ export { MacroSourceCellsSettings, type MacroSourceCellsSettingsProps } from '..
 export * from './policy-path/PolicyPathTextContext'
 export * from './policy-path/PolicyPathCard'
 export * from './policy-path/PolicyPathDrawer'
+export * from './policy-path/PolicyPathSurface'
+export * from './policy-path/policyPathReadingClient'
 export * from './policy-path/policyPathMonth'
 export * from './policy-path/policyPathSettlementText'
 export * from './policy-path/usePolicyPathReading'

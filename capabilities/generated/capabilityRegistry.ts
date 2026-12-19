@@ -161,7 +161,7 @@ export const capabilityRegistry = [
             "zh-CN": "戌狗 · 合约驾驶舱",
             "en-US": "Dog · Contract Cockpit"
           },
-          "component": "./ui/cockpit/CockpitDrawer",
+          "component": "./ui/cockpit/CockpitSurface",
           "primary": true
         }
       ],
@@ -832,7 +832,12 @@ export const capabilityRegistry = [
         },
         {
           "id": "policy-path-drawer",
-          "kind": "drawer"
+          "kind": "drawer",
+          "title": {
+            "zh-CN": "辰龙 · 利率路径",
+            "en-US": "Dragon · Policy Path"
+          },
+          "component": "./ui/policy-path/PolicyPathSurface"
         }
       ],
       "texts": {

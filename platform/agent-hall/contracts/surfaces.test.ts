@@ -18,6 +18,7 @@ const title = { 'zh-CN': '入口', 'en-US': 'Entry' }
 
 const surface = (id: string, extra: Partial<HallSurfaceDeclaration> = {}): HallSurfaceDeclaration => ({
   id,
+  capabilityId: 'cap-x',
   kind: 'drawer',
   title,
   component: { module: './ui/Entry.tsx', export: 'Entry' },

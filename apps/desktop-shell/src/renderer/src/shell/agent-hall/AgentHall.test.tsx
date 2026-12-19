@@ -129,6 +129,7 @@ describe('壳层殿空态：隐藏固定角色说明', () => {
 describe('C7-1 点头像按 surfaces 选择', () => {
   const surface = (id: string, zh: string, extra: Partial<HallSurfaceDeclaration> = {}): HallSurfaceDeclaration => ({
     id,
+    capabilityId: 'cap-a',
     kind: 'drawer',
     title: { 'zh-CN': zh, 'en-US': zh },
     component: { module: './ui/Entry', export: 'Entry' },

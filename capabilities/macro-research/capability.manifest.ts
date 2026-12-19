@@ -40,10 +40,18 @@ export type MacroResearchCapabilityManifest = Readonly<{
   sources: readonly MacroResearchSourceDeclaration[]
   settings: readonly MacroResearchSettingDeclaration[]
   cards: readonly Readonly<{ id: string; component: string }>[]
-  surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
+  surfaces: readonly MacroResearchSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
   entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
   internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+}>
+
+export type MacroResearchSurfaceDeclaration = Readonly<{
+  id: string
+  kind: 'drawer'
+  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  component?: string
+  primary?: boolean
 }>
 
 export type MacroResearchSourceDeclaration = Readonly<{
@@ -131,7 +139,12 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   /** 抽屉面：关键指标·预期变化抽屉（主入口）与利率路径抽屉（正文由产品挂载为 slot；本包提供组件）。 */
   surfaces: Object.freeze([
     Object.freeze({ id: 'macro-indicator-drawer', kind: 'drawer' as const, primary: true }),
-    Object.freeze({ id: 'policy-path-drawer', kind: 'drawer' as const })
+    Object.freeze({
+      id: 'policy-path-drawer',
+      kind: 'drawer' as const,
+      title: Object.freeze({ 'zh-CN': '辰龙 · 利率路径', 'en-US': 'Dragon · Policy Path' }),
+      component: './ui/policy-path/PolicyPathSurface'
+    })
   ]),
   /** 文案：两语码表随包（`useMacroResearchText()` 读壳层语言，按码查表保留）。 */
   texts: Object.freeze({ module: './i18n/index.ts' })

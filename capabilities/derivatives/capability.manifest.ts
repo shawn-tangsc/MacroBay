@@ -120,7 +120,7 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
       id: 'contract-cockpit-drawer',
       kind: 'drawer' as const,
       title: Object.freeze({ 'zh-CN': '戌狗 · 合约驾驶舱', 'en-US': 'Dog · Contract Cockpit' }),
-      component: './ui/cockpit/CockpitDrawer',
+      component: './ui/cockpit/CockpitSurface',
       primary: true
     })
   ])

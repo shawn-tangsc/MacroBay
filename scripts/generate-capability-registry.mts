@@ -13,7 +13,7 @@ async function main(): Promise<void> {
     return
   }
   console.log(
-    `capability registry written: capabilities/generated/capabilityRegistry.ts, capabilities/generated/capabilitySettingsLoaders.ts (${result.capabilityIds.join(', ')})`
+    `capability registry written: capabilities/generated/capabilityRegistry.ts, capabilities/generated/capabilitySettingsLoaders.ts, capabilities/generated/capabilitySurfaceLoaders.ts (${result.capabilityIds.join(', ')})`
   )
 }
 

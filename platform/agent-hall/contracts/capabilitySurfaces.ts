@@ -57,7 +57,7 @@ function kindOf(value: unknown): HallSurfaceKind | undefined {
   return value === 'drawer' || value === 'panel' ? value : undefined
 }
 
-function declarationOf(surface: CapabilitySurfaceDeclaration): HallSurfaceDeclaration | undefined {
+function declarationOf(capabilityId: string, surface: CapabilitySurfaceDeclaration): HallSurfaceDeclaration | undefined {
   const title = titleOf(surface.title)
   const component = componentOf(surface.component)
   const kind = kindOf(surface.kind)
@@ -68,6 +68,7 @@ function declarationOf(surface: CapabilitySurfaceDeclaration): HallSurfaceDeclar
     : undefined
   return Object.freeze({
     id: surface.id,
+    capabilityId,
     kind,
     title,
     component,
@@ -84,7 +85,7 @@ export function capabilitySurfacesPortFromRegistry(
   for (const entry of entries) {
     const surfaces: HallSurfaceDeclaration[] = []
     for (const raw of entry.declaration.surfaces ?? []) {
-      const declaration = declarationOf(raw)
+      const declaration = declarationOf(entry.id, raw)
       if (declaration !== undefined) surfaces.push(declaration)
     }
     byCapability.set(entry.id, Object.freeze(surfaces))

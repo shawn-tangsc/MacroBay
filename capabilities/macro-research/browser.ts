@@ -8,6 +8,7 @@
  */
 export * from './contracts/policyPath'
 export * from './contracts/policyPathPhase'
+export * from './contracts/policyPathIpc'
 export * from './contracts/metricKeyConcept'
 export * from './contracts/coreIndicatorSourcePrefs'
 export * from './policy-path/polymarketEventUrl'
@@ -23,3 +24,4 @@ export * from './contracts/macroSeriesReadingsContracts'
 export * from './contracts/macroResearchIdentity'
 export * from './signals/ustRatesSignal'
 export * from './analysis/providerReleaseSurprisePolicy'
+export { policyPathText } from './i18n/policyPathText'

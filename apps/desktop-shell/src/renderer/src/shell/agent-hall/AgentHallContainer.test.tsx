@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
+import { registerHallSurfacesPort, resetHallSurfacesPortForTests } from '@platform/agent-hall/contracts/surfaces'
 import type { AgentHallClient } from './agentHallClient'
 import type { AgentHallFeedPorts } from './agentHallFeed'
 
@@ -75,6 +76,7 @@ afterEach(async () => {
   host?.remove()
   host = undefined
   document.body.innerHTML = ''
+  resetHallSurfacesPortForTests()
 })
 
 async function flush(): Promise<void> {
@@ -166,5 +168,34 @@ describe('滚到底自动加载：一批 10 条，到底就停', () => {
     expect(calls[1]).toMatchObject({ beforeSeq: 91, limit: 10, reportableOnly: true })
     expect(el.querySelectorAll('.agent-hall__card').length).toBeGreaterThan(10)
     expect(el.querySelector('.agent-hall__earlier')).toBeNull()
+  })
+})
+
+describe('C7-2 壳层殿打开能力表面', () => {
+  it('clicking the lead avatar lazy-loads the declared surface and renders it', async () => {
+    registerHallSurfacesPort({
+      surfacesOf: (capabilityId) => (capabilityId === 'cap-a'
+        ? [{
+          id: 'demo-surface',
+          capabilityId: 'cap-a',
+          kind: 'drawer' as const,
+          title: { 'zh-CN': '演示入口', 'en-US': 'Demo surface' },
+          component: { module: './ui/DemoSurface', export: 'DemoSurface' }
+        }]
+        : [])
+    })
+    const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: null }
+    const Demo = () => createElement('div', { 'data-demo-surface': 'opened' }, 'opened')
+    const el = await mount({
+      resolveText: text,
+      client: clientOf(projection),
+      projection,
+      surfaceLoaders: { 'cap-a/demo-surface': async () => Demo }
+    })
+    const avatar = el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement
+    expect(avatar.getAttribute('data-surface-state')).toBe('open')
+    await act(async () => avatar.click())
+    await flush()
+    expect(el.querySelector('[data-demo-surface="opened"]')).not.toBeNull()
   })
 })

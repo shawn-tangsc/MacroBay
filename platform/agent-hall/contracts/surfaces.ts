@@ -18,6 +18,8 @@ export type HallSurfaceTitle = Readonly<{ 'zh-CN': string; 'en-US': string }>
 
 export type HallSurfaceDeclaration = Readonly<{
   id: string
+  /** 声明这个入口的能力包 id；宿主用它拼生成的 lazy 装载表键 `${capabilityId}/${id}`。 */
+  capabilityId: string
   kind: HallSurfaceKind
   title: HallSurfaceTitle
   component: Readonly<{ module: string; export: string }>
