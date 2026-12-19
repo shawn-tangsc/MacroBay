@@ -358,3 +358,7 @@ export {
 export { eventWatchAgentRoles } from './agents/roles'
 
 export { eventWatchActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export { interpretationBodyResolverOf, wireInterpretationBodyReader } from './store/workLogInterpretationBody'
+
+export { currentHallStreamLanguage, setHallStreamLanguage, resetHallStreamLanguageForTests, type HallStreamLanguage } from './store/workLogStreamLanguage'

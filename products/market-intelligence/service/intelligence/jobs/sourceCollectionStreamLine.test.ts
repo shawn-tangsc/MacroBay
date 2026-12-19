@@ -9,7 +9,7 @@ import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
 import { sourceCollectionActorOf } from './sourceCollectionStreamLine'
-import { resetHallStreamLanguageForTests } from '../workLogStreamLanguage'
+import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 import { beginCalendarCollectionStreamLine } from '../macro-calendar/macroCalendarCollectionStreamLine'
 
 /**

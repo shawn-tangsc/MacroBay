@@ -5,7 +5,7 @@ import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type { SourceCollectionCounts } from '../application/sourceCollectionRun'
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { currentHallStreamLanguage } from '../workLogStreamLanguage'
+import { currentHallStreamLanguage } from '@capabilities/event-watch'
 
 /**
  * 定时采集的 zsh 流水（§9.5 + 用户 2026-12-18 口径）：**不进工作记录/任务列表**，

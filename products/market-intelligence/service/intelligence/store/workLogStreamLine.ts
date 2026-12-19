@@ -26,7 +26,7 @@ import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy
 
 import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { currentHallStreamLanguage, type HallStreamLanguage } from '../workLogStreamLanguage'
+import { currentHallStreamLanguage, type HallStreamLanguage } from '@capabilities/event-watch'
 
 const HALL = 'pages.intelligence.portal.dashboard.workLog.hall'
 const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'

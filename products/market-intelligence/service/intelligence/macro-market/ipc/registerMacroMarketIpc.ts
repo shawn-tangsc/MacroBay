@@ -14,7 +14,7 @@ import {
 import type { DashboardFeedStatusQuery } from '@capabilities/market-watch/browser'
 import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { WorkLogStore } from '../../store/workLogStore'
-import { wireInterpretationBodyReader } from '../../store/workLogInterpretationBody'
+import { wireInterpretationBodyReader } from '@capabilities/event-watch'
 import { wireAnalysisBodyReader } from '../../store/workLogAnalysisBody'
 import type { AnalysisBodyReader } from '../../analysis/analysisBodyRead'
 import { createMacroSeriesReadingsQuery } from '@capabilities/macro-research'

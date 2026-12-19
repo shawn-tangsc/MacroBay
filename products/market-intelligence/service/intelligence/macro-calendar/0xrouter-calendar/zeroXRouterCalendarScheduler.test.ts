@@ -8,7 +8,7 @@ import type { JobRuntime } from '@platform/jobs/runtime/jobRuntime'
 
 import { resolveJobTitle } from '@platform/jobs/runtime/jobTitle'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
-import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
+import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 import { createZeroXRouterCalendarScheduler, zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy } from '@capabilities/event-watch'
 
 const firstJobId = `${zeroXRouterCalendarSchedulerPolicy.definitionId}.economic-data`

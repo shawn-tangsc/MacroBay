@@ -9,7 +9,7 @@ import { resetWorkRecordRuntimeForTests } from '@platform/agent-hall/runtime/rec
 import { IpcChannels } from '@platform/desktop/ipc/channels'
 import { registerAgentHallIpc } from '@platform/desktop/main/ipc/agentHallIpc'
 
-import { resetHallStreamLanguageForTests, setHallStreamLanguage } from '../workLogStreamLanguage'
+import { resetHallStreamLanguageForTests, setHallStreamLanguage } from '@capabilities/event-watch'
 import { createWorkLogStore } from './workLogStore'
 import { hallStreamLineTextOf } from './workLogStreamLine'
 

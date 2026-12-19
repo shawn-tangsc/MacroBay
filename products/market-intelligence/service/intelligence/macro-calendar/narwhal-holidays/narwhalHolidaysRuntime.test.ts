@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
-import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
+import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'

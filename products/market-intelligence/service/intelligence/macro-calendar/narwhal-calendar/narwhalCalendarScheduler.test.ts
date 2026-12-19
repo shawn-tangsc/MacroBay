@@ -2,7 +2,7 @@ import { installLegacyCalendarPorts } from '../../application/calendarPortBindin
 installLegacyCalendarPorts()
 import { describe, expect, it, vi } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
-import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
+import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 
 import { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from '@capabilities/event-watch'
 import { createNarwhalCalendarScheduler } from '@capabilities/event-watch'

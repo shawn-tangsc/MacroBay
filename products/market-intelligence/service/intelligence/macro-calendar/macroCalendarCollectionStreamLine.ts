@@ -1,6 +1,6 @@
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { beginSourceCollectionStreamLine, type SourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
-import { currentHallStreamLanguage } from '../workLogStreamLanguage'
+import { currentHallStreamLanguage } from '@capabilities/event-watch'
 
 const SOURCE_NAMES = 'settings.intelligenceSources.sourceNames'
 

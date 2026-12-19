@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { jobTitleText, type JobDefinition, type JobHandler, type JobRunRecord } from '@platform/jobs'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
-import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
+import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 
 import { beaOfficialReleaseJobPolicy, createBeaOfficialReleaseJobRuntime } from '@capabilities/event-watch'
 import { defaultMacroCalendarProviderProfile } from '@capabilities/event-watch'
