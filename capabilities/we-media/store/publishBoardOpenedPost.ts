@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AppendVersionInput, PublishPostState } from '@capabilities/we-media'
+import type { AppendVersionInput, PublishPostState } from '../contracts/publishBoard'
 
 /**
  * 「开单即落行」的三个写口（2026-12-13 用户截图：进行中的单打开是「数据未上报」）。

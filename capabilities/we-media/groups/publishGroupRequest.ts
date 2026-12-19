@@ -35,13 +35,14 @@ import {
   planGroupName as planGroupNameFromPlatform,
   runGroupNotice as runGroupNoticeFromPlatform,
   shortOrderId,
+  type GroupMemberRole,
   type GroupRequestRunner
 } from '@platform/ai/agent/capabilities/group'
 
-import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoleCatalog'
+import { weMediaDeputyRoles, weMediaLeadRole, weMediaRoleRows } from '../agents/roles'
 import {
   ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_TRUNCATED, readKickoffOriginal
-} from '@capabilities/we-media'
+} from '../sources/publishKickoffMaterial'
 
 export {
   DISSOLVE_REPLY_PREFIX,
@@ -65,22 +66,19 @@ export {
  * （用户 2026-12-11：建群只拉了两个人，漏了小弟）。名字一律从角色表取，不写字面量；
  * 缺谁只记下来、**照常建群**（一个名字解析不出不该拖垮这一单）。
  */
-/** 全表：十二生肖 ＋ 六个写手（与 `agentRoles` 的注释同一件事）。 */
-export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles])
-
-const SNAKE_ZODIAC_KEY = 'publishReview'
+const SNAKE_ZODIAC_KEY = weMediaLeadRole.zodiacKey
 
 export function groupMemberNames(input?: Readonly<{
   hostName?: string
   /** 用例注入一张缺角色的表；生产不传，走角色表本身。 */
-  roles?: readonly AgentRole[]
+  roles?: readonly GroupMemberRole[]
   ownerZodiacKey?: string
   ownerAgentId?: string
   helperAgentIds?: readonly string[]
 }>): Readonly<{ names: readonly string[]; missing: readonly string[] }> {
   const ownerMode = input?.ownerZodiacKey !== undefined || input?.ownerAgentId !== undefined
   return groupMemberNamesFromPlatform({
-    roles: input?.roles ?? allAgentRoles,
+    roles: input?.roles ?? weMediaRoleRows,
     ...(input?.hostName === undefined ? {} : { hostName: input.hostName }),
     ...(ownerMode
       ? {
@@ -90,7 +88,7 @@ export function groupMemberNames(input?: Readonly<{
         }
       : {
           ownerZodiacKey: SNAKE_ZODIAC_KEY,
-          helperAgentIds: writerRoles.map((role) => role.agentId)
+          helperAgentIds: weMediaDeputyRoles.map((role) => role.agentId)
         })
   })
 }

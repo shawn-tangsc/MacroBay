@@ -50,7 +50,7 @@ describe('系统级单发不写殿', () => {
   })
 
   it('agent 任务那条链经过发帖 sink 留痕（sink 现在是版本算法写口）', () => {
-    const wire = read('intelligence/askbot/wirePostBoard.ts')
+    const wire = read('../../../capabilities/we-media/entry/wirePostBoard.ts')
     expect(wire).toContain('writeAskBotWorkLog')
     const sink = read('../../../capabilities/we-media/records/askBotWorkLogSink.ts')
     // C8：产品薄壳 `workLogAppendNext` 删掉后，sink 直接走平台版本算法写口。

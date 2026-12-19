@@ -13,7 +13,7 @@ import {
   type PublishPostState,
   type PublishPostSummary,
   type PublishPostView
-} from '@capabilities/we-media'
+} from '../contracts/publishBoard'
 
 /**
  * 发帖看板的三张表 + 写口（设计 §5.34）：`publish_post`（一帖一行）／`publish_post_version`（一版一行）

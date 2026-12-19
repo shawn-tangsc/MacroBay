@@ -8,7 +8,7 @@ import {
   BRIEF_BOUNDARY, GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, parseNoticeResult, planGroupName
-} from './publishGroupRequest'
+} from '@capabilities/we-media'
 import { KICKOFF_FIXED_LINES_MAX_CHARS } from '@capabilities/we-media'
 import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 

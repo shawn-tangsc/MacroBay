@@ -3,16 +3,16 @@ import { join } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
-import type { WorkLogStore } from '../store/workLogStore'
-import { createPostRunSourceReader, setPostRunSourceReader } from '@capabilities/we-media'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { createPostRunSourceReader, setPostRunSourceReader } from '../contracts/postRunSourceReader'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/mcp/tools/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
-import { postGenerationSenderHeadOf } from '@capabilities/we-media'
+import { postGenerationSenderHeadOf } from '../workflow/postGenerationNotifier'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
-import { findStaleWorkRows, staleWorkGoalOf } from '@capabilities/we-media'
-import { writeAskBotWorkLog } from '@capabilities/we-media'
-import { writeBackPublishedPost } from '@capabilities/we-media'
+import { findStaleWorkRows, staleWorkGoalOf } from '../records/staleWorkSweep'
+import { writeAskBotWorkLog } from '../records/askBotWorkLogSink'
+import { writeBackPublishedPost } from '../records/postPublishWriteBack'
 
 /**
  * 发帖台这台机器的**接线部分**（2026-12-15 从 `wirePostWorkflow.ts` 拆出来）。
@@ -48,7 +48,7 @@ export function createPublishBoardStoreIfAvailable(dataDir: string, log?: LogFn)
 
 /** 发帖台端口接线（不注册 workflow）。 */
 export function wirePostBoard(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'>
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog' | 'detail' | 'list'>
   dataDir: string
   log?: LogFn
 }>): void {

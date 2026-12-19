@@ -1,5 +1,5 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import { currentPostRunSourceReader, type PostRunSourceReader } from '@capabilities/we-media'
+import { createPostRunSourceIpcHandler, type PostRunSourceReader } from '@capabilities/we-media'
 
 import { POST_RUN_SOURCE_IPC_METHODS, POST_RUN_SOURCE_PRODUCT_ID } from '../../../contracts/postRunSourceIpcMethods'
 
@@ -16,17 +16,5 @@ export function registerPostRunSourceIpc(
   /** 发帖记录读口（只读）：不注入就回 unavailable，抽屉说「读不到」，不画成「没有」。 */
   postRunSource?: PostRunSourceReader
 ): void {
-  register(POST_RUN_SOURCE_PRODUCT_ID, POST_RUN_SOURCE_POST_METHOD, async (payload) => {
-    const requestKey = typeof payload === 'object' && payload !== null
-      ? (payload as Record<string, unknown>).requestKey
-      : undefined
-    if (typeof requestKey !== 'string' || requestKey.trim() === '') return { state: 'rejected', reasonCode: 'request-invalid' }
-    const readSource = postRunSource ?? currentPostRunSourceReader()
-    if (readSource === undefined) return { state: 'unavailable', reasonCode: 'post-run-source-unavailable' }
-    try {
-      return { state: 'available', source: readSource(requestKey) }
-    } catch {
-      return { state: 'unavailable', reasonCode: 'post-run-source-unreadable' }
-    }
-  })
+  register(POST_RUN_SOURCE_PRODUCT_ID, POST_RUN_SOURCE_POST_METHOD, createPostRunSourceIpcHandler(postRunSource))
 }

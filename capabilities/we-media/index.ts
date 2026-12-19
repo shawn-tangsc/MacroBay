@@ -118,3 +118,13 @@ export type { WeMediaAgentDeclaration, WeMediaCapabilityManifest, WeMediaEntrypo
 export { weMediaDeputyRoles, weMediaLeadRole, weMediaRoleRows, type WeMediaRoleRow } from './agents/roles'
 
 export * from './records/askBotWorkLogSink'
+
+// ── B1 余项（2026-12-20 从产品 askbot / store / ipc 迁入）─────────────────────
+export * from './groups/publishGroupRequest'
+export * from './store/publishBoardMigrations'
+export * from './store/publishBoardOpenedPost'
+export * from './store/publishBoardStore'
+export { createPublishBoardStoreIfAvailable, wirePostBoard } from './entry/wirePostBoard'
+export { wirePostRevise } from './entry/wirePostRevise'
+export { wirePostGenerationStack } from './entry/wirePostGenerationStack'
+export { createPostRunSourceIpcHandler } from './ipc/postRunSourceIpc'

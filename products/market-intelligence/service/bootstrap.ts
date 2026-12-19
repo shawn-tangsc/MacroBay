@@ -95,7 +95,7 @@ import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProvi
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
-import { wirePostGenerationStack } from './intelligence/askbot/wirePostGenerationStack'
+import { wirePostGenerationStack } from '@capabilities/we-media'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'

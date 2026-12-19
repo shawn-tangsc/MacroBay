@@ -16,9 +16,9 @@ import {
   type PostReviseRunner
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
-import type { WorkLogStore } from '../store/workLogStore'
-import { runPostRevise } from '@capabilities/we-media'
+import { weMediaLeadRole } from '../agents/roles'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { runPostRevise } from '../workflow/postGenerationRevise'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
@@ -50,7 +50,7 @@ async function roomSeqOf(client: HostRoomClient, roomId: string): Promise<number
 }
 
 export function wirePostRevise(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'detail' | 'appendWorkLog'>
+  workLog: Pick<PostWorkLogStorePort, 'detail' | 'appendWorkLog'>
   log?: LogFn
   /** 把改版交给祖师爷（平台只叫醒它，由它自己调 publish_revision 发；不接就不交）。 */
   handoffRevision?: (payload: Readonly<{ version: number; title: string; body: string; workKey: string; roomName?: string }>) => Promise<void>
@@ -70,7 +70,7 @@ export function wirePostRevise(input: Readonly<{
     const previousTitle = textOf(post.title)
     const previousBody = textOf(post.body)
     // 审稿人固定巳蛇：与生成线同源，不手写死。
-    const reviewerName = allAgentRoles.find((role) => role.agentId === 'zodiac-snake')?.title ?? ''
+    const reviewerName = weMediaLeadRole.title
     const rooms = groupTaskRooms()
     if (rooms === undefined) return { ok: false, detail: '宿主房间客户端没接线，盯不了群' }
     /** 同一条叫审消息在重试之间复用同一个 requestId（宿主按它幂等）。 */

@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { publishBoardStates, toBoardState } from '@capabilities/we-media'
+import { publishBoardStates, toBoardState } from '../contracts/publishBoard'
 import { createPublishBoardSchema, createPublishBoardStore } from './publishBoardStore'
 
 /**

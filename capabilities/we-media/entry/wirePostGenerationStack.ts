@@ -10,15 +10,15 @@
  */
 import type { JobRuntime } from '@platform/jobs'
 
-import type { WorkLogStore } from '../store/workLogStore'
-import { registerPostRecordReader } from '@capabilities/we-media'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { registerPostRecordReader } from './registerPostRecordReader'
 import { wireGroupTaskMonitorJob } from '@platform/agent-hall'
 import { wirePostRevise } from './wirePostRevise'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 export function wirePostGenerationStack(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'>
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog' | 'detail' | 'list'>
   jobRuntime: JobRuntime
   log?: LogFn
 }>): void {

@@ -15,7 +15,10 @@
 | `contracts/` | 发帖形状与纯解析（帖子、交付字段、开工卡、贴单快照、结论投影、卡片留痕）＋端口声明 |
 | `workflow/` | 生成流水线（11 步工作流本体、命名、推送内容、判读、时效闸、收尾、改稿、重启扫、兜底收口） |
 | `records/` | 落库与回写（发布写回、死账扫） |
-| `entry/` | 装配期登记（记录读口 `registerPostRecordReader`、`submit_delivery` 端口） |
+| `entry/` | 装配期接线（记录读口 `registerPostRecordReader`、`wirePostBoard`、`wirePostRevise`、`wirePostGenerationStack`、`submit_delivery` 端口） |
+| `groups/` | 一帖一群的请求与回执约定（`publishGroupRequest`：群名、公告、开场、回执解析） |
+| `store/` | 帖子库三张表的落库与写口（`publishBoardStore` / `publishBoardOpenedPost` / `publishBoardMigrations`） |
+| `ipc/` | 发帖记录只读 IPC 的**处理逻辑**（productId 与方法名由产品装配绑） |
 | `sources/` | 开场素材整形（`publishKickoffMaterial`） |
 | `agents/` | 七条身份行（纯数据，唯一真源）＋角色显示名登记 ＋写手稳定 id |
 | `skills/` | 六本技能：`publish-angle` / `publish-write` / `publish-deep-review` / `publish-review` / `publish-playbook` / `publish-material` |
@@ -41,7 +44,7 @@
 | `postRunSourceReader.ts` | 发帖记录读口 `requestKey → PostRunSource` 的登记与读取 |
 | `workLogPort.ts` | 工作记录端口声明（写一版／读一条链／翻一页），行形状取自 `@platform/agent-hall` |
 | `versionedAppend.ts` | 写下一版的薄壳：直接从 `@platform/agent-hall/runtime/versionedAppend` 转出 |
-| `postBoardPort.ts` | 帖子库只读端口（产品 `publishBoardStore` 装配期注入） |
+| `postBoardPort.ts` | 帖子库只读端口：读口形状与包内 `store/publishBoardStore.ts` 结构匹配，不把整只 store 暴露给只读调用方 |
 | `newsPort.ts` | 新闻 id 与细判读素材端口（产品读口注入，能力包不直读新闻表） |
 | `copyPort.ts` | 开场素材整形的读者可见句子端口（产品 `newsInterpretationTemplateText` 注入） |
 | `actorDeclaration.ts` | 按 actorKey 取工作记录声明：从平台 `registerActorDeclarations` 取，不读产品 `workLogActors` |
@@ -88,6 +91,29 @@
 |---|---|
 | `registerPostRecordReader.ts` | 记录读口／改版频道上下文／待发改版草稿／改版投递结果的装配（写回只走写时合并的口） |
 | `submitDeliveryPorts.ts` | `submit_delivery` 的产品侧语义：11 个交付标记、标记→步名、留痕字段表、短号派生 |
+| `wirePostBoard.ts` | 发帖台接线：打开帖子库、接发布记账 hook、发送者头、死账只读口、写终态端口、殿详情只读口（不注册 workflow） |
+| `wirePostRevise.ts` | 续单改稿运行时的接线：同一群里盯审稿结论、写第 N+1 版、叫醒祖师爷（失败留 `wake=pending`） |
+| `wirePostGenerationStack.ts` | 记录读口＋续单改版＋兜底监看常驻三件套的装配（同一份 workLog 起一条发帖栈） |
+
+### `groups/` —— 一帖一群的请求与回执约定
+
+| 文件 | 管什么 |
+|---|---|
+| `publishGroupRequest.ts` | 发帖群默认值：`发稿·` 前缀与群名规则、群成员默认表（巳蛇＋六个写手，名字从本包 `agents/roles` 取）、公告七问、brief 边界、开场与回执解析、设公告／开场执行器 |
+
+### `store/` —— 帖子库落库与写口
+
+| 文件 | 管什么 |
+|---|---|
+| `publishBoardStore.ts` | 发帖看板三张表＋投递尝试表的 schema 与写口（判「能不能存」，不判「写得好不好」；对外状态只走 `toBoardState()`） |
+| `publishBoardOpenedPost.ts` | 「开单即落行」三个写口：建行、推进状态、发布时补全 v1 版本（抽出来只为体积） |
+| `publishBoardMigrations.ts` | 老库补列迁移（circle/group/writer 列等） |
+
+### `ipc/` —— 发帖记录只读 IPC 的处理逻辑
+
+| 文件 | 管什么 |
+|---|---|
+| `postRunSourceIpc.ts` | `createPostRunSourceIpcHandler`：请求校验、读口未注入回 `unavailable`、读失败回 `unreadable`；产品只负责用 `productId`＋方法名注册它 |
 
 ### `sources/` —— 开场素材整形
 
@@ -158,7 +184,7 @@
 | 端口 | 谁注入 | 没注入时 |
 |---|---|---|
 | `contracts/workLogPort.ts` 工作记录 | 装配根（产品 `workLogStore`） | 写不进去，调用方如实报错 |
-| `contracts/postBoardPort.ts` 帖子库读口 | 产品 `publishBoardStore` | 读不到 ≠ 没有：读口抛/回 unavailable |
+| `contracts/postBoardPort.ts` 帖子库读口 | 本包 `store/publishBoardStore.ts`（结构匹配，谁调谁传） | 读不到 ≠ 没有：读口抛/回 unavailable |
 | `contracts/newsPort.ts` 新闻 id 与细判读素材 | 产品新闻读口（`askbot/postNewsReadAdapter`） | `read-failed`，不编素材 |
 | `ui/postDetailClient.ts` 发帖记录读口（渲染层） | 产品 `zodiacHallDetailModules.ts`（`createWorkLogClient()`） | 详情走 `unavailable`，不画成「没有这一单」 |
 | `agents/agentDirectory.ts` 角色显示名 | 产品角色表（`allAgentRoles` 装配期投影） | 查不到 → 「不在名册里」分支 |
@@ -168,10 +194,10 @@
 
 ## 今天仍留在产品侧（有到期条件）
 
-- **装配**：`bootstrap.ts`、5 个 `wire*` 的调用点（端口在 `wireAskBotWorkflows` 注册）。
-- **两套旧/旁支流程**：`newsWorkflow` / `wireNewsWorkflow`（随 intelligence 线，G11-5）；`chiefActionWorkLog`（hall 批）；
-  `groupCreate` / `publishGroupRequest`（平台 G0 已收，askbot 侧只剩转发）。
-- **`workLogAppendNext`**：产品侧薄壳，C8 删。
+- **装配**：`bootstrap.ts`、`wireAskBotWorkflows`（产品注册接线：角色表、文案、通知 eventTypeId/producerId 与 news 线一起接）。
+- **新闻判读四跳**：`newsWorkflow` / `wireNewsWorkflow`（只做申猴新闻判读编排，属 intelligence；不硬塞 we-media）。
+- **平台群件转发壳**：`groupCreate`（只转发 `@platform/ai/agent/capabilities/group`，无 we-media 业务）。
+- **`chiefActionWorkLog`**（hall 批）；**`workLogAppendNext`**（产品侧薄壳，C8 删）。
 - **新闻读口适配**：`askbot/postNewsReadAdapter`（今天仍由产品注入，端口指向 `@capabilities/intelligence` 是 G11-5 到期条件）。
 - **文案**：`productText` 表（过渡期由注入解析器给组件，§11.4.5）。
 - **发帖页挂载位**：`zodiacHallDetailModules.ts`（注入记录读口与角色显示名）。

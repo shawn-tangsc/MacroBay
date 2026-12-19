@@ -7,7 +7,7 @@ import {
   setPostReviseRunner
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { wirePostRevise } from './wirePostRevise'
+import { wirePostRevise } from '@capabilities/we-media'
 
 /**
  * 读群这条路（2026-12-15 真机 06:01）：审稿两行已经写进群，runner 却什么都没做——

@@ -8,10 +8,8 @@ import { wireSubmitDeliveryPorts } from '@capabilities/we-media'
 import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { type PostNotificationDraft } from '@capabilities/we-media'
+import { type PostNotificationDraft, wirePostBoard, wirePostRevise } from '@capabilities/we-media'
 import { registerPostCapabilityWiring } from './postNewsReadAdapter'
-import { wirePostBoard } from './wirePostBoard'
-import { wirePostRevise } from './wirePostRevise'
 import {
   REVISION_WAKE_PENDING,
   resumePendingRevisionWakes,
