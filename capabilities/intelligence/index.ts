@@ -314,3 +314,7 @@ export {
 export { intelligenceAgentRoles } from './agents/roles'
 
 export { intelligenceActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export { newsRunContentOf, newsWorkLogContentOfRun } from './store/workLogNewsContent'
+
+export { newsMarketLinesOf } from './store/newsMarketLineSource'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { newsMarketLinesOf } from './newsMarketLineSource'
-import type { NewsMaterials } from '@capabilities/intelligence'
+import type { NewsMaterials } from './newsMaterialStore'
 
 /**
  * 「影响哪些市场」的取值顺序（Chief 2026-12-13）：判读原句 → 素材表 → 判定读口老口径。

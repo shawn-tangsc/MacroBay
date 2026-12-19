@@ -1,5 +1,5 @@
-import { newsWorkLogTextOf } from '@capabilities/intelligence'
-import type { NewsMaterials } from '@capabilities/intelligence'
+import { newsWorkLogTextOf } from '../contracts/newsWorkLogContent'
+import type { NewsMaterials } from './newsMaterialStore'
 
 /**
  * 「影响哪些市场」这一段的**唯一来源**（Chief 2026-12-13 派）。

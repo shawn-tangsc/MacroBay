@@ -190,3 +190,5 @@ export type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from '
 export { briefingAgentRoles } from './agents/roles'
 
 export { briefingActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export { briefingWriteDecision, runBackfill, type WorkLogBriefingContent } from './store/workLogBriefingWrite'

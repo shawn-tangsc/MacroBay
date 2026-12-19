@@ -12,7 +12,7 @@ import {
 } from '@platform/agent-hall/contracts/workLog'
 import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
-import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
+import { briefingWriteDecision, type WorkLogBriefingContent } from '@capabilities/briefing'
 import { runContentOf } from './workLogRunContent'
 import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
 import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'

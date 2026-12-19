@@ -2,9 +2,9 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
 import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
-import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
+import { analysisWorkLogContentOfRun } from '@capabilities/derivatives'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
-import { newsWorkLogContentOfRun } from './workLogNewsContent'
+import { newsWorkLogContentOfRun } from '@capabilities/intelligence'
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
 

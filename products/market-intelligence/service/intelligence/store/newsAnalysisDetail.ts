@@ -10,7 +10,7 @@ import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { sourceDisplayNameFor } from '../application/sourceServices'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
 import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
-import { newsMarketLinesOf } from './newsMarketLineSource'
+import { newsMarketLinesOf } from '@capabilities/intelligence'
 import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger } from './newsAnalysisDetailExtras'
 import type { NewsMaterials } from '@capabilities/intelligence'
 

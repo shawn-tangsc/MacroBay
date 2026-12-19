@@ -5,7 +5,7 @@ import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type 
 import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
-import type { WorkLogBriefingContent } from './workLogBriefingWrite'
+import type { WorkLogBriefingContent } from '@capabilities/briefing'
 import { titleKeyOf } from './workLogActorResolution'
 import { readerPeriodLabelOf } from '@capabilities/event-watch/browser'
 import { nameForMetricKey } from '@capabilities/event-watch/browser'
