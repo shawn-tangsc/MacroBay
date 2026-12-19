@@ -25,7 +25,7 @@ import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotServi
 import { hashMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { AnalysisOrchestratorDeps } from '../analysis/analysisOrchestratorDeps'
-import { createAnalysisOrchestrator } from '../analysis/analysisOrchestrator'
+import { createAnalysisOrchestrator, createProductAnalysisHookRegistry } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
 import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
@@ -240,7 +240,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),
     ...createAnalysisNoticeDeps({ ...input, now, timeZone }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
-  })
+  }, { hookRegistry: createProductAnalysisHookRegistry() })
   const predictionVerification = createPredictionVerificationService({
     repository,
     now,

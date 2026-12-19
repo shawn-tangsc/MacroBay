@@ -1,4 +1,5 @@
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
+import { createAnalysisLineRegistry } from '@platform/ai/analysis-run/line/registry'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
 import type { AnalysisTriggerNews } from './analysisTriggerNews'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
@@ -232,15 +233,15 @@ export type AnalysisLine = Readonly<{
   persist: (run: AnalysisRun, output: unknown, deps: AnalysisLinePersistDeps) => Promise<void>
 }>
 
-const lines: Readonly<Record<AnalysisKind, AnalysisLine>> = Object.freeze({
+const registry = createAnalysisLineRegistry<AnalysisLine>(Object.freeze({
   market: marketAnalysisLine,
   news: newsAnalysisLine
-})
+}))
 
 /**
  * 全仓唯一的选择点。类别是闭集，所以这里不会被未知值调用；万一被调用，宁可当场失败，
  * 也不把一次运行套到另一条线的提示词上。
  */
 export function lineFor(analysisKind: AnalysisKind): AnalysisLine {
-  return lines[analysisKind]
+  return registry.lineFor(analysisKind)
 }

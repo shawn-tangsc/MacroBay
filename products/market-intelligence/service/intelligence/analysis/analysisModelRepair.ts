@@ -1,4 +1,5 @@
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { repairMessagesFrom } from '@platform/ai/analysis-run/prompt/repair'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 /**
@@ -95,24 +96,6 @@ function repairInstruction(defect: Readonly<{ errorCode: string; rule?: string; 
 }
 
 /**
- * The rejected answer, bounded, so the model can see what it has to correct.
- *
- * An `assistant` turn also keeps the conversation alternating for providers that reject two
- * consecutive `user` messages. It is truncated: a rejected 30KB answer would spend the context the
- * repair needs, and the defect sentence already names the failing part.
- */
-function rejectedAnswer(output: unknown): StructuredModelMessage | undefined {
-  try {
-    const text = JSON.stringify(output)
-    if (!text || text === '{}') return undefined
-    const limit = 4_000
-    return { role: 'assistant', content: text.length > limit ? `${text.slice(0, limit)}…` : text }
-  } catch {
-    return undefined
-  }
-}
-
-/**
  * 顶层分区与 `conclusion` 是**平级**的——这条必须每一次都说，包括修复轮。
  *
  * 事故（2026-11-28 19:03 那次运行）：模型把十个分区塞进了 `conclusion` 内部，顶层只剩
@@ -123,11 +106,9 @@ function rejectedAnswer(output: unknown): StructuredModelMessage | undefined {
 export const TOP_LEVEL_SIBLING_RULE = '顶层分区 knownFacts、transmissionHypotheses、marketReaction、supportingEvidence、counterEvidence、scenarios、directions、nextCatalysts、dataCaveats、evidenceRefs（以及可选的 divergences）与 conclusion **平级**：一个都不许放进 conclusion 对象内部，conclusion 只能有它自己那 8 个键。'
 
 export function repairMessage(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string; detail?: string }>, previous?: unknown): StructuredModelMessage[] {
-  const answer = previous === undefined ? undefined : rejectedAnswer(previous)
-  return [
-    ...(answer ? [answer] : []),
+  return repairMessagesFrom({
+    previous,
     // 每次修复都先重申顶层形状（不只在「上一次是形状错」时才说）：这条被漏掉一次，整份输出就作废一次。
-    { role: 'user', content: `${TOP_LEVEL_SIBLING_RULE}${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。` }
-  ]
+    instruction: `${TOP_LEVEL_SIBLING_RULE}${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。`
+  })
 }
-

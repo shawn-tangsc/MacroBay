@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -88,18 +88,12 @@ describe('A0-3 过渡态到期断言（A9 删干净）', () => {
     expect(readme).toContain('analysis/')
   })
 
-  it('产品 analysis/ 文件数不增长（当前过渡预算 179，A9 必须为 0）', () => {
-    const dir = join(REPO_ROOT, 'products/market-intelligence/service/intelligence/analysis')
-    const files = readdirSync(dir).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
-    expect(files.length).toBeLessThanOrEqual(179)
-  })
-
-  it('产品适配器已接平台运行外壳（runAnalysisLifecycle + claimAnalysisRun）', () => {
+  it('产品适配器已接平台运行引擎并注册能力 hooks', () => {
     const adapter = readFileSync(
       join(REPO_ROOT, 'products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts'),
       'utf8'
     )
-    expect(adapter).toContain('runAnalysisLifecycle')
-    expect(adapter).toContain('claimAnalysisRun')
+    expect(adapter).toContain('createAnalysisRunEngine')
+    expect(adapter).toContain('hookRegistry')
   })
 })

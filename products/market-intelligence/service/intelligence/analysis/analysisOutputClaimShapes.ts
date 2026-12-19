@@ -1,7 +1,11 @@
 import type { EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from '@capabilities/briefing/browser'
+import {
+  hasExactKeys,
+  isBoundedCollectionOf,
+  isBoundedTextOf
+} from '@platform/ai/analysis-run/validation/shapeGuards'
 import { marketAnalysisSectionFields, type AnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisValidationPolicy } from './analysisConstants'
-import { isPlainRecord } from './analysisOutputRedaction'
 
 /**
  * 模型输出里「一条记录认哪些键」的形状判据，从 `analysisOutputValidator` 抽出来（体积门禁）。
@@ -10,14 +14,7 @@ import { isPlainRecord } from './analysisOutputRedaction'
  * 两边各抄一份的历史事故已经三次（`analysisKind`、`moduleId`、`nextCatalysts[].calendarEventKey`）。
  */
 
-export function hasExactKeys(value: unknown, keys: readonly string[], optional: readonly string[] = []): value is Record<string, unknown> {
-  if (!isPlainRecord(value)) return false
-  const present = Object.keys(value)
-  // 必填键一个不能少、可选键一个不能多：多出的键就是模型自造的字段，落库后没人读得懂。
-  if (present.length < keys.length || present.length > keys.length + optional.length) return false
-  if (!keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))) return false
-  return present.every((key) => keys.includes(key) || optional.includes(key))
-}
+export { hasExactKeys }
 
 export function isFactClaims(value: unknown): value is FactClaim[] {
   // 键表与渲染侧同一份（`marketAnalysisSectionFields`）：这边多认一个键而读取端没跟上，
@@ -51,7 +48,7 @@ export function isEvidenceClaims(fields: AnalysisSectionFields): (value: unknown
 }
 
 export function isBoundedCollection(value: unknown): value is unknown[] {
-  return Array.isArray(value) && value.length <= marketAnalysisValidationPolicy.maximumCollectionItems
+  return isBoundedCollectionOf(value, marketAnalysisValidationPolicy.maximumCollectionItems)
 }
 
 export function isStringCollection(value: unknown): value is string[] {
@@ -67,5 +64,5 @@ export function isBoundedTextCollection(value: unknown): value is string[] {
 }
 
 export function isBoundedText(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= marketAnalysisValidationPolicy.maximumFieldCharacters
+  return isBoundedTextOf(value, marketAnalysisValidationPolicy.maximumFieldCharacters)
 }

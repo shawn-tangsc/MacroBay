@@ -1,5 +1,8 @@
 import { isMarketAnalysisFiniteNumber } from '@capabilities/briefing/browser'
+import { isPlainRecord } from '@platform/ai/analysis-run/validation/shapeGuards'
 import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+
+export { isPlainRecord }
 
 /**
  * 模型输出里的违禁内容怎么抹掉、抹掉了什么怎么留痕。
@@ -56,10 +59,6 @@ export function containsUnsafeOutput(value: unknown): boolean {
 
 export function utf8Length(value: string): number {
   return new TextEncoder().encode(value).byteLength
-}
-
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
 /**

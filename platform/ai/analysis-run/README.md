@@ -14,4 +14,4 @@
 
 ## 过渡态（到期 A9）
 
-A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts`）改走平台的运行生命周期、认领与作者会话车道；领域片段（提示词/校验/领域编排）仍在该适配器里，A1–A9 按能力迁出并经 `AnalysisCapabilityHooks` 注册。该适配器**是过渡态**，必须在 **A9 收口前删干净**，产品最终只留展示/读投影与公共入口挂载（§4.1 最终守卫：产品 `service/intelligence/analysis/` 不存在、`service/**` 不出现 `analysisOrchestrator`/`analysisRun*`/`*Trigger*.ts`）。到期断言：`boundary.test.ts` 的过渡态守卫会强制产品 `analysis/` 文件数不增长；A9 将删除整个目录并把此守卫改为 0。
+A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts`）改为向 `createAnalysisRunEngine` 注入 `AnalysisRunDriver` 领域回调（运行生命周期/认领/车道/失败收尾/持久化壳都在平台），并由产品装配把当前 `market`/`news` 适配 hooks 真实注册进 `AnalysisHookRegistry`；产品侧只剩领域回调。该适配器**是过渡态**，必须在 **A9 收口前删干净**，产品最终只留展示/读投影与公共入口挂载（§4.1 最终守卫：产品 `service/intelligence/analysis/` 不存在、`service/**` 不出现 `analysisOrchestrator`/`analysisRun*`/`*Trigger*.ts`）。到期断言：`boundary.test.ts` 断言产品适配器仍走平台引擎并注册 hooks；A9 删除整个产品 `analysis/` 目录后此断言随之失效、由最终守卫改为 0。

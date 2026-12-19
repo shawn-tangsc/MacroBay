@@ -49,7 +49,7 @@ export type AnalysisValidationVerdict<TOutput = unknown> =
     ok: true
     output: TOutput
     redactions?: readonly AnalysisOutputRedaction[]
-    notApplicable?: readonly string[]
+    notApplicable?: readonly unknown[]
   }>
   | Readonly<{ ok: false; errorCode: string; detailCode: string; rule?: string; detail?: string }>
 
@@ -100,7 +100,7 @@ export type AnalysisCapabilityHooks<TOutput = unknown> = Readonly<{
   /** ③ 调本能力公开读口组装证据；冻结/哈希/落库归平台。 */
   buildSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot>
   /** ④ 输出领域校验 + 证据引用规则。 */
-  validateOutput(input: AnalysisValidateContext): AnalysisValidationVerdict<TOutput>
+  validateOutput(input: AnalysisValidateContext): AnalysisValidationVerdict<TOutput> | Promise<AnalysisValidationVerdict<TOutput>>
   /** ⑤ 结论与推送文案（只产内容，不发送）。 */
   buildConclusion?(input: AnalysisConclusionContext<TOutput>): AnalysisConclusionHook | undefined
   /** ⑥ work record 内容（写由平台 agent-hall 做）。 */
