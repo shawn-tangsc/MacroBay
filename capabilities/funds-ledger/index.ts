@@ -131,6 +131,7 @@ export * from './analysis/capitalQuietProfile'
 export * from './analysis/stablecoinTriggerPolicy'
 export * from './analysis/capitalWorkGaps'
 export * from './analysis/capitalWorkRecordWriter'
+export * from './analysis/capitalStablecoinSignal'
 export {
   capitalWorkGapReasons,
   capitalWorkRecordPolicy,
