@@ -41,3 +41,4 @@ export {
   type SourceApplicabilitySeeds
 } from './application/sourceCatalogApplicability'
 export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'
+export { createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
