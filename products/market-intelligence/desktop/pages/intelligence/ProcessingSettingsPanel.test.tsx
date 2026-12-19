@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 
 import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
+import { newsSentimentSettingsText } from '@capabilities/intelligence/ui'
 import { productText } from '../../shared/i18n/productText'
 
 const { getSettings, saveSettings, translationState } = vi.hoisted(() => ({
@@ -32,7 +33,21 @@ vi.mock('../../settings/intelligence-sources/useIntelligenceTranslationSettings'
 
 import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
 
-const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.configDrawer
+const settingsCopy = newsSentimentSettingsText['zh-CN']
+const COPY = 'pages.intelligence.portal.dashboard.configDrawer'
+const copy = {
+  rows: {
+    sentimentModel: settingsCopy[`${COPY}.rows.sentimentModel`] ?? '',
+    sentimentModelSwitch: settingsCopy[`${COPY}.rows.sentimentModelSwitch`] ?? ''
+  },
+  values: {
+    autoUnknown: settingsCopy[`${COPY}.values.autoUnknown`] ?? '',
+    sentimentRuleOnly: settingsCopy[`${COPY}.values.sentimentRuleOnly`] ?? '',
+    sentimentUnknownReason: settingsCopy[`${COPY}.values.sentimentUnknownReason`] ?? ''
+  },
+  unreadable: settingsCopy[`${COPY}.unreadable`] ?? '',
+  openModelService: settingsCopy[`${COPY}.openModelService`] ?? ''
+}
 const settingsText = productText['zh-CN'].pages.intelligence.portal.newsSentiment.settingsModal
 const dataText = productText['zh-CN'].pages.intelligence.portal.data
 

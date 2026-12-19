@@ -56,3 +56,4 @@ export type {
 export { NewsSourcesSettings } from '../settings/NewsSourcesSettings'
 export { ProcessingEntryRow } from '../settings/ProcessingEntryRow'
 export { ProcessingSettingsPanel, type ProcessingSection } from '../settings/ProcessingSettingsPanel'
+export { newsSentimentSettingsText, resolveNewsSentimentSettingsText } from '../settings/newsSentimentSettingsText'

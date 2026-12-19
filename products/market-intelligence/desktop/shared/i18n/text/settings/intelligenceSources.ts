@@ -339,7 +339,6 @@ export const intelligenceSourcesText = {
   },
   title: '情报源',
   loading: '加载中…',
-  saving: '保存中…',
   saved: '已保存',
   disabledSaved: '已停用',
   enabledManualHint: '已启用。手动模式不会自动采集，请点击「立即运行」。',
@@ -542,24 +541,12 @@ export const intelligenceSourcesText = {
   keepEditing: '继续编辑',
   automaticSyncStopped: '自动同步已停止',
   lastSuccessfulSync: '上次成功同步：{date}',
-  /* 「业务设置」左列那三项（用户 2026-11-10：切到业务设置后左列只有这三项）。 */
-  /* 第四项（用户 2026-11-14 定，中间撤过一次又恢复）：它与「日历」「舆情」同级，但管的是**数据源**——
-     这四项指标各自用哪些源、开不开。和卡片上那个「预期来源」齿轮是两件事，别混成一处。 */
-  businessTabs: { dashboard: '看板', calendar: '日历', sentiment: '舆情', coreIndicators: '核心指标' },
-  businessTabsAria: '业务设置',
-  /* 左列三项的副标题：写**有用的事实**（模块数 / 源数），数字从数据层算。 */
-  /* 量词是「项指标」：这一项数的是指标，不是来源（写成「N 个源」会让读者以为这里能接数据源）。 */
-  businessSubtitle: { modules: '{count} 个模块', sources: '{count} 个源', indicators: '{count} 项指标', coreIndicators: '{groups} 类 · {indicators} 项指标' },
   /* 看板页签的分组名：能复用既有标题键的都用既有键（各模块在 dashboardSourceModules 里指过去），
      这里只放**没有现成标题键**的那几个。 */
   dashboardModuleTitles: {
     policyPath: '政策路径',
     marketState: '市场状态'
   },
-  /* 采集与数据里「背后的源没开启」的项：整行可点，跳到那个源的配置页。 */
-  openSourceConfig: '打开 {name} 的配置',
-  /* 卡片行尾的格级开关：可访问名必须带格名，否则读屏只听到一个没有对象的「开关」。 */
-  cellEnabled: { disable: '停用 {cell} 这一格', enable: '启用 {cell} 这一格' },
   /**
    * **标准表写库失败**（用户 2026-11-19）：与「没采到」是两件事，必须两句话。
    *
@@ -581,57 +568,6 @@ export const intelligenceSourcesText = {
     'no-output': '这个源已经 {hours} 小时没有新内容了',
     'normalize-failing': '这个源连续 {count} 次解析失败，抓到了但没变成条目',
   },
-  /**
-   * 「核心指标」那组配置的文案（用户 2026-11-14）。
-   *
-   * 每格三样：**现状**（只读：期次 / 来源 / 值 / 成交量 / 观测时刻）+ 来源顺序 + 两个显示开关。
-   * **四种空态必须各有一句**——尤其「本期已发布 · 盘口已下架」：那是正常态（盘按期结算下架），
-   * 不单列读者会以为这个指标一直没盘。
-   */
-  coreIndicators: {
-    title: '核心指标',
-    metrics: { cpiYoy: 'CPI 年率', coreCpiYoy: '核心 CPI 年率', nonfarmPayrolls: '新增就业', corePceYoy: '核心 PCE 年率' },
-    /* 三组 + 十二项：**组名与指标名都从 `macroIndicatorCardGroups` 的顺序来**。
-       指标名不按「组名 + 行名」拼：拼出来是「CPI 核心年率」，而产品口径是「核心 CPI 年率」。 */
-    groups: { cpi: 'CPI', payrolls: '新增就业', pce: 'PCE' },
-    metricNames: {
-      cpiYoy: 'CPI 年率', cpiMom: 'CPI 月率', coreCpiYoy: '核心 CPI 年率', coreCpiMom: '核心 CPI 月率',
-      nonfarm: '非农', unemployment: '失业率', avgHourlyMom: '时薪月率', avgHourlyYoy: '时薪年率',
-      pceYoy: 'PCE 年率', pceMom: 'PCE 月率', corePceYoy: '核心 PCE 年率', corePceMom: '核心 PCE 月率'
-    },
-    sourceOrder: {
-      label: '来源顺序',
-      /* 默认链**只有两档**：盘口 → 数据商预期。手填不在这条链里——它只能被显式选「只用手填」，
-       否则一个手填值会静默顶掉将来才开的盘（2026-11-14 用户定）。 */
-    options: { defaultChain: '盘口 → 数据商预期', marketOnly: '只用盘口', surveyOnly: '只用数据商预期', manualOnly: '只用手填' }
-    },
-    /* 「数据商预期」= 数据源自己在发布前汇总的分析师预期中值；**不是我们去发问卷**（用户 2026-11-14）。
-       悬停里点明是哪家源给的，所以卡片上不必写「问卷」这种像我们动作的词。 */
-    sources: { market: '盘口反推', provider: '数据商预期', manual: '手填' },
-    /* 「核心指标」菜单里那一行源：类型标签 + 页脚两句。**只列取值源**——盘口是预期来源，
-       归卡片齿轮，不进这里（否则读者会以为它能供数，关了却发现数还在）。 */
-    valueSourceType: { official: '官方', provider: '数据商' },
-    valueSourceFrequencyReadonly: '频率只读',
-    /* 这里那颗开关**就是源自己的启停**（和「日历」页按源列的是同一个事实），不是这份菜单的私有配置——
-       所以要把共用后果写在页脚，别让读者以为「只对这个指标关了」。 */
-    valueSourceFootnote: '关闭某个源不会删除历史数据，只是不再采集；**同一个源在多个指标下共用这一颗开关**。',
-    valueSourceShared: '共用同一颗源开关',
-  /* 总闸关掉时那一行的小按钮：去哪里开这个源。 */
-  valueSourceOpenSource: '去数据源开启',
-    valueSourceEmpty: '这个指标还没有可用来源。',
-    /* 腿全被读者关掉：这是他自己的选择，不是「暂无数据」——两种状态不许长成一句话。 */
-    valueSourceAllClosed: '所有源已关闭（你可调整）',
-    providerExpectationTitle: '由数据源（{provider}）在发布前汇总的分析师预期中值',
-    showVolume: '显示成交量',
-    showAsOf: '显示观测时刻',
-    empty: {
-      noMarket: '本期无盘 · 已退到商业源',
-      marketSettled: '本期已发布 · 盘口已下架',
-      incomplete: '必需项不全，不显示',
-      unconfigured: '尚未选择来源'
-    }
-  },
-  /* 需要 API Key 但还没配：开关不可用，旁边一颗 ⓘ 说这一句（正文不放整句）。 */
   credentialRequiredToEnable: '先配置 API Key',
   credentialRequiredToEnableAria: '为什么这个开关现在不能开',
   /* 待接入的源：整组启停不可操作，提示只说「还没接入」（短句，不是长说明）。 */
@@ -1033,7 +969,6 @@ export const intelligenceSourcesText = {
   },
   title: 'Intelligence Sources',
   loading: 'Loading…',
-  saving: 'Saving…',
   saved: 'Saved',
   disabledSaved: 'Disabled',
   enabledManualHint: 'Enabled. Manual mode does not collect automatically. Click Run Now.',
@@ -1222,15 +1157,10 @@ export const intelligenceSourcesText = {
     official: 'Official sources',
     aggregate: 'Aggregators'
   },
-  businessTabs: { dashboard: 'Dashboard', calendar: 'Calendar', sentiment: 'Sentiment', coreIndicators: 'Core indicators' },
-  businessTabsAria: 'Business settings',
-  businessSubtitle: { modules: '{count} modules', sources: '{count} sources', indicators: '{count} indicators', coreIndicators: '{groups} groups · {indicators} indicators' },
   dashboardModuleTitles: {
     policyPath: 'Policy path',
     marketState: 'Market state'
   },
-  openSourceConfig: 'Open the settings for {name}',
-  cellEnabled: { disable: 'Stop reading the {cell} cell', enable: 'Read the {cell} cell again' },
   /**
    * A standard-table write failure is **not** a collection failure: the source answered, the value
    * arrived, it just never reached the standard table. Two different sentences, two different actions.
@@ -1240,43 +1170,6 @@ export const intelligenceSourcesText = {
     'value-shape-rejected': 'Collected, but the value shape was rejected before writing',
   },
   writeFailureAria: 'This row is showing an older value: the last collection succeeded but was never written to the standard table. Reason: {reason}',
-  /** Collection **output**, not collection success: "nothing fetched" and "fetched but unprocessable" are two
-   * different illnesses and must stay two sentences — the reader's next step differs (source/network vs parser). */
-  staleReason: {
-    'no-output': 'This source has produced nothing new for {hours} hours',
-    'normalize-failing': 'This source failed to parse {count} times in a row: items were fetched but never became entries',
-  },
-  coreIndicators: {
-    title: 'Core indicators',
-    metrics: { cpiYoy: 'CPI (YoY)', coreCpiYoy: 'Core CPI (YoY)', nonfarmPayrolls: 'Nonfarm payrolls', corePceYoy: 'Core PCE (YoY)' },
-    groups: { cpi: 'CPI', payrolls: 'Payrolls', pce: 'PCE' },
-    metricNames: {
-      cpiYoy: 'CPI YoY', cpiMom: 'CPI MoM', coreCpiYoy: 'Core CPI YoY', coreCpiMom: 'Core CPI MoM',
-      nonfarm: 'Nonfarm', unemployment: 'Unemployment', avgHourlyMom: 'Avg hourly MoM', avgHourlyYoy: 'Avg hourly YoY',
-      pceYoy: 'PCE YoY', pceMom: 'PCE MoM', corePceYoy: 'Core PCE YoY', corePceMom: 'Core PCE MoM'
-    },
-    sourceOrder: {
-      label: 'Source order',
-      options: { defaultChain: 'Market → data provider', marketOnly: 'Market only', surveyOnly: 'Data provider only', manualOnly: 'Manual only' }
-    },
-    sources: { market: 'Market-implied', provider: 'Data provider expectation', manual: 'Manual' },
-    valueSourceType: { official: 'Official', provider: 'Data provider' },
-    valueSourceFrequencyReadonly: 'Frequency is read-only',
-    valueSourceFootnote: 'Turning a source off keeps its history; it only stops collecting; **one source shares this switch across indicators**.',
-    valueSourceShared: 'Same switch as the source itself',
-  valueSourceOpenSource: 'Turn it on in data sources',
-    valueSourceEmpty: 'No value source is available for this indicator yet.',
-    valueSourceAllClosed: 'All sources are off (you can change this)',
-    providerExpectationTitle: 'The analyst consensus the data source ({provider}) summarises before release',
-    showVolume: 'Show volume',
-    showAsOf: 'Show observation time',
-    empty: {
-      noMarket: 'No market this period · fell back to the survey',
-      marketSettled: 'Published · the market is settled and gone',
-      incomplete: 'Required fields missing; not shown',
-      unconfigured: 'No source chosen yet'
-    }
-  },
   credentialRequiredToEnable: 'Set the API key first',
   credentialRequiredToEnableAria: 'About why this switch cannot be turned on yet',
   providerPending: 'This source is not wired up yet',

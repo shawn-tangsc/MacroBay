@@ -153,12 +153,6 @@ export const dailyBriefingText = {
     // 档位说明由策略表算出来（first / last / count / step 四个参数），不在这里另写一遍数字：
     // 之前“06:00–10:00”那句话就是手写的，表放宽到全天之后它成了一处撒谎的文案。
     generationGridHint: '可选时刻：全天每 {step} 分钟一档（{first}–{last}，共 {count} 档）',
-    periodDialog: {
-      title: '添加一期', hint: '每一期只写一种语言；同一时刻的中英两版是两期，各占一行。',
-      generationTime: '生成时刻', windowHours: '统计窗口', language: '语言', windowValue: '{hours} 小时',
-      conflict: '与已有的一期重复：{time} · {window} · {language}。请改其中一项。',
-      invalid: '这一期的取值无效，请重新选择。', cancel: '取消', save: '保存', saving: '保存中…'
-    },
     manualRunDialog: {
       title: '手动生成一期', cutoff: '截止时刻', now: '现在', nowHint: '截止时刻取你按下生成的那一刻（{zone}）。', cutoffHintLabel: '解释：截止时刻', repeatHintLabel: '解释：重复生成', duplicateHintLabel: '解释：替换已有版次', windowHint: '统计窗口决定这一版覆盖多长时间；12 小时看半天，48 小时看两天。', windowHintLabel: '解释：统计窗口', languageHint: '这一版用哪种语言写。一期可以同时有中文版和英文版，各自一行。', languageHintLabel: '解释：语言',
       date: '日期', dateHintLabel: '解释：日期', dateHint: '这一版归档到哪一天。默认是你现在在的那一天；只能生成最近 3 天（含今天），未来不行。',
@@ -181,37 +175,7 @@ export const dailyBriefingText = {
     },
     settings: {
       periods: {
-        timeValue: '每天 {time}',
-        windowValue: '最近 {hours} 小时',
-        label: '第 {index} 期',
-        meta: '每天 {time} 生成 · 截至 {time} 的最近 {hours} 小时 · 主语言 {language}',
-        add: '添加一期',
-        // 升级后第一屏就是这里：0 条时它要自己说明"为什么空"，而不是让人去找一个已经不在设置页里的入口。
-        empty: '还没有设置任何一期',
-        emptyHint: '每一期各有自己的生成时间、统计窗口和语言；加一期之后，它会在到点时自动生成。',
-        loading: '正在读期配置…',
-        loadFailed: '期配置没读出来，重试一次。',
-        retryLoad: '再读一次',
-        saveFailed: '这一期没存上，再试一次。',
-        editRow: '编辑第 {index} 期',
-        deleteRow: '删除第 {index} 期',
-        deleteTitle: '删除第 {index} 期？',
-        deleteBody: '删掉的是这一期的**排期**：明天起不再自动生成。已经生成的日报不受影响，还能看。',
-        deleteConfirm: '删除',
-        removeFailed: '这一期没删掉，再试一次。',
-        // 「自动生成」这一行的值：只说排期注册的三种事实，不写「开/关」（读不到 ≠ 关着）。
-        autoLabel: '自动生成',
-        autoRegistered: '每天到点自动跑',
-        autoNotRegistered: '每天到点不会自动跑，可以手动生成',
-        autoUnknown: '未知',
-        autoUnknownReason: '排期注册状态没读到，所以这里显示未知；这不等于没有注册。',
-        autoRetry: '重试读取排期注册状态',
-        language: '生成语言',
-        languageFollow: '{language}（跟随界面语言）',
-        languageFallback: '{language}（按界面语言显示）',
         languageUnsupported: '你的界面语言是{language}，这份日报用英语呈现。',
-        cost: '这一期会写作 {count} 次（主语言 1 次 + 附加语言 {extra} 次），慢一倍。',
-        costLabel: '成本说明'
       },
       languageNames: { 'zh-CN': '中文', 'en-US': '英文' }
     },
@@ -602,12 +566,6 @@ export const dailyBriefingText = {
       emptyTodayMissed: 'This edition was not generated ({time} has passed). You can generate it now.',
         deletePeriodBlocked: 'Cannot delete an issue while it is generating', rowMenu: 'Issue actions', deleteEditionCurrent: 'Delete this edition…', deleteEdition: { 'zh-CN': 'Delete the Chinese edition…', 'en-US': 'Delete the English edition…' }, deleteEditionTitle: 'Delete the {target} edition?', deleteEditionDescription: 'The report and its session links are deleted, and it cannot be undone. The schedule and run history stay, so tomorrow still generates.', deleteEditionConfirm: 'Delete this edition', editionToolsBlocked: 'This edition has no readable text yet, so this group is unavailable', deleteNoEdition: 'This issue has no edition to delete', deleteTitle: 'Delete the {language} of {date}?', deleteDescription: 'This deletes that edition and its session links. It cannot be undone; this issue’s generation attempts and run history are kept.', deleteConfirm: 'Delete', deleteCancel: 'Cancel', deletePartial: 'Part of the {date} issue was deleted; {count} rows remain.', deleteUnknownRemaining: 'Part of the {date} issue was deleted; the remaining rows cannot be confirmed.', deleteRetry: 'Retry delete', deleteDone: 'Deleted {target}.', deleteNothing: 'This issue has no {language} to delete.', runInterrupted: 'Last run did not finish', deletedPeriod: 'This issue was deleted', languageNotPublished: 'Not published in this run', runCatchUp: 'Caught up', runScheduled: 'Scheduled', runManual: 'Manual', retryOne: 'Retry', regeneratePeriod: 'Regenerate this issue', railNotRun: 'This issue was never generated', railFailedReason: 'Nothing was produced this time', missedAtCutoff: 'Nothing was generated at its cutoff', failureBadge: 'Failed', railNoTitle: 'Open to read', dayEmpty: 'No briefing yet for this day', timePlanned: 'Scheduled', timeCutoff: 'Cutoff', timeStarted: 'started {time}', timeActual: 'Generated', periodCount: '{count} issues', windowHoursShort: '{hours}h', windowHoursLong: '{hours} hours', notRecorded: 'not recorded', runRetry: 'Retry', runAutoRetry: 'Auto-retry',  notRunTitle: 'This day was never generated', notRunPlanned: 'It runs daily at {time} ({zone}). This day has no edition.', notRunUnknownPlanned: 'This day has no edition, and no attempt was recorded.', backfillBlocked: 'This version cannot backfill a past day yet', backfillAction: 'Generate this day', generationWindowOnly: 'Only the last 3 days (today included) can be generated', noConclusion: 'No conclusion', generated: 'generated', readOnly: 'History is read-only', otherLocale: 'English edition available', empty: 'No earlier editions yet', languages: { 'zh-CN': 'Chinese', 'en-US': 'English' }, attempts: { show: 'Attempts', hide: 'Hide attempts', expand: 'Show', collapse: 'Hide', title: 'Generation attempts', times: 'attempts', nth: 'Attempt {n}', succeeded: 'Succeeded', failed: 'Failed', running: 'Running', cleaned: 'That attempt was cleaned up', none: 'No attempts yet', unreadable: 'Attempts could not be read' } },
     generationGridHint: 'Available times: every {step} minutes around the clock ({first}–{last}, {count} slots)',
-    periodDialog: {
-      title: 'Add an issue', hint: 'Each issue writes one language; the Chinese and English editions of the same moment are two issues.',
-      generationTime: 'Generation time', windowHours: 'Window', language: 'Language', windowValue: '{hours} hours',
-      conflict: 'This duplicates an existing issue: {time} · {window} · {language}. Change one of them.',
-      invalid: 'One of these values is not valid; choose again.', cancel: 'Cancel', save: 'Save', saving: 'Saving…'
-    },
     manualRunDialog: {
       title: 'Generate an issue now', cutoff: 'Cutoff', now: 'Now', nowHint: 'The cutoff is the moment you press Generate ({zone}).', cutoffHintLabel: 'Explain: cutoff', repeatHintLabel: 'Explain: repeating a run', duplicateHintLabel: 'Explain: replacing an existing edition', windowHint: 'The window decides how much time this edition covers: 12 hours is half a day, 48 hours is two days.', windowHintLabel: 'Explain: window', languageHint: 'Which language this edition is written in. One period can have both a Chinese and an English edition, each its own row.', languageHintLabel: 'Explain: language',
       date: 'Date', dateHintLabel: 'Explain: date', dateHint: 'Which day this edition is filed under. Defaults to the day you are on; only the last 3 days (today included) can be generated, not a future one.',
@@ -630,37 +588,7 @@ export const dailyBriefingText = {
     },
     settings: {
       periods: {
-        timeValue: 'Daily at {time}',
-        windowValue: 'Last {hours} hours',
-        label: 'Edition {index}',
-        meta: 'Runs daily at {time} · last {hours} hours to {time} · primary language {language}',
-        add: 'Add an edition',
-        // The first screen after an upgrade: with no period it must explain itself, not point at an
-        // entry that no longer exists in settings.
-        empty: 'No period is set up yet',
-        emptyHint: 'Each period has its own generation time, window and language. Once you add one, it generates on schedule.',
-        loading: 'Reading period configuration…',
-        loadFailed: 'Could not read the period configuration. Try again.',
-        retryLoad: 'Read again',
-        saveFailed: 'That period was not saved. Try again.',
-        editRow: 'Edit period {index}',
-        deleteRow: 'Delete period {index}',
-        deleteTitle: 'Delete period {index}?',
-        deleteBody: 'This removes the **schedule**: it will not generate automatically from tomorrow. Editions already generated are kept and stay readable.',
-        deleteConfirm: 'Delete',
-        removeFailed: 'That period was not removed. Try again.',
-        autoLabel: 'Auto-generation',
-        autoRegistered: 'Runs on its own every day',
-        autoNotRegistered: 'Will not run on its own; you can generate it by hand',
-        autoUnknown: 'Unknown',
-        autoUnknownReason: 'The schedule registration could not be read, so this says unknown; that is not the same as not registered.',
-        autoRetry: 'Read the schedule registration again',
-        language: 'Edition language',
-        languageFollow: '{language} (follows the interface)',
-        languageFallback: '{language} (shown in the interface language)',
         languageUnsupported: 'Your interface is {language}; this brief is shown in English.',
-        cost: 'This edition will be written {count} times (1 primary + {extra} extra), roughly twice as slow.',
-        costLabel: 'What this costs'
       },
       languageNames: { 'zh-CN': 'Chinese', 'en-US': 'English' }
     },

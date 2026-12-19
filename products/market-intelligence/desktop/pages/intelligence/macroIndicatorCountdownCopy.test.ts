@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
-import { productText } from '../../shared/i18n/productText'
 
 /**
  * 距发布那个 tag 的四句（2026-11-14）。
@@ -27,13 +26,4 @@ describe('release countdown copy', () => {
     }
   })
 
-  it('keeps the default expectation chain two stages, with manual outside it', () => {
-    for (const language of ['zh-CN', 'en-US'] as const) {
-      const options = productText[language].settings.intelligenceSources.coreIndicators.sourceOrder.options
-      // 默认链里不许出现手填那一档（手填只能被显式选中）。
-      expect(options.defaultChain.toLowerCase()).not.toContain(language === 'zh-CN' ? '手填' : 'manual')
-      // 但「只用手填」这个选项必须在——显式选择是唯一的入口。
-      expect(options.manualOnly, language).toBeTruthy()
-    }
-  })
 })

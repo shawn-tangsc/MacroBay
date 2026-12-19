@@ -595,7 +595,6 @@ mi: miText['zh-CN'],
               /** 抽屉某屏渲染崩了：这一块没能显示（不是「读取失败」，读者没做任何动作）。 */
               screenCrashed: '这一块没能显示出来，可以重试。',
               sourceUnavailable: '取不到（原因见详情）',
-              unreadable: '读不到',
               /** 抽屉行末那颗 ⓘ 的读屏名：说明正文是数据里带来的原因，名字带上它才听得到。 */
               reasonAria: '原因：{reason}',
               /** 预览控件上那颗 ⓘ 的读屏名（这一行有说明）。 */
@@ -609,21 +608,16 @@ mi: miText['zh-CN'],
               values: {
                 save: '保存',
                 saving: '保存中…',
-                autoUnknown: '未知',
                 autoUnknownReason: '排期是否注册读不到',
                 modelFollowsDefault: '跟随平台默认模型',
                 modelServiceConfigured: '已配置',
                 modelServiceUnconfigured: '未配置',
                 autoOn: '开',
                 autoOff: '关',
-                sentimentRuleOnly: '规则判断',
                 sentimentFollowsFastModel: '跟随快速模型',
-                sentimentUnknownReason: '判定模型设置读不到'
               },
-              openModelService: '去模型服务',
               /* 「采集与数据 › 舆情」卡内那行收尾：标题用 menus.processing，辅助词是两块设置的**字段名**。 */
               scopeGlobal: '全局',
-              processingEntryAria: '打开内容处理设置（翻译偏好、判定模型）',
               menus: {
                 sources: '数据源', sourcesData: '采集与数据', processing: '内容处理', analysis: 'AI 分析',
                 briefing: '日报', notifications: '通知', runLog: '运行日志'
@@ -632,15 +626,12 @@ mi: miText['zh-CN'],
                 thisSource: '这一条源',
                 status: '状态',
                 policy: '采集策略',
-                translation: '翻译偏好',
-                sentimentScoring: '判定模型'
               },
               rows: {
                 enabled: '启用',
                 capabilities: '能力与凭据',
                 policyNote: '采集由谁负责',
                 sentimentModel: '用哪个模型',
-                sentimentModelSwitch: '用模型做判定',
                 analysisSwitch: '是否分析',
                 publishAt: '生成时刻',
                 window: '统计窗口',
@@ -2447,7 +2438,6 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               /** 抽屉某屏渲染崩了：这一块没能显示（不是「读取失败」，读者没做任何动作）。 */
               screenCrashed: 'This part could not be shown. Try again.',
               sourceUnavailable: 'Not available (see details)',
-              unreadable: 'Could not read',
               /** Screen-reader name for the ⓘ at the end of a row: the reason comes from the data. */
               reasonAria: 'Reason: {reason}',
               /** Screen-reader name for the ⓘ on a preview control (this row has an explanation). */
@@ -2461,20 +2451,15 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               values: {
                 save: 'Save',
                 saving: 'Saving…',
-                autoUnknown: 'Unknown',
                 autoUnknownReason: 'Whether the schedule is registered could not be read',
                 modelFollowsDefault: 'Follows the platform default model',
                 modelServiceConfigured: 'Configured',
                 modelServiceUnconfigured: 'Not configured',
                 autoOn: 'On',
                 autoOff: 'Off',
-                sentimentRuleOnly: 'Rules only',
                 sentimentFollowsFastModel: 'Follows the fast model',
-                sentimentUnknownReason: 'The judgment model settings could not be read'
               },
-              openModelService: 'Open model service',
               scopeGlobal: 'Global',
-              processingEntryAria: 'Open content processing settings (translation preferences, judgment model)',
               menus: {
                 sources: 'Data sources', sourcesData: 'Collection and data', processing: 'Content processing', analysis: 'AI analysis',
                 briefing: 'Daily briefing', notifications: 'Notifications', runLog: 'Run log'
@@ -2483,15 +2468,12 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 thisSource: 'This source',
                 status: 'Status',
                 policy: 'Collection policy',
-                translation: 'Translation preferences',
-                sentimentScoring: 'Judgment model'
               },
               rows: {
                 enabled: 'Enable',
                 capabilities: 'Capabilities and credentials',
                 policyNote: 'Who runs collection',
                 sentimentModel: 'Which model',
-                sentimentModelSwitch: 'Use a model for judgment',
                 analysisSwitch: 'Analysis',
                 publishAt: 'Generation time',
                 window: 'Statistics window',
