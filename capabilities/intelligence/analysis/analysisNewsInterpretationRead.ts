@@ -2,6 +2,7 @@ import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from 
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 import type { NewsInterpretationLastRun, NewsInterpretationReadResult } from '../contracts/newsSentimentUiContracts'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
 import { buildEvidenceFingerprint, isStalledAnalysisRun } from '@platform/ai/analysis-run'
 import { analysisRunDisplayStatusOf } from '@capabilities/shared-contracts'
 import { isNewsSeveritySource } from './analysisItemSeverity'
@@ -19,7 +20,7 @@ const FINGERPRINT_TIMEOUT_MS = 1_000
 /** 指纹缓存：右键菜单、详情、请求三条路都会问同一条新闻，一分钟内不重复建证据。 */
 const FINGERPRINT_CACHE_MS = 60_000
 
-export type NewsInterpretationItem = Readonly<{ itemId: string; title?: string; sourceId: string }>
+export type NewsInterpretationItem = IntelligenceItem
 
 export type NewsInterpretationItemLookup =
   | Readonly<{ state: 'not-found' }>

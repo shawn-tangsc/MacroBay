@@ -230,3 +230,10 @@ export {
   type NewsInterpretationReaderDependencies,
   type NewsInterpretationSnapshotPreparer
 } from './analysisNewsInterpretationRead'
+export {
+  createNewsInterpretationEndpoints,
+  type NewsInterpretationEndpointDependencies,
+  type NewsInterpretationEnqueueInput,
+  type NewsInterpretationEnqueueOutcome,
+  type NewsJudgementReader
+} from './analysisNewsInterpretationRequest'

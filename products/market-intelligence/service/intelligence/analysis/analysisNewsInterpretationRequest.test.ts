@@ -4,6 +4,7 @@ import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import { createNewsInterpretationEndpoints } from './analysisNewsInterpretationRequest'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from './analysisHash'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 按条「AI 解读」写端点（R37 §1.1 / §9.4）。判据顺序可测：
@@ -70,7 +71,10 @@ function harness(overrides: Readonly<{
   const enqueue = vi.fn(overrides.enqueue ?? (async () => ({ state: 'enqueued' as const, runId: 'mi-ar-2' })))
   const ensureGroup = vi.fn(async () => group)
   const endpoints = createNewsInterpretationEndpoints({
-    publicQueryService: {} as never,
+    catalog: productSourceCatalogReader,
+    prepareSnapshot: async () => preparedFingerprint.value === null
+      ? { state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }
+      : { evidenceFingerprint: preparedFingerprint.value },
     pipeline: { listItems: () => (overrides.items ?? [item]) as never, listRevisions: () => [] } as never,
     repository: {
       listEventGroups: () => [group],
@@ -80,7 +84,6 @@ function harness(overrides: Readonly<{
       listSnapshots: () => []
     } as never,
     latestNewsSentiment: () => ({ polarity: 'bearish', strength: 3, confidence: 80, symbols: ['BTC'], scoredAt: '2026-11-16T09:07:50.718Z', itemId: 'item-1', sourceId: 'coindesk-rss', publishedAt: item.publishedAt, reasonCode: 'c', engine: 'model', caveats: [] }) as never,
-    timeZone: () => 'UTC',
     now: () => asOf,
     isEnabled: async () => overrides.enabled ?? true,
     ensureGroup,
@@ -119,11 +122,14 @@ describe('按条解读：先判能不能跑', () => {
   it('refuses an item with no sentiment judgment, and never queues', async () => {
     const { enqueue } = harness()
     const endpoints = createNewsInterpretationEndpoints({
-      publicQueryService: {} as never,
+      catalog: productSourceCatalogReader,
+    prepareSnapshot: async () => preparedFingerprint.value === null
+      ? { state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }
+      : { evidenceFingerprint: preparedFingerprint.value },
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
-      repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary as never } as never,
+      repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary as never, listSnapshots: () => [] } as never,
       latestNewsSentiment: () => undefined,
-      timeZone: () => 'UTC', now: () => asOf, isEnabled: async () => true,
+      now: () => asOf, isEnabled: async () => true,
       ensureGroup: async () => group, enqueue: enqueue as never
     })
     await expect(endpoints.requestNewsInterpretation('item-1')).resolves.toEqual({ state: 'no-judgment', itemId: 'item-1' })

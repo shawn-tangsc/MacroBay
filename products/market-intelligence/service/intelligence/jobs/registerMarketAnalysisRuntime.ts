@@ -38,6 +38,7 @@ import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPrepa
 import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
 import { createNewsInterpretationGroupEnsurer } from './newsInterpretationGroupEnsurer'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
+import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationPorts'
 import { ensureBodyOf, type NewsBodyEnrichment } from '../analysis/analysisNewsBodyEnsure'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
@@ -430,11 +431,11 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 
   // 只读判读与写端点共用一套预计算与一份单飞账本（R37 §9），遗留手动刷新也读它：一条新闻只允许一份解读。
   const newsInterpretation = createNewsInterpretationEndpoints({
-    publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository,
-    readItem: readNewsItem,
-    ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
-    ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
-    timeZone, now, isEnabled,
+    ...newsInterpretationPreparationPorts({
+      publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository, readItem: readNewsItem,
+      ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
+      ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}), timeZone, now
+    }), isEnabled,
     ensureGroup: createNewsInterpretationGroupEnsurer({ repository, groups, resolveChange }),
     ...(ensureBodyOf(input.newsBodyEnrichment) === undefined ? {} : { ensureBody: ensureBodyOf(input.newsBodyEnrichment)! }), // 正文缺失时先现场取一次
 
