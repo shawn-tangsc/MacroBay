@@ -323,6 +323,15 @@ export {
 } from './analysis/newsPromptSlice'
 export { newsObservedAtText } from './analysis/newsTimeText'
 export {
+  resolveAnalysisNewsAnchor,
+  type AnalysisNewsAnchorResolution
+} from './analysis/analysisNewsAnchor'
+export {
+  newsSentimentTriggerFactVerdict,
+  type NewsSentimentTriggerFactVerdict
+} from './analysis/newsSentimentTriggerFactValidation'
+export { anchorsOf, noteDetachedAnswer } from './analysis/newsRoundDetachedNote'
+export {
   magnitudeOfWeightedScoreAnswer,
   missingWeightedScoreItems,
   newsWeightedScoreQuestion,
