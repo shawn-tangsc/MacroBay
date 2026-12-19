@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { recordRunLog } from './workLogRunLogTestHelper'
+import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
 /**
  * 殿行「对象 + 结果」的最后一根线（Chief 2026-12-11 派）。

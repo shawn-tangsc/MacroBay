@@ -7,7 +7,7 @@ import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { analysisBodyResolverOf } from './workLogAnalysisBody'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
-import { recordRunLog } from './workLogRunLogTestHelper'
+import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
 /**
  * 殿详情「你的一大段内容呢 / 触发源是什么」（用户 2026-12-12）。

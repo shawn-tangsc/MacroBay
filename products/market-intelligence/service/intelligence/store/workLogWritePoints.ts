@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
 import {
+  RECONCILED_RUN_DETAIL_CODES,
   WORK_LOG_UNIFIED_EVENT_KIND,
   unifiedWriteStatusOf,
   workLogPolicy,
@@ -161,8 +162,7 @@ export type RunLogRow = Readonly<{
   alreadyHasStatus: boolean
 }>
 
-/** 启动对账的三条细原因码 = 一次被补记的结束（§5 W6）：occurred_at 用运行开始那一刻。 */
-export const RECONCILED_RUN_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
+/** 启动对账的三条细原因码 = 一次被补记的结束（§5 W6）：常量由平台契约给，原因码闭集只有一份。 */
 const RECONCILED_DETAIL_CODES = RECONCILED_RUN_DETAIL_CODES
 
 export function createWorkLogWritePoints(input: Readonly<{

@@ -106,6 +106,9 @@ export function workLogStatusesOf(kind: WorkLogEventKind): readonly WorkLogStatu
   return workLogAiActionStatuses
 }
 
+/** 运行被中断或过期后补记结束行的细原因码：这类结束的行 `occurred_at` 用运行开始时刻，不是补记时刻。 */
+export const RECONCILED_RUN_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
+
 /** 写点编号：W7＝上网取证（补共识/时刻/官网），与 W4/W5 同为跨库事后补记。 */
 export const workLogWritePoints = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7'] as const
 export type WorkLogWritePoint = (typeof workLogWritePoints)[number]

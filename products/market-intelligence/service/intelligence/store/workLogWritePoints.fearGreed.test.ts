@@ -6,7 +6,7 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
-import { recordRunLog } from './workLogRunLogTestHelper'
+import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
 /**
  * 寅虎那一行的守卫（Chief 2026-12-11）：`title_params_json` / `payload_json` 不许是空 `{}`，

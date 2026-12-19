@@ -1,14 +1,26 @@
 /**
  * 用例侧助手（不是生产入口）：按新的公共 API 写一行「运行」记录，替代已删除的旧写点
- * `runRunning` / `runFinished` / `runSucceeded`。内容仍由产品的 `runLogRowFor` 给，写法走
+ * `runRunning` / `runFinished` / `runSucceeded`。内容由调用方的 `runLogRowFor` 给，写法走
  * `@platform/agent-hall` 的 `appendNextVersion`（与生产同一条路）。
  */
-import { appendNextVersion } from '@platform/agent-hall/runtime/records'
+import { appendNextVersion } from './records'
+import { RECONCILED_RUN_DETAIL_CODES } from '../contracts/workLog'
 
-import { RECONCILED_RUN_DETAIL_CODES, type WorkLogWritePoints } from './workLogWritePoints'
+type RunLogRowLike = Readonly<{
+  actorKey: string
+  workKey: string
+  titleKey: string
+  titleParams?: Readonly<Record<string, string | number | boolean | null>>
+  payload?: Readonly<Record<string, unknown>>
+  moduleId: string | null
+  detailRef: Readonly<Record<string, unknown>>
+  startedAt: string | null
+  queuedAt: string
+  alreadyHasStatus: boolean
+}>
 
 export function recordRunLog(
-  points: Pick<WorkLogWritePoints, 'runLogRowFor'>,
+  points: Readonly<{ runLogRowFor: (runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned') => RunLogRowLike | undefined }>,
   runId: string,
   status: 'running' | 'succeeded' | 'failed' | 'abandoned',
   completedAt?: string,

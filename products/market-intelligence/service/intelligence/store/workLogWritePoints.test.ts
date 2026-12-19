@@ -9,7 +9,7 @@ import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 import {
   createWorkLogWritePoints, withWorkLogTransaction, workLogActorForTrigger
 } from './workLogWritePoints'
-import { recordRunLog } from './workLogRunLogTestHelper'
+import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
 /**
  * 写点 W1–W3、W6 的守卫（设计 §5）。守的是四件能反向变红的事：

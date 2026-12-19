@@ -6,7 +6,7 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
-import { recordRunLog } from './workLogRunLogTestHelper'
+import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
 
 /**
  * **辰龙那一格的内容接上了没有**（Chief 2026-12-11）：真库里 `zodiac-dragon` 的行

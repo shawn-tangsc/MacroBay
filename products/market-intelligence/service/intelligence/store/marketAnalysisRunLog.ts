@@ -11,7 +11,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { appendNextVersion as appendNextRecord } from '@platform/agent-hall/runtime/records'
 
 import { takeAnalysisRunTaskHandle } from '../analysis/analysisRunTaskHandles'
-import { RECONCILED_RUN_DETAIL_CODES, type RunLogRow, type WorkLogWritePoints } from './workLogWritePoints'
+import { RECONCILED_RUN_DETAIL_CODES } from '@platform/agent-hall/contracts/workLog'
+import type { RunLogRow, WorkLogWritePoints } from './workLogWritePoints'
 
 export type RunLogRecorder = Readonly<{
   started: (runId: string, startedAt: string) => void
