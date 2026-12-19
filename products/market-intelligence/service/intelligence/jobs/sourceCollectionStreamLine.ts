@@ -1,7 +1,7 @@
 import { appendHallLine, hallLinePartsWithFailure } from '@platform/agent-hall'
 
 import type { ZodiacActorKey } from '../../../contracts/workLog'
-import { agentRoles } from '../../../contracts/agentRoles'
+import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type { SourceCollectionCounts } from '../application/sourceCollectionRun'
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles } from '../../contracts/agentRoles'
+import { agentRoles } from '../../contracts/agentRoleCatalog'
 
 /**
  * 申猴的职责必须写全（用户 2026-12-10：「申猴应该还有定时抓热点的工作，不是只有分析的工作」）。

@@ -27,7 +27,10 @@ const CAPABILITY_SKILLS_ROOTS = readdirSync(join(ROOT, 'capabilities'), { withFi
   .filter((entry) => entry.isDirectory() && existsSync(join(ROOT, 'capabilities', entry.name, 'skills')))
   .map((entry) => join(ROOT, 'capabilities', entry.name, 'skills'))
   .sort()
-const ROLES_FILE = join(ROOT, 'products', 'market-intelligence', 'contracts', 'agentRoles.ts')
+const ROLES_FILES = readdirSync(join(ROOT, 'capabilities'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => join(ROOT, 'capabilities', entry.name, 'agents', 'roles.ts'))
+  .filter((path) => existsSync(path))
 const INDEX_FILE = join(SHARED_ROOT, 'index.ts')
 
 const dirOfSkillId = (skillId: string): string => skillId.replace(/-skill-v\d+$/u, '')
@@ -60,9 +63,11 @@ function roleReferences(): Map<string, Set<string>> {
     refs.set(dir, owners)
   }
   let index = 0
-  for (const match of readFileSync(ROLES_FILE, 'utf8').matchAll(/skillIds:\s*\[([^\]]*)\]/gu)) {
-    const owner = `agentRoles#${index++}`
-    for (const id of match[1]!.matchAll(/'([^']+)'/gu)) add(dirOfSkillId(id[1]!), owner)
+  for (const rolesFile of ROLES_FILES) {
+    for (const match of readFileSync(rolesFile, 'utf8').matchAll(/skillIds:\s*\[([^\]]*)\]/gu)) {
+      const owner = `capabilityRoles#${index++}`
+      for (const id of match[1]!.matchAll(/['"]([^'"]+)['"]/gu)) add(dirOfSkillId(id[1]!), owner)
+    }
   }
   return refs
 }

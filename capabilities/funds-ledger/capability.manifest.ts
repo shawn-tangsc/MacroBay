@@ -114,3 +114,5 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
     })
   ])
 })
+
+export { fundsLedgerAgentRoles } from './agents/roles'

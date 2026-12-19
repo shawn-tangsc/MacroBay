@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../desktop/shared/i18n/productText'
 import { resolveProductOrSentimentTextKey } from '../desktop/shared/i18n/productTextTable'
-import { agentRoles } from './agentRoles'
+import { agentRoles } from './agentRoleCatalog'
 import {
   workLogAiActionStatuses, workLogDetailRefKinds, workLogEventKinds, workLogFieldMissingStates,
   workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints, zodiacActorKeys

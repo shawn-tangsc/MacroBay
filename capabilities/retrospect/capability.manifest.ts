@@ -38,3 +38,5 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
   dependsOn: Object.freeze([]),
   agents: retrospectAgentDeclarations
 })
+
+export { retrospectAgentRoles } from './agents/roles'

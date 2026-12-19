@@ -1,4 +1,4 @@
-import { agentRoles } from './agentRoles'
+import { agentRoles } from './agentRoleCatalog'
 
 /**
  * 推送该署谁的名字（2026-12-10）。

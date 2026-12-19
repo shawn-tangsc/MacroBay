@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { tradingDeskCapabilityManifest } from '@capabilities/trading-desk'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -49,11 +49,6 @@ describe('trading-desk 包声明：与产品角色表一致', () => {
     expect(tradingDeskCapabilityManifest.summary['zh-CN'].length).toBeGreaterThan(0)
     expect(tradingDeskCapabilityManifest.summary['en-US'].length).toBeGreaterThan(0)
     expect(tradingDeskCapabilityManifest.dependsOn).toEqual([])
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${PIG}'`)
   })
 
   it('交易技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

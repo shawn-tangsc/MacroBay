@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { briefingCapabilityManifest } from '@capabilities/briefing'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -62,11 +62,6 @@ describe('briefing 包声明：与产品角色表一致', () => {
     expect(readFileSync(component, 'utf8')).toContain('export function DailyBriefingSettingsPanel')
     const ui = readFileSync(join(ROOT, 'capabilities/briefing/ui/index.ts'), 'utf8')
     expect(ui).toContain('DailyBriefingSettingsPanel')
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${RABBIT}'`)
   })
 
   it('卯兔技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

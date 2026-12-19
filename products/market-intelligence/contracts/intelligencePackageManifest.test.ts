@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { intelligenceCapabilityManifest } from '@capabilities/intelligence'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -53,13 +53,6 @@ describe('intelligence 包声明：与产品角色表一致', () => {
     expect(intelligenceCapabilityManifest.name['zh-CN']).toBe('情报黑市')
     expect(intelligenceCapabilityManifest.name['en-US']).toBe('Intelligence')
     expect(intelligenceCapabilityManifest.dependsOn).toEqual([])
-  })
-
-  it('双轨期产品角色表仍定义这三行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    for (const id of intelligenceCapabilityManifest.agents.map((agent) => agent.id)) {
-      expect(table, `产品表仍应定义 ${id}`).toContain(`agentId: '${id}'`)
-    }
   })
 
   it('舆情技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

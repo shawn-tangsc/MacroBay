@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { eventWatchCapabilityManifest } from '@capabilities/event-watch'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -50,13 +50,6 @@ describe('event-watch 包声明：与产品角色表一致', () => {
       .toEqual([['market-calendar', './ui/calendar/MarketCalendarCard']])
     expect(eventWatchCapabilityManifest.surfaces.map((surface) => [surface.id, surface.kind, surface.primary]))
       .toEqual([['calendar-event-detail', 'drawer', true]])
-  })
-
-  it('双轨期产品角色表仍定义这 3 行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    for (const id of eventWatchCapabilityManifest.agents.map((agent) => agent.id)) {
-      expect(table, `产品表丢了 ${id}`).toContain(`agentId: '${id}'`)
-    }
   })
 
   it('四本技能已归能力包且全部注册为能力包模块路径', () => {

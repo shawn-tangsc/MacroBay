@@ -37,3 +37,5 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
   dependsOn: Object.freeze(['market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch']),
   agents: marketOpenAgentDeclarations
 })
+
+export { marketOpenAgentRoles } from './agents/roles'

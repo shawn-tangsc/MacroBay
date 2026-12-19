@@ -96,3 +96,5 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     Object.freeze({ id: 'calendar-event-detail', kind: 'drawer' as const, primary: true })
   ])
 })
+
+export { eventWatchAgentRoles } from './agents/roles'

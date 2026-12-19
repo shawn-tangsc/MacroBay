@@ -118,3 +118,5 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
   ]),
   texts: Object.freeze({ module: './i18n/index.ts' })
 })
+
+export { sentimentAgentRoles } from './agents/roles'

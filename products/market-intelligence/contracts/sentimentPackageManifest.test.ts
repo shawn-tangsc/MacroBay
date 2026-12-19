@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { sentimentCapabilityManifest } from '@capabilities/sentiment'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 
 /**
  * sentiment 包声明与产品角色表的**漂移守卫**（S5 / W1，双轨期）。
@@ -59,11 +59,6 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
     expect(sentimentCapabilityManifest.name['zh-CN']).toBe('情绪交易所')
     expect(sentimentCapabilityManifest.name['en-US']).toBe('Sentiment exchange')
     expect(sentimentCapabilityManifest.dependsOn).toEqual([])
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${TIGER}'`)
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

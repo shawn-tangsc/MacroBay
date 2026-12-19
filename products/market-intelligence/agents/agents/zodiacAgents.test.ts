@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, allAgentRoles,
-  RESERVED_ZODIAC_KEYS, WRITER_ID_BY_STYLE, deputyRoles, writerRoles
-} from '../../contracts/agentRoles'
+  RESERVED_ZODIAC_KEYS, deputyRoles, writerRoles
+} from '../../contracts/agentRoleCatalog'
+import { POST_WRITER_ID_BY_STYLE } from '@capabilities/we-media'
 import { MODULE_ZODIAC } from '../../contracts/analysisDshRoles'
 import { marketIntelligenceAgents } from '../../contracts/productAgents'
 import { marketIntelligenceSkills } from '../../contracts/agentSkills'
@@ -375,7 +376,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('情绪清单')
     expect(write).toContain('publish-deep-review')
     expect(write).toContain('白鳞 · 选题')
-    expect(write).toContain('WRITER_ID_BY_STYLE')
+    expect(write).toContain('POST_WRITER_ID_BY_STYLE')
     expect(write).toContain('给 3 个观点候选，各一句，标依据')
     expect(write).toContain('不进结构化字段名、不进 `actor_key`')
     expect(write).toContain('身份句不占一段')
@@ -754,18 +755,18 @@ describe('十二生肖智能体', () => {
       .filter((skillId) => skillId !== 'plain-speech-skill-v1'))
       .toEqual(['publish-deep-review-skill-v1'])
     // style → 写手 id 只有一处映射；白鳞不在里面（它对应候选那一步）。
-    expect(WRITER_ID_BY_STYLE).toEqual({
+    expect(POST_WRITER_ID_BY_STYLE).toEqual({
       qinglin: 'publish-writer-qinglin',
       molin: 'publish-writer-molin',
       jinlin: 'publish-writer-jinlin'
     })
   })
 
-  it('写手 id 只在 WRITER_ID_BY_STYLE 与角色表里出现，别处写死即红（Q0.5 解析必须读那张表）', () => {
+  it('写手 id 只在 POST_WRITER_ID_BY_STYLE 与能力包角色行里出现，别处写死即红（Q0.5 解析必须读那张表）', () => {
     // 一处定义：技能、工作流、记录都不许各写一份 style→id。
     const roots = ['products/market-intelligence', 'platform/desktop/main']
     const allowedSuffixes = [
-      '/products/market-intelligence/contracts/agentRoles.ts',
+      '/products/market-intelligence/contracts/agentRoleCatalog.ts',
       '/agents/agents/zodiacAgents.test.ts'
     ]
     const root = join(import.meta.dirname, '..', '..', '..', '..')
@@ -778,13 +779,13 @@ describe('十二生肖智能体', () => {
         if (!/\.tsx?$/u.test(entry.name) || path.endsWith('.test.ts') || path.endsWith('.test.tsx')) continue
         if (isAllowed(path)) continue
         const text = readFileSync(path, 'utf8')
-        for (const writerId of Object.values(WRITER_ID_BY_STYLE)) {
+        for (const writerId of Object.values(POST_WRITER_ID_BY_STYLE)) {
           if (text.includes(writerId)) hits.push(`${path.replace(`${root}/`, '')}: ${writerId}`)
         }
       }
     }
     for (const sub of roots) walk(join(root, sub))
-    expect(hits, `写手 id 被写死在映射表之外（应改为读 WRITER_ID_BY_STYLE）：\n${hits.join('\n')}`).toEqual([])
+    expect(hits, `写手 id 被写死在映射表之外（应改为读 POST_WRITER_ID_BY_STYLE）：\n${hits.join('\n')}`).toEqual([])
   })
 
   it('shows up in the bypass roster: presets and id list both follow this table', () => {

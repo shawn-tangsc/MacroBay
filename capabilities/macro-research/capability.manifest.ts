@@ -129,3 +129,5 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   /** 文案：两语码表随包（`useMacroResearchText()` 读壳层语言，按码查表保留）。 */
   texts: Object.freeze({ module: './i18n/index.ts' })
 })
+
+export { macroResearchAgentRoles } from './agents/roles'

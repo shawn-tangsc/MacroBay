@@ -38,3 +38,5 @@ export const tradingDeskCapabilityManifest: TradingDeskCapabilityManifest = Obje
   dependsOn: Object.freeze([]),
   agents: tradingDeskAgentDeclarations
 })
+
+export { tradingDeskAgentRoles } from './agents/roles'

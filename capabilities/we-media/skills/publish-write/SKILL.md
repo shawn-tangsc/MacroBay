@@ -603,7 +603,7 @@
 
 **记录**：版本里记写手**真名**与 `form: 'opinion-comment'`（不再有版面这个概念，也不记「为什么点这个版面」）；
 **初判原文暂不结构化**（2026-12-14 拍）：详情按那一处原文读，等 schema 下一版再加字段，别为它单独开单。
-`style → 写手 id` 的对应**只在 `contracts/agentRoles.ts` 的 `WRITER_ID_BY_STYLE` 定义一处**
+`style → 写手 id` 的对应**只在能力包 `capabilities/we-media/agents/writerStyles.ts` 的 `POST_WRITER_ID_BY_STYLE` 定义一处**
 （白鳞不在表里：它对应候选那一步）；写手名不进结构化字段名、不进 `actor_key`。
 ### 篇幅由判断决定（不模仿任何真人）
 

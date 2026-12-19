@@ -16,7 +16,7 @@ import {
   type PostReviseRunner
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { allAgentRoles } from '../../../contracts/agentRoles'
+import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import type { WorkLogStore } from '../store/workLogStore'
 import { runPostRevise } from '@capabilities/we-media'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'

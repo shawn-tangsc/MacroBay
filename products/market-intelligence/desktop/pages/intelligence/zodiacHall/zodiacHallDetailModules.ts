@@ -8,7 +8,7 @@
  */
 import { registerPostAgentDirectory, setPostDetailClient } from '@capabilities/we-media/ui'
 import { createWorkLogClient } from '../../../shared/ipc/workLogClient'
-import { allAgentRoles } from '../../../../contracts/agentRoles'
+import { allAgentRoles } from '../../../../contracts/agentRoleCatalog'
 
 import './zodiacHallDetailDefaults'
 import '@capabilities/we-media/ui'

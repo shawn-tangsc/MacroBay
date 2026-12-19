@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoles'
+import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoleCatalog'
 import { marketIntelligenceSkills } from '../products/market-intelligence/contracts/agentSkills'
 import { sharedSkills } from '../capabilities/shared-skills/index'
 import { agentAvatarAssets } from '../products/market-intelligence/contracts/agentAvatarAssets'

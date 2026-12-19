@@ -24,7 +24,7 @@ import {
 } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
-import { allAgentRoles } from '../../../contracts/agentRoles'
+import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { currentHallStreamLanguage, type HallStreamLanguage } from '../workLogStreamLanguage'
 

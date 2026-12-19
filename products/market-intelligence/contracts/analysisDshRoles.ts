@@ -1,4 +1,4 @@
-import { agentRoles } from './agentRoles'
+import { agentRoles } from './agentRoleCatalog'
 
 /**
  * 分析运行该交给哪个 DSH 生肖 bot 写（用户 2026-12-06：把「AI 分析」按模块拆到预制的生肖 bot 上）。

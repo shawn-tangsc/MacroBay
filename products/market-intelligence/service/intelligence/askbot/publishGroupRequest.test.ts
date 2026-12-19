@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
+import { agentRoles, writerRoles } from '../../../contracts/agentRoleCatalog'
 
 import {
   BRIEF_BOUNDARY, GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,

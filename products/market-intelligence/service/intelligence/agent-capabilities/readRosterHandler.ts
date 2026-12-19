@@ -10,7 +10,7 @@
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import { allAgentRoles, type AgentRole } from '../../../contracts/agentRoles'
+import { allAgentRoles, type AgentRole } from '../../../contracts/agentRoleCatalog'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 

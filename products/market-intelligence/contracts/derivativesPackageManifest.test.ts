@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { derivativesCapabilityManifest } from '@capabilities/derivatives'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -47,11 +47,6 @@ describe('derivatives 包声明：与产品角色表一致', () => {
     expect(derivativesCapabilityManifest.name['zh-CN']).toBe('合约赌坊')
     expect(derivativesCapabilityManifest.name['en-US']).toBe('Contract desk')
     expect(derivativesCapabilityManifest.dependsOn).toEqual([])
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${DOG}'`)
   })
 
   it('positioning 技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

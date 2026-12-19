@@ -15,7 +15,7 @@ import {
   type WorkLogRunState
 } from '@platform/agent-hall/read/workLogActivity'
 
-import { agentRoleOf } from '../../../contracts/agentRoles'
+import { agentRoleOf } from '../../../contracts/agentRoleCatalog'
 import { analysisRunStallPolicy } from '../analysis/analysisRunStaleness'
 
 export type {

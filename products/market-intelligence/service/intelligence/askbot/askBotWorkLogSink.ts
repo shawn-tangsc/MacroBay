@@ -1,4 +1,4 @@
-import { agentRoles } from '../../../contracts/agentRoles'
+import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, zodiacActorKeys, type WorkLogActorDeclaration, type WorkLogEntryInput, type ZodiacActorKey } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'

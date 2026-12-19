@@ -57,8 +57,8 @@ const MACRO_RESEARCH_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/macro-resea
 const BRIEFING_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/briefing/browser(?:\\.ts)?$`, 'u')
 /** sentiment 的浏览器安全纯契约入口（2026-12-19）：渲染层只从这里取纯值。 */
 const SENTIMENT_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/sentiment/browser(?:\\.ts)?$`, 'u')
-/** we-media 的纯数据声明入口（C3，架构师已裁）：产品只从这里取身份行，只许数据与类型，不得引实现。 */
-const WE_MEDIA_MANIFEST_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/we-media/capability\\.manifest(?:\\.ts)?$`, 'u')
+/** 能力包的纯数据声明入口：产品只从这里取身份行等纯数据，不得引实现（manifest 只 import agents/roles 数据）。 */
+const CAPABILITY_MANIFEST_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+/capability\\.manifest(?:\\.ts)?$`, 'u')
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
 const DIRECT_TRANSPORT_PACKAGE =
   /^(?:axios|ws|node-fetch|undici|got|http|https|node:http|node:https)(?:\/|$)/u
@@ -148,7 +148,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
         || MACRO_RESEARCH_BROWSER_ENTRY.test(target)
         || BRIEFING_BROWSER_ENTRY.test(target)
         || SENTIMENT_BROWSER_ENTRY.test(target)
-        || WE_MEDIA_MANIFEST_ENTRY.test(target)
+        || CAPABILITY_MANIFEST_ENTRY.test(target)
       ) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)
     }
@@ -741,7 +741,7 @@ describe('the boundary rules themselves go red', () => {
     ])
   })
 
-  it('allows the we-media manifest data entry but flags deeper imports (G3)', () => {
+  it('allows capability manifest data entries but flags deeper imports (G3)', () => {
     const offenders = deepCapabilityImportViolations([
       {
         path: 'products/market-intelligence/contracts/agentRoles.ts',

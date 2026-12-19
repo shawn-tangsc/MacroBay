@@ -96,3 +96,5 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
     Object.freeze({ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' })
   ])
 })
+
+export { intelligenceAgentRoles } from './agents/roles'

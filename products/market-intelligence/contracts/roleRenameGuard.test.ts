@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 import { workLogText } from '../desktop/shared/i18n/text/pages/workLog'
 import { zodiacPersonaEntry } from '../agents/agents/zodiacPersonas'

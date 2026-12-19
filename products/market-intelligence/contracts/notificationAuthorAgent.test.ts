@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { notificationAuthorOf } from './notificationAuthorAgent'
-import { agentRoles } from './agentRoles'
+import { agentRoles } from './agentRoleCatalog'
 
 /**
  * 推送署谁的名字（2026-12-10）：三个旧智能体 `daily-brief-editor` / `news-sentiment-analyst` /

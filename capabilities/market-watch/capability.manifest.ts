@@ -102,3 +102,5 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     })
   ])
 })
+
+export { marketWatchAgentRoles } from './agents/roles'

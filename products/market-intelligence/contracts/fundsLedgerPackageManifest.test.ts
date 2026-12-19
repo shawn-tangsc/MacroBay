@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { fundsLedgerCapabilityManifest } from '@capabilities/funds-ledger'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -44,11 +44,6 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     expect(fundsLedgerCapabilityManifest.name['en-US']).toBe('Funds ledger')
     // `etfFlows` 的连续交易日判据取丑牛包的浏览器入口：这条边是真的，不是纸面依赖。
     expect(fundsLedgerCapabilityManifest.dependsOn).toEqual(['event-watch'])
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${GOAT}'`)
   })
 
   it('funds 技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

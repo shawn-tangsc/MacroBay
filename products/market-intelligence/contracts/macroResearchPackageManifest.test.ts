@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { macroResearchCapabilityManifest } from '@capabilities/macro-research'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
@@ -64,11 +64,6 @@ describe('macro-research 包声明：与产品角色表一致', () => {
     }
     expect(macroResearchCapabilityManifest.texts?.module).toBe('./i18n/index.ts')
     expect(existsSync(join(ROOT, 'capabilities/macro-research/i18n/index.ts'))).toBe(true)
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${DRAGON}'`)
   })
 
   it('macro-event-analysis 技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

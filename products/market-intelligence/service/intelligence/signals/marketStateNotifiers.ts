@@ -1,7 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { agentRoles } from '../../../contracts/agentRoles'
+import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import type { MarketStateLegChange, MarketStateLegRecoveryJudgment } from '@capabilities/market-watch/browser'
 import type { SharpMoveLeg } from '@capabilities/market-watch/browser'
 

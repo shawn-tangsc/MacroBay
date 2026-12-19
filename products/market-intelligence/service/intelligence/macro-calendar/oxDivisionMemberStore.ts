@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { deputyRoles } from '../../../contracts/agentRoles'
+import { deputyRoles } from '../../../contracts/agentRoleCatalog'
 import {
   createOxDivisionMember, isOxDivisionMember, isOxDivisionMemberDispatchable, oxDivisionLastActionKeys,
   oxDivisionLifecyclePolicy, OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember

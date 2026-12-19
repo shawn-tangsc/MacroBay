@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketOpenCapabilityManifest } from '@capabilities/market-open'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 
 /**
  * market-open 包声明与产品角色表的**漂移守卫**（① 契约/声明，双轨期）。
@@ -56,11 +56,6 @@ describe('market-open 包声明：与产品角色表一致', () => {
     const root = join(import.meta.dirname, '../../..')
     expect(readFileSync(join(root, 'capabilities/market-open/skills/session-open/SKILL.md'), 'utf8').length).toBeGreaterThan(1000)
     expect(readFileSync(join(root, 'capabilities/shared-skills/plain-speech/SKILL.md'), 'utf8').length).toBeGreaterThan(1000)
-  })
-
-  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
-    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
-    expect(table).toContain(`agentId: '${ROOSTER}'`)
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

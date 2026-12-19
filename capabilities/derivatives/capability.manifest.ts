@@ -119,3 +119,5 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
     })
   ])
 })
+
+export { derivativesAgentRoles } from './agents/roles'

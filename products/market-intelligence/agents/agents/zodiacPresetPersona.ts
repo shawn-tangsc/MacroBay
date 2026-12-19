@@ -1,6 +1,6 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import type { AgentRole } from '../../contracts/agentRoles'
+import type { AgentRole } from '../../contracts/agentRoleCatalog'
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import { zodiacPersonaText } from './zodiacPersonas'
 

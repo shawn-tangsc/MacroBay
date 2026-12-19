@@ -1,6 +1,6 @@
 import type { ProductAgentRegistration } from '../../../platform/product-manifest'
 
-import { allAgentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoleCatalog'
 
 /**
  * 本产品的内置智能体声明（清单里的 `agents`）。

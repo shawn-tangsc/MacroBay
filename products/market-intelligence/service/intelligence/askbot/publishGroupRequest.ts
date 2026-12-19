@@ -38,7 +38,7 @@ import {
   type GroupRequestRunner
 } from '@platform/ai/agent/capabilities/group'
 
-import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
+import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoleCatalog'
 import {
   ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_TRUNCATED, readKickoffOriginal
 } from '@capabilities/we-media'

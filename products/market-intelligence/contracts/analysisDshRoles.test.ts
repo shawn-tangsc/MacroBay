@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles } from './agentRoles'
+import { agentRoles } from './agentRoleCatalog'
 import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
 
 /**

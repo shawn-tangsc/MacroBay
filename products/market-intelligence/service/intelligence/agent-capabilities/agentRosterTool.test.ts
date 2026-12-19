@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles, allAgentRoles } from '../../../contracts/agentRoles'
+import { agentRoles, allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { toMcpReadTools } from './mcpReadTools'
 import type { ReadHandlerDeps } from './readHandlerContracts'
