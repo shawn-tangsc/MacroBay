@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from './analysisAttemptVerdict'
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
  * 冻结取判定的两种入口（2026-12-07 定位）：

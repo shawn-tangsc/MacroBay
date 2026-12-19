@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { newsMaterialFieldOf, newsMaterialFields } from '@capabilities/intelligence'
+import { newsMaterialFieldOf, newsMaterialFields } from '../contracts/newsMaterialFields'
 import { newsInterpretationMaterialRowsOf } from './newsInterpretationMaterialRows'
 
 /**

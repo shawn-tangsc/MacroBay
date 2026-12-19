@@ -258,6 +258,79 @@ export {
 export { decideNewsSentimentEscalation, decideNewsSentimentTrigger, itemIdOfEscalationDedupeKey, newsSentimentDedupeKey, newsSentimentEligible, newsSentimentEscalationDedupeKey, newsSentimentEscalationTriggerKey, newsSentimentTriggerKey, newsSentimentTriggerPolicy } from './news-sentiment/newsSentimentTriggerPolicy'
 export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentimentTriggerInput } from './news-sentiment/newsSentimentTriggerPolicy'
 
+/* ── 新闻分析（analysis/，A8 第一批） ───────────────────── */
+export { latestNewsSentimentForFreeze, newsSentimentForAttempt } from './analysis/analysisAttemptVerdict'
+export {
+  analysisItemSeverityPolicy,
+  decideItemTriggerSeverity,
+  isNewsSeveritySource,
+  readLatestNewsSentiment,
+  resolveItemTriggerSeverity,
+  type ItemSeverityDecision,
+  type ItemSeverityInput,
+  type ItemTriggerSeverity,
+  type NewsSentimentVerdict,
+  type SeverityItem
+} from './analysis/analysisItemSeverity'
+export { ensureBodyOf, type NewsBodyEnrichment } from './analysis/analysisNewsBodyEnsure'
+export { newsPushGateOf, type NewsPushGateDecision } from './analysis/analysisNewsPushGate'
+export { isCalendarFact, isMarketReading } from './analysis/analysisNewsReadingPredicate'
+export {
+  newsRoundsFailureCodeOf,
+  newsRoundsInvocationWithIo,
+  type NewsRoundIoRecorder
+} from './analysis/analysisNewsRoundsIo'
+export {
+  resolveAnalysisTriggerNews,
+  type AnalysisNewsIdentity,
+  type AnalysisTriggerNews,
+  type AnalysisTriggerNewsResolution
+} from './analysis/analysisTriggerNews'
+export {
+  decideNewsEventStaleness,
+  newsEventDateInTextOf,
+  newsEventStaleSentenceOf,
+  newsEventStalenessMaxAgeMs,
+  newsEventStalenessPolicy,
+  type NewsEventStalenessDecision
+} from './analysis/newsEventStaleness'
+export {
+  logNewsFactSummaryFallback,
+  newsFactSummaryContext,
+  newsFactSummaryPolicy,
+  usableNewsFactSummary,
+  type NewsFactSummary,
+  type NewsFactSummaryInput
+} from './analysis/newsFactSummary'
+export { newsInterpretationMaterialRowsOf } from './analysis/newsInterpretationMaterialRows'
+export {
+  logNewsToolAudit,
+  newsToolAuditOf,
+  newsVerificationInstruction,
+  newsVerificationToolNames,
+  newsVerificationWriteToolsOf,
+  type NewsToolAudit,
+  type NewsToolCallRecord
+} from './analysis/newsInterpretationTools'
+export {
+  logThinNewsPromptSlice,
+  newsPromptMessageSize,
+  newsPromptSlicePolicy,
+  selectNewsPromptFacts,
+  selectNewsRelevantReadings,
+  type NewsPromptSlice,
+  type NewsPromptSliceInput
+} from './analysis/newsPromptSlice'
+export { newsObservedAtText } from './analysis/newsTimeText'
+export {
+  magnitudeOfWeightedScoreAnswer,
+  missingWeightedScoreItems,
+  newsWeightedScoreQuestion,
+  weightedScoreRetryQuestion,
+  WEIGHTED_SCORE_ITEMS,
+  type WeightedScoreItem
+} from './analysis/newsWeightedScore'
+
 /* ── 新闻情绪 UI 契约（视图形状与客户端端口） ────────────── */
 export type {
   NewsInterpretationEvidenceScope,
