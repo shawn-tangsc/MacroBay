@@ -1,13 +1,18 @@
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import { createAnalysisLineRegistry } from '@platform/ai/analysis-run/line/registry'
-import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
-import type { AnalysisTriggerNews } from './analysisTriggerNews'
-import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-
 import type { AnalysisKind } from '@capabilities/briefing/browser'
 import type {
-  AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry
+  AnalysisRun, AnalysisSummary, EvidenceSnapshot, NewsInterpretationParagraphs, Prediction, TimelineEntry
 } from '@capabilities/briefing/browser'
+import type { NewsMagnitude, NewsMaterialRow } from '@capabilities/intelligence'
+import { createAnalysisLineRegistry } from '@platform/ai/analysis-run/line/registry'
+import type {
+  AnalysisLine as PlatformAnalysisLine,
+  AnalysisLineContext as PlatformAnalysisLineContext,
+  AnalysisLinePersistDeps as PlatformAnalysisLinePersistDeps,
+  AnalysisLineValidationResult as PlatformAnalysisLineValidationResult
+} from '@platform/ai/analysis-run/line/contracts'
+import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+import type { AnalysisTriggerNews } from './analysisTriggerNews'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { AnalysisContentNote } from './analysisContentNotes'
@@ -17,43 +22,14 @@ import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { newsAnalysisLine } from './newsAnalysisLine'
 
+type AnalysisLineParagraphs = Readonly<{ summary: string; change: string; causalChain: string }>
+
 /**
  * 一条解析线要实现的东西（R39 §2）。
  *
- * 今天只有两条：市场（`market`）与新闻（`news`）。选择点只有一个——编排器拿到 run 后按
- * `run.analysisKind` 取线，其余代码不认识具体线。`run.analysisKind` 从库里读，不从处理器
- * 载荷猜：载荷跨重启不保证，run 行才是记录。
- *
- * 公共部分（冻结快照、运行状态机、单飞、传输重试、通知投递、保留、归档、IO 用量）不在
- * 这里，也不许按线分叉。
+ * 公共契约在平台 `line/contracts`；这里由市场/新闻能力各自补齐领域类型与副作用，并注册两条线。
  */
-export type AnalysisLinePersistDeps = Readonly<{
-  repository: Readonly<{
-    commitSuccessfulAnalysis: (input: Readonly<{
-      runId: string
-      summary: AnalysisSummary
-      predictions: readonly Prediction[]
-      timeline?: TimelineEntry
-      /** 市场线把摘要挂成组的当前结论；新闻线不挂（组上没有市场摘要）。 */
-      recordGroupPointer?: boolean
-    }>) => void
-    /**
-     * 一次运行推送到手机的结局（2026-12-09）：按 runId 一行，`pushed` / `skipped+reason` / `failed+reason`。
-     * 日志会轮转，这一行才是「那时到底推没推」的最终账；老装配不实现它就等于不落行。
-     */
-    recordPushOutcome?: (value: Readonly<{ runId: string; state: 'pushed' | 'skipped' | 'failed'; reason?: string; recordedAt: string }>) => void
-    /** 新闻线算版本用：组指针只记市场摘要，新闻记录按行取最大版本。 */
-    latestSummaryVersion?: (eventGroupId: string) => number
-    /**
-     * 两条线都用它算下一个版本号：`max(version) + 1`。
-     *
-     * 市场线原来按「组指针那一版的 +1」算，而修正不推进指针——有修正的组第二次修正会算出重复版本，
-     * 撞唯一键直接整份失败（2026-11-29 用户点「重新生成」就撞的这条）。
-     */
-    getEventGroup?: (id: string) => Readonly<{ currentSummaryId: string | null }> | undefined
-    getSummary?: (id: string) => Readonly<{ version: number }> | undefined
-    triggerReasonOf?: (runId: string) => string | undefined
-  }>
+type AnalysisLinePersistExtras = Readonly<{
   /** 辰龙那档：结论落库之后往殿里写一条指针（别的线不传）。 */
   recordDragonHall?: (input: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>) => void
   /**
@@ -71,17 +47,11 @@ export type AnalysisLinePersistDeps = Readonly<{
   /**
    * 把这次判读拆出的**素材行**写进素材表（用户 2026-12-13：按字段存，不按整段存）。
    * 表归评分侧那条线建，这里只交行；不注入＝不写（老装配一字不变），写失败只记诊断、不改判读结果。
-   */
-  /**
-   * 把这次判读拆出的素材行写进素材表（用户 2026-12-13：按字段存，不按整段存）。
-   * 表归评分侧那条线建，这里只交行；不注入＝不写，写失败只记诊断、不改判读结果。
    *
    * 返回值是**写入侧出的事实**（2026-12-19 到达提醒「只发首次」）：`true` = 这次是该
    * `itemId` 的第一次判读侧写入；`false`/`undefined` = 此前已有判读侧写入（老装配按不是首次处理）。
-   * 判据必须是「此前有没有过 interpretation 侧写入」，不是「此前有没有量级」——第一次没量级、
-   * 第二次补出量级也不能当成新到达。
    */
-  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => boolean | void
+  recordNewsMaterials?: (rows: readonly NewsMaterialRow[]) => boolean | void
   /**
    * 桌面到达提醒（2026-12-19 行为修复）：**素材写成功之后**调用。
    *
@@ -97,10 +67,6 @@ export type AnalysisLinePersistDeps = Readonly<{
     timeZone: string
     now: string
   }>) => Promise<void>
-  /** 冻结快照：市场推送要写 as-of，新闻线只读不改。 */
-  snapshot: EvidenceSnapshot
-  now: string
-  idFactory: () => string
   proseLanguage?: 'zh-CN' | 'en-US'
   /**
    * 读者时区：新闻线要把「真实时刻」按读者时区写进推送第一段（`刚刚收到消息` 下面那一行）。
@@ -122,7 +88,7 @@ export type AnalysisLinePersistDeps = Readonly<{
    *
    * 给了就**不再自己拼**：发布侧重算一次就是「拼进去的和校验要的不是同一句」（2026-12-07）。
    */
-  paragraphs?: import('@capabilities/briefing/browser').NewsInterpretationParagraphs
+  paragraphs?: NewsInterpretationParagraphs
   /**
    * 周档写预测台账要读「此刻是哪一档」：判读状态机给的闭集 id（`risk-off` 这类），**不是正文**。
    *
@@ -135,37 +101,28 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 判读推送的门槛输入（用户 2026-12-13）：评分侧 GDELT 三字段（`magnitude` / `sensitivity`）。
    * 不给或给不出＝「不知道」，按不推处理并留一行诊断——**不拿已作废的 strength 兜底**。
    */
-  newsPushMagnitudeOf?: (input: Readonly<{ eventGroupId: string; itemId?: string }>) =>
-    import('@capabilities/intelligence').NewsMagnitude | undefined
+  newsPushMagnitudeOf?: (input: Readonly<{ eventGroupId: string; itemId?: string }>) => NewsMagnitude | undefined
   /**
    * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。
-   *
-   * 为什么要这个口子：提交那段原来只有 `catch {}`，于是「没推」在库里、日志里都查不到——
-   * 用户报「又没推送」时只能靠反推。现在每一种出口（没进表、抛错、等不到回执）各留一行。
    */
   logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
 }>
 
-/**
- * 一次运行在提示词与校验时读得到的环境。
- *
- * `timeZone` 是读者设置时区：新闻线的 `observedAtText` 要用它与界面同一个格式化函数算出来，
- * 校验再拿同一个串比对。市场线不看它。
- */
-export type AnalysisLineContext = Readonly<{
-  timeZone: string
-  /**
-   * 这一次是**问过之后的重跑**：内容类判据不再产出问题，改为记注记并放行（用户 2026-12-09）。
-   * 由编排器在第二次校验时置 true；缺省 false，于是第一次仍会产出「要问的那一问」。
-   */
-  settleContent?: boolean
+export type AnalysisLinePersistDeps = PlatformAnalysisLinePersistDeps<
+  AnalysisLinePersistExtras,
+  EvidenceSnapshot,
+  AnalysisSummary,
+  Prediction,
+  TimelineEntry
+>
+
+type AnalysisLineContextExtras = Readonly<{
   /**
    * 新闻身份行（编排器按完整快照算好，一次）。
    *
    * 校验与发布都读这一份；线内不再从 facts 推——冻结证据是窄切片，推不出来。
    */
   identityLine?: string
-  proseLanguage?: 'zh-CN' | 'en-US'
   /**
    * 本次运行的导读（按触发来源选中的那一节）。
    *
@@ -191,47 +148,32 @@ export type AnalysisLineContext = Readonly<{
   triggeredNews?: AnalysisTriggerNews
 }>
 
-/** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */
-export type AnalysisLineValidationResult =
-  | Readonly<{
-    ok: true
-    value: unknown
-    /** 读者三段。新闻线在 `newsValidation` 里算好（已含身份行）；市场线不提供。 */
-    paragraphs?: Readonly<{ summary: string; change: string; causalChain: string }>
-    /** 新闻身份行：校验与发布必须用同一句，所以由校验算出、随结果流到 persist。 */
-    identityLine?: string
-    redactions: readonly AnalysisOutputRedaction[]
-    notApplicable?: readonly AnalysisRuleNotApplicable[]
-    /** 内容对不上、问过之后照发：读者可见的那一句由这里来（见 `analysisContentNotes`）。 */
-    contentNotes?: readonly AnalysisContentNote[]
-  }>
-  | Readonly<{
-    ok: false; errorCode: string; rule?: string; detail?: string
-    redactions?: readonly AnalysisOutputRedaction[]
-  }>
+export type AnalysisLineContext = PlatformAnalysisLineContext<AnalysisLineContextExtras>
 
-export type AnalysisLine = Readonly<{
-  analysisKind: AnalysisKind
-  promptVersion: string
-  skillVersion: string
-  outputSchemaVersion: 1 | 2 | 3
-  buildMessages: (
-    snapshot: EvidenceSnapshot,
-    significanceSignals: readonly SignificanceSignal[],
-    session: AnalysisSessionInput | undefined,
-    context: AnalysisLineContext
-  ) => StructuredModelMessage[]
-  validate: (
-    raw: string,
-    evidence: FrozenAnalysisEvidence,
-    focus: TriggerFocus | undefined,
-    context: AnalysisLineContext
-  ) => AnalysisLineValidationResult
-  /** 哪些拒收码值得同快照再问一遍；每条线自己定。 */
-  repairableRejections: ReadonlySet<string>
-  /** 写库与发布副作用。市场线写预测、时间轴、组指针、会话摘要与推送；新闻线只写记录。 */
-  persist: (run: AnalysisRun, output: unknown, deps: AnalysisLinePersistDeps) => Promise<void>
-}>
+/** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */
+export type AnalysisLineValidationResult = PlatformAnalysisLineValidationResult<
+  unknown,
+  AnalysisLineParagraphs,
+  AnalysisOutputRedaction,
+  AnalysisRuleNotApplicable,
+  AnalysisContentNote
+>
+
+export type AnalysisLine = PlatformAnalysisLine<
+  AnalysisLinePersistDeps,
+  EvidenceSnapshot,
+  SignificanceSignal,
+  AnalysisSessionInput,
+  AnalysisLineContext,
+  TriggerFocus,
+  FrozenAnalysisEvidence,
+  unknown,
+  AnalysisLineParagraphs,
+  AnalysisOutputRedaction,
+  AnalysisRuleNotApplicable,
+  AnalysisContentNote,
+  AnalysisRun
+>
 
 const registry = createAnalysisLineRegistry<AnalysisLine>(Object.freeze({
   market: marketAnalysisLine,
