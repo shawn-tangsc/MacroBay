@@ -211,7 +211,7 @@ ETF 两源（主 CryptoETF、备 0xRouter）的读数窗口与定稿修订：
   `useCapitalLeadReadings.ts`（领先读数读取）。
 - 样式：`capitalConditions.css`、`capitalFlowChart.css`（含随卡搬来的 `.mi-capital-conditions__chart-day i`
   柱形规则）、`capitalSignalDialog.css`。**不是自足样式**：卡片布局还依赖产品 `cryptoDashboard.css`
-  与 `sampleMode.css` 的页面级变量（见「已知不自足与到期条件」）。
+  与 `intelligence.css` 的页面级变量（见「已知不自足与到期条件」）。
 - 测试：12 个纯模型/渲染测试（`capitalConditionsCollection`、`capitalConditionsModel.etf`、
   `capitalFlowAccessibleName`、`capitalFlowChart`、`capitalFlowFormat`、`capitalFlowLabels`、
   `capitalFlowLiveSurfaces`、`capitalFlowRows`、`capitalFlowTooltip`、`capitalCardStatusTone`、
@@ -313,7 +313,7 @@ manifest `settings` 发现本组件并经生成的 `capabilitySettingsLoaders.ts
   一条声明都不改，逐选择器核层叠顺序，报用户看。
 - **卡片样式依赖页面级变量**：包内 UI 引用 7 个 `--mi-dashboard-*`（`muted`、`line`、`text`、`chart-dxy`、
   `chart-gold`、`etf-flow-axis-width`、`etf-flow-chart-height`），定义都在产品
-  `pages/intelligence/sampleMode.css` 的深浅两套里。换壳时不带这些变量，卡片与柱子会失色/透明且不报错。
+  `pages/intelligence/intelligence.css` 的深浅两套里。换壳时不带这些变量，卡片与柱子会失色/透明且不报错。
   到期条件与上一条相同。
 - 例外一条已随卡搬走：`.mi-capital-conditions__chart-day i` 的 `height: var(--mi-flow-height)` 那一整行
   （柱形四条声明）在 `ui/capitalFlowChart.css`，产品 `cryptoDashboard.css` 只剩删除；层叠顺序经界面设计

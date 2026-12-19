@@ -87,7 +87,7 @@ describe('the chart stack of this card', () => {
 
   it('matches the portal palette token by token (the fixture is the only copy in tests)', () => {
     const tokens = readFileSync(resolve(root, 'platform/ui/tokens/tokens.css'), 'utf8')
-    const portal = readFileSync(resolve(root, 'products/market-intelligence/desktop/pages/intelligence/sampleMode.css'), 'utf8')
+    const portal = readFileSync(resolve(root, 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
     const dashboard = readFileSync(resolve(root, 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
 
     // 线、正文、静音、网格、轴、底板：六个色都来自这几张样式表，fixture 与它们逐项相等。

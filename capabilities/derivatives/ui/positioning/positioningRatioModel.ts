@@ -52,7 +52,7 @@ export type RatioSeriesStyle = Readonly<{
   strokeWidth: number
   /** SVG `stroke-dasharray`：主判据实线，另两条虚线/点线。 */
   dash?: string
-  /** 色板 token（已进 `sampleMode.css`）：不新造色值。 */
+  /** 色板 token（已进 `intelligence.css`）：不新造色值。 */
   colorVar: string
   /**
    * 图例样张的线型档：实线 / 点线 / 虚线各一种。
