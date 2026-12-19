@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { codeTableExportRows, eventExportRows, exportFileName, sampleText, unmappedExportRows } from './mappingRulesExport'
+import { codeTableExportRows, eventExportRows, exportFileName, sampleText, unmappedExportRows } from '@capabilities/macro-research/ui'
 
 /**
  * 导出的判据（用户 2026-11-18：「导出的时候，几个新字段怎么没一起导出？」）：

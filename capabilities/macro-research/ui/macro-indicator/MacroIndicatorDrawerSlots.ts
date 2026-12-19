@@ -12,7 +12,7 @@ import type { ComponentProps, ComponentType, ReactNode, RefObject } from 'react'
 import type { ChoiceItem } from '@platform/ui/components/choice/choiceItem'
 import type {
   MacroIndicatorCardFact, MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry,
-  MarketCalendarSource, PendingReason, UnmappedCalendarObservation
+  MarketCalendarSource, UnmappedCalendarObservation
 } from '@capabilities/event-watch/browser'
 import type {
   CalendarDayItem, HolidayDayStatusCopy, MarketCalendarDayNotesState, MarketCalendarMonthRead,
@@ -23,6 +23,7 @@ import type { PolicyPathDistribution, PolicyPathExpectationEvent, PolicyPathOutc
 import type { PolicyPathReading } from '../../policy-path/policyPathQueryService'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
+import type { MappingRulesText } from '../mapping-rules/MappingRulesDialog'
 
 export type MacroIndicatorDrawerLocale = 'zh-CN' | 'en-US'
 
@@ -39,54 +40,6 @@ export type EconomicCalendarText = Readonly<{
   holiday: Readonly<{ cell: Readonly<Record<'closed' | 'earlyClose' | 'lateOpen' | 'holidayOpen', string>> }>
   minicalMoreCapped: string
   minicalExpiryScale: Readonly<{ unavailable: string }>
-}>
-
-/**
- * 映射规则弹框的文案。与产品 `MappingRulesDialog.tsx` 的 `MappingRulesText` 同形——
- * 弹框本身仍留产品（经 slot 注入），这里只为能力包侧的签名提供类型。
- */
-export type MappingRulesText = Readonly<{
-  title: string
-  filter: string
-  tabCodes: string
-  tabUnmapped: string
-  tabsAria: string
-  unavailable: string
-  codeColumns: Readonly<Record<'code' | 'country' | 'name' | 'tier' | 'measure' | 'official' | 'status' | 'sourceIds' | 'dataVolume', string>>
-  countryFilter: string
-  countryNote: string
-  codeStatus: Readonly<Record<'active' | 'not-built' | 'pending' | 'retired', string>>
-  officialOpen: string
-  officialPending: string
-  officialPendingReasons: Readonly<Record<PendingReason, string>>
-  officialNone: string
-  codeEmpty: string
-  unmappedColumns: Readonly<Record<'sourceId' | 'country' | 'rows' | 'sample' | 'firstSeen' | 'providers' | 'reason', string>>
-  unmappedReasons: Readonly<Record<string, string>>
-  reasonFilter: string
-  reasonAll: string
-  tierStars: Readonly<Record<'1' | '2' | '3' | 'other', string>>
-  tierAria: Readonly<Record<'1' | '2' | '3' | 'other', string>>
-  tierFilterMulti: string
-  countryFilterMulti: string
-  officialFilterMulti: string
-  officialStates: Readonly<Record<'checked' | 'pending' | 'none', string>>
-  unmappedEmpty: string
-  onlyWithData: string
-  exportLabel: string
-  resolveCopy: (key: string) => string
-  sheetCodes: string
-  sheetUnmapped: string
-  tabEvents: string
-  eventColumns: Readonly<Record<'time' | 'country' | 'title' | 'provider' | 'status', string>>
-  eventsEmpty: string
-  eventTitleMissing: string
-  sheetEvents: string
-  tierNames: Readonly<Record<'1' | '2' | '3' | 'other', string>>
-  exportNameZh: string
-  exportNameEn: string
-  statusUnknown: string
-  eventStatus: Readonly<Record<string, string>>
 }>
 
 /** 期权到期某一档的详情文案（产品 `optionsExpiryDayCopy.ts` 的 `OptionsExpiryTierCopy` 同形）。 */

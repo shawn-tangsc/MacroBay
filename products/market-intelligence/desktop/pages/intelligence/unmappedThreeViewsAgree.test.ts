@@ -5,7 +5,7 @@ import { ensureCalendarStandardTables } from '@capabilities/event-watch/browser'
 import { groupUnmappedByRelease } from '@capabilities/event-watch/browser'
 import { readCalendarMappingRules } from '@capabilities/event-watch/browser'
 import { listUnmappedCalendarObservationsForRendering } from '@capabilities/event-watch/browser'
-import { unmappedExportRows } from './mappingRulesExport'
+import { unmappedExportRows } from '@capabilities/macro-research/ui'
 
 /**
  * **三处一致守卫**（Chief 2026-11-18）：抽屉列表、弹框列表（含页签计数）、导出条数必须是同一个数，

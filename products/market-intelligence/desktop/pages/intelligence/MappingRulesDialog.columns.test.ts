@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CODE_TABLE_COLUMN_WIDTHS } from './MappingRulesDialog'
+import { CODE_TABLE_COLUMN_WIDTHS } from '@capabilities/macro-research/ui'
 
 /**
  * 码表「九列同屏、不横向滚动」的**预算**（前端组件复核 2026-11-17 指出的口径问题）。
