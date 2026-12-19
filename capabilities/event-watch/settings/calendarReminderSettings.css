@@ -1,0 +1,70 @@
+/**
+ * event-watch 日历提醒设置的版式（2026-12-19 S1）：从产品 `intelligence-notification.css` 原样截出
+ * 本设置面用到的行/标签/控件/说明规则；类名与数值不动，设置面自持样式、不依赖产品样式表。
+ */
+.event-watch-calendar-reminder .intelligence-notification-form-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-row:last-child,
+.event-watch-calendar-reminder .intelligence-notification-form-row.is-last {
+  border-bottom: 0;
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-label > .platform-icon-button,
+.event-watch-calendar-reminder .intelligence-notification-form-label > button {
+  flex: none;
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-note {
+  flex: 0 0 100%;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.event-watch-calendar-reminder .intelligence-notification-form-check {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  font-size: 13px;
+}
