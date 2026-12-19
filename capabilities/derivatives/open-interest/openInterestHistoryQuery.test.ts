@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PositioningStoredBar } from '@capabilities/derivatives'
+import type { PositioningStoredBar } from '../store/perpetualPositioningStore'
 import { queryOpenInterestHistoryAsync } from './openInterestHistoryQuery'
 
 const asOf = '2026-10-29T00:00:00.000Z'

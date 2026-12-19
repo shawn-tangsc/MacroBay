@@ -32,6 +32,7 @@ export {
   type OpenInterestBarRow,
   type OpenInterestClient
 } from './open-interest/binanceOpenInterestClient'
+export { queryOpenInterestHistoryAsync } from './open-interest/openInterestHistoryQuery'
 export {
   coldStartPages,
   createOpenInterestRefreshService,
@@ -41,6 +42,7 @@ export {
   type OpenInterestRefreshLog
 } from './open-interest/openInterestRefreshService'
 export { createBinanceFundingRateHistoryClient } from './funding-rate/binanceFundingRateHistoryClient'
+export { queryFundingRateHistoryAsync } from './funding-rate/fundingRateHistoryQuery'
 export {
   createFundingRateHistoryRefreshService,
   fundingRateCollectionWindowPolicy
