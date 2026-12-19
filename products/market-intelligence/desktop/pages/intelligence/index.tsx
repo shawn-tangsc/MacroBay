@@ -11,7 +11,7 @@ import { intelligenceFundingRateHistoryClient } from '../../shared/ipc/intellige
 import { intelligenceOpenInterestClient } from '../../shared/ipc/intelligenceOpenInterestClient'
 import { collectCapitalConditionsSources } from '@capabilities/funds-ledger/ui'
 import { intelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
+import { runCapitalConditionsSourceNow } from '../../features/industry/capital-conditions/runCapitalConditionsSourceNow'
 import { intelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import { AgentPortal } from './AgentPortal'
 import { useCryptoActivation } from './useCryptoActivation'
@@ -210,7 +210,7 @@ function IntelligencePageBody(): React.ReactElement {
           divergenceClient={marketDivergenceClient}
           capitalConditionsClient={intelligenceCapitalConditionsClient}
           leadReadingsClient={leadReadingsClient}
-          collectCapitalConditionsSources={() => collectCapitalConditionsSources(async (sourceId) => { await intelligenceSourcesClient.runNow(sourceId) })}
+          collectCapitalConditionsSources={() => collectCapitalConditionsSources(runCapitalConditionsSourceNow)}
           crossAssetClient={crossAssetClient}
           macroMarketClient={macroMarketClient}
           macroRatesClient={macroRatesClient}

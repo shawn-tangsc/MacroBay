@@ -51,8 +51,9 @@ const actionButtons = (root: ParentNode): HTMLButtonElement[] =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].filter((button) => (button.textContent ?? '').trim() !== '')
 
 
-const dashboardStyles = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
+/** 资金卡自己的样式（规则已随卡进包）。 */
+const cardStyles = readFileSync(
+  resolve(process.cwd(), 'capabilities/funds-ledger/ui/capitalConditions.css'),
   'utf8'
 )
 /** 资金卡自己的图表样式（柱高规则已随卡进包）。 */
@@ -486,8 +487,7 @@ describe('CapitalConditionsPanel', () => {
   // 直接子元素只有「左组 + 右槽」；分区标题、读数徽标、窗口、日表入口都不在卡头子树里，
   // 它们是右列第一行的东西。卡头 `flex-wrap: nowrap`，空间不够只截卡名。
   it('keeps the card header to one non-wrapping row of identity only', async () => {
-    const sheet = readFileSync(
-      resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const sheet = cardStyles
     const ruleBody = (selector: string): string => {
       const body = new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(sheet)?.[1]
       expect(body).toBeTruthy()
@@ -539,8 +539,7 @@ describe('CapitalConditionsPanel', () => {
   // 日期底到内容区底约 149px；行的正确映射后图 257、刻度行 13、日期底即内容区底）。
   // 这里钉的是「行模板与子元素一一对应」：子元素多一个/少一个、或 1fr 落回最后一行，这条就红。
   it('keeps the chart in the flexible row and the dates in the last auto row', async () => {
-    const sheet = readFileSync(
-      resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const sheet = cardStyles
     const ruleBody = (selector: string): string => {
       const body = new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(sheet)?.[1]
       expect(body).toBeTruthy()

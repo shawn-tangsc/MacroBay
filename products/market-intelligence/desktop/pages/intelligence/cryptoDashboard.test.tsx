@@ -68,6 +68,8 @@ const page = readFileSync(resolve(process.cwd(), 'products/market-intelligence/d
 const portal = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/AgentPortal.tsx'), 'utf8')
 const dashboard = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'), 'utf8')
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+/** 资金卡自己的样式（规则已随卡进包；页面样式表只管页面节奏与门户色板）。 */
+const capitalStyles = readFileSync(resolve(process.cwd(), 'capabilities/funds-ledger/ui/capitalConditions.css'), 'utf8')
 /** The page stylesheet: it must not own the dashboard shell a second time. */
 const pageStyles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
 const asOf = '2026-08-05T00:00:00.000Z'
@@ -104,6 +106,19 @@ function cssBlock(source: string, marker: string): string {
     if (depth === 0) return source.slice(blockStart + 1, index)
   }
 
+  return ''
+}
+
+/** 同一标记在文件里出现多次时（同名规则或同名容器查询），取正文含 `includes` 的那一块。 */
+function cssBlockWith(source: string, marker: string, includes: string): string {
+  let from = 0
+  while (from <= source.length) {
+    const at = source.indexOf(marker, from)
+    if (at < 0) return ''
+    const block = cssBlock(source.slice(at), marker)
+    if (block.includes(includes)) return block
+    from = at + marker.length
+  }
   return ''
 }
 
@@ -575,6 +590,13 @@ describe('crypto intelligence dashboard', () => {
       '../../shared/ipc/cellEnabledClient',
       '../../shared/ipc/crossAssetObservationClient',
       '../../shared/ipc/dashboardFeedStatusClient',
+      // 费率/持仓读数（`fundingRateClient` / `openInterestClient`）与利率路径读数：
+      // 由上层注入给页面，页面只拿回读客户端。
+      '../../shared/ipc/intelligenceFundingRateHistoryClient',
+      '../../shared/ipc/intelligenceOpenInterestClient',
+      '../../shared/ipc/policyPathClient',
+      // 资金面快照（`capitalConditionsClient`）：由上层注入，页面只要类型。
+      '../../shared/ipc/intelligenceCapitalConditionsClient',
       // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
       '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
       '../../shared/ipc/macroMarketSnapshotClient',
@@ -660,7 +682,7 @@ describe('crypto intelligence dashboard', () => {
   it('gives each band one owner: single-column money band, card band, positioning band', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
     const rowRule = cssBlock(styles, '.mi-crypto-dashboard__capital-positioning-row {')
-    const capitalRule = cssBlock(styles, '.mi-capital-conditions {')
+    const capitalRule = cssBlockWith(capitalStyles, '.mi-capital-conditions {', 'display: flex')
     const stackStyles = cssBlock(styles, '@container (max-width: 899px)')
 
     const scrollRule = cssBlock(styles, '.mi-crypto-dashboard__scroll {')
@@ -686,7 +708,7 @@ describe('crypto intelligence dashboard', () => {
     expect(fundingRule).toContain('padding-left: 0')
     expect(fundingRule).toContain('border-left: 0')
     expect(styles).not.toContain('mi-crypto-dashboard__capital-positioning-row .mi-crypto-dashboard__state-card')
-    expect(styles).toContain('mi-capital-conditions__etf-table')
+    expect(capitalStyles).toContain('mi-capital-conditions__etf-table')
   })
 
   it('keeps the sentiment zone compact and stacks the funding-history panel at narrow widths', () => {
@@ -705,8 +727,8 @@ describe('crypto intelligence dashboard', () => {
   it('uses named compact rhythm inside the real data bands', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
     const rowRule = cssBlock(styles, '.mi-crypto-dashboard__capital-positioning-row {')
-    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
-    const stableRule = cssBlock(styles, '.mi-capital-conditions__etf-col-asset {')
+    const headerRule = cssBlock(capitalStyles, '.mi-capital-conditions__header {')
+    const stableRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-col-asset {')
 
     expect(dashboardRootRule).toContain('--mi-dashboard-band-zone-inline')
     // 竖向 padding 撤掉：卡间距只在页面容器那一条给（`scroll > * + *`），wrapper 自己不再写一遍。
@@ -721,18 +743,18 @@ describe('crypto intelligence dashboard', () => {
 
   it('puts the stablecoin and fixed-layout ETF tables in the first band', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
-    const capitalRule = cssBlock(styles, '.mi-capital-conditions {')
-    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
-    const stableRule = cssBlock(styles, '.mi-capital-conditions__etf-col-asset {')
-    const tableRule = cssBlock(styles, '.mi-capital-conditions__etf-table {')
-    const contentRowRule = cssBlock(styles, '.mi-capital-conditions__content-row {')
+    const capitalRule = cssBlockWith(capitalStyles, '.mi-capital-conditions {', 'display: flex')
+    const headerRule = cssBlock(capitalStyles, '.mi-capital-conditions__header {')
+    const stableRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-col-asset {')
+    const tableRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-table {')
+    const contentRowRule = cssBlock(capitalStyles, '.mi-capital-conditions__content-row {')
 
     // 卡内距只在卡根写一次：12 四边 + 卡头→正文 8（用户 2026-12-09 全看板标尺）。
     expect(capitalRule).toContain('display: flex')
     expect(capitalRule).toContain('padding: 12px')
     expect(capitalRule).toContain('gap: 8px')
     expect(contentRowRule).toContain('grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation))')
-    expect(dashboardRootRule).toContain('--mi-dashboard-capital-summary-allocation: 10fr')
+    expect(capitalRule).toContain('--mi-dashboard-capital-summary-allocation: 10fr')
     expect(dashboardRootRule).toContain('--mi-dashboard-market-flow-allocation: 15fr')
     expect(stableRule).toContain('width: 26%')
     expect(tableRule).toContain('table-layout: fixed')
@@ -742,9 +764,9 @@ describe('crypto intelligence dashboard', () => {
 
   it('keeps the unified three-series flow chart beside and as tall as the summary', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
-    const etfRule = cssBlock(styles, '.mi-capital-conditions__etf-flow {')
-    const barsRule = cssBlock(styles, '.mi-capital-conditions__chart {')
-    const stackStyles = cssBlock(styles, '@container (max-width: 899px)')
+    const etfRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-flow {')
+    const barsRule = cssBlock(capitalStyles, '.mi-capital-conditions__chart {')
+    const stackStyles = cssBlockWith(capitalStyles, '@container (max-width: 899px)', '.mi-capital-conditions__content-row')
 
     expect(dashboardRootRule).toContain('--mi-dashboard-etf-flow')
     expect(etfRule).toContain('align-self: stretch')
@@ -759,9 +781,9 @@ describe('crypto intelligence dashboard', () => {
   })
 
   it('reserves a real streak column and a caution coverage label in the ETF table', () => {
-    const tableRule = cssBlock(styles, '.mi-capital-conditions__etf-table {')
-    const streakRule = cssBlock(styles, '.mi-capital-conditions__etf-table tbody td.mi-capital-conditions__streak {')
-    const coverageRule = cssBlock(styles, '.mi-capital-conditions__coverage {')
+    const tableRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-table {')
+    const streakRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-table tbody td.mi-capital-conditions__streak {')
+    const coverageRule = cssBlock(capitalStyles, '.mi-capital-conditions__coverage {')
 
     expect(tableRule).toContain('table-layout: fixed')
     expect(streakRule).toContain('font-size: 10px')
@@ -774,7 +796,7 @@ describe('crypto intelligence dashboard', () => {
     const sourceRule = cssBlock(styles, '.mi-crypto-dashboard__source-region {')
     const sourceRowRule = cssBlock(styles, '.mi-crypto-dashboard__source-row {')
 
-    expect(dashboardRootRule).toContain('--mi-dashboard-capital-summary-allocation: 10fr')
+    expect(capitalStyles).toContain('--mi-dashboard-capital-summary-allocation: 10fr')
     expect(dashboardRootRule).toContain('--mi-dashboard-market-flow-allocation: 15fr')
     // 整行卡自己三列并排：仪表盘 112 + 两个 1fr（定稿 §4.2），结论跨全宽。
     expect(cssBlock(styles, '.mi-defensive-premium {'))
@@ -794,9 +816,9 @@ describe('crypto intelligence dashboard', () => {
 
 
   it('lets the ETF table shrink without losing the chart axis', () => {
-    const tableRule = cssBlock(styles, '.mi-capital-conditions__etf-table {')
-    const chartRule = cssBlock(styles, '.mi-capital-conditions__chart {')
-    const stackStyles = cssBlock(styles, '@container (max-width: 899px)')
+    const tableRule = cssBlock(capitalStyles, '.mi-capital-conditions__etf-table {')
+    const chartRule = cssBlock(capitalStyles, '.mi-capital-conditions__chart {')
+    const stackStyles = cssBlockWith(capitalStyles, '@container (max-width: 899px)', '.mi-capital-conditions__content-row')
 
     expect(tableRule).toContain('width: 100%')
     expect(chartRule).toContain('min-width: 0')
@@ -806,16 +828,18 @@ describe('crypto intelligence dashboard', () => {
   })
 
   it('lays the two data bands out side by side by ratio, and stacks only where they cannot fit', () => {
-    const contentRowRule = cssBlock(styles, '.mi-capital-conditions__content-row {')
+    const contentRowRule = cssBlock(capitalStyles, '.mi-capital-conditions__content-row {')
     const positioningRule = cssBlock(styles, '.mi-crypto-dashboard__positioning-row {')
     const stackStyles = cssBlock(styles, '@container (max-width: 899px)')
+    const capitalStackStyles = cssBlockWith(capitalStyles, '@container (max-width: 899px)', '.mi-capital-conditions__content-row')
 
     expect(contentRowRule).toContain('grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation))')
     expect(positioningRule).toContain('grid-template-columns: minmax(0, 1fr)')
     // 并排不再挂在"内容宽 ≥ 1176px"的闸门上：那道闸门在 16 寸全屏上差 4px 就整块塌掉。
     expect(styles).not.toContain('@container (min-width: 1176px)')
     expect(stackStyles).not.toContain('.mi-crypto-dashboard__capital-positioning-row')
-    expect(stackStyles).toContain('.mi-capital-conditions__content-row { grid-template-columns: minmax(0, 1fr); }')
+    expect(capitalStackStyles).toContain('.mi-capital-conditions__content-row { grid-template-columns: minmax(0, 1fr); }')
+    expect(stackStyles).not.toContain('.mi-capital-conditions__content-row')
     expect(stackStyles).toContain('.mi-crypto-dashboard__source-region { grid-template-columns: minmax(0, 1fr); }')
   })
 
@@ -888,7 +912,7 @@ describe('crypto intelligence dashboard', () => {
     const contentRow = capital.querySelector('.mi-capital-conditions__content-row')!
     expect([...contentRow.children].map((child) => child.className || child.tagName))
       .toEqual(['mi-capital-conditions__summary', 'mi-capital-conditions__etf-flow'])
-    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
+    const headerRule = cssBlock(capitalStyles, '.mi-capital-conditions__header {')
     expect(headerRule).toContain('display: flex')
     expect(headerRule).toContain('flex-wrap: nowrap')
     expect(headerRule).toContain('min-width: 0')

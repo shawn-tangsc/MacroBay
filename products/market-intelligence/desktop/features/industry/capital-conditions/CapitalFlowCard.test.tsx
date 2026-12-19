@@ -181,7 +181,7 @@ describe('the stablecoin row name', () => {
     // jsdom has no layout: `scrollWidth <= clientWidth` there is 0 <= 0 and would pass on a
     // broken card. The facts that can be checked here are the CSS decisions and the full name —
     // the pixel check belongs to the real window.
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/funds-ledger/ui/capitalConditions.css'), 'utf8')
     const stableTable = css.slice(css.indexOf('.mi-capital-conditions__stable-table {'))
     expect(stableTable).toContain('table-layout: auto')
     expect(stableTable).toContain('white-space: normal')

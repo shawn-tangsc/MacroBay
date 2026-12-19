@@ -69,10 +69,11 @@ describe('flow tooltip horizontal placement', () => {
   })
 
   it('keeps the estimated width equal to the stylesheet token the tooltip actually uses', () => {
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/funds-ledger/ui/capitalConditions.css'), 'utf8')
+    const pageCss = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
     expect(css).toContain('.mi-capital-conditions__chart-tooltip {')
     expect(css).toContain('width: var(--mi-dashboard-etf-flow-tooltip-width)')
-    const declared = css.match(/--mi-dashboard-etf-flow-tooltip-width:\s*([\d.]+)px/)
+    const declared = pageCss.match(/--mi-dashboard-etf-flow-tooltip-width:\s*([\d.]+)px/)
     expect(Number.parseFloat(declared?.[1] ?? '')).toBe(FLOW_TOOLTIP.estimatedWidth)
   })
 })

@@ -13,6 +13,7 @@ import type { FlowChartRow } from './capitalFlowRows'
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
 const chartCss = read('capabilities/funds-ledger/ui/capitalFlowChart.css')
+const conditionsCss = read('capabilities/funds-ledger/ui/capitalConditions.css')
 const pageCss = read('products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css')
 const chartSource = read('capabilities/funds-ledger/ui/CapitalFlowChart.tsx')
 
@@ -41,8 +42,8 @@ describe('the chart carries its own box', () => {
   it('colours direction values inside the dialog, whose root is not the card root', () => {
     // The dialog deliberately avoids `.mi-capital-conditions` (that class brings the card's grid),
     // so a rule scoped only to the card left the dialog's numbers in the default colour.
-    expect(pageCss).toContain(":is(.mi-capital-conditions, .mi-capital-conditions__dialog) [data-flow-direction='inflow']")
-    expect(pageCss).toContain(":is(.mi-capital-conditions, .mi-capital-conditions__dialog) [data-flow-direction='outflow']")
+    expect(conditionsCss).toContain(":is(.mi-capital-conditions, .mi-capital-conditions__dialog) [data-flow-direction='inflow']")
+    expect(conditionsCss).toContain(":is(.mi-capital-conditions, .mi-capital-conditions__dialog) [data-flow-direction='outflow']")
   })
 
   it('renders its plot and tick line outside any dashboard scope', () => {
