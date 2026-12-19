@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import { isModuleSignal } from '@capabilities/briefing/browser'
 import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
-import { stablecoinTriggerPolicy } from '../analysis/stablecoinTriggerPolicy'
+import { stablecoinTriggerPolicy } from '@capabilities/funds-ledger'
 import {
   buildCapitalStablecoinSignals,
   capitalRuleWindowDays,

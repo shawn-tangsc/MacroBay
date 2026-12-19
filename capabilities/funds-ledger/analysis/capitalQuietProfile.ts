@@ -1,5 +1,5 @@
-import { capitalQuietQuestions } from './analysisSessionDialoguePrototype'
-import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
+import { capitalQuietQuestions } from './capitalQuestions'
+import type { SessionProfile, SessionQuestionFamily } from '@capabilities/shared-contracts'
 import { specsOf } from '@capabilities/shared-contracts'
 
 /**

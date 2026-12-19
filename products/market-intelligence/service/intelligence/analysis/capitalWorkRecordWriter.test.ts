@@ -5,8 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { createCapitalWorkWriter } from './capitalWorkRecordWriter'
-import { createCapitalWorkRecordStore } from '../store/capitalWorkRecordStore'
+import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
 
 /**
  * 「把记录接进真实运行」这一刀的落点自测：**真实 SQLite 文件**（不是 `:memory:`），

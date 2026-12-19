@@ -3,8 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { capitalProfile } from './analysisSessionProfiles.capital'
-import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
+import { capitalProfile, capitalQuietProfile } from '@capabilities/funds-ledger/browser'
 
 /**
  * 未羊的三步判定写在 skill 里，题面里也必须真的问到（用户 2026-12-09 定）。

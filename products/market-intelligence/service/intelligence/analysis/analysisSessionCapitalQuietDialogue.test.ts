@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { capitalQuietQuestions } from './analysisSessionDialoguePrototype'
 import { capitalProfile, sessionProfileOf } from './analysisSessionProfiles'
-import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
+import { capitalQuietProfile } from '@capabilities/funds-ledger/browser'
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { sessionNarrativeBodyOf } from './analysisSessionDialoguePrototype'

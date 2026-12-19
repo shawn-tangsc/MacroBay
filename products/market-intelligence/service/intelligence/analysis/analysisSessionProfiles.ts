@@ -1,12 +1,11 @@
 import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
-import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
+import { capitalProfile, capitalQuietProfile } from '@capabilities/funds-ledger/browser'
 import { sessionOpenProfile } from '@capabilities/market-open'
 import { calendarEventProfile } from './analysisSessionProfiles.calendar'
 import { ustRatesProfile } from './analysisSessionProfiles.ustRates'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
 import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
-import { capitalProfile } from './analysisSessionProfiles.capital'
 import { fearGreedProfile } from './analysisSessionProfiles.fearGreed'
 import { positioningProfile } from './analysisSessionProfiles.positioning'
 

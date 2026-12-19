@@ -1,6 +1,6 @@
 /**
  * 稳定币什么时候叫醒一次分析（用户 2026-11-28 定稿，口径见
- * `docs-private/products/market-intelligence/11-ai-analysis-rules/04-capital.md` §3）。
+ * 资金面分析规则 §3）。
  *
  * 三条规则、每个阈值全仓只出现一次。这里**只做判定**：
  *

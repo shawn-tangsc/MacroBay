@@ -125,3 +125,18 @@ export { fundsLedgerActorDeclaration } from './contracts/workLogActorDeclaration
 export * from './analysis/capitalQuietDay'
 export * from './analysis/capitalWorkLogContent'
 export * from './analysis/capitalWorkLogContentOfRun'
+export * from './analysis/capitalQuestions'
+export * from './analysis/capitalProfile'
+export * from './analysis/capitalQuietProfile'
+export * from './analysis/stablecoinTriggerPolicy'
+export * from './analysis/capitalWorkGaps'
+export * from './analysis/capitalWorkRecordWriter'
+export {
+  capitalWorkGapReasons,
+  capitalWorkRecordPolicy,
+  createCapitalWorkRecordStore,
+  type CapitalWorkGap,
+  type CapitalWorkGapReason,
+  type CapitalWorkLeg,
+  type CapitalWorkRecord
+} from './store/capitalWorkRecordStore'

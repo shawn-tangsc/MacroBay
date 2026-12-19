@@ -74,3 +74,6 @@ export {
 export type { EtfFlowRows, EtfFlowAnomalySignalInput } from './signals/etfFlowAnomalySignal'
 
 export * from './analysis/capitalQuietDay'
+export * from './analysis/capitalQuestions'
+export * from './analysis/capitalProfile'
+export * from './analysis/capitalQuietProfile'

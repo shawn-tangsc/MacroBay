@@ -4,7 +4,7 @@ import {
   decideStablecoinTriggers,
   stablecoinTriggerPolicy,
   type StablecoinTriggerInput
-} from './stablecoinTriggerPolicy'
+} from '@capabilities/funds-ledger'
 
 /**
  * 稳定币什么时候叫醒一次分析（用户 2026-11-28 定稿，口径见

@@ -1,11 +1,9 @@
 /**
- * Owner: products/market-intelligence/service/intelligence/analysis。
- *
- * 资金面（未羊）一份配置。2026-12-09 拆出（一档一个文件）。
+ * 资金面（未羊）一份配置。
  */
-import { capitalQuestions } from './analysisSessionDialoguePrototype'
+import { capitalQuestions } from './capitalQuestions'
 import { specsOf } from '@capabilities/shared-contracts'
-import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
+import type { SessionProfile, SessionQuestionFamily } from '@capabilities/shared-contracts'
 const CAPITAL_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   flow: { zh: '稳定币与 ETF 净流的读数', en: 'the stablecoin and ETF flow readings' },
   persistence: { zh: '7 日 / 30 日与 3 日 / 5 日 / 20 日这些更长窗口的读数', en: 'the longer-window readings (7d, 30d, 3d, 5d, 20d)' },

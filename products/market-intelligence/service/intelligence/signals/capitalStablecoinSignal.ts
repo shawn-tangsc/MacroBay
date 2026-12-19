@@ -10,7 +10,7 @@ import {
   type StablecoinFiveDayCumulative,
   type StablecoinTriggerHit,
   type StablecoinTriggerRuleId
-} from '../analysis/stablecoinTriggerPolicy'
+} from '@capabilities/funds-ledger'
 import { settledSegmentDrift } from '@capabilities/funds-ledger'
 import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
 

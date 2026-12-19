@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DatabaseSync } from 'node:sqlite'
 
-import { createCapitalWorkRecordStore, type CapitalWorkRecord } from '../store/capitalWorkRecordStore'
+import { createCapitalWorkRecordStore, type CapitalWorkRecord } from '@capabilities/funds-ledger'
 
 /**
  * 反向哨兵：**动作段写数字也不许被丢**（用户 2026-12-09 的原则，AGENTS.md 已写入）。

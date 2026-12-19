@@ -2,13 +2,13 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { capitalWorkGaps } from '../analysis/capitalWorkGaps'
+import { capitalWorkGaps } from '@capabilities/funds-ledger'
 import {
   capitalWorkGapReasons,
   capitalWorkRecordPolicy,
   createCapitalWorkRecordStore,
   type CapitalWorkRecord
-} from './capitalWorkRecordStore'
+} from '@capabilities/funds-ledger'
 
 /**
  * 未羊的工作记录：一行一次工作、append-only、`previous_run_id` 串起来。
