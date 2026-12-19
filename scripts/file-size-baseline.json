@@ -16,6 +16,7 @@
   "products/market-intelligence/contracts/dailyBriefing.ts": 647,
   "products/market-intelligence/contracts/intelligenceQueryContracts.ts": 443,
   "capabilities/event-watch/contracts/marketCalendarQueryContracts.ts": 522,
+  "capabilities/briefing/contracts/dailyBriefing.ts": 560,
   "capabilities/generated/capabilityRegistry.ts": 981,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
   "products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.tsx": 489,
