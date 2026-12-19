@@ -204,6 +204,7 @@
 ## `ui/` —— 渲染层（`ui/index.ts` + `ui/news-sentiment/` + `ui/zodiacHall/`，33 个生产/资源文件 + 9 个用例）
 
 - 入口：`ui/index.ts` 是唯一跨根渲染入口；`ui/news-sentiment/index.ts` 是包内小桶（被 `ui/index.ts` 转出）。
+- 新闻域 IPC 客户端（§4.1.10）：`ui/read/newsInterpretationClient.ts`、`ui/read/newsSentimentClient.ts`（经平台 `invokeRegisteredMethod` 查生成路由表，方法 id 契约在 `contracts/newsIpcMethods.ts`；不写产品 id），经 `ui/index.ts` 转出；产品旧路径 `desktop/shared/ipc/news*Client.ts` 为薄转发壳。
 - 殿详情域（桌面残留搬迁）：`ui/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx`（申猴 · 新闻分析详情九块，纯吃 `data`/`text`，样式同目录 `newsAnalysisDetail.css`）、`NewsAnalysisDetailSlot.tsx`（只吃窄结构 `NewsAnalysisDetailSlotDetail`，投影→界面数据与折叠本地态；不 import 产品）、`NewsAnalysisScoringBlock.tsx`（评分组成折叠）、`ui/zodiacHall/tokenCount.ts`（用量 token 计数读法）。经 `ui/index.ts` 转出，产品旧路径为薄转发壳（CSS `@import`），页面装配暂留产品。
 - 组件：`NewsSentimentFeature.tsx`（卡片 + 抽屉 + 模型设置的主组件，读取只经 `useNewsSentiment`）、
   `NewsSentimentCard.tsx`（看板卡，首屏与「加载更多」步长 30）、`NewsSentimentDrawer.tsx`（全量抽屉，
@@ -278,6 +279,11 @@
   `analysisOutputLanguage.ts` 为注入装配或结构示例的薄适配器。`analysisLineRegistry` 的平台契约在
   `platform/ai/analysis-run/line/contracts`，新闻线已是能力包实现；到期条件随 C8 删除旧路径壳时一并收回。
 
+## `i18n/` —— 新闻域读者可见文案
+
+- `analysisNewsInterpretationResult.ts`（按条解读结果条两语文案，含 `status` 词）、`analysisTimelineFailureReasons.ts`（两条新闻原因句）、`newsInterpretationResultCopy.ts`（结果码 → 文案键与动作 token）；`i18n/index.ts` 汇总。
+- 纯文案经 `browser.ts` 转出给渲染层与产品 `productText`；产品旧路径 `desktop/shared/i18n/newsInterpretationResultCopy.ts`、`text/pages/analysisNewsInterpretationResult.ts`、`text/analysisTimelineFailureReasons.ts` 是转发壳，现网文案键不丢；到期随旧路径清理批删除。
+
 ## `tools/` —— 可重跑运维脚本（1 个 .mts，不进产品运行时）
 
 - `export-news-story-fixture.mts`：只读导出库里已评分条目（实体集、归并键、`why`、`prompt_version`、
@@ -305,11 +311,10 @@
     `@capabilities/intelligence/ui`（旧看板设置抽屉 `DashboardSettingsDrawer.tsx` /
     `CryptoIntelligenceDashboard.tsx` / 看板页接线仍用旧容器，S10 才切入口并删旧抽屉）。**到期**：S10 切换后删壳与旧调用；
   - 类型再导出（消费者零改动、不留第二份定义）：`service/intelligence/news-sentiment/newsSentimentQuery.ts`
-    （三个视图形状）、`desktop/shared/ipc/newsSentimentClient.ts`（`NewsSentimentUnavailableView`）、
-    `contracts/marketAnalysisIpcContracts.ts`（`NewsInterpretationEvidenceScope/LastRun/ReadResult`；
-    请求结果与 `NotReadyCode`/`FailedCode`/`InsufficientReason` 留产品）、
-    `desktop/shared/ipc/newsInterpretationClient.ts`（`NewsInterpretationReadView`）。**到期**：各文件所属收口批次
-    删壳，消费者改直取 `@capabilities/intelligence` / `/ui`。
+    （三个视图形状）、`contracts/marketAnalysisIpcContracts.ts`（`NewsInterpretationEvidenceScope/LastRun/ReadResult`
+    与请求结果/码表均从能力包再导出，只留入参校验）。`desktop/shared/ipc/newsSentimentClient.ts` /
+    `newsInterpretationClient.ts` 已是转发壳（实现迁 `ui/read/`），`desktop/shared/i18n/newsInterpretationResultCopy.ts`
+    等旧文案路径同样改为转发壳。**到期**：各文件所属收口批次删壳，消费者改直取 `@capabilities/intelligence` / `/ui` / `/browser`。
 - **产品服务与装配（装配与产品身份留产品）**：`service/intelligence/news-sentiment/` 的
   `newsSentimentServices.ts`（评分/补正文/查询/自动分析装配）、`newsSentimentScoringService.ts`（评分编排）、
   `newsSentimentQuery.ts`（读时聚合 `createNewsSentimentQuery`）、`newsSentimentPortAdapters.ts`
@@ -317,8 +322,8 @@
   `intelligenceModule*.ts`、`bootstrap.ts`（模块装配、store/job/reader 接线）；`ipc/registerIntelligenceIpc.ts` /
   `registerIntelligenceSourcesIpc.ts` 与 `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端
   `invokeRegisteredMethod` 查生成路由表）；`service/intelligence/analysis/*` 的新闻解读请求/准入/轮次编排；
-  `contracts/newsInterpretationContracts.ts`、`newsInterpretationTemplateText.ts` 与
-  `desktop/shared/i18n/newsInterpretationResultCopy.ts`（解读请求/结果码表与文案）。**到期**：平台接管方法注册/
+  `contracts/newsInterpretationContracts.ts`、`newsInterpretationTemplateText.ts`（旧路径壳）与
+  `desktop/shared/i18n/newsInterpretationResultCopy.ts`（旧路径转发壳，实现随能力 `i18n/`）。**到期**：平台接管方法注册/
   能力编排，或后续批次收口时再搬；在此之前只经端口注入能力包。
 - **产品页面、运行时注入与文案（挂载位与产品文案表）**：
   - `MarketAnalysisAgentWorkspace.tsx` 挂 `NewsSentimentFeature` 并注入五项运行时：`text`（产品
