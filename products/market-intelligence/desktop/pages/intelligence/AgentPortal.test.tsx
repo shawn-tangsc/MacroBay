@@ -9,39 +9,27 @@ import { marketIntelligenceAgents } from './agentPortalModel'
 import type { ActivationState } from './agentActivationPolicy'
 
 const text = productText['zh-CN'].pages.intelligence.portal
-const baseSample = { active: false, available: true, busy: false }
 const ready: ActivationState = { status: 'ready', enabledSourceCount: 1, totalSourceCount: 12 }
 
-function render(activation: ActivationState = ready, active = false, onRetryActivation = () => undefined): string {
+function render(activation: ActivationState = ready, onRetryActivation = () => undefined): string {
   return renderToStaticMarkup(createElement(AgentPortal, {
     activation,
     agents: marketIntelligenceAgents,
     onOpenSources: () => undefined,
     onPrimary: () => undefined,
     onRetryActivation,
-    onToggleSample: () => undefined,
-    sample: { ...baseSample, active },
     sourceCounts: { crypto: 7 },
     text
   }))
 }
 
 describe('AgentPortal activation read', () => {
-  it('puts the switch in the old status slot and source readiness on the right', () => {
+  it('shows the status and source readiness without a sample switch', () => {
     const markup = render()
     expect(markup).toContain('7 个静态情报源')
     expect(markup).toContain('打开看板')
-    expect(markup).toContain('role="switch"')
-    expect(markup).toContain('aria-checked="false"')
-    expect(markup).toContain('示例模式')
     expect(markup).toContain('已启用 1/12')
-  })
-
-  it('shows the switch as on while the sample is active', () => {
-    const markup = render(ready, true)
-    expect(markup).toContain('aria-checked="true"')
-    expect(markup).toContain('示例模式')
-    expect(markup).not.toContain('示例中')
+    expect(markup).not.toContain('role="switch"')
   })
 
   it('says the read failed instead of drawing an empty or switched-off setup', () => {
@@ -75,7 +63,7 @@ describe('AgentPortal activation read', () => {
   })
 
   it('renders the retry control only for a failed read', () => {
-    const failed = render({ status: 'unavailable' }, false, vi.fn())
+    const failed = render({ status: 'unavailable' }, vi.fn())
     const empty = render({ status: 'ready', enabledSourceCount: 0, totalSourceCount: 0 })
     expect(failed).toContain('再试一次')
     expect(empty).not.toContain('再试一次')

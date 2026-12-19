@@ -13,8 +13,8 @@ const dashboardStyles = readFileSync(
   resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
   'utf8'
 )
-const sampleSurfaceStyles = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/sampleMode.css'),
+const intelligenceSurfaceStyles = readFileSync(
+  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'),
   'utf8'
 )
 const portal = readFileSync(
@@ -52,7 +52,6 @@ import { marketIntelligenceAgents } from './agentPortalModel'
 
 /** A configured reader: the layout cases only need the progress chip to exist. */
 const activation = { status: 'ready' as const, enabledSourceCount: 1, totalSourceCount: 12 }
-const sample = { active: false, available: true, busy: false }
 
 describe('market intelligence agent portal layout', () => {
   it('keeps the message-analysis history out of the intelligence overview', () => {
@@ -64,8 +63,6 @@ describe('market intelligence agent portal layout', () => {
         onOpenSources: () => undefined,
         onPrimary: () => undefined,
         onRetryActivation: () => undefined,
-        onToggleSample: () => undefined,
-        sample,
         text
       })
     )
@@ -83,8 +80,6 @@ describe('market intelligence agent portal layout', () => {
         onOpenSources: () => undefined,
         onPrimary: () => undefined,
         onRetryActivation: () => undefined,
-        onToggleSample: () => undefined,
-        sample,
         text: productText['zh-CN'].pages.intelligence.portal
       })
     )
@@ -94,11 +89,7 @@ describe('market intelligence agent portal layout', () => {
     expect(portal).toContain('mi-agent-card__lens')
     expect(portal).toContain('mi-agent-card__footer')
     expect(portal).toContain('mi-agent-card__entry')
-    // H2 之后事实变了：示例开关用平台 `Switch`，不再手绘轨道/滑块，也没有独立类名。
-    // 这条守同一件事的另一面——**用组件**，并且旧类名连样式一起清掉（留一条没人用的样式，
-    // 下一个就会照着它再自绘一个开关）。
-    expect(portal).toContain('<Switch')
-    expect(portal).toContain("from 'antd'")
+    expect(portal).not.toContain('<Switch')
     expect(portal).not.toContain('mi-agent-card__switch')
     expect(portalStyles).not.toContain('mi-agent-card__switch')
     expect(portal).toContain('disabled={!isAvailable}')
@@ -109,7 +100,6 @@ describe('market intelligence agent portal layout', () => {
     expect(portalStyles).toContain('object-fit: cover')
     expect((markup.match(/<img/g) ?? [])).toHaveLength(3)
     expect(markup).toContain('CRYPTO MARKET LENS')
-    expect(markup).toContain('示例模式')
     expect(markup).not.toContain('选择市场 Agent')
   })
 
@@ -152,9 +142,9 @@ describe('market intelligence agent portal layout', () => {
 
   it('maps the portal palette to platform tokens in light theme', () => {
     // The palette belongs to the portal root, not to the dashboard shell: the brief page is a
-    // *sibling* of the dashboard under `.mi-sample-surface`, so tokens declared on the dashboard
+    // *sibling* of the dashboard under `.mi-intelligence-surface`, so tokens declared on the dashboard
     // never reach it — 58 `var()` references resolved to nothing, silently.
-    const lightPortalRule = cssRule(sampleSurfaceStyles, ":root[data-theme='light'] .mi-sample-surface")
+    const lightPortalRule = cssRule(intelligenceSurfaceStyles, ":root[data-theme='light'] .mi-intelligence-surface")
     const lightDashboardRule = cssRule(dashboardStyles, ":root[data-theme='light'] .mi-crypto-dashboard")
     const lightHeadingRule = cssRule(dashboardStyles, ":root[data-theme='light'] .mi-crypto-dashboard h1")
 
@@ -172,7 +162,7 @@ describe('market intelligence agent portal layout', () => {
   })
 
   it('declares the portal palette once, on the portal root both pages share', () => {
-    const portalRootRule = cssRule(sampleSurfaceStyles, '.mi-sample-surface')
+    const portalRootRule = cssRule(intelligenceSurfaceStyles, '.mi-intelligence-surface')
     const dashboardRule = cssRule(dashboardStyles, '.mi-crypto-dashboard')
 
     for (const token of [

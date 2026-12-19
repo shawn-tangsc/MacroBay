@@ -41,7 +41,6 @@
     "verify:preflight": "tsx scripts/verify-preflight.mts",
     "verify": "tsx scripts/verify-run.mts",
     "verify:sole": "tsx scripts/verify-run.mts --strict",
-    "demo:verify": "tsx scripts/demo/verify-sample.mts",
     "release:bump": "tsx scripts/release/bump-version.mts",
     "release:preflight": "tsx scripts/preflight-release.mts",
     "channel:acceptance": "tsx scripts/channel-acceptance.mts",

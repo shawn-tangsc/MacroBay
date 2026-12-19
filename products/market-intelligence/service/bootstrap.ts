@@ -24,7 +24,6 @@ import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch'
 import { createCrossAssetIndexRuntime } from '@capabilities/market-watch'
 import { crossAssetPolicy } from '@capabilities/market-watch'
 import { installBriefMarketBackfill } from './intelligence/daily-briefing/dailyBriefMarketBackfill'
-import { sampleModeRecorderDirectory, sampleModeScenarioDirectory } from './sampleModeDirectories'
 import { createZodiacHallWriter } from './intelligence/macro-calendar/zodiacHallIndex'
 import { createOxDivisionMemberStore } from './intelligence/macro-calendar/oxDivisionMemberStore'
 import { createOxDivisionMemberFileStorage } from './intelligence/macro-calendar/oxDivisionMemberStorage'
@@ -113,7 +112,6 @@ import { createBlsScheduleAndLatestValuesSyncWorkflow } from '@capabilities/even
 import { createBlsScheduleAndValuesScheduler } from '@capabilities/event-watch/browser'
 import { autoEnrollCalendarProviders } from './intelligence/macro-calendar/macroCalendarProviderAutoEnrollment'
 import { composeStoredManualCalendar } from './intelligence/macro-calendar/0xrouter-calendar/storedCalendarComposition'
-import { createSampleModeRuntime } from './demo/demoModule'
 
 const blsApiCompatibilityHost = createBlsApiCompatibilityHost()
 const blsPythonRequestsBridge = createBlsPythonRequestsBridge({})
@@ -164,23 +162,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     setNewsSentimentLogSink((level, marker, fields) => deps.log?.(level, marker, fields))
   }
   blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: deps.platformFetch }))
-  /**
-   * 示例模式（设计 155/156）。整份产品只有这一个拦截点：包装注册表，方法集合不变，只换执行。
-   * 暂停/恢复复用启动编排，示例模式自己不排任何班。
-   */
-  let resumeProductWork: () => Promise<void> = async () => undefined
-  const recorderDirectory = sampleModeRecorderDirectory()
-  const scenarioDirectory = sampleModeScenarioDirectory()
-  const sampleMode = createSampleModeRuntime({
-    productId: 'market-intelligence',
-    jobRuntime: deps.jobRuntime,
-    getLanguage: deps.getAppLanguage ?? (async () => 'zh-CN' as const),
-    resumeWork: () => resumeProductWork(),
-    ...(recorderDirectory ? { recorderDirectory } : {}),
-    ...(scenarioDirectory ? { scenarioDirectory } : {})
-  })
-  const register: ProductIpcRegistrar = sampleMode.wrap(deps.register)
-  sampleMode.registerIpc(register)
+  const register: ProductIpcRegistrar = deps.register
   // A product-owned job arms its own schedule from the switch; the module only forwards the event.
   const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
@@ -213,11 +195,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // A reader who changes their display zone means "08:05 is my 08:05 from now on", and they will not
   // also open the briefing setting to press save. The platform tells us after the new zone is in
   // effect, and the module moves its stored zone and re-registers the run.
-  // 退出示例后按既有 profile 重新注册调度：与启动走同一条编排，不复制一份调度逻辑。
-  resumeProductWork = async () => {
-    await intelligenceModule.sourcesService.initializeRuntime()
-    await intelligenceModule.marketAnalysisRuntime.startRecovery()
-  }
   // One switch store for both readers: the settings panel writes the unified profile, and the
   // collector must read that same flag or it reports the provider as disabled behind an enabled UI.
   // The legacy file stays only as the pre-migration fallback for installations that still hold it.

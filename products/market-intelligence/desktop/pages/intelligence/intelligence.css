@@ -1,3 +1,108 @@
+/* 情报门户级色板与高度契约。 */
+.mi-intelligence-surface {
+  position: relative;
+  /*
+   * 门户级语义色：看板与日报页共用同一套（描边、正文、静音、强调、正负、警示）。
+   *
+   * 这组值原来只定义在 `.mi-crypto-dashboard` 上，而日报页与看板是门户下的**兄弟分支**——
+   * 于是 `dailyBriefing.css` 里 58 处 `var(--mi-dashboard-*)` 在日报页上一个都解析不到：
+   * 颜色退回继承、间距回到初始值，不报错、测试也不红。名字里的 `dashboard` 是历史遗留，
+   * 语义是“门户内容区的色板”，两个页面指的是同一件事，所以只挪定义、不改名。
+   */
+  --mi-dashboard-line: color-mix(in srgb, var(--border) 86%, var(--accent));
+  --mi-dashboard-surface: #15191d;
+  --mi-dashboard-text: #edf0ed;
+  --mi-dashboard-muted: color-mix(in srgb, var(--text) 62%, transparent);
+  --mi-dashboard-lime: #d4ff58;
+  --mi-dashboard-positive: #55d69b;
+  --mi-dashboard-caution: #e5ae43;
+  --mi-dashboard-negative: #f16d73;
+  /*
+   * Chart series colours. They live with the rest of the portal palette because the dialog portals
+   * to <body>: a value declared on the dashboard page never reaches it, and the bars came out with
+   * a transparent background — present in the DOM, invisible on screen.
+   */
+  --mi-dashboard-etf-funds: #63c9ff;
+  --mi-dashboard-etf-btc: #e5ae43;
+  --mi-dashboard-etf-eth: #b994ff;
+  /*
+   * 多空比三条线（v3 原型定的，用户 2026-12-07 为可读性要求三条必须一眼分开）。
+   * 绿红仍专属涨跌，这三个色相与它们保持距离：1 = 主判据（大户持仓比），2/3 是背景两条。
+   * 浅色在下面的 remap 块里另给一组值——三个都要过 ≥3:1，由 `seriesContrast.test.ts` 守着。
+   */
+  --ratio-1: #edf0ed;
+  --ratio-2: #e5ae43;
+  --ratio-3: #63c9ff;
+  /*
+   * 清算热力图三级（用户 2026-12-08 定：青蓝三级、越深越严重；非零金额按 60% / 88% 分位切档）。
+   * 三级各起独立 token，不在组件 CSS 里写色值：最深档今天与 `--mi-dashboard-etf-funds` 同值是有意的
+   * （它本来就是这套青蓝里最深的一档），但必须独立命名，将来调热力图不会把资金流那条线带走。
+   * 对比度必须单调递增 l1 < l2 < l3，由 `liquidationHeatmapContrast.test.ts` 守着。
+   */
+  --mi-dashboard-liquidation-1: #14303d;
+  --mi-dashboard-liquidation-2: #2f7ba3;
+  --mi-dashboard-liquidation-3: #8fe9ff;
+  /*
+   * 页面根必须把宿主给出的确定高度继续往下传。
+   *
+   * 约束链（见 `workspaceLayout.css`）：`.workspace-page-body (100%)` → `.settings-contribution-host (100%)`
+   * → 页面根。看板与日历的根都写着 `height: 100%`，只有父级高度确定时它才等于"窗口内容高度"；父级一旦
+   * 是 auto，百分比退化成 auto，`.mi-analysis-dashboard-layout` 就长成内容高度，于是整页（看板 + 右栏）
+   * 被外层宿主一起滚，而不是两个 pane 各自滚 —— 读者 2026-10-27：「滚动会带着右边一起滚动」。
+   */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+:root[data-theme='light'] .mi-intelligence-surface {
+  --mi-dashboard-line: var(--border);
+  --mi-dashboard-surface: var(--surface);
+  --mi-dashboard-text: var(--text);
+  --mi-dashboard-muted: var(--muted);
+  --mi-dashboard-lime: color-mix(in srgb, var(--accent) 30%, var(--text-strong));
+  /*
+   * 语义三色也要重映射：漏了它们，浅色下仍拿深色值——绿 #55d69b 对白底 1.83:1、
+   * 红 #f16d73 2.93:1、警示黄 2 出头，字是发白的。这组值不只有资金流卡在用，
+   * 帮它落在平台 token 上，浅色下所有消费点一起变清楚。
+   */
+  --mi-dashboard-positive: var(--success);
+  --mi-dashboard-caution: var(--caution);
+  --mi-dashboard-negative: var(--danger);
+  /* The chart's BTC series used to borrow `--mi-dashboard-caution`, so it turned brown the moment
+     that semantic colour was remapped. It has its own value now: same hue, darker, 3.72:1 on white. */
+  --mi-dashboard-etf-btc: #b07a1a;
+  /*
+   * 另外两条 series 之前**没进这块重映射**，于是浅色下仍拿深色值：ETH 紫 2.40:1、资金流蓝
+   * 1.85:1（WCAG 非文本下限 3:1）。同一色相压暗即可，不是换颜色：紫 261°→260°、蓝 201°→202°。
+   * 合成后的对比度由 `seriesContrast.test.ts` 守着（含柱按透明度压过底色以后的值）。
+   */
+  --mi-dashboard-etf-eth: #7d57c7;
+  --mi-dashboard-etf-funds: #1f7fb8;
+  /* 多空比三条线：主判据跟正文色走（浅色下比白线清楚），另两条压暗到 ≥3:1，色相不动。 */
+  --ratio-1: var(--text);
+  --ratio-2: #a2691a;
+  --ratio-3: #1f7fb8;
+  /* 清算热力图三级：浅色下压暗，保证 l1 < l2 < l3 且最浅的一档也看得见（对比度守卫同一份）。 */
+  --mi-dashboard-liquidation-1: #dce9f0;
+  --mi-dashboard-liquidation-2: #6fa8c7;
+  --mi-dashboard-liquidation-3: #1f7fb8;
+}
+
+/* 在自己内部滚动的页面（看板、日历）：拿剩余高度，滚动留给各自的 pane。 */
+.mi-intelligence-surface > .mi-analysis-dashboard-layout,
+.mi-intelligence-surface > .mi-economic-calendar,
+.mi-intelligence-surface > .mi-daily-briefing-page {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Agent 入口是文档式页面（`min-height: 100%`、由宿主滚动）：不许被压缩，滚动手感保持原样。 */
+.mi-intelligence-surface > .mi-agent-portal {
+  flex: 0 0 auto;
+}
+
 .mi-agent-portal {
   --mi-page-inline: 32px;
   --mi-page-block: 32px;

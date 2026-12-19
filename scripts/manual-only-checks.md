@@ -11,7 +11,6 @@
 
 | 脚本 | 什么时候跑 | 谁跑 | 证据形式 |
 |---|---|---|---|
-| `pnpm demo:verify` | 改动涉及示例模式（`sample mode`）或它的示例数据时；发布前若有涉及则跑一次 | 改这块的实现方 | 退出码 0 + 报告里"示例场景与断言条数"那一行 |
 | `pnpm channel:acceptance` | 改动涉及真实通道投递（绑定、鉴权、出站限流）时；需要真机与真实凭据 | 通道线实现方 | 退出码 0 + 一份"哪个通道、哪条消息、落到了哪个设备/会话"的记录 |
 | `pnpm discord:smoke`（`--probe`，或 `--send <频道 id> "文本"`） | 改 Discord 网关/投递，或要在真机确认「这条通道真的通」时；**必须对真外网跑**，本机直连不通时加 `--proxy http://127.0.0.1:7888` | 有该 bot 凭据的人（Token 只从 `$DSH_SECRET_DISCORD_BOT_TOKEN` 读，不落盘、不打印） | 一行脱敏 JSON：`--probe` 出 `ok:true` 且 `guilds ≥ 1`；`--send` 出 `messageId`，并与手机/客户端里那条消息对照 |
 | `pnpm slack:smoke`（`--probe`，或 `--send <频道 id> "文本"`） | 改 Slack Socket Mode/投递，或要在真机确认「App Token 与 Socket Mode 都真的能用」时；同样要对真外网跑，可加 `--proxy` | 有该 App 两把 token 的人（`$DSH_SECRET_SLACK_BOT_TOKEN` / `$DSH_SECRET_SLACK_APP_TOKEN`） | 一行脱敏 JSON：`--probe` 出 `ok:true` 且 `socket:"hello"`（证到「拿到 Socket Mode 地址并连上」）；`--send` 出 `messageId`（Slack 的 `ts`） |
@@ -72,8 +71,8 @@ TypeScript 认识的通配，主 typecheck 与它一起暴露债务，按 `produ
 
 ## 与发布的关系
 
-`demo:verify` 与 `channel:acceptance` 同时列在 `docs-private/10-development/release-process.md`
-的发布检查单里——只写在这里而发布时没人看，等于又造一个孤儿。
+`channel:acceptance` 列在 `docs-private/10-development/release-process.md` 的发布检查单里——
+只写在这里而发布时没人看，等于又造一个孤儿。
 
 ## `release:preflight` 为什么不进 `verify`
 

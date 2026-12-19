@@ -9,8 +9,7 @@
     "capabilities/briefing/ui/page/dailyBriefingShareCard.css": 22,
     "products/market-intelligence/desktop/pages/intelligence/intelligence.css": 4,
     "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css": 3,
-    "products/market-intelligence/desktop/pages/intelligence/sampleMode.css": 1,
     "capabilities/data-sources/ui/intelligence-sources.css": 1
   },
-  "total": 73
+  "total": 72
 }

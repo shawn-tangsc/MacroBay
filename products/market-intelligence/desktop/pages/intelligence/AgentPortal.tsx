@@ -1,4 +1,4 @@
-import { Button, Switch } from 'antd'
+import { Button } from 'antd'
 import { Bitcoin, CandlestickChart, ChartLine } from 'lucide-react'
 
 import type { ActivationState } from './agentActivationPolicy'
@@ -27,8 +27,7 @@ type AgentPortalText = {
   actions: { activate: string; openDashboard: string; unavailable: string }
   activation: {
     progress: string
-    actions: { configure: string; sampleSwitch: string }
-    previewHint: string
+    actions: { configure: string }
   }
 }
 
@@ -51,14 +50,8 @@ type AgentPortalProps = {
   activation: ActivationState
   /** The failed-read retry: it must ask again, not just clear the error. */
   onRetryActivation: () => void
-  sample: Readonly<{
-    active: boolean
-    available: boolean
-    busy: boolean
-  }>
   onPrimary: () => void
   onOpenSources: () => void
-  onToggleSample: () => void
 }
 
 export function AgentPortal({
@@ -67,8 +60,6 @@ export function AgentPortal({
   onOpenSources,
   onPrimary,
   onRetryActivation,
-  onToggleSample,
-  sample,
   sourceCounts,
   text
 }: AgentPortalProps): React.ReactElement {
@@ -112,31 +103,14 @@ export function AgentPortal({
                 : activationState === 'not-enabled'
                   ? { label: text.data.enableSources, run: onOpenSources }
                   : undefined
-            const sampleSwitchDisabled = sample.busy || (!sample.available && !sample.active)
-
             return (
-              <article className={`mi-agent-card${isAvailable ? '' : ' is-disabled'}`} data-agent-id={agent.id} data-agent-state={isCrypto && sample.active ? 'sample' : (isAvailable ? 'available' : 'coming-soon')} key={agent.id}>
+              <article className={`mi-agent-card${isAvailable ? '' : ' is-disabled'}`} data-agent-id={agent.id} data-agent-state={isAvailable ? 'available' : 'coming-soon'} key={agent.id}>
                 <span className="mi-agent-card__copy">
                   <span className="mi-agent-card__top">
-                    {isCrypto ? (
-                      /* 开关不是命令按钮：用 antd `Switch`（`size="small"`，与设置页同一实现）。
-                         自绘 `role="switch"` 是欠账，已随 H2 清掉——语义交给组件，不再手写 ARIA。 */
-                      <Switch
-                        aria-label={text.activation.actions.sampleSwitch}
-                        checked={sample.active}
-                        disabled={sampleSwitchDisabled}
-                        onChange={() => onToggleSample()}
-                        // 卡片本身可点：拨开关时不要把点击传上去（antd 的 onClick 收的是 (checked, event)）。
-                        onClick={(_checked, event) => event.stopPropagation()}
-                        size="small"
-                        title={text.activation.previewHint}
-                      />
-                    ) : (
-                      <span className="mi-agent-card__status">
-                        <Icon aria-hidden="true" size={13} strokeWidth={1.8} />
-                        {status}
-                      </span>
-                    )}
+                    <span className="mi-agent-card__status">
+                      <Icon aria-hidden="true" size={13} strokeWidth={1.8} />
+                      {status}
+                    </span>
                     {isCrypto ? (
                       activationState === 'configured' ? (
                         <Button

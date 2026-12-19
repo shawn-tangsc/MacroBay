@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
  * 深色三级直接量；浅色三级量它压在同色系浅底上的对比度。
  */
 const css = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/sampleMode.css'),
+  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'),
   'utf8'
 )
 
@@ -38,7 +38,7 @@ function contrast(foreground: string, background: string): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
-/** 深色块 = 第一段 `:root`/`.mi-sample-surface` 里那组；浅色块 = 后面 `[data-theme='light']` 那段。 */
+/** 深色块 = 第一段 `:root`/`.mi-intelligence-surface` 里那组；浅色块 = 后面 `[data-theme='light']` 那段。 */
 const darkBlock = css.slice(0, css.indexOf("data-theme='light'"))
 const lightBlock = css.slice(css.indexOf("data-theme='light'"))
 

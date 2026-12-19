@@ -16,7 +16,7 @@ const dashboardCss = readFileSync(
 )
 
 const portalCss = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/sampleMode.css'),
+  resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'),
   'utf8'
 )
 
@@ -26,7 +26,7 @@ const themeSources = [
 ].map((path) => readFileSync(path, 'utf8')).join('\n')
 
 const lightBlock = (() => {
-  const start = portalCss.indexOf(":root[data-theme='light'] .mi-sample-surface {")
+  const start = portalCss.indexOf(":root[data-theme='light'] .mi-intelligence-surface {")
   expect(start).toBeGreaterThan(-1)
   const end = portalCss.indexOf('\n}', start)
   return portalCss.slice(start, end)

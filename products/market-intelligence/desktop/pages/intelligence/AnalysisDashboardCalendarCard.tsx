@@ -7,7 +7,6 @@ import {
   CalendarTextProvider, MarketCalendarCard, type CalendarCardFormat,
   type CalendarCardReactionReader, useCalendarCardData
 } from '@capabilities/event-watch/ui'
-import { useSampleNow } from './SampleModeProvider'
 import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 import { useDataChangeRevision } from './useDataChangeRevision'
@@ -24,7 +23,7 @@ const cardFormat: CalendarCardFormat = {
  * 读口运行时与采集写库重读计数在这里注入。
  *
  * 挂载处负责产品侧注入：文案解析器走 `CalendarTextProvider`，共用格式化函数经 `format` 传入，
- * 导航动作与示例模式时钟也在这里递进去；能力包不 import 产品。
+ * 导航动作也在这里递进去；能力包不 import 产品。
  */
 export function AnalysisDashboardCalendarCard({ asOf, locale, readReaction, text, selectedEventKey, onOpenCalendar, onSelectEvent }: Readonly<{
   asOf: string
@@ -36,7 +35,6 @@ export function AnalysisDashboardCalendarCard({ asOf, locale, readReaction, text
   onSelectEvent: (eventKey: string, label: string, month: string) => void
 }>): React.ReactElement {
   const resolveText = useProductTextKey()
-  const sampleNow = useSampleNow()
   const revision = useDataChangeRevision({ panel: 'economic-calendar' })
   const cardData = useCalendarCardData({
     asOf, locale, runtime: calendarCardDataRuntime, revision,
@@ -59,7 +57,6 @@ export function AnalysisDashboardCalendarCard({ asOf, locale, readReaction, text
       }}
       format={cardFormat}
       onOpenSourcesSettings={openIntelligenceSourcesSettings}
-      now={sampleNow}
       onOpenCalendar={(month) => onOpenCalendar(month)}
       onOpenEventInCalendar={(eventKey, month) => onOpenCalendar(month, eventKey)}
       onSelectEvent={onSelectEvent}

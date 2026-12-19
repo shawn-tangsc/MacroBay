@@ -9,13 +9,13 @@ import { describe, expect, it } from 'vitest'
  * 为什么是合成值：费率柱一度是 1.51:1，而它的颜色本身有 2.40:1 —— 差额是 `opacity: .5`
  * 乘出来的。只量颜色会放过它，所以要量「颜色按透明度压在底色上以后」的像素。
  *
- * 为什么读源码而不是量渲染：happy-dom 算不出真实合成色，而 `sampleMode.css` 正是这几个值的
+ * 为什么读源码而不是量渲染：happy-dom 算不出真实合成色，而 `intelligence.css` 正是这几个值的
  * owner（深色写在基块、浅色写在 `data-theme='light'` 的重映射块）。
  *
  * 3:1 取自 WCAG 1.4.11（非文本对比度）：图表线条、柱子这类图形对象的下限。
  */
 const repoPath = (...parts: readonly string[]): string => resolve(process.cwd(), ...parts)
-const sampleModeCss = readFileSync(repoPath('products/market-intelligence/desktop/pages/intelligence/sampleMode.css'), 'utf8')
+const portalCss = readFileSync(repoPath('products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
 const positioningCss = readFileSync(repoPath('capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
 const platformStyles = readFileSync(repoPath('apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
 
@@ -26,9 +26,9 @@ function hexTokenIn(block: string, name: string): string | undefined {
   return new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\b`).exec(block)?.[1].toLowerCase()
 }
 
-/** `:root[data-theme='light'] .mi-sample-surface { … }` 整块（按大括号配平，内部的 color-mix 不会截断）。 */
+/** `:root[data-theme='light'] .mi-intelligence-surface { … }` 整块（按大括号配平，内部的 color-mix 不会截断）。 */
 function lightRemapBlock(source: string): string {
-  const start = source.indexOf(":root[data-theme='light'] .mi-sample-surface {")
+  const start = source.indexOf(":root[data-theme='light'] .mi-intelligence-surface {")
   if (start < 0) throw new Error('浅色重映射块不见了：series token 就没有唯一的浅色取值处')
   let depth = 0
   for (let index = source.indexOf('{', start); index < source.length; index += 1) {
@@ -41,8 +41,8 @@ function lightRemapBlock(source: string): string {
   throw new Error('浅色重映射块没有闭合')
 }
 
-const lightBlock = lightRemapBlock(sampleModeCss)
-const baseBlock = sampleModeCss.slice(0, sampleModeCss.indexOf(':root[data-theme='))
+const lightBlock = lightRemapBlock(portalCss)
+const baseBlock = portalCss.slice(0, portalCss.indexOf(':root[data-theme='))
 
 /** 平台浅色块里某个 `--token` 的值（`--ratio-1: var(--text)` 这类要落到真实颜色才能算对比度）。 */
 function platformLightToken(name: string): string {
@@ -103,7 +103,7 @@ function composite(foreground: string, surface: string, alpha: number): string {
  * 这条柱在浅色下的实际透明度。
  *
  * 两处都要看：组件样式里的基值（深色用），以及 `:root[data-theme='light']` 下的覆盖（浅色用）。
- * 覆盖写在组件样式里而不是 `sampleMode.css`，因为它是这个组件的画法，不是色板。
+ * 覆盖写在组件样式里而不是 `intelligence.css`，因为它是这个组件的画法，不是色板。
  */
 function barOpacity(series: string): number {
   const opacityOf = (source: string, selector: RegExp): number | undefined => {

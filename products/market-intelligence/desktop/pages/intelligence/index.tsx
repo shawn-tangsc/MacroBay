@@ -29,12 +29,7 @@ import { readMonthOnce } from '@capabilities/event-watch/ui'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
 
-import { SampleModeProvider, useSampleMode } from './SampleModeProvider'
-import { SampleModeBanner, type SampleModeBannerText } from './SampleModeBanner'
-import { SampleWatermark } from './SampleWatermark'
-
 import './intelligence.css'
-import './sampleMode.css'
 import { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
 import { createDashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
 import { createMacroMarketSnapshotClient } from '../../shared/ipc/macroMarketSnapshotClient'
@@ -53,22 +48,16 @@ const macroRatesClient = createMacroRatesSnapshotClient()
 const leadReadingsClient = intelligenceMacroSeriesReadingsClient
 const dashboardFeedStatusClient = createDashboardFeedStatusClient()
 
-/**
- * 示例模式的 Provider 必须在页面最外层：横幅、水印、入口和「现在」都从它来，
- * 面板本身不知道自己正在回放——它们只是照常调用既有客户端。
- */
 export default function IntelligencePage(): React.ReactElement {
   return (
-    <SampleModeProvider>
-      {/*
-        * 一个 hook 抛错不许把整页变白（2026-12-04 真机：`view.groups is not iterable` 让整棵 Body 卸载，
-        * 读者只剩一个加载圈，什么都做不了）。这一层兜住 Body 自身；下面每一块再各自兜一层，
-        * 让「一块坏」只换那一块。
-        */}
-      <ErrorBoundary scope="intelligence-page">
-        <IntelligencePageBody />
-      </ErrorBoundary>
-    </SampleModeProvider>
+    /*
+      * 一个 hook 抛错不许把整页变白（2026-12-04 真机：`view.groups is not iterable` 让整棵 Body 卸载，
+      * 读者只剩一个加载圈，什么都做不了）。这一层兜住 Body 自身；下面每一块再各自兜一层，
+      * 让「一块坏」只换那一块。
+      */
+    <ErrorBoundary scope="intelligence-page">
+      <IntelligencePageBody />
+    </ErrorBoundary>
   )
 }
 
@@ -86,9 +75,7 @@ function IntelligencePageBody(): React.ReactElement {
   )
   const language = useShellLanguage()
   const text = productText[language].pages.intelligence.portal
-  const sample = useSampleMode()
-  const sampleText = text.sampleMode
-  const sampleNow = sample.now
+  const now = useCallback(() => new Date(), [])
   const { activation, sourceCounts, retry: retryActivation } = useCryptoActivation()
   /** 设置中心（settings-hub）的打开请求：入口在别的视图里，抽屉挂在看板这一层。 */
   const [settingsHubRequest, setSettingsHubRequest] = useState(0)
@@ -121,29 +108,12 @@ function IntelligencePageBody(): React.ReactElement {
   const [activeView, setActiveView] = useState<'portal' | 'dashboard' | 'briefing'>('dashboard')
   /** 时间轴那一行点进来时要打开的那一期（不指定＝今天那一期）。 */
   const [briefingInitialEdition, setBriefingInitialEdition] = useState<Readonly<{ editionDate: string; periodId: string }> | undefined>(undefined)
-  const sampleAvailable = sample.state.scenarioCount > 0
-    && sample.state.unavailableReason !== 'no-scenario'
   const openCryptoPrimary = (): void => {
     setActiveView('dashboard')
   }
   /** 门户/看板「配置来源」：**新抽屉**，预设看板筛选（旧看板抽屉入口一并收口）。 */
   const openCryptoSources = (): void => {
     openSettingsHub('sources')
-  }
-  const toggleSample = async (): Promise<void> => {
-    if (sample.state.active) {
-      try {
-        await sample.exit()
-      } catch {
-        // 退出失败保持示例；开关仍为 on。
-      }
-      return
-    }
-    try {
-      await sample.enter()
-    } catch {
-      // 进入失败保持真实模式；开关仍为 off。
-    }
   }
   /**
    * 打开日历抽屉的**唯一入口**（旧日历页已删，日历只剩这一扇抽屉）。
@@ -180,24 +150,9 @@ function IntelligencePageBody(): React.ReactElement {
   // 以前这里把它削成 `events` 再往下传，抽屉就永远拿不到「这条源已停止出数」。
 
   return (
-    <div className="mi-sample-surface">
-      {sample.state.active ? <SampleWatermark text={sampleText.watermark} /> : null}
-      {/*
-        「今日简报已生成」在页面顶部。示例模式回放历史数据、简报不可用；简报页自己就显示生成状态，
-        两处都不挂这条提示。
-      */}
-      {!sample.state.active && activeView === 'dashboard' ? (
+    <div className="mi-intelligence-surface">
+      {activeView === 'dashboard' ? (
         <DailyBriefingGeneratedBanner locale={language} text={text.dailyBriefingGeneratedBanner} failure={text.dashboard.dailyBriefing.failureSentences} />
-      ) : null}
-      {/* 示例模式横幅只属于看板：门户是入口页，不该挂一条状态条。 */}
-      {sample.state.active && activeView === 'dashboard' ? (
-        <SampleModeBanner
-          busy={sample.busy}
-          onConnect={() => { void sample.exit().then(() => openSettingsHub('sources')) }}
-          onExit={() => { void sample.exit() }}
-          scenarioNow={sample.state.scenarioNow}
-          text={sampleText.banner as SampleModeBannerText}
-        />
       ) : null}
       {activeView === 'briefing' ? (
         <ErrorBoundary scope="intelligence-briefing">
@@ -216,7 +171,6 @@ function IntelligencePageBody(): React.ReactElement {
         <ErrorBoundary scope="intelligence-dashboard">
         <MarketAnalysisDashboardLayout
           onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
-          key={sample.sessionKey}
           onOpenSettings={() => openSettingsHub('module:intelligence')}
           onOpenCalendar={openCalendar}
           text={text}
@@ -233,22 +187,20 @@ function IntelligencePageBody(): React.ReactElement {
           renderEventDetailDrawer={(selection, onClose) => <SelectedCalendarEventDrawer
             client={macroEconomicCalendarClient}
             key={selection.eventKey}
-            now={sampleNow}
+            now={now}
             onClose={onClose}
             readMarketMonth={readMarketMonth}
             selection={selection}
           >
             {(body) => renderSelectedCalendarEventBody({
-              body, selection, now: sampleNow, client: macroEconomicCalendarClient, text: text.calendar, onClose
+              body, selection, now, client: macroEconomicCalendarClient, text: text.calendar, onClose
             })}
           </SelectedCalendarEventDrawer>}
         >
         <CryptoIntelligenceDashboard
           /* 格级启停：与抽屉、设置页**同一个单例**（一份存储），页面构造一次往下传。 */
           cellEnabledIo={cellEnabledIo}
-          key={sample.sessionKey}
           locale={language}
-          briefingEnabled={!sample.state.active}
           onOpenBriefing={(edition) => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           client={macroEconomicCalendarClient}
           sentimentOptionsClient={intelligenceSentimentOptionsCardClient}
@@ -262,7 +214,7 @@ function IntelligencePageBody(): React.ReactElement {
           macroMarketClient={macroMarketClient}
           macroRatesClient={macroRatesClient}
           dashboardFeedStatusClient={dashboardFeedStatusClient}
-          now={sampleNow}
+          now={now}
           onConfigureSources={() => openSettingsHub('sources')}
           onManageSource={() => openSettingsHub('sources')}
           initialSettingsEntry={settingsHubEntry}
@@ -284,8 +236,6 @@ function IntelligencePageBody(): React.ReactElement {
           onOpenSources={openCryptoSources}
           onPrimary={openCryptoPrimary}
           onRetryActivation={retryActivation}
-          onToggleSample={() => { void toggleSample() }}
-          sample={{ active: sample.state.active, available: sampleAvailable, busy: sample.busy }}
           sourceCounts={sourceCounts}
           text={text}
         />

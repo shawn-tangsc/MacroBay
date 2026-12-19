@@ -25,7 +25,6 @@ import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCa
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import { withPackagedReasonText } from './analysisTimelinePackagedText'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
-import { useSampleNow } from './SampleModeProvider'
 import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from './analysisDrawerDrag'
 import { useAnalysisDrawerDrag } from './useAnalysisDrawerDrag'
 import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
@@ -251,8 +250,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   // One selection at a time, shared by the timeline entries and the calendar card, so the floating
   // agent is never apart from what the reader is looking at.
   const [selectedContext, setSelectedContext] = useState<{ key: string; label: string; eventKey: string; month: string }>()
-  const sampleNow = useSampleNow()
-  const [cardAsOf] = useState(() => sampleNow().toISOString())
+  const [cardAsOf] = useState(() => new Date().toISOString())
   const timelineText = withPackagedReasonText(text.analysisTimeline, locale ?? 'zh-CN')
   const timeline = useMarketAnalysisTimeline({
     text: {

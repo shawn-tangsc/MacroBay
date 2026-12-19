@@ -19,9 +19,6 @@ import { provenanceMethods } from './contracts/provenanceContracts'
  * 方法名仍只在 contracts 下的 IpcMethods 模块写一次。
  */
 export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['serviceRoutes']> = [
-    // 示例模式的控制面：读状态与开关。数据面不登记新方法——示例数据按既有读取接口回放。
-    { method: 'intelligence.demo.getState' },
-    { method: 'intelligence.demo.setActive' },
     ...Object.values(MARKET_ANALYSIS_IPC_METHODS).map(method => ({ method })),
     // 情报这一族与上面同形：方法名只在 contracts/intelligenceIpcMethods.ts 写一次，注册器与基线同源。
     ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),

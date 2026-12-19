@@ -185,7 +185,7 @@ describe('a chart line selects a calendar event without opening the conversation
   })
 
   it('opens the same left, unmasked drawer when a calendar-card row is clicked', async () => {
-    // The card reads the live clock (no SampleMode provider in this test), so the fixture has to be
+    // The card reads the live clock (no provider overrides the clock in this test), so the fixture has to be
     // released an hour ago rather than on a fixed date.
     const now = new Date()
     const scheduledAt = new Date(now.getTime() - 60 * 60 * 1_000).toISOString()

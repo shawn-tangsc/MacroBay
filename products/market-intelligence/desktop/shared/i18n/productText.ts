@@ -62,17 +62,6 @@ mi: miText['zh-CN'],
         evaluatingAlerts: '评估中…',
         empty: '暂无相关事件。事件采集接入后会在此显示。',
         portal: {
-          sampleMode: {
-            watermark: '示例数据',
-            banner: {
-              title: '示例模式',
-              replay: '真实历史数据 · 离线回放',
-              scenario: '场景时间 {time}（不是当前时间）',
-              noUpdate: '不会自动更新',
-              exit: '退出示例',
-              connect: '接入真实数据'
-            }
-          },
           dailyBriefingGeneratedBanner: {
             title: '今日简报已生成',
             generatedAt: '生成时间 {time}',
@@ -106,13 +95,12 @@ mi: miText['zh-CN'],
           sourceSummary: { count: '{count} 个静态情报源', pending: '数据源待接入' },
           actions: { activate: '配置并激活', openDashboard: '打开看板', unavailable: '—' },
           activation: {
-            states: { unactivated: '未激活', 'waiting-data': '数据准备中', active: '已激活', sample: '示例中' },
+            states: { unactivated: '未激活', 'waiting-data': '数据准备中', active: '已激活' },
             progress: '已启用 {enabled}/{total}',
-            actions: { configure: '配置激活', progress: '查看激活进度', open: '打开看板', openSample: '打开示例看板', sampleSwitch: '示例模式' },
-            previewHint: '用真实历史数据离线回放；进入后可随时退出，不写入你的数据。',
+            actions: { configure: '配置激活', progress: '查看激活进度', open: '打开看板' },
             drawer: {
               title: '激活数字货币解读 Agent',
-              subtitle: '启用下列全部来源；配齐后示例模式仍可随时开关。',
+              subtitle: '启用下列全部来源。',
               capabilitiesTitle: '必需能力',
               capabilities: { market: '市场行情', sentiment: '市场情绪', funding: '资金费率' },
               capabilityStates: { missing: '未启用', enabled: '等待数据', ready: '已就绪' },
@@ -1956,17 +1944,6 @@ mi: miText['en-US'],
         evaluatingAlerts: 'Evaluating…',
         empty: 'No relevant events yet. They will appear here once source collection is connected.',
         portal: {
-          sampleMode: {
-            watermark: 'SAMPLE DATA',
-            banner: {
-              title: 'Sample mode',
-              replay: 'Real historical data · replayed offline',
-              scenario: 'Scenario time {time} (not now)',
-              noUpdate: 'Does not update',
-              exit: 'Exit sample',
-              connect: 'Connect real data'
-            }
-          },
           dailyBriefingGeneratedBanner: {
             title: 'Today’s brief is ready',
             generatedAt: 'Generated at {time}',
@@ -2000,13 +1977,12 @@ mi: miText['en-US'],
           sourceSummary: { count: '{count} static sources', pending: 'Sources pending' },
           actions: { activate: 'Configure and activate', openDashboard: 'Open dashboard', unavailable: '—' },
           activation: {
-            states: { unactivated: 'Not activated', 'waiting-data': 'Preparing data', active: 'Active', sample: 'Sample' },
+            states: { unactivated: 'Not activated', 'waiting-data': 'Preparing data', active: 'Active' },
             progress: 'Enabled {enabled}/{total}',
-            actions: { configure: 'Configure activation', progress: 'View activation', open: 'Open dashboard', openSample: 'Open sample dashboard', sampleSwitch: 'Sample mode' },
-            previewHint: 'Real historical data replayed offline; exit anytime, writes nothing.',
+            actions: { configure: 'Configure activation', progress: 'View activation', open: 'Open dashboard' },
             drawer: {
               title: 'Activate the crypto analyst',
-              subtitle: 'Enable every source below; sample mode stays available after activation.',
+              subtitle: 'Enable every source below.',
               capabilitiesTitle: 'Required capabilities',
               capabilities: { market: 'Market data', sentiment: 'Market sentiment', funding: 'Funding rates' },
               capabilityStates: { missing: 'Not enabled', enabled: 'Waiting for data', ready: 'Ready' },
