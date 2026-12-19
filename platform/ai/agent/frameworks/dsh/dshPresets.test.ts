@@ -31,7 +31,7 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-// 产品技能目录（2026-12-20 实核）：C8 已从 `agents/skills` 搬到产品顶层 `skills/`，
+// 产品技能目录（2026-12-20 实核）：历史：C8 之前技能在 `agents/skills`，现已搬到产品顶层 `skills/`；
 // 与生成物 `products/generated/productSkillsRoots.ts` 的 `PRODUCT_SKILLS_DEV_DIRS` 同一路径。
 const repoSkills = join(process.cwd(), 'products', 'market-intelligence', 'skills')
 const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')

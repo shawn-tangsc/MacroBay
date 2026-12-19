@@ -60,10 +60,10 @@ export type DshPresetSpec = {
  * 手写的只剩 `chief` 一条（用户 2026-12-10：宏观事件分析师 / 舆情分析师 / 每日简报编辑
  * 三条内置角色没用了，**不再注册**——预置、花名册、已有 bot 一起撤）。
  *
- * 这三本的 skill 目录与产品侧的代码都保留：用户说的是「角色不要了」，不是「技能删掉」。
+ * 这三本的 skill 目录与相关代码都保留（技能在各自能力包 `skills/` 下）：用户说的是「角色不要了」，不是「技能删掉」。
  *
- * 十二生肖**不在这里手写第二份**：它们由构建期脚本从产品的 `contracts/agentRoles.ts` 渲染成
- * `build/dsh-roles.json`，下面把它接在手写这一条之后。
+ * 十二生肖**不在这里手写第二份**：它们由构建期脚本从能力注册表 `capabilities/generated/capabilityRegistry`
+ * （各能力包 `agents/roles.ts` 的角色行投影）渲染成 `build/dsh-roles.json`，下面把它接在手写这一条之后。
  */
 /**
  * 语气只管对话，产出按各自的 skill（用户 2026-12-10 定）：
@@ -91,7 +91,7 @@ const HAND_WRITTEN_PRESETS: readonly DshPresetSpec[] = Object.freeze([
   },
 ])
 
-/** 十二生肖：来自构建期渲染的那份角色表（与产品那张表同一来源，不在平台手写第二份）。 */
+/** 十二生肖：来自构建期渲染的那份角色表（由能力注册表的角色声明生成，不在平台手写第二份）。 */
 const GENERATED_PRESETS: readonly DshPresetSpec[] = Object.freeze(
   readGeneratedDshRoles().map((role): DshPresetSpec => Object.freeze({
     id: role.id,

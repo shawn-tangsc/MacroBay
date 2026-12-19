@@ -2,11 +2,11 @@
  * Owner: platform/ai/agent/frameworks/dsh。
  *
  * 旁路侧的十二生肖角色**不在平台里手写第二份**：构建期脚本
- * `scripts/generate-dsh-roles.mts` 从产品的 `contracts/agentRoles.ts`（唯一真源）
- * 渲染出 `build/dsh-roles.json`，这里只读文件。
+ * `scripts/generate-dsh-roles.mts` 从能力注册表 `capabilities/generated/capabilityRegistry`
+ * （各能力包 `agents/roles.ts` 的角色行声明）渲染出 `build/dsh-roles.json`，这里只读文件。
  *
- * 理由与共用写法那条完全相同：平台不许 import 产品代码（分层规矩），而这份数据必须与产品
- * 那张表逐字一致——两份手抄的名单迟早会漂，且不会有任何用例报错。
+ * 理由与共用写法那条完全相同：平台只读构建期生成物、不 import 产品代码（分层规矩），而这份数据
+ * 必须与能力注册表里的角色声明逐字一致——两份手抄的名单迟早会漂，且不会有任何用例报错。
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
