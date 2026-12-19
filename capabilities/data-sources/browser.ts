@@ -42,3 +42,4 @@ export {
 } from './application/sourceCatalogApplicability'
 export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'
 export { createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
+export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'

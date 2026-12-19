@@ -16,3 +16,30 @@ export type SourceItemReader = Readonly<{
   get: (sourceId: string) => SourceDefinition | undefined
   all: () => readonly SourceDefinition[]
 }>
+
+export type SourceRegistryReaders = Readonly<{
+  catalog: SourceCatalogReader
+  sourceItems: SourceItemReader
+}>
+
+/** 把调用方注入的目录/来源读口装成服务要的一对端口（只做形状转接，不含数据）。 */
+export function createSourceRegistryReaders(input: Readonly<{
+  catalog: Readonly<{
+    get: (sourceId: string) => IntelligenceSourceDefinition | undefined
+    list: () => readonly IntelligenceSourceDefinition[]
+  }>
+  sourceItems: Readonly<{
+    get: (sourceId: string) => SourceDefinition | undefined
+    all: () => readonly SourceDefinition[]
+  }>
+}>): SourceRegistryReaders {
+  const catalog: SourceCatalogReader = Object.freeze({
+    get: (sourceId: string) => input.catalog.get(sourceId),
+    list: () => input.catalog.list()
+  })
+  const sourceItems: SourceItemReader = Object.freeze({
+    get: (sourceId: string) => input.sourceItems.get(sourceId),
+    all: () => input.sourceItems.all()
+  })
+  return Object.freeze({ catalog, sourceItems })
+}
