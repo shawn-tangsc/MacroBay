@@ -17,7 +17,7 @@ import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
 import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
 import {
-  hasWorkLogRow, sessionOpenRowContent, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,
+  hasWorkLogRow, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,
   type AppendActionInput
 } from './workLogLateRows'
 

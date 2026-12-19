@@ -1,5 +1,5 @@
 import { rabbitActorDeclaration } from './workLogActorsRabbit'
-import { roosterActorDeclaration } from './workLogActorsRooster'
+import { roosterActorDeclaration } from '@capabilities/market-open'
 import type { WorkLogActorDeclaration, ZodiacActorKey } from './workLog'
 
 /**
