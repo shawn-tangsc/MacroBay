@@ -53,6 +53,8 @@ const DERIVATIVES_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/derivatives/br
 /** market-watch 的浏览器安全纯契约入口（2026-12-19）：产品契约壳与渲染层只从这里取纯值。 */
 const MARKET_WATCH_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/market-watch/browser(?:\\.ts)?$`, 'u')
 const MACRO_RESEARCH_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/macro-research/browser(?:\\.ts)?$`, 'u')
+/** briefing 的浏览器安全纯值/存储读口入口（2026-12-19 卯兔）：只从这里取 briefing 的 browser 面。 */
+const BRIEFING_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/briefing/browser(?:\\.ts)?$`, 'u')
 /** sentiment 的浏览器安全纯契约入口（2026-12-19）：渲染层只从这里取纯值。 */
 const SENTIMENT_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/sentiment/browser(?:\\.ts)?$`, 'u')
 /** we-media 的纯数据声明入口（C3，架构师已裁）：产品只从这里取身份行，只许数据与类型，不得引实现。 */
@@ -144,6 +146,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
         || DERIVATIVES_BROWSER_ENTRY.test(target)
         || MARKET_WATCH_BROWSER_ENTRY.test(target)
         || MACRO_RESEARCH_BROWSER_ENTRY.test(target)
+        || BRIEFING_BROWSER_ENTRY.test(target)
         || SENTIMENT_BROWSER_ENTRY.test(target)
         || WE_MEDIA_MANIFEST_ENTRY.test(target)
       ) continue
