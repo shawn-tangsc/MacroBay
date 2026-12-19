@@ -499,6 +499,58 @@ export const capabilityRegistry = [
     }
   },
   {
+    id: "market-watch",
+    declaration: {
+      "id": "market-watch",
+      "version": 1,
+      "name": {
+        "zh-CN": "行情观察台",
+        "en-US": "Market watch"
+      },
+      "dependsOn": [
+        "event-watch"
+      ],
+      "sources": [
+        {
+          "id": "realmarketapi-market",
+          "source": "realmarketapi",
+          "endpoint": "https://api.realmarketapi.com/api/v1/price"
+        },
+        {
+          "id": "twelve-data-market",
+          "source": "twelve-data",
+          "endpoint": "https://api.twelvedata.com/time_series"
+        },
+        {
+          "id": "binance-spot-market",
+          "source": "binance",
+          "endpoint": "https://api.binance.com/api/v3/ticker/24hr"
+        },
+        {
+          "id": "coingecko-market",
+          "source": "coingecko",
+          "endpoint": "https://api.coingecko.com/api/v3/global"
+        }
+      ],
+      "agents": [
+        {
+          "id": "zodiac-rat",
+          "role": "lead",
+          "title": {
+            "zh-CN": "子鼠",
+            "en-US": "Rat"
+          },
+          "roleTitle": {
+            "zh-CN": "行情观察台",
+            "en-US": "Market watch"
+          },
+          "color": "sky",
+          "order": 100
+        }
+      ]
+    }
+  },
+  {
     id: "retrospect",
     declaration: {
       "id": "retrospect",
@@ -742,4 +794,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","retrospect","sentiment","trading-desk","we-media"] as const
+export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","market-watch","retrospect","sentiment","trading-desk","we-media"] as const
