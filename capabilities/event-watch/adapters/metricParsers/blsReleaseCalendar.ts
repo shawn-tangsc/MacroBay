@@ -1,4 +1,10 @@
-import type { MacroMetricKind } from '@capabilities/macro-research'
+/**
+ * [secret] 发布时刻派生只认「就业 / 非就业」两种节奏；完整指标类型由调用方（macro-research 的
+ * 解析器）传入，这里用本地结构类型收窄，event-watch 不再 import macro-research（去依赖环）。
+ */
+export type BlsReleaseMetricKind =
+  | 'inflation' | 'employment' | 'growth' | 'liquidity' | 'treasury-yield'
+  | 'dollar' | 'rate' | 'credit-spread' | 'volatility'
 
 /** Approximate 8:30 AM US Eastern in UTC (standard-time anchor; DST not modeled). */
 export const BLS_RELEASE_HOUR_UTC = 12
@@ -10,7 +16,7 @@ export const BLS_RELEASE_CALENDAR_CAVEAT = 'derived-release-calendar'
  * Resolve BLS official release time from observation period + metric kind.
  * Observation period M06 refers to June data; release occurs in July per BLS cadence.
  */
-export function resolveBlsReleaseTime(input: { periodKey: string; metricKind: MacroMetricKind }): string {
+export function resolveBlsReleaseTime(input: { periodKey: string; metricKind: BlsReleaseMetricKind }): string {
   const parsed = parseMonthlyPeriodKey(input.periodKey)
   if (!parsed) return `${input.periodKey}T${pad(BLS_RELEASE_HOUR_UTC)}:${pad(BLS_RELEASE_MINUTE_UTC)}:00.000Z`
 

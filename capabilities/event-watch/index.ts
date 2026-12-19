@@ -28,9 +28,7 @@ export {
   registerCalendarNotificationAuthorPort,
   registerCalendarNotificationCopyPort,
   registerEventLandedPort,
-  registerPolicyPathLinkPort,
   registerStreamLinePort,
-  requirePolicyPathLinkPort,
   resetCalendarPortsForTest,
   type CalendarNotifyPort,
   type CalendarRefreshFailureNotice,
@@ -38,8 +36,6 @@ export {
   type CalendarNotificationCopyPort,
   type EventLandedPort,
   type MacroEventLandingPortShape,
-  type PolicyPathLinkPort,
-  type PolicyPathStoresPort,
   type StreamLinePort
 } from './application/calendarPorts'
 export {

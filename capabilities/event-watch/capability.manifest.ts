@@ -52,7 +52,7 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
   id: 'event-watch',
   version: 1,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
-  dependsOn: Object.freeze(['macro-research']),
+  dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
   sources: Object.freeze([
     Object.freeze({ id: 'macro-calendar-fed', source: 'federal-reserve', endpoint: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' }),

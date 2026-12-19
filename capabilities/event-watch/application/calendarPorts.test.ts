@@ -10,9 +10,7 @@ import {
   registerCalendarNotificationAuthorPort,
   registerCalendarNotificationCopyPort,
   registerEventLandedPort,
-  registerPolicyPathLinkPort,
   registerStreamLinePort,
-  requirePolicyPathLinkPort,
   resetCalendarPortsForTest
 } from './calendarPorts'
 
@@ -22,22 +20,6 @@ afterEach(() => {
 })
 
 describe('event-watch calendar ports', () => {
-  it('required PolicyPathLinkPort throws a named error when unbound', () => {
-    expect(() => requirePolicyPathLinkPort()).toThrow('policy-path-link-port-unregistered')
-  })
-
-  it('throws once a PolicyPathLinkPort is bound', () => {
-    const recordSchedule = vi.fn()
-    const recordDecision = vi.fn()
-    const facts = { recordSchedule, recordDecision }
-    registerPolicyPathLinkPort({ stores: () => ({ policyFacts: facts, policyObservations: {}, policyMarketLinks: {} }) })
-    expect(() => requirePolicyPathLinkPort()).not.toThrow()
-    facts.recordSchedule({ meetingDate: '2026-09-16', hasProjectionMaterials: true, detectedAt: '2026-09-16T18:00:00.000Z' })
-    expect(recordSchedule).toHaveBeenCalledOnce()
-    facts.recordDecision({ meetingDate: '2026-09-16', targetRange: { lowerPercent: 3.5, upperPercent: 3.75 }, statementUrl: 'https://example.invalid', detectedAt: '2026-09-16T18:00:00.000Z' })
-    expect(recordDecision).toHaveBeenCalledOnce()
-  })
-
   it('side-effect ports log a named event and skip when unbound', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const notice = { providerId: '0xRouter', date: '2026-12-18', generation: 0 }

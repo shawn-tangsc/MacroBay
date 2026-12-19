@@ -1,38 +1,36 @@
 # macro-research（辰龙 · 宏观研究所）
 
-宏观研究能力包：宏观序列的解析与口径、宏观指标适配配置、取数目标解析、源健康与宏观影响规则，
-以及辰龙（`zodiac-dragon`）的角色声明与技能（随整包搬迁进入）。
+宏观研究能力包：宏观序列的解析与口径、宏观指标适配配置、取数目标解析、源健康、宏观发布触发判定、
+利率/政策路径读数与设置面，以及辰龙（`zodiac-dragon`）的角色声明与技能。
 
 ## 管什么 / 不管什么
 
-- **管**：宏观域解析器（BEA、BLS、FRED、Treasury）、`macroMetricAdapterConfig`、
-  `resolveMacroMetricFetchTargets`、`macroSourceHealth`、`macroImpactRules` 等 `data-sources`
-  误放或暂留的宏观域文件（G11-3 搬入）；搬入后由本包直出。
-- **不管**：站点目录、凭据、限额与源级健康底座（`capabilities/data-sources`，且底座不许反向 import
-  本包）；判读层 `evaluateMacroRules` 的 canonical 仍在 `@capabilities/intelligence`（本包入口目前
-  只是转出，不复制第二份）；产品页面挂载、看板布局、产品文案表、IPC/装配与角色名册（C3 前仍在产品）；
-  其它能力包的域。
+- **管**：G11-3 的四个宏观 parser（FRED/BEA/BLS/财政部）与 `macroMetricAdapterConfig`、
+  `resolveMacroMetricFetchTargets`、`macroSourceHealth`；宏观序列三族登记表（rates / daily / treasury）与
+  `macro-rates/*` 读层、`treasuryTgaHistory`、`macroMarketMetricWindowSink`；`policy-path/` 全部（三个 store、
+  盘口/SEP 解析、query service、runtime）与 `polymarketConsensusPolicy`；指标目录 `contracts/metricCatalog`、
+  `metricKeyConcept`、`policyPath` 等契约；核心指标 prefs 存储/键与设置面（S7）；`analysis/` 的
+  `ustRatesTriggerPolicy`、`triggerSkipReasons`、`macroEvidenceRef`、`providerReleaseSurprisePolicy`；
+  `signals/ustRatesSignal`；辰龙 lead 声明与 `skills/macro-event-analysis`。
+- **不管**：站点目录、凭据、限额与源级健康底座（`capabilities/data-sources`，且底座不许反向 import 本包）；
+  日历 feed/日历读服务与 `PolicyPathLinkPort`（已删，event-watch 不再依赖本包）；同表存储 `macroMarketStore`
+  归 `capabilities/market-watch`；`macroImpactRules` 归 `capabilities/intelligence`（引擎边界待架构师裁决）；
+  产品页面挂载、看板布局、产品文案表、IPC 接线与角色名册（C3 前仍在产品）；其它能力包的域。
 
 ## 入口与现状
 
-- 唯一公开入口：`index.ts`（主进程/服务）。
-- 当前为 **G11-1 阶段 1 的过渡态**：目录已建，`index.ts` 仍转发 `capabilities/data-sources` 的旧实现，
-  行为零变化。转出的分组：
-  - 4 个宏观 parser：`parseBeaEconomicSeriesPayload`、`parseBlsEconomicSeriesPayload`、
-    `parseFredRatesLiquidityPayload` / `readFredObservations`、`parseTreasuryFiscalDataPayload` /
-    `readTreasuryTgaCloses`；
-  - `resolveMacroMetricFetchTargets` / `resolveMacroProbeTarget`；
-  - `macroMetricAdapterConfig` 形状与判断（`isMacroRequestMode`、`isMacroSourceAdapterConfig` 等）；
-  - `macroSourceHealth`（新鲜度/发布节奏/静默判断）；
-  - `evaluateMacroRules`（暂从 `@capabilities/intelligence` 转出）。
-- 当前尚无 `capability.manifest.ts`、`agents/`、`skills/`、`ui/`，包内除本 README 与 `index.ts` 外暂无
-  已迁入文件。
-- 顶层 `settings/` 归**本包全部设置界面**（按 §3.4.4）：核心指标屏（指标×源/频率/去数据源入口）＋policy-path 利率格与行情卡美债格源项配置；只在渲染层用，公开组件经 `ui/index.ts` 转出；随 `ui/` 与源项迁入一并建。
-
-## 待搬
-
-4 个宏观 parser、`macroMetricAdapterConfig`、`resolveMacroMetricFetchTargets`、`macroSourceHealth`、
-`macroImpactRules`（G11-3 搬入后改为本包直出，并删 data-sources 旧实现与 G11-3 临时桥）；
-`capability.manifest.ts` 与辰龙 lead agent 随整包补。
+- 运行时入口：`index.ts`（主进程/服务；本包直出，无过渡转发，除 `evaluateMacroRules` 仍从 intelligence 转出）；
+  渲染层入口：`ui/index.ts`（转出 S7 设置组件）；纯值入口：`browser.ts`（渲染层与主进程共用的纯契约/目录/信号）。
+- 产品侧旧路径（`contracts/policyPath`、`contracts/metricKeyConcept`、`contracts/coreIndicatorSourcePrefs`、
+  `contracts/macro/macroRatesSnapshotContracts`、`service/intelligence/{macro-market,macro-rates,policy-path,analysis,signals}` 等）
+  仍留转发壳，消费者一行不改；C9 收口删除。
+- manifest：`sources` 五条（policy-path-market、fred-rates-liquidity、bea-economic-series、bls-economic-series、
+  treasury-fiscal-data；前四条带 parser 指针）；`settings` 两条（`core-indicators` 无 sources、
+  `policy-treasury-sources` 绑 policy-path-market/fred-rates-liquidity）；`texts` 指 `./i18n/index.ts`；
+  `agents` 辰龙 lead（`skills: ['macro-event-analysis', 'plain-speech']`）；`dependsOn`
+  `['event-watch', 'intelligence', 'market-watch']`（G7 无环）。
+- 尚未搬/未收口：`macroImpactRules`（intelligence 内，待架构师裁决）；`analysisSessionProfiles.ustRates`、
+  `macroReleaseTriggerFacts`（留产品，挂产品分析框架）；agent 读口/tools 与 IPC handler 注册留产品接线；
+  cards/抽屉（⑥ 剩余，待界面设计复签后搬）；旧设置入口/旧抽屉待 S10 切换。
 
 维护者：殿开发。

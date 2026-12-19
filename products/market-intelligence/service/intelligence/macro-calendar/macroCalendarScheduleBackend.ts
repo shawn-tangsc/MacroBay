@@ -13,7 +13,6 @@ import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProvi
 import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideJsonStorage, createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 import { createMacroCalendarValueOverrideCache, createMacroCalendarValueOverrideJsonStorage, createMacroCalendarValueOverrideStore } from '@capabilities/event-watch'
 import { createMacroCalendarRepository, migrateMacroCalendarSchema } from '@capabilities/event-watch'
-import { installLegacyPolicyPathLinkPort } from '../application/calendarPortBindings'
 import { createPolicyPathFactStore } from '../policy-path/policyPathFactStore'
 import { createPolicyPathObservationStore } from '../policy-path/policyPathObservationStore'
 import { createPolicyPathMarketLinkStore } from '../policy-path/policyPathMarketLinkStore'
@@ -113,7 +112,6 @@ export function createMacroCalendarScheduleBackend(input: {
     const policyPathFacts = createPolicyPathFactStore(storage.database)
     const policyPathObservations = createPolicyPathObservationStore(storage.database)
     const policyPathMarketLinks = createPolicyPathMarketLinkStore(storage.database)
-    installLegacyPolicyPathLinkPort({ stores: () => ({ policyFacts: policyPathFacts, policyObservations: policyPathObservations, policyMarketLinks: policyPathMarketLinks }) })
     const httpClient = createMacroCalendarHttpClient()
     const beaOfficialReleaseRefresh = input.evidenceReady === false ? undefined : createBeaOfficialReleaseRefreshService({
       repository,

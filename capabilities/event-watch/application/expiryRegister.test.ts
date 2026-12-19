@@ -79,18 +79,16 @@ describe('event-watch 临时件到期登记', () => {
     }
   })
 
-  it('E3/E4 端口：永久端口未绑语义与 PolicyPathLinkPort 的必需端口语义由 calendarPorts.test.ts 钉住', () => {
+  it('E3/E4 端口：永久端口的未绑语义由 calendarPorts.test.ts 钉住', () => {
     // 这里只防「清单被悄悄删掉」：读 README 的端口表，确认五个 E3 端口与两个 E4 端口都登记了到期。
     const readme = readFileSync(join(ROOT, 'capabilities/event-watch/README.md'), 'utf8')
     for (const port of [
-      'CalendarNotifyPort', 'EventLandedPort', 'PolicyPathLinkPort', 'StreamLinePort',
+      'CalendarNotifyPort', 'EventLandedPort', 'StreamLinePort',
       'createMarketCalendarDisplayNames', 'CalendarNotificationCopyPort', 'CalendarNotificationAuthorPort'
     ]) {
       expect(readme, `README 端口表缺 ${port}`).toContain(port)
     }
     expect(readme).toContain('永久')
-    expect(readme).toContain('G11-3')
     expect(readme).toContain('G11-5')
-    expect(readme).toContain('macro-research')
   })
 })

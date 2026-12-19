@@ -9,9 +9,9 @@
  * - `sources` 声明本包负责的五个源项（站点 id 按 `providerDefinitions` 的 providerId）：
  *   FRED / BEA / [secret] / 财政部 / FOMC 决议市场；前四条的 parser 已在包内
  *   `adapters/metricParsers/`（第④层 G11-3 搬入），`policy-path-market` 由产品自有作业采集，无 parser。
- * - `dependsOn` 暂空：本层尚未引用 event-watch（契约在 ① 的后半批搬入时才经
- *   `@capabilities/event-watch/browser` 取纯值）；event-watch manifest 目前仍写
- *   `dependsOn: ['macro-research']`，待第⑧层删 `PolicyPathLinkPort` 与那条反向边后补 `['event-watch']`。
+ * - `dependsOn`：`event-watch`（指标目录/日历读服务/发布时刻派生）、`market-watch`
+ *   （macro-market 共用存储的类型）、`intelligence`（判读规则转出与指标事件类型）；均经公开入口取。
+ *   event-watch 的反向边已随 `PolicyPathLinkPort` 删除（第⑧层），依赖无环。
  * - `settings`（S7 核心指标屏 + policy-path 利率格 + 美债格）与 `cards` / `texts` / 技能随对应批次补。
  *   本层不改行为。
  */
@@ -54,8 +54,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   id: 'macro-research',
   version: 1,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
-  /** 待第⑧层删 event-watch 的反向边后补 `['event-watch']`（见文件头）。 */
-  dependsOn: Object.freeze([]),
+  dependsOn: Object.freeze(['event-watch', 'intelligence', 'market-watch']),
   agents: macroResearchAgentDeclarations,
   sources: Object.freeze([
     Object.freeze({

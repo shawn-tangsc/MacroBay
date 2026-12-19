@@ -43,7 +43,7 @@ describe('event-watch 包声明：与产品角色表一致', () => {
     expect(eventWatchCapabilityManifest.version).toBeGreaterThanOrEqual(1)
     expect(eventWatchCapabilityManifest.name['zh-CN']).toBe('事件监听台')
     expect(eventWatchCapabilityManifest.name['en-US']).toBe('Event Watch')
-    expect(eventWatchCapabilityManifest.dependsOn).toContain('macro-research')
+    expect(eventWatchCapabilityManifest.dependsOn).toEqual([])
     expect(eventWatchCapabilityManifest.entrypoints.map((entry) => [entry.id, entry.access]))
       .toEqual([['query_macro_calendar', 'public'], ['get_calendar_state', 'public']])
     expect(eventWatchCapabilityManifest.cards.map((card) => [card.id, card.component]))

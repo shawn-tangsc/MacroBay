@@ -148,9 +148,7 @@ export const capabilityRegistry = [
         "zh-CN": "事件监听台",
         "en-US": "Event Watch"
       },
-      "dependsOn": [
-        "macro-research"
-      ],
+      "dependsOn": [],
       "sources": [
         {
           "id": "macro-calendar-fed",
@@ -507,7 +505,11 @@ export const capabilityRegistry = [
         "zh-CN": "宏观研究所",
         "en-US": "Macro research"
       },
-      "dependsOn": [],
+      "dependsOn": [
+        "event-watch",
+        "intelligence",
+        "market-watch"
+      ],
       "sources": [
         {
           "id": "policy-path-market",

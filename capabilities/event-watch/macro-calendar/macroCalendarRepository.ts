@@ -4,7 +4,6 @@ import { MACRO_CALENDAR_SCHEMA_VERSION } from '../schema/macroCalendarContracts'
 import type { MacroCalendarRevision, MacroCalendarValue } from '../schema/macroCalendarContracts'
 import { timePrecisionOf } from '../schema/narwhalReleaseContracts'
 import type { NarwhalFirstPublished, NarwhalReleaseRow, NarwhalReleaseValue } from '../schema/narwhalReleaseContracts'
-import { requirePolicyPathLinkPort } from '../application/calendarPorts'
 import { isMacroCalendarVisibleAsOf, macroCalendarStoragePolicy } from './macroCalendarPolicy'
 import { createMacroCalendarSqlite, type MacroCalendarSqlite } from './macroCalendarSqlite'
 import { isValidIsoTime } from '../application/isoTimeOrder'
@@ -71,10 +70,6 @@ export type MacroCalendarRepository = {
   clearBeaObservation: (releaseGroupKey: string) => boolean
   clearExpiredBeaObservations: (input: { before: string }) => number
   inspectStorage: () => { rowCount: number; databaseBytes: number; oldestDetectedAt?: string; newestDetectedAt?: string }
-  /** Official policy readings; same database, outside the revision chain (from injected PolicyPathLinkPort). */
-  policyFacts: any
-  policyObservations: any
-  policyMarketLinks: any
   close: () => void
 }
 
@@ -306,9 +301,6 @@ function initializeRepository(sqlite: MacroCalendarSqlite, migrationExecutor: Re
       if (persistedEpochTime(before) === undefined) return 0
       return Number(deleteExpiredBeaObservations.run(before).changes)
     },
-    get policyFacts() { return requirePolicyPathLinkPort().stores().policyFacts },
-    get policyObservations() { return requirePolicyPathLinkPort().stores().policyObservations },
-    get policyMarketLinks() { return requirePolicyPathLinkPort().stores().policyMarketLinks },
     inspectStorage() {
       const aggregate = sqlite.database.prepare('select count(*) as count, min(detected_at) as oldest, max(detected_at) as newest from mi_macro_calendar_revisions').get() as Row
       return { rowCount: Number(aggregate.count), databaseBytes: sqlite.filePath === ':memory:' ? 0 : statSync(sqlite.filePath).size, oldestDetectedAt: aggregate.oldest ?? undefined, newestDetectedAt: aggregate.newest ?? undefined }

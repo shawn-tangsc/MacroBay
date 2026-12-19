@@ -3,7 +3,6 @@
  *
  * E3 到期条件（架构师裁定，写进提交说明）：
  * - `CalendarNotifyPort` / `EventLandedPort`：永久注入（产品绑现有通知运行时）。
- * - `PolicyPathLinkPort`：临时桥，到期 = `macro-research` 建包后改直连 `@capabilities/macro-research` 删除。
  * - `StreamLinePort`：中期等 hall 有通用采集流水实现后换实现，端口签名不变。
  * - `createMarketCalendarDisplayNames` 的 `priorityConcepts`：到期 = `macro-research` 建包后由它导出。
  */
@@ -13,9 +12,7 @@ import {
   registerCalendarNotificationAuthorPort,
   registerCalendarNotificationCopyPort,
   registerEventLandedPort,
-  registerPolicyPathLinkPort,
   registerStreamLinePort,
-  type PolicyPathLinkPort
 } from '@capabilities/event-watch/browser'
 
 import { notifyCalendarRefreshFailed } from '../macro-calendar/0xrouter-calendar/marketCalendarRefreshNotifier'
@@ -65,8 +62,4 @@ export function installLegacyCalendarPorts(): void {
   registerCalendarNotificationAuthorPort({
     author: () => notificationAuthorOf('macro-calendar')
   })
-}
-
-export function installLegacyPolicyPathLinkPort(port: PolicyPathLinkPort): void {
-  registerPolicyPathLinkPort(port)
 }

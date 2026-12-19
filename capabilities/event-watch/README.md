@@ -39,21 +39,18 @@
 | `CalendarNotificationCopyPort` | 通知文案解析 | 返回 `''` + 记日志（等价缺句不发） | **永久**（文案表过渡期留产品，后续换实现） |
 | `CalendarNotificationAuthorPort` | 通知署名角色 | 返回 `undefined` + 记日志 | **永久**（角色表过渡期留产品，后续换实现） |
 | `StreamLinePort` | 采集流水线进度行 | 记具名日志后跳过 | 到期 = hall 有通用实现后换实现，**签名不变** |
-| `PolicyPathLinkPort`（临时桥） | 政策路径三个 store（现实现为 `stores()`；`macroCalendarRepository` 三个 getter 转发） | **必需端口**：抛 `policy-path-link-port-unregistered` | 收窄条件 = `policyPathRuntime` 去掉 `deps.repository.policy*` 兜底且产品自建自持三个 store 后逐操作收口（首个应为 `recordSchedule`）；到期 = `macro-research` 建包那笔改直连后删端口 |
 | `createMarketCalendarDisplayNames`（工厂，不是全局端口） | 展示名工厂，必传 `{ metricConceptOf, priorityConcepts }` | 缺参数编译期即红 | `priorityConcepts` 待 `macro-research` 导出后只传引用 |
 
-**E7 现状**：`PolicyPathLinkPort` 仍取 `stores()`（本轮未删 `policyPathRuntime` 兜底，不改变行为）。
 
 ## 临时件与到期断言（data-sources 侧）
 
 | 临时件 | 现在为什么存在 | 到期条件 | 到期后该消失的符号 |
 |---|---|---|---|
-| `capabilities/data-sources/adapters/metricParsers/derivedReleaseCalendarPort.ts` | `blsEconomicSeriesParser` 还没搬进 `macro-research`，又不能用日历实现（G11） | **G11-3**（parser 搬进 `macro-research` 那笔） | `registerDerivedReleaseCalendar` / `derivedReleaseCalendar`（全仓 0 命中） |
 | `capabilities/data-sources/application/symbolExposureMatcher.ts` 的事件形状镜像 | `intelligence` 形状还没被正式引用 | **G11-5**（intelligence 整组搬/收回） | 镜像的 `NormalizedMarketEvent` / `EventMatch` 等本地类型（全仓 0 命中） |
 | `data-sources` 的 `sourceRowAction` 源项动作插槽 | 产品设置页把 event-watch 的 `BlsIcsImportAction` 挂到源项行上；data-sources 本身**不认识日历**，只保留通用 `extraAction` 插槽 | 已不再有日历专用兼容分支（E5 后插槽保持通用）；若以后有通用动作注册表再删插槽 | — |
 
 到期断言由 `application/expiryRegister.test.ts` 棘轮住：上述临时符号只许出现在当前登记的
-文件里（文件/符号消失时断言红，要求同笔更新清单）；G3/E3 五端口与 E4 两端口的未绑行为与
+文件里（文件/符号消失时断言红，要求同笔更新清单）；G3/E3 四端口与 E4 两端口的未绑行为与
 转发行为在 `application/calendarPorts.test.ts` 逐条钉住。
 
 ## 今天仍留在产品侧（与到期）

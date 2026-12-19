@@ -2,8 +2,8 @@
  * 日历同步/调度交给产品的端口（E3，2026-12-18 架构师裁定）。
  *
  * 端口类型在包内结构化声明，不 import 产品类型；产品绑定集中在
- * `dataSourcePortBindings` 旁边（`calendarPortBindings` + bootstrap 的 policy-path 桥）。
- * - 必需端口（PolicyPathLinkPort）：未绑抛 `policy-path-link-port-unregistered`，不静默。
+ * `dataSourcePortBindings` 旁边（`calendarPortBindings`）。
+ * 政策路径三个 store 已随 `macro-research` 建包直连，`PolicyPathLinkPort` 临时桥已删。
  * - 副作用端口（通知、落地通知、采集流水）：未绑记具名日志后跳过，不抛不假装成功。
  */
 export type CalendarRefreshFailureNotice = Readonly<{
@@ -34,16 +34,6 @@ export type EventLandedPort = Readonly<{
   landed(input: Readonly<{ landings: readonly MacroEventLandingPortShape[]; announced: Map<string, true> }>): void
 }>
 
-export type PolicyPathStoresPort = Readonly<{
-  policyFacts: unknown
-  policyObservations: unknown
-  policyMarketLinks: unknown
-}>
-
-export type PolicyPathLinkPort = Readonly<{
-  stores(): PolicyPathStoresPort
-}>
-
 export type StreamLinePort = Readonly<{
   collectionLine(input: Readonly<{
     sourceId: string
@@ -54,7 +44,6 @@ export type StreamLinePort = Readonly<{
   }>): void
 }>
 
-let policyPathLinkPort: PolicyPathLinkPort | undefined
 let calendarNotifyPort: CalendarNotifyPort | undefined
 let eventLandedPort: EventLandedPort | undefined
 let streamLinePort: StreamLinePort | undefined
@@ -73,7 +62,6 @@ export type CalendarNotificationAuthorPort = Readonly<{
   author(): string | undefined
 }>
 
-export function registerPolicyPathLinkPort(port: PolicyPathLinkPort): void { policyPathLinkPort = port }
 export function registerCalendarNotifyPort(port: CalendarNotifyPort): void { calendarNotifyPort = port }
 export function registerEventLandedPort(port: EventLandedPort): void { eventLandedPort = port }
 export function registerStreamLinePort(port: StreamLinePort): void { streamLinePort = port }
@@ -85,17 +73,11 @@ export function registerCalendarNotificationAuthorPort(port: CalendarNotificatio
 }
 
 export function resetCalendarPortsForTest(): void {
-  policyPathLinkPort = undefined
   calendarNotifyPort = undefined
   eventLandedPort = undefined
   streamLinePort = undefined
   notificationCopyPort = undefined
   notificationAuthorPort = undefined
-}
-
-export function requirePolicyPathLinkPort(): PolicyPathLinkPort {
-  if (policyPathLinkPort === undefined) throw new Error('policy-path-link-port-unregistered')
-  return policyPathLinkPort
 }
 
 export async function notifyCalendarRefreshFailure(

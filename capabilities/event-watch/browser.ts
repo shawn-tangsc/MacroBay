@@ -5,8 +5,7 @@
  * 含 node:sqlite / fs / crypto 等 node-only 模块，渲染层不得 value-import。
  */
 export { BLS_RELEASE_CALENDAR_CAVEAT, resolveBlsReleaseTime } from './adapters/metricParsers/blsReleaseCalendar'
-export type { PolicyPathLinkPort } from './application/calendarPorts'
-export { registerCalendarNotificationAuthorPort, registerCalendarNotificationCopyPort, registerCalendarNotifyPort, registerEventLandedPort, registerPolicyPathLinkPort, registerStreamLinePort, resetCalendarPortsForTest } from './application/calendarPorts'
+export { registerCalendarNotificationAuthorPort, registerCalendarNotificationCopyPort, registerCalendarNotifyPort, registerEventLandedPort, registerStreamLinePort, resetCalendarPortsForTest } from './application/calendarPorts'
 export { marketCalendarReadPolicy } from './application/calendarReadPolicy'
 export { CALENDAR_EVENT_REMINDER_JOB_ID } from './application/eventWatchIdentity'
 export { compareIsoTime, isValidIsoTime } from './application/isoTimeOrder'
