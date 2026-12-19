@@ -8,7 +8,7 @@ import { createWorkLogStore } from './workLogStore'
 import {
   PURGED_COLLECT_WORK_LOG_TABLE,
   purgeMistakenCollectionWorkLogs
-} from './workLogCollectionPurge'
+} from '@platform/agent-hall/store/workLogCollectionPurge'
 
 /**
  * 误记的定时采集工作记录清理（用户 2026-12-18）：

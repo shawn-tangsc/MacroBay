@@ -12,7 +12,7 @@ import { currentHallSurfacesPort } from '@platform/agent-hall/contracts/surfaces
 import { ensureProductActorDirectory } from './actorDirectory'
 
 import { currentPostRunSourceReader } from '@capabilities/we-media'
-import { currentWorkLogActivity } from '../store/workLogActivity'
+import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
 import { resolveProductOrSentimentTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { createHallRecordVerdictPort } from './hallVerdict'

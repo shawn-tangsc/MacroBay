@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
+import type { AgentHallAppendedPayload as WorkLogAppendedPayload } from '@platform/agent-hall/runtime/events'
 import { createWorkLogActorPolicy, type WorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import {
   renderableDeclarationOf
@@ -31,7 +31,7 @@ import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/ca
 import { hallStreamLineInputOfRuntime } from './workLogStreamLine'
 import { createWorkLogStreamQueue } from './workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
-import { purgeMistakenCollectionWorkLogs } from './workLogCollectionPurge'
+import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'

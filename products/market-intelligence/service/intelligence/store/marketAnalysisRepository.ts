@@ -38,7 +38,7 @@ import { createRequestRefusalStore } from './marketAnalysisRequestRefusalStore'
 import { createSignalLedgerWrites } from './signalLedgerStore'
 import { createWorkLogWritePoints, withWorkLogTransaction } from './workLogWritePoints'
 import { createRunLogRecorder } from './marketAnalysisRunLog'
-import { runUsageInputsOf } from './workLogRunTokens'
+import { runUsageInputsOf } from '@platform/agent-hall/read/workLogRunTokens'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
@@ -83,7 +83,7 @@ type RepositoryInput = ({ filePath: string; storage?: never } | { storage: Marke
    * 殿行「这一次花了多少」：逐次模型调用的真实用量（Chief 2026-12-12）。
    * 只有装配处看得见服务端回报；不注入就只落调用次数。**字符数不许当 token 传进来。**
    */
-  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+  runUsagesOf?: (runId: string) => readonly import('@platform/agent-hall/read/workLogRunTokens').RunCallUsage[] | undefined
   /**
    * 读者时区（Chief 2026-12-15 拍口子）：殿行「迟到补跑」由读口按它现算，与时间轴同判据。
    * 装配处不注入＝算不出开盘时刻，那一格缺席（不知道 ≠ 准时）。
@@ -112,7 +112,7 @@ function createRepository(
   owned: boolean,
   stores: MarketAnalysisRepositoryStores,
   newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined,
-  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+  runUsagesOf?: (runId: string) => readonly import('@platform/agent-hall/read/workLogRunTokens').RunCallUsage[] | undefined
 ) {
   const { analysisIo, records, retry } = stores
   // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。

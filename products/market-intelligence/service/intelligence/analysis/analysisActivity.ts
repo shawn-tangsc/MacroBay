@@ -1,5 +1,5 @@
-import type { WorkLogActivityStep } from '../store/workLogActivity'
-import { currentWorkLogActivity } from '../store/workLogActivity'
+import type { WorkLogActivityStep } from '@platform/agent-hall/read/workLogActivity'
+import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
 
 /**

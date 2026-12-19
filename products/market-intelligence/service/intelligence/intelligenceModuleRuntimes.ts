@@ -5,7 +5,6 @@ import {
 } from '@capabilities/derivatives'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerIntelligenceWorkLogWiring } from './workLogWiring'
-import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT } from '../../contracts/intelligenceWorkLogEvent'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { join } from 'node:path'
 

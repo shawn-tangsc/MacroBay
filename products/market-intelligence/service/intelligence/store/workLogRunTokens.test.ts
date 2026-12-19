@@ -12,7 +12,7 @@ import { registerAnalysisRunTaskHandle, clearAnalysisRunTaskHandlesForTests } fr
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createRunLogRecorder } from './marketAnalysisRunLog'
-import { runUsageInputsOf, type RunCallUsage } from './workLogRunTokens'
+import { runUsageInputsOf, type RunCallUsage } from '@platform/agent-hall/read/workLogRunTokens'
 
 /**
  * 殿行「这一次花了多少」接入统一入口累计（§9.11）。

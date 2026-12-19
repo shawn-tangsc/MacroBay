@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogActivity } from './workLogActivity'
+import { createWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 
 /**
  * 活动内存（hall §7.3）：日志是事实，内存是现在。守四条：

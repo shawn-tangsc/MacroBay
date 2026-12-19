@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AgentTurnUsage } from '@platform/agent-hall/ai/agentTurnUsage'
+import type { AgentTurnUsage } from '../ai/agentTurnUsage'
 
 /**
  * 分析运行 → 统一入口的用量输入（§9.11）。**不再在这里拼 `payload.tokens`**：

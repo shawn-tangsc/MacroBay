@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogActivity, registerWorkLogActivity, type WorkLogActivity } from '../store/workLogActivity'
+import { createWorkLogActivity, registerWorkLogActivity, type WorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'

@@ -209,3 +209,15 @@ export {
   PURGED_RECONCILED_WORK_LOG_TABLE, purgeMistakenReconciledWorkLogs, reportReconciledWorkLogPurge,
   type ReconciledPurgeReport, type ReconciledPurgeSample
 } from './store/workLogReconciledPurge'
+
+export {
+  createWorkLogActivity, registerWorkLogActivity, currentWorkLogActivity,
+  workLogActivitySteps, workLogActivityActorName,
+  type WorkLogActivity, type WorkLogActivityItem, type WorkLogActivityOptions,
+  type WorkLogActivitySnapshot, type WorkLogActivityStep, type WorkLogRunState
+} from './read/workLogActivity'
+export { analysisCallCountOf, runUsageInputsOf, type RunCallUsage } from './read/workLogRunTokens'
+export {
+  PURGED_COLLECT_WORK_LOG_TABLE, purgeMistakenCollectionWorkLogs,
+  type CollectionWorkLogPurgeReport
+} from './store/workLogCollectionPurge'

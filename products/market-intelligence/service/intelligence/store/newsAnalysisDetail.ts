@@ -3,7 +3,7 @@ import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '@capabilities/intelligence'
 import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
-import { analysisCallCountOf } from './workLogRunTokens'
+import { analysisCallCountOf } from '@platform/agent-hall/read/workLogRunTokens'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
 import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'

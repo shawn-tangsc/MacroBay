@@ -1,6 +1,7 @@
 import { emitAgentHallActivity, emitAgentHallAppended } from '@platform/agent-hall/runtime/events'
 
-import { createWorkLogActivity, registerWorkLogActivity } from './store/workLogActivity'
+import { createWorkLogActivity, registerWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
+import { analysisRunStallPolicy } from './analysis/analysisRunStaleness'
 import { registerWorkLogAppendedEmitter } from './store/workLogStore'
 import type { AnalysisRun } from '@capabilities/briefing/browser'
 
@@ -20,6 +21,7 @@ export function registerIntelligenceWorkLogWiring(input: Readonly<{
   registerWorkLogAppendedEmitter((payload) => { emitAgentHallAppended(payload) })
   // 殿的活动内存：进程内一份。库赢判据只认运行行的终态，事件只带 revision。
   registerWorkLogActivity(createWorkLogActivity({
+    stalledAfterMs: analysisRunStallPolicy.stalledAfterMs,
     runStateOf: (workKey) => {
       const run = workKey.startsWith('run:') ? input.getRun(workKey.slice(4)) : undefined
       if (run === undefined) return 'unknown'
