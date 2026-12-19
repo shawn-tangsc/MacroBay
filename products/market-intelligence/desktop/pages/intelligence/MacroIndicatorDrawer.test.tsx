@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { EXPECTATION_BIN_PX } from './ExpectationChart'
 import { formatDashboardNotional } from '@capabilities/derivatives/ui'
@@ -63,7 +64,7 @@ function Harness({ onOpened }: Readonly<{ onOpened: () => void }>): React.ReactE
   const [open, setOpen] = useState(false)
   return <>
     <button type="button" onClick={() => { setOpen(true); onOpened() }}>open</button>
-    {open ? <MacroIndicatorDrawer locale="zh-CN" onClose={() => setOpen(false)} onRetryPolicy={() => undefined} policyText={text} /> : null}
+    {open ? <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => setOpen(false)} onRetryPolicy={() => undefined} policyText={text} /> : null}
   </>
 }
 
@@ -1093,7 +1094,7 @@ describe('key-indicator drawer', () => {
   it('carries no sample-data markers any more (ratchet)', () => {
     // 这一笔之后抽屉里没有任何示意数据：源码里再出现 MOCK / 示意数据 就是回退。
     for (const path of [
-      'products/market-intelligence/desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
+      'capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx',
       'capabilities/event-watch/ui/calendar/MiniReleaseCalendar.tsx',
       'products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawerText.ts',
       'products/market-intelligence/desktop/pages/intelligence/useCalendarMonthReleases.ts'
@@ -1108,7 +1109,7 @@ describe('key-indicator drawer', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
     })
     const header = document.body.querySelector('.ant-drawer-header')!
     expect(header.textContent).toContain('关键指标 · 预期变化')
@@ -1194,7 +1195,7 @@ describe('key-indicator drawer', () => {
    */
   it('never decides anything from 市场的占位重要性', () => {
     for (const path of [
-      'products/market-intelligence/desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
+      'capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx',
       'capabilities/event-watch/ui/calendar/MiniReleaseCalendar.tsx'
     ]) {
       const source = readFileSync(path, 'utf8')
@@ -1269,7 +1270,7 @@ async function renderDrawer(input: Readonly<{
   root = createRoot(host)
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone={input.timeZone ?? 'Asia/Shanghai'}>
-      <MacroIndicatorDrawer locale="zh-CN"
+      <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN"
         onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
         now={input.now} readCalendarMonth={async (month, asOf) => {
           // 用例只关心事件：读入口现在给整页（事件 + 来源状态），包一层在这里。
@@ -1406,7 +1407,7 @@ describe('the three simplified cards', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined}
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined}
         onRetryPolicy={() => undefined} policyText={text} {...(cardFacts ? { cardFacts } : {})}
         {...(cardFactsUnreadable ? { cardFactsUnreadable: true } : {})} /></ShellLanguageProvider>)
     })
@@ -1454,7 +1455,7 @@ describe('the three simplified cards', () => {
     root = createRoot(host)
     await act(async () => {
       root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-        <MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
+        <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
           now="2026-11-13T10:00:00.000Z" readCalendarMonth={readCalendarMonth}
           cardFacts={withNextRelease(facts, '2026-12-10T13:30:00.000Z')} />
       </ShellTimeZoneProvider></ShellLanguageProvider>)
@@ -1498,7 +1499,7 @@ describe('policy card inside the drawer', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} policyReading={reading} /></ShellLanguageProvider>)
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} policyReading={reading} /></ShellLanguageProvider>)
     })
     const slot = document.body.querySelector('.mk-policy-slot')!
     expect(slot.querySelector('.mi-policy-card')).not.toBeNull()
@@ -1510,7 +1511,7 @@ describe('policy card inside the drawer', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
     })
     const slot = document.body.querySelector('.mk-policy-slot')!
     expect(slot.textContent).not.toContain('%')
@@ -1525,7 +1526,7 @@ describe('the note lives in the info popover', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
     })
     const head = document.body.querySelector('.mk-sechead')!
     expect(head.textContent).not.toContain('纵轴＝加权期望')
@@ -1537,7 +1538,7 @@ describe('the note lives in the info popover', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} /></ShellLanguageProvider>)
     })
     const head = document.body.querySelector('.mk-sechead')!
     // 读屏名归平台的 `helpTrigger`（`ui.help.trigger`）：同一个 ⓘ 在哪一页都是这一句。
@@ -1573,7 +1574,7 @@ describe('expectation curve inside the drawer', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
         {...(drawerReading ? { policyReading: drawerReading } : {})} /></ShellLanguageProvider>)
     })
   }
@@ -1599,7 +1600,7 @@ describe('expectation curve inside the drawer', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} policyReading={withSeries} /></ShellLanguageProvider>)
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} policyReading={withSeries} /></ShellLanguageProvider>)
     })
     expect(document.body.querySelector('[data-market-link]'), '没有地址就不许有箭头').toBeNull()
   })
@@ -1683,7 +1684,7 @@ describe('expectation curve inside the drawer', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined}
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" onClose={() => undefined}
         onRetryPolicy={() => undefined} policyText={text} policyReading={reading}
         releaseEvents={[{ at: '2026-11-10T13:30:00.000Z', label: '10月未季调消费者物价指数(年率)', eventNameKey: 'US.CORE_CPI.SA.MOM', measureKeys: ['US.CORE_CPI.SA.MOM', 'US.CPI.NSA.YOY'] }]} /></ShellLanguageProvider>)
     })
@@ -1730,7 +1731,7 @@ describe('expectation curve inside the drawer', () => {
  * 这条拿源码断外层的 `<Drawer>` 带 `push={false}`：改回去即红。
  */
 it('pins the indicator drawer so an inner drawer cannot push it left', () => {
-  const source = readFileSync('products/market-intelligence/desktop/pages/intelligence/MacroIndicatorDrawer.tsx', 'utf8')
+  const source = readFileSync('capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx', 'utf8')
   const drawerOpen = source.indexOf('<Drawer')
   expect(drawerOpen).toBeGreaterThan(-1)
   const head = source.slice(drawerOpen, source.indexOf('>', drawerOpen))

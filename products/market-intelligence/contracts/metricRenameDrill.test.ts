@@ -35,7 +35,7 @@ const CONSUMER_FILES = [
   'capabilities/macro-research/contracts/policyPath.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarStandardBackfill.ts',
   'service/intelligence/macro-calendar/macroIndicatorReadService.ts',
-  'desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
+  'capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx',
   'desktop/pages/intelligence/IndicatorCards.tsx',
   'capabilities/event-watch/ui/calendar/useCalendarCardData.ts'
 ] as const

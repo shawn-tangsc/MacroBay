@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { productText } from '../../shared/i18n/productText'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import type { MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
@@ -68,7 +69,7 @@ async function mount(entries: readonly MarketCalendarOptionsExpiry[] = expiry): 
   root = createRoot(host)
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-      <MacroIndicatorDrawer locale="zh-CN" now="2026-11-13T10:00:00.000Z"
+      <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" now="2026-11-13T10:00:00.000Z"
         onClose={() => undefined} onRetryPolicy={() => undefined} policyText={policyText}
         readCalendarMonth={async () => ({ events: [expiryEvent('2026-11-13')] as never, sources: [], optionsExpiry: entries })} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)
@@ -159,7 +160,7 @@ describe('a saved manual value is what the detail shows when it opens again', ()
     try {
       await act(async () => {
         root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-          <MacroIndicatorDrawer locale="zh-CN" now="2026-11-13T10:00:00.000Z"
+          <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" now="2026-11-13T10:00:00.000Z"
             onClose={() => undefined} onRetryPolicy={() => undefined} policyText={policyText}
             readCalendarMonth={async (_month, asOf) => {
               reads.push(asOf)

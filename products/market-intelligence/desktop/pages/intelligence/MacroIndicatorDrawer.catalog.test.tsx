@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { productText } from '../../shared/i18n/productText'
 
 /**
@@ -73,7 +74,7 @@ it('opens the full event table from the calendar header button', async () => {
   root = createRoot(host)
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-      <MacroIndicatorDrawer locale="zh-CN" now="2026-11-12T04:00:00.000Z" onClose={() => undefined}
+      <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" now="2026-11-12T04:00:00.000Z" onClose={() => undefined}
         onRetryPolicy={() => undefined} policyText={productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath}
         readCalendarMonth={async () => ({ events: [], sources: [] })} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)

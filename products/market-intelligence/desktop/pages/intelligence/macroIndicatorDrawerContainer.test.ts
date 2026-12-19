@@ -73,7 +73,7 @@ describe('the drawer judges its columns by its own width', () => {
   })
 
   it('passes that class to the platform drawer instead of relying on antd internals', () => {
-    const source = readFileSync(new URL('./MacroIndicatorDrawer.tsx', import.meta.url), 'utf8')
+    const source = readFileSync('capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx', 'utf8')
     // 断在**使用处**：`bodyClassName` 必须真的传给那个 Drawer，且值就是 CSS 里那个类。
     expect(source).toMatch(/<Drawer[\s\S]*?bodyClassName="mk-drawer__body"/u)
     // 内距不走 `default` 再叠一层：正文自带 chrome，用 `flush`。

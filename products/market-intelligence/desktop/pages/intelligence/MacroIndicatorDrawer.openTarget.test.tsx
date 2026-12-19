@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 
 import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { productText } from '../../shared/i18n/productText'
@@ -105,7 +106,7 @@ async function render(input: Readonly<{
   }
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-      <MacroIndicatorDrawer locale="zh-CN" open={open} onClose={onClose} onRetryPolicy={() => undefined}
+      <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" open={open} onClose={onClose} onRetryPolicy={() => undefined}
         policyText={policyText} now={now} readCalendarMonth={readCalendarMonth}
         {...(input.openTarget === undefined ? {} : { openTarget: input.openTarget })} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)

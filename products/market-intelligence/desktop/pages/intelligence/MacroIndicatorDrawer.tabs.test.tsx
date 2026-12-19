@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 
@@ -71,7 +72,7 @@ async function mount(): Promise<HTMLElement> {
   root = createRoot(host)
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-      <MacroIndicatorDrawer locale="zh-CN" now="2026-11-12T04:00:00.000Z" onClose={() => undefined}
+      <MacroIndicatorDrawer slots={macroIndicatorDrawerSlots} locale="zh-CN" now="2026-11-12T04:00:00.000Z" onClose={() => undefined}
         onRetryPolicy={() => undefined} policyText={policyText}
         readCalendarMonth={async () => ({ events: [event('a', 'CPI 年率'), event('b', '零售销售')], sources: [] })} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)

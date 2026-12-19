@@ -44,7 +44,7 @@ describe('导入 ICS 的位置：那一条源项，不是标题行、不是另�
     expect(existsSync(join(process.cwd(),
       'products/market-intelligence/desktop/features/macro/economic-calendar/EconomicCalendar.tsx'))).toBe(false)
     const drawer = readFileSync(join(process.cwd(),
-      'products/market-intelligence/desktop/pages/intelligence/MacroIndicatorDrawer.tsx'), 'utf8')
+      'capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx'), 'utf8')
     expect(drawer).not.toContain('BlsIcsImportAction')
     expect(drawer).not.toContain('ImportBlsIcsDialog')
     expect(drawer).not.toContain('useBlsIcsImport')

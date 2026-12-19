@@ -63,7 +63,7 @@ import { policyPathClient } from '../../shared/ipc/policyPathClient'
 import { usePolicyDrawerOverlay } from './usePolicyDrawerOverlay'
 import { createPortal } from 'react-dom'
 
-import { MacroIndicatorDrawer, type CalendarDrawerRequest } from './MacroIndicatorDrawer'
+import { MacroIndicatorDrawer, type CalendarDrawerRequest, macroIndicatorDrawerSlots } from './MacroIndicatorDrawer'
 import { useCurveReleaseEvents } from './useCurveReleaseEvents'
 import { DashboardMacroRow } from './DashboardMacroRow'
 import { SentimentOptionsCard } from '@capabilities/sentiment/ui'
@@ -436,7 +436,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       })() : null}
       {policyDrawer.open && policyPath?.state === 'available' ? <PolicyPathTextProvider resolveText={resolveProductKey}><PolicyPathDrawer reading={policyPath.reading} text={text.policyPath} onClose={policyDrawer.close} returnFocusTo={policyDrawer.trigger} /></PolicyPathTextProvider> : null}
       {/* 关键指标抽屉：曲线与政策卡读同一份真实读数；三张简化卡读装配层的事实。右侧滑出，与左侧分析详情不是同一层。 */}
-      {<MacroIndicatorDrawer open={indicatorDrawerOpen} locale={locale} policyText={text.policyPath}
+      {<MacroIndicatorDrawer open={indicatorDrawerOpen} locale={locale} policyText={text.policyPath} slots={macroIndicatorDrawerSlots}
         {...(calendarBlock === undefined ? {} : { calendarBlock })}
         {...(policyPath?.state === 'available' ? { policyReading: policyPath.reading } : {})}
         onRetryPolicy={policyPathRead.reload}
