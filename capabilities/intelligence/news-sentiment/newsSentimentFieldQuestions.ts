@@ -1,4 +1,4 @@
-import type { NewsScoringLanguage } from '../contracts/newsScoringLanguage'
+import type { NewsLanguage } from '../contracts/newsLanguage'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
 import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
@@ -15,7 +15,7 @@ import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'reason' | 'title' | 'audience'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
-export type FieldScoringLanguage = NewsScoringLanguage
+export type FieldScoringLanguage = NewsLanguage
 
 export type FieldQuestionMessage = Readonly<{ role: 'system' | 'user'; content: string }>
 

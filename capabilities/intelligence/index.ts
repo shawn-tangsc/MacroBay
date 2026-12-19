@@ -194,6 +194,7 @@ export * from './contracts/newsEventKindLabels'
 export { newsQualityCriteria } from './contracts/newsQualityCriteria'
 export { newsBudgetLimits } from './contracts/newsBudgetLimits'
 export type { NewsQualityLanguage } from './contracts/newsQualityCriteria'
+export { NEWS_LANGUAGES, type NewsLanguage } from './contracts/newsLanguage'
 export {
   resolveNewsSentimentAutoAnalysis,
   type NewsSentimentAutoAnalysisRead,

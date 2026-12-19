@@ -1,5 +1,4 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { readableAnalysisFactValue, readableAnalysisName } from '@capabilities/briefing/browser'
@@ -9,7 +8,7 @@ import { analysisProseDirective } from './analysisOutputLanguage'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
-import { newsQualityCriteria } from '@capabilities/intelligence'
+import { newsQualityCriteria, type NewsLanguage } from '@capabilities/intelligence'
 import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
 
 /**
@@ -28,7 +27,7 @@ import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
  */
 export type NewsPromptContext = Readonly<{
   timeZone: string
-  proseLanguage?: AppLanguage
+  proseLanguage?: NewsLanguage
 }>
 
 

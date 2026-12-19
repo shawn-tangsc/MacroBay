@@ -1,4 +1,4 @@
-import type { NewsScoringLanguage } from '../contracts/newsScoringLanguage'
+import type { NewsLanguage } from '../contracts/newsLanguage'
 
 import {
   NEWS_SENTIMENT_EVENT_KINDS,
@@ -53,7 +53,7 @@ export function entitiesOf(names: readonly string[]): readonly NewsSentimentEnti
 }
 
 /** 结论词表（方向 → 结论句开头）：只用来补齐形状，不用来判内容。 */
-export const CONCLUSION_PREFIX: Readonly<Record<NewsScoringLanguage, Readonly<Record<NewsSentimentJudgment['polarity'], string>>>> = {
+export const CONCLUSION_PREFIX: Readonly<Record<NewsLanguage, Readonly<Record<NewsSentimentJudgment['polarity'], string>>>> = {
   'zh-CN': { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '混合' },
   'en-US': { bullish: 'bullish', bearish: 'bearish', neutral: 'neutral', mixed: 'mixed' }
 }
@@ -68,7 +68,7 @@ export const CONCLUSION_PREFIX: Readonly<Record<NewsScoringLanguage, Readonly<Re
 export function parseConclusionAnswer(
   text: string,
   polarity: NewsSentimentJudgment['polarity'],
-  language: NewsScoringLanguage,
+  language: NewsLanguage,
   stripTemplateTokens: (text: string) => string,
   maxChars: number
 ): string | undefined {

@@ -8,9 +8,11 @@
  *   按团队红线，代码不许拿句式正则或词表去拦自由文本，只能写进提示词 + 人工抽检；
  *   代码继续只判结构、数字出处、引用与长度。
  */
-export type NewsQualityLanguage = 'zh-CN' | 'en-US'
+import type { NewsLanguage } from './newsLanguage'
 
-export function newsQualityCriteria(language: NewsQualityLanguage): readonly string[] {
+export type NewsQualityLanguage = NewsLanguage
+
+export function newsQualityCriteria(language: NewsLanguage): readonly string[] {
   return language === 'zh-CN'
     ? [
         '**合格线：读者 30 秒读完，能回答下面五个问题。答不出就是不合格。**',

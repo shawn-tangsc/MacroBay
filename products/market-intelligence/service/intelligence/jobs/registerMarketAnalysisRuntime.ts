@@ -42,6 +42,7 @@ import { ensureBodyOf, type NewsBodyEnrichment } from '../analysis/analysisNewsB
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
+import { toNewsLanguage } from '../../../contracts/newsLanguageMapping'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import type { SignalsQueuedNotice } from '../signals/signalScanRunner'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
@@ -72,7 +73,6 @@ import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAna
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
-
 export { buildMarketAnalysisVerificationObservations } from '../analysis/verificationObservations'
 
 export type MarketAnalysisRuntime = Readonly<{
@@ -236,7 +236,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     onCapitalWorkCompleted: writeCapitalWorkRecord,
     now,
     idFactory: () => randomUUID(),
-    ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),
+    ...(input.getAppLanguage ? { getLanguage: async () => toNewsLanguage(await input.getAppLanguage!()) } : {}),
     ...createAnalysisNoticeDeps({ ...input, now, timeZone }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
   }, { hookRegistry: createProductAnalysisHookRegistry() })
