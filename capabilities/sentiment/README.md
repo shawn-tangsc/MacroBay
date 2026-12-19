@@ -14,7 +14,8 @@
 - **不管**：站点目录、凭据、限额与源健康底座（`capabilities/data-sources`）；产品看板布局、导航与面板顺序
   （产品挂载）；角色运行时名册由能力注册表提供；通用分析运行器/编排（run/orchestrator、work record 汇总；
   本包只提供 fear-greed profile、work 组装、规则与信号）与
-  跨能力聚合读口（`public-query/*`，见下）；options-expiry 标准表与月排期存储归 `capabilities/event-watch`。
+  产品聚合壳（`publicQueryService` / `marketAnalysisContextQuery` 等）；options-expiry 标准表与月排期存储归
+  `capabilities/event-watch`。
 
 ## 公开入口
 
@@ -33,7 +34,8 @@
   - `texts`：`./i18n/index.ts`。
 - **`index.ts`（运行时入口，`@capabilities/sentiment`）**：只导 `.ts`，不含 `.tsx`/CSS。导出解析器、契约、
   option-skew policy、两个 store、取数客户端（Deribit options / DVOL）与计算器、fixture、触发规则与信号、
-  fear-greed profile / work、工作记录内容、option-skew 作业装配/runtime、manifest 与 agent 声明。存储与 jobs 依赖 `JsonFileStorage` /
+  fear-greed profile / work、工作记录内容、option-skew 作业与写端口绑定、情绪读口与 IPC 响应整形、
+  manifest 与 agent 声明。存储与 jobs 依赖 `JsonFileStorage` /
   `JobRuntime` 注入，包内不写产品 id。
 - **`browser.ts`（浏览器安全纯值入口，`@capabilities/sentiment/browser`）**：产品契约/常量只从这里取；导出
   查询与期权/波动率/工作记录形状、`fearGreedBandLabels` 五档词、`fearGreedStaleAfterMs`（36 小时，单一实现）、
@@ -82,6 +84,8 @@
 
 ### `option-skew/`
 
+- `optionSkewJobId.ts`：`OPTION_SKEW_COLLECT_JOB_ID`（`jobDefinitionIdOf('market-intelligence', 'collect-option-skew')`；
+  §4.1.9 迁移期命名空间豁免，A9/B4 改命名空间后收回）。
 - `deribitOptionsClient.ts`：同一次抓取拿 Deribit BTC/ETH 期权链，只走平台 proxy-aware `fetch`，不新开传输。
 - `deribitDvolClient.ts`：经同一条 `deribit-options` 通道读 BTC/ETH DVOL；只读当前值与采集时刻。
 - `optionSkewCalculator.ts`：从链算 30 天 25Δ 风险反转与失败码；口径读 `optionSkewPolicy`。
@@ -129,6 +133,30 @@
 - `optionSkewWiring.ts`：把 runtime、客户端、两个 JSON store、平台 job runtime 与 options-expiry 写端口装配起来；
   `productId`/`jobId` 由调用方注入。
 - 同目录测试覆盖 runtime 与装配；到期规模写口由产品绑定（见下）。
+
+### `application/`
+
+- `optionSkewPortBindings.ts`：把期权偏斜采集的 options-expiry 写函数绑定到
+  `contracts/optionsExpiryWritePort.ts`；具体的 event-watch 日表写入与产品过渡期旧表 store 由产品旧路径壳注入，
+  包内不 import 产品。未绑时仍由端口抛 `options-expiry-write-port-unregistered`。
+
+### `public-query/`
+
+- `fearGreedDailyPoints.ts`：恐惧贪婪「哪天是哪天、每天值多少」的唯一读口（源日 UTC、同日取最新、最新日严格校验）；
+  `FearGreedPipeline` 只是 `listItems/listMetricEvents` 的结构类型，由调用方注入。
+- `fearGreedSnapshotQuery.ts`：最新一天快照（复用 `readFearGreedDailyPoints`，不与曲线各算一套）。
+- `sentimentOptionsCardPolicy.ts`：情绪期权卡口径（30/90 窗口、一年分位门槛、方向 5 点/停更 2 天/不连续 10 天、
+  死区 0.5）；纯函数 `computeOptionSkewDirection` / `computeFearGreedPercentile` / 日期工具。
+- `sentimentOptionsCardQuery.ts`：恐惧贪婪 + 期权偏斜 + VIX/DVOL/价格叠线的合并卡复合查询；`pipeline`、期权偏斜
+  store 读取、VIX/BTC 收盘/DVOL 读取与源 readiness 全部注入。
+- `sentimentFactProjection.ts`：情绪域进分析快照的两条腿（指数水平/档位/变化/连续天数/分位与期权偏斜事实）；
+  `SentimentProjectionPorts` 注入 `fact` / `pushDivergenceFacts` / `observation` / caveat 码，包内只用
+  `@platform/ai/analysis-run` 的 `AgentFact` 与本包契约。
+
+### `ipc/`
+
+- `sentimentOptionsCardSanitizer.ts`：合并卡 IPC 响应的纯整形（逐字段精确形状、缺键/多键整段回退、四态区分）；
+  IPC 注册接线留产品。
 
 ### `settings/`
 
@@ -197,9 +225,9 @@
 
 | 留产品的东西 | 为什么留 | 到期/收口条件 |
 |---|---|---|
-| `products/market-intelligence/service/intelligence/public-query/{sentimentOptionsCardQuery,fearGreedSnapshotQuery,fearGreedDailyPoints,sentimentOptionsCardPolicy}.ts`、`sentimentFactProjection.ts`、IPC 的 `sentimentOptionsCardSanitizer.ts` | 跨能力聚合：依赖 `IntelligencePipeline`、产品查询契约、日历/宏观读口；§11.5.6 裁定不搬 | 不是迁移漏项；等产品聚合/平台能力接口另行收口 |
-| `products/market-intelligence/service/intelligence/option-skew/{optionSkewPolicy,optionSkewWiring}.ts`、`optionSkewJobId.ts` | 产品薄壳只补 `productId: 'market-intelligence'` 与 `jobId`，保持 `bootstrap` 调用签名 | 平台按启用清单装配作业、身份/job id 由平台注入时删除薄壳（C 阶段） |
-| `products/market-intelligence/service/intelligence/application/optionSkewPortBindings.ts` + 本包 `contracts/optionsExpiryWritePort.ts` | options-expiry 写实现仍归 `event-watch`；本包只声明必需写端口，产品装配绑定现有实现，未绑抛 `options-expiry-write-port-unregistered` | `@capabilities/event-watch` 运行时入口公开 options-expiry 写口后：sentiment 直引并加 `dependsOn: ['event-watch']`，删端口、产品绑定与未绑用例 |
+| 产品旧路径转发壳：`public-query/{sentimentOptionsCardQuery,fearGreedSnapshotQuery,fearGreedDailyPoints,sentimentOptionsCardPolicy,sentimentFactProjection}.ts`、`ipc/sentimentOptionsCardSanitizer.ts` | 读口/整形本体已进包；`sentimentOptionsCardQuery` 壳注入产品源目录的 `deribit-options` readiness，`sentimentFactProjection` 壳注入产品展示读模型的 `fact`/`pushDivergenceFacts`/`observation`/caveat 码，其余三件直接转出包入口；产品调用方这一轮一行不改 | C8 删旧路径时删壳并改产品消费者直引包入口 |
+| `products/market-intelligence/service/intelligence/option-skew/{optionSkewPolicy,optionSkewWiring}.ts` | 产品薄壳只补 `productId: 'market-intelligence'` 与包内 `OPTION_SKEW_COLLECT_JOB_ID`，保持 `bootstrap` 调用签名（`optionSkewJobId` 本体已在包内） | 平台按启用清单装配作业、身份/job id 由平台注入时删除薄壳（C 阶段） |
+| `products/market-intelligence/service/intelligence/application/optionSkewPortBindings.ts` + 本包 `contracts/optionsExpiryWritePort.ts` | options-expiry 写实现仍归 `event-watch` + 产品过渡期旧表 store；绑定逻辑在本包 `application/optionSkewPortBindings.ts`，产品旧路径壳只把具体写函数注入进来，未绑抛 `options-expiry-write-port-unregistered` | `@capabilities/event-watch` 运行时入口公开 options-expiry 写口后：sentiment 直引并加 `dependsOn: ['event-watch']`，删端口、产品绑定壳与未绑用例 |
 | 通用分析运行/编排：`analysisSessionProfiles.ts` 聚合器、`analysisOrchestrator*`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 对包内 `fearGreedWorkLogContentOfRun` 的调用 | 2026-12-20 §4.1 新口径：通用运行机制下沉平台 `platform/ai/analysis-run`，产品只留展示/挂载；本包已提供 fear-greed profile、work、规则与信号 | 平台通用运行器 A0/A9 收口后产品编排删净；本包不再搬 |
 | 产品旧路径转发壳：`analysis/analysisFearGreedWork.ts`、`analysis/analysisSessionProfiles.fearGreed.ts` | 产品消费者（orchestrator/dialogue execution/聚合器）这一轮一行不改；壳分别转出 `@capabilities/sentiment` 的 work 与 `@capabilities/sentiment/browser` 的 profile | C8 删旧路径时删壳并改产品消费者直引包入口 |
 | `products/market-intelligence/desktop/shared/i18n/productText.ts` 的 `analysisWorkspace.triggerOrigin.zodiac.fear-greed`、产品 `analysisConclusionPushBadges` 对应词 | 产品结论详情的触发来源行与十二徽记表读**整张**干支名表，分析推送测试逐项对它；其余 sentiment 专属键已删 | C3/结论详情收口时改读包内码表或统一到名册 |
