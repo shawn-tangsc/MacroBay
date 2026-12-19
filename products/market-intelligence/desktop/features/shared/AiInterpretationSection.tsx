@@ -30,7 +30,7 @@ import './AiInterpretationSection.css'
  * - 元信息那行**只`evidenceRefCount`**，`factCount` 只在审计折叠里（两者不是一个数，不许互换）；
  * - 展示件：不接 IPC、不读客户端；触发与读取由宿主传状态进来。
  */
-export type AiInterpretationState = 'idle' | 'pending' | 'failed' | 'ready'
+export type AiInterpretationState = 'idle' | 'pending' | 'failed' | 'notice' | 'ready'
 
 /**
  * 按 `state` 收窄的判别联合：`ready` 必须带 meta，`failed` 必须带 failure——
@@ -111,7 +111,7 @@ export function AiInterpretationSection(props: AiInterpretationSectionProps): Re
     </div> : null}
 
     {props.state === 'failed' ? (
-      <p className="mi-ai-interpretation__failure">
+      <p className="mi-ai-interpretation__failure" role="status">
         <span>{props.failure.sentence}</span>
         {props.failure.canRetry && props.onRetry !== undefined
           ? <Button className="text-action" onClick={props.onRetry} size="small" type="text">{copy.retry}</Button>
@@ -120,7 +120,7 @@ export function AiInterpretationSection(props: AiInterpretationSectionProps): Re
     ) : null}
 
     {props.state === 'notice' ? (
-      <p className="mi-ai-interpretation__notice" data-ai-interpretation-notice>
+      <p className="mi-ai-interpretation__notice" data-ai-interpretation-notice role="status">
         <span className="mi-ai-interpretation__notice-status">{props.status}</span>
         <span>{props.sentence}</span>
       </p>

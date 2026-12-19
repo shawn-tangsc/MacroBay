@@ -1176,6 +1176,29 @@ describe('AI 解读入口（只读接口驱动）', () => {
     expect(section?.querySelector('button.text-action')).toBeNull()
   })
 
+  it('restart-expired stale lastRun says 已过期 and the restart sentence, not 事件已过时效', async () => {
+    const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.newsInterpretationResult
+    const restartSentence = productText['zh-CN'].pages.intelligence.portal.analysisTimeline.failure.details['restart-expired']
+    stubRead({
+      ...baseRead,
+      state: 'none',
+      evidenceFingerprint: undefined,
+      lastRun: {
+        runId: 'run-restart', status: 'stale',
+        failureCode: 'restart-expired', finishedAt: '2026-12-19T16:16:00.000Z'
+      }
+    })
+    await mountDrawer()
+    await act(async () => {})
+    await act(async () => {})
+    const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
+    expect(section?.getAttribute('data-state')).toBe('notice')
+    expect(section?.textContent).toContain(copy.status.expired)
+    expect(section?.textContent).toContain(restartSentence)
+    expect(section?.textContent).not.toContain(copy.status.stale)
+    expect(section?.querySelector('button.text-action')).toBeNull()
+  })
+
   it('failed lastRun keeps the failure state and the retry, and does not pose as skipped', async () => {
     const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.newsInterpretationResult
     stubRead({

@@ -81,9 +81,17 @@ describe('「AI 解读」结果条文案（R37 §9.4）', () => {
     expect(resolve(skipped.sentenceKey, 'en-US')).toBe('The analyst scored this story too low to continue, so it was not published or pushed.')
     expect(resolve(stale.sentenceKey, 'zh-CN')).toBe('这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。')
     expect(resolve(stale.sentenceKey, 'en-US')).toBe('The event this story reports happened too long ago to interpret, so it was not published or pushed.')
-    // 只给终态（没有 failureCode）也认得出这两个非失败结局。
+    // 只给终态（没有 failureCode）也认得出「已跳过」；stale 必须看 failureCode 才不会把重启过期说成过时效。
     expect(newsInterpretationResultCopy({ status: 'skipped' }).sentenceKey).toBe(skipped.sentenceKey)
-    expect(newsInterpretationResultCopy({ status: 'stale' }).sentenceKey).toBe(stale.sentenceKey)
+    expect(newsInterpretationResultCopy({ status: 'stale' }).sentenceKey).toBe(newsInterpretationResultCopy({}).sentenceKey)
+  })
+
+  it('重启过期的 stale 走「已过期」那句（restart-expired），不是事件过时效', () => {
+    const entry = newsInterpretationResultCopy({ failureCode: 'restart-expired', status: 'stale' })
+    expect(entry.action).toBeNull()
+    expect(entry.sentenceKey).toBe('pages.intelligence.portal.analysisTimeline.failure.details.restart-expired')
+    expect(resolve(entry.sentenceKey, 'zh-CN')).toBe('重启后这次分析已过期，没有再补跑。')
+    expect(resolve(entry.sentenceKey, 'en-US')).toBe('This analysis expired across the restart and was not caught up.')
   })
 
   it('同码的 failed（score-missing）不冒充已跳过：仍落兜底，留给失败态', () => {
@@ -97,8 +105,10 @@ describe('「AI 解读」结果条文案（R37 §9.4）', () => {
     const base = 'pages.intelligence.portal.dashboard.newsInterpretationResult.status'
     expect(resolve(`${base}.skipped`, 'zh-CN')).toBe('已跳过')
     expect(resolve(`${base}.stale`, 'zh-CN')).toBe('事件已过时效')
+    expect(resolve(`${base}.expired`, 'zh-CN')).toBe('已过期')
     expect(resolve(`${base}.skipped`, 'en-US')).toBe('Skipped')
     expect(resolve(`${base}.stale`, 'en-US')).toBe('Past its time window')
+    expect(resolve(`${base}.expired`, 'en-US')).toBe('Expired')
   })
 
   it('「库里没有这条」也有自己那句：找不到不等于不够格', () => {

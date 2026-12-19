@@ -82,7 +82,12 @@ const BY_NOT_ELIGIBLE_REASON: Readonly<Record<NewsInterpretationNotEligibleReaso
 const BY_RUN_FAILURE_CODE: Readonly<Record<string, CopyEntry>> = Object.freeze({
   [MARKET_ANALYSIS_ERROR_CODES.runInterrupted]: state(MARKET_ANALYSIS_ERROR_CODES.runInterrupted),
   [MARKET_ANALYSIS_ERROR_CODES.eventStale]: state(MARKET_ANALYSIS_ERROR_CODES.eventStale),
-  [MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold]: state(MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold)
+  [MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold]: state(MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold),
+  // 平台重启对账写 `stale + restart-expired`：句子属于「已过期」，不是「事件已过时效」。
+  'restart-expired': {
+    sentenceKey: 'pages.intelligence.portal.analysisTimeline.failure.details.restart-expired',
+    action: null
+  }
 })
 
 const BY_INSUFFICIENT: Readonly<Record<NewsInterpretationInsufficientReason, CopyEntry>> = Object.freeze({
@@ -110,9 +115,6 @@ export function newsInterpretationResultCopy(input: Readonly<{
   // 只拿到运行终态（没有 failureCode）时也认得出「已跳过 / 已过时效」：这两个结局不是失败。
   if (input.failureCode === undefined && input.status === 'skipped') {
     return BY_RUN_FAILURE_CODE[MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold]
-  }
-  if (input.failureCode === undefined && input.status === 'stale') {
-    return BY_RUN_FAILURE_CODE[MARKET_ANALYSIS_ERROR_CODES.eventStale]
   }
   if (input.failureCode !== undefined && input.failureCode in BY_CODE) return BY_CODE[input.failureCode as NewsInterpretationFailureCode]
   if (input.failureCode !== undefined && input.failureCode in BY_RUN_FAILURE_CODE) {

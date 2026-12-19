@@ -82,11 +82,18 @@ describe('AiInterpretationSection', () => {
     const host = render({ state: 'notice', status: '已跳过', sentence: '申猴给这条新闻的权重评分不够，后面没有继续解读，也没有推送。' })
     const el = section(host)!
     expect(el.getAttribute('data-state')).toBe('notice')
-    expect(el.querySelector('[data-ai-interpretation-notice]')?.textContent).toContain('已跳过')
+    const notice = el.querySelector('[data-ai-interpretation-notice]')
+    expect(notice?.textContent).toContain('已跳过')
+    expect(notice?.getAttribute('role')).toBe('status')
     expect(el.textContent).toContain('申猴给这条新闻的权重评分不够')
     expect(el.querySelector('button.text-action')).toBeNull()
     expect(el.querySelector('.loading-state')).toBeNull()
     expect(el.querySelector('details')).toBeNull()
+  })
+
+  it('failure announces itself through role=status as well', () => {
+    const host = render({ state: 'failed', failure: { sentence: '这次没等到结果。', canRetry: false } })
+    expect(section(host)?.querySelector('.mi-ai-interpretation__failure')?.getAttribute('role')).toBe('status')
   })
 
   it('ready shows the meta line with the evidence count, the body, and the audit folded away', () => {

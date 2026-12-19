@@ -59,12 +59,16 @@
 .mi-ai-interpretation__notice {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   margin: 0;
   color: var(--muted);
   font-size: var(--font-body);
   line-height: 1.6;
+}
+.mi-ai-interpretation__notice-status {
+  color: var(--text-strong);
+  font-weight: 500;
 }
 .mi-ai-interpretation__audit {
   color: var(--muted);

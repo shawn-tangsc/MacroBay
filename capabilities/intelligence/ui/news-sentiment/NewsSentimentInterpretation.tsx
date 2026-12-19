@@ -66,7 +66,13 @@ export function NewsSentimentInterpretation(props: Readonly<{
     const reason = text(mapped.sentenceKey)
     // 合法低分（skipped）与过时效（stale）不是失败：显示状态词 + 原因句，不给无效重试。
     if (status === 'skipped' || status === 'stale') {
-      const statusWord = text(`pages.intelligence.portal.dashboard.newsInterpretationResult.status.${status}`)
+      // stale 有两种：事件过了时效（analysis-event-stale）与平台重启后过期（restart-expired 等）。
+      const statusKey = status === 'skipped'
+        ? 'pages.intelligence.portal.dashboard.newsInterpretationResult.status.skipped'
+        : view.lastRun.failureCode === 'analysis-event-stale'
+          ? 'pages.intelligence.portal.dashboard.newsInterpretationResult.status.stale'
+          : 'pages.intelligence.portal.dashboard.newsInterpretationResult.status.expired'
+      const statusWord = text(statusKey)
       return <Slot status={statusWord} sentence={reason} state="notice" />
     }
     // 真失败（failed / invalid-output / 被中断等）才保留重试。
