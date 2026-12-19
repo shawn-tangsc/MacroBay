@@ -39,7 +39,7 @@ export type DshPresetSpec = {
   skillDirs?: readonly string[]
   /** 这一档允许用的只读工具（十二生肖来自 12 行表；手写四条不列，保持原样）。 */
   tools?: readonly string[]
-  /** 侧栏颜色（来自角色表生成物，用户 2026-12-11）；缺省回落 violet。 */
+  /** 角色身份色名（来自角色表生成物，用户 2026-12-11）；写进 DS Bot 时经 `dsBotColorOf` 换成它认识的颜色值。 */
   color?: string
   /**
    * 侧栏分组名（用户 2026-12-11：每个模块一个分组，主人与小弟同组）。

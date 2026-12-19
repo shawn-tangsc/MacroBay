@@ -61,6 +61,7 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDir
 import { runRosterOnce } from './dshDsBotRosterRun.ts'
 
 import { DSH_DATA_GUARD, DSH_PRESETS, PERSONA_SCOPE_RULE } from './dshPresets.ts'
+import { dsBotColorOf } from './dshRosterColors.ts'
 import { CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole.ts'
 import { buildDataCommonSense, buildDataHandbook } from './dshDataHandbook.ts'
 import type { ChannelBotSpec } from './dshDsBotChannelBot.ts'
@@ -114,6 +115,7 @@ export type DsBotRosterPlan = {
   id: string
   name: string
   role: string
+  /** 写进 DS Bot `create-bot` 的可接受颜色值（DS Bot 调色板名，或身份色的 `#rrggbb`）。 */
   color: string
   shape: string
   /** 有图片头像时用它（data URL）；没有就退回 shape。 */
@@ -211,8 +213,8 @@ export function buildRosterPlans(input: {
       id,
       name: preset.name,
       role: preset.description,
-      // 颜色来自角色表生成物（用户 2026-12-11）；没配才回落 violet。
-      color: preset.color ?? 'violet',
+      // 颜色来自角色表生成物（用户 2026-12-11）；经 dsBotColorOf 换成 DS Bot 认识的名字或 hex。
+      color: dsBotColorOf(preset.color),
       shape: 'kitty',
       ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
       model: DSH_DS_BOT_MODEL,
@@ -364,7 +366,7 @@ export type RosterDeps = {
     /** 这只 bot 当前挂着的共享能力名（挂技能幂等用）。 */
     capabilities?: readonly string[]
     /**
-     * 这只 bot 现在的侧栏颜色（DS Bot 调色板名字，如 `violet`）。
+     * 这只 bot 现在的侧栏颜色（DS Bot 调色板名字或 `#rrggbb`）。
      * 启动时的配色对齐按「现值 ≠ 计划值才 update-bot」判断——不读它，对齐就永远跳过
      * （用户 2026-12-12 报小弟颜色没变，根因就是这里没读）。
      */
