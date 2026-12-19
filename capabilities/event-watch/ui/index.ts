@@ -99,9 +99,6 @@ export type {
 export { AnalysisDashboardCalendarCard, type AnalysisDashboardCalendarCardText } from './calendar-page/AnalysisDashboardCalendarCard'
 export { CalendarDayDetailLayers } from './calendar-page/CalendarDayDetailLayers'
 export { createCalendarCardDataRuntime } from './calendar-page/calendarCardDataRuntime'
-export type {
-  CalendarDashboardCellEnabledIo, CalendarDashboardFeedStatusClient, CalendarDashboardInjectedProps
-} from './calendar-page/calendarDashboardInjectedProps'
 export {
   formatCalendarEventFactContext, type CalendarEventFactContextResult, type CalendarEventFactContextText
 } from './calendar-page/calendarEventFactContext'
@@ -111,3 +108,4 @@ export { useCalendarDrawerPosition, type CalendarDrawerPosition } from './calend
 export { useCalendarPushUpcoming, type CalendarPushUpcomingState } from './calendar-page/useCalendarPushUpcoming'
 export { useDashboardEconomicCalendar } from './calendar-page/useDashboardEconomicCalendar'
 export { useUnmappedMonthObservations, type UnmappedMonth } from './calendar-page/useUnmappedMonthObservations'
+export { createOxDivisionClient, type OxDivisionClient } from './read/oxDivisionClient'

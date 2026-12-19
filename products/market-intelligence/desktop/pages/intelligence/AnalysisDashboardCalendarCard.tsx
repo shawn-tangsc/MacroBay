@@ -6,8 +6,19 @@ import {
 import type { productText } from '../../shared/i18n/productText'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
+import { formatReadableAnalysisValue, readableAnalysisName } from '@capabilities/briefing/browser'
+import { crossAssetSignedValue } from '@capabilities/market-watch/ui'
+import { formatDashboardNotional } from '@capabilities/derivatives/ui'
+import type { CalendarCardFormat } from '@capabilities/event-watch/ui'
 import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 import { useDataChangeRevision } from './useDataChangeRevision'
+
+const cardFormat: CalendarCardFormat = {
+  readableName: (names, kind, id) => readableAnalysisName(names as never, kind, id),
+  formatValue: (value, unit, locale) => formatReadableAnalysisValue(value, unit, locale),
+  signedValue: crossAssetSignedValue,
+  formatNotional: formatDashboardNotional
+}
 
 export function AnalysisDashboardCalendarCard({ asOf, locale, readReaction, text, selectedEventKey, onOpenCalendar, onSelectEvent }: Readonly<{
   asOf: string
@@ -32,5 +43,6 @@ export function AnalysisDashboardCalendarCard({ asOf, locale, readReaction, text
     onOpenSourcesSettings={openIntelligenceSourcesSettings}
     onOpenCalendar={onOpenCalendar}
     onSelectEvent={onSelectEvent}
+    format={cardFormat}
   />
 }
