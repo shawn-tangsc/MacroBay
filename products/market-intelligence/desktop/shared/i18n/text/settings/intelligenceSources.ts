@@ -1170,6 +1170,10 @@ export const intelligenceSourcesText = {
     'value-shape-rejected': 'Collected, but the value shape was rejected before writing',
   },
   writeFailureAria: 'This row is showing an older value: the last collection succeeded but was never written to the standard table. Reason: {reason}',
+  staleReason: {
+    'no-output': 'This source has had no new items for {hours} hours',
+    'normalize-failing': 'Normalization has failed {count} times in a row'
+  },
   credentialRequiredToEnable: 'Set the API key first',
   credentialRequiredToEnableAria: 'About why this switch cannot be turned on yet',
   providerPending: 'This source is not wired up yet',
