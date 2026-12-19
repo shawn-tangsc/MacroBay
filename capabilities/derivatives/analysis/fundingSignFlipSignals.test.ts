@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { isModuleSignal } from '@capabilities/briefing/browser'
-import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import type { FundingRateHistoryResult } from '../contracts/fundingRateHistoryContracts'
 import { fundingSignFlipRule, fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
 
 const asOf = '2026-11-27T08:10:00.000Z'
