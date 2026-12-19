@@ -27,7 +27,7 @@ export const emptyCrossAssetEventLines: CrossAssetEventLines = Object.freeze({ l
 
 export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, familyNames, labelSeparator, windowStart, windowEnd, asOf }: Readonly<{
   /** The official calendar, read by month: the only place this panel learns what was published. */
-  calendar: Readonly<{ queryMonth: (input: { month: string; asOf: string }) => Promise<unknown> }>
+  calendar?: Readonly<{ queryMonth: (input: { month: string; asOf: string }) => Promise<unknown> }>
   /**
    * The 0xRouter route, read by month and paged, injected by the page (which owns the locale).
    *
@@ -65,6 +65,7 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
   readAsOf.current = asOf
   useEffect(() => {
     const asOf = readAsOf.current
+    const officialCalendar = calendar
     if (!windowStart || !windowEnd || !asOf) return
     let current = true
     const months = calendarMonthsBetween(windowStart, windowEnd)
@@ -73,7 +74,9 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
       const official = month
       return {
         month: months[index] ?? official,
-        page: await calendar.queryMonth({ month: official, asOf }).catch(() => undefined),
+        page: officialCalendar === undefined
+          ? undefined
+          : await officialCalendar.queryMonth({ month: official, asOf }).catch(() => undefined),
         // 读入口给的是整页（事件 + 来源状态）；这里只要事件，来源状态归抽屉。
         market: (await readCalendarMonth?.(month, asOf).catch(() => null))?.events ?? null
       }

@@ -654,7 +654,7 @@ describe('空态与有数据态同宽：靠结构，不靠像素', () => {
   it('keeps the row ⓘ on the same line as the row name, never as its own line', async () => {
     // 用户 2026-11-18：「icon 为啥要换行？放到标题前面或者后面去呀」。判据只认结构 + 样式规则：
     // 名字与 ⓘ 同一个 nowrap 容器、图标 flex:none；不许靠 flex-end / margin-left:auto 推走。
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/market-watch/ui/CrossAssetObservationPanel.css'), 'utf8')
     const at = css.indexOf('.mi-cross-asset__status-table tbody th .mi-cross-asset__row-name {')
     const rule = css.slice(at, css.indexOf('}', at))
     expect(rule).toContain('display: inline-flex')
@@ -683,7 +683,7 @@ describe('空态与有数据态同宽：靠结构，不靠像素', () => {
     // 2026-11-18 那版是「表吃余量、把高度撑满」；2026-11-23 用户看到四行被拉成每行 80 上下之后反过来了：
     // **行按自然高度排，余量留在脚注上方**。happy-dom 没有布局，这里钉结构规则：
     // 左栏仍是列向 flex（右栏那条分隔线要到底）、表不再吃余量、脚注被压到栏底、单元格垂直居中。
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/market-watch/ui/CrossAssetObservationPanel.css'), 'utf8')
     const quoteAt = css.indexOf('.mi-cross-asset__quote {')
     const quoteRule = css.slice(quoteAt, css.indexOf('}', quoteAt))
     expect(quoteRule).toContain('display: flex')
@@ -698,7 +698,7 @@ describe('空态与有数据态同宽：靠结构，不靠像素', () => {
   })
 
   it('pins the card width in CSS and never derives it from content', () => {
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/market-watch/ui/CrossAssetObservationPanel.css'), 'utf8')
     const block = css.slice(css.indexOf('.mi-cross-asset {'), css.indexOf('}', css.indexOf('.mi-cross-asset {')))
     expect(block).toContain('width: 100%')
     expect(block).toContain('min-width: 0')

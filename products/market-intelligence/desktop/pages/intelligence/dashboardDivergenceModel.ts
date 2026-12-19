@@ -2,28 +2,8 @@ import type { DivergenceBound, DivergenceLeg, MarketDivergenceResult } from '../
 import { isMarketDivergenceResult } from '../../../contracts/marketDivergence'
 
 /** What the card renders: the rows it may show, and the pairs it had to refuse. */
-export type DashboardDivergenceViewState =
-  | Readonly<{ state: 'loading' }>
-  | Readonly<{ state: 'unavailable'; reason: 'all-legs-missing' | 'query-failed' | 'invalid-clock' | 'too-large' | 'bad-payload' | 'bad-answer'; missing: readonly DivergenceLeg['id'][] }>
-  | Readonly<{ state: 'empty'; withheld: readonly DivergenceWithheldView[] }>
-  | Readonly<{ state: 'available'; rows: readonly DivergenceRowView[]; withheld: readonly DivergenceWithheldView[] }>
-
-export type DivergenceWithheldView = Readonly<{
-  pairId: string
-  reason: 'window-mismatch' | 'leg-missing' | 'leg-stale' | 'leg-unavailable'
-  leg: DivergenceLeg['id']
-  /** The instant the leg stopped, when the reason is a window mismatch. */
-  observedAt?: string
-}>
-
-export type DivergenceRowView = Readonly<{
-  pairId: string
-  direction: 'bearish' | 'bullish' | 'unpriced'
-  /** `observedAt` rides along so the chip's detail can say how fresh each leg is. */
-  legs: readonly Readonly<{ id: DivergenceLeg['id']; text: string; observedAt: string }>[]
-  /** 判定那一刻用的界，只展示不推导（阈值与配对规则都在契约里）。 */
-  bound?: DivergenceBound
-}>
+import type { DashboardDivergenceViewState, DivergenceRowView, DivergenceWithheldView } from '@capabilities/market-watch/ui'
+export type { DashboardDivergenceViewState, DivergenceRowView, DivergenceWithheldView }
 
 /**
  * Turns the DTO into what the card needs: leg values already formatted, and the reason a pair was

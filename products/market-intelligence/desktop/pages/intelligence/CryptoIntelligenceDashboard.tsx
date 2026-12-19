@@ -405,6 +405,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         onEnable={() => onManageSource({ business: 'dashboard', moduleKey: 'quotes', cellId: dashboardCellId('quotes', 'ust10y') })} />
       {crossAssetClient ? <CrossAssetObservationPanel
         client={crossAssetClient}
+        identity={cardZodiacIdentityFor({ moduleId: 'market-state' }, resolveProductKey)}
         rowStates={rowStates}
         rowStateLabels={rowStateLabels}
         sourceStatusStale={feedView.feedStale && feedView.feedLastSuccessAtMs !== undefined

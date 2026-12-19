@@ -86,7 +86,7 @@ const sentimentReason = text.sentimentNoScoredItems.replace('{leg}', text.legs.s
  * 一张卡上两个解释入口就是又回到「一个读数两个入口」。
  */
 it('keeps exactly one help trigger on the card, and it lives inside the expanded reading', () => {
-  const source = readFileSync('products/market-intelligence/desktop/features/industry/divergence/DivergencePanel.tsx', 'utf8')
+  const source = readFileSync('capabilities/market-watch/ui/DivergencePanel.tsx', 'utf8')
   // 入口是牌子自己（原生按钮 + `aria-expanded` / `aria-controls`），卡面没有第二颗图标触发器。
   expect((source.match(/<IconButton/gu) ?? [])).toHaveLength(1)
   expect((source.match(/<Popover/gu) ?? [])).toHaveLength(1)
@@ -237,7 +237,7 @@ describe('divergence panel · the one summary line', () => {
      * 打包产物过期、类名对不上、别的规则盖掉它，这条都照样绿。所以这个缺陷最终还得靠读者看
      * 一眼才算关；用例只负责「别在下次重构里把复位删掉」。
      */
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/divergence/DivergencePanel.css', 'utf8')
+    const css = readFileSync('capabilities/market-watch/ui/DivergencePanel.css', 'utf8')
     const rule = css.match(/\.mi-divergence__summary \{([^}]*)\}/)?.[1] ?? ''
     expect(rule).toContain('background: transparent')
     expect(rule).toContain('border: 0')
@@ -253,7 +253,7 @@ describe('divergence panel · the one summary line', () => {
   it('gets the card body size and a transparent, borderless box in computed style too', async () => {
     // 把这张卡自己的样式表注入文档再量**计算样式**：上面那条只证明「规则写对了」，
     // 这条证明「这条规则真的落到了这颗按钮上」——删掉复位或丢掉 token，它会红。
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/divergence/DivergencePanel.css', 'utf8')
+    const css = readFileSync('capabilities/market-watch/ui/DivergencePanel.css', 'utf8')
     const style = document.createElement('style')
     style.textContent = css
     document.head.append(style)
@@ -286,7 +286,7 @@ describe('divergence panel · the chip is the control', () => {
    * 悬停整行 `--surface-soft` 且箭头变 `--text`。文案在展开后**不改**：一句事实被换成动词，行里就少一个信息。
    */
   it('draws the chevron on the left, 44 tall, focusable, and keeps the sentence when expanded', async () => {
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/divergence/DivergencePanel.css', 'utf8')
+    const css = readFileSync('capabilities/market-watch/ui/DivergencePanel.css', 'utf8')
     const block = /\.mi-divergence__summary \{([^}]*)\}/u.exec(css)?.[1] ?? ''
     expect(block).toMatch(/height:\s*44px/u)
     expect(block).toMatch(/padding:\s*0 8px/u)
@@ -468,7 +468,7 @@ describe('divergence panel · the rule clause on the muted line', () => {
 
   it('keeps every threshold and distance decision out of the renderer', () => {
     // 渲染层不许出现阈值字面量、也不许自己做百分比换算或取绝对值：那会变成规则的第二份实现。
-    const raw = readFileSync('products/market-intelligence/desktop/features/industry/divergence/DivergencePanel.tsx', 'utf8')
+    const raw = readFileSync('capabilities/market-watch/ui/DivergencePanel.tsx', 'utf8')
     // 注释里的例子（「≥ +3%」）不算实现：只看真正会执行的代码。
     const source = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
     expect(source).not.toMatch(/\+3|−3|\b1%/)
@@ -509,7 +509,7 @@ describe('divergence panel · the explanation sits behind one icon', () => {
 
   it('puts the icon right after a title, never at the row end and never on a bare row', () => {
     // 界面 2026-11-08：展开区的 ⓘ 必须紧跟一行有文字的标题；推到行尾或放进没有文字的行都判红。
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/divergence/DivergencePanel.css', 'utf8')
+    const css = readFileSync('capabilities/market-watch/ui/DivergencePanel.css', 'utf8')
     const head = css.match(/\.mi-divergence__detail-head \{([^}]*)\}/)?.[1] ?? ''
     expect(head).toContain('display: flex')
     expect(head).toContain('gap: 4px')

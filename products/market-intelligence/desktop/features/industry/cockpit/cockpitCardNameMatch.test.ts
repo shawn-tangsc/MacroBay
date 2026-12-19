@@ -30,7 +30,7 @@ describe('卡名与子鼠卡同档', () => {
    * 「卡壳给 12、卡头自身 0、卡头到正文靠卡体 gap 8」这一套，不各写一份 padding。
    */
   it('卡头内边距与卡头→正文间距与子鼠卡同一套（卡壳 12 / 卡头 0 / gap 8）', () => {
-    const cross = read('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css')
+    const cross = read('capabilities/market-watch/ui/CrossAssetObservationPanel.css')
     const ours = read('capabilities/derivatives/ui/cockpit/cockpitCard.css')
     // 卡壳：两边都是 12 的卡内距 + 8 的卡体间距。
     expect(block(cross, '.mi-cross-asset {')).toContain('padding: 12px')
@@ -45,7 +45,7 @@ describe('卡名与子鼠卡同档', () => {
 
   it('font-size / line-height / font-weight 三项与子鼠卡逐字相等', () => {
     const baseline = block(
-      read('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css'),
+      read('capabilities/market-watch/ui/CrossAssetObservationPanel.css'),
       '.mi-cross-asset [data-card-title-with-zodiac]'
     )
     const ours = block(

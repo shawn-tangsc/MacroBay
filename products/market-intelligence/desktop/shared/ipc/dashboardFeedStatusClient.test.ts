@@ -27,7 +27,7 @@ describe('dashboardFeedStatusClient 的诊断码', () => {
     for (const path of [
       'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
       'products/market-intelligence/desktop/pages/intelligence/useDashboardFeedStatus.ts',
-      'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.tsx'
+      'capabilities/market-watch/ui/CrossAssetObservationPanel.tsx'
     ]) {
       expect(source(path), path).not.toMatch(/\.reason\b/)
       expect(source(path), path).not.toContain('notes-unreadable')

@@ -452,9 +452,15 @@ function flatten(node: unknown, prefix: string, into: Map<string, string>): void
   }
 }
 
+/** 面板用到的、原本住在 productText 公共区（不在 crossAsset/divergence 两棵子树）里的键。 */
+const SHARED_KEYS: Record<MarketWatchTextLanguage, Readonly<Record<string, string>>> = {
+  'zh-CN': { 'pages.intelligence.portal.data.retry': '再试一次' },
+  'en-US': { 'pages.intelligence.portal.data.retry': 'Try again' }
+}
+
 const TABLES: Record<MarketWatchTextLanguage, ReadonlyMap<string, string>> = {
-  'zh-CN': (() => { const m = new Map<string, string>(); flatten(marketWatchText['zh-CN'], '', m); return m })(),
-  'en-US': (() => { const m = new Map<string, string>(); flatten(marketWatchText['en-US'], '', m); return m })()
+  'zh-CN': (() => { const m = new Map<string, string>(); flatten(marketWatchText['zh-CN'], '', m); for (const [k, v] of Object.entries(SHARED_KEYS['zh-CN'])) m.set(k, v); return m })(),
+  'en-US': (() => { const m = new Map<string, string>(); flatten(marketWatchText['en-US'], '', m); for (const [k, v] of Object.entries(SHARED_KEYS['en-US'])) m.set(k, v); return m })()
 }
 
 /** 参数替换：`{name}` 由调用方给；缺参数时保留占位。 */

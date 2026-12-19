@@ -28,8 +28,8 @@ const ScopedCrossAssetObservationPanel = (props: Parameters<typeof CrossAssetObs
 
 describe('cross-asset observation workspace', () => {
   it('keeps the status table a table: a class name that already means `display: flex` cost a day', async () => {
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css', 'utf8')
-    const panel = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.tsx', 'utf8')
+    const css = readFileSync('capabilities/market-watch/ui/CrossAssetObservationPanel.css', 'utf8')
+    const panel = readFileSync('capabilities/market-watch/ui/CrossAssetObservationPanel.tsx', 'utf8')
     // `mi-cross-asset__status` is the quote-status line above and is declared `display: flex`. A
     // table wearing that class is not a table: its header and body become two anonymous tables with
     // independent column widths, so the figures never line up with their headings.
@@ -479,7 +479,7 @@ describe('cross-asset observation workspace', () => {
   })
 
   it('owns three responsive layouts, a full-width plot and one dashboard overflow rule', () => {
-    const css = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css', 'utf8')
+    const css = readFileSync('capabilities/market-watch/ui/CrossAssetObservationPanel.css', 'utf8')
     expect(css).toContain('container-type: inline-size')
     expect(css).toContain('@container mi-cross-asset (min-width: 1200px)')
     // The status block carries six columns, so the wide/medium left tracks were widened from

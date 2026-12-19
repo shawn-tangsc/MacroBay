@@ -68,7 +68,7 @@ function distinguishable(left: Hsl, right: Hsl): boolean {
 }
 
 const dashboard = css('pages/intelligence/cryptoDashboard.css')
-const panel = css('features/industry/cross-asset/CrossAssetObservationPanel.css')
+const panel = readFileSync(resolve(process.cwd(), 'capabilities/market-watch/ui/CrossAssetObservationPanel.css'), 'utf8')
 
 describe('the same-anchor chart palette', () => {
   it('owns one explicit colour per line, and the panel names those and nothing else', () => {

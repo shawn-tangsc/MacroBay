@@ -128,7 +128,7 @@ it('still says why it cannot judge when a leg is missing, stale, or the window i
 
 it('is one footnote spanning the panel, not a card, and the correlation closes it at the right edge', async () => {
   // happy-dom 没有版面：几何只能断言成 CSS 规则与 DOM 顺序（设计 142 §7.11）。
-  const css = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css', 'utf8')
+  const css = readFileSync('capabilities/market-watch/ui/CrossAssetObservationPanel.css', 'utf8')
   const rule = css.slice(css.indexOf('.mi-cross-asset__reading {')).split('}')[0]!
   expect(rule).toContain('grid-column: 1 / -1')
   expect(rule).toContain('border-top: 1px solid var(--mi-cross-asset-line)')

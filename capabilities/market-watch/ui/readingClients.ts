@@ -20,6 +20,9 @@ export type CrossAssetObservationClient = Readonly<{
   release: (leaseId: string) => Promise<CrossAssetCommandResult>
   refresh: (leaseId: string) => Promise<CrossAssetCommandResult>
   query: (input: CrossAssetQueryInput) => Promise<CrossAssetObservationQueryResult>
+  getSourceConfiguration: () => Promise<CrossAssetCommandResult>
+  testInterface: () => Promise<CrossAssetCommandResult>
+  cancelInterfaceTest: () => Promise<CrossAssetCommandResult>
 }>
 
 export type MacroMarketSnapshotClient = Readonly<{
