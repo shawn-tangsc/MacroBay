@@ -175,7 +175,7 @@ describe('the mini calendar puts one holiday word on the date row', () => {
    * 颜色只挂在 `data-minical-unreadable` 那一种上——两句同色就等于告诉读者它们是同一类事。
    */
   it('colours the unreadable view sentence with the caution token, not the muted grey', () => {
-    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const styles = readFileSync('capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', 'utf8')
     const rule = styles.slice(styles.indexOf(".mk-minical__markers-off[data-minical-unreadable='true']"))
     expect(rule.length, 'readable-sentence colour rule').toBeGreaterThan(0)
     const body = rule.slice(0, rule.indexOf('}'))
@@ -262,7 +262,7 @@ describe('the mini calendar puts one holiday word on the date row', () => {
    * 3. 颜色只走 token，不写字面量。
    */
   it('draws the frame and the bar with tokens, and no longer sinks the cell with a grey veil', () => {
-    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const styles = readFileSync('capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', 'utf8')
     // 灰罩那条已经不存在（它会把今天的底色盖掉）。
     expect([...styles.matchAll(/\[data-cell-word='[a-zA-Z]+'\]\s*\{[^}]*background/g)]).toHaveLength(0)
     const frame = styles.slice(styles.indexOf("[data-holiday-marker='true']"))

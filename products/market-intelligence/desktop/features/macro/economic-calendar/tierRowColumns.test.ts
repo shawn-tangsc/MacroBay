@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
 const read = (path: string): string =>
   readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '')
 const calendarCss = read('./economicCalendar.css')
-const drawerCss = read('../../../pages/intelligence/macroIndicatorDrawer.css')
+const drawerCss = read('../../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css')
 
 const ruleBody = (css: string, selector: string): string => {
   const match = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} \\{([^}]*)\\}`, 'u').exec(css)

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest'
  * 以 `;` 结束又不以 `@` 开头的，就是跑到选择器外面的声明；深度变负则是多了一个 `}`。
  */
 const desktopRoot = fileURLToPath(new URL('../../../desktop', import.meta.url))
+const drawerStylesRoot = fileURLToPath(new URL('../../../../../capabilities/macro-research/ui/macro-indicator', import.meta.url))
 
 function cssFiles(root: string): readonly string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
@@ -94,7 +95,7 @@ function depthDamage(text: string): readonly string[] {
 describe('月历标题行：内容变宽时先截标题', () => {
   it('lets the heading shrink and truncate instead of pushing the tools out', () => {
     const css = readFileSync(
-      join(desktopRoot, 'pages/intelligence/macroIndicatorDrawer.css'), 'utf8')
+      join(drawerStylesRoot, 'macroIndicatorDrawer.css'), 'utf8')
     const start = css.indexOf('.mk-minical__h h3 {')
     expect(start).toBeGreaterThan(-1)
     const rules = [...css.matchAll(/\.mk-minical__h h3 \{([^}]*)\}/g)].map(match => match[1] ?? '')
@@ -108,14 +109,14 @@ describe('月历标题行：内容变宽时先截标题', () => {
 describe('calendar drawer stylesheets', () => {
   it('never leaves a declaration outside a selector (or a stray brace)', () => {
     const problems: string[] = []
-    for (const file of cssFiles(desktopRoot)) {
+    for (const file of [...cssFiles(desktopRoot), ...cssFiles(drawerStylesRoot)]) {
       const text = readFileSync(file, 'utf8')
-      const relative = file.slice(desktopRoot.length + 1)
+      const relativePath = relative(process.cwd(), file)
       for (const statement of statements(text)) {
         // 顶层以 `;` 结束的只允许 at-语句（`@import` / `@charset`）；其余都是没有选择器的声明。
-        if (!statement.text.startsWith('@')) problems.push(`${relative}:${statement.line} 选择器外的孤立声明 ${JSON.stringify(statement.text.slice(0, 60))}`)
+        if (!statement.text.startsWith('@')) problems.push(`${relativePath}:${statement.line} 选择器外的孤立声明 ${JSON.stringify(statement.text.slice(0, 60))}`)
       }
-      for (const damage of depthDamage(text)) problems.push(`${relative}: ${damage}`)
+      for (const damage of depthDamage(text)) problems.push(`${relativePath}: ${damage}`)
     }
     expect(problems).toEqual([])
   })

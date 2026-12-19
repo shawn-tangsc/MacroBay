@@ -26,7 +26,7 @@ const text = macroIndicatorDrawerText['zh-CN']
 const calendar = productText['zh-CN'].pages.intelligence.portal.calendar
 const cellWords = calendar.holiday.cell
 // 与既有月格用例同一读法：仓根相对路径（vitest 的 `import.meta.url` 在这里不是 file 协议）。
-const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+const styles = readFileSync('capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', 'utf8')
 /** 取一条规则的全部声明，取不到就空串——规则改名时下游断言会红，而不是静默通过。 */
 const ruleOf = (selector: string): string => {
   const start = styles.indexOf(selector)

@@ -15,7 +15,7 @@ import { EventDetailLayer } from '@capabilities/event-watch/ui'
  * 只在抽屉内部比大小，永远压不过挂在 body 上的弹框。
  */
 const css = readFileSync(resolve(process.cwd(),
-  'products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css'), 'utf8')
+  'capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css'), 'utf8')
 
 it('portals the detail to the body so no transformed ancestor can trap it', async () => {
   const host = document.createElement('div')

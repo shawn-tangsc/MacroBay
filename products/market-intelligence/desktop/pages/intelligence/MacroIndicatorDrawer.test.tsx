@@ -184,7 +184,7 @@ describe('key-indicator drawer', () => {
    * 把角标改回绝对定位、或把日期号改成可伸缩，这条即红。
    */
   it('puts the corner badge at the end of the date row, and the date number never shrinks', () => {
-    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const styles = readFileSync('capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', 'utf8')
     const ruleOf = (selector: string): string => {
       const at = styles.indexOf(selector)
       expect(at, selector).toBeGreaterThan(-1)
@@ -209,7 +209,7 @@ describe('key-indicator drawer', () => {
    * 要恢复省略号，先拿真机量出「词确实放不下」，再回来改判据与这条守卫。
    */
   it('never truncates the holiday word with an ellipsis or a clipping box', () => {
-    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const styles = readFileSync('capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', 'utf8')
     const ruleOf = (selector: string): string => {
       const at = styles.indexOf(selector)
       expect(at, selector).toBeGreaterThan(-1)

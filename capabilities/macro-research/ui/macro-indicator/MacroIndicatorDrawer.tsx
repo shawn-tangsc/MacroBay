@@ -25,6 +25,8 @@ import {
 } from './macroIndicatorDrawerModel'
 import type { MacroIndicatorDrawerSlots, OptionsExpiryTierCopy } from './MacroIndicatorDrawerSlots'
 
+import './macroIndicatorDrawer.css'
+
 /**
  * 关键指标 · 预期变化（W3 第⑥层 ④b-2 搬入能力包）。
  *

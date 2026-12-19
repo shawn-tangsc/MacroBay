@@ -329,7 +329,7 @@ it('paints the unreadable holiday sentence in the same caution colour as the dra
   expect(cardRule, '卡片那条读不到的规则').not.toBe('')
   // 抽屉那条：同一句、同一槽、告警色（`macroIndicatorDrawer.css` 里最小日历那一句）。
   const drawerStyles = readFileSync(resolve(process.cwd(),
-    'products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css'), 'utf8')
+    'capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css'), 'utf8')
   const drawerRule = /\.mk-minical__markers-off\[data-minical-unreadable='true'\] \{([^}]*)\}/u.exec(drawerStyles)?.[1] ?? ''
   expect(drawerRule, '抽屉那条读不到的规则').not.toBe('')
   expect(tokenOf(cardRule)).toBe('--caution')

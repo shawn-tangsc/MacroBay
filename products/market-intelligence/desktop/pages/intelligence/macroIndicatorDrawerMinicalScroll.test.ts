@@ -26,7 +26,7 @@ import { minicalGridMinHeight, visibleRowsFor } from '@capabilities/event-watch/
  * 这段判据守的是「不被悄悄改回去」：把 `overflow: auto` 删掉、或把格子的固定行高改成
  * 可伸缩（那会让六行不等高，见 `.mk-minical__grid` 的注释），滚动条就会再长出到抽屉上。
  */
-const css = readFileSync(new URL('./macroIndicatorDrawer.css', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 /** 一条选择器自己的规则体：`a, b { … }` 这种联合规则只在选择器**完整等于**它时才取。 */
 const rulesOf = (selector: string): string =>

@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
  * **它是样式表文本棘轮**：`vitest` 不处理 CSS，量不到计算值；真机观感归界面设计与用户。
  * 这里挡的是「类名又回到没有规则」和「颜色写死」这两件已经发生过的事。
  */
-const css = readFileSync(new URL('./macroIndicatorDrawer.css', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 const rule = (selector: string): string => {
   const match = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} \\{([^}]*)\\}`, 'u').exec(css)

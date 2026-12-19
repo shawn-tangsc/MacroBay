@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
  * 所以这里断的是**样式表文本**：作用域选择器里对 `event-country` 写 `display: none` 即红。
  * 这次就是它：有人为窄列隐藏一格，六个月后另一条线再把它显出来，两边都以为自己是对的。
  */
-const drawerCss = readFileSync(new URL('../../../pages/intelligence/macroIndicatorDrawer.css', import.meta.url), 'utf8')
+const drawerCss = readFileSync(new URL('../../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 const calendarCss = readFileSync(new URL('./economicCalendar.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
