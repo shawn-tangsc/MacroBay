@@ -11,11 +11,12 @@
 | `agents/` | `roles.ts` | 未羊的 agent 声明（唯一真源） |
 | `skills/funds/` | `SKILL.md` | 资金面三步判读技能（流向 → 持续性 → 背离） |
 | `sources/` | 4 生产 + 1 测试 + 1 夹具 | 源身份/策略/节奏、两支解析器（DeFiLlama、CryptoETF） |
-| `contracts/` | 5 生产 + 2 测试 | 资金域纯契约：ETF 流水、稳定币序列、查询 DTO、通知句 |
+| `contracts/` | 6 生产 + 2 测试 | 资金域纯契约：ETF 流水、稳定币序列、查询 DTO、通知句、工作记录声明 |
 | `capital-conditions/` | 8 生产 + 8 测试 | 稳定币口径：抓取、刷新、快照查询、状态、漂移、领先读数 |
 | `etf/` | 5 生产 + 5 测试 + 2 夹具 | ETF 两源窗口、历史解析、合并、定稿修订 |
-| `store/` | 2 生产 + 1 测试 | ETF 当前状态的形状/策略/迁移（`etfCurrentStateSchema.ts`）与 SQLite/内存存储 |
+| `store/` | 3 生产 + 1 测试 | ETF 当前状态的形状/策略/迁移（`etfCurrentStateSchema.ts`）与 SQLite/内存存储；资金面工作记录存储（`capitalWorkRecordStore.ts`） |
 | `signals/` | 1 生产 + 1 测试 | ETF 流出异常信号（`ModuleSignal<'etf-flows'>`） |
+| `analysis/` | 10 生产 + 2 测试 | 资金面分析档位/题面/平静日/触发策略与稳定币信号 producer、工作记录内容 |
 | `ui/` | 29 生产 + 12 测试 + 3 CSS | 资金卡 `CapitalConditionsPanel`、图表/表格/弹层、hooks 与模型 |
 | `settings/` | 6 生产 + 1 测试 | capital 三格源项配置（S3，§3.4.4） |
 | 根 | `capability.manifest.ts`、`index.ts`、`browser.ts`、`README.md` | 声明与三个公开入口 |
@@ -28,7 +29,7 @@
 | 入口 | 给谁 | 管什么 / 允许什么 / 禁止什么 |
 |---|---|---|
 | `index.ts` | 主进程、产品服务 | 运行时唯一入口：manifest、agents 声明、源策略与解析器、契约、capital-conditions、etf、store、signals 与查询契约。**可带 node**（`store/` 用 `node:fs`/`node:sqlite`），**不许转出 `.tsx`/CSS**，也不引 `settings/` |
-| `browser.ts` | 渲染层与主进程的纯值 | 浏览器安全入口：`etfFlowStaleAfterMs`（96h，全仓唯一一份）、`cryptoEtfSourcePolicy`、`etfFlows` 9 符号、`stablecoinDailySeries`、查询类型、通知句、查询策略/校验器、ETF 异常信号纯函数。**不许 import `index.ts`，无 node/react**；G3 按包名显式名单放行（与 `ui/` 的通配刻意不同：browser 决定哪些纯值能进渲染包，逐包人看） |
+| `browser.ts` | 渲染层与主进程的纯值 | 浏览器安全入口：`etfFlowStaleAfterMs`（96h，全仓唯一一份）、`cryptoEtfSourcePolicy`、`etfFlows` 9 符号、`stablecoinDailySeries`、查询类型、通知句、查询策略/校验器、ETF 异常信号纯函数，以及分析档位纯数据（`capitalProfile`、`capitalQuietProfile`、`capitalQuestions`、`capitalQuietDay`）。**不许 import `index.ts`，无 node/react**；G3 按包名显式名单放行（与 `ui/` 的通配刻意不同：browser 决定哪些纯值能进渲染包，逐包人看） |
 | `ui/index.ts` | 产品渲染层 | 渲染层唯一入口：`FundsLedgerUiContext`、`ports`、卡片与图表/表格/弹层、模型、hooks，以及 `settings/` 的 `CapitalSourceSettings`。可 react/antd，**不许拖入 node**（G15′）；产品只能从这里或 `@capabilities/funds-ledger/ui` 取 |
 | `settings/` | 设置中心（经 `ui/index.ts` 转出） | 设置面的组件/模型/文案/读写 client/hooks。整目录只在渲染层使用，**不进根 `index.ts`，不碰 `node:*`，不引自己的 `index.ts`**（G15″）；manifest `settings[].component` 的文件名（去扩展名）就是 `ui/index.ts` 的导出名 |
 
@@ -109,6 +110,9 @@
   渲染层各自显式传它。
 - `capitalFlowNotificationSentences.ts`：资金流通知的两语句子、`netFlowDirection`、`readerDayKey`
   （读者日）以及两语类型；通知编排（事件键、发送）留产品。
+- `workLogActorDeclaration.ts`：本能力主代理人（未羊）的工作记录声明（`fundsLedgerActorDeclaration`：actorKey、
+  启用、payloadSchemaVersion、payload 字段、写点、事件类型与标题键），只依赖平台
+  `@platform/agent-hall/contracts/workLog` 的类型；产品装配期把它注册进 `@platform/agent-hall`。
 
 ### `capital-conditions/`
 
@@ -167,6 +171,42 @@ ETF 两源（主 CryptoETF、备 0xRouter）的读数窗口与定稿修订：
 - `etfCurrentStateStore.ts`：`createEtfCurrentStateStore`（read/compare/replace 当前窗口、历史归档、读失败
   记 `readFailed` 并退空态）、内存/JSON 文件存储与 SQLite 存储（`node:sqlite` + `node:fs`）。**别的能力包
   不许直接读这个库**，一律走本包入口。
+- `capitalWorkRecordStore.ts`：资金面工作记录（`CapitalWorkRecord`）的 SQLite 表建表/读写/按稳定币日查询与
+  `createCapitalWorkRecordStore`；工作记录内容由 `analysis/capitalWorkLogContent*.ts` 生成，产品装配用
+  `analysis/capitalWorkRecordWriter.ts` 写入。
+
+### `analysis/`
+
+资金面（capital / capital-quiet）的分析配置、触发判定与工作记录内容（A1，2026-12-20）：
+
+- `capitalProfile.ts`：capital 分析档位（`SessionProfile`：五问/七问、芯片、四段叙事、题面切片等），只从
+  `capitalQuestions.ts` 与 `@capabilities/shared-contracts` 的档位形状组装；`browser.ts` 导出给产品聚合。
+- `capitalQuietProfile.ts`：capital-quiet 平静日短版档位（三问/结论/观察点/芯片），由平静日判定切换，
+  产品 `analysisSessionDialogueExecution` 按 capability 的 browser 入口选择。
+- `capitalQuestions.ts`：两档的题面问题集（`capitalQuestions` / `capitalQuietQuestions` 与对应
+  `SessionOpenQuestionSet`），全部是 `@capabilities/shared-contracts` 的纯数据。
+- `capitalQuietDay.ts`：平静日判据 `capitalQuietDayPolicy` / `decideCapitalQuietDay`（1 日/7 日变化落噪音带
+  内算 quiet；缺窗口不算平静；与触发阈值不是同一套数）。
+- `stablecoinTriggerPolicy.ts`：稳定币触发阈值 `stablecoinTriggerPolicy` 与 `decideStablecoinTriggers`
+  （三条规则：daily-jump、flow-7d、direction-flip；方向/幅度口径在这里唯一一份）。
+- `capitalStablecoinSignal.ts`：稳定币信号 producer——`capitalStablecoinSignalPolicy`（模块 `capital`、
+  calendar-day、到货规则 + 三条阈值规则）、`buildCapitalStablecoinSignals`、
+  `capitalStablecoinUnavailableSignals`、`createCapitalStablecoinSignalQuery`、`capitalRuleWindowDays`。
+  用 `@capabilities/shared-contracts` 的 `ModuleSignal<'capital'>`/`buildSignalDedupeKey`/`withRuleWindow`/
+  `moduleSignalContract`，不依赖 briefing 的闭集校验；读快照走调用方注入的 `readSnapshot`（产品
+  `attachModuleSignals` 传卡片同一读口）；未就绪给 `unavailable` 与覆盖数，不补数字。
+- `capitalWorkGaps.ts`：资金面工作记录缺口（`capitalWorkGaps` 与 `CapitalGapInput`/`CapitalWorkGap`），按
+  `@capabilities/event-watch/browser` 的交易日判缺日/缺窗口。
+- `capitalWorkRecordWriter.ts`：把分析运行接到 `store/capitalWorkRecordStore.ts` 的写入器
+  `createCapitalWorkWriter`（对象/摘要/缺口等落成 `CapitalWorkRecord`）。
+- `capitalWorkLogContent.ts`：从一份快照与闸门判定生成资金面工作记录的内容（标题参数、摘要、四段正文、
+  触发键、对象），`capitalWorkLogContentOfRun.ts` 从运行库按 runId 取回并解析失败/事实（读 `node:sqlite`）；
+  两者都有测试。
+- 旧路径：产品 `analysis/analysisCapitalQuietDay.ts` 是转发壳；产品 `analysis/analysisSessionProfiles.ts`
+  只是按能力包 browser 入口聚合档位。产品侧 `fundsSkillSteps.test.ts`、`stablecoinTriggerPolicy.test.ts`、
+  `capitalWorkRecordWriter.test.ts`、`capitalWorkContentNoGate.test.ts`、`analysisSessionCapital*.test.ts`
+  仍留作集成用例（读包入口/旧壳）；`signals/capitalStablecoinSignal.ts` 现为转发壳，产品
+  `signals/capitalStablecoinSignal.test.ts` 通过它测同一实现。
 
 ### `signals/`
 
