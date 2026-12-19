@@ -2155,7 +2155,8 @@
 
 /* `focus.sourceId` 定位到的那一行：一条描边即「这是你要找的那一行」。
    只用属性 + CSS，不改 DOM 形状、不加 tabIndex、不做受控选中。 */
-.intelligence-detail-pane [data-source-row][data-focused='true'] {
+.intelligence-detail-pane [data-source-row][data-focused='true'],
+.intelligence-provider-inline-detail [data-source-row][data-focused='true'] {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   border-radius: 6px;
@@ -2181,4 +2182,28 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 8px;
+}
+
+/* 设置抽屉的「数据源」页（C7-2 后用户要求）：详情不再固定在下半屏，而是在选中的来源行下方展开。
+   这一档只把列表撑满抽屉宽度；行、分组标题、行尾状态灯与箭头仍是原样。 */
+.intelligence-catalog-pane--inline {
+  grid-template-rows: minmax(0, 1fr);
+  height: auto;
+  max-height: none;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
+  overflow: visible;
+}
+.intelligence-catalog-pane--inline .intelligence-catalog-list {
+  overflow: visible;
+  padding: 0;
+}
+.intelligence-provider-group[data-expanded='true'] .intelligence-provider-state svg {
+  transform: rotate(90deg);
+}
+.intelligence-provider-inline-detail {
+  margin: 0 0 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--border);
 }

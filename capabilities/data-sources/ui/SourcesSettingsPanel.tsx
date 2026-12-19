@@ -57,11 +57,12 @@ function SourcesSettingsPanelInner(props: SourcesSettingsPanelProps): React.Reac
   const initialFocusProvider = props.initialSourceId === undefined ? undefined : providerOfSource(props.initialSourceId)
 
   useEffect(() => {
+    if (props.pane === 'sources') return
     if (selectedProviderId !== undefined || settingsView === undefined) return
     if (initialFocusProvider !== undefined) return
     const first = settingsView.groups.flatMap((group) => group.providers)[0]
     if (first !== undefined) setSelectedProviderId(first.providerId)
-  }, [settingsView, selectedProviderId, initialFocusProvider])
+  }, [settingsView, selectedProviderId, initialFocusProvider, props.pane])
 
   useEffect(() => {
     if (initialFocusProvider === undefined) return
@@ -93,7 +94,8 @@ function SourcesSettingsPanelInner(props: SourcesSettingsPanelProps): React.Reac
     onRetrySave={settings.retryFailedSave}
     saveFailure={settings.saveFailure}
     onFilterChange={setSourceFilter}
-    onSelectProvider={(providerId) => setSelectedProviderId(providerId)}
+    onSelectProvider={(providerId) => setSelectedProviderId((current) =>
+      props.pane === 'sources' && current === providerId ? undefined : providerId)}
     selectedProviderId={selectedProviderId}
     surface={{
       text: t,

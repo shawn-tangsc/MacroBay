@@ -67,6 +67,41 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
     .flatMap((group) => group.providers)
     .find((entry) => entry.providerId === props.selectedProviderId)
   const { providerId: _selected, ...surface } = props.surface
+  const inlineDetail = props.pane === 'sources'
+  const notices = <>
+    {props.saveFailure === undefined || props.saveFailure === null || props.onRetrySave === undefined
+      ? null
+      : <InlineNotice
+        action={{ labelKey: 'settings.intelligenceSources.saveFailureRetry', onSelect: props.onRetrySave }}
+        resolveText={resolveText}
+        tone="danger">{props.saveFailure}</InlineNotice>}
+    {props.notice}
+  </>
+  const renderDetail = (entry: NonNullable<typeof provider>): ReactElement => (
+    <div className="intelligence-detail-scroll"><SourceConfigSurface
+      {...surface}
+      provider={entry}
+      /* 源项行内动作由宿主运行时提供；本组件只管插槽，不 import 其他能力包（G11）。 */
+      sourceRowAction={(sourceId) => runtime.components.sourceRowAction?.(sourceId) ?? null} /></div>
+  )
+
+  if (inlineDetail) {
+    return <>
+      {notices}
+      <aside className="intelligence-catalog-pane intelligence-catalog-pane--filtered intelligence-catalog-pane--inline">
+        <SettingsSourceTree
+          bare
+          flat
+          filter="all"
+          labels={props.treeLabels}
+          onFilterChange={props.onFilterChange}
+          onSelectProvider={props.onSelectProvider}
+          selectedProviderId={props.selectedProviderId}
+          renderExpanded={renderDetail}
+          view={props.view} />
+      </aside>
+    </>
+  }
 
   return <>
     <aside className="intelligence-catalog-pane intelligence-catalog-pane--filtered">
@@ -92,20 +127,10 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
         view={props.view} />
     </aside>
     <div className="settings-detail-pane intelligence-detail-pane">
-      {props.saveFailure === undefined || props.saveFailure === null || props.onRetrySave === undefined
-        ? null
-        : <InlineNotice
-          action={{ labelKey: 'settings.intelligenceSources.saveFailureRetry', onSelect: props.onRetrySave }}
-          resolveText={resolveText}
-          tone="danger">{props.saveFailure}</InlineNotice>}
-      {props.notice}
+      {notices}
       {provider === undefined
         ? null
-        : <div className="intelligence-detail-scroll"><SourceConfigSurface
-          {...surface}
-          provider={provider}
-          /* 源项行内动作由宿主运行时提供；本组件只管插槽，不 import 其他能力包（G11）。 */
-          sourceRowAction={(sourceId) => runtime.components.sourceRowAction?.(sourceId) ?? null} /></div>}
+        : renderDetail(provider)}
     </div>
   </>
 }

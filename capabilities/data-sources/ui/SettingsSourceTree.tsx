@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
@@ -8,7 +8,7 @@ import { useSourcesSiteUi } from './SourcesUiContext'
 import { catalogMarkerClass } from './browserSafe'
 import { SourceFilterTabs } from './filter/SourceFilterTabs'
 
-import type { SettingsView } from '@capabilities/data-sources'
+import type { ProviderView, SettingsView } from '@capabilities/data-sources'
 import type { SourceCategory } from '@capabilities/data-sources'
 
 export type SourceFilter = 'all' | 'calendar' | 'dashboard' | 'sentiment' | 'pending' | 'advanced' | 'other'
@@ -103,7 +103,7 @@ const CALENDAR_GROUP_KEYS = {
 } as const
 
 /** One flat row per provider; capabilities live in the detail pane. */
-export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilterChange, onSelectProvider, selectedProviderId, view }: {
+export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilterChange, onSelectProvider, selectedProviderId, view, renderExpanded }: {
   /** 只交**列表本体**（不画外层栏与页签）：页签条由 `SourcesSettingsPane` 统一画，切 tab 才不重挂载。 */
   bare?: boolean
   /**
@@ -119,6 +119,8 @@ export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilt
   onSelectProvider: (providerId: string) => void
   selectedProviderId?: string
   view?: SettingsView
+  /** 行内展开的详情（设置抽屉的「数据源」页用）；给了就在选中的那行下方渲染它。 */
+  renderExpanded?: (provider: ProviderView) => ReactNode
 }): React.ReactElement {
   const runtime = useSourcesSiteUi()
   const resolveText = runtime.resolveText
@@ -224,13 +226,18 @@ export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilt
             // ring 是装饰（aria-hidden），读屏听不到「取不到」——把数量补进这一行的可访问名。
             const unavailableCount = provider.sources.filter((source) => source.enabled && source.unavailable !== undefined).length
             const unavailableCountText = unavailableCount === 1 ? labels.unavailableCountOne : labels.unavailableCountOther
-            return <section className="intelligence-provider-group" key={provider.providerId}>
+            const expanded = selectedProviderId === provider.providerId && renderExpanded !== undefined
+            return <section
+              className="intelligence-provider-group"
+              data-expanded={expanded ? 'true' : undefined}
+              key={provider.providerId}>
               {/* 例外登记（ui-spec R1）：这是**两行内容 + 选中态的行容器**，不是命令按钮。
                   antd `Button` 会把子节点包进自己的 span 并带 padding/height，可见形状会变，
                   所以保留原生按钮、不覆写内联样式去模拟；可访问语义补齐：名字取行内文本、
                   键盘可达（原生按钮）、选中态用 `aria-current`。 */}
               <button
                 aria-current={provider.providerId === selectedProviderId ? 'true' : undefined}
+                aria-expanded={renderExpanded === undefined ? undefined : expanded}
                 /* 行状态只给**头像**上色：待接入（优先）→ 灰、全关 → 红、至少一项启用 → 绿。
                    源名与副标题的文字色不跟状态走（用户 2026-11-11）。 */
                 data-provider-state={providerRowState(provider)}
@@ -259,6 +266,11 @@ export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilt
                   <ChevronRight aria-hidden="true" size={13} />
                 </span>
               </button>
+              {expanded
+                ? <div className="intelligence-provider-inline-detail" data-provider-detail={provider.providerId}>
+                  {renderExpanded(provider)}
+                </div>
+                : null}
             </section>
           })}
         </div>
