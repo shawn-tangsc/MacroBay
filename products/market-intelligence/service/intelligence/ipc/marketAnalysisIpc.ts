@@ -2,7 +2,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { latestAttemptView } from '../analysis/latestAttemptView'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
-import { rendererBriefingEntryOf } from '../analysis/analysisTimelineBriefing'
+import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '../analysis/analysisTimelineBroadcast'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
 import { createAnalysisFailedRunReader } from '../analysis/analysisFailedRunRead'

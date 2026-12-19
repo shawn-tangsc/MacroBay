@@ -102,7 +102,7 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   /** The group's own subject (a news headline, a series name) — what the conclusion is about. */
   groupSubject: string | null
 }>
-import type { RendererBriefingEntry } from './analysisTimelineBriefing'
+import type { RendererBriefingEntry } from '@capabilities/briefing/browser'
 import { narrativeSectionsOf } from './analysisTimelineNarrativeSections'
 import { readRunTriggerBasis, type TimelineTriggerBasis } from './analysisTimelineTriggerBasis'
 export type { RendererBriefingEntry }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {getSource } from '../application/providerRegistry'
 import { createAnalysisTimelineService } from './analysisTimelineService'
-import { rendererBriefingEntryOf } from './analysisTimelineBriefing'
+import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 
 describe('analysisTimelineService', () => {
   it('returns renderer-safe paged timeline data with an opaque cursor', () => {

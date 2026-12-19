@@ -60,6 +60,10 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `analystSharedWriting`、`marketAnalysisWorkRecord`、`marketAnalysisEvidenceContracts`、`marketAnalysisRunContracts`、
   `marketAnalysisCaveats`、`marketAnalysisDragonWork`、`newsInterpretationContracts`、`newsAudience`）；产品旧路径均为转发壳。
 
+### `analysis/`
+
+- `analysisTimelineBriefing.ts`：简报自己的分析侧投影——把日报只读投影转成时间线那一行（`RendererBriefingEntry` / `rendererBriefingEntryOf`；一期一条、不造假组 id、失败行只透传原因码），经 `index.ts` 与 `browser.ts` 转出；产品旧路径 `products/market-intelligence/service/intelligence/analysis/analysisTimelineBriefing.ts` 留转发壳指 `browser`，A9 收口删壳。
+
 ### `i18n/`
 
 - `dailyBriefingText.ts`：整页日报两语文案总表（`dailyBriefingText['zh-CN'|'en-US']`；产品
