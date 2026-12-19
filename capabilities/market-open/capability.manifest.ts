@@ -28,7 +28,7 @@ export type MarketOpenCapabilityManifest = Readonly<{
 
 export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
   id: 'market-open',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
   summary: Object.freeze({
     'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',

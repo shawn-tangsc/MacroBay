@@ -41,7 +41,7 @@ describe('market-open 包声明：与产品角色表一致', () => {
 
   it('id、版本、名、依赖齐全，且不含设置面与假入口', () => {
     expect(marketOpenCapabilityManifest.id).toBe('market-open')
-    expect(marketOpenCapabilityManifest.version).toBe(1)
+    expect(marketOpenCapabilityManifest.version).toBe(2)
     expect(marketOpenCapabilityManifest.name['zh-CN']).toBe('开盘钟楼')
     expect(marketOpenCapabilityManifest.name['en-US']).toBe('Market bell')
     expect([...marketOpenCapabilityManifest.dependsOn].sort()).toEqual(
@@ -49,6 +49,13 @@ describe('market-open 包声明：与产品角色表一致', () => {
     )
     expect(marketOpenCapabilityManifest).not.toHaveProperty('settings')
     expect(marketOpenCapabilityManifest).not.toHaveProperty('cards')
+  })
+
+  it('酉鸡的技能指向本包的 session-open 与共享的 plain-speech', () => {
+    expect(marketOpenCapabilityManifest.agents[0]?.skills).toEqual(['session-open', 'plain-speech'])
+    const root = join(import.meta.dirname, '../../..')
+    expect(readFileSync(join(root, 'capabilities/market-open/skills/session-open/SKILL.md'), 'utf8').length).toBeGreaterThan(1000)
+    expect(readFileSync(join(root, 'capabilities/shared-skills/plain-speech/SKILL.md'), 'utf8').length).toBeGreaterThan(1000)
   })
 
   it('双轨期产品角色表仍定义这一行（不提前删表）', () => {

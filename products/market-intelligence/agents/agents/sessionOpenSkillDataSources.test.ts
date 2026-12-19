@@ -9,7 +9,7 @@ import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-
  * 盘口这一档「每一问从哪里取数」写死在 skill 里（用户 2026-12-06 17:3x）：
  * 模型不许自由发挥「这次要查什么」，工具名必须是**能力目录里真实存在的只读工具**。
  */
-const SKILL = readFileSync(join(import.meta.dirname, '..', 'skills', 'session-open', 'SKILL.md'), 'utf8')
+const SKILL = readFileSync(join(import.meta.dirname, '../../../..', 'capabilities', 'market-open', 'skills', 'session-open', 'SKILL.md'), 'utf8')
 const READ_TOOL_IDS: ReadonlySet<string> = new Set(
   intelligenceAgentCapabilities.filter(capability => capability.kind === 'read').map(capability => capability.id)
 )

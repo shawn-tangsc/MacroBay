@@ -28,6 +28,7 @@ export const marketOpenAgentDeclarations: readonly MarketOpenAgentDeclaration[] 
     id: MARKET_OPEN_ROOSTER_AGENT_ID, role: 'lead' as const,
     title: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }),
     roleTitle: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
-    color: 'lime', order: 1000
+    color: 'lime', order: 1000,
+    skills: Object.freeze(['session-open', 'plain-speech'])
   })
 ])
