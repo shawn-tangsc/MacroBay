@@ -622,6 +622,48 @@ export const capabilityRegistry = [
     }
   },
   {
+    id: "market-open",
+    declaration: {
+      "id": "market-open",
+      "version": 2,
+      "name": {
+        "zh-CN": "开盘钟楼",
+        "en-US": "Market bell"
+      },
+      "summary": {
+        "zh-CN": "三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。",
+        "en-US": "The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do."
+      },
+      "dependsOn": [
+        "market-watch",
+        "derivatives",
+        "funds-ledger",
+        "sentiment",
+        "event-watch"
+      ],
+      "agents": [
+        {
+          "id": "zodiac-rooster",
+          "role": "lead",
+          "title": {
+            "zh-CN": "酉鸡",
+            "en-US": "Rooster"
+          },
+          "roleTitle": {
+            "zh-CN": "开盘钟楼",
+            "en-US": "Market bell"
+          },
+          "color": "lime",
+          "order": 1000,
+          "skills": [
+            "session-open",
+            "plain-speech"
+          ]
+        }
+      ]
+    }
+  },
+  {
     id: "market-watch",
     declaration: {
       "id": "market-watch",
@@ -978,4 +1020,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","macro-research","market-watch","retrospect","sentiment","trading-desk","we-media"] as const
+export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","macro-research","market-open","market-watch","retrospect","sentiment","trading-desk","we-media"] as const
