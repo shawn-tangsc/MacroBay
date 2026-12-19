@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fearGreedLegsOf, fearGreedQuestionsOf, fearGreedRerunOf, fearGreedSections, fearGreedWorkOf } from './analysisFearGreedWork'
+import { fearGreedLegsOf, fearGreedQuestionsOf, fearGreedRerunOf, fearGreedSections, fearGreedWorkOf } from './fearGreedWork'
 
 /**
  * 寅虎工作记录（用户 2026-12-09）：三条验收逐条钉住。

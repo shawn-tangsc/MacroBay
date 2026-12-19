@@ -10,6 +10,7 @@ export { parseAlternativeFearGreedPayload } from './sources/alternativeFearGreed
 
 export * from './analysis/fearGreedTriggerPolicy'
 export * from './analysis/fearGreedSignal'
+export * from './analysis/fearGreedWork'
 export * from './analysis/fearGreedWorkLogContent'
 export * from './analysis/fearGreedWorkLogContentOfRun'
 export {
