@@ -31,6 +31,7 @@ products/*  →  capabilities/*  →  platform/*
 | `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、settings、i18n、jobs、health | **是** | `index.ts`（运行时）；`ui/index.ts`（渲染层）；`settings/` 的公开组件由 `ui/index.ts` 转出 |
 | `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、站点配置页 UI | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层） |
 | `capabilities/settings-hub/` | **设置抽屉**通用能力（类 `data-sources`）：抽屉壳、导航/分组、保存栏/脏检查、按能力 `settings` 声明发现模块、通用设置区（转载 `data-sources/ui` 的数据源与运行日志） | **不是** | `@capabilities/settings-hub/ui`（仅渲染层） |
+| `capabilities/shared-contracts/` | 跨能力共享的纯契约与形状：分析档位形状、槽位闭集、模块信号与可读文本等（不含运行期实现） | **不是** | `index.ts` |
 | `capabilities/shared-skills/` | **跨能力共享**的技能（文本与资产，不含代码） | **不是** | `index.ts` |
 | `capabilities/generated/` | 构建期扫描生成的注册表（**不要手改**） | — | — |
 
@@ -55,6 +56,26 @@ manifest 用 `settings` 列出全部设置面（`component` 指向 `./settings/.
 **产品不再持有设置抽屉/设置页**，只留打开/挂载入口与看板排序（设计 §3.4.4）。
 站点级配置（凭据、启用、连接测试、按源限额、健康、运行记录、保留期、来源树与站点详情）仍只在 `data-sources/ui/`；
 产品级设置（AI 分析开关留产品分析时间线的 `MarketAnalysisSettingsDialog`、通知推送开关迁平台通知设置、平台设置）不在能力包里也不进 settings-hub。
+
+## 能力包目录一览（十二个）
+
+每个能力包都由 `capability.manifest.ts` 声明、`index.ts` 作运行时入口、`ui/index.ts` 作渲染层入口；下表写各包顶层目录与关键文件管什么，逐目录、逐关键文件的详细说明以各包自己的 `README.md` 为准。
+
+| 能力包 | 管什么 | 顶层目录 / 关键文件 |
+|---|---|---|
+| `briefing`（卯兔 · 日报社） | 每日简报：契约、生成链与服务、设置、技能与整页 UI | `contracts/`、`schema/`、`service/`、`read/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`index.ts`、`browser.ts` |
+| `data-sources`（数据源底座） | 站点级数据源：站点目录、凭据引用、适配器、连接测试、限额、健康、运行记录、保留期、站点配置 UI | `application/`、`adapters/`、`contracts/`、`retention/`、`schema/`、`storage/`、`store/`、`ui/`；`index.ts`、`browser.ts` |
+| `derivatives`（戌狗 · 合约赌坊） | 永续持仓与资金费率：持仓量、费率、持仓拥挤度、驾驶舱、设置与相关 UI | `open-interest/`、`funding-rate/`、`futures-crowding/`、`cockpit/`、`model/`、`contracts/`、`sources/`、`store/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/` |
+| `event-watch`（丑牛 · 事件监听台） | 日历与事件：宏观日历、日历源项配置、提醒、日历 UI 与相关契约 | `macro-calendar/`、`application/`、`adapters/`、`contracts/`、`schema/`、`settings/`、`agents/`、`skills/`、`ui/` |
+| `funds-ledger`（未羊 · 资金账房） | 资金面：稳定币总量与净流、ETF 净流、资金条件信号、源项与设置 | `capital-conditions/`、`etf/`、`contracts/`、`sources/`、`store/`、`signals/`、`settings/`、`agents/`、`skills/`、`ui/` |
+| `intelligence`（申猴 · 情报黑市） | 情报域：舆情与热点、判读规则、源项与内容处理设置、情报 UI | `news-sentiment/`、`square-hot-topics/`、`judgement/`、`contracts/`、`schema/`、`store/`、`settings/`、`agents/`、`skills/`、`ui/` |
+| `macro-research`（辰龙 · 宏观研究所） | 宏观研究：宏观指标、利率路径、央行政策、宏观序列半、源项与设置 | `macro-market/`、`macro-rates/`、`policy-path/`、`analysis/`、`application/`、`adapters/`、`contracts/`、`signals/`、`schema/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`browser.ts` |
+| `market-open`（酉鸡 · 开盘钟楼） | 三个开盘时点的盘前/盘中判断：盘口 profile 与上下文、到点与补跑 jobs、记录与技能 | `analysis/`、`jobs/`、`records/`、`agents/`、`skills/` |
+| `market-watch`（子鼠 · 行情观察台） | 市场状态：行情解析、宏观行情半、跨资产、K 线、背离、信号/jobs、源项与设置 | `macro-market/`、`cross-asset/`、`market-candles/`、`divergence/`、`analysis/`、`signals/`、`jobs/`、`store/`、`sources/`、`contracts/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`browser.ts` |
+| `retrospect`（午马 · 复盘台） | 午马能力（仓位复盘，尚未启用）：目前只有角色与技能声明 | `agents/`、`skills/` |
+| `sentiment`（寅虎 · 情绪交易所） | 恐惧与贪婪：恐贪指数、期权偏斜、波动率、信号/jobs、源项与设置 | `option-skew/`、`volatility/`、`analysis/`、`jobs/`、`store/`、`sources/`、`contracts/`、`settings/`、`i18n/`、`agents/`、`skills/`、`ui/`；`browser.ts` |
+| `trading-desk`（亥猪 · 交易厅） | 亥猪能力（交易，尚未启用）：目前只有角色与技能声明 | `agents/`、`skills/` |
+| `we-media`（巳蛇 · 新闻编辑部） | 发帖板块：新闻与热点转可发帖子，含契约、工作流、入口、记录、技能与 UI | `workflow/`、`contracts/`、`entry/`、`records/`、`sources/`、`agents/`、`skills/`、`ui/` |
 
 ## 新增一个能力 / 一个角色
 
@@ -92,9 +113,7 @@ lead 每包恰好一个；deputy 必须挂**同包**的 lead（`tools` 可以跨
 
 ## 现状
 
-- `data-sources/` 已迁入（站点登记、源框架、健康、配置页 UI、两个公开入口）。
-- `shared-skills/` 待建（`plain-speech`、`capability-map` 等被多包引用时提升过来）。
-- **十二个能力包尚未建**：它们今天还在 `products/market-intelligence` 里，按包逐个搬；
-  搬完一个，`capabilities/` 下才多一个目录。
+- 十二个能力包目录已全部建立；除 `retrospect`、`trading-desk`（暂只有角色与技能声明）外，其余按能力包逐层迁入，迁移状态以各包 `README.md` 为准。
+- 公共件 `data-sources/`、`settings-hub/`、`shared-contracts/`、`shared-skills/`、`generated/` 在各自 README 中有逐目录说明；`generated/` 由 `pnpm generate:capabilities` 生成，不手改。
 
 详细口径见 `docs-private/02-architecture/capability-layer-design-2026-12-17.md`。
