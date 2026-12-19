@@ -39,3 +39,10 @@ export * from './macro-market/realMarketApiResponseFixtures'
 export * from './macro-market/sourceRefusalRegistry'
 export * from './signals/marketStateRelativeStrength'
 export * from './signals/marketStateSharpMove'
+
+/* 第⑤层纯模块（渲染层可达：规则名等）。 */
+export * from './signals/marketStateRuleNames'
+export * from './signals/marketStateLegRecovery'
+export * from './signals/marketStateRegimeConfirmation'
+export * from './signals/marketStateRegimeClosedLegs'
+export * from './store/marketStateStepNames'
