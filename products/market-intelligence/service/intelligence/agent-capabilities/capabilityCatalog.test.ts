@@ -1,18 +1,30 @@
 import { describe, expect, it } from 'vitest'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities, capabilityAgentToolCapabilities } from './capabilityToolCatalog'
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
     // 42 = 41 + `get_news_material`（2026-12-13 巳蛇直接问申猴要某条新闻的判读素材：只读、一行一个字段）。
-    expect(intelligenceAgentCapabilities).toHaveLength(42)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(42)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(42)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(35)
+    expect(intelligenceAgentCapabilities).toHaveLength(38)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(38)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(38)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(31)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
+  })
+
+  it('keeps the four capability-declared tools in the combined agent view', () => {
+    expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual([
+      'get_macro_market_snapshot',
+      'get_macro_rates_snapshot',
+      'get_policy_path',
+      'get_square_hot_topics'
+    ])
+    expect(allIntelligenceAgentCapabilities).toHaveLength(42)
+    expect(capabilityAgentToolCapabilities.every((capability) => capability.kind === 'read')).toBe(true)
   })
 
   it('gives every capability a bilingual title, a model-facing description, and strict input', () => {

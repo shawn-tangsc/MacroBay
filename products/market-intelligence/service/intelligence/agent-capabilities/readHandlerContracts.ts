@@ -17,8 +17,6 @@ export type ReadHandlerDeps = {
   getAppLanguage: () => Promise<AppLanguage>
   macroCalendarOps: MacroCalendarOps
   crossAssetOps: CrossAssetOps
-  /** The panel's own read, so a tool answer and the card can never disagree. */
-  policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
   /**
    * 新闻素材读口（2026-12-13）：**现取现用**——评分库会重建换实例，不缓存 store 本身。
    * 三态：materials / empty / unreadable；工具据此分别说「取到」「没有这条素材」「读不到素材库」。

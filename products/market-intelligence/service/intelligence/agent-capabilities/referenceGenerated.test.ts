@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { renderReference } from '../../../../../scripts/agentCapabilityReference'
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 
 /**
  * 守卫：**目录改了、生成物没更，就红。**
@@ -17,7 +17,7 @@ describe('工具参考（模型读的那份）必须与目录逐字一致', () =
   it('重新渲染一次与磁盘上的文件完全相同', () => {
     const path = resolve(__dirname, '../../../../../capabilities/data-sources/skills/intelligence-ops/reference.md')
     const onDisk = readFileSync(path, 'utf8')
-    expect(renderReference(intelligenceAgentCapabilities)).toBe(onDisk)
+    expect(renderReference(allIntelligenceAgentCapabilities)).toBe(onDisk)
   })
 
   it('六条新放出的能力都在生成物里（防止生成物落后于目录）', () => {

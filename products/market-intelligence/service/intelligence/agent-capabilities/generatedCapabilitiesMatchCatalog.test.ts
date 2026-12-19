@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 
 /**
  * 旁路生成物与源的一致性（Chief 2026-12-11 第四条守卫）：
@@ -29,7 +29,7 @@ describe('旁路生成物（数据常识的事实来源）', () => {
     const raw = readFileSync(file, 'utf8')
     const generated = (JSON.parse(raw) as { capabilities?: GeneratedCapability[] }).capabilities
     expect(generated, '生成物里没有 capabilities：先跑 pnpm generate:dsh-roles').toBeDefined()
-    const expected = intelligenceAgentCapabilities
+    const expected = allIntelligenceAgentCapabilities
       .filter((capability) => capability.kind === 'read')
       .map((capability) => ({
         id: capability.id,

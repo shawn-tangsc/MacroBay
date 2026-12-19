@@ -9,7 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityToolCatalog'
 import { renderReference } from './agentCapabilityReference'
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -29,8 +29,8 @@ const requiredKeys = (schema: unknown): string[] => {
 }
 
 async function main(): Promise<void> {
-  const next = renderReference(intelligenceAgentCapabilities)
-  const readCapabilities = intelligenceAgentCapabilities
+  const next = renderReference(allIntelligenceAgentCapabilities)
+  const readCapabilities = allIntelligenceAgentCapabilities
     .filter((capability) => capability.kind === 'read')
     .map((capability) => ({
       id: capability.id,
@@ -62,11 +62,11 @@ async function main(): Promise<void> {
     wrote = true
   }
   if (!wrote) {
-    console.log(`agent capability reference is up to date (${intelligenceAgentCapabilities.length} tools)`)
+    console.log(`agent capability reference is up to date (${allIntelligenceAgentCapabilities.length} tools)`)
     return
   }
 
-  console.log(`agent capability reference written (${intelligenceAgentCapabilities.length} tools)`)
+  console.log(`agent capability reference written (${allIntelligenceAgentCapabilities.length} tools)`)
 }
 
 void main().catch((error: unknown) => {

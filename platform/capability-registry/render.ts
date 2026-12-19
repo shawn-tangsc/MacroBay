@@ -263,6 +263,6 @@ ${imports.join('\n')}${imports.length > 0 ? '\n\n' : '\n'}export type GeneratedC
   loadHandler: () => Promise<ProductAgentToolHandler>
 }>
 
-export const capabilityTools: readonly GeneratedCapabilityTool[] = ${table}
+export const capabilityTools = ${table} as const satisfies readonly GeneratedCapabilityTool[]
 `
 }

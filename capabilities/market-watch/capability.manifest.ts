@@ -11,6 +11,7 @@
  * - `settings`（S6 quotes 美元/黄金主备格）与 `cards` 随对应批次补；本批不改行为。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { marketWatchSourceEntries } from './sources/entries'
 import {
   MARKET_WATCH_RAT_AGENT_ID, marketWatchAgentDeclarations, type MarketWatchAgentDeclaration
@@ -28,8 +29,8 @@ export type MarketWatchCapabilityManifest = Readonly<{
   settings?: readonly MarketWatchSettingDeclaration[]
   cards?: readonly MarketWatchCardDeclaration[]
   texts?: Readonly<{ module: string }>
-  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
-  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  entrypoints?: readonly CapabilityEntrypointDeclaration[]
+  internalTools?: readonly CapabilityEntrypointDeclaration[]
 }>
 
 export type MarketWatchSettingDeclaration = Readonly<{
@@ -55,7 +56,13 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
   agents: marketWatchAgentDeclarations,
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
-    Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const })
+    Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const }),
+    Object.freeze({
+      id: 'get_macro_market_snapshot',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/macroMarketSnapshotTool.ts', export: 'macroMarketSnapshotTool' }),
+      handler: Object.freeze({ module: './tools/macroMarketSnapshotTool.ts', export: 'handleGetMacroMarketSnapshot' })
+    })
   ]),
   internalTools: Object.freeze([
     Object.freeze({ id: 'get_market_divergence', access: 'internal' as const })

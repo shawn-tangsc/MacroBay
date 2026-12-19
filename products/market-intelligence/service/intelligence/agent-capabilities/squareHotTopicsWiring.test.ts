@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { handleGetSquareHotTopics, SQUARE_HOT_TOPICS_NOT_CAPTURED, setSquareHotTopicsReader } from '@capabilities/intelligence'
 
 /**
@@ -11,22 +12,23 @@ import { handleGetSquareHotTopics, SQUARE_HOT_TOPICS_NOT_CAPTURED, setSquareHotT
  * 删掉任何一处都要红——只加一处会在注册表一致性审计里被抓，但这里先让它红得更直接。
  */
 describe('get_square_hot_topics 的接线', () => {
-  it('is declared in the capability catalog with the cadence and lag limits in its description', () => {
-    const capability = intelligenceAgentCapabilities.find((entry) => entry.id === 'get_square_hot_topics')
+  it('is declared by the intelligence capability with the cadence and lag limits in its description', () => {
+    const capability = capabilityTools.find((entry) => entry.toolName === 'get_square_hot_topics')
     expect(capability).toBeDefined()
-    expect(capability?.kind).toBe('read')
-    expect(capability?.handlerId).toBe('market-intelligence.get-square-hot-topics')
+    expect(capability?.capabilityId).toBe('intelligence')
+    expect(capability?.metadata.readOnly).toBe(true)
     // 模型会把它当实时行情用，所以粒度与最大滞后必须写在描述里。
-    expect(capability?.description).toContain('30 分钟')
-    expect(capability?.description).toContain('最多滞后一个周期')
+    expect(capability?.metadata.description).toContain('30 分钟')
+    expect(capability?.metadata.description).toContain('最多滞后一个周期')
     // 过期不给数字：描述里必须说清，否则模型会拿旧榜推断盘中变化。
-    expect(capability?.description).toContain('expired')
+    expect(capability?.metadata.description).toContain('expired')
   })
 
-  it('is listed in the product manifest tool table, so the projection has something to project', () => {
-    const tool = marketIntelligenceProductManifest.tools?.find((entry) => entry.id === 'get_square_hot_topics')
-    expect(tool).toBeDefined()
-    expect(tool?.module).toBe('./tools/square-hot-topics')
+  it('is no longer listed as a product tool; the capability declaration owns it', () => {
+    const tool = marketIntelligenceProductManifest.tools?.find((entry) => (entry.id as string) === 'get_square_hot_topics')
+    expect(tool).toBeUndefined()
+    expect(intelligenceAgentCapabilities.some((entry) => entry.id === 'get_square_hot_topics')).toBe(false)
+    expect(marketIntelligenceProductManifest.productAgentTools?.some((entry) => entry.toolName === 'get_square_hot_topics')).toBe(false)
   })
 
   it('answers with a named code when nothing was ever captured, and with the three fields when there is data', async () => {

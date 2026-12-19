@@ -6,6 +6,8 @@ import type { CrossAssetOps, MacroCalendarOps } from '../agent-capabilities/oper
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
+import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import {
   MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS,
   formatMarketAnalysisDataAccessAcceptanceMarker
@@ -367,12 +369,17 @@ describe('market analysis data-access matrix', () => {
 
     expect(manifestToolNames).toEqual(intelligenceAgentCapabilities.map(capability => capability.id))
     expect(manifestToolNames).toContain('get_market_analysis_context')
-    expect(manifestToolNames).toEqual(expect.arrayContaining(['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure']))
+    expect(manifestToolNames).toEqual(expect.arrayContaining(['explain_figure']))
+    expect(manifestToolNames).not.toEqual(expect.arrayContaining([
+      'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'get_square_hot_topics'
+    ]))
+    expect(allIntelligenceAgentCapabilities.map(capability => capability.id)).toEqual(expect.arrayContaining([
+      'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'get_square_hot_topics'
+    ]))
     // 顺序与 manifest 一致；`get_square_hot_topics` 是 350366b0f 加的，本用例的期望当时没跟上
     // （2026-12-07 在 HEAD 上是红的）。补的是期望，不是行为——manifest 本身没动。
     expect(marketIntelligenceProductManifest.tools.map(tool => tool.id)).toEqual([
-      'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path',
-      'get_square_hot_topics', 'explain_figure'
+      'get_market_analysis_context', 'explain_figure'
     ])
     // 断言写成**集合内容与顺序**而不是条数：以后悄悄加一个或删一个都要在这里改一次。
     // 2026-12-07 补：这份期望停在 5 个技能，而 manifest 早已随各档智能体扩到 13 个
@@ -444,9 +451,8 @@ describe('market analysis data-access matrix', () => {
   })
 
   it('names the macro limitations in the tool descriptions the model reads', () => {
-    const tools = marketIntelligenceProductManifest.productAgentTools ?? []
-    const market = tools.find(tool => tool.toolName === 'get_macro_market_snapshot')
-    const rates = tools.find(tool => tool.toolName === 'get_macro_rates_snapshot')
+    const market = capabilityTools.find(tool => tool.toolName === 'get_macro_market_snapshot')?.metadata
+    const rates = capabilityTools.find(tool => tool.toolName === 'get_macro_rates_snapshot')?.metadata
 
     // A model that never opens the admission matrix must still learn the limits from the tool itself.
     expect(market?.description).toContain('synthetic-dollar-index')

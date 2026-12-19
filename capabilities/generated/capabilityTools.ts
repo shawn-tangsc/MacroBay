@@ -3,6 +3,10 @@
 
 import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 import type { ProductAgentToolHandler } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
+import { squareHotTopicsTool as capabilityToolMetadata0 } from "@capabilities/intelligence/tools/squareHotTopicsTool"
+import { macroRatesSnapshotTool as capabilityToolMetadata1 } from "@capabilities/macro-research/tools/macroRatesSnapshotTool"
+import { policyPathTool as capabilityToolMetadata2 } from "@capabilities/macro-research/tools/policyPathTool"
+import { macroMarketSnapshotTool as capabilityToolMetadata3 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
 
 export type GeneratedCapabilityTool = Readonly<{
   capabilityId: string
@@ -11,4 +15,29 @@ export type GeneratedCapabilityTool = Readonly<{
   loadHandler: () => Promise<ProductAgentToolHandler>
 }>
 
-export const capabilityTools: readonly GeneratedCapabilityTool[] = []
+export const capabilityTools = [
+  {
+    capabilityId: "intelligence",
+    toolName: "get_square_hot_topics",
+    metadata: capabilityToolMetadata0,
+    loadHandler: () => import("@capabilities/intelligence/square-hot-topics/squareHotTopicsTool").then((module) => module.handleGetSquareHotTopics)
+  },
+  {
+    capabilityId: "macro-research",
+    toolName: "get_macro_rates_snapshot",
+    metadata: capabilityToolMetadata1,
+    loadHandler: () => import("@capabilities/macro-research/tools/macroRatesSnapshotTool").then((module) => module.handleGetMacroRatesSnapshot)
+  },
+  {
+    capabilityId: "macro-research",
+    toolName: "get_policy_path",
+    metadata: capabilityToolMetadata2,
+    loadHandler: () => import("@capabilities/macro-research/tools/policyPathTool").then((module) => module.handleGetPolicyPath)
+  },
+  {
+    capabilityId: "market-watch",
+    toolName: "get_macro_market_snapshot",
+    metadata: capabilityToolMetadata3,
+    loadHandler: () => import("@capabilities/market-watch/tools/macroMarketSnapshotTool").then((module) => module.handleGetMacroMarketSnapshot)
+  }
+] as const satisfies readonly GeneratedCapabilityTool[]

@@ -13,7 +13,7 @@ import { MODULE_ZODIAC } from './analysisDshRoles'
 import { marketIntelligenceAgents } from './productAgents'
 import { marketIntelligenceSkills } from './agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../desktop/pages/intelligence/analysisPosterBadges'
-import { intelligenceAgentCapabilities } from '../service/intelligence/agent-capabilities/capabilityCatalog'
+import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../service/intelligence/agent-capabilities/capabilityToolCatalog'
 import { DSH_PRESETS } from '@platform/ai/agent/capabilities/roster'
 import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/capabilities/roster'
 

@@ -17,6 +17,7 @@
  *   声明本身不改行为。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { macroResearchSourceEntries } from './sources/entries'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
@@ -44,8 +45,8 @@ export type MacroResearchCapabilityManifest = Readonly<{
   cards: readonly Readonly<{ id: string; component: string }>[]
   surfaces: readonly MacroResearchSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
-  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
-  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  entrypoints?: readonly CapabilityEntrypointDeclaration[]
+  internalTools?: readonly CapabilityEntrypointDeclaration[]
 }>
 
 export type MacroResearchSurfaceDeclaration = Readonly<{
@@ -65,9 +66,18 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   dependsOn: Object.freeze(['event-watch', 'intelligence', 'market-watch']),
   agents: macroResearchAgentDeclarations,
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'get_macro_market_snapshot', access: 'public' as const }),
-    Object.freeze({ id: 'get_macro_rates_snapshot', access: 'public' as const }),
-    Object.freeze({ id: 'get_policy_path', access: 'public' as const })
+    Object.freeze({
+      id: 'get_macro_rates_snapshot',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/macroRatesSnapshotTool.ts', export: 'macroRatesSnapshotTool' }),
+      handler: Object.freeze({ module: './tools/macroRatesSnapshotTool.ts', export: 'handleGetMacroRatesSnapshot' })
+    }),
+    Object.freeze({
+      id: 'get_policy_path',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/policyPathTool.ts', export: 'policyPathTool' }),
+      handler: Object.freeze({ module: './tools/policyPathTool.ts', export: 'handleGetPolicyPath' })
+    })
   ]),
   sources: macroResearchSourceEntries,
   /** 能力设置面（S7）：核心指标屏（指标×源/频率/去数据源入口）+ policy-path 利率格/美债格。 */

@@ -125,69 +125,6 @@ export const marketAnalysisContextInputSchema = {
   }
 } as const
 
-/**
- * The two macro snapshot tools take no arguments: they answer with what the product's store holds
- * *now*, which is what the panel's 市场状态 block renders. They therefore declare no temporal
- * boundary — there is no historical read to bound — and neither may start an analysis on its own
- * (`autoTriggerAllowed` stays false for both sources in the admission matrix).
- */
-export const macroSnapshotEmptyInputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {}
-} as const
-
-export const squareHotTopicsOutputSchema = {
-  type: 'object',
-  required: ['state'],
-  properties: {
-    // 三态：有榜、过期（不给数字）、从没抓到过。
-    state: { type: 'string', enum: ['ok', 'expired', 'not-captured'] },
-    capturedAt: { type: 'string', format: 'date-time' },
-    stale: { type: 'boolean' },
-    rows: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['rank', 'topicTag', 'topicUrl'],
-        properties: {
-          rank: { type: 'number' },
-          topicTag: { type: 'string' },
-          topicUrl: { type: 'string' },
-          coinSymbol: { type: 'string' },
-          coinChange: { type: 'string' },
-          discussingCount: { type: 'number' }
-        }
-      }
-    }
-  }
-} as const
-
-export const macroMarketSnapshotOutputSchema = {
-  type: 'object',
-  required: ['state'],
-  properties: {
-    state: { type: 'string', enum: ['available', 'empty', 'unavailable'] },
-    asOf: { type: 'string', format: 'date-time' },
-    readings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['seriesId', 'level', 'atMs', 'returns'],
-        properties: {
-          seriesId: { type: 'string' },
-          level: { type: 'number' },
-          atMs: { type: 'integer' },
-          returns: { type: 'object' },
-          synthetic: { type: 'boolean' },
-          live: { type: 'object' }
-        }
-      }
-    },
-    caveats: { type: 'array', items: { type: 'string' } }
-  }
-} as const
-
 export const provenanceExplainInputSchema = {
   type: 'object',
   additionalProperties: false,
@@ -207,30 +144,6 @@ export const provenanceExplainOutputSchema = {
     index: { type: 'string' },
     families: { type: 'array', items: { type: 'string' } },
     notOnThisSide: { type: 'array', items: { type: 'string' } }
-  }
-} as const
-
-export const macroRatesSnapshotOutputSchema = {
-  type: 'object',
-  required: ['state'],
-  properties: {
-    state: { type: 'string', enum: ['available', 'empty', 'unavailable'] },
-    asOf: { type: 'string', format: 'date-time' },
-    readings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['seriesId', 'metricKey', 'actual', 'period'],
-        properties: {
-          seriesId: { type: 'string' },
-          metricKey: { type: 'string' },
-          actual: { type: 'number' },
-          previous: { type: 'number' },
-          period: { type: 'string' }
-        }
-      }
-    },
-    caveats: { type: 'array', items: { type: 'string' } }
   }
 } as const
 
@@ -259,28 +172,6 @@ export const marketAnalysisContextOutputSchema = {
 export const marketIntelligenceAgentToolDefaults = {
   timeoutMs: 10_000,
   maxOutputBytes: 64_000
-} as const
-
-/** The policy reading needs a time boundary: the odds are a live number, not a level. */
-export const policyPathInputSchema = {
-  type: 'object',
-  required: ['asOf'],
-  additionalProperties: false,
-  properties: { asOf: { type: 'string', format: 'date-time' } }
-} as const
-
-export const policyPathOutputSchema = {
-  type: 'object',
-  required: ['state'],
-  additionalProperties: true,
-  properties: {
-    state: { enum: ['available', 'unavailable'] },
-    asOf: { type: 'string' },
-    meetingDate: { type: 'string' },
-    failureCode: { type: 'string' },
-    reading: { type: 'object' },
-    caveats: { type: 'array', items: { type: 'string' } }
-  }
 } as const
 
 /**

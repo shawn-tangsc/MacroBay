@@ -11,7 +11,7 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { allAgentRoles, type AgentRole } from '../../../contracts/agentRoleCatalog'
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 
 /** DSH 内置工具（不是产品 MCP 能力）：与 `tools` 分开列，出网与否看这一列。 */
@@ -45,7 +45,7 @@ export type RosterAgentEntry = Readonly<{
 type RosterInput = { agentId?: unknown }
 
 function catalogLabels(language: AppLanguage): ReadonlyMap<string, string> {
-  return new Map(intelligenceAgentCapabilities.map((capability) => [
+  return new Map(allIntelligenceAgentCapabilities.map((capability) => [
     capability.id,
     capability.title[language] ?? capability.title['zh-CN']
   ]))

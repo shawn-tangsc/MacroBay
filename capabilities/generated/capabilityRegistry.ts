@@ -532,7 +532,15 @@ export const capabilityRegistry = [
       "entrypoints": [
         {
           "id": "get_square_hot_topics",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/squareHotTopicsTool.ts",
+            "export": "squareHotTopicsTool"
+          },
+          "handler": {
+            "module": "./square-hot-topics/squareHotTopicsTool.ts",
+            "export": "handleGetSquareHotTopics"
+          }
         },
         {
           "id": "explain_figure",
@@ -656,16 +664,28 @@ export const capabilityRegistry = [
       ],
       "entrypoints": [
         {
-          "id": "get_macro_market_snapshot",
-          "access": "public"
-        },
-        {
           "id": "get_macro_rates_snapshot",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/macroRatesSnapshotTool.ts",
+            "export": "macroRatesSnapshotTool"
+          },
+          "handler": {
+            "module": "./tools/macroRatesSnapshotTool.ts",
+            "export": "handleGetMacroRatesSnapshot"
+          }
         },
         {
           "id": "get_policy_path",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/policyPathTool.ts",
+            "export": "policyPathTool"
+          },
+          "handler": {
+            "module": "./tools/policyPathTool.ts",
+            "export": "handleGetPolicyPath"
+          }
         }
       ],
       "cards": [
@@ -824,6 +844,18 @@ export const capabilityRegistry = [
         {
           "id": "get_market_analysis_context",
           "access": "public"
+        },
+        {
+          "id": "get_macro_market_snapshot",
+          "access": "public",
+          "tool": {
+            "module": "./tools/macroMarketSnapshotTool.ts",
+            "export": "macroMarketSnapshotTool"
+          },
+          "handler": {
+            "module": "./tools/macroMarketSnapshotTool.ts",
+            "export": "handleGetMacroMarketSnapshot"
+          }
         }
       ],
       "internalTools": [

@@ -1,4 +1,4 @@
-import type { CapabilityId } from './capabilityCatalog'
+import type { AllIntelligenceCapabilityId } from './capabilityToolCatalog'
 
 export type ExclusionReason =
   | 'destructive'
@@ -9,10 +9,10 @@ export type ExclusionReason =
   | 'user-private-data'
 
 export type CoverageDecision =
-  | Readonly<{ state: 'exposed'; capabilityId: CapabilityId }>
+  | Readonly<{ state: 'exposed'; capabilityId: AllIntelligenceCapabilityId }>
   | Readonly<{ state: 'excluded'; reason: ExclusionReason }>
 
-const exposed = (capabilityId: CapabilityId): CoverageDecision => ({ state: 'exposed', capabilityId })
+const exposed = (capabilityId: AllIntelligenceCapabilityId): CoverageDecision => ({ state: 'exposed', capabilityId })
 const excluded = (reason: ExclusionReason): CoverageDecision => ({ state: 'excluded', reason })
 
 /**

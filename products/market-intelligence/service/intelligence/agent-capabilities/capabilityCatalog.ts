@@ -1,16 +1,10 @@
 import type { IntelligenceAgentCapability } from './capabilityTypes'
 import {
-  macroMarketSnapshotOutputSchema,
-  macroRatesSnapshotOutputSchema,
-  macroSnapshotEmptyInputSchema,
-  squareHotTopicsOutputSchema,
   marketAnalysisContextInputSchema,
   marketAnalysisContextOutputSchema,
   marketIntelligenceEvidenceInputSchema,
   marketIntelligenceQueryOutputSchema,
   marketIntelligenceTimeBoundInputSchema,
-  policyPathInputSchema,
-  policyPathOutputSchema,
   provenanceExplainInputSchema,
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
@@ -89,45 +83,6 @@ export const intelligenceAgentCapabilities = [
     handlerId: 'market-intelligence.get-market-analysis-context',
     timeoutMs: 5_000,
     maxOutputBytes: ANALYSIS_OUTPUT_BYTES
-  },
-  {
-    id: 'get_macro_market_snapshot',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '美元与黄金快照', 'en-US': 'Dollar and gold snapshot' },
-    description:
-      '读取市场状态块的美元与黄金快照：美元指数最新水平与 15m/1h/4h/24h 窗口变化，以及黄金最新价。限制：美元正线来自 RealMarketAPI 的 ICE 美元指数（dxy-real，5 分钟，与面板同一份存储）；只有该源没有数据点、或本产品用 ICE 篮子合成的 dxy-synthetic 确实比它更新时才回退到合成值（reading 带 synthetic 标记，结果带 synthetic-dollar-index caveat），合成值不得当作官方 ICE 指数引用；真实那条停在收盘（例如周末 FX 休市）时仍显示它，不换仪器；黄金的 live 价是未收盘的实时 tick（约 90 秒新鲜度），不是已收盘 bar，也不参与任何窗口计算；窗口缺失表示该序列无法回答该窗口，不代表 0。数据是「现在」的读数，没有历史 asOf 参数。只读，不触发分析。',
-    inputSchema: macroSnapshotEmptyInputSchema,
-    outputSchema: macroMarketSnapshotOutputSchema,
-    handlerId: 'market-intelligence.get-macro-market-snapshot',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'get_macro_rates_snapshot',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '美债日频利率', 'en-US': 'Daily rates snapshot' },
-    description:
-      '读取 FRED 的四条日频利率序列：10Y 名义收益率(DGS10)、10Y 实际利率(DFII10)、2Y 收益率(DGS2)、10Y 盈亏平衡通胀(T10YIE)，每条带观察日 period(YYYY-MM-DD)与可用时的上一交易日 previous。限制：这是官方**日频收盘**，每个交易日一个观测，可能滞后数个交易日，周末与美国休市日没有新值；它不能解释盘中波动，结果带 official-daily-close caveat；previous 缺失表示没有上一交易日读数，不是 0；没有读数的序列直接缺席（该行显示未接入），不会以 0 或上一日值填充。数据是「现在」的读数，没有历史 asOf 参数。只读，不触发分析。',
-    inputSchema: macroSnapshotEmptyInputSchema,
-    outputSchema: macroRatesSnapshotOutputSchema,
-    handlerId: 'market-intelligence.get-macro-rates-snapshot',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'get_policy_path',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': 'Fed 利率路径', 'en-US': 'Fed policy path' },
-    description:
-      '读取下一次 FOMC 会议的政策读数：目标区间、会议日期与剩余天数、预测市场对「最可能那一档」的定价（当前值、24h 变化、近 30 日区间、买卖价）、最新一份 SEP 的中位数路径与本年区间，以及上次决议的票型与反对票。限制：概率是预测市场的**成交价格**，不是模型预测，也不代表结果；24h 变化需要至少一天的观测，序列不足时该字段缺席而不是 0；SEP 属于**最近一次发布预测的会议**（可能早于下一次会议数月），必须带 asOf 引用；目标区间在声明尚未解析时回落 FRED 已发布的 DFEDTARU/L；staleness 为 live/delayed/stale/unavailable，表示报价新鲜度而非数据完整性。只读，不触发分析。',
-    inputSchema: policyPathInputSchema,
-    outputSchema: policyPathOutputSchema,
-    handlerId: 'market-intelligence.get-policy-path',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
   },
   {
     id: 'explain_figure',
@@ -457,23 +412,6 @@ export const intelligenceAgentCapabilities = [
     inputSchema: requestSourceCredentialInputSchema,
     outputSchema: requestSourceCredentialOutputSchema,
     handlerId: 'market-intelligence.request-source-credential',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'get_square_hot_topics',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '广场热门话题', 'en-US': 'Square hot topics' },
-    description:
-      '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。'
-      + '限制：采集粒度 30 分钟一次，最多滞后一个周期；返回 capturedAt（最近一次成功抓到的时间）与 stale；'
-      + '每一行的数值都是该行自己的读数，缺失的字段不会以 0 或他行的值出现（不要把它解释成源侧没有差异）；'
-      + '过期时 state 为 expired 且**不返回 rows**，不要拿它当实时行情；从没抓到过时 state 为 not-captured，'
-      + '那与「今天没有热门话题」是两件事。只读，不触发采集。',
-    inputSchema: macroSnapshotEmptyInputSchema,
-    outputSchema: squareHotTopicsOutputSchema,
-    handlerId: 'market-intelligence.get-square-hot-topics',
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },

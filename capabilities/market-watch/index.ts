@@ -133,3 +133,9 @@ export { marketWatchAgentRoles } from './agents/roles'
 export { marketWatchActorDeclaration } from './contracts/workLogActorDeclaration'
 
 export * from './store/workLogFacts'
+
+export {
+  handleGetMacroMarketSnapshot,
+  macroMarketSnapshotTool,
+  setMacroMarketSnapshotToolReader
+} from './tools/macroMarketSnapshotTool'

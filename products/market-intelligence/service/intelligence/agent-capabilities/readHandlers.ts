@@ -1,5 +1,5 @@
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { canonicalAsOfOf } from './readAsOfNormalization'
 import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { IntelligenceModule } from '../intelligenceModule'
@@ -363,7 +363,7 @@ export async function handleDescribeIntelligenceCapabilities(
     .filter((candidate) => domain === 'all' || domain === candidate)
     .map((candidate) => ({
       domain: candidate,
-      capabilities: intelligenceAgentCapabilities
+      capabilities: allIntelligenceAgentCapabilities
         .filter((capability) => capability.domain === candidate)
         .map((capability) => ({
           id: capability.id,

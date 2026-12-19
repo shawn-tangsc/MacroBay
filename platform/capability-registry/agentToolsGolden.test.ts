@@ -46,7 +46,7 @@ const EXPECTED_ENTRYPOINTS: Readonly<Record<string, string>> = Object.freeze({
   get_funding_rate_history: 'derivatives:public',
   get_intelligence_timeline: 'intelligence:public',
   get_latest_conclusion: 'intelligence:public',
-  get_macro_market_snapshot: 'macro-research:public',
+  get_macro_market_snapshot: 'market-watch:public',
   get_macro_rates_snapshot: 'macro-research:public',
   get_market_analysis_context: 'market-watch:public',
   get_market_divergence: 'market-watch:internal',

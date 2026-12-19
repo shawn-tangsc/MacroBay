@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import type { CapabilityId } from './capabilityCatalog'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { intelligenceCapabilityCoverage, type ExclusionReason } from './capabilityCoverage'
 
 const EXCLUSION_REASONS: readonly ExclusionReason[] = [
@@ -25,7 +26,7 @@ describe('intelligence capability coverage', () => {
   })
 
   it('exposes only capabilities that exist in the catalog', () => {
-    const capabilityIds = new Set<string>(intelligenceAgentCapabilities.map((capability) => capability.id))
+    const capabilityIds = new Set<string>(allIntelligenceAgentCapabilities.map((capability) => capability.id))
     for (const [method, decision] of Object.entries(intelligenceCapabilityCoverage)) {
       if (decision.state !== 'exposed') continue
       expect(capabilityIds.has(decision.capabilityId), `${method} points at unknown capability`).toBe(true)

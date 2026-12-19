@@ -51,7 +51,6 @@ import {
 import { handleGetAgentRoster } from './readRosterHandler'
 import { handleGetPriceCandles } from './readPriceCandlesHandler'
 import { createPriceCandlesAccess, type PriceCandlesAccess } from '@capabilities/market-watch'
-import { handleGetPolicyPath } from './readPolicyPathHandler'
 import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 import {
   handleGetCapitalConditionsSnapshot,
@@ -70,7 +69,6 @@ export type IntelligenceAgentToolHandlerDeps = {
   getAppLanguage?: () => Promise<AppLanguage>
   macroCalendarOps: MacroCalendarOps
   crossAssetOps: CrossAssetOps
-  policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
   /** 新闻素材读口（现取现用）：store 由装配根给，handler 不自己开库。 */
   newsMaterials?: (itemId: string) => import('@capabilities/intelligence').NewsMaterialReadResult
   /** Test seam; production opens the product-owned audit store lazily on the first write. */
@@ -85,7 +83,6 @@ type HandlerFactoryDeps = {
   getAppLanguage: () => Promise<AppLanguage>
   adapterHandlers: ReadonlyMap<string, ProductAgentToolHandlerRegistration>
   writeDeps: WriteHandlerDeps
-  policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
 }
 
 type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
@@ -100,10 +97,6 @@ type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
  */
 const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_market_analysis_context: adapter('market-intelligence.get-market-analysis-context'),
-  get_macro_market_snapshot: adapter('market-intelligence.get-macro-market-snapshot'),
-  get_macro_rates_snapshot: adapter('market-intelligence.get-macro-rates-snapshot'),
-  get_square_hot_topics: adapter('market-intelligence.get-square-hot-topics'),
-  get_policy_path: read(handleGetPolicyPath),
   // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
   search_release_value: read(handleSearchReleaseValue),
   explain_figure: adapter('market-intelligence.explain-figure'),
@@ -204,7 +197,7 @@ export function registerIntelligenceAgentToolHandlers(
     }
     const guarded: GuardedHandler = wrapProductToolHandler({
       capability,
-      handle: factory({ priceCandles, ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
+      handle: factory({ priceCandles, ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps }),
       actionRules: intelligenceWriteActionRules[capability.id]
     })
     if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
@@ -238,8 +231,7 @@ function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown
       ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }),
       getAppLanguage: deps.getAppLanguage,
       macroCalendarOps: deps.writeDeps.macroCalendarOps,
-      crossAssetOps: deps.writeDeps.crossAssetOps,
-      ...(deps.policyPath ? { policyPath: deps.policyPath } : {})
+      crossAssetOps: deps.writeDeps.crossAssetOps
     })
 }
 

@@ -8,8 +8,6 @@ import { provenanceExplainTool } from '../../../tools/provenance-explain'
 import { explainFigure } from '../provenance/traceabilityExplain'
 import { buildProvenanceIndex, renderProvenanceIndex } from '../provenance/traceabilityIndex'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
-import { registerMacroSnapshotProductTools } from './registerMacroSnapshotProductTools'
-import { handleGetSquareHotTopics } from '@capabilities/intelligence'
 import type {
   EvidenceExcerptQueryInput,
   MarketIntelligenceTimeBoundQueryInput
@@ -33,14 +31,6 @@ export function registerIntelligenceProductTools(
   const publicQueryService = () => intelligenceModule.publicQueryService
 
   registerMarketAnalysisProductTool(register, publicQueryService)
-  registerMacroSnapshotProductTools(register, publicQueryService)
-
-  // 广场热门话题：只读已落库那一版（30 分钟一次采集），不在这里触发抓取。
-  register({
-    productId: PRODUCT_ID,
-    handlerId: 'market-intelligence.get-square-hot-topics',
-    handle: async () => handleGetSquareHotTopics()
-  })
 
   register({
     productId: PRODUCT_ID,

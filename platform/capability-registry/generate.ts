@@ -61,6 +61,12 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function toolModuleExists(directory: string, modulePath: string): boolean {
+  const path = resolve(directory, modulePath)
+  if (existsSync(path)) return true
+  return ['.ts', '.tsx', '.js', '.mjs'].some((suffix) => existsSync(`${path}${suffix}`))
+}
+
 /** 生成期审计能力工具元数据（含模块引用）与 handler 声明；不完整直接失败。 */
 export async function auditCapabilityTools(capabilities: readonly DiscoveredCapability[]): Promise<void> {
   const seenToolNames = new Map<string, string>()
@@ -70,7 +76,7 @@ export async function auditCapabilityTools(capabilities: readonly DiscoveredCapa
       let metadata: unknown = item.tool
       if (isToolModuleRef(item.tool)) {
         const path = resolve(directory, item.tool.module)
-        if (!existsSync(path)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 元数据模块不存在 ${item.tool.module}`)
+        if (!toolModuleExists(directory, item.tool.module)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 元数据模块不存在 ${item.tool.module}`)
         const module = (await import(pathToFileURL(path).href)) as Record<string, unknown>
         metadata = module[item.tool.export]
         if (metadata === undefined) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 元数据导出不存在 ${item.tool.export}`)
@@ -83,6 +89,8 @@ export async function auditCapabilityTools(capabilities: readonly DiscoveredCapa
       if (typeof metadata.requiresTemporalBoundary !== 'boolean') throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": requiresTemporalBoundary 必填`)
       if (!['never', 'on-sensitive', 'always'].includes(String(metadata.requiresApproval))) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": requiresApproval 非法`)
       if (item.handler === undefined) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 缺少 handler`)
+      const handlerModule = typeof item.handler === 'string' ? item.handler : item.handler.module
+      if (!toolModuleExists(directory, handlerModule)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": handler 模块不存在 ${handlerModule}`)
       const previous = seenToolNames.get(item.id)
       if (previous !== undefined && previous !== capabilityId) throw new CapabilityRegistryValidationError(`capability tool id "${item.id}" 同时出现在 "${previous}" 与 "${capabilityId}"`)
       seenToolNames.set(item.id, capabilityId)

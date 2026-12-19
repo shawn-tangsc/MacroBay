@@ -97,11 +97,15 @@ import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
 import { wirePostGenerationStack } from '@capabilities/we-media'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
-import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
+import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from './intelligence/provenance/registerProvenanceIpc'
-import { createMacroRatesSnapshotQuery } from '@capabilities/macro-research'
+import {
+  createMacroRatesSnapshotQuery,
+  setMacroRatesSnapshotToolReader,
+  setPolicyPathToolReader
+} from '@capabilities/macro-research'
 import { createDashboardSourceConnectionService } from './intelligence/application/dashboardSourceConnectionService'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
 import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch/browser'
@@ -242,6 +246,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readTargetRange: () => readPublishedTargetRange(intelligenceModule.pipeline.listMetricEvents())
   })
   intelligenceModule.setPolicyPathQuery(policyPathQueryService)
+  setPolicyPathToolReader((input) => policyPathQueryService.read(input))
   policyPathRuntime.start()
   sourceEnableListeners.set('policy-path-market', () => { void policyPathRuntime.sync() })
   // 期权偏斜（合并卡右半）：采集归产品自有作业（一小时一轮），开关一拨就排期/撤期；
@@ -544,6 +549,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // from the table the reader is looking at.
   intelligenceModule.publicQueryService.setMacroMarketSnapshotQuery({ snapshot: macroMarketSnapshot.snapshot })
   intelligenceModule.publicQueryService.setMacroRatesSnapshotQuery({ snapshot: macroRatesSnapshot.snapshot })
+  setMacroMarketSnapshotToolReader(() => intelligenceModule.publicQueryService.queryMacroMarketSnapshot())
+  setMacroRatesSnapshotToolReader(() => intelligenceModule.publicQueryService.queryMacroRatesSnapshot())
   intelligenceModule.publicQueryService.setMacroHistoryAsOfQuery(macroHistoryAsOf)
   // Start only now that the socket constructor is bound: a first reconcile before this would fail
   // once and then sit in backoff for a whole profile-check interval.
@@ -622,7 +629,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     intelligenceModule,
     getAppLanguage: deps.getAppLanguage,
     macroCalendarOps,
-    crossAssetOps,
-    policyPath: { read: (input: { asOf: string }) => policyPathQueryService.read(input) }
+    crossAssetOps
   })
 }

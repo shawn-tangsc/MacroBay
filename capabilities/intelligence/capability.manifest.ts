@@ -27,6 +27,7 @@
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { intelligenceSourceEntries } from './sources/entries'
 import {
   INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration
@@ -56,10 +57,10 @@ export type IntelligenceCapabilityManifest = Readonly<{
   settings: readonly IntelligenceSettingDeclaration[]
   agents: readonly IntelligenceAgentDeclaration[]
   /** 包内可按 id 触达的入口；目前只有广场热点那个只读工具。 */
-  entrypoints: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  entrypoints: readonly CapabilityEntrypointDeclaration[]
   /** 渲染层卡片；component 是包内相对路径（相对能力包根目录）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
-  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  internalTools?: readonly CapabilityEntrypointDeclaration[]
 }>
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
@@ -83,7 +84,12 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   ]),
   agents: intelligenceAgentDeclarations,
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'get_square_hot_topics', access: 'public' as const }),
+    Object.freeze({
+      id: 'get_square_hot_topics',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/squareHotTopicsTool.ts', export: 'squareHotTopicsTool' }),
+      handler: Object.freeze({ module: './square-hot-topics/squareHotTopicsTool.ts', export: 'handleGetSquareHotTopics' })
+    }),
     Object.freeze({ id: 'explain_figure', access: 'public' as const }),
     Object.freeze({ id: 'get_daily_pulse', access: 'public' as const }),
     Object.freeze({ id: 'get_evidence_excerpt', access: 'public' as const }),

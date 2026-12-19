@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { validateCapabilityInput } from './strictInputGuard'
 
 /**

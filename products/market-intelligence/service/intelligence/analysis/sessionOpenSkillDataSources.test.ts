@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
+import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 
 /**
  * 盘口这一档「每一问从哪里取数」写死在 skill 里（用户 2026-12-06 17:3x）：
