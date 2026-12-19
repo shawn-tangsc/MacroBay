@@ -18,6 +18,7 @@ export * from './public-query/fearGreedDailyPoints'
 export * from './public-query/fearGreedSnapshotQuery'
 export * from './public-query/sentimentOptionsCardPolicy'
 export * from './public-query/sentimentOptionsCardQuery'
+export * from './public-query/sentimentFactProjection'
 export * from './ipc/sentimentOptionsCardSanitizer'
 export {
   wireOptionSkew, type OptionSkewWiring, type OptionSkewWiringDeps
