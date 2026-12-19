@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { POLICY_PATH_OUTCOMES, type PolicyPathDistribution } from '../../../contracts/policyPath'
+import { POLICY_PATH_OUTCOMES, type PolicyPathDistribution } from '../contracts/policyPath'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import { createUstRatesSignalQuery, curveReadingOf, pathReadingOf } from './ustRatesSignal'
