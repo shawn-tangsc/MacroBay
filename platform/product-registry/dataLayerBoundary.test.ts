@@ -116,8 +116,19 @@ export function capabilityProductViolations(
     }
     // 用例可以拿产品 id 当夹具（真实集成断言），生产文件不行——与 productBoundary 同一条尺子。
     if (/\.test\.(?:ts|tsx)$/u.test(path)) continue
+    // §4.1.9 裁定：拥有 handler 的能力包用 jobDefinitionIdOf(namespace, suffix) 声明迁移期 job id，
+    // 此时 namespace 仍是产品旧前缀；只豁免这一处调用，A9/B4 改命名空间后收回。
+    const sanctionedJobIds = source.replace(
+      /jobDefinitionIdOf\(\s*(['"])[^'"]+\1\s*,\s*(['"])[^'"]+\2\s*\)/gu,
+      'jobDefinitionIdOf(...)'
+    )
+    // 生成注册表里的 jobs[].id 是各能力 manifest 的声明投影，迁移期仍旧带产品前缀；
+    // 只豁免 `"id": "<namespace>.<suffix>"` 这一形，生成物外的源码仍按原口径。
+    const scanned = path === 'capabilities/generated/capabilityRegistry.ts'
+      ? sanctionedJobIds.replace(/"id":\s*"[a-z0-9-]+\.[A-Za-z0-9_-]+"/gu, '"id": "<job-id>"')
+      : sanctionedJobIds
     for (const token of tokens) {
-      if (tokenPattern(token).test(source)) offenders.push(`${path} names the product token "${token}"`)
+      if (tokenPattern(token).test(scanned)) offenders.push(`${path} names the product token "${token}"`)
     }
   }
   return offenders
@@ -140,6 +151,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
       }
       if (
         CAPABILITY_ENTRY.test(target)
+        || CAPABILITY_GENERATED_ENTRY.test(target)
         || CAPABILITY_UI_ENTRY.test(target)
         || DATA_SOURCES_UI_ENTRY.test(target)
         || DATA_SOURCES_BROWSER_ENTRY.test(target)

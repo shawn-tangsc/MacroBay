@@ -169,3 +169,4 @@ export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntr
 export { createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
 export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'
 export { registerSourceServiceDefaults, requireSourceServiceDefaults, sourceServices, type SourceServiceDefaults } from './application/sourceServices'
+export * from './contracts/jobIds'

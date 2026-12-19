@@ -195,3 +195,4 @@ export { briefingWriteDecision, runBackfill, type WorkLogBriefingContent } from 
 
 /* A9：简报自己的分析侧投影（时间线的日报行）。 */
 export * from './analysis/analysisTimelineBriefing'
+export * from './jobs/ids'

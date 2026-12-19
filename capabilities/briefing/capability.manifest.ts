@@ -14,6 +14,7 @@
 import {
   BRIEFING_RABBIT_AGENT_ID, briefingAgentDeclarations, type BriefingAgentDeclaration
 } from './agents/roles'
+import { DAILY_BRIEFING_JOB } from './jobs/ids'
 
 export { BRIEFING_RABBIT_AGENT_ID, briefingAgentDeclarations, type BriefingAgentDeclaration }
 
@@ -31,14 +32,16 @@ export type BriefingCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly BriefingAgentDeclaration[]
   settings: readonly BriefingSettingDeclaration[]
+  jobs: readonly Readonly<{ id: string }>[]
 }>
 
 export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.freeze({
   id: 'briefing',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '日报社', 'en-US': 'Daily briefing' }),
   dependsOn: Object.freeze([]),
   agents: briefingAgentDeclarations,
+  jobs: Object.freeze([Object.freeze({ id: DAILY_BRIEFING_JOB })]),
   settings: Object.freeze([
     Object.freeze({
       id: 'daily-briefing',

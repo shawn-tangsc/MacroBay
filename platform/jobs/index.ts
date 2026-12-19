@@ -1,4 +1,5 @@
 export * from './contracts/jobTypes'
+export * from './contracts/jobIds'
 export * from './contracts/runtimeStateTypes'
 export * from './contracts/workerTypes'
 export { archivePayload, hashPayload, type PayloadArchiveRef } from './archive/payloadArchive'

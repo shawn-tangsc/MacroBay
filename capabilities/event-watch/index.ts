@@ -380,3 +380,4 @@ export {
   writeWebBackfillRow, writeInterpretationRow,
   type WebBackfillInput, type InterpretationInput, type InterpretationAppendPort
 } from './store/workLogLateRows'
+export * from './contracts/jobIds'

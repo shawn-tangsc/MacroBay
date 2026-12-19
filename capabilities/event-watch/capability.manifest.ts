@@ -11,6 +11,7 @@
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
 } from './agents/roles'
+import { CALENDAR_RELEASE_ANALYSIS_JOB } from './contracts/jobIds'
 
 export { eventWatchAgentDeclarations, EVENT_WATCH_OX_AGENT_ID, type EventWatchAgentDeclaration }
 
@@ -47,14 +48,16 @@ export type EventWatchCapabilityManifest = Readonly<{
   /** 抽屉面（正文由产品挂载为 slot；本包提供壳）。 */
   surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
   internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  jobs: readonly Readonly<{ id: string }>[]
 }>
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
   id: 'event-watch',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
   dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
+  jobs: Object.freeze([Object.freeze({ id: CALENDAR_RELEASE_ANALYSIS_JOB })]),
   sources: Object.freeze([
     Object.freeze({ id: 'macro-calendar-fed', source: 'federal-reserve', endpoint: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' }),
     Object.freeze({ id: 'macro-calendar-bea', source: 'bea', endpoint: 'https://www.bea.gov/news/schedule' }),
