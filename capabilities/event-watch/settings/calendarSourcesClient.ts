@@ -16,6 +16,7 @@ import type {
   SettingsView
 } from '@capabilities/data-sources'
 import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
+import { CALENDAR_REMINDER_IPC_METHODS } from '../contracts/eventWatchIpcMethodContracts'
 import type { CalendarReminderClient, CalendarReminderSettingsView } from './calendarSettings/useCalendarReminderSettings'
 
 /**
@@ -26,8 +27,8 @@ import type { CalendarReminderClient, CalendarReminderSettingsView } from './cal
  * 「等价」不靠另开写口，靠打同一个口。
  */
 const METHODS = Object.freeze({
-  getCalendarReminderSettings: 'intelligence.getCalendarReminderSettings',
-  setCalendarReminderSettings: 'intelligence.setCalendarReminderSettings',
+  getCalendarReminderSettings: CALENDAR_REMINDER_IPC_METHODS.read,
+  setCalendarReminderSettings: CALENDAR_REMINDER_IPC_METHODS.write,
   readCellEnabled: 'intelligence.readCellEnabled',
   setCellEnabled: 'intelligence.setCellEnabled',
   getSettingsView: 'intelligenceSources.getSettingsView',

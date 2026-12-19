@@ -1,14 +1,13 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
+import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { macroIndicatorAsOfPolicy, type MacroIndicatorReadService } from '../macroIndicatorReadService'
 
 const productId = 'market-intelligence'
 
-/** One read method: the cards never write, so nothing else is exposed. */
-export const MACRO_INDICATOR_IPC_METHODS = {
-  read: 'intelligence.macro.indicator.read'
-} as const
+/** One read method: the cards never write, so nothing else is exposed. 常量随能力，旧导出保留。 */
+export { MACRO_INDICATOR_IPC_METHODS }
 
 export function registerMacroIndicatorIpc(
   register: ProductIpcRegistrar,

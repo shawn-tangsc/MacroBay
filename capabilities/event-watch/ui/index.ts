@@ -76,8 +76,7 @@ export { CalendarSourceStatusInfo, MarketCalendarSourceStatus, calendarSourceSta
 export { CalendarClientsProvider, useCalendarClients, useOptionalCalendarClients, type CalendarClients } from './economic-calendar/CalendarClientsContext'
 export type {
   CalendarBackfillClientPort, CalendarInterpretationClientPort, CalendarMacroClientPort,
-  CalendarManualValueClientPort, CalendarMarketClientPort, CalendarReleaseTimeClientPort,
-  CalendarValueRevisionEntry, CalendarValueRevisionRead, UnmappedMonthView
+  CalendarManualValueClientPort, CalendarMarketClientPort, CalendarReleaseTimeClientPort
 } from './economic-calendar/calendarClientPorts'
 export { CalendarBackfillQuery } from './economic-calendar/CalendarBackfillQuery'
 export { useCalendarDayBackfillEntry, type CalendarDayBackfillEntry } from './economic-calendar/CalendarDayBackfillEntry'
@@ -93,8 +92,7 @@ export { calendarBackfillEventKeyOf, missingConsensus, useCalendarBackfillDay, t
 export { useEventSourceWrites } from './economic-calendar/useEventSourceWrites'
 export { marketCalendarReadPolicy, useMarketCalendar } from './economic-calendar/useMarketCalendar'
 export type {
-  CalendarPushReadiness, CalendarPushUpcomingView, CalendarSourcesPanelView,
-  MacroEconomicCalendarMonthResult
+  CalendarPushReadiness, CalendarSourcesPanelView
 } from './economic-calendar/calendarClientPorts'
 export { AnalysisDashboardCalendarCard, type AnalysisDashboardCalendarCardText } from './calendar-page/AnalysisDashboardCalendarCard'
 export { CalendarDayDetailLayers } from './calendar-page/CalendarDayDetailLayers'
@@ -108,4 +106,25 @@ export { useCalendarDrawerPosition, type CalendarDrawerPosition } from './calend
 export { useCalendarPushUpcoming, type CalendarPushUpcomingState } from './calendar-page/useCalendarPushUpcoming'
 export { useDashboardEconomicCalendar } from './calendar-page/useDashboardEconomicCalendar'
 export { useUnmappedMonthObservations, type UnmappedMonth } from './calendar-page/useUnmappedMonthObservations'
+export {
+  createCalendarBackfillClientMethods, isCalendarBackfillIdentity, type CalendarBackfillClient
+} from './read/macroCalendarBackfillClient'
+export { sanitizePushUpcoming, type CalendarPushUpcomingView } from './read/calendarPushUpcomingReadback'
+export { macroEconomicCalendarConsensusPolicy } from './read/macroEconomicCalendarConsensusPolicy'
+export {
+  macroEconomicCalendarClient, macroEconomicCalendarClientPolicy,
+  type MacroEconomicCalendarClient, type MacroEconomicCalendarEventResult, type MacroEconomicCalendarMonthResult
+} from './read/macroEconomicCalendarClient'
+export {
+  macroCalendarProviderClient, macroCalendarProviderClientPolicy, type MacroCalendarProviderClient
+} from './read/macroCalendarProviderClient'
+export { macroIndicatorClient, sanitize, type MacroIndicatorReadResult } from './read/macroIndicatorClient'
+export {
+  marketCalendarClient, codeTableReadOf, eventIndexReadOf, eventListReadOf, eventSourceWritesReadOf,
+  mappingRulesReadOf, unmappedMonthViewOf, valueRevisionsReadOf,
+  type CalendarValueRevisionEntry, type CalendarValueRevisionRead, type MarketCalendarClient, type UnmappedMonthView
+} from './read/marketCalendarClient'
+export { intelligenceReminderClient } from './read/intelligenceReminderClient'
+export { calendarBroadcastRetryClient, type CalendarBroadcastRetryOutcome } from './read/calendarBroadcastRetryClient'
+export { createOxCalendarTaskClient } from './read/oxCalendarTaskClient'
 export { createOxDivisionClient, type OxDivisionClient } from './read/oxDivisionClient'

@@ -5,12 +5,15 @@ import type {
   EventSourceWritesRead,
   MacroCalendarInterpretationInput, MacroCalendarInterpretationView,
   MacroEconomicCalendarManualValueResult, MacroEconomicCalendarReleaseTimeResult,
-  MacroEconomicCalendarEventView,
   MarketCalendarPage, MarketCalendarQuery, MarketCalendarRefreshResult, MarketCalendarScope,
   RequestCalendarBackfillInput, RequestCalendarBackfillResult, RequestTodayBackfillResult,
-  SetMacroEconomicCalendarManualValueInput, SetMacroEconomicCalendarReleaseTimeInput,
-  UnmappedCalendarObservation
+  SetMacroEconomicCalendarManualValueInput, SetMacroEconomicCalendarReleaseTimeInput
 } from '@capabilities/event-watch/browser'
+import type { CalendarValueRevisionRead, UnmappedMonthView } from '../read/marketCalendarClient'
+
+export type { CalendarValueRevisionEntry, CalendarValueRevisionRead, UnmappedMonthView } from '../read/marketCalendarClient'
+export type { CalendarPushUpcomingView } from '../read/calendarPushUpcomingReadback'
+export type { MacroEconomicCalendarMonthResult } from '../read/macroEconomicCalendarClient'
 
 /**
  * 日历渲染层需要的 IPC 端口（结构化最小接口）。
@@ -43,31 +46,6 @@ export type CalendarInterpretationClientPort = Readonly<{
 export type CalendarMacroClientPort = CalendarBackfillClientPort & CalendarReleaseTimeClientPort
   & CalendarManualValueClientPort & CalendarInterpretationClientPort
 
-export type CalendarValueRevisionEntry = Readonly<{
-  field: string
-  valueBefore: string | null
-  valueAfter: string | null
-  decision: string
-  providerId: string
-  observedAt: string
-}>
-
-/**
- * 数值修订审计读口的四态：有记录 / 没有记录 / 读不到 / 端口未通。
- * 与产品客户端边界的四态一致，界面不合并其中任何两态。
- */
-export type CalendarValueRevisionRead =
-  | Readonly<{ state: 'recorded'; revisions: readonly CalendarValueRevisionEntry[]
-    byField: Readonly<Record<string, readonly CalendarValueRevisionEntry[]>>
-    updatedAt: string | null; latestWriteProviderId: string | null }>
-  | Readonly<{ state: 'not-recorded' }>
-  | Readonly<{ state: 'unreadable' }>
-  | Readonly<{ state: 'unavailable'; reasonCode: 'query-input-invalid' | 'query-unavailable' }>
-
-export type UnmappedMonthView =
-  | Readonly<{ state: 'available'; items: readonly UnmappedCalendarObservation[]; undated: number; superseded: number }>
-  | Readonly<{ state: 'unavailable' }>
-
 export type CalendarMarketClientPort = Readonly<{
   queryMonth: (input: MarketCalendarQuery) => Promise<MarketCalendarPage>
   refresh: (input: MarketCalendarScope) => Promise<MarketCalendarRefreshResult>
@@ -76,17 +54,6 @@ export type CalendarMarketClientPort = Readonly<{
     periodKey: string; firstScheduledDate: string }>) => Promise<CalendarValueRevisionRead>
   queryUnmappedMonth: (input: Readonly<{ month: string; locale: 'zh-CN' | 'en-US' }>) => Promise<UnmappedMonthView>
 }>
-
-/** 看板日历源行读口的月读结果（产品 IPC 客户端只提供结构部分）。 */
-export type MacroEconomicCalendarMonthResult =
-  | { state: 'available'; asOf: string; events: readonly MacroEconomicCalendarEventView[] }
-  | { state: 'unavailable'; failureCode: string }
-
-/** 「手动触发丑牛播报」的接口形状（真客户端仍留产品）。 */
-export type CalendarPushUpcomingView =
-  | Readonly<{ state: 'empty' }>
-  | Readonly<{ state: 'sent'; channels: readonly string[] }>
-  | Readonly<{ state: 'failed'; reasonCode?: string }>
 
 /** 发送通道就绪度（由挂载处的「发送就绪」hook 提供，能力包只按同一判据决定是否摆按钮）。 */
 export type CalendarPushReadiness =

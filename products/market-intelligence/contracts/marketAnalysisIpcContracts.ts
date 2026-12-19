@@ -1,3 +1,5 @@
+import { CALENDAR_BROADCAST_RETRY_IPC_METHODS } from '@capabilities/event-watch/browser'
+
 export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
   listTimeline: 'marketAnalysis.listTimeline',
   /** 失败页的独立读口：按运行表分页（时间轴游标语义不同，不能合并）。 */
@@ -30,7 +32,7 @@ export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
    * 殿里复盘区的「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批播报
    * 再发一次。写口在日历线（与自动播报同一条 submit / recordBroadcast），这里只是一扇显式门。
    */
-  retryCalendarBroadcast: 'marketAnalysis.retryCalendarBroadcast'
+  retryCalendarBroadcast: CALENDAR_BROADCAST_RETRY_IPC_METHODS.retryCalendarBroadcast
 } as const)
 
 export type MarketAnalysisIpcMethod = (typeof MARKET_ANALYSIS_IPC_METHODS)[keyof typeof MARKET_ANALYSIS_IPC_METHODS]

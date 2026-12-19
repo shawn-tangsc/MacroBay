@@ -17,6 +17,8 @@ export {
   type OfficialCalendarFeedView
 } from './application/officialCalendarAvailability'
 export { compareIsoTime, isValidIsoTime } from './application/isoTimeOrder'
+export { CALENDAR_BROADCAST_RETRY_IPC_METHODS, CALENDAR_REMINDER_IPC_METHODS, MACRO_INDICATOR_IPC_METHODS } from './contracts/eventWatchIpcMethodContracts'
+export { macroCalendarText } from './i18n/macroCalendar'
 export { createMarketCalendarDisplayNames } from './application/marketCalendarDisplayNames'
 export {
   calendarNotificationAuthor,

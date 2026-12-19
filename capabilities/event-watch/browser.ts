@@ -12,6 +12,8 @@ export { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from './analysis/cal
 export { calendarEventQuestions, calendarEventQuestionSet } from './analysis/calendarQuestions'
 
 export { compareIsoTime, isValidIsoTime } from './application/isoTimeOrder'
+export { CALENDAR_BROADCAST_RETRY_IPC_METHODS, CALENDAR_REMINDER_IPC_METHODS, MACRO_INDICATOR_IPC_METHODS } from './contracts/eventWatchIpcMethodContracts'
+export { macroCalendarText } from './i18n/macroCalendar'
 export { createMarketCalendarDisplayNames } from './application/marketCalendarDisplayNames'
 export { officialCalendarFeedsAvailability, officialCalendarSourceIds } from './application/officialCalendarAvailability'
 export type { CalendarConsensusValue } from './contracts/calendarConsensus'
