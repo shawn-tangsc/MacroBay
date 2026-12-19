@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { capitalQuietDayPolicy, decideCapitalQuietDay } from './analysisCapitalQuietDay'
+import { capitalQuietDayPolicy, decideCapitalQuietDay } from '@capabilities/funds-ledger/browser'
 
 /**
  * 资金面「平静日」判据（用户 2026-12-08 定）。
