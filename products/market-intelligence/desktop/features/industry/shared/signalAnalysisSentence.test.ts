@@ -75,6 +75,13 @@ describe('signalAnalysisSentence：读者原句逐字相等（中文）', () => 
       .toBe('这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。')
   })
 
+  it('stopped 的重启过期码（restart-expired）有自己的句子，不落「原因没记录」也不是事件过时效', () => {
+    const sentence = sentenceOf('zh-CN', view({ analysisState: 'stopped', analysisReason: 'restart-expired' }))
+    expect(sentence).toBe('重启后这次分析已过期，没有再补跑。')
+    expect(sentence).not.toBe('原因没记录')
+    expect(sentence).not.toBe('这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。')
+  })
+
   it('原因缺失 → 直接「原因没记录」，不拿阶段名冒充码', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'failed' }))).toBe('原因没记录')
     expect(sentenceOf('zh-CN', view({ analysisState: 'skipped' }))).toBe('原因没记录')
@@ -110,6 +117,13 @@ describe('signalAnalysisSentence：读者原句逐字相等（英文）', () => 
   it('stopped with the stale failure code falls back to the failure table', () => {
     expect(sentenceOf('en-US', view({ analysisState: 'stopped', analysisReason: 'analysis-event-stale' })))
       .toBe('The event this story reports happened too long ago to interpret, so it was not published or pushed.')
+  })
+
+  it('stopped with restart-expired has its own sentence', () => {
+    const sentence = sentenceOf('en-US', view({ analysisState: 'stopped', analysisReason: 'restart-expired' }))
+    expect(sentence).toBe('This analysis expired across the restart and was not caught up.')
+    expect(sentence).not.toBe('Reason not recorded')
+    expect(sentence).not.toBe('The event this story reports happened too long ago to interpret, so it was not published or pushed.')
   })
 
   it('已判但不达门槛', () => {

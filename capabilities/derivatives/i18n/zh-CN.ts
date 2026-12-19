@@ -363,7 +363,9 @@ export const derivativesTextZh = {
       'run-cancelled': '这次运行被取消了',
       'run-superseded': '这次已被更新的一次取代，不用等',
       'run-unrecognized': '这次运行的状态读不出来',
-      'run-expired': '这次分析跑过，但已经超过保存期，看不到结果'
+      'run-expired': '这次分析跑过，但已经超过保存期，看不到结果',
+      // 平台重启对账（`status: 'stale' + failureCode: 'restart-expired'）：不是事件过时效，也不是超过保存期。
+      'restart-expired': '重启后这次分析已过期，没有再补跑。'
     },
     /** 牌子常量（不写账本的那些）自己的表：它们不在时间轴闭集里，账本原因表里也没有它们。 */
     boardReasons: {

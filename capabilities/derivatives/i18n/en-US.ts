@@ -341,7 +341,8 @@ export const derivativesTextEn = {
       'run-cancelled': 'This run was cancelled',
       'run-superseded': 'A newer run replaced this one; nothing to wait for',
       'run-unrecognized': 'The state of this run could not be read',
-      'run-expired': 'This analysis ran, but it is past the retention period, so the result cannot be seen'
+      'run-expired': 'This analysis ran, but it is past the retention period, so the result cannot be seen',
+      'restart-expired': 'This analysis expired across the restart and was not caught up.'
     },
     /** Board constants live here, not in the ledger reason table: no row ever carries them. */
     boardReasons: {
