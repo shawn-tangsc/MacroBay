@@ -111,6 +111,6 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
 
 export { intelligenceAgentRoles } from './agents/roles'
 
-export { intelligencePersona } from './agents/persona'
+export { agentPersona as intelligencePersona } from './agents/persona'
 
 export { intelligenceActorDeclaration } from './contracts/workLogActorDeclaration'

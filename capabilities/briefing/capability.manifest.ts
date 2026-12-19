@@ -50,6 +50,6 @@ export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.fre
 
 export { briefingAgentRoles } from './agents/roles'
 
-export { briefingPersona } from './agents/persona'
+export { agentPersona as briefingPersona } from './agents/persona'
 
 export { briefingActorDeclaration } from './contracts/workLogActorDeclaration'

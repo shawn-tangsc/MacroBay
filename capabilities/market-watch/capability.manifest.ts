@@ -114,6 +114,6 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
 
 export { marketWatchAgentRoles } from './agents/roles'
 
-export { marketWatchPersona } from './agents/persona'
+export { agentPersona as marketWatchPersona } from './agents/persona'
 
 export { marketWatchActorDeclaration } from './contracts/workLogActorDeclaration'

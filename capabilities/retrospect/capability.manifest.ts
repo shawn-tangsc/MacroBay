@@ -41,6 +41,6 @@ export const retrospectCapabilityManifest: RetrospectCapabilityManifest = Object
 
 export { retrospectAgentRoles } from './agents/roles'
 
-export { retrospectPersona } from './agents/persona'
+export { agentPersona as retrospectPersona } from './agents/persona'
 
 export { retrospectActorDeclaration } from './contracts/workLogActorDeclaration'

@@ -20,6 +20,8 @@ export type CapabilityAgentDeclaration = Readonly<{
   /** 小弟的主人：必须是同包唯一 lead 的 id。 */
   owner?: string
   title?: LocalizedText
+  /** 完整显示名（如「子鼠 · 行情观察台」「白鳞 · 选题」）；DSH 生成与 persona 兜底用，逐字沿用角色行。 */
+  displayTitle?: string
   /** 岗位名（如「事件监听台」，两语都给）；首页/殿角色卡副标题。 */
   roleTitle?: LocalizedText
   color?: string

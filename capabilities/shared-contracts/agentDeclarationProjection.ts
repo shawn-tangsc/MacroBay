@@ -22,6 +22,7 @@ export function agentDeclarationFromRole(
     ...(row.moduleName === undefined ? {} : {
       roleTitle: Object.freeze({ 'zh-CN': row.moduleName, 'en-US': row.moduleNameEn ?? row.moduleName })
     }),
+    displayTitle: row.title,
     ...(row.color === undefined ? {} : { color: row.color }),
     order: Number(row.order),
     ...(options.persona === undefined ? {} : { persona: options.persona }),

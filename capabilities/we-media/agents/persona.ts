@@ -4,7 +4,7 @@
  */
 import type { CapabilityAgentPersona } from '@capabilities/shared-contracts'
 
-export const weMediaPersona: CapabilityAgentPersona = Object.freeze({
+export const agentPersona: CapabilityAgentPersona = Object.freeze({
   agentId: "zodiac-snake",
   zodiac: "巳蛇",
   beastAge: 1300,

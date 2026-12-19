@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { renderPublicationWritingBlock } from './publicationWriting'
+import { renderPublicationWritingBlock } from '@capabilities/shared-contracts'
 import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, allAgentRoles,
   RESERVED_ZODIAC_KEYS, deputyRoles, writerRoles

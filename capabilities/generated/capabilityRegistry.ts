@@ -36,6 +36,7 @@ export const capabilityRegistry = [
             "zh-CN": "日报社",
             "en-US": "Daily briefing"
           },
+          "displayTitle": "卯兔 · 日报社",
           "color": "rose",
           "order": 400,
           "persona": "./agents/persona.ts",
@@ -113,6 +114,7 @@ export const capabilityRegistry = [
             "zh-CN": "合约赌坊",
             "en-US": "Contract desk"
           },
+          "displayTitle": "戌狗 · 合约赌坊",
           "color": "teal",
           "order": 1100,
           "persona": "./agents/persona.ts",
@@ -266,6 +268,7 @@ export const capabilityRegistry = [
             "zh-CN": "事件监听台",
             "en-US": "Event desk"
           },
+          "displayTitle": "丑牛 · 事件监听台",
           "color": "orange",
           "order": 200,
           "persona": "./agents/persona.ts",
@@ -294,6 +297,7 @@ export const capabilityRegistry = [
             "zh-CN": "铁角",
             "en-US": "Tiejiao"
           },
+          "displayTitle": "铁角 · 取证",
           "color": "orange",
           "order": 801,
           "skills": [
@@ -324,6 +328,7 @@ export const capabilityRegistry = [
             "zh-CN": "弯角",
             "en-US": "Wanjiao"
           },
+          "displayTitle": "弯角 · 校验",
           "color": "orange",
           "order": 802,
           "skills": [
@@ -439,6 +444,7 @@ export const capabilityRegistry = [
             "zh-CN": "资金账房",
             "en-US": "Funds ledger"
           },
+          "displayTitle": "未羊 · 资金账房",
           "color": "yellow",
           "order": 800,
           "persona": "./agents/persona.ts",
@@ -541,6 +547,7 @@ export const capabilityRegistry = [
             "zh-CN": "情报黑市",
             "en-US": "Intelligence"
           },
+          "displayTitle": "申猴 · 情报黑市",
           "color": "violet",
           "order": 900,
           "persona": "./agents/persona.ts",
@@ -567,6 +574,7 @@ export const capabilityRegistry = [
             "zh-CN": "青尾",
             "en-US": "Qingwei"
           },
+          "displayTitle": "青尾 · 取数",
           "color": "violet",
           "order": 901,
           "skills": [
@@ -601,6 +609,7 @@ export const capabilityRegistry = [
             "zh-CN": "墨尾",
             "en-US": "Mowei"
           },
+          "displayTitle": "墨尾 · 提炼",
           "color": "violet",
           "order": 902,
           "skills": [
@@ -772,6 +781,7 @@ export const capabilityRegistry = [
             "zh-CN": "宏观研究所",
             "en-US": "Macro research"
           },
+          "displayTitle": "辰龙 · 宏观研究所",
           "color": "periwinkle",
           "order": 500,
           "persona": "./agents/persona.ts",
@@ -862,6 +872,7 @@ export const capabilityRegistry = [
             "zh-CN": "开盘钟楼",
             "en-US": "Market bell"
           },
+          "displayTitle": "酉鸡 · 开盘钟楼",
           "color": "lime",
           "order": 1000,
           "persona": "./agents/persona.ts",
@@ -952,6 +963,7 @@ export const capabilityRegistry = [
             "zh-CN": "行情观察台",
             "en-US": "Market watch"
           },
+          "displayTitle": "子鼠 · 行情观察台",
           "color": "sky",
           "order": 100,
           "persona": "./agents/persona.ts",
@@ -1028,6 +1040,7 @@ export const capabilityRegistry = [
             "zh-CN": "复盘台",
             "en-US": "Review desk"
           },
+          "displayTitle": "午马 · 复盘台",
           "color": "brown",
           "order": 700,
           "persona": "./agents/persona.ts",
@@ -1105,6 +1118,7 @@ export const capabilityRegistry = [
             "zh-CN": "情绪交易所",
             "en-US": "Sentiment exchange"
           },
+          "displayTitle": "寅虎 · 情绪交易所",
           "color": "red",
           "order": 300,
           "persona": "./agents/persona.ts",
@@ -1177,6 +1191,7 @@ export const capabilityRegistry = [
             "zh-CN": "交易厅",
             "en-US": "Trading floor"
           },
+          "displayTitle": "亥猪 · 交易厅",
           "color": "magenta",
           "order": 1200,
           "persona": "./agents/persona.ts",
@@ -1224,6 +1239,7 @@ export const capabilityRegistry = [
             "zh-CN": "新闻编辑部",
             "en-US": "新闻编辑部"
           },
+          "displayTitle": "巳蛇 · 新闻编辑部",
           "color": "green",
           "order": 600,
           "persona": "./agents/persona.ts",
@@ -1259,6 +1275,7 @@ export const capabilityRegistry = [
             "zh-CN": "白鳞",
             "en-US": "Bailin"
           },
+          "displayTitle": "白鳞 · 选题",
           "color": "green",
           "order": 601,
           "skills": [
@@ -1285,6 +1302,7 @@ export const capabilityRegistry = [
             "zh-CN": "青鳞",
             "en-US": "Qinglin"
           },
+          "displayTitle": "青鳞 · 快讯",
           "color": "green",
           "order": 602,
           "skills": [
@@ -1312,6 +1330,7 @@ export const capabilityRegistry = [
             "zh-CN": "墨鳞",
             "en-US": "Molin"
           },
+          "displayTitle": "墨鳞 · 观点评论",
           "color": "green",
           "order": 603,
           "skills": [
@@ -1339,6 +1358,7 @@ export const capabilityRegistry = [
             "zh-CN": "金鳞",
             "en-US": "Jinlin"
           },
+          "displayTitle": "金鳞 · 盘口",
           "color": "green",
           "order": 604,
           "skills": [
@@ -1367,6 +1387,7 @@ export const capabilityRegistry = [
             "zh-CN": "银鳞",
             "en-US": "Yinlin"
           },
+          "displayTitle": "银鳞 · 深评",
           "color": "green",
           "order": 605,
           "skills": [
@@ -1396,6 +1417,7 @@ export const capabilityRegistry = [
             "zh-CN": "苍鳞",
             "en-US": "Canglin"
           },
+          "displayTitle": "苍鳞 · 素材",
           "color": "green",
           "order": 606,
           "skills": [

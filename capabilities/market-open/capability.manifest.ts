@@ -40,6 +40,6 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
 
 export { marketOpenAgentRoles } from './agents/roles'
 
-export { marketOpenPersona } from './agents/persona'
+export { agentPersona as marketOpenPersona } from './agents/persona'
 
 export { roosterActorDeclaration } from './records/roosterRecord'
