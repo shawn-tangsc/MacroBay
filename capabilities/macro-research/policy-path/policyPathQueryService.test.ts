@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createPolicyPathQueryService } from './policyPathQueryService'
-import type { PolicyPathObservation } from '../../../contracts/policyPath'
+import type { PolicyPathObservation } from '../contracts/policyPath'
 
 const values = (hike: number): PolicyPathObservation['values'] => ({
   'no-change': 1 - hike - 0.03, 'hike-25': hike, 'hike-50-plus': 0.01, 'cut-25': 0.01, 'cut-50-plus': 0.01

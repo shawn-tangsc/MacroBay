@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createMacroSeriesReadingsQuery } from './macroSeriesReadingsQuery'
-import { createMacroMarketStore } from '../macro-market/macroMarketStore'
+import { createMacroMarketStore } from '@capabilities/market-watch'
 
 /**
  * 只读查询口（用户 2026-12-12）：未羊与寅虎按序列取最近 N 条读数，不各自读库。

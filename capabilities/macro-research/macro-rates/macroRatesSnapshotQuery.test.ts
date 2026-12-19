@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createMacroRatesSnapshotQuery } from './macroRatesSnapshotQuery'
 import type { MacroRatesSnapshot } from './macroRatesSnapshotQuery'
-import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
-import { createMacroMarketStore, type MacroMarketStore } from '../macro-market/macroMarketStore'
+import { macroRatesSnapshotPublicPolicy } from '../contracts/macroRatesSnapshotContracts'
+import { createMacroMarketStore, type MacroMarketStore } from '@capabilities/market-watch'
 import {macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 

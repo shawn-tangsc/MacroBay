@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createMacroMarketStore, type MacroMarketStore } from './macroMarketStore'
+import { createMacroMarketStore, type MacroMarketStore } from '@capabilities/market-watch'
 import { createMacroMarketMetricWindowSink } from './macroMarketMetricWindowSink'
 import { createTreasuryTgaHistorySink, treasuryTgaHistoryPoints } from './treasuryTgaHistory'
 
@@ -20,7 +20,7 @@ const nowMs = Date.UTC(2026, 11, 13, 12, 0, 0)
 const meta = JSON.stringify({ metricKey: 'US_TGA_BALANCE' })
 
 function loadFixture(name: string): unknown {
-  return JSON.parse(readFileSync(join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures', name), 'utf8'))
+  return JSON.parse(readFileSync(join(__dirname, '../adapters/fixtures', name), 'utf8'))
 }
 
 describe('treasuryTgaHistoryPoints', () => {

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createMacroMarketStore, type MacroMarketStore } from '../macro-market/macroMarketStore'
+import { createMacroMarketStore, type MacroMarketStore } from '@capabilities/market-watch'
 import { createFredRatesHistorySink, fredRatesHistoryPoints } from './fredRatesHistory'
 import {macroMarketRatesSeries, macroMarketRatesSeriesIds } from '../macro-market/macroMarketSeries'
 
