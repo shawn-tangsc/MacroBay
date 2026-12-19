@@ -97,8 +97,7 @@ export function createCalendarSourcesRuntime(resolveText: (key: string, params?:
     },
     navigation: { openProxySettings: () => undefined },
     components: {
-      ProcessingEntryRow: () => null,
-      sourceRowAction: () => null
+      ProcessingEntryRow: () => null
     }
   }
 }
