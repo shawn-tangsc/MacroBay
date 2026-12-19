@@ -625,7 +625,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -663,6 +663,20 @@ export const capabilityRegistry = [
           }
         }
       ],
+      "settings": [
+        {
+          "id": "quotes",
+          "title": {
+            "zh-CN": "行情源项",
+            "en-US": "Market quote sources"
+          },
+          "component": "./settings/QuotesSourceSettings.tsx",
+          "sources": [
+            "realmarketapi-market",
+            "twelve-data-market"
+          ]
+        }
+      ],
       "agents": [
         {
           "id": "zodiac-rat",
@@ -680,6 +694,12 @@ export const capabilityRegistry = [
           "skills": [
             "market-state"
           ]
+        }
+      ],
+      "cards": [
+        {
+          "id": "cross-asset-observation",
+          "component": "./ui/CrossAssetObservationPanel"
         }
       ],
       "texts": {

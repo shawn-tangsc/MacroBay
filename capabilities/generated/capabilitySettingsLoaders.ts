@@ -11,5 +11,6 @@ export const capabilitySettingsLoaders = {
   "intelligence/content-processing": () => import("@capabilities/intelligence/ui").then((module) => module.ProcessingSettingsPanel),
   "macro-research/core-indicators": () => import("@capabilities/macro-research/ui").then((module) => module.CoreIndicatorsSourcesSettings),
   "macro-research/policy-treasury-sources": () => import("@capabilities/macro-research/ui").then((module) => module.MacroSourceCellsSettings),
+  "market-watch/quotes": () => import("@capabilities/market-watch/ui").then((module) => module.QuotesSourceSettings),
   "sentiment/fear-greed-sources": () => import("@capabilities/sentiment/ui").then((module) => module.FearGreedSourcesSettings)
 } as const satisfies Readonly<Record<string, () => Promise<unknown>>>

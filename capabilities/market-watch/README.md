@@ -30,10 +30,18 @@
     `dollarIndex*`、`realMarketApi*`、`goldLive*`、`dashboardFeedStatusQuery`、`macroMarketSnapshotQuery`、
     `macroLegSession*`、`sourceRefusal*`、`cross-asset` 读口与运行期、`market-candles` 服务、`divergence`
     查询，以及 `sources/` 下的两支行情 parser。
+  - ⑤ 触发/jobs/记录（叶子）：`signals/` 规则名与腿恢复/换档确认、`store/` 市场状态记录表、
+    `jobs/marketStateWeeklyRegimeJob`；未搬的信号/触发器仍卡在产品分析编排契约或通知键上。
+  - ⑥ UI/文案/卡片：跨资产面板、背离面板、跨资产图表/展示纯模块、`DashboardCellState` 等
+    进 `ui/`；两语文案表 `i18n/`（`crossAsset` / `divergence` 及设置文案）；读口客户端类型
+    在 `ui/readingClients.ts`，挂载处注入。
+  - ⑦ agents/skills：`market-state` 技能在 `skills/market-state/`，`manifest.agents` 已挂
+    `skills: ['market-state']`。
+  - ⑧ 收口：`manifest.settings` 声明 `quotes`（美元/黄金主备四格源项配置，`settings/`），
+    `manifest.cards` 声明 `cross-asset-observation`，`texts` 指向 `i18n/`，生成注册表已同步。
 - 产品旧路径留转发壳（`macro-market/`、`cross-asset/`、`market-candles/`、`divergence/`、`signals/`、
-  `analysis/` 下被搬走的文件），其它消费方这一轮未改，C8 删旧时删壳。
-- 尚未迁入：jobs/触发记录整理、UI/文案/卡片、`agents/skills/`（`market-state` 技能待搬）、`settings/`
-  （S6 quotes 美元/黄金主备格）。`settings/` 按 §3.4.4 只放本包全部设置界面，公开组件经 `ui/index.ts`
-  转出。
+  `analysis/` 等被搬走的文件），其它消费方这一轮未改，C8 删旧时删壳。
+- `settings/` 按 §3.4.4 只放本包全部设置界面，公开组件经 `ui/index.ts` 转出；旧设置入口/旧抽屉
+  这一轮不切换，待 S10 统一收口。界面可见面由界面设计复签。
 
 维护者：殿开发。

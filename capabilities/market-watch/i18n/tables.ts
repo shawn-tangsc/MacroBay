@@ -241,7 +241,51 @@ export const marketWatchText = {
         }
       }
     }
-  },
+  ,
+      settings: {
+        loading: '加载中…',
+        saveFailed: '保存失败，请重试。',
+        saveFailureRetry: '重试',
+        dashboardModuleTitles: { marketState: '市场状态' },
+        cells: {
+          usd: '美元',
+          'usd-fallback': '美元（备用）',
+          gold: '黄金',
+          'gold-fallback': '黄金（备用）'
+        },
+        sourceNames: {
+          'realmarketapi-market': 'RealMarketAPI 美元指数',
+          'twelve-data-market': 'Twelve Data 宏观行情'
+        },
+        openSourceConfig: '打开 {name} 的配置',
+        cellEnabled: { disable: '停用 {cell} 这一格', enable: '启用 {cell} 这一格' },
+        collectionPolicy: {
+          collectionPreset: '采集预设',
+          frequency: '频率',
+          builtinCadence: '内置频率',
+          builtinCadenceNote: '这个源的采集节奏由产品内置，不能在这里调整。',
+          builtinCadenceNoteAria: '内置频率说明',
+          manualPresetNoteAria: '采集预设说明',
+          notConfigurableAria: '这一行不能修改的说明',
+          onDemandValue: '按需读取',
+          onDemandNote: '画图时才读取，不需要设置采集节奏。',
+          presets: { manual: '手动', balanced: '均衡', frequent: '高频' },
+          durationMinutes: '{count} 分钟',
+          durationHours: '{count} 小时',
+          readoutNextAt: '间隔 {interval} · 约 {time}',
+          readoutRunning: '间隔 {interval} · 正在采集',
+          readoutNotStarted: '间隔 {interval} · 尚未开始',
+          readoutNextUnreadable: '间隔 {interval} · 下次读不到',
+          readoutManual: '手动：不自动采集',
+          readoutDisabled: '未启用，不采集',
+          readoutUnscheduled: '未安排',
+          readoutScheduleUnreadable: '这次没读到采集排期，所以间隔和下次都没有显示。',
+          presetIntervalsNote: '网页 30 分钟 / RSS 15 分钟 / 接口 10 分钟 / 状态页 2 分钟 / 宏观指标 6 小时；频繁约为均衡的 1/3，最快是状态页每分钟一次。',
+          nextIsEstimateNote: '「下次」是推算的，会随任务队列前后浮动，不是承诺时刻；正在采集时不给倒计时。',
+          readoutEdgesNote: '手动档只在点按钮或事件驱动时采，没有下次；排期读不到就写读不到，不写 0、也不写从未。'
+        }
+      }
+},
   'en-US': {
     pages: {
       intelligence: {
@@ -436,7 +480,51 @@ export const marketWatchText = {
         }
       }
     }
-  }
+  ,
+      settings: {
+        loading: 'Loading…',
+        saveFailed: 'Save failed. Try again.',
+        saveFailureRetry: 'Retry',
+        dashboardModuleTitles: { marketState: 'Market state' },
+        cells: {
+          usd: '美元',
+          'usd-fallback': '美元（备用）',
+          gold: '黄金',
+          'gold-fallback': '黄金（备用）'
+        },
+        sourceNames: {
+          'realmarketapi-market': 'RealMarketAPI dollar index',
+          'twelve-data-market': 'Twelve Data macro market data'
+        },
+        openSourceConfig: 'Open the settings for {name}',
+        cellEnabled: { disable: 'Stop reading the {cell} cell', enable: 'Read the {cell} cell again' },
+        collectionPolicy: {
+          collectionPreset: 'Collection Preset',
+          frequency: 'Frequency',
+          builtinCadence: 'Built-in cadence',
+          builtinCadenceNote: 'This source is collected on a cadence built into the product; it cannot be changed here.',
+          builtinCadenceNoteAria: 'About the built-in cadence',
+          manualPresetNoteAria: 'About the collection preset',
+          notConfigurableAria: 'About why this row cannot be changed',
+          onDemandValue: 'On demand',
+          onDemandNote: 'Read only when the chart draws; there is no collection cadence to set.',
+          presets: { manual: 'Manual', balanced: 'Balanced', frequent: 'Frequent' },
+          durationMinutes: '{count} minutes',
+          durationHours: '{count} hours',
+          readoutNextAt: 'Every {interval} · about {time}',
+          readoutRunning: 'Every {interval} · collecting now',
+          readoutNotStarted: 'Every {interval} · not started yet',
+          readoutNextUnreadable: 'Every {interval} · next run unreadable',
+          readoutManual: 'Manual: no automatic collection',
+          readoutDisabled: 'Disabled, not collected',
+          readoutUnscheduled: 'Not scheduled',
+          readoutScheduleUnreadable: 'The collection schedule could not be read this time, so neither the interval nor the next run is shown.',
+          presetIntervalsNote: 'Web pages 30 minutes / RSS 15 minutes / APIs 10 minutes / status pages 2 minutes / macro metrics 6 hours; Frequent is about 1/3 of Balanced, and the fastest is once a minute on status pages.',
+          nextIsEstimateNote: '“Next” is derived from the interval and drifts with the job queue; it is not a promised time, and no countdown is shown while a run is in progress.',
+          readoutEdgesNote: 'Manual only collects on demand or on an event, so it has no next run; when the schedule cannot be read it says so instead of showing 0 or “never”.'
+        }
+      }
+}
 } as const
 
 export type MarketWatchTextLanguage = keyof typeof marketWatchText

@@ -23,8 +23,22 @@ export type MarketWatchCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly MarketWatchAgentDeclaration[]
   sources: readonly MarketWatchSourceDeclaration[]
+  settings?: readonly MarketWatchSettingDeclaration[]
+  cards?: readonly MarketWatchCardDeclaration[]
   texts?: Readonly<{ module: string }>
 }>
+
+export type MarketWatchSettingDeclaration = Readonly<{
+  id: string
+  /** 设置面标题（两语）；设置中心在模块内有多个设置面时用它做子导航。 */
+  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  /** 相对包根、必须在 `./settings/` 下；文件名（去扩展名）即 `ui/index.ts` 的导出名。 */
+  component: string
+  /** 本设置面配置的本包源项（manifest `sources` 的非空子集）。 */
+  sources?: readonly string[]
+}>
+
+export type MarketWatchCardDeclaration = Readonly<{ id: string; component?: string }>
 
 export type MarketWatchSourceDeclaration = Readonly<{
   id: string
@@ -37,13 +51,26 @@ export type MarketWatchSourceDeclaration = Readonly<{
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   id: 'market-watch',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: marketWatchAgentDeclarations,
   /** 本包两语文案表（`i18n/`，第⑥层从 productText 搬入）：manifest 只声明模块路径。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),
+  /** 源项配置（S6）：quotes 的美元/黄金主备四格。 */
+  settings: Object.freeze([
+    Object.freeze({
+      id: 'quotes',
+      title: Object.freeze({ 'zh-CN': '行情源项', 'en-US': 'Market quote sources' }),
+      component: './settings/QuotesSourceSettings.tsx',
+      sources: Object.freeze(['realmarketapi-market', 'twelve-data-market'])
+    })
+  ]),
+  /** 卡面：子鼠行情卡（跨资产观察面板）；挂载位置归产品看板。 */
+  cards: Object.freeze([
+    Object.freeze({ id: 'cross-asset-observation', component: './ui/CrossAssetObservationPanel' })
+  ]),
   sources: Object.freeze([
     Object.freeze({
       id: 'realmarketapi-market',
