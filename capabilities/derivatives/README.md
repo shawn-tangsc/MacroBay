@@ -207,6 +207,8 @@
   `cockpitDialGeometry.ts` / `cockpitDialMath.ts`（表盘几何与角度）、`cockpitExtraData.ts`（抽屉附加数据形状）、
   `cockpitExtrasFormat.ts`（格式化）、`cockpitSectionTone.ts`（分段状态色）、`cockpitText.ts`（文本形状）、
   `cockpitTrace.ts`（追踪槽位）、`cockpitVerdictLine.ts`（结论句）。
+- **驾驶舱现价 hook**：`useCockpitQuote.ts`（与市场状态卡同一份 `useCrossAssetObservation` 实时行情；
+  客户端类型取 `@capabilities/market-watch/ui`，真实 IPC 客户端由产品挂载处注入，产品旧路径为转发壳）。
 - **样式与图件**：`cockpitCard.css`、`cockpitDrawer.css`；`assets/` 下的表盘/指针/底图 SVG 与 PNG
   （`perp-cockpit-dial-*.svg`、`perp-dial-*.svg`、`perp-needle-*.png`、`perp-ring-v3.png`、`perp-*-cut.png`、
   `perp-cockpit-v13-artwork.svg` 等）。
@@ -234,9 +236,14 @@
 | `intelligenceCockpitExtrasClient.ts` | 驾驶舱附加读 `queryCockpitExtras`（方法 `intelligence.queryCockpitExtras`） |
 | `useDashboardRatio.ts` / `useDashboardFootprint.ts` / `useDashboardLiquidationOverlay.ts` | 看板三个按需读 hook（按资产 + 小时桶合并、60 秒 TTL 语义） |
 | `useCockpitExtras.ts` | 驾驶舱抽屉附加读 hook |
+| `futuresCrowdingRowState.ts` | 足迹/多空比两行的可见性、四态（hidden/loading/ready/empty/unreadable）与按需读前置判据；`CellReadDecision` 取共享契约 |
+| `useDashboardOpenInterest.ts` | 持仓看板读数 hook（24h/7d 窗口、信号 chip 与分析徽章、重试/失败/后台重读）；`signalClient` 由挂载处注入（产品旧路径壳默认接 `moduleSignalClient`） |
+| `useDashboardFundingRateHistory.ts` | 资金费率历史看板读数 hook（首读/后台重读/disabled/waiting 语义） |
+| `trackQuietRevision.ts` | 两支持仓 hook 共用的「后台重读」纯判据（从产品 `useDataChangeRevision` 随迁的本地 helper） |
 
 同目录测试：`futuresCrowdingRequestCache.test.ts`、`intelligenceFuturesCrowdingClient.test.ts`、
-`intelligenceCockpitExtrasClient.test.ts`。
+`intelligenceCockpitExtrasClient.test.ts`、`futuresCrowdingRowState.test.ts`、
+`useDashboardOpenInterest.test.tsx`、`useDashboardFundingRateHistory.test.tsx`。
 
 #### `ui/analysis/` —— 信号分析状态句
 
@@ -346,8 +353,8 @@
   （两个 notifier 与通用查询装配留产品；前两条信号 producer 本体与纯模型用例已进本包 `analysis/`，
   旧 `signals/openInterestSignals.ts` / `fundingSignFlipSignals.ts` 为转发壳）、
   `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,
-  intelligenceOpenInterestClient}.ts`、`desktop/pages/intelligence/{useDashboardOpenInterest,
-  useDashboardFundingRateHistory}.ts`、`desktop/features/industry/positioning/index.ts`（转发）。
+  intelligenceOpenInterestClient}.ts`（shared/ipc 客户端留产品；页面 hook 已迁入本包，旧路径是转发壳）、
+  `desktop/features/industry/positioning/index.ts`（转发）。
   这些是产品看板/通知的读口接线与校验客户端，留产品；到期随产品页与通用信号/通知机制收口，
   包内只提供纯契约、档位与信号 producer。
 - **产品侧回归用例**：`desktop/features/industry/cockpit/*.test.*`（25 个）与
@@ -355,8 +362,10 @@
   fundingSignFlipNotifier,moduleSignalQuery}.test.ts`、`analysis/analysisSessionProfilesPositioning.test.ts`，以及
   `contracts/derivativesPackageManifest.test.ts`、`contracts/derivativesSettingsEquivalence.test.tsx`。
   它们测产品挂载/旧屏等价，留在产品侧；搬可见面时不得删。
-- **`useCockpitQuote.ts`**（`desktop/features/industry/cockpit/`）：产品侧剩余报价接线，卡面/抽屉组件在包内
-  `ui/cockpit/`；到期：随产品看板壳收口（当前保留）。
+- **产品旧路径转发壳（桌面残留清单）**：`desktop/features/industry/cockpit/useCockpitQuote.ts`、
+  `desktop/pages/intelligence/{useDashboardOpenInterest,useDashboardFundingRateHistory,futuresCrowdingRowState}.ts`
+  现在只转出本包 `ui/` 实现；`useDashboardOpenInterest` 壳负责注入产品的 `moduleSignalClient`，页面暂不改。
+  到期：桌面旧路径清理批删除（共享/产品 IPC 客户端仍在 product）。
 - **设置入口**：`settings-hub` 抽屉壳与生成装载表已在能力层；产品侧设置抽屉仍停在旧壳（`ConfigSettingsDrawer` /
   `DashboardSettingsDrawer`，`sourcesDataPanel` 为空），尚未挂到 `settings-hub`。本包 `settings/` 已声明但
   **未由产品旧抽屉挂载**；与旧业务设置屏的等价由产品 `derivativesSettingsEquivalence.test.tsx` 钉住（旧屏代码已在 S9 撤出）。
