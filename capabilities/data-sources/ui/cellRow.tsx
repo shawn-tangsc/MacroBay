@@ -71,27 +71,29 @@ export function cellRow(args: {
     onCellToggle(cellId, false)
   }
   const openConfig = (): void => {
-    if (!sourceOff || args.onOpenSourceConfig === undefined) return
-    args.onOpenSourceConfig(sourceId)
+    if (!sourceOff) return
+    args.onOpenSourceConfig?.(sourceId)
   }
+  /** 只有「源没开且宿主给了跳转」时整行才是按钮；缺少回调就退回纯展示，不造可聚焦的假按钮。 */
+  const openConfigEnabled = sourceOff && args.onOpenSourceConfig !== undefined
   return <div
-    aria-label={sourceOff ? args.resolveText('settings.intelligenceSources.openSourceConfig').replace('{name}', label) : undefined}
+    aria-label={openConfigEnabled ? args.resolveText('settings.intelligenceSources.openSourceConfig').replace('{name}', label) : undefined}
     className="business-card__row"
     data-business-row={sourceId}
     data-cell-enabled={enabled ? 'true' : 'false'}
     data-cell-id={cellId}
     data-source-disabled={sourceOff ? 'true' : undefined}
     key={cellId}
-    onClick={sourceOff ? openConfig : undefined}
-    onKeyDown={sourceOff
+    onClick={openConfigEnabled ? openConfig : undefined}
+    onKeyDown={openConfigEnabled
       ? (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
         openConfig()
       }
       : undefined}
-    role={sourceOff ? 'button' : undefined}
-    tabIndex={sourceOff ? 0 : undefined}>
+    role={openConfigEnabled ? 'button' : undefined}
+    tabIndex={openConfigEnabled ? 0 : undefined}>
     <div className="business-card__line">
     {sourceOff || args.onOpenSourceConfig === undefined
       /* 源没开：整行是按钮（这一行只能去配置），名字不再单独做按钮——按钮套按钮是嵌套交互。

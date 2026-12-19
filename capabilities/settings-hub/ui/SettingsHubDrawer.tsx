@@ -93,6 +93,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
     ?? activeModule?.settings[0]
 
   const [paneState, setPaneState] = useState<SettingsHubPaneState>({ dirty: false })
+  const [sourceFocusId, setSourceFocusId] = useState<string | undefined>()
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadedComponent, setLoadedComponent] = useState<SettingComponent | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
@@ -124,15 +125,23 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
     return () => { alive = false }
   }, [moduleKey, settingKey, reloadToken])
 
-  const applyNavigation = (nextEntry: SettingsHubEntryId, nextSettingId: string | undefined): void => {
+  const applyNavigation = (
+    nextEntry: SettingsHubEntryId,
+    nextSettingId: string | undefined,
+    nextSourceId?: string
+  ): void => {
     setEntry(nextEntry)
     setSettingId(nextSettingId)
+    setSourceFocusId(nextEntry === ENTRY_SOURCES ? nextSourceId : undefined)
     setPaneState({ dirty: false })
     setReloadToken(0)
   }
 
   const requestNavigation = (nextEntry: SettingsHubEntryId, nextSettingId: string | undefined): void => {
-    if (nextEntry === entry && nextSettingId === settingId) return
+    if (nextEntry === entry && nextSettingId === settingId) {
+      setSourceFocusId(undefined)
+      return
+    }
     if (!paneState.dirty) {
       applyNavigation(nextEntry, nextSettingId)
       return
@@ -144,6 +153,22 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
       cancelLabel: t('settingsHub.discardCancel'),
       tone: 'danger',
       onConfirm: () => applyNavigation(nextEntry, nextSettingId)
+    })
+  }
+
+  /** 模块设置面请求「去配置这个源」：切到通用数据源入口，并让来源面板定位到该源。 */
+  const openSourceConfig = (sourceId: string): void => {
+    if (!paneState.dirty) {
+      applyNavigation(ENTRY_SOURCES, undefined, sourceId)
+      return
+    }
+    confirm({
+      title: t('settingsHub.discardTitle'),
+      description: t('settingsHub.discardBody'),
+      confirmLabel: t('settingsHub.discardConfirm'),
+      cancelLabel: t('settingsHub.discardCancel'),
+      tone: 'danger',
+      onConfirm: () => applyNavigation(ENTRY_SOURCES, undefined, sourceId)
     })
   }
 
@@ -174,6 +199,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
     if (common === undefined) return <StateView state="disabled" reasonCode="capability-not-wired" />
     if (entry === ENTRY_SOURCES) {
       return <SourcesSettingsPanel
+        {...(sourceFocusId === undefined ? {} : { initialSourceId: sourceFocusId })}
         onDraftChange={handleSourcesDraft}
         pane="sources"
         runtime={common.runtime}
@@ -217,7 +243,7 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
           reasonCode="unreadable"
           state="error" /> : null}
         {phase === 'ready' && Setting !== null
-          ? <Setting onState={handlePaneState} />
+          ? <Setting onOpenSourceConfig={openSourceConfig} onState={handlePaneState} />
           : null}
       </div>
     </>

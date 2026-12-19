@@ -286,4 +286,14 @@ describe('capital 三格设置面', () => {
     await act(async () => { etf.click() })
     expect(opened).toEqual(['cryptoetf-etf-flows'])
   })
+
+  it('源被关掉但宿主没给跳转：整行不带按钮语义、不可聚焦、点了不报错', async () => {
+    const { host } = await mount('zh-CN', { sourceDisabled: true })
+    const etf = row(host, 'capital:etf')
+    expect(etf.getAttribute('role')).toBeNull()
+    expect(etf.getAttribute('tabindex')).toBeNull()
+    expect(etf.getAttribute('aria-label')).toBeNull()
+    expect(etf.querySelector('.business-card__label--action')).toBeNull()
+    await act(async () => { etf.click() })
+  })
 })

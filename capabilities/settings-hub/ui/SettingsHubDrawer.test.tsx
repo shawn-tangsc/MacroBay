@@ -48,12 +48,14 @@ vi.mock('@capabilities/generated/capabilityRegistry', () => ({
 
 vi.mock('@capabilities/generated/capabilitySettingsLoaders', () => ({
   capabilitySettingsLoaders: {
-    'alpha/alpha-sources': () => Promise.resolve(function AlphaSourcesSettings({ onState }: {
+    'alpha/alpha-sources': () => Promise.resolve(function AlphaSourcesSettings({ onState, onOpenSourceConfig }: {
       onState?: (state: SettingsHubPaneState) => void
+      onOpenSourceConfig?: (sourceId: string) => void
     }) {
       return <div data-stub="alpha-sources-settings">
         <button data-testid="make-dirty" onClick={() => onState?.({ dirty: true, save: saveSpy })} type="button">dirty</button>
         <button data-testid="make-dirty-failed" onClick={() => onState?.({ dirty: true, failure: '保存失败', save: saveSpy })} type="button">failed</button>
+        <button data-testid="open-source-config" onClick={() => onOpenSourceConfig?.('cryptoetf-etf-flows')} type="button">open source</button>
       </div>
     }),
     'alpha/alpha-extra': () => Promise.resolve(function AlphaExtraSettings() {
@@ -66,8 +68,8 @@ vi.mock('@capabilities/generated/capabilitySettingsLoaders', () => ({
 }))
 
 vi.mock('@capabilities/data-sources/ui', () => ({
-  SourcesSettingsPanel: ({ pane, text }: { pane?: string; text?: unknown }) =>
-    <div data-stub="sources-settings-panel" data-pane={pane}>{typeof text === 'object' ? 'sources' : ''}</div>,
+  SourcesSettingsPanel: ({ pane, text, initialSourceId }: { pane?: string; text?: unknown; initialSourceId?: string }) =>
+    <div data-stub="sources-settings-panel" data-pane={pane} data-initial-source={initialSourceId ?? ''}>{typeof text === 'object' ? 'sources' : ''}</div>,
   SourcesUiProvider: ({ children }: { children?: React.ReactNode }) =>
     <div data-stub="sources-provider">{children}</div>,
   SyncRunSection: ({ text }: { text?: unknown }) =>
@@ -157,6 +159,46 @@ describe('SettingsHubDrawer', () => {
       await Promise.resolve()
     })
     expect(document.body.querySelector('[data-stub="sources-provider"] [data-stub="sync-run-section"]')).not.toBeNull()
+  })
+
+  it('模块设置请求打开某个源的配置时，切到通用数据源入口并把源 id 带给来源面板', async () => {
+    await mount(<SettingsHubDrawer commonSettings={commonSettings} open onClose={() => undefined} />)
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-settings-module="alpha"]')?.click()
+      await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-testid="open-source-config"]')?.click()
+    })
+    const panel = document.body.querySelector('[data-stub="sources-settings-panel"]')
+    expect(panel).not.toBeNull()
+    expect(panel?.getAttribute('data-pane')).toBe('sources')
+    expect(panel?.getAttribute('data-initial-source')).toBe('cryptoetf-etf-flows')
+    expect(document.body.querySelector<HTMLButtonElement>('.settings-hub__nav-item')?.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('模块里有未保存改动时，跳去配置源先问是否丢弃', async () => {
+    await mount(<SettingsHubDrawer commonSettings={commonSettings} open onClose={() => undefined} />)
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-settings-module="alpha"]')?.click()
+      await Promise.resolve()
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-testid="make-dirty"]')?.click()
+    })
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('[data-testid="open-source-config"]')?.click()
+    })
+    expect(document.body.querySelector('.ant-modal-confirm')).not.toBeNull()
+    expect(document.body.querySelector('[data-stub="sources-settings-panel"]')).toBeNull()
+    await act(async () => {
+      buttonByText('丢弃改动')?.click()
+      await Promise.resolve()
+    })
+    expect(document.body.querySelector('[data-stub="sources-settings-panel"]')?.getAttribute('data-initial-source'))
+      .toBe('cryptoetf-etf-flows')
   })
 
   it('shows the save bar for dirty module settings and asks before closing; clean close does not ask', async () => {

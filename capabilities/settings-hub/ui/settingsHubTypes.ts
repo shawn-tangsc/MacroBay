@@ -9,4 +9,6 @@ export type SettingsHubPaneState = Readonly<{
 /** 各能力 `settings/` 组件收到的统一 props（只要求这一点，其余 props 由组件自己决定）。 */
 export type SettingsHubSettingComponentProps = Readonly<{
   onState?: (state: SettingsHubPaneState) => void
+  /** 源未开启时的配置跳转：由设置中心切到通用「数据源」入口并定位这个源。 */
+  onOpenSourceConfig?: (sourceId: string) => void
 }>
