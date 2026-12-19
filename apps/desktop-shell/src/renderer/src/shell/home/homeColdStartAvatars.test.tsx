@@ -11,7 +11,7 @@ import type { AgentHallProjection } from '@platform/agent-hall/contracts/project
 import { agentAvatarUrlOf, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
 
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
-import { HomeContentMount } from './homeContentMount'
+import { HomeLiveMount } from './HomeLiveMount'
 
 const title = (zh: string, en: string) => ({ 'zh-CN': zh, 'en-US': en })
 const ZODIAC = [
@@ -79,7 +79,7 @@ describe('首页冷启动头像', () => {
     resetAgentAvatarUrlsForTests()
     expect(agentAvatarUrlOf('zodiac-rat')).toBeUndefined()
     await act(async () => {
-      root?.render(createElement(HomeContentMount, { language: 'zh-CN', timeZone: 'UTC', mode: 'live', ports }))
+      root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
     })
     const deadline = Date.now() + 5000
     while (container?.querySelector('.mbh-root') === null && Date.now() < deadline) {

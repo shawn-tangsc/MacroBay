@@ -96,27 +96,6 @@ describe('HomePage', () => {
     expect(en).not.toContain(platformText['zh-CN'].home.status.active)
   })
 
-  it('示例模式两个动作照图保留但语义不可用（disabled，没有假点击）', async () => {
-    await act(async () => {
-      root?.render(createElement(HomePage, { language: 'zh-CN', screen: SNAPSHOT, example: true }))
-    })
-    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('.mbh-actions button.ant-btn') ?? [])]
-    expect(buttons).toHaveLength(2)
-    for (const button of buttons) {
-      expect(button.disabled).toBe(false)
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(button.tabIndex).toBe(0)
-    }
-    expect(buttons.map((button) => button.textContent)).toEqual([
-      platformText['zh-CN'].home.actions.analyze,
-      platformText['zh-CN'].home.actions.generate
-    ])
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      platformText['zh-CN'].home.actions.analyzeExampleUnavailable,
-      platformText['zh-CN'].home.actions.generateExampleUnavailable
-    ])
-  })
-
   it('真实模式没有产品声明时不画页头按钮（不画永久灰按钮）', async () => {
     await render('zh-CN')
     expect(container?.querySelectorAll('.mbh-actions button')).toHaveLength(0)
@@ -136,16 +115,7 @@ describe('HomePage', () => {
 
   it('头部只剩 ACTIVE 一枚药丸（用户 2026-12-17 要求去掉「演示动画 · 非线上实时」）', async () => {
     await render('zh-CN')
-    expect(container?.querySelector('.mbh-pill.is-demo')).toBeNull()
     expect(container?.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
-  })
-
-  it('示例模式把 ACTIVE 药丸换成「示例」（同位置不并列）', async () => {
-    await act(async () => {
-      root?.render(createElement(HomePage, { language: 'zh-CN', screen: SNAPSHOT, example: true }))
-    })
-    expect(container?.querySelector('.mbh-pill.is-demo')?.textContent).toBe(platformText['zh-CN'].home.pills.demo)
-    expect(container?.querySelector('.mbh-pill.is-live')).toBeNull()
   })
 
   it('页头不再有强调字、拓扑读数行与两处 HUD（用户 2026-12-17 要求删掉装饰信息）', async () => {

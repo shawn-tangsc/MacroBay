@@ -54,13 +54,8 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export function mountHomeScene(
   environment: HomeSceneEnvironment,
   screen: ResolvedHomeScreen,
-  text: HomeSceneText,
-  options: Readonly<{ flowLogs?: boolean; fillTerminal?: boolean }> = {}
+  text: HomeSceneText
 ): HomeSceneHandle {
-  /** 示例模式才把流程编排补进终端；真实模式终端只显示 `terminalIntro`（流水）。 */
-  const flowLogs = options.flowLogs !== false
-  /** 示例模式保留旧「循环填充铺满」的终端样貌；真实模式只画真实流水，绝不重复。 */
-  const fillTerminal = options.fillTerminal === true
   const { root, stage, canvas, nodes: nodesLayer, floats: floatsLayer, packets: packetsLayer, terminal } = environment
   // 取不到 2D 上下文（无头环境/禁用 canvas）也要把节点、标签、终端画出来：这页的内容不是 canvas，
   // 只是光效。所以不在这里早退，只把「画光效」这一步跳过。
@@ -154,12 +149,6 @@ export function mountHomeScene(
   // ---- 终端 ----
   const terminalWriter = createSceneTerminal(terminal, text.now)
   const logLine = terminalWriter.logLine
-  /** 示例流程编排补进终端的行：标题段用发起方/接手方/对外频道的身份色，结果不分段。 */
-  const flowLogLine = (lineText: string, roleColor: string | undefined): SceneTerminalLine => ({
-    text: lineText,
-    ...(roleColor === undefined ? {} : { roleColor }),
-    parts: [{ kind: 'title', text: lineText }]
-  })
   const seedTerminal = (): void => {
     const lines: SceneTerminalLine[] = currentScreen.terminalIntro.map((line) => ({
       text: line.text,
@@ -167,22 +156,7 @@ export function mountHomeScene(
       ...(line.routine === true ? { routine: true as const } : {}),
       ...(line.parts === undefined ? {} : { parts: line.parts })
     }))
-    if (flowLogs) {
-      const externalColor = nodes.states.find((node) => node.kind === 'external')?.role.roleColor
-      for (const flow of currentScreen.flows) {
-        if (flow.kind === 'external') {
-          lines.push(flowLogLine(`${text.terminal.channel} ${flow.title}`, externalColor))
-          continue
-        }
-        const fromRole = byId(flow.from)?.role
-        const toRole = byId(flow.to)?.role
-        const from = fromRole?.name ?? ''
-        const to = toRole?.name ?? ''
-        lines.push(flowLogLine(`${text.terminal.handoff} ${from} → ${to} · ${flow.title}`, fromRole?.roleColor))
-        lines.push(flowLogLine(`${text.terminal.recv} ${to}`, toRole?.roleColor))
-      }
-    }
-    terminalWriter.seed(lines, { repeatToFill: fillTerminal })
+    terminalWriter.seed(lines)
   }
 
   // ---- 任务包 ----
@@ -283,13 +257,11 @@ export function mountHomeScene(
       const master = nodes.states.find((node) => node.kind === 'external')
       if (master === undefined) return
       setSceneNodeStatus(master, 'active', text.status.active)
-      if (flowLogs) logLine(flowLogLine(`${text.terminal.channel} ${flow.title}`, master.role.roleColor))
       graph.channelPulse = 1
       const packet = spawnPacket(flow)
       await fly(packet, { x: master.x, y: master.y }, { x: master.x + 60, y: master.y - 58 }, 1200)
       packet.remove()
       setSceneNodeStatus(master, 'busy', text.status.busy)
-      if (flowLogs) logLine(flowLogLine(`${text.terminal.sent} ${flow.title}`, master.role.roleColor))
       return
     }
 
@@ -317,7 +289,6 @@ export function mountHomeScene(
     })
 
     const packet = spawnPacket(flow)
-    if (flowLogs) logLine(flowLogLine(`${text.terminal.handoff} ${from.role.name} → ${to.role.name} · ${flow.title}`, from.role.roleColor))
 
     const midX = (from.x + to.x) / 2
     const midY = (from.y + to.y) / 2
@@ -336,14 +307,11 @@ export function mountHomeScene(
     else setSceneNodeStatus(from, 'done', text.status.done)
     if (toIsMaster) {
       setSceneNodeStatus(to, 'active', text.status.active)
-      if (flowLogs) logLine(flowLogLine(`${text.terminal.recv} ${to.role.name}`, to.role.roleColor))
     } else if (flow.tone === 'lime') {
       setSceneNodeStatus(to, 'done', text.status.done)
-      if (flowLogs) logLine(flowLogLine(`${text.terminal.kept} ${to.role.name} · ${flow.title}`, to.role.roleColor))
     } else {
       const next: ResolvedRoleStatus = flow.toStatus ?? 'busy'
       setSceneNodeStatus(to, next, text.status[next])
-      if (flowLogs) logLine(flowLogLine(`${text.terminal.recv} ${to.role.name}`, to.role.roleColor))
     }
   }
 

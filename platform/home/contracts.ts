@@ -10,7 +10,7 @@
  * 此外不变量：`day` / `time` / `ordinal` 保持纯字符串——静态版是设计稿原文，**不经过平台时钟格式化**；
  * 这是静态期特例，接真实数据时必须换成 ISO + 统一格式化，不许当先例。
  *
- * 本文件只放形状与闭集：不放默认值、不放文案、不放校验逻辑（校验在 `readHomeContent.ts`）。
+ * 本文件只放形状与闭集：不放默认值、不放文案、不放校验逻辑。
  */
 import type { LocalizedText } from '../product-manifest'
 import { HALL_LINE_PART_KINDS, type HallLinePartKind } from '../agent-hall/contracts/stream'

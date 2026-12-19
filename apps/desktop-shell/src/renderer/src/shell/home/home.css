@@ -143,20 +143,6 @@
   box-shadow: 0 0 8px var(--lime);
   animation: mbh-blink 1.1s infinite;
 }
-/* 示例模式药丸：替换 ACTIVE（同一位置、不并列），颜色走既有 token。 */
-.mbh-pill.is-demo {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-.mbh-pill.is-demo:before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-  margin-right: 5px;
-}
 .mbh-term-empty {
   margin: 8px 0 0;
   font-family: var(--mono);
@@ -180,10 +166,6 @@
   border-color: rgba(61, 255, 240, 0.35);
   background: linear-gradient(180deg, rgba(61, 255, 240, 0.15), rgba(61, 255, 240, 0.04));
   color: var(--text);
-}
-.mbh-root .mbh-actions .ant-btn[data-demo-static] {
-  /* 只有示例模式两颗静态占位按钮保持 100% 不透明（按设计稿样貌）。 */
-  opacity: 1;
 }
 .mbh-root .mbh-actions .ant-btn:disabled {
   /* 禁用只弱化底与描边、不压字：字保持可读的 muted，不把透明度乘到字上。 */

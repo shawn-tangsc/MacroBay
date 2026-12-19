@@ -32,10 +32,10 @@ const FORBIDDEN_WORDS = [
 const FORBIDDEN_RUNTIME = ['window.platform', 'ipcRenderer', 'fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage']
 
 /**
- * 唯一允许读生成物的文件：内容容器与页头动作挂载点。它们的职责就是「把产品贡献取回来」，
+ * 唯一允许读生成物的文件：页头动作挂载点。它们的职责就是「把产品贡献取回来」，
  * 而读取通道只能是生成注册表（`@products/generated/*`）这一道接缝。
  */
-const GENERATED_REGISTRY_IMPORTERS = new Set(['homeContentMount.tsx', 'HomeHeaderActionsMount.tsx'])
+const GENERATED_REGISTRY_IMPORTERS = new Set(['HomeHeaderActionsMount.tsx'])
 
 /** 这些文件是测试自己：断言里的词是「被判的东西」，不是用法点。 */
 function isTestFile(name: string): boolean {

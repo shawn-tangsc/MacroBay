@@ -19,14 +19,9 @@ export type SceneTerminalLine = Readonly<{
   parts?: readonly SceneTerminalPart[]
 }>
 
-export type SceneTerminalSeedOptions = Readonly<{
-  /** 示例模式专用：保留旧「循环填充到铺满」样貌；真实模式必须不传（只画传入的行）。 */
-  repeatToFill?: boolean
-}>
-
 export type SceneTerminalWriter = Readonly<{
   logLine: (line: SceneTerminalLine) => void
-  seed: (lines: readonly SceneTerminalLine[], options?: SceneTerminalSeedOptions) => void
+  seed: (lines: readonly SceneTerminalLine[]) => void
   clear: () => void
 }>
 
@@ -36,15 +31,6 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
       const last = terminal.lastElementChild
       if (last === null) break
       terminal.removeChild(last)
-    }
-  }
-  const fitDemoFill = (): void => {
-    let guard = 0
-    while (terminal.children.length > 6 && terminal.scrollHeight > terminal.clientHeight + 2 && guard < 200) {
-      const last = terminal.lastElementChild
-      if (last === null) break
-      terminal.removeChild(last)
-      guard += 1
     }
   }
   const logLine = (line: SceneTerminalLine): void => {
@@ -96,23 +82,10 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
     }
     trimToLimit()
   }
-  const seed = (lines: readonly SceneTerminalLine[], options: SceneTerminalSeedOptions = {}): void => {
+  const seed = (lines: readonly SceneTerminalLine[]): void => {
     if (lines.length === 0) return
-    // 传入顺序是旧→新；逐条 prepend 后 DOM 里最新行在最上面。真实模式只画这些行，绝不重复。
+    // 传入顺序是旧→新；逐条 prepend 后 DOM 里最新行在最上面，只画这些行，绝不重复。
     for (const line of lines) logLine(line)
-    if (options.repeatToFill !== true) return
-    let index = 0
-    let guard = 0
-    while (
-      terminal.children.length < HALL_STREAM_LIMIT
-      && terminal.scrollHeight <= terminal.clientHeight + 2
-      && guard < 80
-    ) {
-      logLine(lines[index % lines.length] ?? { text: '' })
-      index += 1
-      guard += 1
-    }
-    fitDemoFill()
   }
   return Object.freeze({
     logLine,

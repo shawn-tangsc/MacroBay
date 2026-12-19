@@ -105,18 +105,6 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
 
   assertUniqueSettingsNavIntent(products)
 
-  // 首页静态内容：至多一个产品声明。两个产品各交一份时，运行时「取第一个」会让页面归谁变成
-  // 注册顺序的偶然结果，所以在生成期直接报错（错误里点名双方，便于当场改）。
-  const homeContentDeclarations = products.flatMap((product) => {
-    const declared = normalizeShellContributions(product.manifest).homeContent
-    return declared === undefined ? [] : [{ productId: product.productId, modulePath: declared.module }]
-  })
-  if (homeContentDeclarations.length > 1) {
-    throw new ProductRegistryValidationError(
-      `home content declared by more than one product: ${homeContentDeclarations.map((entry) => entry.productId).join(', ')}`
-    )
-  }
-
   // 首页页头动作（§9.12）：至多一个产品声明；两个产品各交一套就是「谁赢」的随机结果。
   const homeHeaderActionDeclarations = products.flatMap((product) => {
     const declared = normalizeShellContributions(product.manifest).homeHeaderActions
@@ -178,7 +166,6 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
 
   return {
     productIds: products.map((product) => product.productId),
-    homeContent: homeContentDeclarations[0] ?? null,
     homeHeaderActions,
     approvalFieldLabels,
     notificationCopy,

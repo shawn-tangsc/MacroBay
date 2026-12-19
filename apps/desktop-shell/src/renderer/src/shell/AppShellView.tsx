@@ -11,7 +11,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
-import { HomeContentMount } from './home/homeContentMount'
+import { HomeLiveMount } from './home/HomeLiveMount'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
@@ -207,7 +207,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
-            home: () => <HomeContentMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
+            home: () => <HomeLiveMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
             settings: () => renderSettings()
           })}
         </>
@@ -235,7 +235,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    home: () => <HomeContentMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
+    home: () => <HomeLiveMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
     settings: () => renderSettings()
   }
 

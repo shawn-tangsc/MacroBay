@@ -320,11 +320,6 @@ export function validateDiscoveredProductManifest(
     resolveContributionModulePath(productDir, contribution.module)
   }
 
-  // 首页静态内容：模块必须真实存在（跨产品「至多一处」在生成期汇总时判，单个产品看不到别人）。
-  if (shellContributions.homeContent !== undefined) {
-    resolveContributionModulePath(productDir, shellContributions.homeContent.module)
-  }
-
   // 渲染层启动模块（§11.1.2 ⑧）：模块必须真实存在——否则首次启动的头像等副作用静默丢失，
   // 要等到用户看见空头像、还恰巧没打开过产品页才发现。
   for (const contribution of shellContributions.rendererBootModules ?? []) {

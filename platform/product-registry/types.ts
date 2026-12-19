@@ -82,20 +82,6 @@ interface PreparedProductRendererBootModule extends Omit<GeneratedProductRendere
 }
 
 /**
- * 首页静态内容入口（生成期唯一）：`load` 是产品内那个常量模块的 loader。
- *
- * 没有产品声明时生成物是 `null`（不是空数组）：「没有贡献」是一个确定事实，不是「零条记录」。
- */
-export interface GeneratedProductHomeContentEntry {
-  productId: string
-  load: () => Promise<unknown>
-}
-
-interface PreparedProductHomeContentEntry extends Omit<GeneratedProductHomeContentEntry, 'load'> {
-  modulePath: string
-}
-
-/**
  * 首页页头动作（§9.12）：每个贡献一项，壳按 order 渲染；`load()` 返回该模块，
  * 壳按 `exportName`（缺省 default）取组件。没有产品声明时是空数组。
  */
@@ -121,8 +107,6 @@ interface PreparedProductSettingsEntry extends Omit<GeneratedProductSettingsEntr
 
 export interface GeneratedProductRegistry {
   productIds: readonly string[]
-  /** 首页静态内容：至多一个产品声明；没有就是 `null`。 */
-  homeContent: PreparedProductHomeContentEntry | null
   /** 首页页头动作：至多一个产品声明；没有就是空数组。 */
   homeHeaderActions: readonly PreparedProductHomeHeaderActionEntry[]
   menuEntries: readonly PreparedProductMenuEntry[]

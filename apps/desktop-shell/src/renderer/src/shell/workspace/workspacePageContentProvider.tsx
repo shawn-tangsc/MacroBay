@@ -15,7 +15,7 @@ import {
 import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
-import { HomeContentMount } from '../home/homeContentMount'
+import { HomeLiveMount } from '../home/HomeLiveMount'
 import {
   LazyAgentRolesSettingsPage,
   LazyChannelSettingsPage,
@@ -243,7 +243,7 @@ export function createWorkspacePageContentProvider(options: {
    */
   const detachedMountsFor = (language: AppLanguage): BuiltInPageMounts => ({
     // 首页是纯前端页面，页窗里照常渲染（它自己不读任何宿主能力）。
-    home: () => <HomeContentMount language={language} />,
+    home: () => <HomeLiveMount language={language} />,
     settings: () => <DetachedSettingsBody language={language} settingsPanelEntries={settingsPanelEntries} />
   })
   return Object.freeze({

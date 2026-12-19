@@ -23,19 +23,17 @@ export type HomePageProps = Readonly<{
   language: AppLanguage
   /** 读者的设置时区（终端时刻与「今天」都跟它走）；缺省用系统时区。 */
   timeZone?: string
-  /** 产品侧静态快照（已按语言投影）；没有快照不是这一页的事——那由容器给空态/错误态。 */
+  /** 首页数据（已按语言投影）；没有数据不是这一页的事——那由容器给空态/错误态。 */
   screen: ResolvedHomeScreen
-  /** 示例模式：页头把 ACTIVE 药丸换成「示例」（同一位置、不并列）。 */
-  example?: boolean
-  /** 真实模式记录翻更早（示例模式不传）。 */
+  /** 记录翻更早。 */
   onLoadEarlier?: () => void
   hasMoreTasks?: boolean
   loadingEarlier?: boolean
-  /** 整行可点打开详情抽屉（真实模式传入；示例模式不传 = 不可点，不假点击）。 */
+  /** 整行可点打开详情抽屉。 */
   onOpenTask?: (workKey: string) => void
   /** 当前打开详情的 workKey（选中态）。 */
   selectedTaskId?: string | null
-  /** 真实模式页头动作槽（由容器挂产品组件；壳不认识业务，也不给组件传 props）。 */
+  /** 页头动作槽（由容器挂产品组件；壳不认识业务，也不给组件传 props）。 */
   headerActions?: React.ReactNode
 }>
 
@@ -110,7 +108,6 @@ export function HomePage({
   language,
   timeZone,
   screen,
-  example = false,
   onLoadEarlier,
   hasMoreTasks,
   loadingEarlier,
@@ -194,15 +191,14 @@ export function HomePage({
     const scene = mountHomeScene(
       { root, stage, canvas, nodes, floats, packets, terminal },
       screenRef.current,
-      createHomeSceneText(language, timeZone),
-      { flowLogs: example, fillTerminal: example }
+      createHomeSceneText(language, timeZone)
     )
     sceneRef.current = scene
     return () => {
       sceneRef.current = null
       scene.destroy()
     }
-  }, [language, sceneStructure, timeZone, example])
+  }, [language, sceneStructure, timeZone])
 
   useEffect(() => {
     sceneRef.current?.update(screen)
@@ -217,32 +213,8 @@ export function HomePage({
             <h1>{screen.title}</h1>
           </div>
           <div className="mbh-actions">
-            <div className={example ? 'mbh-pill is-demo' : 'mbh-pill is-live'}>{example ? copy.pills.demo : copy.pills.live}</div>
-            {example ? (
-              <>
-                {/* 示例模式：平台 antd Button + aria-disabled（保持可聚焦、可被读屏读出原因），点击无动作。 */}
-                <Button
-                  aria-disabled="true"
-                  aria-label={copy.actions.analyzeExampleUnavailable}
-                  data-demo-static=""
-                  onClick={(event) => event.preventDefault()}
-                  size="small"
-                  type="text"
-                >
-                  {copy.actions.analyze}
-                </Button>
-                <Button
-                  aria-disabled="true"
-                  aria-label={copy.actions.generateExampleUnavailable}
-                  data-demo-static=""
-                  onClick={(event) => event.preventDefault()}
-                  size="small"
-                  type="text"
-                >
-                  {copy.actions.generate}
-                </Button>
-              </>
-            ) : headerActions}
+            <div className="mbh-pill is-live">{copy.pills.live}</div>
+            {headerActions}
           </div>
         </header>
         <div className="mbh-header-status" ref={setStatusSlot} />

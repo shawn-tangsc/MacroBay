@@ -8,7 +8,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@products/generated/shellRegistry', () => ({
-  productHomeContent: null,
   productRendererBootModules: [],
   productHomeHeaderActions: []
 }))
@@ -17,7 +16,7 @@ import type { AgentHallProjection } from '@platform/agent-hall/contracts/project
 import { resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
 
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
-import { HomeContentMount } from './homeContentMount'
+import { HomeLiveMount } from './HomeLiveMount'
 
 const title = (zh: string, en: string) => ({ 'zh-CN': zh, 'en-US': en })
 const projection: AgentHallProjection = {
@@ -68,7 +67,7 @@ afterEach(async () => {
 describe('首页缺头像 URL', () => {
   it('没有启动模块声明：照常渲染，节点退化色环占位，不进入错误态', async () => {
     await act(async () => {
-      root?.render(createElement(HomeContentMount, { language: 'zh-CN', timeZone: 'UTC', mode: 'live', ports }))
+      root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
     })
     const deadline = Date.now() + 5000
     while (container?.querySelector('.mbh-root') === null && Date.now() < deadline) {

@@ -33,16 +33,12 @@ export type PlatformText = {
    */
   home: {
     actions: {
-      /** 页头两个动作按钮；示例模式不可点但可聚焦，给出原因。 */
+      /** 页头两个动作按钮。 */
       analyze: string
       generate: string
-      analyzeExampleUnavailable: string
-      generateExampleUnavailable: string
     }
     pills: {
       live: string
-      /** 示例模式药丸（替换 ACTIVE；不并列）。 */
-      demo: string
     }
     legend: {
       skill: string
@@ -1760,13 +1756,10 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     home: {
       actions: {
         analyze: '立即分析',
-        generate: '生成帖子',
-        analyzeExampleUnavailable: '立即分析 · 示例模式不能运行分析',
-        generateExampleUnavailable: '生成帖子 · 示例模式不能生成帖子'
+        generate: '生成帖子'
       },
       pills: {
-        live: 'ACTIVE · 一直在动',
-        demo: '示例'
+        live: 'ACTIVE · 一直在动'
       },
       legend: {
         skill: 'skill',
@@ -3284,13 +3277,10 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     home: {
       actions: {
         analyze: 'Analyze now',
-        generate: 'Generate post',
-        analyzeExampleUnavailable: 'Analyze now · Demo mode cannot run analysis',
-        generateExampleUnavailable: 'Generate post · Demo mode cannot generate posts'
+        generate: 'Generate post'
       },
       pills: {
-        live: 'ACTIVE · always moving',
-        demo: 'Example'
+        live: 'ACTIVE · always moving'
       },
       legend: {
         skill: 'skill',

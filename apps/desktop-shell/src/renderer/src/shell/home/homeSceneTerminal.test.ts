@@ -85,16 +85,10 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     expect(scrollTop).toBe(0)
   })
 
-  it('示例模式经入口参数保留铺满样貌；真实模式（不传）绝不重复', () => {
+  it('只画传入的行，绝不重复填充', () => {
     const real = terminalWithGeometry(600)
     createSceneTerminal(real, () => '09:00').seed(lines(3))
     expect(real.children).toHaveLength(3)
-
-    const demo = terminalWithGeometry(200)
-    createSceneTerminal(demo, () => '09:00').seed(lines(3), { repeatToFill: true })
-    expect(demo.children.length).toBeGreaterThan(3)
-    expect(demo.children.length).toBeLessThanOrEqual(HALL_STREAM_LIMIT)
-    expect(demo.scrollHeight).toBeLessThanOrEqual(202)
   })
 })
 

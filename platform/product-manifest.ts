@@ -123,14 +123,6 @@ export interface ProductHomeHeaderActionContribution {
 
 export interface ProductShellContributions {
   menuPages: readonly ProductMenuPageContribution[]
-  /**
-   * 首页静态内容（架构师 2026-12-17 定）：产品把首页要显示的常量快照交出来，壳层只按数据渲染。
-   *
-   * **至多一处**（跨产品唯一，生成期判）：首页只有一个，两个产品各交一份就成了「谁赢」的随机结果。
-   * 模块必须存在（生成期校验）；值本身在壳层按 `@platform/home/contracts` 校验，形状不对整份拒绝。
-   * 没有声明 = 首页走空态，壳照样可用（删掉产品包也是这个结果）。
-   */
-  homeContent?: { module: string }
   /** 见 `ProductWindowEntryContribution`：不进菜单、只在主进程起一次性窗口时加载。 */
   windowEntries?: readonly ProductWindowEntryContribution[]
   /** 见 `ProductRendererBootModuleContribution`：壳启动时求值，不阻塞首帧、失败只记日志。 */

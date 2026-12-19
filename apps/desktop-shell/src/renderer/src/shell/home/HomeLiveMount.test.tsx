@@ -176,7 +176,6 @@ describe('首页真实模式：三态与数据', () => {
       root?.render(createElement(HomeLiveMount, { language: 'zh-CN', ports: pending.ports }))
     })
     expect(container?.querySelector('.loading-state')).not.toBeNull()
-    expect(container?.textContent).not.toContain(platformText['zh-CN'].home.pills.demo)
 
     let projectionCalls = 0
     const failing = fakeLive({
@@ -189,7 +188,6 @@ describe('首页真实模式：三态与数据', () => {
     expect(err.querySelector('[data-state="error"]')).not.toBeNull()
     expect(err.textContent).toContain('projection failed')
     expect(err.querySelector('.mbh-root')).toBeNull()
-    expect(err.textContent).not.toContain(platformText['zh-CN'].home.pills.demo)
     // 重试：再拉一次 projection。
     const retry = [...err.querySelectorAll('button')].find((button) => button.textContent?.includes('重试') || button.getAttribute('aria-label')?.includes('重试'))
     const before = projectionCalls
@@ -226,7 +224,6 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.textContent).toContain('已完成')
     // 真实模式：ACTIVE 药丸保留，不出现「示例」；不出现静态三条样例行。
     expect(dom.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
-    expect(dom.querySelector('.mbh-pill.is-demo')).toBeNull()
     expect(dom.textContent).not.toContain('READY 小道童调配中枢在线')
     expect(dom.textContent).not.toContain('READY 祖师爷对外频道待命')
     // 列表读取参数与殿同源：reportableOnly + homeSentinels + limit。
@@ -278,7 +275,6 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.textContent).toContain(platformText['zh-CN'].home.duty.unreadable)
     // 空态不是错误态、不降级示例。
     expect(dom.querySelector('[data-state="error"]')).toBeNull()
-    expect(dom.querySelector('.mbh-pill.is-demo')).toBeNull()
   })
 
   it('列表为空但读口报告隐藏了固定角色行：任务区显示一行说明，不画空态卡', async () => {

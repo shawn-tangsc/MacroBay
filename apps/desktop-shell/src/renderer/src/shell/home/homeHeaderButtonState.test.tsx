@@ -3,7 +3,7 @@
  * 页头按钮状态判据（按 home.css 实际选择器 + DOM 核对）：
  * - 几何对所有状态生效：启用/禁用切换不跳尺寸与圆角；
  * - 外观只对可用态生效：真实 disabled 交回禁用外观并弱化底/描边；
- * - 禁用不改字透明度（不压字），只有示例模式两颗静态按钮保留 opacity:1。
+ * - 禁用不改字透明度（不压字），任何规则都不许把禁用按钮压成半透明。
  * 浅色/深色外层主题下都跑一遍。
  */
 import { readFileSync } from 'node:fs'
@@ -60,7 +60,6 @@ const geometryRule = RULES.find((rule) =>
   rule.selector === '.mbh-root .mbh-actions .ant-btn' && declared(rule.body, 'padding') !== null)
 const appearanceRule = RULES.find((rule) =>
   rule.selector.includes('.mbh-root .mbh-actions .ant-btn:not(:disabled)'))
-const demoRule = RULES.find((rule) => rule.selector.includes('[data-demo-static]') && declared(rule.body, 'opacity') !== null)
 const disabledRule = RULES.find((rule) => rule.selector.includes('.ant-btn:disabled') && declared(rule.body, 'color') !== null)
 const lowOpacityRules = RULES.filter((rule) => {
   const opacity = declared(rule.body, 'opacity')
@@ -101,7 +100,7 @@ describe('页头按钮状态', () => {
     expect(declared(geometryRule?.body ?? '', 'color')).toBeNull()
   })
 
-  it('外观规则只挂可用态；禁用规则弱化底与描边、不压字，示例静态按钮 opacity:1', () => {
+  it('外观规则只挂可用态；禁用规则弱化底与描边、不压字', () => {
     expect(appearanceRule?.selector).toContain(':not(:disabled)')
     expect(declared(appearanceRule?.body ?? '', 'background')).not.toBeNull()
     expect(declared(appearanceRule?.body ?? '', 'border-color')).not.toBeNull()
@@ -115,25 +114,6 @@ describe('页头按钮状态', () => {
     expect(declared(disabledRule?.body ?? '', 'opacity')).toBeNull()
     expect(lowOpacityRules).toHaveLength(0)
 
-    expect(demoRule?.selector).toContain('data-demo-static')
-    expect(declared(demoRule?.body ?? '', 'opacity')).toBe('1')
-  })
-
-  it('示例模式两颗静态按钮命中几何/外观/opacity:1，不设原生 disabled', async () => {
-    await act(async () => {
-      root?.render(createElement(HomePage, { language: 'zh-CN', screen: SNAPSHOT, example: true }))
-    })
-    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('.mbh-actions .ant-btn') ?? [])]
-    expect(buttons).toHaveLength(2)
-    for (const button of buttons) {
-      expect(button.disabled).toBe(false)
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(button.hasAttribute('data-demo-static')).toBe(true)
-      expect(button.matches(geometryRule?.selector ?? '')).toBe(true)
-      expect(button.matches(appearanceRule?.selector ?? '')).toBe(true)
-      expect(button.matches(demoRule?.selector ?? '')).toBe(true)
-      expect(button.matches(disabledRule?.selector ?? '')).toBe(false)
-    }
   })
 
   it.each([
@@ -159,7 +139,6 @@ describe('页头按钮状态', () => {
 
     expect(enabled.disabled).toBe(false)
     expect(disabled.disabled).toBe(true)
-    expect(disabled.hasAttribute('data-demo-static')).toBe(false)
     expect(disabled.getAttribute('aria-disabled')).toBeNull()
 
     // 几何对所有状态生效。
@@ -171,8 +150,6 @@ describe('页头按钮状态', () => {
     expect(disabled.matches(appearanceRule?.selector ?? '')).toBe(false)
     expect(disabled.matches(disabledRule?.selector ?? '')).toBe(true)
     expect(enabled.matches(disabledRule?.selector ?? '')).toBe(false)
-    // 真实 disabled 不命中示例静态按钮那条 opacity:1，也不命中任何 opacity<1。
-    expect(disabled.matches(demoRule?.selector ?? '')).toBe(false)
     for (const rule of lowOpacityRules) {
       expect(disabled.matches(rule.selector)).toBe(false)
     }

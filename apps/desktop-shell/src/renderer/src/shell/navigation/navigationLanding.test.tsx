@@ -22,8 +22,6 @@ vi.mock('@products/generated/shellRegistry', () => ({
   productApprovalFieldLabels: {},
   // 通知中心那颗「去设置」读它；漏了就会让整个壳在挂载时炸（mock 必须与模块导出对齐）。
   productSettingsDrawers: [],
-  // 首页内容容器读它；没有贡献就是 null（形状要跟真模块对齐，缺一个键整个壳挂载就炸）。
-  productHomeContent: null,
   // 首页真实模式等启动模块求值；空表立刻完成。
   productRendererBootModules: [],
   productHomeHeaderActions: [],
