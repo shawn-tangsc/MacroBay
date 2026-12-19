@@ -1,2 +1,4 @@
-/** The job id lives on its own so the schedule owner and the data-changed map cannot drift apart. */
-export const OPTION_SKEW_COLLECT_JOB_ID = 'market-intelligence.collect-option-skew'
+/**
+ * 搬迁转发壳：期权偏斜采集 job id 已迁入 `capabilities/sentiment/option-skew/optionSkewJobId.ts`。
+ */
+export { OPTION_SKEW_COLLECT_JOB_ID } from '@capabilities/sentiment'
