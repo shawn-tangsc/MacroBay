@@ -3,15 +3,19 @@
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（2026-12-19，S5）：
+ * 现阶段（2026-12-19，⑦ 建包收口）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
  *   名册，C3 才切注册表；漂移由产品侧 `sentimentPackageManifest.test.ts` 钉住）。
  * - `sources` 声明本包名下的两条源项：`alternative-fear-greed`（G11-4 搬入包内的解析器）与
- *   `deribit-options`（期权偏斜目前归产品自有作业，这里先做最小声明，供 `settings[].sources` 指向）；
+ *   `deribit-options`（期权偏斜的取数/解析/存储/jobs 已随包，作业装配仍由产品注入身份与 jobId）；
  *   两者的站点底座都在 `capabilities/data-sources`。
  * - `settings` 只有本批的 fear-greed 两格源项配置（恐惧与贪婪 / 期权偏斜）；组件在包内 `settings/`，
  *   公开组件经 `ui/index.ts` 转出（`component` 文件名即导出名）。
- * - `texts` 指向包内两语码表（本批先承载 fear-greed 设置文案）；卡片与其余域随 C6 搬入后再补。
+ * - `entrypoints` 只声明本能力自己的两条工具读口；`get_daily_pulse` / `get_latest_conclusion` /
+ *   `get_evidence_excerpt` 是产品跨能力聚合读口，留产品，不在这里认领。
+ * - `cards` 声明看板上的恐贪合并卡；`surfaces` 声明殿里寅虎的运行详情抽屉（内容由
+ *   `registerFearGreedDetail` 注册到平台抽屉，壳的部分不在包内）。
+ * - `texts` 指向包内两语码表（设置、卡片、详情、workLog 文案都从包内取）。
  */
 import {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, type SentimentAgentDeclaration
@@ -27,6 +31,9 @@ export type SentimentCapabilityManifest = Readonly<{
   agents: readonly SentimentAgentDeclaration[]
   sources: readonly SentimentSourceDeclaration[]
   settings: readonly SentimentSettingDeclaration[]
+  entrypoints: readonly SentimentEntrypointDeclaration[]
+  cards: readonly SentimentCardDeclaration[]
+  surfaces: readonly SentimentSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
 }>
 
@@ -49,9 +56,25 @@ export type SentimentSettingDeclaration = Readonly<{
   sources?: readonly string[]
 }>
 
+export type SentimentEntrypointDeclaration = Readonly<{
+  id: string
+  access: 'public' | 'internal'
+}>
+
+export type SentimentCardDeclaration = Readonly<{
+  id: string
+  component: string
+}>
+
+export type SentimentSurfaceDeclaration = Readonly<{
+  id: string
+  kind: 'drawer'
+  primary?: boolean
+}>
+
 export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.freeze({
   id: 'sentiment',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
   /** 站点底座不是能力 id；与其它能力包无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
@@ -79,6 +102,19 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
       component: './settings/FearGreedSourcesSettings.tsx',
       sources: Object.freeze(['alternative-fear-greed', 'deribit-options'])
     })
+  ]),
+  entrypoints: Object.freeze([
+    Object.freeze({ id: 'get_fear_greed_snapshot', access: 'public' as const }),
+    Object.freeze({ id: 'get_sentiment_options_card', access: 'public' as const })
+  ]),
+  cards: Object.freeze([
+    Object.freeze({
+      id: 'sentiment-options',
+      component: './ui/market-sentiment/SentimentOptionsCard'
+    })
+  ]),
+  surfaces: Object.freeze([
+    Object.freeze({ id: 'fear-greed-detail', kind: 'drawer' as const, primary: true })
   ]),
   texts: Object.freeze({ module: './i18n/index.ts' })
 })

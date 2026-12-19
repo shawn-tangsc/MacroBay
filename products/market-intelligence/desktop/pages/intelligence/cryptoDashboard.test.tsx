@@ -581,7 +581,6 @@ describe('crypto intelligence dashboard', () => {
       '../../shared/ipc/cellEnabledClient',
       '../../shared/ipc/crossAssetObservationClient',
       '../../shared/ipc/dashboardFeedStatusClient',
-      '../../shared/ipc/intelligenceSentimentOptionsCardClient',
       // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
       '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
       '../../shared/ipc/macroMarketSnapshotClient',

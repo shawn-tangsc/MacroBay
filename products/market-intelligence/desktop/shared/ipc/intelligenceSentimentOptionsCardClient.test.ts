@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { intelligenceSentimentOptionsCardClient } from './intelligenceSentimentOptionsCardClient'
+import { intelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
 
 const input = { asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30 as const }
 

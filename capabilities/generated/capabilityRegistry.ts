@@ -700,7 +700,7 @@ export const capabilityRegistry = [
     id: "sentiment",
     declaration: {
       "id": "sentiment",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "情绪交易所",
         "en-US": "Sentiment exchange"
@@ -749,7 +749,34 @@ export const capabilityRegistry = [
             "en-US": "Sentiment exchange"
           },
           "color": "red",
-          "order": 300
+          "order": 300,
+          "skills": [
+            "fear-greed",
+            "plain-speech"
+          ]
+        }
+      ],
+      "entrypoints": [
+        {
+          "id": "get_fear_greed_snapshot",
+          "access": "public"
+        },
+        {
+          "id": "get_sentiment_options_card",
+          "access": "public"
+        }
+      ],
+      "cards": [
+        {
+          "id": "sentiment-options",
+          "component": "./ui/market-sentiment/SentimentOptionsCard"
+        }
+      ],
+      "surfaces": [
+        {
+          "id": "fear-greed-detail",
+          "kind": "drawer",
+          "primary": true
         }
       ],
       "texts": {

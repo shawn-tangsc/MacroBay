@@ -6,7 +6,7 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { macroEconomicCalendarClient, marketCalendarClient } from '../../features/macro/economic-calendar'
-import { intelligenceSentimentOptionsCardClient } from '../../shared/ipc/intelligenceSentimentOptionsCardClient'
+import { intelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
 import { intelligenceFundingRateHistoryClient, intelligenceOpenInterestClient } from '../../features/industry/positioning'
 import { collectCapitalConditionsSources } from '@capabilities/funds-ledger/ui'
 import { intelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'

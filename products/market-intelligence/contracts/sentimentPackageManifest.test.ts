@@ -55,7 +55,7 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
 
   it('id、版本、名、依赖齐全', () => {
     expect(sentimentCapabilityManifest.id).toBe('sentiment')
-    expect(sentimentCapabilityManifest.version).toBeGreaterThanOrEqual(1)
+    expect(sentimentCapabilityManifest.version).toBe(2)
     expect(sentimentCapabilityManifest.name['zh-CN']).toBe('情绪交易所')
     expect(sentimentCapabilityManifest.name['en-US']).toBe('Sentiment exchange')
     expect(sentimentCapabilityManifest.dependsOn).toEqual([])
@@ -98,5 +98,30 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
     const uiEntry = readFileSync(join(root, 'capabilities/sentiment/ui/index.ts'), 'utf8')
     expect(uiEntry).toContain("from '../settings/FearGreedSourcesSettings'")
     expect(uiEntry).toContain('FearGreedSourcesSettings')
+  })
+
+  it('入口只认本领两条工具读口，不认领产品的跨能力聚合读口', () => {
+    expect(sentimentCapabilityManifest.entrypoints).toEqual([
+      { id: 'get_fear_greed_snapshot', access: 'public' },
+      { id: 'get_sentiment_options_card', access: 'public' }
+    ])
+    const ids = sentimentCapabilityManifest.entrypoints.map((entry) => entry.id)
+    expect(ids).not.toContain('get_daily_pulse')
+    expect(ids).not.toContain('get_latest_conclusion')
+    expect(ids).not.toContain('get_evidence_excerpt')
+  })
+
+  it('card 是看板恐贪合并卡，surface 是殿里寅虎的运行详情，两处都指向真实挂载', () => {
+    const root = join(import.meta.dirname, '../../..')
+    expect(sentimentCapabilityManifest.cards).toEqual([
+      { id: 'sentiment-options', component: './ui/market-sentiment/SentimentOptionsCard' }
+    ])
+    expect(existsSync(join(root, 'capabilities/sentiment', sentimentCapabilityManifest.cards[0]!.component + '.tsx'))).toBe(true)
+    expect(sentimentCapabilityManifest.surfaces).toEqual([
+      { id: 'fear-greed-detail', kind: 'drawer', primary: true }
+    ])
+    const uiEntry = readFileSync(join(root, 'capabilities/sentiment/ui/index.ts'), 'utf8')
+    expect(uiEntry).toContain('SentimentOptionsCard')
+    expect(uiEntry).toContain('registerFearGreedDetail')
   })
 })

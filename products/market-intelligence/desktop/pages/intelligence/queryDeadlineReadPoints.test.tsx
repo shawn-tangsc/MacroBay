@@ -11,7 +11,7 @@ import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '../../f
 import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
 import { useDashboardDivergence } from './useDashboardDivergence'
 import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
-import { useDashboardSentimentOptionsCard } from './useDashboardSentimentOptionsCard'
+import { useDashboardSentimentOptionsCard } from '@capabilities/sentiment/ui'
 import { useDashboardFundingRateHistory } from './useDashboardFundingRateHistory'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import { useCalendarCardData } from '@capabilities/event-watch/ui'
