@@ -604,7 +604,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -657,7 +657,10 @@ export const capabilityRegistry = [
           "color": "sky",
           "order": 100
         }
-      ]
+      ],
+      "texts": {
+        "module": "./i18n/index.ts"
+      }
     }
   },
   {

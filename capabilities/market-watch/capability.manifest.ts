@@ -23,6 +23,7 @@ export type MarketWatchCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly MarketWatchAgentDeclaration[]
   sources: readonly MarketWatchSourceDeclaration[]
+  texts?: Readonly<{ module: string }>
 }>
 
 export type MarketWatchSourceDeclaration = Readonly<{
@@ -36,11 +37,13 @@ export type MarketWatchSourceDeclaration = Readonly<{
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   id: 'market-watch',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: marketWatchAgentDeclarations,
+  /** 本包两语文案表（`i18n/`，第⑥层从 productText 搬入）：manifest 只声明模块路径。 */
+  texts: Object.freeze({ module: './i18n/index.ts' }),
   sources: Object.freeze([
     Object.freeze({
       id: 'realmarketapi-market',
