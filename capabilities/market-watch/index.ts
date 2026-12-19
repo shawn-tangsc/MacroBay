@@ -101,6 +101,18 @@ export * from './store/marketStateWorkLogContentOfRun'
 export * from './store/marketStateRuleWorkLogContent'
 export * from './jobs/marketStateWeeklyRegimeJob'
 
+/* A4（分析归能力包）：子鼠两档题面与 profile、背离一致性、预测核验服务、周档到期与预测。
+ * 均可纯函数执行，不依赖产品编排；渲染侧同一份经 `browser.ts` 转出。 */
+export * from './analysis/analysisDivergenceConsistency'
+export * from './analysis/analysisSessionMarketStateQuestions'
+export * from './analysis/analysisSessionMarketStateWeeklyQuestions'
+export * from './analysis/analysisSessionProfiles.marketState'
+export * from './analysis/analysisSessionProfiles.marketStateWeekly'
+export * from './analysis/marketStateTriggerKeys'
+export * from './analysis/predictionVerificationService'
+export * from './analysis/weeklyRegimeDueAt'
+export * from './analysis/weeklyRegimePrediction'
+
 export { marketWatchAgentRoles } from './agents/roles'
 
 export { marketWatchActorDeclaration } from './contracts/workLogActorDeclaration'
