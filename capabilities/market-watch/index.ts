@@ -4,9 +4,8 @@
  * 主进程/服务的唯一运行时入口：只导出服务与契约（不导出 `.tsx`/CSS；渲染层走 `./ui` 与 `./browser`）。
  * 声明与角色数据也经这里转出，产品与平台只当数据读。
  *
- * 迁移中（W2 第一批 · ① 契约/声明）：行情源项解析器（`binanceSpotMarketParser` / `coingeckoMarketParser`）
- * 与市场结构判读（`classifyMarketStructureMetric` / `evaluateMarketStructureRules`）仍从 data-sources /
- * intelligence 转发，G11-4 随另一批搬入后改为本包直出。`macro-market` 行情半与本包读口按层随后续批次搬入。
+ * 第④层起：两支行情 parser 与本包读口/运行期已直出；判读规则（市场结构指标分类、影响规则）
+ * 按 §3.4.3 归 `capabilities/intelligence/judgement/`，本包不转出、不拥有。
  */
 export { marketWatchCapabilityManifest, type MarketWatchCapabilityManifest } from './capability.manifest'
 export {
@@ -22,8 +21,6 @@ export {
 } from './sources/coingeckoMarketParser'
 export * from './macro-market/marketQuoteSeries'
 export * from './macro-market/macroMarketStore'
-export { classifyMarketStructureMetric } from '@capabilities/intelligence'
-export { evaluateMarketStructureRules } from '@capabilities/intelligence'
 
 /* 第④层（取数/parser/对外读口）：行情半读口与运行期、cross-asset 读口与运行期、
  * market-candles 服务、divergence 查询，以及与读口同批搬入的信号/调度闭包。 */

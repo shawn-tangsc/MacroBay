@@ -604,7 +604,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -626,12 +626,20 @@ export const capabilityRegistry = [
         {
           "id": "binance-spot-market",
           "source": "binance",
-          "endpoint": "https://api.binance.com/api/v3/ticker/24hr"
+          "endpoint": "https://api.binance.com/api/v3/ticker/24hr",
+          "parser": {
+            "module": "./sources/binanceSpotMarketParser.ts",
+            "export": "parseBinanceSpotMarketPayload"
+          }
         },
         {
           "id": "coingecko-market",
           "source": "coingecko",
-          "endpoint": "https://api.coingecko.com/api/v3/global"
+          "endpoint": "https://api.coingecko.com/api/v3/global",
+          "parser": {
+            "module": "./sources/coingeckoMarketParser.ts",
+            "export": "parseCoingeckoGlobalPayload"
+          }
         }
       ],
       "agents": [
