@@ -13,9 +13,17 @@
  * the identifier itself when it is not registered, so an unnamed field stays visible instead
  * of silently disappearing.
  */
-export type MarketAnalysisReadableKind = 'domain' | 'metric' | 'subject' | 'eventName' | 'lifecycleState' | 'positioningState' | 'fearGreedBand' | 'comparability' | 'caveat' | 'term'
-export type MarketAnalysisReadableLocale = 'zh-CN' | 'en-US'
-export type MarketAnalysisReadableNames = Readonly<Record<MarketAnalysisReadableKind, Readonly<Record<string, string>>>>
+import type {
+  MarketAnalysisReadableKind,
+  MarketAnalysisReadableLocale,
+  MarketAnalysisReadableNames
+} from '@capabilities/shared-contracts'
+
+export type {
+  MarketAnalysisReadableKind,
+  MarketAnalysisReadableLocale,
+  MarketAnalysisReadableNames
+} from '@capabilities/shared-contracts'
 
 /**
  * The language the model writes a published conclusion in.

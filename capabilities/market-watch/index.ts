@@ -87,6 +87,7 @@ export * from './divergence/priceLegReading'
 export * from './signals/marketStateRelativeStrength'
 export * from './signals/marketStateSharpMove'
 export * from './analysis/analysisSchedulePolicy'
+export * from './analysis/marketReactionEvidencePolicy'
 
 /* 第⑤层（触发/jobs/记录）：市场状态的规则名/腿恢复/换档确认/收盘腿、记录存储与周档作业。 */
 export * from './signals/marketStateRuleNames'

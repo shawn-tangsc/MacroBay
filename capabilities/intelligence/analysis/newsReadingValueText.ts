@@ -1,6 +1,6 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
 import { readableAnalysisFactValue } from '@capabilities/briefing/browser'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 
 /**
  * 读数里那个数字怎么写成字：与正文同一份格式化（百分比带 %、大数说「亿美元」）。
@@ -11,7 +11,11 @@ import { analysisModelVocabulary } from './analysisModelVocabulary'
  * 从 `newsInterpretationRoundsRun` 抽出（2026-12-20）：那个文件贴着 500 行上限。
  */
 export function readingValueText(
-  fact: AgentFact, value: number | string | null, unit: string | null, language: 'zh-CN' | 'en-US'
+  fact: AgentFact,
+  value: number | string | null,
+  unit: string | null,
+  language: 'zh-CN' | 'en-US',
+  vocabulary: MarketAnalysisReadableNames = emptyAnalysisModelVocabulary
 ): string {
   // 资金费率这类百分数是 0.0028% 量级：按读者侧那两位小数舍成 0% 就没法核对了
   // （真机 `mi-ar-18dfa9ad`：现值 0.002755% 印成「0%」）。题面里按量级多给几位。
@@ -23,6 +27,6 @@ export function readingValueText(
   }
   // 其余（美元大数、状态词）走与正文同一份格式化；非数值读数也在这里翻，别让题面印内部码。
   return readableAnalysisFactValue(
-    analysisModelVocabulary, String(fact.metric ?? ''), value, unit, language
+    vocabulary, String(fact.metric ?? ''), value, unit, language
   ) ?? String(value ?? '')
 }

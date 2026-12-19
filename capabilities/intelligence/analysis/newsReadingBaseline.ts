@@ -1,4 +1,5 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
+import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import { newsReadingLabelOf } from './newsReadingLabel'
 
 /**
@@ -196,11 +197,12 @@ export function newsReadingBaselineLineOf(
    * 不传就是这里的原值写法。**行的结构仍只在这里定**，调用方只决定数字长什么样。
    */
   formatValue: (value: number | string | null, unit: string | null) => string = (value, unit) =>
-    typeof value === 'number' ? valueTextOf(value, unit) : String(value)
+    typeof value === 'number' ? valueTextOf(value, unit) : String(value),
+  vocabulary: MarketAnalysisReadableNames = emptyAnalysisModelVocabulary
 ): string {
   const fact = baseline.fact
   const currentValue = numberValue(fact)
-  const name = newsReadingLabelOf(fact)
+  const name = newsReadingLabelOf(fact, vocabulary)
   const when = typeof fact.observedAt === 'string' ? instantTextOf(fact.observedAt) : undefined
   // 非数值读数（如「持仓与费率组合态 = neutral」）也要走调用方的写法：状态词得翻成人话。
   const current = currentValue === undefined

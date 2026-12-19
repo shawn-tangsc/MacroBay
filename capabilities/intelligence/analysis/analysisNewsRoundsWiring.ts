@@ -1,5 +1,6 @@
 import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
 import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
@@ -46,6 +47,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   eventKind?: string
   /** 本地只做翻译后，申猴要读原文做第一问评分与事实摘取：按 itemId 取正文文本。 */
   readArticleText?: (itemId: string) => string | undefined
+  /** 装配注入的合并词表（读数题面用）；缺省只按裸标识符显示。 */
+  vocabulary?: MarketAnalysisReadableNames
 }>): Promise<NewsRoundsWiring | undefined> {
   if (input.run.analysisKind !== 'news') return undefined
   const invokeText = (input.authorInvocation as { invokeText?: NewsRoundInvokeText } | undefined)?.invokeText
@@ -91,7 +94,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
         ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
         ...(publishedAt === undefined ? {} : { publishedAt }),
         ...(articleText === undefined ? {} : { articleText }),
-        ...(input.signal === undefined ? {} : { signal: input.signal })
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+        ...(input.vocabulary === undefined ? {} : { vocabulary: input.vocabulary })
       })
     } finally {
       endNewsAnalysisRun(input.run.id)

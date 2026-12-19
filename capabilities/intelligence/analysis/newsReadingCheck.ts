@@ -1,4 +1,5 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
+import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import { newsReadingLabelOf } from './newsReadingLabel'
 
 /**
@@ -360,7 +361,10 @@ function segmentsOf(text: string): readonly Readonly<{ text: string; start: numb
 }
 
 /** 从快照事实直接建读数清单（调用方少写一层映射；单位与时刻原样带出）。 */
-export function readingFactsOf(facts: readonly AgentFact[]): readonly ReadingCheckFact[] {
+export function readingFactsOf(
+  facts: readonly AgentFact[],
+  vocabulary: MarketAnalysisReadableNames = emptyAnalysisModelVocabulary
+): readonly ReadingCheckFact[] {
   return facts
     // 只有带值的数才是读数：没有值的事实（事件名、状态串）不进核对。
     .filter(fact => typeof fact.value === 'number' && typeof fact.observedAt === 'string')
@@ -368,7 +372,7 @@ export function readingFactsOf(facts: readonly AgentFact[]): readonly ReadingChe
       metric: fact.metric,
       ...(fact.subject === null || fact.subject === '' ? {} : { subject: fact.subject }),
       // 名字与题面同一份（`newsReadingLabelOf`）：题面给什么名字、核对就认什么名字。
-      label: newsReadingLabelOf({ subject: fact.subject, metric: fact.metric }),
+      label: newsReadingLabelOf({ subject: fact.subject, metric: fact.metric }, vocabulary),
       value: fact.value as number,
       unit: fact.unit,
       observedAt: fact.observedAt as string,

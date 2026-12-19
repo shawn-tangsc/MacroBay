@@ -5,3 +5,4 @@
  * （带 React/CSS），也不引任何 node-only 模块。渲染层与产品只从这里取本包的纯值。
  */
 export * from './contracts/newsInterpretationTemplateText'
+export * from './analysis/analysisVocabulary'

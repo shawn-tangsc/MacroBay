@@ -31,3 +31,4 @@ export {
 
 /* 恐惧贪婪档位配置（纯数据，不依赖产品编排）。 */
 export * from './analysis/fearGreedProfile'
+export * from './analysis/analysisVocabulary'

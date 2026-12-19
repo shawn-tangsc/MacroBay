@@ -2,6 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import type { AnalysisConclusionDirection, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
+import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import { eventKindOf } from '../schema/newsSentiment'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { meetsDeepReviewScore, meetsEnterListScore } from '../news-sentiment/newsSentimentMagnitude'
@@ -12,7 +13,6 @@ import {
 import { newsTitleOf } from './newsConclusionCopy'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
-import { newsReadingLabelOf } from './newsReadingLabel'
 import {
   newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf,
   type NewsReadingHistoryLookup
@@ -120,7 +120,10 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   articleText?: string
   timeoutMs?: number
   signal?: AbortSignal
+  /** 装配注入的合并词表；缺省只按裸标识符显示，生产由产品装配注入。 */
+  vocabulary?: MarketAnalysisReadableNames
 }>): Promise<NewsRoundOutcome> {
+  const vocabulary = input.vocabulary ?? emptyAnalysisModelVocabulary
   const facts = (input.snapshot.facts ?? []).filter(fact => fact.evidenceRefId)
   // 这条新闻本身是不是价格异动：触发事实的 value 里带事件类时以它为准（拿不到就当不是）。
   const priceIsTheNews = /(?:^|[｜|\s])market-move(?:[｜|\s]|$)/u.test(String((input.snapshot.facts ?? []).find(fact => fact.factId === input.snapshot.trigger?.factId)?.value ?? ''))
@@ -144,7 +147,12 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   const baselines = newsReadingBaselinesOf(marketFacts, input.snapshot.facts ?? [], input.readingHistory)
   const options = newsReadingOptions(baselines.map(baseline => ({
     evidenceRefId: baseline.fact.evidenceRefId!,
-    label: newsReadingBaselineLineOf(baseline, input.language, (value, unit) => readingValueText(baseline.fact, value, unit, input.language))
+    label: newsReadingBaselineLineOf(
+      baseline,
+      input.language,
+      (value, unit) => readingValueText(baseline.fact, value, unit, input.language, vocabulary),
+      vocabulary
+    )
   })))
   /**
    * 标题回退（2026-12-20）：`subjectLabel` → 快照里的标题段（`newsTitleOf`，中文译文优先）→ `subject`。

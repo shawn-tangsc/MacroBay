@@ -51,3 +51,4 @@ export * from './contracts/dailyBriefingFailureCodes'
 
 /* A9：简报自己的分析侧投影（时间线的日报行；纯形状/纯函数）。 */
 export * from './analysis/analysisTimelineBriefing'
+export * from './contracts/analysisVocabulary'

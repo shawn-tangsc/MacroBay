@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
+import { mergeAnalysisModelVocabulary } from '@capabilities/shared-contracts'
 import { checkNewsReadings } from './newsReadingCheck'
-import { newsReadingLabelOf } from './newsReadingLabel'
+import { newsReadingLabelOf as capabilityNewsReadingLabelOf } from './newsReadingLabel'
+
+const testVocabulary = mergeAnalysisModelVocabulary({
+  subject: { BTC: 'BTC', stablecoins: '稳定币' },
+  metric: { 'open-interest-change-24h-pct': '持仓 24 小时变化', 'change-1d-usd': '1 日变化' }
+})
+const newsReadingLabelOf = (
+  fact: Parameters<typeof capabilityNewsReadingLabelOf>[0]
+) => capabilityNewsReadingLabelOf(fact, testVocabulary)
 
 /**
  * 读数核对算子（Chief 2026-12-12 派工，零模型调用）：

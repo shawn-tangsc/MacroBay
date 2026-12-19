@@ -8,7 +8,7 @@ import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { EvidenceExcerptQuery } from './analysisEventEvidence'
 import { analysisNewsSentimentPolicy, composeFactValue } from './analysisNewsSentimentEvidence'
-import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+import { marketAnalysisUnsafeOutputPolicy } from '@capabilities/shared-contracts'
 
 /**
  * 触发这次运行的那条新闻，强制进快照（R37 §1）。

@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentFact } from '@capabilities/briefing/browser'
+import { mergeAnalysisModelVocabulary } from '@capabilities/shared-contracts'
 import {
   NEWS_READING_BASELINE_MAX_GAP_MS,
   newsNoBaselineNoticeOf,
-  newsReadingBaselineLineOf,
+  newsReadingBaselineLineOf as capabilityNewsReadingBaselineLineOf,
   newsReadingBaselinesHaveComparison,
   newsReadingBaselinesOf,
   newsReadingGapTextOf,
   type NewsReadingHistoryLookup
 } from './newsReadingBaseline'
+
+const testVocabulary = mergeAnalysisModelVocabulary({
+  subject: { BTC: 'BTC' },
+  metric: { 'etf-net-flow-usd': 'ETF 净流入', 'funding-rate-percent': '资金费率' }
+})
+const newsReadingBaselineLineOf = (
+  baseline: Parameters<typeof capabilityNewsReadingBaselineLineOf>[0]
+) => capabilityNewsReadingBaselineLineOf(baseline, 'zh-CN', undefined, testVocabulary)
 
 /**
  * 对比基线（Chief 2026-12-14 派）：快讯里「和上一期比差多少」这一段的数据。

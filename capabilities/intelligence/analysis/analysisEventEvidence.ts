@@ -4,7 +4,7 @@ import {
   appendEventEvidence,
   type EventEvidencePolicy
 } from '@platform/ai/analysis-run/evidence/eventEvidence'
-import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+import { marketAnalysisUnsafeOutputPolicy } from '@capabilities/shared-contracts'
 
 /** 读取一条证据摘录的窄读口（产品公共查询服务的结构子集，避免能力包依赖产品类型）。 */
 export type EvidenceExcerptQuery = Readonly<{

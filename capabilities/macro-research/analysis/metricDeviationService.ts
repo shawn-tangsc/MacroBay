@@ -10,7 +10,7 @@
  * 校验不过给**一次**重写机会（与现有可修复码一致），仍不过就 `fact-only`，不无限重，也不拿上一次顶这次。
  */
 import type { MacroIndicatorDeviationFact } from '@capabilities/event-watch'
-import { marketAnalysisUnsafeOutputPolicy } from '@capabilities/intelligence'
+import { marketAnalysisUnsafeOutputPolicy } from '@capabilities/shared-contracts'
 import { containsUnsafeOutput } from '@platform/ai/analysis-run'
 import {
   validateMetricDeviationAnalysis,

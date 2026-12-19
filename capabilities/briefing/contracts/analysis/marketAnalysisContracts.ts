@@ -1,4 +1,4 @@
-import type { EventGroupType } from '@capabilities/shared-contracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, type EventGroupType } from '@capabilities/shared-contracts'
 import type {
   AnalysisConclusion as PlatformAnalysisConclusion,
   AnalysisSummary as PlatformAnalysisSummary,
@@ -72,15 +72,7 @@ export {
   predictionErrorClasses,
 } from '@platform/ai/analysis-run/contracts/analysisOutput'
 
-export const MARKET_ANALYSIS_CONTRACT_POLICY = Object.freeze({
-  schemaVersion: 3,
-  dataAccessProfileId: 'crypto-market-analysis-v1',
-  outputSchemaVersion: 3,
-  maximumModelFieldCharacters: 2_000,
-  maximumModelOutputBytes: 256 * 1024,
-  maximumCollectionItems: 160,
-  canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-} as const)
+export { MARKET_ANALYSIS_CONTRACT_POLICY }
 
 export const MARKET_ANALYSIS_CONTEXT_SCHEMA_VERSION = 2
 

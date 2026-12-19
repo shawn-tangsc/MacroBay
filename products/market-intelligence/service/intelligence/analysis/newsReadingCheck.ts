@@ -1,8 +1,7 @@
-/** 搬迁转发壳（A8 intelligence）：正文在 `capabilities/intelligence/analysis/newsReadingCheck.ts`，经 `@capabilities/intelligence` 转出；C8 删旧时删本文件。 */
-export {
+import {
   checkNewsReadings,
   readingFactKeyOf,
-  readingFactsOf,
+  readingFactsOf as capabilityReadingFactsOf,
   type NewsReadingCheckInput,
   type NewsReadingCheckResult,
   type NewsReadingCheckUnitKind,
@@ -10,3 +9,21 @@ export {
   type NewsReadingClaim,
   type ReadingCheckFact
 } from '@capabilities/intelligence'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+
+export {
+  checkNewsReadings,
+  readingFactKeyOf,
+  type NewsReadingCheckInput,
+  type NewsReadingCheckResult,
+  type NewsReadingCheckUnitKind,
+  type NewsReadingCheckVerdict,
+  type NewsReadingClaim,
+  type ReadingCheckFact
+}
+
+/** 产品装配侧注入完整词表；能力包只接收形状。 */
+export function readingFactsOf(...args: Parameters<typeof capabilityReadingFactsOf>): readonly ReadingCheckFact[] {
+  const [facts, vocabulary] = args
+  return capabilityReadingFactsOf(facts, vocabulary ?? analysisModelVocabulary)
+}

@@ -179,3 +179,4 @@ export type { EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, 
 export type { NarwhalReleaseRow, NarwhalReleaseValue } from './schema/narwhalReleaseContracts'
 export * from './contracts/oxDivision'
 export * from './contracts/oxCalendarTaskIpc'
+export * from './analysis/analysisVocabulary'

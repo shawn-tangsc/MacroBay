@@ -6,6 +6,7 @@
  * 读口与运行期不进本入口。
  */
 export * from './analysis/analysisSchedulePolicy'
+export * from './analysis/marketReactionEvidencePolicy'
 export * from './contracts/crossAssetObservationContracts'
 export * from './contracts/crossAssetSnapshotValidation'
 export * from './contracts/dashboardFeedStatusContracts'
@@ -51,3 +52,4 @@ export * from './store/marketStateStepNames'
 
 /* A4 信号 producer 中渲染层可达的纯模块（`readingScenarioIds` 用在结论详情与触发说明）。 */
 export * from './signals/marketStateReadingChange'
+export * from './analysis/analysisVocabulary'
