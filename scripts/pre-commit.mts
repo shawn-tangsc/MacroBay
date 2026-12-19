@@ -95,7 +95,7 @@ const GUARDS = [
    * **文档自检，不是内容判断**（2026-12-11，「旧口径 → 新规则」对照表）。
    *
    * 它只做两件事：① 三本 SKILL.md 正文里**不许再出现**已作废的旧句（整句匹配，表在
-   * `products/market-intelligence/agents/agents/retiredSkillWording.ts`）；
+   * `capabilities/we-media/skills/retiredSkillWording.ts`）；
    * ② 范围声明那一行必须等于当前最大 R 号。
    *
    * **它不是卡 AI 的输出**：不判稿子写得好不好、不扫渲染与投递、不做词表。它卡的是我们自己
@@ -104,7 +104,7 @@ const GUARDS = [
    * 成本实测（2026-12-11，机器有负载）：加入这条后整套守卫的**边际耗时 121–409ms**，
    * 单跑该文件含 node 启动约 0.73–0.79s。低于 1 秒的门槛，所以进钩子而不是 docs:check。
    */
-  'products/market-intelligence/agents/agents/retiredSkillWording.test.ts',
+  'capabilities/we-media/skills/retiredSkillWording.test.ts',
   /**
    * **通知批准表的签名校验**（2026-12-13 加进钩子）。
    *

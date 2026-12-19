@@ -11,7 +11,7 @@ import { ANALYST_SHARED_WRITING_RULES } from '@capabilities/briefing/browser'
  * 三条反向：① 再出现「不能生成」这类禁止句 → 红；② 把六块标题再抄一份进来 → 红
  * （六块只在 `analystSharedWriting` 出现，这是既有的唯一来源）；③ 不再指向共用写法 → 红。
  */
-const SKILL = readFileSync(join(import.meta.dirname, '../../../../capabilities/briefing/skills/daily-briefing/SKILL.md'), 'utf8')
+const SKILL = readFileSync(join(import.meta.dirname, 'daily-briefing/SKILL.md'), 'utf8')
 
 describe('卯兔的 skill 是生成者', () => {
   it('takes the fact packet as input and writes the issue — not a chat-only reader', () => {
