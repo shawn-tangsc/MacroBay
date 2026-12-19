@@ -15,8 +15,8 @@ import type { DashboardFeedStatusQuery } from '@capabilities/market-watch/browse
 import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { WorkLogStore } from '../../store/workLogStore'
 import { wireInterpretationBodyReader } from '@capabilities/event-watch'
-import { wireAnalysisBodyReader } from '../../store/workLogAnalysisBody'
-import type { AnalysisBodyReader } from '../../analysis/analysisBodyRead'
+import { wireWorkLogBodyReader } from '@platform/agent-hall/read/workLogBodyResolver'
+import { analysisBodyOf, type AnalysisBodyReader } from '../../analysis/analysisBodyRead'
 import { createMacroSeriesReadingsQuery } from '@capabilities/macro-research'
 import {
   isMacroSeriesReadingsInput,
@@ -82,9 +82,10 @@ export function registerMacroMarketIpc(
    * 有读口没有调用方等于没有——这里就是那个调用方。
    */
   if (readOnly.workLog !== undefined && readOnly.analysisReader !== undefined) {
-    wireAnalysisBodyReader(
-      readOnly.workLog as unknown as Parameters<typeof wireAnalysisBodyReader>[0],
-      readOnly.analysisReader)
+    const analysisReader = readOnly.analysisReader
+    wireWorkLogBodyReader(
+      readOnly.workLog as unknown as Parameters<typeof wireWorkLogBodyReader>[0],
+      (runId, options) => analysisBodyOf(analysisReader, runId, options))
   }
   if (readOnly.oxDivision !== undefined) registerOxDivisionIpc(register, readOnly.oxDivision)
   /**

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { analysisBodyResolverOf } from './workLogAnalysisBody'
+import { analysisBodyResolverOf } from '@platform/agent-hall/read/workLogBodyResolver'
+import { analysisBodyOf } from '../analysis/analysisBodyRead'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
@@ -62,7 +63,7 @@ function detailOfRows(database: DatabaseSync, repository: ReturnType<typeof crea
   if (write) {
     expect(recordRunLog(createWorkLogWritePoints({ database, workLog: store }), 'run-goat', 'succeeded', T1)).toBe(true)
   }
-  store.setAnalysisBodyReader?.(analysisBodyResolverOf(repository))
+  store.setAnalysisBodyReader?.(analysisBodyResolverOf((runId, options) => analysisBodyOf(repository, runId, options)))
   return store.detail('run:run-goat')
 }
 
@@ -90,8 +91,9 @@ describe('殿详情的分析正文与触发来源：数据侧接上了没有', (
 
   it('没有运行行（指针不是 runId）→ 解析器不猜，返回 undefined', () => {
     const { repository } = seed(true)
-    expect(analysisBodyResolverOf(repository)({})).toBeUndefined()
-    expect(analysisBodyResolverOf(repository)({ runId: '' })).toBeUndefined()
-    expect(analysisBodyResolverOf(repository)({ runId: 'run-not-exists' })).toBeUndefined()
+    const resolve = analysisBodyResolverOf((runId: string, options: Readonly<{ reasonCode?: string }>) => analysisBodyOf(repository, runId, options))
+    expect(resolve({})).toBeUndefined()
+    expect(resolve({ runId: '' })).toBeUndefined()
+    expect(resolve({ runId: 'run-not-exists' })).toBeUndefined()
   })
 })
