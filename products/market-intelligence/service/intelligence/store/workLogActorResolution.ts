@@ -11,6 +11,11 @@ import { capabilityWorkLogActorOf } from '@platform/agent-hall/contracts/capabil
  *
  * 从 `workLogWritePoints.ts` 抽出来放在这里：那张文件已到体积门禁，而这两个问题
  * 本来就不属于任何一个写点。
+ *
+ * 归属（B3-3，2026-12-20 定）：产品暂留（角色推导）。判据：触发键→生肖由产品分析契约
+ * `dshAnalysisRoles`（`dshAnalysisRoleForTrigger`）与 `agentRoleCatalog` 决定，这两份按
+ * §4.1.5/§4.1.7 归 B2/A1–A9 迁移；在分析契约下沉前不能进平台。声明查键与标题键后缀已经走平台
+ * `capabilityWorkLogActorOf`（平台注册表）。
  */
 
 /** 生肖键 → 契约里的 `agentId`；映射只认 `agentRoles` 一处。 */

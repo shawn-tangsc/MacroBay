@@ -36,9 +36,11 @@ import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReade
  * 殿工作日志的产品装配壳：**建表与唯一写者实现都在 `@platform/agent-hall`**，
  * 这里只把产品名册策略、叫醒口、详情读口与写点接到平台公共 API（设计 §2、§5、§7）。
  *
- * 归属（P3，2026-12-20 定）：留产品装配面。判据：本文件无 `mi_work_log` 建表或
- * `insert into` SQL，只调平台 `ensureWorkLogSchema` / `insertWorkLogRow` / `recordWork`；
- * 写记录的唯一入口仍是这里的 `appendWorkLog`（内部转平台写者）。
+ * 归属（B3-3，2026-12-20 定）：留产品装配面。判据：建表/迁移 `ensureWorkLogSchema`、单一写者
+ * `appendWorkLogEntry`、版本追加、事务、流水队列、叫醒发射器、活动内存都在平台；这里只注入产品
+ * 文案解析器（`productTextTable`）、产品读口（`workLogReader`）与申猴新闻详情投影
+ * （intelligence）+ 能力名册策略。平台不能 import 产品文案/读口/能力，且产品文案表白名单留产品，
+ * 所以装配必须留在这里。
  *
  * 这张表只做两件事，做别的都会把它变成第二个真相：
  * 1. **记事实**：一行 = 一次状态变化。同一次工作从排队到终态追加多行（`work_key` 相同、

@@ -26,6 +26,14 @@ import { writeInterpretationRow, writeWebBackfillRow } from '@capabilities/event
 export { workLogActorForTrigger, workLogActorOfZodiacKey } from './workLogActorResolution'
 
 /**
+ * 归属（B3-3，2026-12-20 定）：产品暂留（写点编排）。判据：W1–W8 直接读写产品分析库表
+ * `mi_analysis_runs` / `mi_analysis_trigger_ledger`，并用产品分析编排的 actor/revision/对账窗口
+ * 与产品分析失败原因句；这些库表与编排按 §4.1.7 归 A1–A9，尚未下沉平台。通用机制已经都在平台
+ * （版本追加 `appendVersioned`、事务 `withWorkRecordTransaction`、单一写者 `appendWorkLogEntry`、
+ * 流水/叫醒、W7/W8 内容在 event-watch、规则对象/摘要在 market-watch、日报在 briefing）。
+ */
+
+/**
  * 六个写点（设计 §5）共用的那一点推导：**谁、哪条链、第几行**。
  *
  * 这里只回答三个问题，别处不许各答一遍：

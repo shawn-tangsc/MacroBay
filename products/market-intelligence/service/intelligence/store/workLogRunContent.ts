@@ -17,6 +17,11 @@ import { analysisFailureSentenceOf } from '../analysis/analysisRunFailureDisplay
  *
  * 顺序就是判据：一条运行只归一个分支（各自先认自己的模块/触发键，认不出返回 `undefined`），
  * 所以顺序不改变结果；挪动它们之前先确认这一点仍然成立。
+ *
+ * 归属（B3-3，2026-12-20 定）：产品暂留（跨能力运行内容分派）。判据：分派表 import 六个能力包的
+ * 公开入口与 market-open，平台不能 import 能力；领域内容已经全部在各能力包，这里只按触发键/运行
+ * 选一个分支，外加产品分析失败原因句。等 A1–A9 各能力用 `AnalysisCapabilityHooks.buildWorkRecord`
+ * 接进平台运行器后，这个分派由 hook 替代并删除。
  */
 export type RunContent = Readonly<{
   titleParams?: Readonly<Record<string, string | number>>

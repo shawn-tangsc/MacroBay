@@ -7,8 +7,10 @@
  *
  * 行为与搬迁前逐项相同：读的仍是同一张表、同一批字段，只是耦合点从 import 变成了端口。
  *
- * 归属（P3，2026-12-20 定）：留产品装配面。判据：只装配产品名册/详情投影/跨库正文解析口，
- * 读口实现与建表在平台，这里没有 `mi_work_log` 建表或写入 SQL。
+ * 归属（B3-3，2026-12-20 定）：留产品装配面。判据：读口实现、游标/折叠/状态条与建表都在平台
+ * `read/workLogReader`；这里只组装能力详情投影（market-watch 市场状态、event-watch 解读正文、
+ * market-open 场次迟到）、产品分析失败归类与结论保留天数。这些能力投影和产品分析显示模型
+ * 尚未下沉平台，且平台不能 import 能力/产品，装配只能留在这里。
  */
 import { createWorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import { registerWorkLogDetailProjection } from '@platform/agent-hall/contracts/detailProjection'
