@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
-import { ANALYSIS_DRAWER_DRAG, ANALYSIS_DRAWER_SIZE, drawerWidthFor, sideDrawerWidth } from './analysisDrawerDrag'
+import { ANALYSIS_DRAWER_DRAG, ANALYSIS_DRAWER_SIZE, drawerWidthFor, sideDrawerWidth } from '@capabilities/briefing/ui'
 import { MARKET_ANALYSIS_COMPACT_MAX_WIDTH, MARKET_ANALYSIS_DRAWER, MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 
 /**

@@ -1,6 +1,6 @@
 import type { AnalysisSummary } from '@capabilities/briefing/browser'
 import type { MarketAnalysisReadableLocale, MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
-import { parseConclusionDirection, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import { parseConclusionDirection, type AnalysisConclusionDirection } from '@capabilities/briefing/ui'
 
 /**
  * Presentation policy for the published conclusion body.

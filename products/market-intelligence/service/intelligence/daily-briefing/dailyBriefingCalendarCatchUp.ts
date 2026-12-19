@@ -6,7 +6,7 @@ import {
 } from '@capabilities/event-watch/browser'
 import { calendarFeedRegistry } from '@capabilities/event-watch/browser'
 import { sourceJobIds } from '../application/sourceJobRegistration'
-import { BRIEFING_CALENDAR_STALE_AFTER_MS } from './dailyBriefingMacroEmptyReason'
+import { BRIEFING_CALENDAR_STALE_AFTER_MS } from '@capabilities/briefing'
 import { isCurrentWriteFailure } from '@capabilities/event-watch'
 import type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from '@capabilities/briefing'
 export type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from '@capabilities/briefing'

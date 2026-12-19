@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { conclusionBlocksFromStructured, parseConclusionBlocks, conclusionSummaryText, conclusionWithoutDirection, readConclusion, readConclusionDirection } from './analysisConclusionBlocks'
-import { localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
+import { localizedDirectionTerm } from '@capabilities/briefing/ui'
 
 describe('conclusion block parsing', () => {
   it('keeps a readable sentence whole instead of inventing labels', () => {

@@ -5,7 +5,7 @@ import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCap
 import {
   createStablecoinHistoryAsOf,
   stablecoinHistoryAsOfPolicy
-} from './stablecoinHistoryAsOf'
+} from '@capabilities/briefing'
 
 /**
  * 回填支路读的就是卡片那条序列（用户 2026-11-25/26 的「一个指标只许一个 universe」）：

@@ -22,7 +22,7 @@ import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { AnalysisConclusionSessionNarrative, composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
-import { analysisConclusionDirectionPolicy, localizedDirectionTerm, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import { analysisConclusionDirectionPolicy, localizedDirectionTerm, type AnalysisConclusionDirection } from '@capabilities/briefing/ui'
 import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 export type AnalysisDetailText = Readonly<{

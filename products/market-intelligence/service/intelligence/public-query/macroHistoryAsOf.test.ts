@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createMacroHistoryAsOfQuery,
   type MacroHistoryAsOfDeps
-} from './macroHistoryAsOf'
+} from '@capabilities/briefing'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 

@@ -4,7 +4,7 @@ import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { dailyBriefingToMarkdown } from '@capabilities/briefing/browser'
 import { briefingSessionLine } from '@capabilities/briefing/browser'
 import { productText } from '../../../desktop/shared/i18n/productText'
-import { buildBriefingNoticeRequest } from './dailyBriefingNotifier'
+import { buildBriefingNoticeRequest } from '@capabilities/briefing'
 
 /**
  * 页头那句「今天开不开市」有**三个出口**：海报（导出图）、复制文本、推送正文。

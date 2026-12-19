@@ -2,11 +2,11 @@ import type { BriefingPeriod } from '@capabilities/briefing/browser'
 import type { JobRuntime } from '@platform/jobs'
 
 import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
-import type { DailyBriefingService } from './dailyBriefingService'
-import { catchUpMissedDailyBriefings } from './dailyBriefingCatchUp'
-import { notifyDailyBriefing, type DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'
-import { localDate } from './dailyBriefingWindow'
-import { applyDailyBriefingSchedules, registerDailyBriefingJob } from '../jobs/registerDailyBriefingJob'
+import type { DailyBriefingService } from '@capabilities/briefing'
+import { catchUpMissedDailyBriefings } from '@capabilities/briefing'
+import { notifyDailyBriefing, type DailyBriefingNoticeSubmit } from '@capabilities/briefing'
+import { localDate } from '@capabilities/briefing'
+import { applyDailyBriefingSchedules, registerDailyBriefingJob } from '@capabilities/briefing'
 
 /**
  * Everything the daily briefing registers with the job runtime, in one place.

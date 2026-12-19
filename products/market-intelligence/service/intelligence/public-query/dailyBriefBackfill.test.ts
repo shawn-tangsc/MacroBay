@@ -7,11 +7,11 @@ import {
   createDailyBriefBackfillExecutor,
   isDailyBriefBackfillResult,
   type DailyBriefBackfillDeps
-} from './dailyBriefBackfill'
-import type { EtfHistoryAsOfReading } from './etfHistoryAsOf'
-import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from './macroHistoryAsOf'
-import type { StablecoinHistoryAsOfResult } from './stablecoinHistoryAsOf'
-import { createStablecoinHistoryAsOf } from './stablecoinHistoryAsOf'
+} from '@capabilities/briefing'
+import type { EtfHistoryAsOfReading } from '@capabilities/briefing'
+import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from '@capabilities/briefing'
+import type { StablecoinHistoryAsOfResult } from '@capabilities/briefing'
+import { createStablecoinHistoryAsOf } from '@capabilities/briefing'
 import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
 import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
 

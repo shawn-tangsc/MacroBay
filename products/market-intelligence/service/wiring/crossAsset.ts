@@ -13,7 +13,7 @@ import { createCrossAssetSnapshotQuery } from '../intelligence/cross-asset/cross
 import { createCrossAssetSourceConfiguration } from '../intelligence/cross-asset/crossAssetSourceConfiguration'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '../intelligence/cross-asset/crossAssetStore'
 import { registerCrossAssetIpc } from '../intelligence/cross-asset/registerCrossAssetIpc'
-import { installBriefMarketBackfill } from '../intelligence/daily-briefing/dailyBriefMarketBackfill'
+import { installBriefMarketBackfill } from '@capabilities/briefing'
 import { registerMarketRetention } from '../intelligence/retention/registerMarketRetention'
 import { crossAssetPolicy } from '../intelligence/cross-asset/crossAssetPolicy'
 import { attachMarketStateRangeBreakSignals } from '../intelligence/signals/attachMarketStateRangeBreak'

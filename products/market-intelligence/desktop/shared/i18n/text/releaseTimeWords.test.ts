@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../productText'
-import { releaseTimeWords } from './releaseTimeWords'
+import { releaseTimeWords } from '@capabilities/briefing/browser'
 
 /**
  * 那一个词只有这一份：日历详情与日报正文都从它来。

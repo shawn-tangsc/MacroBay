@@ -8,7 +8,7 @@ import {
   type DailyBriefBackfillGapCode,
   type DailyBriefBackfillMetric,
   type DailyBriefBackfillUnit
-} from '../public-query/dailyBriefBackfill'
+} from '@capabilities/briefing'
 
 /**
  * The persistent record of one core-fact backfill attempt.

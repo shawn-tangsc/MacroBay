@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BriefingPulseRow, BriefingMarketRow, DailyBriefingDocument } from '@capabilities/briefing/browser'
-import type { DailyBriefBackfillFact, DailyBriefBackfillResult } from '../public-query/dailyBriefBackfill'
-import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
-import { buildDailyBriefingDocument } from './dailyBriefingDocument'
+import type { DailyBriefBackfillFact, DailyBriefBackfillResult } from '@capabilities/briefing'
+import type { DailyBriefingFactPacket } from '@capabilities/briefing'
+import { buildDailyBriefingDocument } from '@capabilities/briefing'
 import {
   createDailyBriefFactEnsure,
   dailyBriefCoreFactEnsurePolicy,

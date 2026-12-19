@@ -1,18 +1,18 @@
 import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
-import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from '@capabilities/briefing'
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'
 import { linkedCalendarImportance } from '@capabilities/event-watch/browser'
-import type { TimelineItem } from './dailyBriefingFactSnapshot'
+import type { TimelineItem } from '@capabilities/briefing'
 import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch/browser'
 import {
   collectAnalysisPriorConclusions,
   collectBriefingPriorConclusions,
   mergePriorConclusions
-} from './dailyBriefingPriorConclusions'
+} from '@capabilities/briefing'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import type { DailyBriefingStoredEdition } from './dailyBriefingService'
-import { DAY_MS, HOUR_MS, safe, safeSync } from './dailyBriefingSafeRead'
-import { toDisplayText } from './briefingDisplayValue'
+import type { DailyBriefingStoredEdition } from '@capabilities/briefing'
+import { DAY_MS, HOUR_MS, safe, safeSync } from '@capabilities/briefing'
+import { toDisplayText } from '@capabilities/briefing'
 
 /**
  * The localized layer: prior conclusions in the reader's language, and the calendar's titles.

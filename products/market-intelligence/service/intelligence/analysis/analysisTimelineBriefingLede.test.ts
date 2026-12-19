@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingStoredEdition } from '../daily-briefing/dailyBriefingServiceContracts'
-import type { DailyBriefingPeriodRun } from '../daily-briefing/dailyBriefingServiceContracts'
-import { readBriefingTimeline } from '../daily-briefing/dailyBriefingTimelineProjection'
+import type { DailyBriefingStoredEdition } from '@capabilities/briefing'
+import type { DailyBriefingPeriodRun } from '@capabilities/briefing'
+import { readBriefingTimeline } from '@capabilities/briefing'
 import { rendererBriefingEntryOf } from './analysisTimelineBriefing'
 
 /**

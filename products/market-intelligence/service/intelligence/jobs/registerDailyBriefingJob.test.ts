@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { JobRuntime } from '@platform/jobs'
 
 import type { BriefingPeriod } from '@capabilities/briefing/browser'
-import type { DailyBriefingPeriod } from '../daily-briefing/dailyBriefingGenerationSettings'
-import { applyDailyBriefingSchedules, registerDailyBriefingJob } from './registerDailyBriefingJob'
-import { syncDailyBriefingSchedules } from './dailyBriefingSchedules'
+import type { DailyBriefingPeriod } from '@capabilities/briefing'
+import { applyDailyBriefingSchedules, registerDailyBriefingJob } from '@capabilities/briefing'
+import { syncDailyBriefingSchedules } from '@capabilities/briefing'
 import { INTELLIGENCE_DAILY_BRIEFING_JOB } from './intelligenceJobIds'
 
 const flush = async (): Promise<void> => {

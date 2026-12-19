@@ -12,8 +12,8 @@ import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { briefingTimeLabel, notifyDailyBriefing } from './dailyBriefingNotifier'
-import { briefingPushEditionId, publishBriefingToPhone } from './dailyBriefingPublishToPhone'
+import { briefingTimeLabel, notifyDailyBriefing } from '@capabilities/briefing'
+import { briefingPushEditionId, publishBriefingToPhone } from '@capabilities/briefing'
 
 /**
  * 「发布这一版」的两步：**先写/更新当天的完成记录，再推那一条**。

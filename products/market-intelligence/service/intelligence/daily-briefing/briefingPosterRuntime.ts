@@ -1,15 +1,15 @@
 import { configureBriefingPosterRead } from '@platform/channels/briefingPosterReadRegistry'
 
-import type { DailyBriefingStore } from './dailyBriefingService'
-import type { DailyBriefingStore as _Store, DailyBriefingStoredEdition } from './dailyBriefingServiceContracts'
+import type { DailyBriefingStore } from '@capabilities/briefing'
+import type { DailyBriefingStore as _Store, DailyBriefingStoredEdition } from '@capabilities/briefing'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
-import { briefingWorkLogContent } from './briefingWorkLogContent'
+import { briefingWorkLogContent } from '@capabilities/briefing'
 import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { OffscreenCaptureOutcome } from '@platform/desktop/main/window/offscreenCaptureWindow'
-import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
-import { createBriefingPosterFiles } from './briefingPosterFiles'
-import { createBriefingPosterProducer, type BriefingPosterProducer } from './briefingPosterProducer'
-import { createBriefingPosterSource, toBriefingPosterRead } from './briefingPosterSource'
+import { createDailyBriefingSqliteStore } from '@capabilities/briefing'
+import { createBriefingPosterFiles } from '@capabilities/briefing'
+import { createBriefingPosterProducer, type BriefingPosterProducer } from '@capabilities/briefing'
+import { createBriefingPosterSource, toBriefingPosterRead } from '@capabilities/briefing'
 
 /**
  * 简报海报这一整套的装配**一处**：文件目录、海报表（与版次同一个数据库句柄）、

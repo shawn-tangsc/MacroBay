@@ -8,8 +8,8 @@ import type {
 } from '../../../contracts/intelligenceQueryContracts'
 import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
-import { buildBriefingReadingRows, rowCadence } from './dailyBriefingMarketRows'
-import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import { buildBriefingReadingRows, rowCadence } from '@capabilities/briefing'
+import type { DailyBriefingFactPacket } from '@capabilities/briefing'
 
 // Monday 2026-11-02T00:30Z: Sunday evening in New York, so Friday's session is the newest close.
 const mondayAsOf = '2026-11-02T00:30:00.000Z'

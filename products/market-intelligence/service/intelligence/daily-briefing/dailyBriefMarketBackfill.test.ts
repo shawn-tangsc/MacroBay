@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
-import { briefingBarBackfillPolicy, ensureBriefingBars, type BriefingBarBackfill } from './dailyBriefMarketBackfill'
+import { briefingBarBackfillPolicy, ensureBriefingBars, type BriefingBarBackfill } from '@capabilities/briefing'
 
 /**
  * The quotes the edition needs are fetched once, only when missing, and never by a second collector.

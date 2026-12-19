@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../macro-calendar/marketCalendarFreshnessFromJobs'
-import { briefingMacroEmptyReason } from './dailyBriefingMacroEmptyReason'
+import { briefingMacroEmptyReason } from '@capabilities/briefing'
 
 /**
  * **「最近一次采集失败」这句话必须真的能出现**（2026-11-16）。

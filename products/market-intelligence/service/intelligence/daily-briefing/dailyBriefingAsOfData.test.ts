@@ -9,9 +9,9 @@ import {
 } from '../capital-conditions/stablecoinCapitalCurrentStateStore'
 import { buildEtfCurrentStateWindow } from '@capabilities/funds-ledger'
 import { marketPulsePolicy } from '@capabilities/briefing/browser'
-import { createMacroHistoryAsOfQuery } from '../public-query/macroHistoryAsOf'
+import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'
-import { buildDailyBriefingDocument } from './dailyBriefingDocument'
+import { buildDailyBriefingDocument } from '@capabilities/briefing'
 import { createDailyBriefingSource, type DailyBriefingSourceDeps } from './dailyBriefingSource'
 
 /**

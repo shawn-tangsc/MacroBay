@@ -6,8 +6,8 @@ import type {
   DailyBriefingDocument
 } from '@capabilities/briefing/browser'
 import type { DailyBriefFactEnsureEntry } from './dailyBriefFactEnsureCache'
-import { combineDailyBriefingReadingStates } from './dailyBriefingDocument'
-import type { DailyBriefCoreFactMetric } from './dailyBriefCoreFactPolicy'
+import { combineDailyBriefingReadingStates } from '@capabilities/briefing'
+import type { DailyBriefCoreFactMetric } from '@capabilities/briefing'
 
 /**
  * Turning one cached fact into a document row.

@@ -14,7 +14,7 @@ import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import { detailTriggerNow } from './analysisDetailTrigger'
 import { TimelinePanel } from './TimelinePanel'
 import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
-import { parseConclusionDirection } from './analysisConclusionDirectionPolicy'
+import { parseConclusionDirection } from '@capabilities/briefing/ui'
 
 const asOf = '2026-09-28T00:00:00.000Z'
 const portal = productText['zh-CN'].pages.intelligence.portal

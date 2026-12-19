@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { analysisConclusionPushBadges } from '../analysis/analysisConclusionPush'
-import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from './dailyBriefingNoticeSentences'
-import { buildBriefingNoticeRequest } from './dailyBriefingNotifier'
+import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from '@capabilities/briefing'
+import { buildBriefingNoticeRequest } from '@capabilities/briefing'
 
 /**
  * 「日报已生成」那条推送的标题徽记（用户 2026-12-03）：`🐰 卯兔 · 日报已完成` / `🐰 Rabbit · Daily brief is ready`。

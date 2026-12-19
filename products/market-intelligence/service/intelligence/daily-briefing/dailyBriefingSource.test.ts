@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisSummary } from '@capabilities/briefing/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { buildDailyBriefingDocument } from './dailyBriefingDocument'
+import { buildDailyBriefingDocument } from '@capabilities/briefing'
 import { createDailyBriefingSource, type DailyBriefingSourceDeps } from './dailyBriefingSource'
 
 

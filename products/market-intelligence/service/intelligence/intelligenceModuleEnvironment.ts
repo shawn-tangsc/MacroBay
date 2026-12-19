@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import { resolveBriefingTimeZone } from './daily-briefing/readerTimeZone'
+import { resolveBriefingTimeZone } from '@capabilities/briefing'
 import { resetHallStreamLanguageForTests, setHallStreamLanguage } from './workLogStreamLanguage'
 import { INTELLIGENCE_PRODUCT_ID as PRODUCT_ID, type IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 

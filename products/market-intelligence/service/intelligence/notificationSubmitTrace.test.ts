@@ -8,7 +8,7 @@ import { buildEtfFlowAnomalySignal } from './signals/etfFlowAnomalySignal'
 import { notifyEtfFlowAnomalySignals } from './signals/etfFlowAnomalyNotifier'
 import { notifyManualAnalysisFailure } from './analysis/analysisManualFailureNotifier'
 import { notifySourceIssueForSource } from './application/sourceIssueNotifier'
-import { notifyDailyBriefing } from './daily-briefing/dailyBriefingNotifier'
+import { notifyDailyBriefing } from '@capabilities/briefing'
 
 /**
  * 六处 `catch {}` 的收口证明（第 10 条同类问题的第二次，2026-11-08）。

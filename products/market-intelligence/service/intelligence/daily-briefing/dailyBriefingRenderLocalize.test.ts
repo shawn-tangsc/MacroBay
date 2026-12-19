@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 
-import { assertNoSerializedValueObjects } from './briefingDisplayValue'
-import { selectMacroCandidates } from './dailyBriefingDocumentMacro'
+import { assertNoSerializedValueObjects } from '@capabilities/briefing'
+import { selectMacroCandidates } from '@capabilities/briefing'
 import { optionsExpirySchedulePolicy } from '@capabilities/event-watch'
 import { readCalendar } from './dailyBriefingRenderLocalize'
-import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import type { DailyBriefingFactPacket } from '@capabilities/briefing'
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'
 
 /**

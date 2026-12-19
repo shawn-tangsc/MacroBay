@@ -1,6 +1,6 @@
 import type { DailyBriefingDocument, DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefFactEnsure } from './dailyBriefFactEnsure'
-import type { DailyBriefingStore } from './dailyBriefingService'
+import type { DailyBriefingStore } from '@capabilities/briefing'
 
 /**
  * The startup pass: the newest stored edition is the one the reader is looking at, so it is the one

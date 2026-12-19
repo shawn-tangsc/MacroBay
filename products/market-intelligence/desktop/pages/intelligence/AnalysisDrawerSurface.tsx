@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react'
 import { X } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { drawerSlidePercent } from './analysisDrawerDrag'
+import { drawerSlidePercent } from '@capabilities/briefing/ui'
 import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
 import type { SideLayerSlot } from './sideLayerOrder'
 

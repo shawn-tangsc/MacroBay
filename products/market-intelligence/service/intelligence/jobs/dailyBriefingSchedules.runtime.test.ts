@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createJobRuntime, type JobRuntime } from '@platform/jobs'
 
-import { applyDailyBriefingSchedules } from './registerDailyBriefingJob'
+import { applyDailyBriefingSchedules } from '@capabilities/briefing'
 import { INTELLIGENCE_DAILY_BRIEFING_JOB } from './intelligenceJobIds'
 
 const period = (id: string, generationTime: string, generationTimeZone?: string) => ({

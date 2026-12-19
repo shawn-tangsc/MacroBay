@@ -6,19 +6,19 @@ import type { createNewsSentimentQuery } from '../news-sentiment/newsSentimentQu
 import type { SourceProfileStore } from '@capabilities/data-sources'
 import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '@capabilities/event-watch/browser'
 import { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
-import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from '@capabilities/briefing'
 import {
   logTradingDayDiagnostic, readTradingDayClosuresWithBasis, tradingDayDifferenceDiagnostic, tradingDayRuleFallback
-} from './dailyBriefingTradingDayClosures'
-import type { DailyBriefingFactSnapshot, TimelineItem } from './dailyBriefingFactSnapshot'
+} from '@capabilities/briefing'
+import type { DailyBriefingFactSnapshot, TimelineItem } from '@capabilities/briefing'
 import { dailyBriefingPolicy, isDailyBriefingWindowHours, type DailyBriefingLocale } from '@capabilities/briefing/browser'
-import type { DailyBriefingSource, DailyBriefingStore, DailyBriefingStoredEdition } from './dailyBriefingService'
+import type { DailyBriefingSource, DailyBriefingStore, DailyBriefingStoredEdition } from '@capabilities/briefing'
 import { dailyBriefingEnabledFromProfiles, type DailyBriefingEnabledFlags } from './dailyBriefingReadingSources'
-import { HOUR_MS, safe, safeSync } from './dailyBriefingSafeRead'
-import { briefingMarketKnowledgeAt, logBriefingMarketRead, readBriefingMarketSnapshot } from './dailyBriefMarketReading'
+import { HOUR_MS, safe, safeSync } from '@capabilities/briefing'
+import { briefingMarketKnowledgeAt, logBriefingMarketRead, readBriefingMarketSnapshot } from '@capabilities/briefing'
 import { readCalendar, readPriorConclusions } from './dailyBriefingRenderLocalize'
 import { buildMacroMarketAsOf, capitalAsOf, ratesAsOf } from './dailyBriefingMarketAsOf'
-import { briefingEventInWindow } from './dailyBriefingDocumentMacro'
+import { briefingEventInWindow } from '@capabilities/briefing'
 import { lookupMissingMacroValues, mergeMacroValues } from './dailyBriefingMacroValueLookup'
 import { ensureCalendarFreshForRun } from './dailyBriefingCalendarCatchUp'
 import { readNewsSourceIssues } from './dailyBriefingSourceIssues'
@@ -28,7 +28,7 @@ import {
   collectAnalysisPriorConclusions,
   collectBriefingPriorConclusions,
   mergePriorConclusions
-} from './dailyBriefingPriorConclusions'
+} from '@capabilities/briefing'
 
 
 /** The news port the source reads; exported so a build without a news query can supply the "no news" answer. */
@@ -319,7 +319,7 @@ async function readEnabled(deps: DailyBriefingSourceDeps): Promise<DailyBriefing
   }
 }
 
-export type { TimelineItem } from './dailyBriefingFactSnapshot'
+export type { TimelineItem } from '@capabilities/briefing'
 
 function readTimeline(deps: DailyBriefingSourceDeps): readonly TimelineItem[] {
   try {

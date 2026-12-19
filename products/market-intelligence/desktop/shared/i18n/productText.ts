@@ -14,10 +14,10 @@ import { triggerSentenceCopy } from '../../../contracts/analysisTriggerSentenceC
  */
 import { miText } from './text/mi'
 import { registeredEventNames } from '@capabilities/event-watch/browser'
-import { dailyBriefingText } from './text/pages/dailyBriefing'
+import { dailyBriefingText } from '@capabilities/briefing/browser'
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import { analysisNewsInterpretationResultText } from './text/pages/analysisNewsInterpretationResult'
-import { releaseTimeWords } from './text/releaseTimeWords'
+import { releaseTimeWords } from '@capabilities/briefing/browser'
 import { macroCalendarText } from './text/settings/macroCalendar'
 import { intelligenceSourcesText } from './text/settings/intelligenceSources'
 import { workLogText } from './text/pages/workLog'

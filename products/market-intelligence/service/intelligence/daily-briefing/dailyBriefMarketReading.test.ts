@@ -5,8 +5,8 @@ import { createMarketIntelligencePublicQueryService } from '../public-query/publ
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { parseCrossAssetInput, crossAssetMethods } from '@capabilities/market-watch/browser'
-import { briefingLateDataGraceMs, briefingMarketKnowledgeAt, briefingMarketReady, readBriefingMarketSnapshot } from './dailyBriefMarketReading'
-import { createDailyBriefReadinessFor } from './dailyBriefReadinessGate'
+import { briefingLateDataGraceMs, briefingMarketKnowledgeAt, briefingMarketReady, readBriefingMarketSnapshot } from '@capabilities/briefing'
+import { createDailyBriefReadinessFor } from '@capabilities/briefing'
 
 /**
  * The rule this file exists for: a reading of "the 24 hours to the cutoff" admits bars stamped at or

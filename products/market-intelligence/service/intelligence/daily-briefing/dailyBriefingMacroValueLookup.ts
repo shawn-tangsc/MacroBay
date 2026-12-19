@@ -1,4 +1,4 @@
-import type { DailyBriefingCalendarEvent } from './dailyBriefingFactPacket'
+import type { DailyBriefingCalendarEvent } from '@capabilities/briefing'
 
 /**
  * 缺值事件取值：**确定性回查日历源**（`02` `A0.12`，v2.125 改道）。

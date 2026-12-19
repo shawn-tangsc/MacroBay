@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingCalendarEvent } from './dailyBriefingFactPacket'
+import type { DailyBriefingCalendarEvent } from '@capabilities/briefing'
 import {
   BRIEFING_MACRO_VALUE_LIMIT,
   lookupMissingMacroValues,

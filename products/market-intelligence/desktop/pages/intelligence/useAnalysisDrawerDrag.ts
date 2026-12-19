@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { ANALYSIS_DRAWER_DRAG, dragDecision, dragOffsetFor, dragOriginAt, snapsOpen, type DrawerRect } from './analysisDrawerDrag'
+import { ANALYSIS_DRAWER_DRAG, dragDecision, dragOffsetFor, dragOriginAt, snapsOpen, type DrawerRect } from '@capabilities/briefing/ui'
 
 /**
  * 抽屉拖动的状态机：按下 → 判门槛 → 跟手 → 松手吸附/回弹。

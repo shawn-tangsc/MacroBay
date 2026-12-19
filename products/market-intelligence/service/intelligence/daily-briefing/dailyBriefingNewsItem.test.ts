@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
-import { toBriefingNewsItem } from './dailyBriefingNewsItem'
+import { toBriefingNewsItem } from '@capabilities/briefing'
 
 const item = (overrides: Partial<NewsSentimentItemView> = {}): NewsSentimentItemView =>
   ({

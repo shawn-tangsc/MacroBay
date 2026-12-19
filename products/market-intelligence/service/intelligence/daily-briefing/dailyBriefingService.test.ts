@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { factSnapshotFromPacket } from './dailyBriefingFactSnapshot'
+import { factSnapshotFromPacket } from '@capabilities/briefing'
 
 import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
-import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
-import { DailyBriefTurnAbortedError } from './dailyBriefAgentTurn'
-import { createDailyBriefSessionLinkStore } from './dailyBriefSessionLinks'
-import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
+import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from '@capabilities/briefing'
+import { DailyBriefTurnAbortedError } from '@capabilities/briefing'
+import { createDailyBriefSessionLinkStore } from '@capabilities/briefing'
+import { createDailyBriefingSqliteStore } from '@capabilities/briefing'
 import {
   briefingWindow,
   createDailyBriefingService,
@@ -16,7 +16,7 @@ import {
   type DailyBriefingPeriodRun,
   type DailyBriefingStore,
   type DailyBriefingStoredEdition
-} from './dailyBriefingService'
+} from '@capabilities/briefing'
 
 const asOf = '2026-10-30T00:30:00.000Z'
 

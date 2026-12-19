@@ -92,7 +92,7 @@ import type {
   MacroHistoryAsOfQuery,
   MacroHistoryAsOfRequest,
   MacroHistoryAsOfResult
-} from './macroHistoryAsOf'
+} from '@capabilities/briefing'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { MarketCalendarPage } from '@capabilities/event-watch/browser'

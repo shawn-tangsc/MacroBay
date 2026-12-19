@@ -2,12 +2,12 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { getChannelPosterOutbox } from '@platform/storage/channelPosterOutbox'
 
 import { isDailyBriefingEditionDate, isDailyBriefingLocale, type DailyBriefingLocale } from '@capabilities/briefing/browser'
-import type { DailyBriefingService } from '../daily-briefing/dailyBriefingService'
+import type { DailyBriefingService } from '@capabilities/briefing'
 import type { DailyBriefingWindowHours } from '@capabilities/briefing/browser'
-import type { DailyBriefingPeriodDeletion } from '../daily-briefing/dailyBriefingPeriodDeletion'
-import type { DailyBriefingSettingsPatch, DailyBriefingSettingsService } from '../daily-briefing/dailyBriefingSettingsService'
-import { withRunDeadline } from '../daily-briefing/dailyBriefingRunDeadline'
-import type { BriefingPeriodsEditor } from '../daily-briefing/dailyBriefingPeriodsSource'
+import type { DailyBriefingPeriodDeletion } from '@capabilities/briefing'
+import type { DailyBriefingSettingsPatch, DailyBriefingSettingsService } from '@capabilities/briefing'
+import { withRunDeadline } from '@capabilities/briefing'
+import type { BriefingPeriodsEditor } from '@capabilities/briefing'
 import { registerDailyBriefingPeriodIpc } from './registerDailyBriefingPeriodIpc'
 
 const PRODUCT_ID = 'market-intelligence'

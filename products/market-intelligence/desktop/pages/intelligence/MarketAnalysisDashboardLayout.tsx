@@ -25,7 +25,7 @@ import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCa
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import { withPackagedReasonText } from './analysisTimelinePackagedText'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
-import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from './analysisDrawerDrag'
+import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from '@capabilities/briefing/ui'
 import { useAnalysisDrawerDrag } from './useAnalysisDrawerDrag'
 import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
 import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'

@@ -13,7 +13,7 @@ import {
   splitConclusionLines
 } from './analysisConclusionPush'
 // 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
-import { analysisConclusionDirectionPolicy } from '../../../desktop/pages/intelligence/analysisConclusionDirectionPolicy'
+import { analysisConclusionDirectionPolicy } from '@capabilities/briefing/ui'
 import { explainableTriggerReasonCodes } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { analysisPosterBadgeKeyFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../../desktop/pages/intelligence/analysisPosterBadges'

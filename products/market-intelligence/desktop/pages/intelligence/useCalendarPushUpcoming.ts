@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { channelResultWords } from './channelResultText'
+import { channelResultWords } from '@capabilities/briefing/ui'
 import { useAnalysisConclusionSendReadiness, sendActionOf } from './useAnalysisConclusionSendReadiness'
 import { macroEconomicCalendarClient, type CalendarPushUpcomingView } from '../../shared/ipc/macroEconomicCalendarClient'
 

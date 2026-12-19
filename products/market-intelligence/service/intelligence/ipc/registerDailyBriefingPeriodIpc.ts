@@ -8,7 +8,7 @@ import {
   briefingPeriodDraftIssue,
   type BriefingPeriodDraft
 } from '@capabilities/briefing/browser'
-import type { BriefingPeriodStore } from '../daily-briefing/dailyBriefingPeriodStore'
+import type { BriefingPeriodStore } from '@capabilities/briefing'
 import { DAILY_BRIEFING_IPC_METHODS } from './registerDailyBriefingIpc'
 
 const PRODUCT_ID = 'market-intelligence'

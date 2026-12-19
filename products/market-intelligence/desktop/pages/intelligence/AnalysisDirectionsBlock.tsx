@@ -3,7 +3,7 @@ import { Compass } from 'lucide-react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { localizeAnalysisMagnitudeUnits } from '@capabilities/briefing/browser'
 
-import { analysisConclusionDirectionPolicy, analysisDirectionKey, localizedDirectionTerm, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import { analysisConclusionDirectionPolicy, analysisDirectionKey, localizedDirectionTerm, type AnalysisConclusionDirection } from '@capabilities/briefing/ui'
 
 /**
  * The operation directions: one row per horizon, so the reader gets "what to do next day, next week,

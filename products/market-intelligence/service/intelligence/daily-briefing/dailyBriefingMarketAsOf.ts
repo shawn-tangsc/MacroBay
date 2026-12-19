@@ -1,9 +1,9 @@
 import type { CapitalConditionsSnapshotResult, EtfProjection } from '../../../contracts/intelligenceQueryContracts'
-import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from '../public-query/macroHistoryAsOf'
+import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from '@capabilities/briefing'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import type { DailyBriefingFactPacket } from '@capabilities/briefing'
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'
-import { DAY_MS, safeSync } from './dailyBriefingSafeRead'
+import { DAY_MS, safeSync } from '@capabilities/briefing'
 
 /**
  * 「读数截到统计截止」这一族判定（从 `dailyBriefingSource.ts` 抽出来：那份文件跨过了 500 行，

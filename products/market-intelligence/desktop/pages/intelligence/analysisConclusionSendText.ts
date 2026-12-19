@@ -1,4 +1,4 @@
-import { channelResultWords } from './channelResultText'
+import { channelResultWords } from '@capabilities/briefing/ui'
 
 /**
  * 「发送到频道」的说法，一张表。

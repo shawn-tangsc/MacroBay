@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { DailyBriefingDocument, DailyBriefingLocale } from '@capabilities/briefing/browser'
-import type { DailyBriefingStoredEdition } from './dailyBriefingService'
-import { buildDailyBriefingDocument } from './dailyBriefingDocument'
+import type { DailyBriefingStoredEdition } from '@capabilities/briefing'
+import { buildDailyBriefingDocument } from '@capabilities/briefing'
 import type { DailyBriefCoreFactEnsureResult } from './dailyBriefFactEnsure'
 import { ensureDailyBriefFactsAtStartup } from './dailyBriefFactEnsureStartup'
 

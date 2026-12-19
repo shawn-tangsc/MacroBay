@@ -1,13 +1,13 @@
 import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
-import type { DailyBriefBackfillExecutor, DailyBriefDataGap } from './dailyBriefAgentTurn'
-import { collectDataGaps } from './dailyBriefAgentTurn'
+import type { DailyBriefBackfillExecutor, DailyBriefDataGap } from '@capabilities/briefing'
+import { collectDataGaps } from '@capabilities/briefing'
 import { DAILY_BRIEFING_SOURCE_IDS, ETF_FACT_ID, declaredSourceIdsForFact } from './dailyBriefingReadingSources'
 import type { FactSourceResolution, MarketFactId } from '@capabilities/briefing/browser'
 import {
   isCanonicalDailyBriefBackfillTime,
   isDailyBriefBackfillResult,
   type DailyBriefBackfillGapCode
-} from '../public-query/dailyBriefBackfill'
+} from '@capabilities/briefing'
 import {
   dailyBriefFactEnsureKey,
   type DailyBriefFactEnsureCache,
@@ -17,7 +17,7 @@ import {
   dailyBriefCoreFactEnsurePolicy,
   isDailyBriefCoreFactMetric,
   type DailyBriefCoreFactMetric
-} from './dailyBriefCoreFactPolicy'
+} from '@capabilities/briefing'
 import { applyCoreFacts, withCoreFactSupplements } from './dailyBriefCoreFactPatch'
 
 export { dailyBriefCoreFactEnsurePolicy, isDailyBriefCoreFactMetric }
