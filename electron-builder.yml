@@ -64,6 +64,8 @@ extraResources:
     to: skills/capabilities/intelligence
   - from: capabilities/market-watch/skills
     to: skills/capabilities/market-watch
+  - from: capabilities/market-open/skills
+    to: skills/capabilities/market-open
   - from: capabilities/retrospect/skills
     to: skills/capabilities/retrospect
   - from: capabilities/trading-desk/skills
