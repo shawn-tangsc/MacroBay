@@ -277,6 +277,15 @@ describe('divergence panel · the one summary line', () => {
     await act(async () => { root.unmount() })
     style.remove()
   })
+
+  it('puts the shared signal-detail block on its own line through the platform class name', () => {
+    // 展开块搬到 platform 后根类名是 `signal-detail`；旧 `.mi-signal-detail` 覆盖不再命中，
+    // 读数的边框块会被挤进摘要行的 flex 流里。这里同时钉选择器与属性值，防止再漂回旧类名。
+    const css = readFileSync('capabilities/market-watch/ui/DivergencePanel.css', 'utf8')
+    const rule = /\.mi-divergence > \.signal-detail \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(rule).toContain('flex-basis: 100%')
+    expect(css).not.toContain('.mi-signal-detail')
+  })
 })
 
 describe('divergence panel · the chip is the control', () => {
