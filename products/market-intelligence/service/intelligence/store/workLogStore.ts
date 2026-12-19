@@ -4,18 +4,11 @@ import { resolveProductOrSentimentTextKey as resolveOrSentimentTextKey, resolveP
 
 import type { AgentHallAppendedPayload as WorkLogAppendedPayload } from '@platform/agent-hall/runtime/events'
 import { createWorkLogActorPolicy, type WorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
-import {
-  renderableDeclarationOf
-} from '@platform/agent-hall/contracts/actorDeclarations'
-import {
-  ensureWorkLogSchema,
-  insertWorkLogRow,
-  workLogRowId as platformRowId
-} from '@platform/agent-hall/store/workLogStore'
+import { appendWorkLogEntry } from '@platform/agent-hall/store/workLogAppend'
+import { ensureWorkLogSchema } from '@platform/agent-hall/store/workLogStore'
 
 import {
   workLogPolicy,
-  workLogStatusesOf,
   LEGACY_WORK_LOG_STATUS_MAP,
   type WorkLogActorStatus,
   type WorkLogAppendedEntry,
@@ -37,7 +30,6 @@ import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
-import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '@platform/agent-hall/read/workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 
 /**
@@ -283,76 +275,21 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   }
 
   function appendWorkLog(entry: WorkLogEntryInput): WorkLogAppendedEntry {
-    validateWrite(entry, actorPolicy)
-    // 占位不进库（用户 2026-12-11）：summary/titleParams 里出现固定占位或空串时，删掉该字段、
-    // 记进 payload.completeness，由渲染层兜底说「没有记录内容」——不拿系统拼句冒充内容。
-    const missing: Array<'object' | 'summary' | 'evidence'> = []
-    let titleParams = entry.titleParams
-    let payload = entry.payload
-    const objectValue = titleParams?.object
-    if (typeof objectValue === 'string' && (objectValue.trim() === '' || objectValue === WORK_LOG_OBJECT_UNAVAILABLE)) {
-      const { object: _dropped, ...rest } = titleParams as Record<string, unknown>
-      titleParams = Object.freeze(rest) as typeof entry.titleParams
-      missing.push('object')
-    }
-    // 只挡**字符串**占位：`summary` 在日报那一行是计数结构（`{newsItems, macroItems, …}`），
-    // 把它按「非字符串＝空」丢掉会把真实内容删掉（2026-12-15：那条日报行只剩 completeness）。
-    const summaryValue = payload?.summary
-    if (typeof summaryValue === 'string') {
-      const text = summaryValue
-      if (text.trim() === '' || text.includes(WORK_LOG_OBJECT_UNAVAILABLE) || text.includes(WORK_LOG_SUMMARY_UNAVAILABLE)) {
-        const { summary: _dropped, ...rest } = payload as Record<string, unknown>
-        payload = Object.freeze(rest)
-        missing.push('summary')
-      }
-    }
-    if ((entry.detailRef === undefined || Object.keys(entry.detailRef).length === 0) && !missing.includes('evidence')) missing.push('evidence')
-    if (missing.length > 0) {
-      payload = Object.freeze({ ...(payload ?? {}), completeness: Object.freeze([...missing]) })
-    }
-    const normalized: WorkLogEntryInput = { ...entry, ...(titleParams === undefined ? {} : { titleParams }), ...(payload === undefined ? {} : { payload }) }
-    const declaration = renderableDeclarationOf(entry.actorKey)
-    const id = platformRowId(entry.workKey, entry.revision)
-
-    const ownTransaction = !database.isTransaction
-    if (ownTransaction) database.exec('begin immediate')
-    let seq: number
-    try {
-      // 插入只有平台一份实现（列集合、JSON 编码、id 规则都在那里）。
-      seq = insertWorkLogRow(database, {
-        workKey: entry.workKey,
-        revision: entry.revision,
-        actorKey: entry.actorKey,
-        occurredAt: entry.occurredAt,
-        recordedAt: entry.recordedAt,
-        eventKind: entry.eventKind,
-        status: entry.status,
-        titleKey: entry.titleKey,
-        payloadSchemaVersion: declaration.payloadSchemaVersion,
-        ...(entry.moduleId === undefined ? {} : { moduleId: entry.moduleId }),
-        ...(entry.triggerRuleId === undefined ? {} : { triggerRuleId: entry.triggerRuleId }),
-        ...(normalized.titleParams === undefined ? {} : { titleParams: normalized.titleParams }),
-        ...(normalized.detailRef === undefined ? {} : { detailRef: normalized.detailRef }),
-        ...(normalized.payload === undefined ? {} : { payload: normalized.payload })
-      })
-      if (ownTransaction) database.exec('commit')
-    } catch (error) {
-      // 自己的事务自己收；外层事务抛出去，由外层回滚。
-      if (ownTransaction) {
-        try { database.exec('rollback') } catch { /* 保留原始失败 */ }
-      }
-      throw error
-    }
+    const appended = appendWorkLogEntry(database, actorPolicy, entry)
     // 提交之后才叫醒（同事务的调用方由微任务兜住，见 `scheduleAfterCommit`）。
-    if (ownTransaction) emitNow(seq)
-    else scheduleAfterCommit(seq)
-    queueStreamLine(seq, {
+    if (appended.ownTransaction) emitNow(appended.seq)
+    else scheduleAfterCommit(appended.seq)
+    queueStreamLine(appended.seq, {
       actorKey: entry.actorKey,
       titleKey: entry.titleKey,
-      ...(normalized.titleParams === undefined ? {} : { titleParams: normalized.titleParams }),
+      ...(appended.titleParams === undefined ? {} : { titleParams: appended.titleParams }),
       status: entry.status
     })
-    return appendedEntry(entry, { seq, id, payloadSchemaVersion: declaration.payloadSchemaVersion })
+    return appendedEntry(entry, {
+      seq: appended.seq,
+      id: appended.id,
+      payloadSchemaVersion: appended.payloadSchemaVersion
+    })
   }
 
   const newsJudgementOf = options.newsJudgementOf
@@ -415,75 +352,12 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
 }
 
 
-/** 行身份：`${work_key}:${revision}`（设计 §2 的 `id` 定义）。 */
-export function workLogRowId(entry: Readonly<{ workKey: string; revision: number }>): string {
-  return `${entry.workKey}:${entry.revision}`
-}
-
 /** 写进去的那一行：入参 + 库给的游标 + 登记表决定的版本（调用方不许自报这两样）。 */
 function appendedEntry(
   entry: WorkLogEntryInput,
   base: Readonly<{ seq: number; id: string; payloadSchemaVersion: number }>
 ): WorkLogAppendedEntry {
-  return entry.eventKind === 'rule-trigger'
-    ? { ...entry, ...base }
-    : { ...entry, ...base }
-}
-
-/**
- * 一次写入的契约校验。**库里的 CHECK 是最后一道**，这里先给出说得清的错误码：
- * 写点接错人、拿别只的标题键、状态与类别不配对，都应该在写之前就炸出名字，而不是等 SQLite 报
- * `CHECK constraint failed` 让人去猜是哪一列。
- */
-function validateWrite(entry: WorkLogEntryInput, policy: WorkLogActorPolicy): void {
-  // 可写性归名册（小弟也能写）；不在名册的角色连声明都不用看就拒。
-  if (!policy.isWritable(entry.actorKey)) throw new Error(`work-log-actor-not-in-roster:${entry.actorKey}`)
-  // 未注册声明不拒写：可写性由名册判；这里只校验「有声明时它声明过的东西」。
-  const declaration = renderableDeclarationOf(entry.actorKey)
-  // 未启用的两只没有写点：有人给它们写行就是写点接错了。
-  if (!declaration.enabled) throw new Error(`work-log-actor-disabled:${entry.actorKey}`)
-  if (typeof entry.workKey !== 'string' || entry.workKey.trim() === '') throw new Error('work-log-work-key-missing')
-  if (!Number.isInteger(entry.revision) || entry.revision < 1) throw new Error(`work-log-revision-invalid:${entry.revision}`)
-  // 这只登记了哪几类事件：登记表是「它会写什么」的唯一出处，写别类就是接错线。
-  if (!declaration.eventKinds.includes(entry.eventKind)) {
-    throw new Error(`work-log-actor-kind-undeclared:${entry.actorKey}:${entry.eventKind}`)
-  }
-  // 状态必须属于这一类事件（库里的 CHECK 与这里同源）。
-  if (!workLogStatusesOf(entry.eventKind).includes(entry.status)) {
-    throw new Error(`work-log-status-kind-mismatch:${entry.eventKind}:${entry.status}`)
-  }
-  // 规则触发必须说清是哪条规则；AI 动作可空。
-  if (entry.eventKind === 'rule-trigger' && (entry.triggerRuleId ?? '').trim() === '') {
-    throw new Error(`work-log-trigger-rule-missing:${entry.workKey}`)
-  }
-  // 行标题只许用这只登记过的键：写句子、或抄别只的键都不行（可见文案零字面量）。
-  if (typeof entry.titleKey !== 'string' || entry.titleKey === '') {
-    throw new Error(`work-log-title-key-missing:${entry.actorKey}`)
-  }
-  if (!declaration.titleKeys.includes(entry.titleKey)) {
-    throw new Error(`work-log-title-key-undeclared:${entry.actorKey}:${entry.titleKey}`)
-  }
-  requireUtcInstant(entry.occurredAt, 'occurred-at')
-  requireUtcInstant(entry.recordedAt, 'recorded-at')
-}
-
-/**
- * 时刻必须是 `Date.prototype.toISOString()` 的形状。
- *
- * 不是为了好看：`occurred_at` 的倒序索引与游标比较都靠**字符串直接比**，混进
- * `2026-12-09T05:00:00Z`（没有毫秒）会让同一天的排序出错。UTC 也在这里钉死——读者看不见的
- * 记账一律 UTC（团队时区口径），本地时区字符串会在排序里排到错误的一天。
- */
-function requireUtcInstant(value: string, field: string): void {
-  if (typeof value !== 'string' || value === '') throw new Error(`work-log-${field}-missing`)
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString() !== value) {
-    throw new Error(`work-log-${field}-not-utc:${value}`)
-  }
-}
-
-function jsonOf(value: Readonly<Record<string, unknown>> | undefined): string {
-  return JSON.stringify(value ?? {})
+  return { ...entry, ...base }
 }
 
 export type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
