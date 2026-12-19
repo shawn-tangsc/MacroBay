@@ -63,7 +63,7 @@ import {
 } from './publicQueryDataBuilders'
 import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
 import { querySentimentOptionsCard } from './sentimentOptionsCardQuery'
-import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
+import type { DvolIndex, DvolReadResult } from '@capabilities/sentiment/browser'
 import { queryFundingRateHistoryAsync } from './fundingRateHistoryQuery'
 import type { LongShortRatioResult } from '../../../contracts/longShortRatio'
 import type { LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'

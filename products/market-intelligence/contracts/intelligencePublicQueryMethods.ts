@@ -2,7 +2,7 @@
  * Stable Market Intelligence public query IPC method ids.
  * Cross-product service consumers must use these ids with product IPC invoke.
  */
-import { SENTIMENT_PUBLIC_QUERY_METHODS } from '@capabilities/sentiment'
+import { SENTIMENT_PUBLIC_QUERY_METHODS } from '@capabilities/sentiment/browser'
 
 export const INTELLIGENCE_PUBLIC_QUERY_METHODS = {
   querySentimentSnapshot: 'intelligence.querySentimentSnapshot',

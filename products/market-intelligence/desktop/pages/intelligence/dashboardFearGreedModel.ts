@@ -4,7 +4,7 @@ import {
   isFearGreedSnapshotScore,
   resolveFearGreedSnapshotBucket
 } from '../../../contracts/intelligenceQueryContracts'
-import { fearGreedStaleAfterMs } from '@capabilities/sentiment'
+import { fearGreedStaleAfterMs } from '@capabilities/sentiment/browser'
 import { dashboardEconomicCalendarSourcePolicy } from './dashboardEconomicCalendarModel'
 
 export const dashboardFearGreedPresentationPolicy = {

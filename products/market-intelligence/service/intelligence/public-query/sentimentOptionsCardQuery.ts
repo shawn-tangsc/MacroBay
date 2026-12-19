@@ -13,12 +13,11 @@ import {
 } from '../../../contracts/intelligenceQueryContracts'
 import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOptionsContracts'
 import { volatilityWindowOf } from '../../../contracts/sentimentVolatilityWindow'
-import { fearGreedStaleAfterMs } from '@capabilities/sentiment'
+import { fearGreedStaleAfterMs } from '@capabilities/sentiment/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { readFearGreedDailyPoints } from './fearGreedDailyPoints'
-import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
-import { readBtcWindowReturn } from '../volatility/btcCloseReading'
+import { readBtcWindowReturn, type DvolIndex, type DvolReadResult } from '@capabilities/sentiment/browser'
 import {
   calendarDaysBetween,
   computeFearGreedPercentile,

@@ -9,4 +9,4 @@ export type {
   SentimentOptionsCardResult,
   VixCardSection,
   VixSeriesPoint
-} from '@capabilities/sentiment'
+} from '@capabilities/sentiment/browser'

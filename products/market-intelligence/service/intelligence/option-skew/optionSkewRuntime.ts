@@ -1,8 +1,8 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import { computeOptionSkew } from './optionSkewCalculator'
-import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
-import type { DeribitDvolClient } from './deribitDvolClient'
+import {
+  computeOptionSkew, type DeribitChainSnapshot, type DeribitDvolClient, type DeribitOptionsClient
+} from '@capabilities/sentiment'
 import type { DvolPointStore, OptionSkewPointStore } from '@capabilities/sentiment'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
 import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '@capabilities/event-watch/browser'

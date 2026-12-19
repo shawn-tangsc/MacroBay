@@ -4,14 +4,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
 
-import { createDeribitOptionsClient } from './deribitOptionsClient'
-import { createDeribitDvolClient } from './deribitDvolClient'
-import { readDvol, type DvolIndex, type DvolReadResult } from '../volatility/dvolReading'
+import { readDvol, type DvolIndex, type DvolReadResult } from '@capabilities/sentiment/browser'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import {
-  createDvolPointStore, createOptionSkewPointStore, EMPTY_DVOL_STORE, EMPTY_OPTION_SKEW_STORE,
-  optionsExpiryWritePort, readFetchFailureCode, type OptionSkewStoreRead
+  createDeribitDvolClient, createDeribitOptionsClient, createDvolPointStore, createOptionSkewPointStore,
+  EMPTY_DVOL_STORE, EMPTY_OPTION_SKEW_STORE, optionsExpiryWritePort, readFetchFailureCode, type OptionSkewStoreRead
 } from '@capabilities/sentiment'
 
 /**

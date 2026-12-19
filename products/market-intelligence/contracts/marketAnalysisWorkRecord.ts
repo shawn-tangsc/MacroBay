@@ -13,4 +13,4 @@ export type {
   FearGreedSection,
   FearGreedSectionKey,
   FearGreedWork
-} from '@capabilities/sentiment'
+} from '@capabilities/sentiment/browser'

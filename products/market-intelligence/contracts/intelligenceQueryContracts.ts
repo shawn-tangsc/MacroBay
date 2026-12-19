@@ -91,12 +91,12 @@ export {
   isCanonicalFearGreedSnapshotTime,
   isFearGreedSnapshotScore,
   resolveFearGreedSnapshotBucket
-} from '@capabilities/sentiment'
+} from '@capabilities/sentiment/browser'
 export type {
   FearGreedSnapshotBucket,
   FearGreedSnapshotQueryInput,
   FearGreedSnapshotResult
-} from '@capabilities/sentiment'
+} from '@capabilities/sentiment/browser'
 
 export type {
   CapitalConditionsSnapshotQueryInput,
@@ -304,4 +304,4 @@ export type {
   SentimentOptionsWindowDays,
   VixCardSection,
   VixSeriesPoint
-} from '@capabilities/sentiment'
+} from '@capabilities/sentiment/browser'

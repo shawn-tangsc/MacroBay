@@ -4,7 +4,7 @@ import type {
   FundingRateHistoryResult
 } from './intelligenceQueryContracts'
 import { etfFlowStaleAfterMs } from '@capabilities/funds-ledger/browser'
-import { fearGreedStaleAfterMs } from '@capabilities/sentiment'
+import { fearGreedStaleAfterMs } from '@capabilities/sentiment/browser'
 
 /**
  * The four readings the daily brief shows, flattened into six rows.

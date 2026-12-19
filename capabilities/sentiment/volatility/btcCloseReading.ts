@@ -11,29 +11,12 @@
  * - 缺/读不到 → `empty` / `unavailable`，卡底那句整句不画；不写 0、不拿别的窗口顶替。
  */
 
-import { utcDayStartMs } from '../cross-asset/closesAtUtcDay'
+import { utcDayStartMs } from '@platform/time/utcDay'
+
+import type { BtcWindowReturn } from '../contracts/sentimentOptionsContracts'
 
 export type BtcDayClose = Readonly<{ value: number; observedAt: string }>
 
-export type BtcWindowReturn =
-  | Readonly<{
-    state: 'available'
-    from: Readonly<{ value: number; observedAt: string; day: string }>
-    to: Readonly<{ value: number; observedAt: string; day: string }>
-    pct: number
-    /** 这段return覆盖的自然日数（首末两天都算）：卡底那句的「近 {days} 天」由它填，不写死 30。 */
-    spanDays: number
-  }>
-  | Readonly<{ state: 'empty' }>
-  | Readonly<{ state: 'unavailable'; failureCode: 'btc-price-query-unavailable' }>
-
-/**
- * 窗口首尾两天的收盘与涨跌幅。两天的日标签由调用方给（与图例同一段）。
- *
- * `asOfMs` 是**这一次查询**的截止时刻，必须由调用方逐次传入，不许在装配处固化：
- * 固化就等于把启动那一刻写死，跑一天之后新的收盘永远读不到。它同时钉住「哪一天算走完了」——
- * 那一天的 24 小时没走完就没有收盘，**不拿盘中最后一根顶成收盘**（用户/Chief 2026-12-13）。
- */
 export function readBtcWindowReturn(input: Readonly<{
   fromDay: string
   toDay: string

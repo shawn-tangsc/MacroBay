@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildOptionSkewChainFixture } from './optionSkewChainFixture'
-import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
+import {
+  buildOptionSkewChainFixture, type DeribitChainSnapshot, type DeribitOptionsClient, type OptionSkewChainFixture
+} from '@capabilities/sentiment'
 import type { OptionSkewPointStore } from '@capabilities/sentiment'
 import type { OptionSkewPoint } from './optionSkewPolicy'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
-import type { OptionSkewChainFixture } from './optionSkewChainFixture'
 
 /** 一条可用的链快照：BTC 一定有；到期聚合读 `chains`（R46 §5）。 */
 function availableSnapshot(fixture: OptionSkewChainFixture, observedAt: string): DeribitChainSnapshot {

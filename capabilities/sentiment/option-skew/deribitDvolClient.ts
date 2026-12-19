@@ -12,8 +12,7 @@ import { optionSkewPolicy } from './optionSkewPolicy'
  * - DVOL 是加密期权市场的隐含波动率指数（Deribit 口径），与 VIX 各说各的，不合并；
  * - 缺哪一条就写缺哪一条，不许拿另一条顶替，也不许把「读不到」写成「波动率低」。
  */
-export type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '@capabilities/sentiment'
-import type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '@capabilities/sentiment'
+import type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '../contracts/dvolContracts'
 
 const REQUEST_TIMEOUT_MS = 30_000
 
