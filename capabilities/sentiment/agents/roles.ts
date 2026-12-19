@@ -5,8 +5,8 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；漂移由产品侧
  * `sentimentPackageManifest.test.ts` 逐项对齐（id / role / 标题 / 排序）。
  *
- * 技能字段随 fear-greed 技能搬入本包 `skills/fear-greed` 后再补（当前该技能的模块路径仍在产品
- * `contracts/agentSkills.ts` 的共享表里，由所有者落那一行，避免并行线互相覆盖）。
+ * 技能已随 fear-greed 技能搬入本包 `skills/fear-greed`；产品共享表
+ * `contracts/agentSkills.ts` 的模块路径行由所有者改到本包入口。
  */
 export type SentimentAgentDeclaration = Readonly<{
   id: string
@@ -29,6 +29,7 @@ export const sentimentAgentDeclarations: readonly SentimentAgentDeclaration[] = 
     id: SENTIMENT_TIGER_AGENT_ID, role: 'lead' as const,
     title: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }),
     roleTitle: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
-    color: 'red', order: 300
+    color: 'red', order: 300,
+    skills: Object.freeze(['fear-greed', 'plain-speech'])
   })
 ])

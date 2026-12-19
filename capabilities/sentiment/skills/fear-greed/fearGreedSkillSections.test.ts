@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
  * 「操作建议」允许写数字、「结论」不要求点名主语，这里都要先红。运行时那层（四段齐全的硬约束、
  * 动作段禁数字的校验）归分析框架，本文件不重复。
  */
-const skillPath = join(import.meta.dirname, '..', 'skills', 'fear-greed', 'SKILL.md')
+const skillPath = join(import.meta.dirname, 'SKILL.md')
 
 /** 四段：顺序即契约，名字即小标题。 */
 const SECTIONS = ['结论', '依据', '判断', '操作建议'] as const

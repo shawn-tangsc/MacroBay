@@ -11,8 +11,8 @@ import { allAgentRoles } from './agentRoles'
  * sentiment 包声明与产品角色表的**漂移守卫**（S5 / W1，双轨期）。
  *
  * C3 之前名册仍读产品 `contracts/agentRoles.ts`，本包 `agents` 只是声明；两边一旦漂移立刻红。
- * 本批只落建包与 fear-greed 两格设置；fear-greed 技能的模块路径仍在产品共享表里由所有者落
- * （`contracts/agentSkills.ts` 正被并行线编辑），因此这里不检查 manifest 的 `skills` 字段。
+ * fear-greed 技能已随第⑥层搬进 `capabilities/sentiment/skills/fear-greed/`；共享表
+ * `contracts/agentSkills.ts` 的模块路径行由所有者落。
  */
 const TIGER = 'zodiac-tiger'
 
@@ -34,9 +34,23 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
     const role = allAgentRoles.find((entry) => entry.agentId === TIGER)
     expect(role?.title).toContain('寅虎')
     expect(role?.moduleName).toBe('情绪交易所')
+    expect(role?.skillIds).toContain('fear-greed-skill-v1')
+    expect(role?.skillIds).toContain('plain-speech-skill-v1')
     expect(sentimentCapabilityManifest.agents[0]?.roleTitle).toEqual({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' })
     expect(sentimentCapabilityManifest.agents[0]?.color).toBe('red')
     expect(sentimentCapabilityManifest.agents[0]?.order).toBe(300)
+    expect(sentimentCapabilityManifest.agents[0]?.skills).toEqual(['fear-greed', 'plain-speech'])
+  })
+
+  it('fear-greed 技能已归能力包，产品技能根不再留副本', () => {
+    const root = join(import.meta.dirname, '../../..')
+    const skill = join(root, 'capabilities/sentiment/skills/fear-greed/SKILL.md')
+    expect(existsSync(skill)).toBe(true)
+    expect(readFileSync(skill, 'utf8').length).toBeGreaterThan(1000)
+    const sectionsGuard = join(root, 'capabilities/sentiment/skills/fear-greed/fearGreedSkillSections.test.ts')
+    expect(existsSync(sectionsGuard)).toBe(true)
+    expect(existsSync(join(root, 'products/market-intelligence/agents/skills/fear-greed'))).toBe(false)
+    expect(existsSync(join(root, 'products/market-intelligence/agents/agents/fearGreedSkillSections.test.ts'))).toBe(false)
   })
 
   it('id、版本、名、依赖齐全', () => {
