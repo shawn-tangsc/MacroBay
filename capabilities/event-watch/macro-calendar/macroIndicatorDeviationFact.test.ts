@@ -4,7 +4,7 @@ import {
   macroIndicatorDeviationFactOf, macroIndicatorDeviationFacts,
   type MacroIndicatorDeviationFact
 } from './macroIndicatorDeviationFact'
-import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
 
 /**
  * **「偏离预期」的事实**：只出读数，不发通知、不拼句子。

@@ -248,6 +248,9 @@ export type { MacroCalendarProviderProfile } from './macro-calendar/macroCalenda
 export { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore, macroCalendarProviderDefinitions } from './macro-calendar/macroCalendarProviderProfileStore'
 export type { MacroCalendarProviderProfileStore } from './macro-calendar/macroCalendarProviderProfileStore'
 export { createMacroCalendarRepository } from './macro-calendar/macroCalendarRepository'
+export { macroIndicatorDeviationFactOf, macroIndicatorDeviationFacts } from './macro-calendar/macroIndicatorDeviationFact'
+export type { MacroIndicatorDeviationFact } from './macro-calendar/macroIndicatorDeviationFact'
+
 export { macroReleaseTriggerFactsVerdict, macroReleaseMissingFieldRule } from './analysis/macroReleaseTriggerFacts'
 export type { MacroReleaseRuleNotApplicable, MacroReleaseTriggerFactsVerdict } from './analysis/macroReleaseTriggerFacts'
 
