@@ -1,4 +1,4 @@
-import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
+import type { CrossAssetEventLine } from '@capabilities/shared-contracts'
 
 /**
  * The calendar event the page currently holds as its selection.

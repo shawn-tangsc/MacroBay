@@ -6,7 +6,7 @@ import {
   optionsExpiryTotalCopy as totalCopy,
   type OptionsExpiryTotalCopy
 } from '../calendar/optionsExpiryCopy'
-import { formatDashboardNotional } from '@capabilities/derivatives/ui'
+import { formatDashboardNotional } from '@capabilities/shared-contracts'
 import type { OptionsExpiryVenueCurrency } from './optionsExpiryVenueLink'
 
 /**

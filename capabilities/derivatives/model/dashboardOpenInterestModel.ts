@@ -1,3 +1,7 @@
+import { formatDashboardNotional } from '@capabilities/shared-contracts'
+
+export { formatDashboardNotional }
+
 import type {
   ModuleSignal,
   ModuleSignalRead,
@@ -237,12 +241,6 @@ export function positioningStateFor(
     // The funding series is 8-hourly, so "a day ago" is three points back, not a timestamp.
     fundingAgoPct: fundingPoints.at(-4)?.ratePercent
   })
-}
-
-export function formatDashboardNotional(value: number): string {
-  if (!Number.isFinite(value)) return ''
-  const billion = value / 1e9
-  return billion >= 1 ? `$${billion.toFixed(2)}B` : `$${(value / 1e6).toFixed(0)}M`
 }
 
 export function formatDashboardChange(value: number | undefined): string {

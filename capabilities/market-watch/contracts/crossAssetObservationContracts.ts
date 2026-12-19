@@ -2,6 +2,32 @@ import {
   exact, lastClosedMap, legs, metric, reading, record, relativeStrengthCrossings, utc
 } from './crossAssetSnapshotValidation'
 
+import {
+  crossAssetContractPolicy, crossAssetCurveStrideMs, crossAssetMethods,
+  type CrossAssetId, type CrossAssetMacroProxyId, type CrossAssetRange
+} from '@capabilities/shared-contracts'
+
+export { crossAssetContractPolicy, crossAssetCurveStrideMs, crossAssetMethods }
+export type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetRange }
+/**
+ * Which version of a historical window answers it: `as-of` is what was known at that instant, `latest`
+ * is what is known now.
+ *
+ * The store is bitemporal (bar instant plus `observed_at`), and `as-of` is the default because a
+ * historical chart honestly reproduces "what the reader saw then". That same rule also hides every bar
+ * ingested after the instant — a late poll, or a whole window backfilled after a restart — which is
+ * wrong for a derived reading of a past window: the calendar card's ±30-minute reaction asks what the
+ * market did, not what this machine had already downloaded at minute +35. Such readers ask for `latest`.
+ */
+export type CrossAssetKnowledge = 'as-of' | 'latest'
+/**
+ * `knowledgeAt` is the version cutoff on its own, when "as of the window end" and "as of now" are both
+ * wrong: a reading that must admit what arrived *shortly after* its window end, but not what arrived
+ * hours later. The window still ends at `asOf`; only "when did we know it" moves.
+ */
+export type CrossAssetQueryInput = { range: CrossAssetRange; asOf?: string; knowledge?: CrossAssetKnowledge; knowledgeAt?: string }
+export type CrossAssetInput = Record<string, never> | { leaseId: string } | CrossAssetQueryInput
+
 // Product-owned boundary from CA1 design 125. No main-process or other-product imports.
 export function parseCrossAssetCommandResult(method: string, value: unknown, now: number): CrossAssetCommandResult | undefined {
   const allowed: Record<string, readonly string[]> = {
@@ -33,99 +59,6 @@ export type CrossAssetCommandResult =
   | { state: 'passed' | 'partial' | 'failed'; assets: Record<CrossAssetId, { rest: boolean; ws: boolean }>; testedAt: number }
   | { state: 'limited' | 'unavailable' | 'expired' | 'released' | 'accepted' | 'busy' | 'disabled' | 'unknown' | 'cancelled' }
 
-export const crossAssetMethods = Object.freeze({
-  acquire: 'intelligence.crossAsset.acquire', renew: 'intelligence.crossAsset.renew',
-  release: 'intelligence.crossAsset.release', refresh: 'intelligence.crossAsset.refresh',
-  getSourceConfiguration: 'intelligence.crossAsset.getSourceConfiguration', testInterface: 'intelligence.crossAsset.testInterface',
-  cancelInterfaceTest: 'intelligence.crossAsset.cancelInterfaceTest', query: 'intelligence.crossAsset.query'
-} as const)
-export const crossAssetContractPolicy = Object.freeze({
-  // 30d 不准入（读者 2026-10-16 决定），相关的表项已随之下线：这里只留准入的三个窗口，避免再出现
-  // "策略里还写着 30 天"这种读者看得见却做不到的说法。
-  ranges: Object.freeze(['1h', '24h', '7d'] as const), leaseIdMaxLength: 128,
-  canonicalUtcPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-  leaseIdPattern: /^[a-zA-Z0-9-]+$/,
-  assets: Object.freeze(['index', 'btc', 'eth'] as const),
-  /**
-   * The macro lines drawn beside those three: the dollar and gold, the two instruments this product
-   * collects on a bar cadence of their own. They are *not* collected symbols — the bars live in the
-   * macro store, on another schedule and through other providers — so they are their own list rather
-   * than members of `assets`, which is also the list the collector fills and the coverage table counts.
-   */
-  macroProxies: Object.freeze(['dxy', 'gold'] as const), maxSnapshotBytes: 192 * 1024,
-  points: Object.freeze({ '1h': 13, '24h': 289, '7d': 169 }),
-  coveragePoints: Object.freeze({ '1h': 13, '24h': 289, '7d': 2017 }),
-  /**
-   * What each range's history coverage counts, and against what.
-   *
-   * `instants`: every five-minute instant in the window. The retention hot tier (eight days) holds them
-   * all, so a missing one is a real hole. `curve`: the points of the same-anchor curve the reader is
-   * looking at — for a window that reaches the cold tier (one bar per hour out to thirty days), where
-   * eleven of every twelve instants are thinned by policy rather than missing. Counting instants there
-   * would report `2832/8641`, which reads as a defect and is not one.
-   */
-  coverageCounting: Object.freeze({
-    '1h': { expected: 13, mode: 'instants' as const }, '24h': { expected: 289, mode: 'instants' as const },
-    '7d': { expected: 2017, mode: 'instants' as const }
-  }),
-  reasons: Object.freeze(['missing', 'insufficient', 'zero-variance', 'stale']),
-  sourceStates: Object.freeze(['disabled', 'connecting', 'live', 'stale', 'limited', 'unavailable']),
-  expectedPairs: 288, minimumPairs: 231, maxPriceLength: 64, pricePattern: /^(?:0|[1-9]\d*)(?:\.\d+)?$/,
-  intervalMs: 300_000, hourMs: 3_600_000,
-  /**
-   * Which leg answers the Nasdaq 100 row: the licensed index, the tokenised Binance proxy that fills
-   * it when the real source cannot answer, or nothing at all. The renderer reads this to decide
-   * whether the row must carry the proxy label — the label is never inferred from a price.
-   */
-  indexSources: Object.freeze(['real', 'proxy', 'unavailable'] as const),
-  /** A row is `closed` when its market is shut, not when its feed is quiet. */
-  marketStates: Object.freeze(['open', 'closed', 'unavailable'] as const),
-  /**
-   * The cross-market reading's wire vocabulary (design 142).
-   *
-   * The *conditions* that make a scenario true live with the computation; only the words that may travel —
-   * and the bounds the renderer can rely on — are named here. `maximumRefuted` is here rather than in the service because it also bounds the
-   * payload: the computation reads it from this policy so the two cannot disagree.
-   */
-  readingLegs: Object.freeze(['dxy', 'gold', 'index', 'btc'] as const),
-  readingDirections: Object.freeze(['up', 'down', 'flat'] as const),
-  readingScenarios: Object.freeze(['risk-off', 'discount-rate', 'risk-on', 'risk-on-recovery', 'crypto-specific'] as const),
-  readingNotices: Object.freeze(['index-proxy', 'dxy-synthetic', 'gold-synthetic'] as const),
-  // 架构师 2026-12-13 签：`legs-closed` 只用于「判不出」——手上只有停盘腿的最后收盘、没有可确认的原档。
-  readingReasons: Object.freeze(['window-not-judged', 'legs-missing', 'legs-closed', 'stale', 'no-match'] as const),
-  /**
-   * 图上能画的五条线（设计 01 §3 第 5 行）。
-   *
-   * 行情三腿来自主快照、美元与黄金来自宏观快照，但「谁和谁比强弱」是同一张图上的事，所以五条腿的
-   * 闭集只能有一份：service 的 `sharpMoveLegs` 与渲染层的 `crossAssetChartLines` 都从这里派生
-   * （观潮项目总架构师 2026-11-29 签）。
-   */
-  chartLines: Object.freeze(['index', 'btc', 'eth', 'dxy', 'gold'] as const),
-  maximumRefuted: 3,
-  emptyMethods: Object.freeze([crossAssetMethods.acquire, crossAssetMethods.getSourceConfiguration, crossAssetMethods.testInterface, crossAssetMethods.cancelInterfaceTest]),
-  leaseMethods: Object.freeze([crossAssetMethods.renew, crossAssetMethods.release, crossAssetMethods.refresh])
-})
-export type CrossAssetRange = typeof crossAssetContractPolicy.ranges[number]
-/**
- * Which version of a historical window answers it: `as-of` is what was known at that instant, `latest`
- * is what is known now.
- *
- * The store is bitemporal (bar instant plus `observed_at`), and `as-of` is the default because a
- * historical chart honestly reproduces "what the reader saw then". That same rule also hides every bar
- * ingested after the instant — a late poll, or a whole window backfilled after a restart — which is
- * wrong for a derived reading of a past window: the calendar card's ±30-minute reaction asks what the
- * market did, not what this machine had already downloaded at minute +35. Such readers ask for `latest`.
- */
-export type CrossAssetKnowledge = 'as-of' | 'latest'
-/**
- * `knowledgeAt` is the version cutoff on its own, when "as of the window end" and "as of now" are both
- * wrong: a reading that must admit what arrived *shortly after* its window end, but not what arrived
- * hours later. The window still ends at `asOf`; only "when did we know it" moves.
- */
-export type CrossAssetQueryInput = { range: CrossAssetRange; asOf?: string; knowledge?: CrossAssetKnowledge; knowledgeAt?: string }
-export type CrossAssetInput = Record<string, never> | { leaseId: string } | CrossAssetQueryInput
-export type CrossAssetId = typeof crossAssetContractPolicy.assets[number]
-export type CrossAssetMacroProxyId = typeof crossAssetContractPolicy.macroProxies[number]
 /** `atMs`：这个窗口实际用的那一根收盘时刻（回退到上一根完整的桶时会早于 `analysisEnd`）。 */
 /**
  * 三态（架构师 2026-12-13 签）：`closed` 是场次判定给出的**事实**（venue 此刻不产生新成交，
@@ -281,17 +214,6 @@ export function parseCrossAssetInput(method: string, value: unknown, nowMs: numb
 }
 
 
-/**
- * 曲线网格步长（毫秒）：窗口的 5 分钟网格 ÷ 该窗口曲线上的点数（7d 2017/169 → 每小时）。
- *
- * 这是网格规则的**唯一**推导处：契约校验、服务侧画宏观线、渲染侧算步长都读它。曾经服务侧自己写
- * `range === '7d' ? hour : 5min` 的三元，于是长窗口的宏观线落在 5 分钟网格上、被契约自己拒收——整包
- * 快照因此非法（界面上就是「行情暂不可用」）。
- */
-export function crossAssetCurveStrideMs(range: CrossAssetRange): number {
-  return crossAssetContractPolicy.intervalMs *
-    ((crossAssetContractPolicy.coveragePoints[range] - 1) / (crossAssetContractPolicy.points[range] - 1))
-}
 
 /**
  * The renderer's one door for a snapshot, and it is **strict on purpose**: only the listed fields are
