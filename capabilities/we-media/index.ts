@@ -116,3 +116,5 @@ export { weMediaCapabilityManifest } from './capability.manifest'
 export type { WeMediaAgentDeclaration, WeMediaCapabilityManifest, WeMediaEntrypoint, WeMediaSurface } from './capability.manifest'
 
 export { weMediaDeputyRoles, weMediaLeadRole, weMediaRoleRows, type WeMediaRoleRow } from './agents/roles'
+
+export * from './records/askBotWorkLogSink'

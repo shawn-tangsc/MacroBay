@@ -221,3 +221,17 @@ export {
   PURGED_COLLECT_WORK_LOG_TABLE, purgeMistakenCollectionWorkLogs,
   type CollectionWorkLogPurgeReport
 } from './store/workLogCollectionPurge'
+
+export {
+  hallStreamLineTextOf, appendWorkLogStreamLine, hallStreamLineInputOfRuntime,
+  configureHallStreamTextResolvers,
+  type HallStreamLineInput
+} from './runtime/workLogStreamLine'
+export { createWorkLogStreamQueue, type WorkLogStreamQueue } from './runtime/workLogStreamQueue'
+export {
+  currentHallStreamLanguage, setHallStreamLanguage, resetHallStreamLanguageForTests,
+  type HallStreamLanguage
+} from './runtime/hallStreamLanguage'
+
+export { beginChiefProductWorkLog, type ChiefProductActionKind, type ChiefProductActionLog } from './runtime/chiefActionWorkLog'
+export { withWorkLogActivity } from './runtime/workLogActivityWindow'

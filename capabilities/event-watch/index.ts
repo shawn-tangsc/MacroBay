@@ -362,3 +362,9 @@ export { eventWatchActorDeclaration } from './contracts/workLogActorDeclaration'
 export { interpretationBodyResolverOf, wireInterpretationBodyReader } from './store/workLogInterpretationBody'
 
 export { currentHallStreamLanguage, setHallStreamLanguage, resetHallStreamLanguageForTests, type HallStreamLanguage } from './store/workLogStreamLanguage'
+
+export {
+  webBackfillPushSummaryOf, webBackfillSummaryOf, webBackfillObjectOf,
+  writeWebBackfillRow, writeInterpretationRow,
+  type WebBackfillInput, type InterpretationInput, type InterpretationAppendPort
+} from './store/workLogLateRows'

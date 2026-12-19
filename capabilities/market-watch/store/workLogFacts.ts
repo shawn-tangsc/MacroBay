@@ -12,7 +12,7 @@ import {
   workLogSummaryOf as summaryOf
 } from '@platform/agent-hall/read/workLogFacts'
 
-import { marketStateRuleNames } from '@capabilities/market-watch/browser'
+import { marketStateRuleNames } from '../signals/marketStateRuleNames'
 
 export { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE }
 

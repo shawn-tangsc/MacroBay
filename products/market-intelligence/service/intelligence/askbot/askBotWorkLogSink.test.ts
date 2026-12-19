@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
-import { actorKeyOfBotName, writeAskBotWorkLog } from './askBotWorkLogSink'
+import { actorKeyOfBotName, writeAskBotWorkLog } from '@capabilities/we-media'
 
 /**
  * `ask_bot` 记录写入（产品侧，§13.3）：过程与成稿**原样**进 `agent_hall_work_log`，一行一次 ask。

@@ -14,13 +14,12 @@ import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import { briefingWriteDecision, type WorkLogBriefingContent } from '@capabilities/briefing'
 import { runContentOf } from './workLogRunContent'
-import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
+import { workLogObjectOf, workLogSummaryOf } from '@capabilities/market-watch'
 import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
-import {
-  hasWorkLogRow, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,
-  type AppendActionInput
-} from './workLogLateRows'
+import { withWorkLogActivity } from '@platform/agent-hall/runtime/workLogActivityWindow'
+import { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/workLogHelpers'
+import { writeInterpretationRow, writeWebBackfillRow } from '@capabilities/event-watch'
 
 /** 「谁」的推导与核对留在 `workLogActorResolution`：调用方还在按老路径取，这里只转出去。 */
 export { workLogActorForTrigger, workLogActorOfZodiacKey } from './workLogActorResolution'
@@ -40,6 +39,20 @@ export { workLogActorForTrigger, workLogActorOfZodiacKey } from './workLogActorR
  * 事务由调用方给：同一笔里的状态更新与日志行要么都成、要么都不成（§5）。写点自己不开事务，
  * 只认「现在这根连接是不是已经在事务里」。
  */
+type AppendActionInput = Readonly<{
+  actorKey: ZodiacActorKey
+  status: WorkLogAiActionStatus
+  workKey: string
+  occurredAt: string
+  recordedAt: string
+  detailRef: Readonly<Record<string, unknown>>
+  moduleId?: string | null
+  triggerKey?: string | null
+  titleParams?: Readonly<Record<string, string | number>>
+  payload?: Readonly<Record<string, unknown>>
+  titleKeySuffix?: string
+}>
+
 export type WorkLogWritePoints = Readonly<{
   /** W1：账本写下（或被改写）一个决策。`status` 直接抄账本 `decision`。 */
   triggerDecided: (input: Readonly<{
@@ -427,8 +440,8 @@ export function createWorkLogWritePoints(input: Readonly<{
         ...(entry.content === undefined ? {} : { content: entry.content })
       })
     }),
-    webBackfillRecorded: (input) => writeWebBackfillRow({ database, workLog, nextRevision }, input),
-    interpretationRecorded: (input) => writeInterpretationRow({ database, nextRevision, appendAction }, input),
+    webBackfillRecorded: (input) => writeWebBackfillRow({ database, workLog, nextRevision, moduleId: 'market-intelligence' }, input),
+    interpretationRecorded: (input) => writeInterpretationRow({ database, nextRevision, appendAction, moduleId: 'market-intelligence' }, input),
     broadcastSaved: (entry) => withWorkLogActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },

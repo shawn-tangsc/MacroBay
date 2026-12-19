@@ -1,13 +1,12 @@
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
+import { actorDeclarationOf } from '@platform/agent-hall'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogActorDeclaration, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
-import { zodiacActorKeys, type ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
-import { productWorkLogActorOf } from '../agent-hall/workLogActorDeclarations'
-import type { WorkLogStore } from '../store/workLogStore'
+import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 
 /**
- * `ask_bot` 的**产品侧**记录写入（§13.3）：巳蛇发帖台在自己的调用栈里直接写 `agent_hall_work_log`，
- * 不再经过平台端口（平台→产品的反向边已撤）。
+ * `ask_bot` 的记录写入（§13.3）：发帖台在自己的调用栈里直接写 `agent_hall_work_log`，
+ * 不再经过平台端口（平台→产品的反向边已撤）；写点归 we-media，库机制在平台。
  *
  * 一行一次 ask：`work_key = askbot:<requestKey>`，payload 原样存 `processText` / `deliverable`，
  * **不解析子字段**（从散文里抠「选题判断／传导链」就是拿句式猜结构）。
@@ -58,7 +57,7 @@ export type AskBotRecord = Readonly<{
 export type AskBotRecordOutcome = 'written' | 'duplicate' | 'unmapped' | 'disabled'
 
 export function writeAskBotWorkLog(
-  workLog: Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>,
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog'> & Partial<Pick<PostWorkLogStorePort, 'detail'>>,
   entry: AskBotRecord
 ): AskBotRecordOutcome {
   const actorKey = actorKeyOfBotName(entry.botName)
@@ -66,7 +65,8 @@ export function writeAskBotWorkLog(
     console.warn('askbot-record-actor-unmapped', { botName: entry.botName, requestKey: entry.requestKey })
     return 'unmapped'
   }
-  const declaration = productWorkLogActorOf(actorKey)
+  const declaration = actorDeclarationOf(actorKey)
+  if (declaration === undefined) throw new Error(`work-log-actor-unknown: ${actorKey}`)
   if (!declaration.enabled) {
     console.warn('askbot-record-actor-disabled', { actorKey, requestKey: entry.requestKey })
     return 'disabled'
@@ -125,19 +125,19 @@ export function writeAskBotWorkLog(
 }
 
 /** 目标 bot 名 → 生肖：先按角色表全名，再按「 · 」前的那一段（改名副本里常见）。 */
-export function actorKeyOfBotName(botName: string): ZodiacActorKey | undefined {
+export function actorKeyOfBotName(botName: string): string | undefined {
   const trimmed = botName.trim()
-  const exact = agentRoles.find((role) => role.title === trimmed)
-  if (exact !== undefined) return asZodiacActorKey(exact.agentId)
+  const leads = capabilityRegistryAgentRoster.list().filter((role) => role.role === 'lead')
+  const fullTitleOf = (role: (typeof leads)[number]): string => {
+    const title = role.title['zh-CN']
+    const roleTitle = role.roleTitle?.['zh-CN']
+    return roleTitle === undefined || roleTitle === '' ? title : `${title} · ${roleTitle}`
+  }
+  const exact = leads.find((role) => fullTitleOf(role) === trimmed)
+  if (exact !== undefined) return exact.agentId
   const base = trimmed.split(' · ')[0]?.trim()
   if (base === undefined || base === '') return undefined
-  const byBase = agentRoles.find((role) => role.title.split(' · ')[0]?.trim() === base)
-  return asZodiacActorKey(byBase?.agentId)
-}
-
-function asZodiacActorKey(agentId: string | undefined): ZodiacActorKey | undefined {
-  // 角色表的 agentId 就是这 12 个键；查一次闭集而不是直接断言，写错一个字母在这里就停。
-  return agentId !== undefined && (zodiacActorKeys as readonly string[]).includes(agentId) ? agentId as ZodiacActorKey : undefined
+  return leads.find((role) => role.title['zh-CN'] === base)?.agentId
 }
 
 function titleKeyOf(declaration: WorkLogActorDeclaration): string | undefined {

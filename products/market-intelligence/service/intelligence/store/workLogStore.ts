@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { resolveProductOrSentimentTextKey as resolveOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+
 import type { AgentHallAppendedPayload as WorkLogAppendedPayload } from '@platform/agent-hall/runtime/events'
 import { createWorkLogActorPolicy, type WorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import {
@@ -28,13 +30,13 @@ import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentT
 import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
-import { hallStreamLineInputOfRuntime } from './workLogStreamLine'
-import { createWorkLogStreamQueue } from './workLogStreamQueue'
+import { configureHallStreamTextResolvers, hallStreamLineInputOfRuntime } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { createWorkLogStreamQueue } from '@platform/agent-hall/runtime/workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
-import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '@platform/agent-hall/read/workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 
 /**
@@ -58,6 +60,8 @@ import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReade
  * 建表与旧库迁移**都走通用层**：表名、CHECK（来自名册）、旧表复制与对账只有一份实现。
  * 这里只把名册策略交过去。
  */
+// 流水行文案的产品解析器由装配注入（平台只认端口）。
+configureHallStreamTextResolvers({ productOrSentiment: resolveOrSentimentTextKey, product: resolveProductTextKey })
 export function createWorkLogSchema(database: DatabaseSync): void {
   ensureWorkLogSchema(database, agentHallActorPolicy())
 }

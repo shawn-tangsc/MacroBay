@@ -11,7 +11,7 @@ import { postGenerationSenderHeadOf } from '@capabilities/we-media'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
 import { findStaleWorkRows, staleWorkGoalOf } from '@capabilities/we-media'
-import { writeAskBotWorkLog } from './askBotWorkLogSink'
+import { writeAskBotWorkLog } from '@capabilities/we-media'
 import { writeBackPublishedPost } from '@capabilities/we-media'
 
 /**

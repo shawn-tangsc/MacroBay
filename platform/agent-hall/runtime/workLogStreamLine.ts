@@ -24,9 +24,41 @@ import {
 } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
-import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
-import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { currentHallStreamLanguage, type HallStreamLanguage } from '@capabilities/event-watch'
+import { capabilityRegistryAgentRoster } from '../contracts/capabilityRoster'
+import { currentHallStreamLanguage, type HallStreamLanguage } from './hallStreamLanguage'
+
+/** 产品文案解析由产品装配注入（平台不 import 产品文案表）。 */
+export type HallStreamTextResolver = (
+  language: HallStreamLanguage,
+  key: string,
+  params?: Readonly<Record<string, string | number>>
+) => string
+
+let textResolvers: Readonly<{
+  productOrSentiment: HallStreamTextResolver
+  product: HallStreamTextResolver
+}> | undefined
+
+export function configureHallStreamTextResolvers(next: Readonly<{
+  productOrSentiment: HallStreamTextResolver
+  product: HallStreamTextResolver
+}>): void {
+  textResolvers = next
+}
+
+function resolveProductOrSentimentText(language: HallStreamLanguage, key: string, params?: Readonly<Record<string, string | number>>): string {
+  if (textResolvers === undefined) throw new Error('hall-stream-text-resolver-missing')
+  return textResolvers.productOrSentiment(language, key, params)
+}
+
+function resolveProductText(language: HallStreamLanguage, key: string, params?: Readonly<Record<string, string | number>>): string {
+  if (textResolvers === undefined) throw new Error('hall-stream-text-resolver-missing')
+  return textResolvers.product(language, key, params)
+}
+
+function rosterAgentOf(actorKey: string) {
+  return capabilityRegistryAgentRoster.list().find((candidate) => candidate.agentId === actorKey)
+}
 
 const HALL = 'pages.intelligence.portal.dashboard.workLog.hall'
 const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
@@ -56,16 +88,16 @@ function fixedRoleOf(actorKey: string): (typeof PLATFORM_ROLES)[keyof typeof PLA
 }
 
 function displayNameOf(actorKey: string, language: HallStreamLanguage): string {
-  const role = allAgentRoles.find((candidate) => candidate.agentId === actorKey)
-  if (role !== undefined) return language === 'en-US' ? role.en : role.zh
+  const role = rosterAgentOf(actorKey)
+  if (role !== undefined) return language === 'en-US' ? role.title['en-US'] : role.title['zh-CN']
   const fixedName = fixedRoleOf(actorKey)?.homeTitle?.[language]
   if (fixedName !== undefined && fixedName.trim() !== '') return fixedName
-  return resolveProductTextKey(language, `${HALL}.stream.unknownActor`)
+  return resolveProductText(language, `${HALL}.stream.unknownActor`)
 }
 
 /** 角色身份色的色名（壳层 actorColors 是唯一色值出处）；未知角色没有色名 → 整行中性。 */
 function actorColorNameOf(actorKey: string): string | undefined {
-  const role = allAgentRoles.find((candidate) => candidate.agentId === actorKey)
+  const role = rosterAgentOf(actorKey)
   if (role !== undefined) return role.color
   return fixedRoleOf(actorKey)?.color
 }
@@ -83,7 +115,7 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
   const params = stringParamsOf(input.titleParams)
-  const productTitle = resolveProductOrSentimentTextKey(language, input.titleKey, params)
+  const productTitle = resolveProductOrSentimentText(language, input.titleKey, params)
   const title = productTitle === ''
     ? resolveWorkLogFixedRoleCopy(language, input.titleKey, params) ?? ''
     : productTitle
@@ -95,29 +127,29 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
         ? `${actorName} · ${titled}`
         : titled
   const lifecycle = lifecycleOf(input.status)
-  const resultWord = resolveProductTextKey(language, `${STATUS}.${lifecycle}`)
+  const resultWord = resolveProductText(language, `${STATUS}.${lifecycle}`)
   let relation: 'handoff' | 'accepted' | null = null
   let suffix = resultWord
   if (typeof input.handoffTo === 'string' && input.handoffTo.trim() !== '') {
     relation = 'handoff'
-    suffix = resolveProductTextKey(language, `${HALL}.stream.handoff`, {
+    suffix = resolveProductText(language, `${HALL}.stream.handoff`, {
       name: displayNameOf(input.handoffTo, language)
     })
   } else if (typeof input.acceptedFrom === 'string' && input.acceptedFrom.trim() !== '') {
     relation = 'accepted'
-    suffix = resolveProductTextKey(language, `${HALL}.stream.acceptedFrom`, {
+    suffix = resolveProductText(language, `${HALL}.stream.acceptedFrom`, {
       name: displayNameOf(input.acceptedFrom, language)
     })
   }
-  const text = resolveProductTextKey(language, `${HALL}.stream.line`, {
+  const text = resolveProductText(language, `${HALL}.stream.line`, {
     title: titleText,
     result: suffix === '' ? resultWord : suffix
   })
 
   // 未知角色或解不出标题：不给身份色（渲染层整行中性）。
-  const knownActor = allAgentRoles.some((candidate) => candidate.agentId === input.actorKey) || fixedRoleOf(input.actorKey) !== undefined
+  const knownActor = rosterAgentOf(input.actorKey) !== undefined || fixedRoleOf(input.actorKey) !== undefined
   const roleColor = knownActor && titled !== '' ? actorColorNameOf(input.actorKey) : undefined
-  const failedWord = resolveProductTextKey(language, `${STATUS}.failed`)
+  const failedWord = resolveProductText(language, `${STATUS}.failed`)
   const failure = lifecycle === 'failed' && relation === null
   const parts = partsOf(text, titleText, failure ? failedWord : undefined)
   return Object.freeze({

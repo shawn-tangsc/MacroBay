@@ -4,7 +4,7 @@ import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { titleKeyOf } from './workLogActorResolution'
-import { webBackfillObjectOf } from './workLogLateRows'
+import { webBackfillObjectOf } from '@capabilities/event-watch'
 
 /**
  * **日历取证的任务链**（Chief 2026-12-12 定）：`workKey = calendar-evidence:<requestKey>`，

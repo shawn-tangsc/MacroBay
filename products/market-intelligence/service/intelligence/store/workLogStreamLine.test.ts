@@ -11,7 +11,7 @@ import { registerAgentHallIpc } from '@platform/desktop/main/ipc/agentHallIpc'
 
 import { resetHallStreamLanguageForTests, setHallStreamLanguage } from '@capabilities/event-watch'
 import { createWorkLogStore } from './workLogStore'
-import { hallStreamLineTextOf } from './workLogStreamLine'
+import { hallStreamLineTextOf } from '@platform/agent-hall/runtime/workLogStreamLine'
 
 const TITLE_RAT = 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction'
 const TITLE_OX = 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction'

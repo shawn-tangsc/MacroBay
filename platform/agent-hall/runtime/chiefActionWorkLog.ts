@@ -1,10 +1,11 @@
 import { recordWork, type WorkRecordInput } from '@platform/agent-hall'
 import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
-import { chiefActorKey } from '../../../contracts/zodiacActorKeys'
+import { PLATFORM_ROLES } from '@platform/ai/agent/roles/platformRoles'
 
 /**
- * 产品侧发生、由小道童（`chief`）实际执行的动作（§9.10 必补③）：如请主理人建群。
+ * 产品侧发生、由主理人固定角色（`chief`）实际执行的动作（§9.10 必补③）：如请主理人建群。
+ * B3：动作记录机制归平台 agent-hall；`chief` 键取自平台固定角色表。
  * 与平台侧 `chiefWorkLog` 同一口径：一条动作一条链，走公共入口 `recordWork`，只存键与参数。
  */
 export type ChiefProductActionKind = 'openGroup'
@@ -47,7 +48,7 @@ export function beginChiefProductWorkLog(input: Readonly<{
   const startedAt = new Date().toISOString()
   const base = {
     workKey: input.workKey,
-    actorId: chiefActorKey,
+    actorId: PLATFORM_ROLES.chief.id,
     titleKey,
     ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams })
   } as const

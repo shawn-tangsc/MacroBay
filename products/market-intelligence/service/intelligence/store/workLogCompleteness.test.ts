@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { POST_RUN_SOURCE_IPC_METHODS } from '../../../contracts/postRunSourceIpcMethods'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore } from './workLogStore'
-import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '@platform/agent-hall/read/workLogFacts'
 
 /**
  * 「记录不全」巡检读口（用户 2026-12-11）：只报事实——哪只、几条不全、缺哪个字段、抽样 workKey。
