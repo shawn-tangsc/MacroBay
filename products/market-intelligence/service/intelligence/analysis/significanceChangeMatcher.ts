@@ -1,6 +1,9 @@
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { firstSeenReleaseWindowMs, semanticKeyOf, type PreviousFactKey } from '@capabilities/shared-contracts'
+
+export { firstSeenReleaseWindowMs, semanticKeyOf, type PreviousFactKey } from '@capabilities/shared-contracts'
 
 /**
  * Compares what the model saw last time against the raw macro route now.
@@ -24,20 +27,6 @@ import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
  * so a removal could neither be proven nor filtered to high importance; reporting it would
  * spend model calls on reschedules. Recorded as a known limitation instead.
  */
-
-/**
- * How long after its scheduled time a high-importance release we had never seen still counts as
- * news.
- *
- * The reader's case: the 09:30 CPI printed while the event was absent from the previous snapshot's
- * baseline — the admission cap had dropped it — so the comparison above could not see it change,
- * and the "upcoming catalyst" branch could not either, because the release was already in the past.
- * The release existed, the store had it, and the analysis simply never heard about it.
- *
- * Bounded to a day on purpose: a first sync of a long month must not replay weeks of history into
- * the model, and the significance policy still filters to high importance.
- */
-export const firstSeenReleaseWindowMs = 24 * 60 * 60 * 1_000
 
 /**
  * `provider-surprise` 不是"变了"，而是"偏了"：provider 发布的实际值与市场预期的距离超过既定阈值
@@ -69,13 +58,6 @@ export type SignificanceBaseline = Readonly<{
   months: readonly string[]
   asOf: string
 }>
-
-/** `domain|subject|metric|eventKey` — the identity that survives collection churn. */
-export type PreviousFactKey = string
-
-export function semanticKeyOf(domain: string, subject: string, metric: string, eventKey: string): PreviousFactKey {
-  return [domain, subject, metric, eventKey].join('|')
-}
 
 export { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 
