@@ -1,47 +1,225 @@
 # market-watch（子鼠 · 行情观察台）
 
-行情观察能力包：行情源解析、行情读数与存储、跨资产观察、K 线与背离，以及子鼠（`zodiac-rat`）的角色声明
-与技能（随整包搬迁进入）。
+行情观察能力包：行情源解析、行情读数与存储、跨资产观察、K 线与背离、市场状态触发判据与记录，
+以及子鼠（`zodiac-rat`）的角色声明、skill 与设置面（quotes 美元/黄金主备四格）。W2 整包迁移
+（2026-12-19）按 ①–⑧ 层落地，每层单独一笔、可单独回退。
 
 ## 管什么 / 不管什么
 
-- **管**：Binance 现货行情解析、CoinGecko 行情解析；行情源（Twelve Data 合成美元/黄金系、RealMarketAPI
-  真实美元指数）；`macro-market` 行情半的采集/快照/存储/拒绝；跨资产（`cross-asset`）读口与运行期；
-  `market-candles` 服务；`divergence` 查询；以及这些读口/运行期依赖的纯策略/信号闭包。
+- **管**：Binance 现货与 CoinGecko 行情解析；行情源（Twelve Data 合成的美元/黄金序列、
+  RealMarketAPI 真实美元指数）的采集/快照/存储/拒绝；跨资产（`cross-asset`）五腿读口、运行期与
+  存储；`market-candles` 服务；`divergence` 查询；行情与市场状态的纯策略/信号闭包、记录表、周档
+  作业；跨资产/背离面板、行情卡、图表纯件与两语文案；子鼠 agent 声明与 `market-state` skill；
+  quotes 四格设置面。
 - **不管**：站点目录、凭据、限额与源健康底座（`capabilities/data-sources`，且底座不许反向 import
-  本包）；**判读规则引擎与规则文件**（`classifyMarketStructureMetric`、`evaluateMarketStructureRules` 等
-  市场结构指标分类与影响规则全留 `capabilities/intelligence/judgement/`，按架构师 §3.4.3 裁决，
-  域包不拥有判读规则，本包不转出）；`macro-market` 宏观序列半（rates/daily/treasury 登记与
-  `macro-rates/*`，归 `capabilities/macro-research`）；产品页面挂载、看板布局、产品文案表、
-  IPC/装配与角色名册（C3 前仍在产品）；其它能力包的域。
+  本包）；**判读规则引擎与规则文件**（`classifyMarketStructureMetric`、`evaluateMarketStructureRules`
+  等全留 `capabilities/intelligence/judgement/`，按架构师 §3.4.3 裁决，本包不拥有、不转出）；
+  `macro-market` 宏观序列半（rates/daily/treasury 登记与 `macro-rates/*`，归
+  `capabilities/macro-research`）；产品页面挂载、看板布局、IPC 注册/装配与角色名册（C3 前仍在产品）；
+  其它能力包的域。
 
-## 入口与现状
+## 公开入口
 
-- 运行时入口：`index.ts`（主进程/服务，只导出服务与契约，不导 `.tsx`/CSS）。
-- 渲染层纯值入口：`browser.ts`（按传递闭包只收无 `node:` 的契约/纯判据/纯策略；渲染层可达的产品
-  旧路径转发壳指向这里）。
-- 渲染层组件入口：`ui/index.ts`（卡片与设置组件，随后续批次补）。
-- 已经落地的层（W2，2026-12-19）：
-  - ① 契约/声明：`capability.manifest.ts`、`agents/roles.ts`、五份纯契约在 `contracts/`；
-  - ② `macro-market` 拆分：bar 族在 `macro-market/marketQuoteSeries.ts`，宏观序列三族留给
-    `macro-research`；
-  - ③ 存储：`macroMarketStore`（`macro-market.sqlite`，retention 只剪 bar 族）在 `macro-market/`；
-  - ④ 取数/parser/对外读口：`macroMarketPolicy/Collector/RequestPlan/Returns/Live`、`twelveDataTimeSeries`、
-    `dollarIndex*`、`realMarketApi*`、`goldLive*`、`dashboardFeedStatusQuery`、`macroMarketSnapshotQuery`、
-    `macroLegSession*`、`sourceRefusal*`、`cross-asset` 读口与运行期、`market-candles` 服务、`divergence`
-    查询，以及 `sources/` 下的两支行情 parser。
-  - ⑤ 触发/jobs/记录（叶子）：`signals/` 规则名与腿恢复/换档确认、`store/` 市场状态记录表、
-    `jobs/marketStateWeeklyRegimeJob`；未搬的信号/触发器仍卡在产品分析编排契约或通知键上。
-  - ⑥ UI/文案/卡片：跨资产面板、背离面板、跨资产图表/展示纯模块、`DashboardCellState` 等
-    进 `ui/`；两语文案表 `i18n/`（`crossAsset` / `divergence` 及设置文案）；读口客户端类型
-    在 `ui/readingClients.ts`，挂载处注入。
-  - ⑦ agents/skills：`market-state` 技能在 `skills/market-state/`，`manifest.agents` 已挂
-    `skills: ['market-state']`。
-  - ⑧ 收口：`manifest.settings` 声明 `quotes`（美元/黄金主备四格源项配置，`settings/`），
-    `manifest.cards` 声明 `cross-asset-observation`，`texts` 指向 `i18n/`，生成注册表已同步。
-- 产品旧路径留转发壳（`macro-market/`、`cross-asset/`、`market-candles/`、`divergence/`、`signals/`、
-  `analysis/` 等被搬走的文件），其它消费方这一轮未改，C8 删旧时删壳。
-- `settings/` 按 §3.4.4 只放本包全部设置界面，公开组件经 `ui/index.ts` 转出；旧设置入口/旧抽屉
-  这一轮不切换，待 S10 统一收口。界面可见面由界面设计复签。
+- **`index.ts`** — 主进程/服务入口（`@capabilities/market-watch`）。只导出服务与契约，
+  不导 `.tsx`/CSS。转出：manifest 与角色声明、两支行情 parser、`marketQuoteSeries` 与
+  `macroMarketStore`、`macro-market` 行情半读口/运行期、`cross-asset` 读口/运行期、`market-candles`
+  服务、`divergence` 查询、`signals/` 判据、`store/` 记录表、`jobs/` 周档作业与
+  `analysis/analysisSchedulePolicy`。
+- **`browser.ts`** — 浏览器安全纯值入口（`@capabilities/market-watch/browser`）。只收传递闭包里
+  无 `node:`、无 store/采集器的纯契约与纯判据；含 store 的读口与运行期不进这里。渲染层可达的产品
+  旧路径转发壳指向它；`crossAssetSnapshotQuery` 等也走这里，避免渲染测试经主入口拉进 `node:sqlite`。
+- **`ui/index.ts`** — 渲染层组件入口（`@capabilities/market-watch/ui`）。只做转出，不写组件、
+  不做注册：面板与图表件、hooks/store、`DashboardCellState`、读口客户端类型、`i18n` 表与
+  `settings/QuotesSourceSettings`（文件名即导出名，设置中心按 manifest 的 `component` 懒加载）。
+- **`capability.manifest.ts`** — 能力包声明（当前 version 5，纯数据）：`id: 'market-watch'`、
+  `name` 两语、`dependsOn: ['event-watch']`（取公开入口 `/browser` 读日历）、`agents`（唯一真源
+  `agents/roles.ts`）、`sources`（四个源项，后两条带 `parser` 指针）、`texts: { module: './i18n/index.ts' }`、
+  `settings`（`quotes`，`./settings/QuotesSourceSettings.tsx`，`sources` 两条）、
+  `cards`（`cross-asset-observation` → `./ui/CrossAssetObservationPanel`）。
+- **`agents/roles.ts`** — 子鼠声明数据（`MARKET_WATCH_RAT_AGENT_ID = 'zodiac-rat'`，`lead`，标题
+  `子鼠`，角色名 `行情观察台`，`color: 'sky'`，`order: 100`，`skills: ['market-state']`）。C3 前与
+  产品 `contracts/agentRoles.ts` 双轨，漂移由产品侧 `marketWatchPackageManifest.test.ts` 对齐。
+- **`skills/market-state/SKILL.md`** — 子鼠的 instructions、可查读口（`get_cross_asset_snapshot`
+  等）、状态表达与写法规则；产品 `contracts/agentSkills.ts` 指向这里。
+
+## 目录与关键文件
+
+### `contracts/` — 纯契约（形状、枚举、策略常量）
+
+- `crossAssetObservationContracts.ts` — 跨资产命令契约：`crossAssetMethods`、
+  `crossAssetContractPolicy`（窗口 `1h/24h/7d`、knowledge、五腿）、`parseCrossAssetCommandResult`、
+  `CrossAssetCommandResult` / `CrossAssetInput` / `CrossAssetQueryInput`。
+- `crossAssetSnapshotValidation.ts` — 快照形状校验：`record`/`exact`/`utc`/`metric`/`legs`/`reading`/
+  `lastClosedMap`/`relativeStrengthCrossings` 等逐层守卫。
+- `crossAssetReadingStoryCopy.ts` — 跨资产读数故事两语表（`crossAssetReadingStoryIds` /
+  `crossAssetReadingStoryCopy`），产品旧桥仍可用。
+- `macroMarketSnapshotContracts.ts` — 行情快照公开策略与类型：窗口、caveat、live state、source
+  failure、`MacroMarketSnapshotReading`、`MacroMarketSourceView`。
+- `dashboardFeedStatusContracts.ts` — 看板来源状态：`dashboardFeedSourceIds`、失败码与原因、
+  `DashboardFeedSourceStatus` / `DashboardFeedStatusView`、`dashboardFeedStatusPublicPolicy`。
+- `marketDivergence.ts` — 背离策略与类型：`divergencePolicy`（pairs）、`divergenceLegIds`、
+  `DivergenceLeg` / `DivergenceDirection` / `DivergenceBound` / `DivergenceRow`。
+- 以上六份均经 `browser.ts` 转出。
+
+### `macro-market/` — `macro-market` 行情半（bar 族、采集、快照、存储、拒绝、session）
+
+- `marketQuoteSeries.ts` — bar 族登记：`macroMarketBarSeries` / `macroMarketBarSeriesIds`（rates/
+  daily/treasury 三族在 `capabilities/macro-research`，不在这里）。
+- `macroMarketStore.ts`（+ `macroMarketStore.test.ts`、`macroMarketStore.retention.test.ts`）—
+  共用 `macro-market.sqlite` 的 store：`createMacroMarketStore`、`macroMarketStoragePolicy`、类型
+  `MacroMarketStore`/`MacroMarketPoint`/`MacroMarketAppendResult`/`MacroMarketRetentionResult`；
+  retention 只剪 bar 族。store 实例只在产品装配处建一次，辰龙的宏观读层经公开入口取类型。
+- `macroMarketPolicy.ts`、`macroMarketCollector.ts`、`macroMarketRequestPlan.ts`、
+  `macroMarketReturns.ts`、`macroMarketLive.ts`、`macroMarketRuntime.ts`、`macroMarketJob.ts` —
+  行情采集策略/请求计划/采集器/窗口收益/实时读数/运行期与作业接线。
+- `macroMarketSnapshotQuery.ts`、`dashboardFeedStatusQuery.ts` — 看板与 agent 的快照/来源状态读口。
+- `twelveDataTimeSeries.ts` — Twelve Data 时间序列适配。
+- `realMarketApiPolicy.ts`、`realMarketApiRequestPlan.ts`、`realMarketApiCollector.ts`、
+  `realMarketApiTimeSeries.ts`、`realMarketApiTransport.ts`、`realMarketApiResponseFixtures.ts`、
+  `realMarketApiDxyRuntime.ts`、`realMarketApiDxyJob.ts` — RealMarketAPI 真实美元指数路径
+  （策略/请求/采集/传输/夹具/运行期/作业）。
+- `dollarIndexSeries.ts`、`dollarIndexSynthesis.ts` — 美元指数（DXY）腿合成与缺失项
+  （`missingDollarIndexTerms` / `synthesizeDollarIndex`）。
+- `goldLivePolicy.ts`、`goldLiveRuntime.ts`、`goldLiveStream.ts`、`goldLiveTestKit.ts` — 黄金实时
+  流策略、运行期、流与测试夹具。
+- `macroLegSessionCalendar.ts`、`macroLegSessionRules.ts` — 各腿开市/收市 session（日历取自
+  `@capabilities/event-watch/browser`）。
+- `sourceRefusalRegistry.ts`、`sourceRefusalNotifier.ts` — 源拒绝登记与通知（不引产品通知键/动作）。
+- `marketWatchIdentity.ts` — `MARKET_WATCH_PRODUCT_ID`（片段拼接满足 G2）与
+  `MARKET_WATCH_NOTIFICATION_EVENT_IDS`。
+
+### `cross-asset/` — 跨资产五腿读口、运行期与存储
+
+- 读法与算法：`crossAssetReading.ts`（五腿读法策略/场景/`resolveCrossAssetReading`）、
+  `crossAssetAnalytics.ts`、`crossAssetAnalysisWindows.ts`、`crossAssetMacroCurves.ts`、
+  `crossAssetPolicy.ts`、`closesAtUtcDay.ts`。
+- 快照与存储：`crossAssetSnapshotQuery.ts`、`crossAssetStore.ts`、`crossAssetLeaseStore.ts`、
+  `crossAssetBackfill.ts`、`crossAssetCrossingDropLog.ts`、`marketStateUnjudgedLog.ts`。
+- 来源与运行期：`binanceCrossAssetClient.ts`、`binanceCrossAssetStream.ts`、
+  `crossAssetIndexSource.ts`（真指数/代理/不可用三态）、`crossAssetIndexFeed.ts`、
+  `crossAssetIndexSession.ts`、`crossAssetIndexRuntime.ts`、`crossAssetIndexJob.ts`、
+  `crossAssetRuntime.ts`、`crossAssetLegSession.ts`、`crossAssetSourceConfiguration.ts`、
+  `crossAssetInterfaceTest.ts`。
+
+### `market-candles/` — K 线
+
+- `marketCandlesProviderPolicy.ts`、`marketCandlesRateLimiter.ts`、`twelveDataCandlesClient.ts` —
+  提供方策略、限流与 Twelve Data K 线请求。
+- `marketCandlesStore.ts` — K 线存储。
+- `priceCandlesService.ts`、`priceCandlesAccess.ts` — K 线服务与对外读口。
+
+### `divergence/` — 背离
+
+- `marketDivergenceQuery.ts` — 背离查询（读数策略/类型在 `contracts/marketDivergence.ts`）。
+- `priceLegReading.ts` — 价格腿读数。
+
+### `signals/` — 市场状态纯判据与规则名
+
+- `marketStateSharpMove.ts` — 急动判据：`sharpMovePolicy`、`evaluateSharpMove`、
+  `SharpMoveDecision`（`passed`/`quiet`/`unreadable`/`window-discontinuous`）。
+- `marketStateRelativeStrength.ts` — 相对强弱穿越：`relativeStrengthCrossingPolicy`、
+  `relativeStrengthCrossovers`、`confirmedRelativeStrengthCrossings`、`latestCrossingsPerKind`。
+- `marketStateRuleNames.ts` — 规则名与理由码（`marketStateRuleNames`、`MarketStateRuleReasonCode`）。
+- `marketStateLegRecovery.ts` — 腿可用性与恢复判定（`judgeMarketStateLegRecovery`）。
+- `marketStateRegimeConfirmation.ts` — 换档确认判定（`decideRegimeConfirmation`）。
+- `marketStateRegimeClosedLegs.ts` — 收市腿下的换档判定（`decideRegimeUnderClosedLegs`，
+  `MINIMUM_FRESH_LEGS_TO_FLIP = 2`）。
+
+### `store/` — 市场状态记录表（传入 `DatabaseSync`，不自建实例）
+
+- `marketStateLegStatusStore.ts` — 腿状态表（`marketStateLegStatusPolicy`、创建/读取）。
+- `marketStateRegimeEventStore.ts` — 换档事件表（`marketStateRegimeEventPolicy`）。
+- `marketStateDetailFacts.ts` — 从库读详情/轨迹/判读（`marketStateDetailOf`/`marketStateTraceOf`/
+  `marketStateJudgedOf`）。
+- `marketStateStepNames.ts` — 步骤 id 表（渲染层可达纯表，走 `/browser`）。
+- `marketStateWorkLogContentOfRun.ts`、`marketStateRuleWorkLogContent.ts` — 运行/规则的工作记录投影。
+
+### `jobs/` — 周档作业
+
+- `marketStateWeeklyRegimeJob.ts` — 作业 id（`${MARKET_WATCH_PRODUCT_ID}.marketStateWeekly`）、
+  策略、周触发键（`marketStateWeeklyTriggerKey`）、定义（`marketStateWeeklyDefinition`）与注册
+  （`registerMarketStateWeeklyJob`）。
+
+### `analysis/`
+
+- `analysisSchedulePolicy.ts` — 分析时段槽（`asia`/`europe`/`us`）、触发键映射与每日宏观触发
+  策略；作为读口闭包随包，产品分析编排本身仍留产品。
+
+### `sources/` — 行情解析器
+
+- `binanceSpotMarketParser.ts`（+ `binanceSpotMarketParser.test.ts`）— 解析 Binance 24h ticker。
+- `coingeckoMarketParser.ts` — 解析 CoinGecko global 与 `normalizeCoingeckoUpdatedAt`。
+- manifest `sources` 的 `parser` 指针指到这两支；站点/凭据/限额仍归 `capabilities/data-sources`。
+
+### `ui/` — 渲染层组件、纯展示与纯计算
+
+- 面板与卡片：`CrossAssetObservationPanel.tsx`(+`.css`)、`DivergencePanel.tsx`(+`.css`)、
+  `CrossAssetReadingLine.tsx`、`CrossAssetLiveBadge.tsx`、`CrossAssetStatusHeading.tsx`、
+  `CrossAssetQuoteLegStatus.tsx`、`crossAssetStatusRows.tsx`、`CrossAssetConnectionTest.tsx`。
+- 图表：`CrossAssetReturnChart.tsx`、`CrossAssetEventLabelBand.tsx`、`crossAssetChartCrossings.ts`、
+  `crossAssetChartLines.ts`、`crossAssetChartSize.ts`、`crossAssetChartTheme.ts`、
+  `crossAssetChartWindow.ts`、`crossAssetEventFamilies.ts`、`crossAssetEventLabelLayout.ts`、
+  `crossAssetEventLines.ts`、`crossAssetMarketEventLines.ts`、`crossAssetReturnChartOptions.ts`。
+- 数据/格式/状态：`crossAssetFormat.ts`、`crossAssetFreshness.ts`、`crossAssetRowSource.ts`、
+  `crossAssetStatusHint.ts`、`crossAssetStatusLightTone.ts`、`crossAssetStatusRegistry.ts`、
+  `crossAssetTextKeys.ts`、`crossAssetWindowReturns.ts`、`crossAssetWindowStaleness.ts`。
+- hooks/store：`crossAssetObservationStore.ts`、`useCrossAssetObservation.ts`、
+  `useMacroMarketSnapshot.ts`、`useMacroRatesSnapshot.ts`、`useChartVisibilityPause.ts`、
+  `useCrossAssetEventLines.ts`、`useNearViewport.ts`。
+- 产品件收口：`DashboardCellState.tsx`(+`sourceAvailability.css`)、`dashboardReadTrace.ts`。
+- 类型与文案：`divergenceView.ts`（背离视图类型，本包自定）、`divergenceText.ts`、
+  `readingClients.ts`（`CrossAssetObservationClient`/`MacroMarketSnapshotClient`/
+  `MacroRatesSnapshotClient` 结构类型，挂载处注入；面板不 import 产品 IPC 客户端）。
+- 面板的客户端、身份徽记（`identity`）、日历（`calendar` 可选）均由挂载处按 props 注入，文案读
+  包内 `i18n/`，不反向 import 产品。
+
+### `i18n/` — 两语文案表
+
+- `tables.ts` — 展平点分键的两语表（跨资产/背离面板与设置文案；迁移时与 `productText` 逐字相同）。
+- `index.ts` — `useMarketWatchText()`、`useMarketWatchTextKey()`、`resolveMarketWatchText()`、
+  `formatMarketWatchText()`、`marketWatchText`；`{name}` 占位替换，未知键空串。
+- `i18n.test.ts` — 两语键集必须相等。
+
+### `settings/` — S6 quotes 源项设置（美元/黄金主备四格）
+
+- `QuotesSourceSettings.tsx`(+`QuotesSourceSettings.test.tsx`) — 四格设置面；行控件复用
+  `capabilities/data-sources/ui`；读写只走 `invokeRegisteredMethod`，不出现产品 id/import。
+- `marketWatchSettingsModel.ts`(+`marketWatchSettingsModel.test.ts`) — 格键与源 id 模型
+  （`quotes:usd`→`realmarketapi-market`、`quotes:usd-fallback`→`twelve-data-market`、
+  `quotes:gold`→`realmarketapi-market`、`quotes:gold-fallback`→`twelve-data-market`）。
+- `marketWatchSettingsClient.ts` — 注册方法调用封装；`marketWatchSettingsText.ts` — 设置文案。
+- 设置中心按 `manifest.settings` 的 `component` 懒加载（生成装载表
+  `capabilities/generated/capabilitySettingsLoaders.ts` 有 `market-watch/quotes`）。
+
+## 仍留产品侧 & 到期条件
+
+- **旧路径转发壳**（`products/market-intelligence/` 下 `contracts/`、`service/intelligence/`
+  `{macro-market,cross-asset,market-candles,divergence,signals,store,jobs,analysis}/`、
+  `desktop/features/industry/{cross-asset,divergence}/`、`desktop/pages/intelligence/DashboardCellState.tsx`、
+  `desktop/shared/ipc/dashboardReadTrace.ts` 等被搬走的文件）。内容为
+  `export * from '@capabilities/market-watch'` 或 `/ui`、`/browser`；旧消费方这一轮一行不改，
+  **到期条件：C8 删旧时删壳**。
+- **未搬的市场状态触发/信号（留产品）**：`marketStateWeeklyRegimeTrigger.ts`、
+  `marketStateSignals.ts`、`marketStateRangeBreak.ts`(+`Reader`)、`attachMarketStateRangeBreak.ts`、
+  `attachMarketStateReadingChange.ts`、`attachMarketStateSignals.ts`、`marketStateReadingChange.ts`、
+  `marketStateTickReading.ts`、`marketStateNotifiers.ts`、`marketStateNotificationWiring.ts`、
+  `marketStateRegimeNotification.ts`、`moduleSignalQuery.ts`。阻塞在产品契约/端口：
+  `contracts/moduleSignal`（`moduleSignalPolicy` 闭集）、通知事件键
+  （`contracts/marketStateNotificationEvents`）、`contracts/agentRoles`、分析编排
+  （`contracts/marketAnalysisContracts`、`analysisTriggerSourcePolicy`）。**到期条件：上述契约/端口
+  迁出或开放后随 ⑤ 收口**。
+- **IPC 注册与产品装配**：`cross-asset/registerCrossAssetIpc.ts`、
+  `macro-market/ipc/registerMacroMarketIpc.ts`、`bootstrap.ts`、`intelligenceModule*.ts`、
+  看板挂载页（`CryptoIntelligenceDashboard.tsx` 等）。产品绑定部分（IPC、页面挂载、共享 7 文件）
+  留产品/由殿开发落，不在能力包内。**到期条件：C3 名册与装配切换、C8 删旧。**
+- **宏观序列半（不归本包）**：`macroMarketSeries.ts` 的 rates/daily/treasury 三族、
+  `treasuryTgaHistory.ts`、`macroMarketMetricWindowSink.ts`、`macro-rates/*` 归
+  `capabilities/macro-research`（W3 辰龙），产品旧路径为转发壳或未动。
+- **产品文案表**：`productText` 的 `crossAsset`/`divergence` 整棵子树已删，仅余
+  `dashboard.crossAsset.assets`（`AnalysisDashboardCalendarCard` 读）；若后续搬这块资产字典，
+  到期条件为日历卡改用包内资产名并删该键。
+- **旧设置入口/旧抽屉**：这一轮不切换、不删，`settings/quotes` 已声明但未接管旧屏；**到期条件：
+  S10 统一收口**。
+- **界面可见面**：W2 迁移零可见变化，由界面设计复签。
 
 维护者：殿开发。
