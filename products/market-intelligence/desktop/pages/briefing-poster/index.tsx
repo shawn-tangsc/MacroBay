@@ -1,4 +1,4 @@
-import BriefingPosterWindow from '../intelligence/BriefingPosterWindow'
+import { BriefingPosterWindow } from '@capabilities/briefing/ui'
 
 /**
  * 一次性窗口入口：主进程的隐藏窗口加载它，只画海报、不挂壳层。
