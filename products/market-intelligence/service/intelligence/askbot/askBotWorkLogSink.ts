@@ -1,5 +1,6 @@
 import { agentRoles } from '../../../contracts/agentRoleCatalog'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, zodiacActorKeys, type WorkLogActorDeclaration, type WorkLogEntryInput, type ZodiacActorKey } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogActorDeclaration, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
+import { zodiacActorKeys, type ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import { productWorkLogActorOf } from '../agent-hall/workLogActorDeclarations'
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'

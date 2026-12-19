@@ -1,7 +1,7 @@
 import { recordWork, type WorkRecordInput } from '@platform/agent-hall'
 import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
-import { chiefActorKey } from '../../../contracts/workLog'
+import { chiefActorKey } from '../../../contracts/zodiacActorKeys'
 
 /**
  * 产品侧发生、由小道童（`chief`）实际执行的动作（§9.10 必补③）：如请主理人建群。

@@ -7,7 +7,7 @@ import {
   workLogAiActionStatuses, workLogDetailRefKinds, workLogEventKinds, workLogFieldMissingStates,
   workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints
 } from '@platform/agent-hall/contracts/workLog'
-import { zodiacActorKeys } from '../../../contracts/workLog'
+import { zodiacActorKeys } from '../../../contracts/zodiacActorKeys'
 import { productWorkLogActorDeclarations } from './workLogActorDeclarations'
 
 const workLogActors = productWorkLogActorDeclarations

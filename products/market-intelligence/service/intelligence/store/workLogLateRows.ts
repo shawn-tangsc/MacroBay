@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type WorkLogEntryInput, type ZodiacActorKey } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
+import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
 import type { WorkLogBriefingContent } from './workLogBriefingWrite'

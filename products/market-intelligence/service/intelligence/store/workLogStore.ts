@@ -14,12 +14,13 @@ import {
 import {
   workLogPolicy,
   workLogStatusesOf,
-  zodiacActorKeys,
+  LEGACY_WORK_LOG_STATUS_MAP,
   type WorkLogActorStatus,
   type WorkLogAppendedEntry,
   type WorkLogEntryInput,
-  type WorkLogEventKind,
-  type ZodiacActorKey, LEGACY_WORK_LOG_STATUS_MAP } from '../../../contracts/workLog'
+  type WorkLogEventKind
+} from '@platform/agent-hall/contracts/workLog'
+import { zodiacActorKeys, type ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import { ensureProductWorkLogActorDeclarations } from '../agent-hall/workLogActorDeclarations'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
 import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'

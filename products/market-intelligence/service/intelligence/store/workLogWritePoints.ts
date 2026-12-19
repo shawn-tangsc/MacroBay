@@ -8,9 +8,9 @@ import {
   type WorkLogAiActionStatus,
   type WorkLogEntryInput,
   type WorkLogRuleTriggerStatus,
-  type WorkLogStatus,
-  type ZodiacActorKey
-} from '../../../contracts/workLog'
+  type WorkLogStatus
+} from '@platform/agent-hall/contracts/workLog'
+import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
 import { runContentOf } from './workLogRunContent'

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { workLogPolicy } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 
 /**
  * 崩溃收口的候选行：早于启动时刻、且**每条链最新一版仍是 running** 的行。

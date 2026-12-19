@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { WorkLogEntryInput } from '../../../contracts/workLog'
+import type { WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 import { createWorkLogStore } from './workLogStore'
 

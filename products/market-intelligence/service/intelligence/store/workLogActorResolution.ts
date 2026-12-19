@@ -1,6 +1,6 @@
 import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
-import type { ZodiacActorKey } from '../../../contracts/workLog'
+import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
 import { productWorkLogActorOf } from '../agent-hall/workLogActorDeclarations'
 
 /**

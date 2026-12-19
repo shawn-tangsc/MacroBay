@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createWorkLogStore } from '../store/workLogStore'
 import { postGenerationFinishStateOf } from '@capabilities/we-media'
 import { RESTART_INTERRUPTED_DETAIL, closeRestartOrphanedPostOrders } from '@capabilities/we-media'
-import { workLogPolicy } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 
 /**
  * 重启丢单（2026-12-14 真机）：进程重启后运行时的在跑表是空的，那一单既查不到、也没人收口。

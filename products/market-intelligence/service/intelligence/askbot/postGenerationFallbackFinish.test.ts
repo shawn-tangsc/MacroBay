@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
 import { BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf, postGenerationFallbackFinishPortOf, postGenerationFinishStateOf } from '@capabilities/we-media'
-import { workLogPolicy } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'

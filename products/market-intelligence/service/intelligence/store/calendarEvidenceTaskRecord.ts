@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type WorkLogEntryInput } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { titleKeyOf } from './workLogActorResolution'
 import { webBackfillObjectOf } from './workLogLateRows'

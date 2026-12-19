@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { workLogPolicy } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 
 /**
  * 一次性清理误记的定时采集工作记录（用户 2026-12-18）：

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { workLogPolicy } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 
 /**
  * 日报在殿上那一行的**内容与补记策略**（2026-12-11 从 `workLogWritePoints.ts` 抽出来：

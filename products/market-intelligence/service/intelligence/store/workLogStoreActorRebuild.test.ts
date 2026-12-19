@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { workLogPolicy, zodiacActorKeys } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { zodiacActorKeys } from '../../../contracts/zodiacActorKeys'
 import { createWorkLogStore } from './workLogStore'
 
 /**

@@ -16,7 +16,7 @@ import {
   recordPostRevisionDelivery
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { workLogPolicy } from '../../../contracts/workLog'
+import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner, reviewVerdictOf } from '@capabilities/we-media'
 import { registerPostRecordReader } from '@capabilities/we-media'

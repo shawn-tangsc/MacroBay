@@ -57,7 +57,7 @@ export type WorkLogDetail = PlatformWorkLogDetail &
   }>
 
 export type WorkLogReader = Readonly<{
-  statusSummary: (input?: { since?: string }) => readonly import('../../../contracts/workLog').WorkLogActorStatus[]
+  statusSummary: (input?: { since?: string }) => readonly import('@platform/agent-hall/contracts/workLog').WorkLogActorStatus[]
   completeness: (input?: { cutoff?: string }) => WorkLogCompletenessReport
   list: (input?: WorkLogListQueryInput) => WorkLogPage
   detail: (workKey: string) => WorkLogDetail
