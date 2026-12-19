@@ -11,6 +11,8 @@
  * - `cards` / `surfaces` 等驾驶舱卡面与抽屉搬入后再补；`texts` 已随 T1 搬进包内 `i18n/`
  *   （两语码表，manifest 只声明模块路径）。
  */
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { derivativesSourceEntries } from './sources/entries'
 import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
 } from './agents/roles'
@@ -42,15 +44,7 @@ export type DerivativesSurfaceDeclaration = Readonly<{
   primary?: boolean
 }>
 
-export type DerivativesSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（`binance` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  /** 固定间隔才写；走 profile 预设的源项没有固定 cadence。 */
-  cadence?: string
-  parser?: Readonly<{ module: string; export: string }>
-}>
+export type DerivativesSourceDeclaration = CapabilitySourceEntry
 
 export type DerivativesSettingDeclaration = Readonly<{
   id: string
@@ -63,7 +57,7 @@ export type DerivativesSettingDeclaration = Readonly<{
 
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
   id: 'derivatives',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /** 站点底座不是能力 id；与其它能力无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
@@ -72,28 +66,7 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
     Object.freeze({ id: 'get_open_interest_history', access: 'public' as const }),
     Object.freeze({ id: 'get_funding_rate_history', access: 'public' as const })
   ]),
-  sources: Object.freeze([
-    Object.freeze({
-      id: 'binance-futures-positioning',
-      source: 'binance',
-      endpoint: 'https://fapi.binance.com/fapi/v1/fundingRate',
-      parser: Object.freeze({
-        module: './sources/binanceFuturesPositioningParser.ts',
-        export: 'parseBinanceFundingRatePayload'
-      })
-    }),
-    /* 按需读源项（collection: none）：三个多空比序列一次读，无采集 parser。 */
-    Object.freeze({
-      id: '0xrouter-futures-long-short-ratio',
-      source: '0xrouter',
-      endpoint: 'https://0xrouter.app/cexdata/futures/funding-rate/top-long-short-position-ratio/history'
-    }),
-    Object.freeze({
-      id: '0xrouter-futures-liquidation-map',
-      source: '0xrouter',
-      endpoint: 'https://0xrouter.app/cexdata/futures/liquidation/aggregated-map'
-    })
-  ]),
+  sources: derivativesSourceEntries,
   /** 源项配置（S4）：positioning 四格 + quotes 的 BTC/ETH/纳指三格。 */
   settings: Object.freeze([
     Object.freeze({

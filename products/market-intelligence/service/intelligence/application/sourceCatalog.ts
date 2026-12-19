@@ -1,25 +1,16 @@
-import type {IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { attachSourceApplicability } from './sourceCatalogApplicability'
-import { macroMarketCatalogEntries } from './sourceCatalogEntriesMacroMarket'
-import { newsCryptoCatalogEntries } from './sourceCatalogEntriesNewsCrypto'
-
 /**
- * 情报源目录：**条目数据在 `sourceCatalogEntries*` 两个文件里**（按「新闻/加密」与「宏观/日历」分组），
- * 这里只负责把它们合起来、并给出查询接口。加一个源＝往对应那组加一条，不用动本文件。
+ * 产品源目录读口（薄壳）：条目数据在 `capabilities/generated/sourceRegistry`，
+ * 查询机制在 `@capabilities/data-sources`（`createSourceCatalog`）。
  */
-const catalog: IntelligenceSourceCatalogEntry[] = [
-  ...newsCryptoCatalogEntries,
-  ...macroMarketCatalogEntries
-]
+import { createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration'
 
+const catalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
 
-export function listIntelligenceSourceDefinitions(): IntelligenceSourceDefinition[] {
-  return catalog.map((entry) => attachSourceApplicability({ ...entry, adapterConfig: { ...entry.adapterConfig } }))
+export function listIntelligenceSourceDefinitions() {
+  return [...catalog.list()]
 }
 
-export function getIntelligenceSourceDefinition(sourceId: string): IntelligenceSourceDefinition | undefined {
-  const definition = catalog.find((entry) => entry.sourceId === sourceId)
-  return definition
-    ? attachSourceApplicability({ ...definition, adapterConfig: { ...definition.adapterConfig } })
-    : undefined
+export function getIntelligenceSourceDefinition(sourceId: string) {
+  return catalog.get(sourceId)
 }

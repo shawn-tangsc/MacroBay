@@ -16,6 +16,8 @@
  *   指标卡/抽屉）、`texts`（包内 i18n）与技能均已随包声明；挂载位置与产品接线留产品（C3/C7/C9/S10）。
  *   声明本身不改行为。
  */
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { macroResearchSourceEntries } from './sources/entries'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
 } from './agents/roles'
@@ -54,18 +56,11 @@ export type MacroResearchSurfaceDeclaration = Readonly<{
   primary?: boolean
 }>
 
-export type MacroResearchSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（`fred` / `bea` / `bls` / `treasury` / `policy-path` 归 `capabilities/data-sources`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  cadence?: string
-  parser?: Readonly<{ module: string; export: string }>
-}>
+export type MacroResearchSourceDeclaration = CapabilitySourceEntry
 
 export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = Object.freeze({
   id: 'macro-research',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
   dependsOn: Object.freeze(['event-watch', 'intelligence', 'market-watch']),
   agents: macroResearchAgentDeclarations,
@@ -74,49 +69,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
     Object.freeze({ id: 'get_macro_rates_snapshot', access: 'public' as const }),
     Object.freeze({ id: 'get_policy_path', access: 'public' as const })
   ]),
-  sources: Object.freeze([
-    Object.freeze({
-      id: 'policy-path-market',
-      source: 'policy-path',
-      endpoint: 'https://gamma-api.polymarket.com'
-    }),
-    Object.freeze({
-      id: 'fred-rates-liquidity',
-      source: 'fred',
-      endpoint: 'https://api.stlouisfed.org/fred/series/observations',
-      parser: Object.freeze({
-        module: './adapters/metricParsers/fredRatesLiquidityParser.ts',
-        export: 'parseFredRatesLiquidityPayload'
-      })
-    }),
-    Object.freeze({
-      id: 'bea-economic-series',
-      source: 'bea',
-      endpoint: 'https://apps.bea.gov/api/data',
-      parser: Object.freeze({
-        module: './adapters/metricParsers/beaEconomicSeriesParser.ts',
-        export: 'parseBeaEconomicSeriesPayload'
-      })
-    }),
-    Object.freeze({
-      id: 'bls-economic-series',
-      source: 'bls',
-      endpoint: 'https://api.bls.gov/publicAPI/v2/timeseries/data/',
-      parser: Object.freeze({
-        module: './adapters/metricParsers/blsEconomicSeriesParser.ts',
-        export: 'parseBlsEconomicSeriesPayload'
-      })
-    }),
-    Object.freeze({
-      id: 'treasury-fiscal-data',
-      source: 'treasury',
-      endpoint: 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/',
-      parser: Object.freeze({
-        module: './adapters/metricParsers/treasuryFiscalDataParser.ts',
-        export: 'parseTreasuryFiscalDataPayload'
-      })
-    })
-  ]),
+  sources: macroResearchSourceEntries,
   /** 能力设置面（S7）：核心指标屏（指标×源/频率/去数据源入口）+ policy-path 利率格/美债格。 */
   settings: Object.freeze([
     Object.freeze({

@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "briefing",
     declaration: {
       "id": "briefing",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "日报社",
         "en-US": "Daily briefing"
@@ -53,6 +53,11 @@ export const capabilityRegistry = [
           ],
           "description": "读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。"
         }
+      ],
+      "jobs": [
+        {
+          "id": "market-intelligence.dailyBriefing"
+        }
       ]
     }
   },
@@ -60,33 +65,12 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
       },
       "dependsOn": [],
-      "sources": [
-        {
-          "id": "binance-futures-positioning",
-          "source": "binance",
-          "endpoint": "https://fapi.binance.com/fapi/v1/fundingRate",
-          "parser": {
-            "module": "./sources/binanceFuturesPositioningParser.ts",
-            "export": "parseBinanceFundingRatePayload"
-          }
-        },
-        {
-          "id": "0xrouter-futures-long-short-ratio",
-          "source": "0xrouter",
-          "endpoint": "https://0xrouter.app/cexdata/futures/funding-rate/top-long-short-position-ratio/history"
-        },
-        {
-          "id": "0xrouter-futures-liquidation-map",
-          "source": "0xrouter",
-          "endpoint": "https://0xrouter.app/cexdata/futures/liquidation/aggregated-map"
-        }
-      ],
       "settings": [
         {
           "id": "contract-sources",
@@ -174,59 +158,12 @@ export const capabilityRegistry = [
     id: "event-watch",
     declaration: {
       "id": "event-watch",
-      "version": 1,
+      "version": 3,
       "name": {
         "zh-CN": "事件监听台",
         "en-US": "Event Watch"
       },
       "dependsOn": [],
-      "sources": [
-        {
-          "id": "macro-calendar-fed",
-          "source": "federal-reserve",
-          "endpoint": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
-        },
-        {
-          "id": "macro-calendar-bea",
-          "source": "bea",
-          "endpoint": "https://www.bea.gov/news/schedule"
-        },
-        {
-          "id": "macro-calendar-bls",
-          "source": "bls",
-          "endpoint": "https://www.bls.gov/schedule/news_release/"
-        },
-        {
-          "id": "macro-calendar-narwhal-economic-data",
-          "source": "narwhal",
-          "endpoint": "https://api.narwhalapi.com/v1/economics/calendar#economic-data"
-        },
-        {
-          "id": "macro-calendar-narwhal-financial-events",
-          "source": "narwhal",
-          "endpoint": "https://api.narwhalapi.com/v1/economics/calendar#financial-events"
-        },
-        {
-          "id": "macro-calendar-narwhal-central-bank-activities",
-          "source": "narwhal",
-          "endpoint": "https://api.narwhalapi.com/v1/economics/calendar#central-bank-activities"
-        },
-        {
-          "id": "macro-calendar-0xrouter-economic-data",
-          "source": "0xrouter",
-          "endpoint": "https://0xrouter.app/cexdata/calendar/economic-data"
-        },
-        {
-          "id": "macro-calendar-0xrouter-financial-events",
-          "source": "0xrouter",
-          "endpoint": "https://0xrouter.app/cexdata/calendar/financial-events"
-        },
-        {
-          "id": "macro-calendar-0xrouter-central-bank-activities",
-          "source": "0xrouter",
-          "endpoint": "https://0xrouter.app/cexdata/calendar/central-bank-activities"
-        }
-      ],
       "settings": [
         {
           "id": "calendar-sources",
@@ -371,6 +308,11 @@ export const capabilityRegistry = [
           "kind": "drawer",
           "primary": true
         }
+      ],
+      "jobs": [
+        {
+          "id": "market-intelligence.calendarReleaseAnalysis"
+        }
       ]
     }
   },
@@ -378,44 +320,13 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 6,
+      "version": 7,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
       },
       "dependsOn": [
         "event-watch"
-      ],
-      "sources": [
-        {
-          "id": "defillama-tvl",
-          "source": "defillama",
-          "endpoint": "https://api.llama.fi/v2/chains",
-          "parser": {
-            "module": "./sources/defillamaParser.ts",
-            "export": "parseDefillamaTvlPayload"
-          }
-        },
-        {
-          "id": "cryptoetf-etf-flows",
-          "source": "cryptoetf",
-          "endpoint": "https://api.cryptoetf.today/api/v1/flows/{asset}/funds",
-          "cadence": "10m",
-          "parser": {
-            "module": "./sources/cryptoEtfFundsParser.ts",
-            "export": "parseCryptoEtfFundsResponse"
-          }
-        },
-        {
-          "id": "defillama-stablecoins",
-          "source": "defillama",
-          "endpoint": "https://stablecoins.llama.fi/stablecoins"
-        },
-        {
-          "id": "0xrouter-aggregate-provider",
-          "source": "0xrouter",
-          "endpoint": "https://0xrouter.app/cexdata/etf/{asset}/flow-history"
-        }
       ],
       "settings": [
         {
@@ -483,33 +394,14 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 4,
+      "version": 6,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
       },
-      "dependsOn": [],
-      "sources": [
-        {
-          "id": "sec-rss",
-          "source": "sec",
-          "endpoint": "https://www.sec.gov/news/pressreleases.rss"
-        },
-        {
-          "id": "coindesk-rss",
-          "source": "coindesk",
-          "endpoint": "https://www.coindesk.com/arc/outboundfeeds/rss/"
-        },
-        {
-          "id": "binance-announcements",
-          "source": "binance",
-          "endpoint": "https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query"
-        },
-        {
-          "id": "okx-latest-announcements",
-          "source": "okx",
-          "endpoint": "https://www.okx.com/api/v5/support/announcements"
-        }
+      "dependsOn": [
+        "briefing",
+        "market-open"
       ],
       "settings": [
         {
@@ -694,7 +586,7 @@ export const capabilityRegistry = [
     id: "macro-research",
     declaration: {
       "id": "macro-research",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "宏观研究所",
         "en-US": "Macro research"
@@ -703,49 +595,6 @@ export const capabilityRegistry = [
         "event-watch",
         "intelligence",
         "market-watch"
-      ],
-      "sources": [
-        {
-          "id": "policy-path-market",
-          "source": "policy-path",
-          "endpoint": "https://gamma-api.polymarket.com"
-        },
-        {
-          "id": "fred-rates-liquidity",
-          "source": "fred",
-          "endpoint": "https://api.stlouisfed.org/fred/series/observations",
-          "parser": {
-            "module": "./adapters/metricParsers/fredRatesLiquidityParser.ts",
-            "export": "parseFredRatesLiquidityPayload"
-          }
-        },
-        {
-          "id": "bea-economic-series",
-          "source": "bea",
-          "endpoint": "https://apps.bea.gov/api/data",
-          "parser": {
-            "module": "./adapters/metricParsers/beaEconomicSeriesParser.ts",
-            "export": "parseBeaEconomicSeriesPayload"
-          }
-        },
-        {
-          "id": "bls-economic-series",
-          "source": "bls",
-          "endpoint": "https://api.bls.gov/publicAPI/v2/timeseries/data/",
-          "parser": {
-            "module": "./adapters/metricParsers/blsEconomicSeriesParser.ts",
-            "export": "parseBlsEconomicSeriesPayload"
-          }
-        },
-        {
-          "id": "treasury-fiscal-data",
-          "source": "treasury",
-          "endpoint": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/",
-          "parser": {
-            "module": "./adapters/metricParsers/treasuryFiscalDataParser.ts",
-            "export": "parseTreasuryFiscalDataPayload"
-          }
-        }
       ],
       "settings": [
         {
@@ -904,43 +753,13 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 5,
+      "version": 6,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
       },
       "dependsOn": [
         "event-watch"
-      ],
-      "sources": [
-        {
-          "id": "realmarketapi-market",
-          "source": "realmarketapi",
-          "endpoint": "https://api.realmarketapi.com/api/v1/price"
-        },
-        {
-          "id": "twelve-data-market",
-          "source": "twelve-data",
-          "endpoint": "https://api.twelvedata.com/time_series"
-        },
-        {
-          "id": "binance-spot-market",
-          "source": "binance",
-          "endpoint": "https://api.binance.com/api/v3/ticker/24hr",
-          "parser": {
-            "module": "./sources/binanceSpotMarketParser.ts",
-            "export": "parseBinanceSpotMarketPayload"
-          }
-        },
-        {
-          "id": "coingecko-market",
-          "source": "coingecko",
-          "endpoint": "https://api.coingecko.com/api/v3/global",
-          "parser": {
-            "module": "./sources/coingeckoMarketParser.ts",
-            "export": "parseCoingeckoGlobalPayload"
-          }
-        }
       ],
       "settings": [
         {
@@ -1075,28 +894,12 @@ export const capabilityRegistry = [
     id: "sentiment",
     declaration: {
       "id": "sentiment",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "情绪交易所",
         "en-US": "Sentiment exchange"
       },
       "dependsOn": [],
-      "sources": [
-        {
-          "id": "alternative-fear-greed",
-          "source": "alternative-me",
-          "endpoint": "https://api.alternative.me/fng/?limit=365",
-          "parser": {
-            "module": "./sources/alternativeFearGreedParser.ts",
-            "export": "parseAlternativeFearGreedPayload"
-          }
-        },
-        {
-          "id": "deribit-options",
-          "source": "deribit",
-          "endpoint": "https://www.deribit.com/api/v2/public"
-        }
-      ],
       "settings": [
         {
           "id": "fear-greed-sources",

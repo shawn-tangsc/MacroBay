@@ -1,9 +1,9 @@
-import { providerSourceItems } from './providerSourceDefinitions'
+import { providerSourceItems } from '@capabilities/generated/sourceRegistry'
 import { providerSites } from '@capabilities/data-sources/browser'
 import type {ProviderDefinition } from '@capabilities/data-sources'
 
 /**
- * 0xRouter 的站点 + 源项视图：数据在 `providerSites` / `providerSourceDefinitions`。
+ * 0xRouter 的站点 + 源项视图：站点在 `providerSites`，源项在生成物 `capabilities/generated/sourceRegistry`。
  */
 export const zeroXRouterProvider: ProviderDefinition = {
   ...providerSites.find((site) => site.providerId === '0xrouter')!,

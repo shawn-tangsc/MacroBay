@@ -26,19 +26,15 @@
  * - `jobs` 不进 manifest（合同无此字段）：调度 id 已按「包内只存后缀、注册方拼产品前缀」做在
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { intelligenceSourceEntries } from './sources/entries'
 import {
   INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration
 } from './agents/roles'
 
 export { INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration }
 
-export type IntelligenceSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（`binance` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  cadence?: string
-}>
+export type IntelligenceSourceDeclaration = CapabilitySourceEntry
 
 export type IntelligenceSettingDeclaration = Readonly<{
   id: string
@@ -68,15 +64,10 @@ export type IntelligenceCapabilityManifest = Readonly<{
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   id: 'intelligence',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze(['briefing', 'market-open']),
-  sources: Object.freeze([
-    Object.freeze({ id: 'sec-rss', source: 'sec', endpoint: 'https://www.sec.gov/news/pressreleases.rss' }),
-    Object.freeze({ id: 'coindesk-rss', source: 'coindesk', endpoint: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }),
-    Object.freeze({ id: 'binance-announcements', source: 'binance', endpoint: 'https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query' }),
-    Object.freeze({ id: 'okx-latest-announcements', source: 'okx', endpoint: 'https://www.okx.com/api/v5/support/announcements' })
-  ]),
+  sources: intelligenceSourceEntries,
   settings: Object.freeze([
     Object.freeze({
       id: 'news-sources',

@@ -17,6 +17,8 @@
  *   `registerFearGreedDetail` 注册到平台抽屉，壳的部分不在包内）。
  * - `texts` 指向包内两语码表（设置、卡片、详情、workLog 文案都从包内取）。
  */
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { sentimentSourceEntries } from './sources/entries'
 import {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, type SentimentAgentDeclaration
 } from './agents/roles'
@@ -38,15 +40,7 @@ export type SentimentCapabilityManifest = Readonly<{
   texts?: Readonly<{ module: string }>
 }>
 
-export type SentimentSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（`alternative-me` / `deribit` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  /** 固定间隔才写；走 profile 预设的源项没有固定 cadence。 */
-  cadence?: string
-  parser?: Readonly<{ module: string; export: string }>
-}>
+export type SentimentSourceDeclaration = CapabilitySourceEntry
 
 export type SentimentSettingDeclaration = Readonly<{
   id: string
@@ -75,27 +69,12 @@ export type SentimentSurfaceDeclaration = Readonly<{
 
 export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.freeze({
   id: 'sentiment',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
   /** 站点底座不是能力 id；与其它能力包无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
   agents: sentimentAgentDeclarations,
-  sources: Object.freeze([
-    Object.freeze({
-      id: 'alternative-fear-greed',
-      source: 'alternative-me',
-      endpoint: 'https://api.alternative.me/fng/?limit=365',
-      parser: Object.freeze({
-        module: './sources/alternativeFearGreedParser.ts',
-        export: 'parseAlternativeFearGreedPayload'
-      })
-    }),
-    Object.freeze({
-      id: 'deribit-options',
-      source: 'deribit',
-      endpoint: 'https://www.deribit.com/api/v2/public'
-    })
-  ]),
+  sources: sentimentSourceEntries,
   settings: Object.freeze([
     Object.freeze({
       id: 'fear-greed-sources',

@@ -3,7 +3,7 @@
  * 数据源注册表的**契约**：源定义、提供方定义、激活分组、面板。
  *
  * 这里只有类型，没有数据也没有逻辑——拆分前它们和 500 行的定义表挤在一个文件里，
- * 想看清一个字段就得翻过一百多行数据。数据在 `providerDefinitions.ts`，
+ * 想看清一个字段就得翻过一百多行数据。数据在生成物 `capabilities/generated/sourceRegistry`，
  * 面板与激活分组在 `activationRegistry.ts`，对外的 import 面仍由 `providerRegistry.ts` 出口。
  */
 

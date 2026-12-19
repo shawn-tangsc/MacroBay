@@ -82,7 +82,7 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
 
   it('sources 的 parser 指向包里真实的导出（站点与 endpoint 各一条 owner）', () => {
     const sources = fundsLedgerCapabilityManifest.sources
-    expect(sources.map((source) => source.id).sort()).toEqual([
+    expect(sources.map((source) => source.sourceId).sort()).toEqual([
       '0xrouter-aggregate-provider',
       'cryptoetf-etf-flows',
       'defillama-stablecoins',
@@ -90,13 +90,13 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     ])
     const root = join(import.meta.dirname, '../../..')
     for (const source of sources.filter((entry) => entry.parser !== undefined)) {
-      const modulePath = source.parser?.module
-      if (modulePath === undefined) throw new Error(`${source.id} 声明缺少 parser.module`)
-      expect(modulePath.startsWith('./sources/'), `${source.id} 的 parser 必须在包内`).toBe(true)
-      const file = readFileSync(join(root, 'capabilities/funds-ledger', modulePath), 'utf8')
-      expect(file, `${source.id} 的导出名不存在`).toContain(`export function ${source.parser?.export ?? ''}`)
+      const parser = source.parser
+      if (parser === undefined || typeof parser === 'string') throw new Error(`${source.sourceId} 声明缺少 parser.module`)
+      expect(parser.module.startsWith('./sources/'), `${source.sourceId} 的 parser 必须在包内`).toBe(true)
+      const file = readFileSync(join(root, 'capabilities/funds-ledger', parser.module), 'utf8')
+      expect(file, `${source.sourceId} 的导出名不存在`).toContain(`export function ${parser.export ?? ''}`)
     }
-    expect(sources.find((source) => source.id === 'cryptoetf-etf-flows')?.cadence).toBe('10m')
+    expect(sources.find((source) => source.sourceId === 'cryptoetf-etf-flows')?.cadence).toBe('10m')
   })
 
   it('settings 声明 capital 三格：component 在 ./settings/ 下、sources 是包内源项的非空子集', () => {
@@ -110,7 +110,7 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
       'cryptoetf-etf-flows',
       '0xrouter-aggregate-provider'
     ])
-    const ownSourceIds = new Set(fundsLedgerCapabilityManifest.sources.map((source) => source.id))
+    const ownSourceIds = new Set(fundsLedgerCapabilityManifest.sources.map((source) => source.sourceId))
     for (const sourceId of setting?.sources ?? []) expect(ownSourceIds.has(sourceId), sourceId).toBe(true)
     const root = join(import.meta.dirname, '../../..')
     const componentPath = setting?.component ?? ''

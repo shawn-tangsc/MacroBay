@@ -10,6 +10,8 @@
  *   intelligence（G11-4 随另一批搬入时补 parser 指针），这里先声明 id / source / endpoint。
  * - `settings`（S6 quotes 美元/黄金主备格）与 `cards` 随对应批次补；本批不改行为。
  */
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { marketWatchSourceEntries } from './sources/entries'
 import {
   MARKET_WATCH_RAT_AGENT_ID, marketWatchAgentDeclarations, type MarketWatchAgentDeclaration
 } from './agents/roles'
@@ -42,18 +44,11 @@ export type MarketWatchSettingDeclaration = Readonly<{
 
 export type MarketWatchCardDeclaration = Readonly<{ id: string; component?: string }>
 
-export type MarketWatchSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（`twelvedata` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  cadence?: string
-  parser?: Readonly<{ module: string; export: string }>
-}>
+export type MarketWatchSourceDeclaration = CapabilitySourceEntry
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   id: 'market-watch',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -80,36 +75,7 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
   cards: Object.freeze([
     Object.freeze({ id: 'cross-asset-observation', component: './ui/CrossAssetObservationPanel' })
   ]),
-  sources: Object.freeze([
-    Object.freeze({
-      id: 'realmarketapi-market',
-      source: 'realmarketapi',
-      endpoint: 'https://api.realmarketapi.com/api/v1/price'
-    }),
-    Object.freeze({
-      id: 'twelve-data-market',
-      source: 'twelve-data',
-      endpoint: 'https://api.twelvedata.com/time_series'
-    }),
-    Object.freeze({
-      id: 'binance-spot-market',
-      source: 'binance',
-      endpoint: 'https://api.binance.com/api/v3/ticker/24hr',
-      parser: Object.freeze({
-        module: './sources/binanceSpotMarketParser.ts',
-        export: 'parseBinanceSpotMarketPayload'
-      })
-    }),
-    Object.freeze({
-      id: 'coingecko-market',
-      source: 'coingecko',
-      endpoint: 'https://api.coingecko.com/api/v3/global',
-      parser: Object.freeze({
-        module: './sources/coingeckoMarketParser.ts',
-        export: 'parseCoingeckoGlobalPayload'
-      })
-    })
-  ])
+  sources: marketWatchSourceEntries,
 })
 
 export { marketWatchAgentRoles } from './agents/roles'

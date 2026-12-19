@@ -8,6 +8,8 @@
  *   入口处理器、卡片挂载与设置抽屉挂载位（§11.3.4）。
  */
 
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { eventWatchSourceEntries } from './sources/entries'
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
 } from './agents/roles'
@@ -15,14 +17,7 @@ import { CALENDAR_RELEASE_ANALYSIS_JOB } from './contracts/jobIds'
 
 export { eventWatchAgentDeclarations, EVENT_WATCH_OX_AGENT_ID, type EventWatchAgentDeclaration }
 
-export type EventWatchSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（如 `federal-reserve`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  /** 固定间隔才写；走 profile 预设的源项没有固定 cadence。 */
-  cadence?: string
-}>
+export type EventWatchSourceDeclaration = CapabilitySourceEntry
 
 export type EventWatchSettingDeclaration = Readonly<{
   id: string
@@ -53,23 +48,12 @@ export type EventWatchCapabilityManifest = Readonly<{
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
   id: 'event-watch',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
   dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
+  sources: eventWatchSourceEntries,
   jobs: Object.freeze([Object.freeze({ id: CALENDAR_RELEASE_ANALYSIS_JOB })]),
-  sources: Object.freeze([
-    Object.freeze({ id: 'macro-calendar-fed', source: 'federal-reserve', endpoint: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' }),
-    Object.freeze({ id: 'macro-calendar-bea', source: 'bea', endpoint: 'https://www.bea.gov/news/schedule' }),
-    Object.freeze({ id: 'macro-calendar-bls', source: 'bls', endpoint: 'https://www.bls.gov/schedule/news_release/' }),
-    Object.freeze({ id: 'macro-calendar-narwhal-economic-data', source: 'narwhal', endpoint: 'https://api.narwhalapi.com/v1/economics/calendar#economic-data' }),
-    Object.freeze({ id: 'macro-calendar-narwhal-financial-events', source: 'narwhal', endpoint: 'https://api.narwhalapi.com/v1/economics/calendar#financial-events' }),
-    /* 三条 feed 共用同一个 Narwhal 接口：fragment 只标识各自读哪一类事件，不发到服务端。 */
-    Object.freeze({ id: 'macro-calendar-narwhal-central-bank-activities', source: 'narwhal', endpoint: 'https://api.narwhalapi.com/v1/economics/calendar#central-bank-activities' }),
-    Object.freeze({ id: 'macro-calendar-0xrouter-economic-data', source: '0xrouter', endpoint: 'https://0xrouter.app/cexdata/calendar/economic-data' }),
-    Object.freeze({ id: 'macro-calendar-0xrouter-financial-events', source: '0xrouter', endpoint: 'https://0xrouter.app/cexdata/calendar/financial-events' }),
-    Object.freeze({ id: 'macro-calendar-0xrouter-central-bank-activities', source: '0xrouter', endpoint: 'https://0xrouter.app/cexdata/calendar/central-bank-activities' })
-  ]),
   settings: Object.freeze([
     Object.freeze({
       id: 'calendar-sources',

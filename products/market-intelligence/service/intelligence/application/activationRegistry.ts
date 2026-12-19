@@ -5,7 +5,7 @@ import { zeroXRouterCalendarSourceIds } from './zeroXRouterProvider'
 /**
  * **面板与激活分组**：哪些 agent 在跑、它按什么分层暖哪些源。
  *
- * 与来源定义表分开，是因为读者是两拨人：改源的人看 `providerDefinitions.ts`（这个源采什么、
+ * 与来源定义表分开，是因为读者是两拨人：改源的人看生成物 `sourceRegistry`（这个源采什么、
  * 给谁看），改激活策略的人看这里（这个 agent 第一优先要哪几个源）。合成一张表时，
  * 改一档 tier 要在两百多行源定义里找，改一个源又要翻过整张分组表。
  */

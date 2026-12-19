@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { providerDefinitions } from './providerDefinitions'
+import { providerDefinitions } from './providerRegistry'
 import {providerSites } from '@capabilities/data-sources'
-import { providerSourceItems } from './providerSourceDefinitions'
+import { providerSourceItems } from '@capabilities/generated/sourceRegistry'
 
 /**
  * 拆分回归：`providerDefinitions` 是拆分前整表的规范 JSON 快照。

@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
-  CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH,
-  discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
+  CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
+  auditCapabilitySources, discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
   renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityWorkLogActorsFile
+  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from '@platform/capability-registry'
 
 /**
@@ -35,7 +35,7 @@ describe('G8 capability registry consistency guard', () => {
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -72,6 +72,15 @@ describe('G8 capability registry consistency guard', () => {
       '工作记录 actor 声明汇总与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
     ).toBe(workLogActorsContent)
     expect(actualWorkLogActors).toContain('export const capabilityWorkLogActorDeclarations =')
+    const sourceRegistryPath = join(process.cwd(), CAPABILITY_SOURCE_REGISTRY_PATH)
+    expect(existsSync(sourceRegistryPath), '缺少生成的 sourceRegistry.ts').toBe(true)
+    const actualSourceRegistry = readFileSync(sourceRegistryPath, 'utf8')
+    expect(
+      actualSourceRegistry,
+      '源注册表生成物与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(sourceRegistryContent)
+    expect(actualSourceRegistry).toContain('export const sourceCatalogEntries')
+    expect(actualSourceRegistry).toContain('export const providerSourceItems')
   })
 
   it('generator is idempotent: second run writes nothing', async () => {
@@ -83,12 +92,14 @@ describe('G8 capability registry consistency guard', () => {
       const loadersAfterFirst = readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')
       const surfaceLoadersAfterFirst = readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')
       const workLogActorsAfterFirst = readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')
+      const sourceRegistryAfterFirst = readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')
       const second = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
       expect(second.changed).toBe(false)
       expect(readFileSync(first.filePath, 'utf8')).toBe(afterFirst)
       expect(readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')).toBe(loadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')).toBe(surfaceLoadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')).toBe(workLogActorsAfterFirst)
+      expect(readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')).toBe(sourceRegistryAfterFirst)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -104,7 +115,7 @@ describe('G8 capability registry consistency guard', () => {
         version: 1,
         name: { 'zh-CN': '示例', 'en-US': 'Demo' },
         agents: [{ id: 'demo-lead', role: 'lead' }],
-        sources: [{ id: 's1', source: 'site', endpoint: '/x' }],
+        sources: [{ sourceId: 's1', providerId: 'site', endpoint: '/x', provider: { sourceId: 's1', providerId: 'site' } }],
         settings: [{
           id: 'cfg-1',
           sources: ['s1'],
@@ -206,5 +217,49 @@ describe('G8 capability registry consistency guard', () => {
     )
     expect(content).not.toContain('detail-only')
     expect(renderCapabilitySurfaceLoadersFile([])).toContain('export const capabilitySurfaceLoaders = {}')
+  })
+})
+
+describe('source registry generation audit', () => {
+  it('fails generation when catalog and provider disagree (run-now or readiness)', () => {
+    const capability = {
+      capabilityId: 'demo',
+      directory: '/tmp/demo',
+      manifestPath: '/tmp/demo/capability.manifest.ts',
+      manifest: {
+        id: 'demo',
+        version: 1,
+        name: { 'zh-CN': '示例', 'en-US': 'Demo' },
+        agents: [{ id: 'demo-lead', role: 'lead' as const }],
+        sources: [{
+          sourceId: 's1',
+          providerId: 'site',
+          catalog: { sourceId: 's1', supportsRunNow: false, visibility: 'visible', readiness: 'live' },
+          provider: { sourceId: 's1', providerId: 'site', readiness: 'live', visibility: 'visible', capabilities: { runNow: 'adapter' } }
+        }]
+      }
+    }
+    expect(() => auditCapabilitySources([capability] as never)).toThrow(/run-now-disagreement/u)
+  })
+
+  it('renders sourceRegistry projections in manifest order metadata', () => {
+    const content = renderSourceRegistryFile([{
+      capabilityId: 'demo',
+      directory: '/tmp/demo',
+      manifestPath: '/tmp/demo/capability.manifest.ts',
+      manifest: {
+        id: 'demo',
+        version: 1,
+        name: { 'zh-CN': '示例', 'en-US': 'Demo' },
+        agents: [{ id: 'demo-lead', role: 'lead' }],
+        sources: [
+          { sourceId: 's2', providerId: 'site', catalogOrder: 2, providerOrder: 2, catalog: { sourceId: 's2' }, provider: { sourceId: 's2', providerId: 'site' } },
+          { sourceId: 's1', providerId: 'site', catalogOrder: 1, providerOrder: 1, catalog: { sourceId: 's1' }, provider: { sourceId: 's1', providerId: 'site' } }
+        ]
+      }
+    }])
+    expect(content).toContain('export const sourceCatalogEntries')
+    expect(content.indexOf('"s1"')).toBeLessThan(content.indexOf('"s2"'))
+    expect(content).toContain('"site": [')
   })
 })

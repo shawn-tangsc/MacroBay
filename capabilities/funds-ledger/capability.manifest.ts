@@ -16,6 +16,8 @@
  * - `settings` 声明 capital 三格的源项配置（S3）：`component` 的**文件名即导出名**，由 `ui/index.ts`
  *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
+import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import { fundsLedgerSourceEntries } from './sources/entries'
 import {
   FUNDS_LEDGER_GOAT_AGENT_ID, fundsLedgerAgentDeclarations, type FundsLedgerAgentDeclaration
 } from './agents/roles'
@@ -53,19 +55,11 @@ export type FundsLedgerCardDeclaration = Readonly<{
   data?: Readonly<{ entrypoint?: string; entrypoints?: readonly string[] }>
 }>
 
-export type FundsLedgerSourceDeclaration = Readonly<{
-  id: string
-  /** 站点 id（`defillama` 这类站点归 `capabilities/data-sources`）；不是源项目录。 */
-  source: string
-  endpoint: string
-  /** 固定间隔才写；走 profile 预设的源项没有固定 cadence。 */
-  cadence?: string
-  parser?: Readonly<{ module: string; export: string }>
-}>
+export type FundsLedgerSourceDeclaration = CapabilitySourceEntry
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -73,32 +67,7 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
   internalTools: Object.freeze([
     Object.freeze({ id: 'get_capital_conditions_snapshot', access: 'internal' as const })
   ]),
-  sources: Object.freeze([
-    Object.freeze({
-      id: 'defillama-tvl',
-      source: 'defillama',
-      endpoint: 'https://api.llama.fi/v2/chains',
-      parser: Object.freeze({ module: './sources/defillamaParser.ts', export: 'parseDefillamaTvlPayload' })
-    }),
-    Object.freeze({
-      id: 'cryptoetf-etf-flows',
-      source: 'cryptoetf',
-      endpoint: 'https://api.cryptoetf.today/api/v1/flows/{asset}/funds',
-      cadence: '10m',
-      parser: Object.freeze({ module: './sources/cryptoEtfFundsParser.ts', export: 'parseCryptoEtfFundsResponse' })
-    }),
-    /* 下面两条是 capital 三格设置面绑定的源项（§3.4.4 v43 的前置）：最小声明，不写 parser。 */
-    Object.freeze({
-      id: 'defillama-stablecoins',
-      source: 'defillama',
-      endpoint: 'https://stablecoins.llama.fi/stablecoins'
-    }),
-    Object.freeze({
-      id: '0xrouter-aggregate-provider',
-      source: '0xrouter',
-      endpoint: 'https://0xrouter.app/cexdata/etf/{asset}/flow-history'
-    })
-  ]),
+  sources: fundsLedgerSourceEntries,
   /** 资金卡（稳定币与 ETF 净流同一张面板）；弹层在卡内，故无 `detail`。 */
   cards: Object.freeze([
     Object.freeze({

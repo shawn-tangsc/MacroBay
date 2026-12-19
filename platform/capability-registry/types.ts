@@ -78,11 +78,15 @@ export type CapabilitySurfaceDeclaration = Readonly<{
 }>
 
 export type CapabilitySourceDeclaration = Readonly<{
-  id: string
-  source: string
-  endpoint: string
+  sourceId: string
+  providerId: string
+  endpoint?: string
   cadence?: string
   parser?: string | CapabilityModuleRef
+  catalogOrder?: number
+  providerOrder?: number
+  catalog?: Readonly<Record<string, unknown>>
+  provider: Readonly<Record<string, unknown>>
 }>
 
 export type CapabilityJobDeclaration = Readonly<{

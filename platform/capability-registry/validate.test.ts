@@ -145,7 +145,7 @@ describe('capability manifest 校验规则', () => {
   })
 
   it('checks source owner uniqueness, job ids and avatar paths', () => {
-    const source = { id: 's1', source: 'narwhal', endpoint: '/v1/x' }
+    const source = { sourceId: 's1', providerId: 'narwhal', endpoint: '/v1/x', provider: { sourceId: 's1', providerId: 'narwhal' } }
     expect(() => validate([
       entry('alpha', { sources: [source] }),
       entry('beta', { sources: [source] })
@@ -182,7 +182,7 @@ describe('settings（能力包设置界面声明，G10 扩展）', () => {
     }
   }
 
-  const source = { id: 's1', source: 'site', endpoint: '/x' }
+  const source = { sourceId: 's1', providerId: 'site', endpoint: '/x', provider: { sourceId: 's1', providerId: 'site' } }
 
   it('accepts a source-bound setting and a source-free setting whose component exists under ./settings/', () => {
     withSettingsPackage('alpha', {
@@ -275,7 +275,7 @@ describe('settings（能力包设置界面声明，G10 扩展）', () => {
       ])).toThrow(/settings id 重复 "cfg"/u)
       expect(() => validate([
         build('alpha', { sources: [source], settings: [{ id: 'cfg', sources: ['s1'], component: './settings/Panel.tsx' }] }),
-        build('beta', { sources: [{ id: 's2', source: 'site', endpoint: '/y' }], settings: [{ id: 'cfg', sources: ['s2'], component: './settings/Panel.tsx' }] })
+        build('beta', { sources: [{ sourceId: 's2', providerId: 'site', endpoint: '/y', provider: { sourceId: 's2', providerId: 'site' } }], settings: [{ id: 'cfg', sources: ['s2'], component: './settings/Panel.tsx' }] })
       ])).not.toThrow()
       expect(() => validate([
         build('alpha', { sources: [source], settings: [{ id: 'cfg', sources: [], component: './settings/Panel.tsx' }] })

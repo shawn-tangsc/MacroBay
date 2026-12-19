@@ -63,9 +63,11 @@ describe('derivatives 包声明：与产品角色表一致', () => {
     expect(JSON.stringify(derivativesCapabilityManifest)).not.toContain('market-intelligence')
   })
 
-  it('sources 声明三个源项：binance-futures-positioning 的 parser 指向包内文件，两条 0xRouter 按需读', () => {
+  it('sources 声明七个源项：binance-futures-positioning 的 parser 指向包内文件，其余按需读', () => {
     const declared = derivativesCapabilityManifest.sources.map((source) => [
-      source.id, source.source, source.endpoint, source.parser?.module, source.parser?.export
+      source.sourceId, source.providerId, source.endpoint,
+      typeof source.parser === 'object' ? source.parser.module : source.parser,
+      typeof source.parser === 'object' ? source.parser.export : undefined
     ])
     expect(declared).toEqual([
       [
@@ -88,7 +90,11 @@ describe('derivatives 包声明：与产品角色表一致', () => {
         'https://0xrouter.app/cexdata/futures/liquidation/aggregated-map',
         undefined,
         undefined
-      ]
+      ],
+      ['binance-futures-long-short-ratio', 'binance', undefined, undefined, undefined],
+      ['0xrouter-futures-liquidation-flow', '0xrouter', undefined, undefined, undefined],
+      ['0xrouter-futures-positioning-flows', '0xrouter', undefined, undefined, undefined],
+      ['0xrouter-hyperliquid-whales', '0xrouter', undefined, undefined, undefined]
     ])
   })
 
@@ -105,7 +111,7 @@ describe('derivatives 包声明：与产品角色表一致', () => {
       '0xrouter-futures-long-short-ratio',
       '0xrouter-futures-liquidation-map'
     ])
-    const declaredSources = new Set(derivativesCapabilityManifest.sources.map((source) => source.id))
+    const declaredSources = new Set(derivativesCapabilityManifest.sources.map((source) => source.sourceId))
     for (const sourceId of setting.sources ?? []) expect(declaredSources.has(sourceId), sourceId).toBe(true)
     const uiEntry = readFileSync(join(root, 'capabilities/derivatives/ui/index.ts'), 'utf8')
     expect(uiEntry).toContain("export { DerivativesSourcesSettings, type DerivativesSourcesSettingsProps } from '../settings/DerivativesSourcesSettings'")

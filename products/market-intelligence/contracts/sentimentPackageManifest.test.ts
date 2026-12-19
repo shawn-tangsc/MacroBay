@@ -55,7 +55,7 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
 
   it('id、版本、名、依赖齐全', () => {
     expect(sentimentCapabilityManifest.id).toBe('sentiment')
-    expect(sentimentCapabilityManifest.version).toBe(2)
+    expect(sentimentCapabilityManifest.version).toBe(3)
     expect(sentimentCapabilityManifest.name['zh-CN']).toBe('情绪交易所')
     expect(sentimentCapabilityManifest.name['en-US']).toBe('Sentiment exchange')
     expect(sentimentCapabilityManifest.dependsOn).toEqual([])
@@ -67,15 +67,17 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
 
   it('sources 声明两条名下的源项，alternative-fear-greed 的解析器确实在本包', () => {
     const sources = sentimentCapabilityManifest.sources
-    expect(sources.map((source) => source.id).sort()).toEqual(['alternative-fear-greed', 'deribit-options'])
-    const fearGreed = sources.find((source) => source.id === 'alternative-fear-greed')
-    expect(fearGreed?.source).toBe('alternative-me')
+    expect(sources.map((source) => source.sourceId).sort()).toEqual(['alternative-fear-greed', 'deribit-options'])
+    const fearGreed = sources.find((source) => source.sourceId === 'alternative-fear-greed')
+    expect(fearGreed?.providerId).toBe('alternative-me')
     expect(fearGreed?.parser).toEqual({
       module: './sources/alternativeFearGreedParser.ts',
       export: 'parseAlternativeFearGreedPayload'
     })
     const root = join(import.meta.dirname, '../../..')
-    const parserFile = readFileSync(join(root, 'capabilities/sentiment', fearGreed!.parser!.module), 'utf8')
+    const parser = fearGreed!.parser
+    if (parser === undefined || typeof parser === 'string') throw new Error('parser 缺失')
+    const parserFile = readFileSync(join(root, 'capabilities/sentiment', parser.module), 'utf8')
     expect(parserFile).toContain('export function parseAlternativeFearGreedPayload')
     expect(existsSync(join(root, 'capabilities/data-sources/adapters/metricParsers/alternativeFearGreedParser.ts'))).toBe(false)
   })

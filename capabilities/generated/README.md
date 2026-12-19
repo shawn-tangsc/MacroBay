@@ -12,6 +12,7 @@
 |---|---|---|---|
 | `capabilityRegistry.ts` | `platform/capability-registry/render.ts` | 平台、settings-hub、名册守卫 | `capabilityRegistry` 数组，每项只有 `{ id, declaration }`。`declaration` 是 manifest 的公开声明切片（`id`、`version`、`name`、`dependsOn`、`agents`、`settings` 等），不含任何 loader map、运行时服务或产品代码。 |
 | `capabilitySettingsLoaders.ts` | 同上 | `capabilities/settings-hub/ui/settingsHubDiscovery.ts` | `capabilitySettingsLoaders` 映射，键为 `${capabilityId}/${settingId}`，值为 `() => import("@capabilities/<name>/ui").then((module) => module.<组件导出名>)`。组件路径来自 manifest `settings[].component`（必须是 `./settings/...`），导出名取组件文件名；缺导出由 tsc 拦住。 |
+| `sourceRegistry.ts` | 同上 | 产品装配 `configureSourceRegistry` | `sourceCatalogEntries` 与 `providerSourceItems` 两段投影：由各能力 manifest `sources`（`CapabilitySourceEntry` 的 catalog/provider 段）按 `catalogOrder`/`providerOrder` 汇总，生成期做三表一致性审计。 |
 | `capabilityWorkLogActors.ts` | 同上 | 平台 `agent-hall/contracts/capabilityWorkLogActors.ts` | `capabilityWorkLogActorDeclarations` 数组：各能力 manifest 导出的工作记录 actor 声明，按主代理人 `order` 排列。 |
 | `capabilitySurfaceLoaders.ts` | 同上 | 壳层殿的 surface 宿主 | `capabilitySurfaceLoaders` 映射，键为 `${capabilityId}/${surfaceId}`，值为 `() => import("@capabilities/<name>/ui").then((module) => module.<导出名>)`。组件路径来自 manifest `surfaces[].component`，导出名取文件名或显式 `{ module, export }`；缺 `component` 的声明不生成入口。 |
 

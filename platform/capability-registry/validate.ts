@@ -308,21 +308,34 @@ export function validateCapabilityManifests(
     if (manifest.sources !== undefined) {
       if (!Array.isArray(manifest.sources)) add(`${label}: sources 必须是数组`)
       else for (const source of manifest.sources) {
-        if (!isRecord(source) || !nonEmptyString(source.id)) { add(`${label}: sources 含缺少 id 的条目`); continue }
-        const previous = seenSourceIds.get(source.id)
-        if (previous !== undefined) add(`source id "${source.id}" 同时出现在 "${previous}" 与 "${capabilityId}"`)
-        else seenSourceIds.set(source.id, capabilityId)
-        if (!nonEmptyString(source.source)) add(`${label}: source "${source.id}" 缺少 source（站点 id）`)
-        if (!nonEmptyString(source.endpoint)) add(`${label}: source "${source.id}" 缺少 endpoint`)
-        if (nonEmptyString(source.source) && nonEmptyString(source.endpoint)) {
-          const key = `${source.source}\u0000${source.endpoint}`
+        if (!isRecord(source) || !nonEmptyString(source.sourceId)) { add(`${label}: sources 含缺少 sourceId 的条目`); continue }
+        const sourceId = source.sourceId
+        const previous = seenSourceIds.get(sourceId)
+        if (previous !== undefined) add(`source id "${sourceId}" 同时出现在 "${previous}" 与 "${capabilityId}"`)
+        else seenSourceIds.set(sourceId, capabilityId)
+        if (!nonEmptyString(source.providerId)) add(`${label}: source "${sourceId}" 缺少 providerId（站点 id）`)
+        if (source.endpoint !== undefined && !nonEmptyString(source.endpoint)) {
+          add(`${label}: source "${sourceId}" 的 endpoint 必须是非空字符串`)
+        }
+        if (nonEmptyString(source.providerId) && nonEmptyString(source.endpoint)) {
+          const key = `${source.providerId}\u0000${source.endpoint}`
           const owner = seenSourceEndpoints.get(key)
           if (owner !== undefined) {
-            add(`(source, endpoint) 只有一个 owner：${source.source} ${source.endpoint} 同时出现在 "${owner}" 与 "${capabilityId}"`)
+            add(`(provider, endpoint) 只有一个 owner：${source.providerId} ${source.endpoint} 同时出现在 "${owner}" 与 "${capabilityId}"`)
           } else seenSourceEndpoints.set(key, capabilityId)
         }
+        if (source.catalog !== undefined && !isRecord(source.catalog)) add(`${label}: source "${sourceId}" 的 catalog 必须是对象`)
+        if (!isRecord(source.provider)) add(`${label}: source "${sourceId}" 缺少 provider 段`)
+        else {
+          if (!nonEmptyString(source.provider.sourceId) || source.provider.sourceId !== sourceId) {
+            add(`${label}: source "${sourceId}" 的 provider.sourceId 必须与 sourceId 一致`)
+          }
+          if (!nonEmptyString(source.provider.providerId) || source.provider.providerId !== source.providerId) {
+            add(`${label}: source "${sourceId}" 的 provider.providerId 必须与 providerId 一致`)
+          }
+        }
         if (source.parser !== undefined) {
-          const problem = moduleFileProblem(directory, source.parser, `${label} source "${source.id}" parser`)
+          const problem = moduleFileProblem(directory, source.parser, `${label} source "${sourceId}" parser`)
           if (problem !== undefined) add(problem)
         }
       }
@@ -335,7 +348,7 @@ export function validateCapabilityManifests(
         const ownSourceIds = new Set<string>()
         if (Array.isArray(manifest.sources)) {
           for (const source of manifest.sources) {
-            if (isRecord(source) && nonEmptyString(source.id)) ownSourceIds.add(source.id)
+            if (isRecord(source) && nonEmptyString(source.sourceId)) ownSourceIds.add(source.sourceId)
           }
         }
         const localSettingIds = new Set<string>()
