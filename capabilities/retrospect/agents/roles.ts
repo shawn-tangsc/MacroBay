@@ -7,36 +7,13 @@
  * 好让显示名册（注册表驱动）与殿里的岗位格有据可依。产品 `contracts/agentRoles.ts`
  * 保留旧行双轨（C3 才切注册表），漂移由产品侧 `retrospectPackageManifest.test.ts` 逐项对齐。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
-export type RetrospectAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  order?: number
-  /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
-  skills?: readonly string[]
-  persona?: string
-}>
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+export type RetrospectAgentDeclaration = CapabilityAgentDeclaration
 
 export const RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'
 
 /** 显示元数据沿用产品角色表（`agentRoles.ts` 的午马行）：标题、岗位名、颜色、排序一字不差。 */
-export const retrospectAgentDeclarations: readonly RetrospectAgentDeclaration[] = Object.freeze([
-  Object.freeze({
-    id: RETROSPECT_HORSE_AGENT_ID, role: 'lead' as const,
-    persona: './agents/persona.ts',
-    title: Object.freeze({ 'zh-CN': '午马', 'en-US': 'Horse' }),
-    roleTitle: Object.freeze({ 'zh-CN': '复盘台', 'en-US': 'Review desk' }),
-    color: 'brown', order: 700,
-    skills: Object.freeze(['daily-review', 'plain-speech'])
-  })
-])
-
-/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
 export const retrospectAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "dailyReview",
@@ -58,3 +35,8 @@ export const retrospectAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     order: "0700"
   })
 ])
+
+/** manifest 声明投影：由本包角色行派生（skills/tools/description 等同一份数据，不手抄第二份）。 */
+export const retrospectAgentDeclarations: readonly RetrospectAgentDeclaration[] = Object.freeze(
+  retrospectAgentRoles.map((row) => agentDeclarationFromRole(row, row.ownerAgentId === undefined ? { persona: './agents/persona.ts' } : {}))
+)

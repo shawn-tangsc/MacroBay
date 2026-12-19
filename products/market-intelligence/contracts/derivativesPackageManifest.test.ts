@@ -36,7 +36,7 @@ describe('derivatives 包声明：与产品角色表一致', () => {
     expect(role?.moduleName).toBe('合约赌坊')
     expect(role?.skillIds).toContain('positioning-skill-v1')
     expect(derivativesCapabilityManifest.agents[0]?.roleTitle).toEqual({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' })
-    expect(derivativesCapabilityManifest.agents[0]?.skills).toEqual(['positioning'])
+    expect(derivativesCapabilityManifest.agents[0]?.skills).toEqual(['positioning', 'plain-speech'])
     expect(derivativesCapabilityManifest.agents[0]?.avatar).toBe('assets/avatars/zodiac-dog.jpg')
     expect(existsSync(join(import.meta.dirname, '../../../assets/avatars/zodiac-dog.jpg'))).toBe(true)
   })

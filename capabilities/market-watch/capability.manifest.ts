@@ -26,6 +26,8 @@ export type MarketWatchCapabilityManifest = Readonly<{
   settings?: readonly MarketWatchSettingDeclaration[]
   cards?: readonly MarketWatchCardDeclaration[]
   texts?: Readonly<{ module: string }>
+  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
 }>
 
 export type MarketWatchSettingDeclaration = Readonly<{
@@ -56,6 +58,13 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: marketWatchAgentDeclarations,
+  entrypoints: Object.freeze([
+    Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
+    Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const })
+  ]),
+  internalTools: Object.freeze([
+    Object.freeze({ id: 'get_market_divergence', access: 'internal' as const })
+  ]),
   /** 本包两语文案表（`i18n/`，第⑥层从 productText 搬入）：manifest 只声明模块路径。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),
   /** 源项配置（S6）：quotes 的美元/黄金主备四格。 */

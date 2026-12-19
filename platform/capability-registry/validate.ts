@@ -431,8 +431,14 @@ export function validateCapabilityManifests(
   for (const { capabilityId, label, agent } of agentTools) {
     const tools = agent.tools
     if (!Array.isArray(tools)) { add(`${label}: agent "${agent.id}" tools 必须是数组`); continue }
+    const seenTools = new Set<string>()
     for (const tool of tools) {
       if (!nonEmptyString(tool)) { add(`${label}: agent "${agent.id}" tools 含空 id`); continue }
+      if (seenTools.has(tool)) {
+        add(`${label}: agent "${agent.id}" tools 含重复入口 "${tool}"`)
+        continue
+      }
+      seenTools.add(tool)
       const target = entrypoints.get(tool)
       if (target === undefined) {
         add(`${label}: agent "${agent.id}" 引用了不存在的入口 "${tool}"`)

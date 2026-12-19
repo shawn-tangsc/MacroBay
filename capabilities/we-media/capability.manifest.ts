@@ -13,23 +13,15 @@
  * - `texts` 暂不声明：文案过渡期仍留产品 `productText`，由注入的解析器给组件（§11.4.5）。
  */
 
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole } from '@capabilities/shared-contracts'
 import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
 
 /** 七条身份行从这里转出：产品只认这一个数据入口（G3 已放行，只许数据与类型）。 */
 export { weMediaDeputyRoles, weMediaLeadRole, weMediaRoleRows } from './agents/roles'
 export type { WeMediaRoleRow } from './agents/roles'
 
-export type WeMediaAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  order?: number
-  persona?: string
-}>
+export type WeMediaAgentDeclaration = CapabilityAgentDeclaration
 
 export type WeMediaEntrypoint = Readonly<{
   id: string
@@ -61,21 +53,10 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   name: Object.freeze({ 'zh-CN': '新闻编辑部', 'en-US': 'Newsroom' }),
   dependsOn: Object.freeze(['intelligence']),
   /** 七条身份行与产品角色表同源：`capability.manifest.ts` 是数据入口，产品从这里取。 */
-  agents: weMediaRoleRows.map((role) => ({
-    id: role.agentId,
-    ...(role.agentId === weMediaLeadRole.agentId
-      ? { role: 'lead' as const, persona: './agents/persona.ts' }
-      : { role: 'deputy' as const, owner: weMediaLeadRole.agentId }),
-    title: Object.freeze({ 'zh-CN': role.zh, 'en-US': role.en }),
-    ...(role.moduleName === undefined ? {} : {
-      roleTitle: Object.freeze({
-        'zh-CN': role.moduleName,
-        'en-US': role.moduleName === '新闻编辑部' ? 'Newsroom' : role.moduleName
-      })
-    }),
-    color: role.color,
-    order: Number(role.order)
-  })),
+  agents: weMediaRoleRows.map((row) => agentDeclarationFromRole(
+    row,
+    row.agentId === weMediaLeadRole.agentId ? { persona: './agents/persona.ts' } : {}
+  )),
   /** 读者/祖师爷能触到的入口：生成一帖（群任务一轮）。其余导出是包内装配用的内部件。 */
   entrypoints: Object.freeze([
     Object.freeze({ id: 'generate_post', access: 'public' as const })

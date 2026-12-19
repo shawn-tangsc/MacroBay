@@ -6,47 +6,12 @@
  * 经能力注册表构建。漂移由产品侧 `intelligencePackageManifest.test.ts` 逐项对齐
  * （id / role / 主人 / 技能）。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
-export type IntelligenceAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  order?: number
-  /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
-  skills?: readonly string[]
-  persona?: string
-}>
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+export type IntelligenceAgentDeclaration = CapabilityAgentDeclaration
 
 export const INTELLIGENCE_MONKEY_AGENT_ID = 'zodiac-monkey'
 
-export const intelligenceAgentDeclarations: readonly IntelligenceAgentDeclaration[] = Object.freeze([
-  Object.freeze({
-    id: INTELLIGENCE_MONKEY_AGENT_ID, role: 'lead' as const,
-    persona: './agents/persona.ts',
-    title: Object.freeze({ 'zh-CN': '申猴', 'en-US': 'Monkey' }),
-    roleTitle: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
-    color: 'violet', order: 900,
-    skills: Object.freeze(['news-sentiment-analysis', 'plain-speech'])
-  }),
-  Object.freeze({
-    id: 'zodiac-monkey-fetch', role: 'deputy' as const, owner: INTELLIGENCE_MONKEY_AGENT_ID,
-    title: Object.freeze({ 'zh-CN': '青尾', 'en-US': 'Qingwei' }),
-    color: 'violet', order: 901,
-    skills: Object.freeze(['news-sentiment-analysis', 'plain-speech'])
-  }),
-  Object.freeze({
-    id: 'zodiac-monkey-digest', role: 'deputy' as const, owner: INTELLIGENCE_MONKEY_AGENT_ID,
-    title: Object.freeze({ 'zh-CN': '墨尾', 'en-US': 'Mowei' }),
-    color: 'violet', order: 902,
-    skills: Object.freeze(['news-sentiment-analysis', 'plain-speech'])
-  })
-])
-
-/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
 export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "news-sentiment",
@@ -106,3 +71,8 @@ export const intelligenceAgentRoles: readonly CapabilityAgentRoleRow[] = Object.
     seedOnStartup: true
   })
 ])
+
+/** manifest 声明投影：由本包角色行派生（skills/tools/description 等同一份数据，不手抄第二份）。 */
+export const intelligenceAgentDeclarations: readonly IntelligenceAgentDeclaration[] = Object.freeze(
+  intelligenceAgentRoles.map((row) => agentDeclarationFromRole(row, row.ownerAgentId === undefined ? { persona: './agents/persona.ts' } : {}))
+)

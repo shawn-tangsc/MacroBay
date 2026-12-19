@@ -5,37 +5,12 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；漂移由产品侧
  * `derivativesPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
-export type DerivativesAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  /** 头像：manifest 声明的相对路径（`assets/avatars/...`）。 */
-  avatar?: string
-  order?: number
-  /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
-  skills?: readonly string[]
-  persona?: string
-}>
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+export type DerivativesAgentDeclaration = CapabilityAgentDeclaration
 
 export const DERIVATIVES_DOG_AGENT_ID = 'zodiac-dog'
 
-export const derivativesAgentDeclarations: readonly DerivativesAgentDeclaration[] = Object.freeze([
-  Object.freeze({
-    id: DERIVATIVES_DOG_AGENT_ID, role: 'lead' as const,
-    persona: './agents/persona.ts',
-    title: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }),
-    roleTitle: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
-    color: 'teal', avatar: 'assets/avatars/zodiac-dog.jpg', order: 1100,
-    skills: Object.freeze(['positioning'])
-  })
-])
-
-/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
 export const derivativesAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "open-interest",
@@ -57,3 +32,8 @@ export const derivativesAgentRoles: readonly CapabilityAgentRoleRow[] = Object.f
     avatar: "assets/avatars/zodiac-dog.jpg"
   })
 ])
+
+/** manifest 声明投影：由本包角色行派生（skills/tools/description 等同一份数据，不手抄第二份）。 */
+export const derivativesAgentDeclarations: readonly DerivativesAgentDeclaration[] = Object.freeze(
+  derivativesAgentRoles.map((row) => agentDeclarationFromRole(row, row.ownerAgentId === undefined ? { persona: './agents/persona.ts' } : {}))
+)

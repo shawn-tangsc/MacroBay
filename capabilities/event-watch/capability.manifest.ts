@@ -46,6 +46,7 @@ export type EventWatchCapabilityManifest = Readonly<{
   cards: readonly Readonly<{ id: string; component: string }>[]
   /** 抽屉面（正文由产品挂载为 slot；本包提供壳）。 */
   surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
+  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
 }>
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
@@ -86,8 +87,10 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     })
   ]),
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'query_macro_calendar', access: 'public' as const }),
-    Object.freeze({ id: 'get_calendar_state', access: 'public' as const })
+    Object.freeze({ id: 'query_macro_calendar', access: 'public' as const })
+  ]),
+  internalTools: Object.freeze([
+    Object.freeze({ id: 'get_calendar_state', access: 'internal' as const })
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'market-calendar', component: './ui/calendar/MarketCalendarCard' })

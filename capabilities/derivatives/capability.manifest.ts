@@ -28,6 +28,8 @@ export type DerivativesCapabilityManifest = Readonly<{
   cards: readonly DerivativesCardDeclaration[]
   surfaces: readonly DerivativesSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
+  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
@@ -66,6 +68,10 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
   /** 站点底座不是能力 id；与其它能力无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
   agents: derivativesAgentDeclarations,
+  entrypoints: Object.freeze([
+    Object.freeze({ id: 'get_open_interest_history', access: 'public' as const }),
+    Object.freeze({ id: 'get_funding_rate_history', access: 'public' as const })
+  ]),
   sources: Object.freeze([
     Object.freeze({
       id: 'binance-futures-positioning',

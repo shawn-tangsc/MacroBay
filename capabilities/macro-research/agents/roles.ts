@@ -5,35 +5,12 @@
  * 写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨）；漂移由产品侧
  * `macroResearchPackageManifest.test.ts` 逐项对齐（id / role / 技能）。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
-export type MacroResearchAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  order?: number
-  /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
-  skills?: readonly string[]
-  persona?: string
-}>
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+export type MacroResearchAgentDeclaration = CapabilityAgentDeclaration
 
 export const MACRO_RESEARCH_DRAGON_AGENT_ID = 'zodiac-dragon'
 
-export const macroResearchAgentDeclarations: readonly MacroResearchAgentDeclaration[] = Object.freeze([
-  Object.freeze({
-    id: MACRO_RESEARCH_DRAGON_AGENT_ID, role: 'lead' as const,
-    persona: './agents/persona.ts',
-    title: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }),
-    roleTitle: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
-    color: 'periwinkle', order: 500,
-    skills: Object.freeze(['macro-event-analysis', 'plain-speech'])
-  })
-])
-
-/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
 export const macroResearchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "macro-calendar",
@@ -54,3 +31,8 @@ export const macroResearchAgentRoles: readonly CapabilityAgentRoleRow[] = Object
     order: "0500"
   })
 ])
+
+/** manifest 声明投影：由本包角色行派生（skills/tools/description 等同一份数据，不手抄第二份）。 */
+export const macroResearchAgentDeclarations: readonly MacroResearchAgentDeclaration[] = Object.freeze(
+  macroResearchAgentRoles.map((row) => agentDeclarationFromRole(row, row.ownerAgentId === undefined ? { persona: './agents/persona.ts' } : {}))
+)

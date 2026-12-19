@@ -8,36 +8,12 @@
  * 技能已随 fear-greed 技能搬入本包 `skills/fear-greed`；产品共享表
  * `contracts/agentSkills.ts` 的模块路径行由所有者改到本包入口。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
-export type SentimentAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  /** 展示顺序（产品角色表的顺序数字，如 300）。 */
-  order?: number
-  /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
-  skills?: readonly string[]
-  persona?: string
-}>
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+export type SentimentAgentDeclaration = CapabilityAgentDeclaration
 
 export const SENTIMENT_TIGER_AGENT_ID = 'zodiac-tiger'
 
-export const sentimentAgentDeclarations: readonly SentimentAgentDeclaration[] = Object.freeze([
-  Object.freeze({
-    id: SENTIMENT_TIGER_AGENT_ID, role: 'lead' as const,
-    persona: './agents/persona.ts',
-    title: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }),
-    roleTitle: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
-    color: 'red', order: 300,
-    skills: Object.freeze(['fear-greed', 'plain-speech'])
-  })
-])
-
-/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
 export const sentimentAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "fear-greed",
@@ -58,3 +34,8 @@ export const sentimentAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fre
     order: "0300"
   })
 ])
+
+/** manifest 声明投影：由本包角色行派生（skills/tools/description 等同一份数据，不手抄第二份）。 */
+export const sentimentAgentDeclarations: readonly SentimentAgentDeclaration[] = Object.freeze(
+  sentimentAgentRoles.map((row) => agentDeclarationFromRole(row, row.ownerAgentId === undefined ? { persona: './agents/persona.ts' } : {}))
+)

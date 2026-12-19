@@ -4,6 +4,7 @@
  */
 export type { CapabilityAgentPersona } from './agentPersonaRow'
 export type { CapabilityAgentRoleRow } from './agentRoleRow'
+export { agentDeclarationFromRole } from './agentDeclarationProjection'
 export type { CellReadDecision } from './cellReadDecision'
 export type { EventGroupType } from './eventGroup'
 export * from './analysisSessionProfile'

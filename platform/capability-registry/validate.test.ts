@@ -91,6 +91,13 @@ describe('capability manifest 校验规则', () => {
     expect(() => validate(withTools('missing-tool'))).toThrow(/不存在的入口/u)
   })
 
+  it('rejects duplicate tool ids inside one agent', () => {
+    expect(() => validate([entry('alpha', {
+      agents: [{ id: 'a-lead', role: 'lead', tools: ['same-tool', 'same-tool'] }],
+      entrypoints: [{ id: 'same-tool', access: 'public' }]
+    })])).toThrow(/tools 含重复入口 "same-tool"/u)
+  })
+
   it('rejects duplicate entrypoint ids and internal entrypoints marked public', () => {
     expect(() => validate([
       entry('alpha', { entrypoints: [{ id: 'dup', access: 'public' }, { id: 'dup', access: 'public' }] })

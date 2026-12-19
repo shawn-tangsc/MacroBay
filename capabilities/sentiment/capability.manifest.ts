@@ -32,6 +32,7 @@ export type SentimentCapabilityManifest = Readonly<{
   sources: readonly SentimentSourceDeclaration[]
   settings: readonly SentimentSettingDeclaration[]
   entrypoints: readonly SentimentEntrypointDeclaration[]
+  internalTools?: readonly SentimentEntrypointDeclaration[]
   cards: readonly SentimentCardDeclaration[]
   surfaces: readonly SentimentSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
@@ -103,9 +104,10 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
       sources: Object.freeze(['alternative-fear-greed', 'deribit-options'])
     })
   ]),
-  entrypoints: Object.freeze([
-    Object.freeze({ id: 'get_fear_greed_snapshot', access: 'public' as const }),
-    Object.freeze({ id: 'get_sentiment_options_card', access: 'public' as const })
+  entrypoints: Object.freeze([]),
+  internalTools: Object.freeze([
+    Object.freeze({ id: 'get_fear_greed_snapshot', access: 'internal' as const }),
+    Object.freeze({ id: 'get_sentiment_options_card', access: 'internal' as const })
   ]),
   cards: Object.freeze([
     Object.freeze({

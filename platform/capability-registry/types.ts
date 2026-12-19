@@ -34,6 +34,20 @@ export type CapabilityAgentDeclaration = Readonly<{
   skills?: readonly string[]
   /** 可调用入口 id；可跨包引用 `public` 入口，不能引用 `internal`。 */
   tools?: readonly string[]
+  /** 角色说明（DSH 生成用，逐字沿用角色行）。 */
+  description?: string
+  /** 专职写手的写法差异句（DSH 生成用）。 */
+  personaLine?: string
+  /** 小弟分类（固定枚举；DSH 生成用）。 */
+  category?: 'evidence' | 'verify' | 'fetch' | 'digest'
+  /** DSH 内置出网工具（裸名；DSH 生成用）。 */
+  builtinTools?: readonly ('web_fetch' | 'web_search')[]
+  /** 改名前的旧显示名（认领迁移用；DSH 生成用）。 */
+  previousNames?: readonly string[]
+  /** 是否启动时建常驻 bot（缺省 true；DSH 生成用）。 */
+  seedOnStartup?: boolean
+  /** 侧栏分组形态（DSH 生成用）。 */
+  groupKind?: 'owner' | 'deputy'
 }>
 
 export type CapabilityEntrypointDeclaration = Readonly<{

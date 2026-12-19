@@ -31,6 +31,8 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   sources: readonly FundsLedgerSourceDeclaration[]
   cards: readonly FundsLedgerCardDeclaration[]
   settings: readonly FundsLedgerSettingDeclaration[]
+  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
 }>
 
 export type FundsLedgerSettingDeclaration = Readonly<{
@@ -68,6 +70,9 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: fundsLedgerAgentDeclarations,
+  internalTools: Object.freeze([
+    Object.freeze({ id: 'get_capital_conditions_snapshot', access: 'internal' as const })
+  ]),
   sources: Object.freeze([
     Object.freeze({
       id: 'defillama-tvl',

@@ -7,36 +7,12 @@
  *
  * 技能随 ⑤ 层搬进本包后再补到这里的 `skills`（文件没到位前先声明会被构建期校验判红）。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
-export type MarketOpenAgentDeclaration = Readonly<{
-  id: string
-  role: 'lead' | 'deputy'
-  /** 小弟的主人（`role: 'deputy'` 必填，必须指向本包的一位 `lead`）。 */
-  owner?: string
-  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
-  color?: string
-  /** 展示顺序（产品角色表的顺序数字，如 1000）。 */
-  order?: number
-  /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
-  skills?: readonly string[]
-  persona?: string
-}>
+import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import { agentDeclarationFromRole, type CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+export type MarketOpenAgentDeclaration = CapabilityAgentDeclaration
 
 export const MARKET_OPEN_ROOSTER_AGENT_ID = 'zodiac-rooster'
 
-export const marketOpenAgentDeclarations: readonly MarketOpenAgentDeclaration[] = Object.freeze([
-  Object.freeze({
-    id: MARKET_OPEN_ROOSTER_AGENT_ID, role: 'lead' as const,
-    persona: './agents/persona.ts',
-    title: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }),
-    roleTitle: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
-    color: 'lime', order: 1000,
-    skills: Object.freeze(['session-open', 'plain-speech'])
-  })
-])
-
-/* C8：本包角色的完整元数据（产品 `contracts/agentRoles.ts` 的 22 行按能力归位到此）。 */
 export const marketOpenAgentRoles: readonly CapabilityAgentRoleRow[] = Object.freeze([
   Object.freeze({
     zodiacKey: "scheduledOpen",
@@ -57,3 +33,8 @@ export const marketOpenAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     order: "1000"
   })
 ])
+
+/** manifest 声明投影：由本包角色行派生（skills/tools/description 等同一份数据，不手抄第二份）。 */
+export const marketOpenAgentDeclarations: readonly MarketOpenAgentDeclaration[] = Object.freeze(
+  marketOpenAgentRoles.map((row) => agentDeclarationFromRole(row, row.ownerAgentId === undefined ? { persona: './agents/persona.ts' } : {}))
+)

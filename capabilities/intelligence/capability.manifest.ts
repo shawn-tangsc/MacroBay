@@ -62,6 +62,7 @@ export type IntelligenceCapabilityManifest = Readonly<{
   entrypoints: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
   /** 渲染层卡片；component 是包内相对路径（相对能力包根目录）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
+  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
 }>
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
@@ -90,7 +91,18 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   ]),
   agents: intelligenceAgentDeclarations,
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'get_square_hot_topics', access: 'public' as const })
+    Object.freeze({ id: 'get_square_hot_topics', access: 'public' as const }),
+    Object.freeze({ id: 'explain_figure', access: 'public' as const }),
+    Object.freeze({ id: 'get_daily_pulse', access: 'public' as const }),
+    Object.freeze({ id: 'get_evidence_excerpt', access: 'public' as const }),
+    Object.freeze({ id: 'get_intelligence_timeline', access: 'public' as const }),
+    Object.freeze({ id: 'get_latest_conclusion', access: 'public' as const }),
+    Object.freeze({ id: 'get_news_material', access: 'public' as const }),
+    Object.freeze({ id: 'get_news_sentiment_item', access: 'public' as const }),
+    Object.freeze({ id: 'get_source_health', access: 'public' as const }),
+    Object.freeze({ id: 'query_impact_timeline', access: 'public' as const }),
+    Object.freeze({ id: 'query_news_sentiment', access: 'public' as const }),
+    Object.freeze({ id: 'query_related_events', access: 'public' as const })
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' })

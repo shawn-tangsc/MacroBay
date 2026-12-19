@@ -42,6 +42,8 @@ export type MacroResearchCapabilityManifest = Readonly<{
   cards: readonly Readonly<{ id: string; component: string }>[]
   surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
   texts?: Readonly<{ module: string }>
+  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
 }>
 
 export type MacroResearchSourceDeclaration = Readonly<{
@@ -59,6 +61,11 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
   dependsOn: Object.freeze(['event-watch', 'intelligence', 'market-watch']),
   agents: macroResearchAgentDeclarations,
+  entrypoints: Object.freeze([
+    Object.freeze({ id: 'get_macro_market_snapshot', access: 'public' as const }),
+    Object.freeze({ id: 'get_macro_rates_snapshot', access: 'public' as const }),
+    Object.freeze({ id: 'get_policy_path', access: 'public' as const })
+  ]),
   sources: Object.freeze([
     Object.freeze({
       id: 'policy-path-market',

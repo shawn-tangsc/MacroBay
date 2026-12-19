@@ -95,12 +95,13 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
     expect(uiEntry).toContain('FearGreedSourcesSettings')
   })
 
-  it('入口只认本领两条工具读口，不认领产品的跨能力聚合读口', () => {
-    expect(sentimentCapabilityManifest.entrypoints).toEqual([
-      { id: 'get_fear_greed_snapshot', access: 'public' },
-      { id: 'get_sentiment_options_card', access: 'public' }
+  it('入口只认本领两条工具读口（均 internal），不认领产品的跨能力聚合读口', () => {
+    expect(sentimentCapabilityManifest.entrypoints).toEqual([])
+    expect(sentimentCapabilityManifest.internalTools).toEqual([
+      { id: 'get_fear_greed_snapshot', access: 'internal' },
+      { id: 'get_sentiment_options_card', access: 'internal' }
     ])
-    const ids = sentimentCapabilityManifest.entrypoints.map((entry) => entry.id)
+    const ids = (sentimentCapabilityManifest.internalTools ?? []).map((entry) => entry.id)
     expect(ids).not.toContain('get_daily_pulse')
     expect(ids).not.toContain('get_latest_conclusion')
     expect(ids).not.toContain('get_evidence_excerpt')

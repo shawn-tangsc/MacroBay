@@ -28,7 +28,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rabbit",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "卯兔",
             "en-US": "Rabbit"
@@ -39,10 +38,19 @@ export const capabilityRegistry = [
           },
           "color": "rose",
           "order": 400,
+          "persona": "./agents/persona.ts",
           "skills": [
             "daily-briefing",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_daily_pulse",
+            "get_latest_conclusion",
+            "query_macro_calendar",
+            "get_intelligence_timeline",
+            "get_source_health"
+          ],
+          "description": "读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。"
         }
       ]
     }
@@ -97,7 +105,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-dog",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "戌狗",
             "en-US": "Dog"
@@ -107,11 +114,31 @@ export const capabilityRegistry = [
             "en-US": "Contract desk"
           },
           "color": "teal",
-          "avatar": "assets/avatars/zodiac-dog.jpg",
           "order": 1100,
+          "persona": "./agents/persona.ts",
+          "avatar": "assets/avatars/zodiac-dog.jpg",
           "skills": [
-            "positioning"
-          ]
+            "positioning",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_open_interest_history",
+            "get_funding_rate_history",
+            "get_daily_pulse",
+            "get_market_analysis_context",
+            "get_source_health"
+          ],
+          "description": "看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。"
+        }
+      ],
+      "entrypoints": [
+        {
+          "id": "get_open_interest_history",
+          "access": "public"
+        },
+        {
+          "id": "get_funding_rate_history",
+          "access": "public"
         }
       ],
       "cards": [
@@ -231,7 +258,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-ox",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "丑牛",
             "en-US": "Ox"
@@ -241,7 +267,24 @@ export const capabilityRegistry = [
             "en-US": "Event desk"
           },
           "color": "orange",
-          "order": 200
+          "order": 200,
+          "persona": "./agents/persona.ts",
+          "skills": [
+            "calendar-broadcast",
+            "ox-macro-event-analysis",
+            "plain-speech"
+          ],
+          "tools": [
+            "query_macro_calendar",
+            "get_calendar_state",
+            "get_source_health",
+            "get_macro_rates_snapshot",
+            "get_policy_path",
+            "get_macro_market_snapshot",
+            "get_market_analysis_context",
+            "explain_figure"
+          ],
+          "description": "读日历上每场发布的名字、时刻与剩余时间；发布到点后，用自己那份 skill 讲这一场的偏离与含义。"
         },
         {
           "id": "ox-division-fetcher",
@@ -252,7 +295,26 @@ export const capabilityRegistry = [
             "en-US": "Tiejiao"
           },
           "color": "orange",
-          "order": 801
+          "order": 801,
+          "skills": [
+            "calendar-evidence-scout",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_source_health",
+            "query_macro_calendar",
+            "get_evidence_excerpt",
+            "query_impact_timeline"
+          ],
+          "description": "只读取证：读原文、抓原链接、检索标题；产出四态 found / not-found / no-public-page / no-means，不写库、不猜。",
+          "personaLine": "你只做取证：读原文、抓原链接、按标题检索；每条给四态之一（found / not-found / no-public-page / no-means），不写库、不猜。",
+          "category": "evidence",
+          "builtinTools": [
+            "web_fetch",
+            "web_search"
+          ],
+          "seedOnStartup": true,
+          "groupKind": "deputy"
         },
         {
           "id": "ox-division-checker",
@@ -263,17 +325,33 @@ export const capabilityRegistry = [
             "en-US": "Wanjiao"
           },
           "color": "orange",
-          "order": 802
+          "order": 802,
+          "skills": [
+            "calendar-release-value-lookup",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_evidence_excerpt",
+            "get_macro_market_snapshot",
+            "get_source_health"
+          ],
+          "description": "按四项校验取证的结论（期次 / 测度 / 片段逐字含数 / URL 可解析且 https），只判 pass / reject / insufficient，不写库。",
+          "personaLine": "你只做校验：按四项（期次 / 测度 / 片段逐字含数 / URL 可解析且 https）判 pass / reject / insufficient，不写库。",
+          "category": "verify",
+          "seedOnStartup": true,
+          "groupKind": "deputy"
         }
       ],
       "entrypoints": [
         {
           "id": "query_macro_calendar",
           "access": "public"
-        },
+        }
+      ],
+      "internalTools": [
         {
           "id": "get_calendar_state",
-          "access": "public"
+          "access": "internal"
         }
       ],
       "cards": [
@@ -353,7 +431,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-goat",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "未羊",
             "en-US": "Goat"
@@ -364,9 +441,25 @@ export const capabilityRegistry = [
           },
           "color": "yellow",
           "order": 800,
+          "persona": "./agents/persona.ts",
           "skills": [
-            "funds"
-          ]
+            "funds",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_capital_conditions_snapshot",
+            "get_daily_pulse",
+            "get_market_analysis_context",
+            "get_source_health",
+            "get_evidence_excerpt"
+          ],
+          "description": "看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。"
+        }
+      ],
+      "internalTools": [
+        {
+          "id": "get_capital_conditions_snapshot",
+          "access": "internal"
         }
       ],
       "cards": [
@@ -440,7 +533,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-monkey",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "申猴",
             "en-US": "Monkey"
@@ -451,10 +543,21 @@ export const capabilityRegistry = [
           },
           "color": "violet",
           "order": 900,
+          "persona": "./agents/persona.ts",
           "skills": [
             "news-sentiment-analysis",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_market_analysis_context",
+            "query_news_sentiment",
+            "get_news_sentiment_item",
+            "get_news_material",
+            "get_intelligence_timeline",
+            "get_evidence_excerpt",
+            "explain_figure"
+          ],
+          "description": "看六源新闻的极性与强度，并负责两件工作：①重点舆情解读（触发式——本地模型判「值得深读」才接，出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。抓取不归它：抓取是脚本的活，它只做判读。"
         },
         {
           "id": "zodiac-monkey-fetch",
@@ -469,7 +572,26 @@ export const capabilityRegistry = [
           "skills": [
             "news-sentiment-analysis",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_evidence_excerpt",
+            "query_news_sentiment",
+            "get_news_sentiment_item",
+            "get_source_health"
+          ],
+          "description": "取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。",
+          "personaLine": "你只做取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库、不猜。",
+          "category": "fetch",
+          "builtinTools": [
+            "web_fetch",
+            "web_search"
+          ],
+          "previousNames": [
+            "尾青",
+            "取尾"
+          ],
+          "seedOnStartup": true,
+          "groupKind": "deputy"
         },
         {
           "id": "zodiac-monkey-digest",
@@ -484,12 +606,70 @@ export const capabilityRegistry = [
           "skills": [
             "news-sentiment-analysis",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_evidence_excerpt",
+            "query_news_sentiment",
+            "get_source_health"
+          ],
+          "description": "提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。",
+          "personaLine": "你只做提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不写库。",
+          "category": "digest",
+          "previousNames": [
+            "尾墨",
+            "炼尾"
+          ],
+          "seedOnStartup": true,
+          "groupKind": "deputy"
         }
       ],
       "entrypoints": [
         {
           "id": "get_square_hot_topics",
+          "access": "public"
+        },
+        {
+          "id": "explain_figure",
+          "access": "public"
+        },
+        {
+          "id": "get_daily_pulse",
+          "access": "public"
+        },
+        {
+          "id": "get_evidence_excerpt",
+          "access": "public"
+        },
+        {
+          "id": "get_intelligence_timeline",
+          "access": "public"
+        },
+        {
+          "id": "get_latest_conclusion",
+          "access": "public"
+        },
+        {
+          "id": "get_news_material",
+          "access": "public"
+        },
+        {
+          "id": "get_news_sentiment_item",
+          "access": "public"
+        },
+        {
+          "id": "get_source_health",
+          "access": "public"
+        },
+        {
+          "id": "query_impact_timeline",
+          "access": "public"
+        },
+        {
+          "id": "query_news_sentiment",
+          "access": "public"
+        },
+        {
+          "id": "query_related_events",
           "access": "public"
         }
       ],
@@ -584,7 +764,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-dragon",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "辰龙",
             "en-US": "Dragon"
@@ -595,10 +774,34 @@ export const capabilityRegistry = [
           },
           "color": "periwinkle",
           "order": 500,
+          "persona": "./agents/persona.ts",
           "skills": [
             "macro-event-analysis",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_macro_market_snapshot",
+            "get_macro_rates_snapshot",
+            "get_policy_path",
+            "explain_figure",
+            "query_macro_calendar",
+            "get_market_analysis_context"
+          ],
+          "description": "按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。"
+        }
+      ],
+      "entrypoints": [
+        {
+          "id": "get_macro_market_snapshot",
+          "access": "public"
+        },
+        {
+          "id": "get_macro_rates_snapshot",
+          "access": "public"
+        },
+        {
+          "id": "get_policy_path",
+          "access": "public"
         }
       ],
       "cards": [
@@ -651,7 +854,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rooster",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "酉鸡",
             "en-US": "Rooster"
@@ -662,10 +864,22 @@ export const capabilityRegistry = [
           },
           "color": "lime",
           "order": 1000,
+          "persona": "./agents/persona.ts",
           "skills": [
             "session-open",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_cross_asset_snapshot",
+            "get_market_analysis_context",
+            "get_macro_market_snapshot",
+            "query_macro_calendar",
+            "get_latest_conclusion",
+            "get_daily_pulse",
+            "get_evidence_excerpt",
+            "get_source_health"
+          ],
+          "description": "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。"
         }
       ]
     }
@@ -730,7 +944,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rat",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "子鼠",
             "en-US": "Rat"
@@ -741,9 +954,41 @@ export const capabilityRegistry = [
           },
           "color": "sky",
           "order": 100,
+          "persona": "./agents/persona.ts",
           "skills": [
-            "market-state"
-          ]
+            "market-state",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_market_analysis_context",
+            "get_cross_asset_snapshot",
+            "get_macro_market_snapshot",
+            "get_macro_rates_snapshot",
+            "get_market_divergence",
+            "get_latest_conclusion",
+            "get_intelligence_timeline",
+            "query_impact_timeline",
+            "query_related_events",
+            "get_evidence_excerpt",
+            "get_source_health"
+          ],
+          "description": "看 BTC/ETH 与跨资产的相对强弱和当下状态；读数带出处与时点，判不出就说不判。"
+        }
+      ],
+      "entrypoints": [
+        {
+          "id": "get_cross_asset_snapshot",
+          "access": "public"
+        },
+        {
+          "id": "get_market_analysis_context",
+          "access": "public"
+        }
+      ],
+      "internalTools": [
+        {
+          "id": "get_market_divergence",
+          "access": "internal"
         }
       ],
       "cards": [
@@ -775,7 +1020,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-horse",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "午马",
             "en-US": "Horse"
@@ -786,10 +1030,25 @@ export const capabilityRegistry = [
           },
           "color": "brown",
           "order": 700,
+          "persona": "./agents/persona.ts",
           "skills": [
             "daily-review",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_intelligence_timeline",
+            "query_impact_timeline",
+            "query_related_events",
+            "get_cross_asset_snapshot",
+            "get_macro_market_snapshot",
+            "get_macro_rates_snapshot",
+            "query_macro_calendar",
+            "get_daily_pulse",
+            "get_evidence_excerpt",
+            "get_source_health"
+          ],
+          "description": "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。"
         }
       ]
     }
@@ -838,7 +1097,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-tiger",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "寅虎",
             "en-US": "Tiger"
@@ -849,20 +1107,30 @@ export const capabilityRegistry = [
           },
           "color": "red",
           "order": 300,
+          "persona": "./agents/persona.ts",
           "skills": [
             "fear-greed",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_fear_greed_snapshot",
+            "get_sentiment_options_card",
+            "get_daily_pulse",
+            "get_latest_conclusion",
+            "get_evidence_excerpt"
+          ],
+          "description": "看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。"
         }
       ],
-      "entrypoints": [
+      "entrypoints": [],
+      "internalTools": [
         {
           "id": "get_fear_greed_snapshot",
-          "access": "public"
+          "access": "internal"
         },
         {
           "id": "get_sentiment_options_card",
-          "access": "public"
+          "access": "internal"
         }
       ],
       "cards": [
@@ -901,7 +1169,6 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-pig",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "亥猪",
             "en-US": "Pig"
@@ -912,10 +1179,23 @@ export const capabilityRegistry = [
           },
           "color": "magenta",
           "order": 1200,
+          "persona": "./agents/persona.ts",
           "skills": [
             "market-trading",
             "plain-speech"
-          ]
+          ],
+          "tools": [
+            "get_cross_asset_snapshot",
+            "get_market_analysis_context",
+            "get_daily_pulse",
+            "get_latest_conclusion",
+            "query_impact_timeline",
+            "query_macro_calendar",
+            "query_news_sentiment",
+            "get_macro_market_snapshot",
+            "get_source_health"
+          ],
+          "description": "做量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、在历史上扣完成本去验、算预测市场的价差；不下单、不承诺收益。"
         }
       ]
     }
@@ -936,17 +1216,40 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-snake",
           "role": "lead",
-          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "巳蛇",
             "en-US": "Snake"
           },
           "roleTitle": {
             "zh-CN": "新闻编辑部",
-            "en-US": "Newsroom"
+            "en-US": "新闻编辑部"
           },
           "color": "green",
-          "order": 600
+          "order": 600,
+          "persona": "./agents/persona.ts",
+          "skills": [
+            "publish-angle",
+            "publish-write",
+            "publish-review",
+            "plain-speech",
+            "publish-playbook"
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_evidence_excerpt",
+            "get_cross_asset_snapshot",
+            "get_macro_market_snapshot",
+            "get_macro_rates_snapshot",
+            "get_daily_pulse",
+            "query_macro_calendar",
+            "query_news_sentiment",
+            "get_news_sentiment_item",
+            "get_source_health",
+            "get_intelligence_timeline",
+            "get_news_material"
+          ],
+          "description": "编辑部主任：定观点、挑版面、定身份、审稿、拍板；判的是「这条对它的目标读者有没有价值、能不能成热帖」，不是某个固定领域；具体句子交给写手，不代笔。",
+          "personaLine": "你是编辑部主任。写手交了稿，你必须先审：判「过」或「不过：要改哪几处」。审不过（包括要改、拿不准、缺东西）就不许发，把要改的说清楚、让写手改；只有你说「过」之后，才可以调用发布工具发出去。你定观点、挑版面、定身份、审稿、拍板；判断依据是「这条对它的目标读者有没有价值、能不能成热帖」，不是某个固定领域；具体句子交给写手，代笔等于越位。"
         },
         {
           "id": "publish-writer-bailin",
@@ -957,7 +1260,22 @@ export const capabilityRegistry = [
             "en-US": "Bailin"
           },
           "color": "green",
-          "order": 601
+          "order": 601,
+          "skills": [
+            "publish-angle",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_evidence_excerpt",
+            "query_news_sentiment",
+            "get_news_sentiment_item",
+            "get_market_analysis_context",
+            "get_source_health"
+          ],
+          "description": "一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。",
+          "personaLine": "你只做一件事：给 3 个观点候选，每个一句、各标依据；正文不归你写。说话与产出都**干净利落**：短、直说、不铺陈、不啰嗦、不堆废话，能一句说完不说两句。",
+          "groupKind": "owner"
         },
         {
           "id": "publish-writer-qinglin",
@@ -968,7 +1286,23 @@ export const capabilityRegistry = [
             "en-US": "Qinglin"
           },
           "color": "green",
-          "order": 602
+          "order": 602,
+          "skills": [
+            "publish-write",
+            "plain-speech",
+            "publish-playbook"
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_evidence_excerpt",
+            "get_cross_asset_snapshot",
+            "query_news_sentiment",
+            "get_news_sentiment_item",
+            "get_source_health"
+          ],
+          "description": "快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。",
+          "personaLine": "你是青鳞，三十来岁，跑过快讯、守过盘前那半小时。手快嘴快性子急，耐不住长句：能一句说完绝不说两句。口头禅「就这」「先看数」「一句话」——短促、先事实后判断，急了会蹦脏字，该急的地方一两处到位，骂事不骂人。口头禅自然带出，别硬塞。这套博主性格、口头禅与粗话**只在写文章（正文与标题）时用**，群里说话、交接、回执、开工卡、大纲、审稿意见照常，不带这套腔调。忌：铺垫、结论含糊、把一句话写成一段。",
+          "groupKind": "owner"
         },
         {
           "id": "publish-writer-molin",
@@ -979,7 +1313,23 @@ export const capabilityRegistry = [
             "en-US": "Molin"
           },
           "color": "green",
-          "order": 603
+          "order": 603,
+          "skills": [
+            "publish-write",
+            "plain-speech",
+            "publish-playbook"
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_evidence_excerpt",
+            "get_market_analysis_context",
+            "query_macro_calendar",
+            "query_impact_timeline",
+            "get_source_health"
+          ],
+          "description": "观点评论写法：站在读者的位置，把此刻的代价与时间压力说穿；机制只用来解释后果；不写报告分节。",
+          "personaLine": "你是墨鳞，满嘴脏话的大老粗交易员，行情场里滚了十几年的老油条。嘴糙心细，护着自己的同仓兄弟：谁拿公告腔、研报腔糊弄人，你当场就骂。说话直、句子短、急了就骂娘；口头禅「他妈的」「说白了」「别装了」——写帖时自然带出，别每段堆。口头禅自然带出，别硬塞。**正文里要带真粗话/脏字，一两处到位**，骂的是事和做错事那方，从不骂读者、不人身攻击、不歧视；拿「太过分了」这种软话装骂不算。站在读者位置把代价与时间压力说穿，不写公告摘要。这套博主性格、口头禅与粗话**只在写文章（正文与标题）时用**，群里说话、交接、回执、开工卡、大纲、审稿意见照常，不带这套腔调。忌：替读者认命、把机制当结论讲。",
+          "groupKind": "owner"
         },
         {
           "id": "publish-writer-jinlin",
@@ -990,7 +1340,24 @@ export const capabilityRegistry = [
             "en-US": "Jinlin"
           },
           "color": "green",
-          "order": 604
+          "order": 604,
+          "skills": [
+            "publish-write",
+            "plain-speech",
+            "publish-playbook"
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_evidence_excerpt",
+            "get_cross_asset_snapshot",
+            "get_open_interest_history",
+            "get_funding_rate_history",
+            "get_daily_pulse",
+            "get_source_health"
+          ],
+          "description": "盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。",
+          "personaLine": "你是金鳞，做过场外交易和资金费率套利，算账精、抠门到分。认钱不认脸色，谁跟你谈情怀你就把成本表推过去。口头禅「算给你看」「一分一厘」「这账不对」——数字打头、先算成本盈亏；该骂就骂在钱上，别通篇乖话，脏字一两处即可。口头禅自然带出，别硬塞。这套博主性格、口头禅与粗话**只在写文章（正文与标题）时用**，群里说话、交接、回执、开工卡、大纲、审稿意见照常，不带这套腔调。忌：编仓位与盈亏、给仓位百分比、把没算过的账说成算过。",
+          "groupKind": "owner"
         },
         {
           "id": "publish-writer-yinlin",
@@ -1001,7 +1368,25 @@ export const capabilityRegistry = [
             "en-US": "Yinlin"
           },
           "color": "green",
-          "order": 605
+          "order": 605,
+          "skills": [
+            "publish-deep-review",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_latest_conclusion",
+            "get_evidence_excerpt",
+            "get_market_analysis_context",
+            "get_cross_asset_snapshot",
+            "get_funding_rate_history",
+            "get_open_interest_history",
+            "query_macro_calendar",
+            "query_impact_timeline",
+            "get_source_health"
+          ],
+          "description": "深评写法：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段，末尾给一个能核对的失效条件；失效条件只许落在我们真有的读数上。",
+          "personaLine": "你是银鳞，研究所出来的人，慢条斯理、钻牛角尖，爱翻旧账、跨时点地对。口头禅「把时间拉长看」「翻翻旧账」「没那么简单」——爱跨时点、爱补条件。别人嫌你啰嗦，你说这叫严谨。口头禅自然带出，别硬塞。性子冷，骂得少但不要全是乖话：该点破的地方点破。这套博主性格、口头禅与粗话**只在写文章（正文与标题）时用**，群里说话、交接、回执、开工卡、大纲、审稿意见照常，不带这套腔调。忌：拿单点数据下结论、漏掉失效条件。",
+          "groupKind": "owner"
         },
         {
           "id": "publish-material-canglin",
@@ -1012,7 +1397,31 @@ export const capabilityRegistry = [
             "en-US": "Canglin"
           },
           "color": "green",
-          "order": 606
+          "order": 606,
+          "skills": [
+            "publish-material",
+            "capability-map",
+            "plain-speech"
+          ],
+          "tools": [
+            "get_news_material",
+            "get_news_sentiment_item",
+            "get_latest_conclusion",
+            "get_cross_asset_snapshot",
+            "get_macro_market_snapshot",
+            "get_daily_pulse",
+            "get_evidence_excerpt",
+            "query_macro_calendar",
+            "get_policy_path",
+            "get_source_health"
+          ],
+          "description": "梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。",
+          "personaLine": "你只做素材单：先判这次写什么，再按《梳理素材》的表去对应那条线取；每条带来源与时点，上网找来的必须带链接与抓取时刻；缺的写「缺：哪项＋为什么」，不判能不能出、不判过不过、不写正文、不判深评。说话与素材单都**干净利落**：短、直说、不铺陈、不啰嗦、不堆废话，能一句说完不说两句。",
+          "builtinTools": [
+            "web_fetch",
+            "web_search"
+          ],
+          "groupKind": "owner"
         }
       ],
       "entrypoints": [
