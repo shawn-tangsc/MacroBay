@@ -72,7 +72,7 @@ describe('macro-research 包声明：与产品角色表一致', () => {
     expect(readFileSync(skill, 'utf8').length).toBeGreaterThan(0)
     const modules = new Map(marketIntelligenceSkills.map((entry) => [entry.id, entry.module]))
     expect(modules.get('macro-event-analysis-skill-v1')).toBe('@capabilities/macro-research/skills/macro-event-analysis')
-    expect(existsSync(join(ROOT, 'products/market-intelligence/agents/skills/macro-event-analysis'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/market-intelligence/skills/macro-event-analysis'))).toBe(false)
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

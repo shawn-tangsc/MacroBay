@@ -17,6 +17,7 @@ export type FundsLedgerAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const FUNDS_LEDGER_GOAT_AGENT_ID = 'zodiac-goat'
@@ -24,6 +25,7 @@ export const FUNDS_LEDGER_GOAT_AGENT_ID = 'zodiac-goat'
 export const fundsLedgerAgentDeclarations: readonly FundsLedgerAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: FUNDS_LEDGER_GOAT_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }),
     roleTitle: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
     color: 'yellow', order: 800,

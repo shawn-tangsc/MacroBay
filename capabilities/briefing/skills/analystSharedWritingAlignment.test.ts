@@ -14,7 +14,7 @@ import { ANALYST_SHARED_WRITING_RULES, renderAnalystSharedWritingBlock } from '@
  * 规则正文只在代码里；任何 `SKILL.md` 里都不许再出现一份副本。
  * 规则进入旁路名册的路径由 `bypassPresetSharedWriting.test.ts` 与 roster 守卫核对。
  */
-const SKILLS_DIR = join(import.meta.dirname, '../../..', 'products/market-intelligence/agents/skills')
+const SKILLS_DIR = join(import.meta.dirname, '../../..', 'products/market-intelligence/skills')
 /** 能力包技能根（2026-12-19）：`news-sentiment-analysis` 已随申猴搬进 intelligence，产品根不再有。 */
 const CAPABILITIES_DIR = join(import.meta.dirname, '../..')
 

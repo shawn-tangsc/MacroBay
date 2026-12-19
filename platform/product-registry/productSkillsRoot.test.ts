@@ -30,7 +30,7 @@ describe('resolveProductSkillsRoot', () => {
       packaged: false,
       cwd: '/Users/dev/MacroBay',
       resourcesPath: '/Users/dev/MacroBay/node_modules/electron/dist/Electron.app/Contents/Resources',
-      exists: existsIn(['/Users/dev/MacroBay/products/market-intelligence/agents/skills'])
+      exists: existsIn(['/Users/dev/MacroBay/products/market-intelligence/skills'])
     })
     expect(resolved).toEqual({ ok: true, source: 'development', root: `/Users/dev/MacroBay/${PRODUCT_SKILLS_DEV_DIR}` })
   })
@@ -52,7 +52,7 @@ describe('resolveProductSkillsRoot', () => {
   })
 
   it('prefers the packaged directory when both exist, and the repository when not packaged', () => {
-    const both = ['/r/skills/product', '/repo/products/market-intelligence/agents/skills']
+    const both = ['/r/skills/product', '/repo/products/market-intelligence/skills']
     expect(resolveProductSkillsRoot({ packaged: true, cwd: '/repo', resourcesPath: '/r', exists: existsIn(both) }))
       .toMatchObject({ source: 'packaged' })
     expect(resolveProductSkillsRoot({ packaged: false, cwd: '/repo', resourcesPath: '/r', exists: existsIn(both) }))

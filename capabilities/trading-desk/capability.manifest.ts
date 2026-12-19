@@ -40,3 +40,5 @@ export const tradingDeskCapabilityManifest: TradingDeskCapabilityManifest = Obje
 })
 
 export { tradingDeskAgentRoles } from './agents/roles'
+
+export { tradingDeskPersona } from './agents/persona'

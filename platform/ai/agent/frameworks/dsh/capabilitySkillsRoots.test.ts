@@ -100,7 +100,7 @@ describe('真实树：技能目录名不许跨根重名', () => {
       return readdir(dir).filter((name) => exists(join(dir, name, 'SKILL.md')))
     }
     const productRoots = readdir(join(root, 'products'))
-      .map((name) => ({ label: `products/${name}/agents/skills`, dir: join(root, 'products', name, 'agents', 'skills') }))
+      .map((name) => ({ label: `products/${name}/skills`, dir: join(root, 'products', name, 'skills') }))
       .filter((entry) => existsSync(entry.dir))
     const packageRoots = readdir(join(root, 'capabilities'))
       .map((name) => ({ label: `capabilities/${name}/skills`, dir: join(root, 'capabilities', name, 'skills') }))
@@ -114,14 +114,14 @@ describe('真实树：技能目录名不许跨根重名', () => {
 describe('同名技能守卫：一个目录名在三类根里只许出现一次', () => {
   it('同一 skill 目录名在产品根与能力包根各一份 → 点名两边', () => {
     const tree = treeOf({
-      '/repo/products/market-intelligence/agents/skills': ['publish-write', 'daily-briefing'],
+      '/repo/products/market-intelligence/skills': ['publish-write', 'daily-briefing'],
       '/repo/capabilities/we-media/skills': ['publish-write', 'publish-review']
     })
     expect(duplicateSkillNamesOf([
-      { label: 'products/market-intelligence/agents/skills', dir: '/repo/products/market-intelligence/agents/skills' },
+      { label: 'products/market-intelligence/skills', dir: '/repo/products/market-intelligence/skills' },
       { label: 'capabilities/we-media/skills', dir: '/repo/capabilities/we-media/skills' }
     ], tree.readdir)).toEqual([
-      '"publish-write" 同时出现在 products/market-intelligence/agents/skills 与 capabilities/we-media/skills'
+      '"publish-write" 同时出现在 products/market-intelligence/skills 与 capabilities/we-media/skills'
     ])
   })
 
@@ -138,11 +138,11 @@ describe('同名技能守卫：一个目录名在三类根里只许出现一次'
 
   it('名字不重复时静默', () => {
     const tree = treeOf({
-      '/repo/products/p/agents/skills': ['a'],
+      '/repo/products/p/skills': ['a'],
       '/repo/capabilities/c/skills': ['b']
     })
     expect(duplicateSkillNamesOf([
-      { label: 'products/p/agents/skills', dir: '/repo/products/p/agents/skills' },
+      { label: 'products/p/skills', dir: '/repo/products/p/skills' },
       { label: 'capabilities/c/skills', dir: '/repo/capabilities/c/skills' }
     ], tree.readdir)).toEqual([])
   })

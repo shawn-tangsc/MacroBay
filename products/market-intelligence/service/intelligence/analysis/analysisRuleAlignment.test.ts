@@ -13,8 +13,8 @@ import {
   renderSharedRulesBlock
 } from './analysisSharedRules'
 
-const skillPath = fileURLToPath(new URL('../../../agents/skills/market-analysis/SKILL.md', import.meta.url))
-const profilesDir = fileURLToPath(new URL('../../../agents/skills/market-analysis/profiles/', import.meta.url))
+const skillPath = fileURLToPath(new URL('../../../skills/market-analysis/SKILL.md', import.meta.url))
+const profilesDir = fileURLToPath(new URL('../../../skills/market-analysis/profiles/', import.meta.url))
 
 const asOf = '2026-10-07T09:06:14.792Z'
 

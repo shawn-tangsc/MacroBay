@@ -28,6 +28,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rabbit",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "卯兔",
             "en-US": "Rabbit"
@@ -96,6 +97,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-dog",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "戌狗",
             "en-US": "Dog"
@@ -229,6 +231,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-ox",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "丑牛",
             "en-US": "Ox"
@@ -350,6 +353,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-goat",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "未羊",
             "en-US": "Goat"
@@ -436,6 +440,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-monkey",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "申猴",
             "en-US": "Monkey"
@@ -579,6 +584,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-dragon",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "辰龙",
             "en-US": "Dragon"
@@ -645,6 +651,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rooster",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "酉鸡",
             "en-US": "Rooster"
@@ -723,6 +730,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-rat",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "子鼠",
             "en-US": "Rat"
@@ -767,6 +775,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-horse",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "午马",
             "en-US": "Horse"
@@ -829,6 +838,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-tiger",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "寅虎",
             "en-US": "Tiger"
@@ -891,6 +901,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-pig",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "亥猪",
             "en-US": "Pig"
@@ -925,6 +936,7 @@ export const capabilityRegistry = [
         {
           "id": "zodiac-snake",
           "role": "lead",
+          "persona": "./agents/persona.ts",
           "title": {
             "zh-CN": "巳蛇",
             "en-US": "Snake"

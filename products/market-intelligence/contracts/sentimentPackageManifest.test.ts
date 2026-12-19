@@ -49,8 +49,8 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
     expect(readFileSync(skill, 'utf8').length).toBeGreaterThan(1000)
     const sectionsGuard = join(root, 'capabilities/sentiment/skills/fear-greed/fearGreedSkillSections.test.ts')
     expect(existsSync(sectionsGuard)).toBe(true)
-    expect(existsSync(join(root, 'products/market-intelligence/agents/skills/fear-greed'))).toBe(false)
-    expect(existsSync(join(root, 'products/market-intelligence/agents/agents/fearGreedSkillSections.test.ts'))).toBe(false)
+    expect(existsSync(join(root, 'products/market-intelligence/skills/fear-greed'))).toBe(false)
+    expect(existsSync(join(root, 'products/market-intelligence/skills/fearGreedSkillSections.test.ts'))).toBe(false)
   })
 
   it('id、版本、名、依赖齐全', () => {

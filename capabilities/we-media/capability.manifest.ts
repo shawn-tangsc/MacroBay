@@ -28,6 +28,7 @@ export type WeMediaAgentDeclaration = Readonly<{
   roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   color?: string
   order?: number
+  persona?: string
 }>
 
 export type WeMediaEntrypoint = Readonly<{
@@ -63,7 +64,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   agents: weMediaRoleRows.map((role) => ({
     id: role.agentId,
     ...(role.agentId === weMediaLeadRole.agentId
-      ? { role: 'lead' as const }
+      ? { role: 'lead' as const, persona: './agents/persona.ts' }
       : { role: 'deputy' as const, owner: weMediaLeadRole.agentId }),
     title: Object.freeze({ 'zh-CN': role.zh, 'en-US': role.en }),
     ...(role.moduleName === undefined ? {} : {
@@ -84,3 +85,5 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
     Object.freeze({ id: 'post-run', kind: 'drawer' as const, primary: true })
   ])
 })
+
+export { weMediaPersona } from './agents/persona'

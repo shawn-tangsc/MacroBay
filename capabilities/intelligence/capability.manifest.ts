@@ -98,3 +98,5 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
 })
 
 export { intelligenceAgentRoles } from './agents/roles'
+
+export { intelligencePersona } from './agents/persona'

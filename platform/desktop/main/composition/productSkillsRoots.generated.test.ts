@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
  * 生成物守卫：`products/generated/productSkillsRoots.ts` 必须与「现在仓里真实存在的产品技能目录」一致。
  *
  * 判据与别处的生成物一致：**重新渲染一次，与树上逐字相同**——不是比条目数。
- * 渲染实现就是 `scripts/generate-product-skills-roots.mts` 的规则（扫描 `products/<id>/agents/skills`）。
+ * 渲染实现就是 `scripts/generate-product-skills-roots.mts` 的规则（扫描 `products/<id>/skills`）。
  */
 const ROOT = process.cwd()
 const GENERATED = join(ROOT, 'products', 'generated', 'productSkillsRoots.ts')
@@ -16,8 +16,8 @@ function discover(): string[] {
   const dirs: string[] = []
   for (const entry of readdirSync(join(ROOT, 'products'), { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name === 'generated') continue
-    if (!existsSync(join(ROOT, 'products', entry.name, 'agents', 'skills'))) continue
-    dirs.push(`products/${entry.name}/agents/skills`)
+    if (!existsSync(join(ROOT, 'products', entry.name, 'skills'))) continue
+    dirs.push(`products/${entry.name}/skills`)
   }
   return dirs.sort()
 }
@@ -25,7 +25,7 @@ function discover(): string[] {
 describe('产品技能目录生成物', () => {
   it('树上的清单与重新扫描的结果逐条相同（少一个或多一个都红）', () => {
     const source = readFileSync(GENERATED, 'utf8')
-    const listed = [...source.matchAll(/'([^']+)'/gu)].map((match) => match[1]!).filter((value) => value.includes('/agents/skills'))
+    const listed = [...source.matchAll(/'([^']+)'/gu)].map((match) => match[1]!).filter((value) => value.endsWith('/skills'))
     expect(listed).toEqual(discover())
   })
 

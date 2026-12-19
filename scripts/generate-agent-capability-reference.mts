@@ -15,7 +15,7 @@ import { renderReference } from './agentCapabilityReference'
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outputPath = resolve(
   workspaceRoot,
-  'products/market-intelligence/agents/skills/intelligence-ops/reference.md'
+  'products/market-intelligence/skills/intelligence-ops/reference.md'
 )
 
 async function main(): Promise<void> {

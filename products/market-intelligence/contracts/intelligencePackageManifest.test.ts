@@ -63,7 +63,7 @@ describe('intelligence 包声明：与产品角色表一致', () => {
     const modules = new Map(marketIntelligenceSkills.map((entry) => [entry.id, entry.module]))
     expect(modules.get('news-sentiment-analysis-skill-v1'))
       .toBe('@capabilities/intelligence/skills/news-sentiment-analysis')
-    expect(existsSync(join(root, 'products/market-intelligence/agents/skills/news-sentiment-analysis'))).toBe(false)
+    expect(existsSync(join(root, 'products/market-intelligence/skills/news-sentiment-analysis'))).toBe(false)
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

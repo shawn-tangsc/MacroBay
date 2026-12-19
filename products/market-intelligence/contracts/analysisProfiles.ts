@@ -24,7 +24,7 @@ import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 export type AnalysisProfile = Readonly<{
   /** `<文件基名>@<版本>`：版本随文本走，改文本必须改这里。 */
   id: string
-  /** 相对 `agents/skills/market-analysis/profiles/` 的文件名。 */
+  /** 相对 `skills/market-analysis/profiles/` 的文件名。 */
   file: string
   object: AnalysisProfileObject
 }>

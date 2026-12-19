@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { tradingDeskCapabilityManifest } from './capability.manifest'
+import { tradingDeskAgentRoles } from './agents/roles'
 
 /**
  * trading-desk 占位包的**到期清单棘轮**（Chief 2026-12-19 派的占位范围：只做占位、不写功能）。
@@ -18,8 +19,7 @@ import { tradingDeskCapabilityManifest } from './capability.manifest'
  * 5. 双轨期产品角色表仍保留 `zodiac-pig` 一行，且仍是未启用。
  */
 const ROOT = join(import.meta.dirname, '../..')
-const PRODUCT_SKILLS = join(ROOT, 'products/market-intelligence/agents/skills')
-const AGENT_ROLES = join(ROOT, 'products/market-intelligence/contracts/agentRoles.ts')
+const PRODUCT_SKILLS = join(ROOT, 'products/market-intelligence/skills')
 
 /** 占位期不许声明的字段：声明了就要有真东西在背后。 */
 const PLACEHOLDER_UNSET_FIELDS = [
@@ -61,9 +61,9 @@ describe('trading-desk 占位包：只声明、不做事', () => {
     }
   })
 
-  it('双轨期产品角色表仍保留 zodiac-pig 一行，且仍未启用', () => {
-    const table = readFileSync(AGENT_ROLES, 'utf8')
-    expect(table).toContain("agentId: 'zodiac-pig'")
-    expect(/agentId: 'zodiac-pig'[\s\S]{0,400}?enabled: false/u.test(table)).toBe(true)
+  it('本包角色行保留 zodiac-pig 一行，且仍未启用', () => {
+    const role = tradingDeskAgentRoles.find((row) => row.agentId === 'zodiac-pig')
+    expect(role).toBeDefined()
+    expect(role?.enabled).toBe(false)
   })
 })

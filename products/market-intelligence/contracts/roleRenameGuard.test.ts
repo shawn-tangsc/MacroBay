@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 import { workLogText } from '../desktop/shared/i18n/text/pages/workLog'
-import { zodiacPersonaEntry } from '../agents/agents/zodiacPersonas'
+import { zodiacPersonaEntry } from './zodiacPersonas'
 
 /**
  * 改名守卫（用户 2026-12-11 定的「场所/机构」名字：12 只一次性换名）。

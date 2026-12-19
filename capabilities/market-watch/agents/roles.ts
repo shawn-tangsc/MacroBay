@@ -17,6 +17,7 @@ export type MarketWatchAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const MARKET_WATCH_RAT_AGENT_ID = 'zodiac-rat'
@@ -24,6 +25,7 @@ export const MARKET_WATCH_RAT_AGENT_ID = 'zodiac-rat'
 export const marketWatchAgentDeclarations: readonly MarketWatchAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: MARKET_WATCH_RAT_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '子鼠', 'en-US': 'Rat' }),
     roleTitle: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
     color: 'sky', order: 100,

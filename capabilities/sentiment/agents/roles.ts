@@ -21,6 +21,7 @@ export type SentimentAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const SENTIMENT_TIGER_AGENT_ID = 'zodiac-tiger'
@@ -28,6 +29,7 @@ export const SENTIMENT_TIGER_AGENT_ID = 'zodiac-tiger'
 export const sentimentAgentDeclarations: readonly SentimentAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: SENTIMENT_TIGER_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }),
     roleTitle: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
     color: 'red', order: 300,

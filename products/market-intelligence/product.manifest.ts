@@ -97,7 +97,7 @@ export const marketIntelligenceProductManifest = {
       id: 'market-analysis-auto-run-v1',
       title: '市场分析自动运行',
       description: '在隔离分析运行中冻结上下文并写入时间轴。',
-      module: './agents/workflows/market-analysis-auto-run-v1',
+      module: './workflows/market-analysis-auto-run-v1',
       agentIds: ['crypto-market-analyst']
     }
   ],

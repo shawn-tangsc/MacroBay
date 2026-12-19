@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ZODIAC_PERSONAS } from '../agents/agents/zodiacPersonas'
+import { ZODIAC_PERSONAS } from './zodiacPersonas'
 import { agentRoles } from './agentRoleCatalog'
 
 /**

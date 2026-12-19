@@ -9,7 +9,7 @@ import { allAgentRoles } from './agentRoleCatalog'
  * 不读环境、不判断。加一个助手只动这一处，清单那边只留一行引用。
  *
  * 每个助手的 `instructions` 都只有一句、指向自己的 skill——五段话术与推理顺序住
- * `agents/skills/<name>/SKILL.md`，两处各写一份就是两份规则。
+ * `skills/<name>/SKILL.md`，两处各写一份就是两份规则。
  */
 /**
  * 简报这条线产出通知的角色 id（手机「回复某条推送」据此把问题落回来）。

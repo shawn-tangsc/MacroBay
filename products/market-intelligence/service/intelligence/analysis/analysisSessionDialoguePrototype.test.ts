@@ -39,7 +39,7 @@ describe('四问一答的原型件', () => {
     expect(previous!.content).toContain('过去 8 小时')
     // 题面是读者面（2026-12-13 真机截图）：**任何写法指令都不许出现在这里**。
     // 「不要 JSON」「沿用，不要重复写」「用连贯的 2–4 句话说清」「第一个词不许是『依据』」
-    // 这些现在都在 `agents/skills/market-state/SKILL.md` 里，题面只留「这一问答什么」。
+    // 这些现在都在 `capabilities/market-watch/skills/market-state/SKILL.md` 里，题面只留「这一问答什么」。
     for (const instruction of ['用连贯的 2–4 句', '第一个词不许是', '不要给时段安名字', '不要 JSON']) {
       expect(previous!.content, instruction).not.toContain(instruction)
     }

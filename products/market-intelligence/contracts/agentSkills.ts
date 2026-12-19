@@ -7,7 +7,7 @@ import type { ProductSkillRegistration } from '../../../platform/product-manifes
  * 清单那边只留一行引用。
  */
 export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
-  { id: 'market-analysis-skill-v1', title: '市场影响分析', description: '使用可追溯证据生成条件式市场分析。', module: './agents/skills/market-analysis' },
+  { id: 'market-analysis-skill-v1', title: '市场影响分析', description: '使用可追溯证据生成条件式市场分析。', module: './skills/market-analysis' },
   {
     id: 'daily-brief-editor-skill-v1',
     title: '每日简报 AI 编辑',
@@ -150,6 +150,6 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'intelligence-ops-skill-v1',
     title: '情报运维',
     description: '先读后写、一次一改、凭据不经过模型。',
-    module: './agents/skills/intelligence-ops'
+    module: './skills/intelligence-ops'
   }
 ]

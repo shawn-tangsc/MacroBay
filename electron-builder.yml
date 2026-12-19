@@ -40,7 +40,7 @@ extraResources:
   # `process.resourcesPath/skills/product` 只读挂载（见 composition/productSkillsRoot.ts）。
   # **整目录拷**，所以新增一份技能不需要改这里；目标目录与运行时那个常量一字不差，
   # `productSkillsPackaging.test.ts` 守住这条对应关系。
-  - from: products/market-intelligence/agents/skills
+  - from: products/market-intelligence/skills
     to: skills/product
   # 跨能力共享技能（capabilities/shared-skills）：运行时从
   # `process.resourcesPath/skills/shared` 挂载（见 productSkillsRoot.ts）。

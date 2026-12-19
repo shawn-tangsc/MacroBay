@@ -40,7 +40,7 @@ const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
  * 「旧口径 → 新规则」自检。原来「没有代码文件就跳过整个预检」的短路，正好让这条守卫在它唯一该跑的
  * 场景（只改 SKILL.md）里从不运行：探针提交实测通过，才发现。
  */
-const SKILL_FILE = /^products\/[^/]+\/agents\/skills\/[^/]+\/SKILL\.md$/
+const SKILL_FILE = /^products\/[^/]+\/skills\/[^/]+\/SKILL\.md$/
 /**
  * 按目录扫的守卫：四条组件守卫 + 五条**全仓**守卫。
  *

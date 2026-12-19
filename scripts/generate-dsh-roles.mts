@@ -12,7 +12,7 @@ import { marketIntelligenceSkills } from '../products/market-intelligence/contra
 import { sharedSkills } from '../capabilities/shared-skills/index'
 import { agentAvatarAssets } from '../products/market-intelligence/contracts/agentAvatarAssets'
 import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
-import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacPresetPersona'
+import { zodiacPresetPersona } from '../products/market-intelligence/contracts/zodiacPresetPersona'
 
 // 侧栏分组名：小弟/写手取**主人**的模块名（用户 2026-12-11），主人自己就是自己的 title。
 // 只在这里派生一次，平台侧不再按名字猜。
@@ -26,7 +26,7 @@ const sectionNameOf = (role: (typeof allAgentRoles)[number]): string => {
   return owner
 }
 
-const productSkillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
+const productSkillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'skills')
 const sharedSkillsRoot = join(process.cwd(), 'capabilities', 'shared-skills')
 /** 能力包技能根（架构师 2026-12-18）：`capabilities/<packId>/skills/<skillDir>/SKILL.md`。 */
 const capabilitySkillsRoot = join(process.cwd(), 'capabilities')
@@ -36,13 +36,13 @@ const skillDirById = new Map<string, string>()
 /**
  * 技能 `module` → 目录名（挂载用的仍是不带前缀的 skill id 同名目录）。
  *
- * 两种写法：产品里的 `./agents/skills/<dir>`，能力包里的
+ * 两种写法：产品里的 `./skills/<dir>`，能力包里的
  * `@capabilities/<packId>/skills/<dir>`。第二种的归属包只用于校验 SKILL.md 在哪，
  * 不改目录名——改名等于改 Bot 的技能名。
  */
 function skillDirOf(skill: (typeof marketIntelligenceSkills)[number]): string | undefined {
   if (skill.module === undefined) return undefined
-  if (skill.module.startsWith('./agents/skills/')) return skill.module.slice('./agents/skills/'.length)
+  if (skill.module.startsWith('./skills/')) return skill.module.slice('./skills/'.length)
   return CAPABILITY_SKILL_MODULE.exec(skill.module)?.[2]
 }
 for (const skill of marketIntelligenceSkills) {

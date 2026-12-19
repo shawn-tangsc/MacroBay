@@ -376,7 +376,7 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
        * 散文那一支**不再写任何写法要求**（用户 2026-12-13 真机：这些句子被原样贴进读者会话）。
        *
        * 「2–4 句」「不要以『依据』开头」「引用只用时间窗口」这类是写给模型的行为约束，
-       * 已经写进 `agents/skills/market-state/SKILL.md`——那里读者看不到，而且模型每次都会读到。
+       * 已经写进 `capabilities/market-watch/skills/market-state/SKILL.md`——那里读者看不到，而且模型每次都会读到。
        * 题面只留「这一问答什么」。
        */
       : ''

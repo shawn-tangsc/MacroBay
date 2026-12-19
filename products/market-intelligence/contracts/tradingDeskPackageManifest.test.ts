@@ -58,7 +58,7 @@ describe('trading-desk 包声明：与产品角色表一致', () => {
     expect(readFileSync(skill, 'utf8').length).toBeGreaterThan(0)
     const modules = new Map(marketIntelligenceSkills.map((entry) => [entry.id, entry.module]))
     expect(modules.get('market-trading-skill-v1')).toBe('@capabilities/trading-desk/skills/market-trading')
-    expect(existsSync(join(root, 'products/market-intelligence/agents/skills/market-trading'))).toBe(false)
+    expect(existsSync(join(root, 'products/market-intelligence/skills/market-trading'))).toBe(false)
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

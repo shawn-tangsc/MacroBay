@@ -70,7 +70,7 @@ describe('briefing 包声明：与产品角色表一致', () => {
     expect(readFileSync(skill, 'utf8').length).toBeGreaterThan(0)
     const modules = new Map(marketIntelligenceSkills.map((entry) => [entry.id, entry.module]))
     expect(modules.get('daily-briefing-skill-v1')).toBe('@capabilities/briefing/skills/daily-briefing')
-    expect(existsSync(join(ROOT, 'products/market-intelligence/agents/skills/daily-briefing'))).toBe(false)
+    expect(existsSync(join(ROOT, 'products/market-intelligence/skills/daily-briefing'))).toBe(false)
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {

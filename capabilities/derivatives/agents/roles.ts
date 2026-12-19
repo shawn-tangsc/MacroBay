@@ -19,6 +19,7 @@ export type DerivativesAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const DERIVATIVES_DOG_AGENT_ID = 'zodiac-dog'
@@ -26,6 +27,7 @@ export const DERIVATIVES_DOG_AGENT_ID = 'zodiac-dog'
 export const derivativesAgentDeclarations: readonly DerivativesAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: DERIVATIVES_DOG_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }),
     roleTitle: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
     color: 'teal', avatar: 'assets/avatars/zodiac-dog.jpg', order: 1100,

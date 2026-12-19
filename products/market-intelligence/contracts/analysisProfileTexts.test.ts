@@ -13,7 +13,7 @@ import { analysisProfileTexts } from './analysisProfileTexts'
 import { analysisProfilesByCategory, analysisProfilesByModuleId } from './analysisProfiles'
 
 const root = join(__dirname, '../../..')
-const sourceDir = join(root, 'products/market-intelligence/agents/skills/market-analysis/profiles')
+const sourceDir = join(root, 'products/market-intelligence/skills/market-analysis/profiles')
 
 describe('generated analysis profile texts', () => {
   it('matches every profile markdown verbatim', () => {

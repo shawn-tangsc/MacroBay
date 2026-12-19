@@ -19,6 +19,7 @@ export type RetrospectAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'
@@ -27,6 +28,7 @@ export const RETROSPECT_HORSE_AGENT_ID = 'zodiac-horse'
 export const retrospectAgentDeclarations: readonly RetrospectAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: RETROSPECT_HORSE_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '午马', 'en-US': 'Horse' }),
     roleTitle: Object.freeze({ 'zh-CN': '复盘台', 'en-US': 'Review desk' }),
     color: 'brown', order: 700,

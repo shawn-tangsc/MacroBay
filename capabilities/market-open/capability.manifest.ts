@@ -39,3 +39,5 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
 })
 
 export { marketOpenAgentRoles } from './agents/roles'
+
+export { marketOpenPersona } from './agents/persona'

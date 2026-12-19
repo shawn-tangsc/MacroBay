@@ -18,6 +18,7 @@ export type IntelligenceAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const INTELLIGENCE_MONKEY_AGENT_ID = 'zodiac-monkey'
@@ -25,6 +26,7 @@ export const INTELLIGENCE_MONKEY_AGENT_ID = 'zodiac-monkey'
 export const intelligenceAgentDeclarations: readonly IntelligenceAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: INTELLIGENCE_MONKEY_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '申猴', 'en-US': 'Monkey' }),
     roleTitle: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
     color: 'violet', order: 900,

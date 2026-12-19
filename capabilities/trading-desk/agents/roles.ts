@@ -19,6 +19,7 @@ export type TradingDeskAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const TRADING_DESK_PIG_AGENT_ID = 'zodiac-pig'
@@ -27,6 +28,7 @@ export const TRADING_DESK_PIG_AGENT_ID = 'zodiac-pig'
 export const tradingDeskAgentDeclarations: readonly TradingDeskAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: TRADING_DESK_PIG_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }),
     roleTitle: Object.freeze({ 'zh-CN': '交易厅', 'en-US': 'Trading floor' }),
     color: 'magenta', order: 1200,

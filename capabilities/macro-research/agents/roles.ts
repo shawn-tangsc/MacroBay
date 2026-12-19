@@ -17,6 +17,7 @@ export type MacroResearchAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const MACRO_RESEARCH_DRAGON_AGENT_ID = 'zodiac-dragon'
@@ -24,6 +25,7 @@ export const MACRO_RESEARCH_DRAGON_AGENT_ID = 'zodiac-dragon'
 export const macroResearchAgentDeclarations: readonly MacroResearchAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: MACRO_RESEARCH_DRAGON_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }),
     roleTitle: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
     color: 'periwinkle', order: 500,

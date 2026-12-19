@@ -15,6 +15,7 @@ export type EventWatchAgentDeclaration = Readonly<{
   roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   color?: string
   order?: number
+  persona?: string
 }>
 
 export const EVENT_WATCH_OX_AGENT_ID = 'zodiac-ox'
@@ -22,6 +23,7 @@ export const EVENT_WATCH_OX_AGENT_ID = 'zodiac-ox'
 export const eventWatchAgentDeclarations: readonly EventWatchAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: EVENT_WATCH_OX_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '丑牛', 'en-US': 'Ox' }),
     roleTitle: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event desk' }),
     color: 'orange', order: 200

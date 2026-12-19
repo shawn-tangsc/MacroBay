@@ -20,6 +20,7 @@ export type MarketOpenAgentDeclaration = Readonly<{
   order?: number
   /** 技能 id：解析到本包 `skills/` 或 `capabilities/shared-skills/`。 */
   skills?: readonly string[]
+  persona?: string
 }>
 
 export const MARKET_OPEN_ROOSTER_AGENT_ID = 'zodiac-rooster'
@@ -27,6 +28,7 @@ export const MARKET_OPEN_ROOSTER_AGENT_ID = 'zodiac-rooster'
 export const marketOpenAgentDeclarations: readonly MarketOpenAgentDeclaration[] = Object.freeze([
   Object.freeze({
     id: MARKET_OPEN_ROOSTER_AGENT_ID, role: 'lead' as const,
+    persona: './agents/persona.ts',
     title: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }),
     roleTitle: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
     color: 'lime', order: 1000,
