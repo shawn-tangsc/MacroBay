@@ -83,3 +83,16 @@ export * from './analysis/impactDisclosurePolicy'
 export * from './analysis/previousSignificanceBaseline'
 export * from './analysis/manualRatesBrief'
 export * from './analysis/ustRatesProfile'
+
+export * from './analysis/metricDeviationContract'
+export * from './analysis/metricDeviationPrompt'
+export * from './analysis/metricDeviationService'
+export {
+  metricDeviationAnalysisKey,
+  createMetricDeviationAnalysisStore,
+  createInMemoryMetricDeviationAnalysisStorage,
+  type MetricDeviationAnalysisRow,
+  type MetricDeviationAnalysisKeyInput,
+  type MetricDeviationAnalysisStorage,
+  type MetricDeviationAnalysisStore
+} from './analysis/metricDeviationStore'
