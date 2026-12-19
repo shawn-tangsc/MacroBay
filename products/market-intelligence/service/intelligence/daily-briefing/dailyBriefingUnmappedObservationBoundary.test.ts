@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -12,7 +12,14 @@ import { describe, expect, it } from 'vitest'
  * 为什么用静态扫描而不是行为用例：那种数据今天可能一条都没有，行为用例会绿；而「接进来」这个
  * 动作在 import 那一行就发生了，静态断言才拦得住。
  */
-const ROOT = join(process.cwd(), 'products/market-intelligence/service/intelligence/daily-briefing')
+const ROOTS = [
+  { label: 'capabilities/briefing', dir: join(process.cwd(), 'capabilities/briefing') },
+  {
+    label: 'products/market-intelligence/service/intelligence/daily-briefing',
+    dir: join(process.cwd(), 'products/market-intelligence/service/intelligence/daily-briefing')
+  }
+]
+const PRODUCT_ROOT = ROOTS[1]!.dir
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
@@ -33,19 +40,21 @@ const unmappedIdentifier = /\b(?:list|read|query|get|fetch)?Unmapped[A-Za-z0-9_]
 describe('unmapped observations stay out of the daily briefing', () => {
   it('no briefing file imports or names the rendering-only unmapped interface', () => {
     const offenders: string[] = []
-    for (const file of walk(ROOT)) {
-      const code = stripComments(readFileSync(file, 'utf8'))
-      code.split('\n').forEach((line, index) => {
-        if (unmappedSpecifier.test(line) || unmappedIdentifier.test(line)) {
-          offenders.push(`${file.slice(ROOT.length + 1)}:${index + 1}: ${line.trim()}`)
-        }
-      })
+    for (const { label, dir } of ROOTS) {
+      for (const file of walk(dir)) {
+        const code = stripComments(readFileSync(file, 'utf8'))
+        code.split('\n').forEach((line, index) => {
+          if (unmappedSpecifier.test(line) || unmappedIdentifier.test(line)) {
+            offenders.push(`${label}/${relative(dir, file).split(sep).join('/')}:${index + 1}: ${line.trim()}`)
+          }
+        })
+      }
     }
     expect(offenders).toEqual([])
   })
 
   it('still reads the calendar from the standard table only', () => {
-    const localize = readFileSync(join(ROOT, 'dailyBriefingRenderLocalize.ts'), 'utf8')
+    const localize = readFileSync(join(PRODUCT_ROOT, 'dailyBriefingRenderLocalize.ts'), 'utf8')
     // 简报的日历事件来源是标准表的月查询；这条断言与「未映射不进简报」是同一件事的两面。
     expect(localize).toContain('queryMarketCalendarMonth')
   })

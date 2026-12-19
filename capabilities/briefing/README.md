@@ -152,6 +152,11 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 - 产品分析时间线集成：`hallBriefingRow.ts`、`hallBriefingMerge.ts` 与其测试、`desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts` 留产品（分析时间线展示）。
 - 旧契约/服务/UI 转发壳（`products/market-intelligence/contracts/dailyBriefing*` 等、`service/intelligence/daily-briefing/*.ts`、`desktop/pages/intelligence/*briefing*`）：指能力包公开入口，C8/C9 删壳。
 - 产品 `contracts/agentRoles.ts`、`service/intelligence/store/workLog*`、`desktop/shared/i18n/productText.ts`、`product.manifest.ts`、`service/bootstrap.ts`、`service/intelligence/intelligenceModule*.ts`：共享 7 文件仍由殿开发唯一写；产品 `productText` 中日报设置同句副本按 S9 由文案表 owner 清理，旧设置抽屉入口待 S10。
+- 同值文案双份（界面设计 W5 复签登记）：`i18n/briefingUiText.ts` 与产品 `desktop/shared/i18n/productText.ts` 的
+  `dailyBriefingGeneratedBanner` / `analysisWorkspace.conclusionDirection` / `policyPath` / `triggerOrigin.zodiac.dailyBriefing`
+  逐值同值；`i18n/briefingNotificationCopy.ts` 与产品 `desktop/shared/i18n/text/notifications.ts` 的三条日报通知
+  （failure / ready / timezone invalid）及「打开日报」动作逐值同值。产品副本待文案表 owner 按 S9 清理；
+  到期条件：S9 删产品副本后只保留能力包一份（或在此之前补产品侧逐值比对守卫）。
 - 生成物 `capabilities/generated/capabilityRegistry.ts` / `capabilitySettingsLoaders.ts` 由注册表主人统一重生成提交，本线 manifest 未再改。
 
 维护者：殿开发；归属口径：观潮项目总架构师。

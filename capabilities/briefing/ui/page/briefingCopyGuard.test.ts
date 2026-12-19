@@ -117,11 +117,11 @@ describe('briefing copy guard', () => {
   })
 
   it('finds no banned literal in the brief page files and its copy subtree', () => {
-    const root = join(process.cwd(), 'products/market-intelligence/desktop')
+    const root = join(process.cwd(), 'capabilities/briefing')
     // The rule is about the brief's own surfaces: its page files and its copy subtree. Other
     // features' copy in the same shared table is not this guard's business.
-    const pageFiles = sourceFiles(join(root, 'pages/intelligence')).filter((file) => /\/dailyBriefing/i.test(file))
-    const copyFiles = [join(root, 'shared/i18n/text/pages/dailyBriefing.ts')]
+    const pageFiles = sourceFiles(join(root, 'ui/page')).filter((file) => /\/dailyBriefing/i.test(file))
+    const copyFiles = [join(root, 'i18n/dailyBriefingText.ts')]
     const hits = [...pageFiles, ...copyFiles]
       .flatMap((file) => bannedBriefingCopy(stringLiterals(readFileSync(file, 'utf8'))).map((value) => `${file}: ${value}`))
     const subtree = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing

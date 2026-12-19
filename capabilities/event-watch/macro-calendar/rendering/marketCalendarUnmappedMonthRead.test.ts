@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
@@ -86,12 +86,13 @@ describe('边界：未映射观测只给日历渲染（不进简报、不进 AI 
     // 反向红：把 import 加进其中任一文件 → 立刻红。
     const forbidden = [
       'products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingSource.ts',
-      'products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingFactPacket.ts',
+      'capabilities/briefing/service/dailyBriefingFactPacket.ts',
       'products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts',
       'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarPublicQueryService.ts'
     ]
     const offenders: string[] = []
     for (const file of forbidden) {
+      expect(existsSync(resolve(process.cwd(), file)), file).toBe(true)
       let source: string
       try { source = readFileSync(resolve(process.cwd(), file), 'utf8') } catch { continue }
       if (source.includes('listUnmappedCalendarObservationsForRendering') || source.includes('marketCalendarUnmappedMonthRead')) {

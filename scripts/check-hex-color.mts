@@ -29,7 +29,7 @@ import { GATE_SCAN_ROOTS } from './gate-scan-roots.mts'
 const ROOT = resolve(process.cwd())
 const BASELINE_PATH = join(ROOT, 'scripts', 'hex-color-baseline.json')
 const SCAN_ROOTS = GATE_SCAN_ROOTS['check-hex-color']
-const EXCLUDED_FILES = new Set(['products/market-intelligence/desktop/pages/intelligence/dailyBriefingShareCard.css'])
+const EXCLUDED_FILES = new Set(['capabilities/briefing/ui/page/dailyBriefingShareCard.css'])
 
 function collectCssFiles(directory: string, out: string[]): void {
   for (const name of readdirSync(directory)) {

@@ -54,7 +54,7 @@ describe('日报已生成：标题带徽记', () => {
 
 describe('日报这一侧不许自己写一份徽记', () => {
   it('源码里没有 emoji 与干支的字面量（值只能来自那张表）', () => {
-    const source = readFileSync(join(__dirname, 'dailyBriefingNoticeSentences.ts'), 'utf8')
+    const source = readFileSync(join(process.cwd(), 'capabilities/briefing/service/dailyBriefingNoticeSentences.ts'), 'utf8')
     expect(source).not.toContain(badge.emoji)
     expect(source).not.toContain(badge.zodiac['zh-CN'])
     // 也不许把英文动物名写死（英文只动物名，但同样来自表）。
@@ -66,7 +66,7 @@ describe('手动「发布频道」不许自己拼一份字（用户 2026-12-04 2
   it('发布这条路上没有 emoji / 干支字面量：文字那条整份来自自动那条的同一份成品', () => {
     // 手动这条现在整条复用 `readyCopy` 产出的记录正文（title / body / reason），所以它连
     // 「徽记行」都不该自己拼——拼一次就是第二份文案。这里只钉值：写死 🐰 或「卯兔」即红。
-    const source = readFileSync(join(__dirname, 'dailyBriefingPublishToPhone.ts'), 'utf8')
+    const source = readFileSync(join(process.cwd(), 'capabilities/briefing/service/dailyBriefingPublishToPhone.ts'), 'utf8')
     expect(source).not.toContain(badge.emoji)
     expect(source).not.toContain(badge.zodiac['zh-CN'])
     expect(source).not.toContain(`'${badge.zodiac['en-US']}'`)

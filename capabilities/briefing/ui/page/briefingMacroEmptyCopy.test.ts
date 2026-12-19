@@ -170,10 +170,10 @@ describe('过去 24 小时与未来段的新六句', () => {
  */
 describe('长句键只给导出与海报', () => {
   it('is referenced only by the markdown export and the share poster', () => {
-    const root = join(process.cwd(), 'products/market-intelligence')
+    const root = join(process.cwd(), 'capabilities/briefing')
     const allowed = new Set([
       'contracts/dailyBriefingMarkdown.ts',
-     'desktop/pages/intelligence/DailyBriefingShareCard.tsx'
+      'ui/page/DailyBriefingShareCard.tsx'
     ])
     const offenders: string[] = []
     const visit = (directory: string): void => {
@@ -183,7 +183,7 @@ describe('长句键只给导出与海报', () => {
         if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.tsx')) continue
         if (entry.name.endsWith('.test.ts') || entry.name.endsWith('.test.tsx')) continue
         const relative = full.slice(root.length + 1)
-        if (relative === 'desktop/shared/i18n/text/pages/dailyBriefing.ts') continue
+        if (relative === 'i18n/dailyBriefingText.ts') continue
         /* 只认**文案键引用**（`text.` / `labels.`）；`dailyBriefingDocument` 里那个 `pastWindow.counts`
            是选取结果对象的字段，不是文案键，别误伤。 */
         if (/(?:text|labels)\.pastWindow\.counts/.test(readFileSync(full, 'utf8')) && !allowed.has(relative)) {

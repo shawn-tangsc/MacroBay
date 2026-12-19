@@ -40,9 +40,9 @@ describe('mergeBaseline', () => {
  */
 describe('capture-only surfaces', () => {
   it('exempts the poster capture window and nothing else that carries the same sentence', () => {
-    expect(isCaptureOnlySurface('products/market-intelligence/desktop/pages/intelligence/BriefingPosterWindow.tsx')).toBe(true)
-    expect(isCaptureOnlySurface('products/market-intelligence/desktop/pages/intelligence/DailyBriefingPage.tsx')).toBe(false)
-    expect(isCaptureOnlySurface('products/market-intelligence/desktop/pages/intelligence/SomePanel.tsx')).toBe(false)
+    expect(isCaptureOnlySurface('capabilities/briefing/ui/page/BriefingPosterWindow.tsx')).toBe(true)
+    expect(isCaptureOnlySurface('capabilities/briefing/ui/page/DailyBriefingPage.tsx')).toBe(false)
+    expect(isCaptureOnlySurface('capabilities/briefing/ui/page/SomePanel.tsx')).toBe(false)
   })
 
   it('names only files that still exist', () => {

@@ -57,8 +57,8 @@ type Finding = { file: string; line: number; key: string }
  *   页面自己截图导出、推图都用这一块。
  */
 const CAPTURE_ONLY_SURFACES: readonly string[] = [
-  'products/market-intelligence/desktop/pages/intelligence/BriefingPosterWindow.tsx',
-  'products/market-intelligence/desktop/pages/intelligence/DailyBriefingShareHost.tsx'
+  'capabilities/briefing/ui/page/BriefingPosterWindow.tsx',
+  'capabilities/briefing/ui/page/DailyBriefingShareHost.tsx'
 ]
 
 /** 纯函数：这个文件是不是截图面（相对仓库根、`/` 分隔）。 */

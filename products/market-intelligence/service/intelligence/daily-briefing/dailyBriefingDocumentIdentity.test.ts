@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -10,12 +10,12 @@ import { describe, expect, it } from 'vitest'
  * 就会把今晚那种「列表说这一期、详情按另一期查」重新引回来。静态查比行为用例更早失效——
  * 它在有人新写一个读库的地方时就能红。
  */
-const ROOT = join(process.cwd(), 'products/market-intelligence')
+const ROOTS = ['capabilities/briefing', 'products/market-intelligence']
 const ALLOWED = new Set([
-  'service/intelligence/daily-briefing/dailyBriefingStore.ts',
+  'capabilities/briefing/service/dailyBriefingStore.ts',
   // 读那一半从 store 里分出去了（文件超行数），仍然是同一条读取路径，不是第二个读点。
-  'service/intelligence/daily-briefing/dailyBriefingStoreRow.ts',
-  'service/intelligence/daily-briefing/dailyBriefingStorageMigration.ts'
+  'capabilities/briefing/service/dailyBriefingStoreRow.ts',
+  'capabilities/briefing/service/dailyBriefingStorageMigration.ts'
 ])
 
 function* walk(dir: string): Generator<string> {
@@ -28,10 +28,10 @@ function* walk(dir: string): Generator<string> {
 
 describe('the document is parsed in exactly one place', () => {
   it('has no second reader of document_json outside the store and its migration', () => {
-    const offenders = [...walk(ROOT)]
+    const offenders = ROOTS.flatMap((root) => [...walk(join(process.cwd(), root))])
       .filter((file) => readFileSync(file, 'utf8').includes('document_json'))
-      .map((file) => file.slice(ROOT.length + 1))
-      .filter((relative) => !ALLOWED.has(relative))
+      .map((file) => relative(process.cwd(), file).split(sep).join('/'))
+      .filter((file) => !ALLOWED.has(file))
     expect(offenders).toEqual([])
   })
 })

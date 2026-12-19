@@ -179,8 +179,8 @@ describe('the retired ETF source has no read point left', () => {
     // 用户 2026-11-13：日报回溯改读 CryptoETF。旧源**先不删**（它自己的注册数据还在），但
     // 读取点与 provenance 里不许再出现旧地址。反向红：把 sourceUrl 改回旧源 → 这段立刻红。
     const readPathFiles = [
-      'products/market-intelligence/service/intelligence/public-query/etfHistoryAsOf.ts',
-      'products/market-intelligence/service/intelligence/public-query/dailyBriefBackfill.ts'
+      'capabilities/briefing/read/etfHistoryAsOf.ts',
+      'capabilities/briefing/read/dailyBriefBackfill.ts'
     ]
     const offenders: string[] = []
     for (const file of readPathFiles) {
