@@ -5,6 +5,7 @@ import type {
   EventSourceWritesRead,
   MacroCalendarInterpretationInput, MacroCalendarInterpretationView,
   MacroEconomicCalendarManualValueResult, MacroEconomicCalendarReleaseTimeResult,
+  MacroEconomicCalendarEventView,
   MarketCalendarPage, MarketCalendarQuery, MarketCalendarRefreshResult, MarketCalendarScope,
   RequestCalendarBackfillInput, RequestCalendarBackfillResult, RequestTodayBackfillResult,
   SetMacroEconomicCalendarManualValueInput, SetMacroEconomicCalendarReleaseTimeInput,
@@ -74,4 +75,28 @@ export type CalendarMarketClientPort = Readonly<{
   queryValueRevisions: (input: Readonly<{ countryCode: string; metricKey: string
     periodKey: string; firstScheduledDate: string }>) => Promise<CalendarValueRevisionRead>
   queryUnmappedMonth: (input: Readonly<{ month: string; locale: 'zh-CN' | 'en-US' }>) => Promise<UnmappedMonthView>
+}>
+
+/** 看板日历源行读口的月读结果（产品 IPC 客户端只提供结构部分）。 */
+export type MacroEconomicCalendarMonthResult =
+  | { state: 'available'; asOf: string; events: readonly MacroEconomicCalendarEventView[] }
+  | { state: 'unavailable'; failureCode: string }
+
+/** 「手动触发丑牛播报」的接口形状（真客户端仍留产品）。 */
+export type CalendarPushUpcomingView =
+  | Readonly<{ state: 'empty' }>
+  | Readonly<{ state: 'sent'; channels: readonly string[] }>
+  | Readonly<{ state: 'failed'; reasonCode?: string }>
+
+/** 发送通道就绪度（由挂载处的「发送就绪」hook 提供，能力包只按同一判据决定是否摆按钮）。 */
+export type CalendarPushReadiness =
+  | Readonly<{ state: 'unknown' }>
+  | Readonly<{ state: 'ready' }>
+  | Readonly<{ state: 'unavailable' }>
+
+/** 面板视图里这一块只读的两个字段（来源启停投影）。 */
+export type CalendarSourcesPanelView = Readonly<{
+  providers: readonly Readonly<{
+    sources: readonly Readonly<{ sourceId: string; enabled: boolean }>[]
+  }>[]
 }>
