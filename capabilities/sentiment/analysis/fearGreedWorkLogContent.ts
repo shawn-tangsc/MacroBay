@@ -1,4 +1,4 @@
-import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
+import { fearGreedBandLabels } from '../contracts/fearGreedLabels'
 
 /**
  * 殿上「寅虎 · 恐惧贪婪」那一行的内容：**一条记录一个读数**（用户 2026-12-11 定）。
@@ -28,7 +28,7 @@ export type FearGreedWorkLogContent = Readonly<{
 }>
 
 const bandName = (key: string | undefined): string | undefined =>
-  key === undefined ? undefined : readableFactValueName(analysisModelVocabulary, 'fear-greed-band', key)
+  key === undefined ? undefined : (fearGreedBandLabels as Readonly<Record<string, string>>)[key]
 
 export function fearGreedWorkLogContent(
   facts: readonly FearGreedWorkLogFact[],

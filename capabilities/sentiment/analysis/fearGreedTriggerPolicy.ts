@@ -1,4 +1,4 @@
-import type { FearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSnapshotBucket } from '../contracts/fearGreedQueryContracts'
 
 /**
  * 恐惧与贪婪什么时候叫醒一次分析。

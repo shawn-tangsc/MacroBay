@@ -1,10 +1,11 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import {
-  computeOptionSkew, type DeribitChainSnapshot, type DeribitDvolClient, type DeribitOptionsClient
-} from '@capabilities/sentiment'
-import type { DvolPointStore, OptionSkewPointStore } from '@capabilities/sentiment'
-import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
+import { computeOptionSkew } from '../option-skew/optionSkewCalculator'
+import type { DeribitChainSnapshot, DeribitOptionsClient } from '../option-skew/deribitOptionsClient'
+import type { DeribitDvolClient } from '../option-skew/deribitDvolClient'
+import type { DvolPointStore } from '../store/deribitDvolStore'
+import type { OptionSkewPointStore } from '../store/optionSkewPointStore'
+import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from '../option-skew/optionSkewPolicy'
 import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '@capabilities/event-watch/browser'
 import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '@capabilities/event-watch/browser'
 
@@ -45,6 +46,9 @@ export function createOptionSkewRuntime(deps: {
   store: OptionSkewPointStore
   client: DeribitOptionsClient
   isEnabled: () => Promise<boolean>
+  /** 产品身份与作业 id 由装配方注入（能力包不写产品 id）。 */
+  productId: string
+  jobId: string
   now?: () => string
   log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string }>) => void
   /**
@@ -226,14 +230,14 @@ export function createOptionSkewRuntime(deps: {
 
   async function sync(): Promise<void> {
     if (!(await enabled())) {
-      deps.jobRuntime.removeSchedule?.(optionSkewPolicy.jobId)
+      deps.jobRuntime.removeSchedule?.(deps.jobId)
       return
     }
     deps.jobRuntime.setSchedule({
-      id: optionSkewPolicy.jobId,
+      id: deps.jobId,
       owner: 'product',
-      productId: optionSkewPolicy.productId,
-      handlerId: optionSkewPolicy.jobId,
+      productId: deps.productId,
+      handlerId: deps.jobId,
       title: 'Collect the BTC option skew',
       audience: 'user',
       trigger: { kind: 'interval', intervalMs: optionSkewPolicy.intervalMs, anchor: 'lastComplete' },
@@ -248,7 +252,7 @@ export function createOptionSkewRuntime(deps: {
     },
     sync,
     start() {
-      deps.jobRuntime.registerHandler(optionSkewPolicy.jobId, async (_payload, context) => {
+      deps.jobRuntime.registerHandler(deps.jobId, async (_payload, context) => {
         const result = await run()
         await context.log({
           level: result.state === 'recorded' ? 'info' : 'warn',

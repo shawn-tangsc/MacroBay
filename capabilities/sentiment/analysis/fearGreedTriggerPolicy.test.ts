@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { FearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSnapshotBucket } from '../contracts/fearGreedQueryContracts'
 import {
   decideFearGreedIndexTrigger,
   decideFearGreedSkewTrigger,

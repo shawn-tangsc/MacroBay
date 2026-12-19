@@ -6,10 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   OPTIONS_EXPIRY_WRITE_PORT_UNREGISTERED_CODE,
   resetOptionsExpiryWritePortForTests
-} from '@capabilities/sentiment'
+} from '../contracts/optionsExpiryWritePort'
 
-import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { wireOptionSkew } from './optionSkewWiring'
+
+const PRODUCT_ID = 'demo-product'
+const JOB_ID = 'demo.collect-option-skew'
 
 async function tempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'option-skew-wiring-'))
@@ -42,6 +44,8 @@ describe('option skew wiring: startup catch-up', () => {
     const dataDir = await tempDir()
     const jobRuntime = jobRuntimeStub()
     const wiring = wireOptionSkew({
+      productId: PRODUCT_ID,
+      jobId: JOB_ID,
       jobRuntime: jobRuntime as never,
       platformFetch: unusedFetch,
       dataDir,
@@ -53,7 +57,7 @@ describe('option skew wiring: startup catch-up', () => {
     await wiring.ready
     // 启动补跑是自动路径：要进启动静默窗，所以第二个参数必须带上 defer
     expect(jobRuntime.enqueueManual).toHaveBeenCalledWith(
-      OPTION_SKEW_COLLECT_JOB_ID,
+      JOB_ID,
       { deferDuringStartupQuiet: true }
     )
   })
@@ -65,6 +69,8 @@ describe('option skew wiring: startup catch-up', () => {
     }), 'utf8')
     const jobRuntime = jobRuntimeStub()
     const wiring = wireOptionSkew({
+      productId: PRODUCT_ID,
+      jobId: JOB_ID,
       jobRuntime: jobRuntime as never,
       platformFetch: unusedFetch,
       dataDir,
@@ -81,6 +87,8 @@ describe('option skew wiring: startup catch-up', () => {
     const dataDir = await tempDir()
     const jobRuntime = jobRuntimeStub()
     const wiring = wireOptionSkew({
+      productId: PRODUCT_ID,
+      jobId: JOB_ID,
       jobRuntime: jobRuntime as never,
       platformFetch: unusedFetch,
       dataDir,
@@ -98,6 +106,8 @@ describe('option skew wiring: startup catch-up', () => {
     await writeFile(join(dataDir, 'option-skew-points.json'), '{ corrupt', 'utf8')
     const jobRuntime = jobRuntimeStub()
     const wiring = wireOptionSkew({
+      productId: PRODUCT_ID,
+      jobId: JOB_ID,
       jobRuntime: jobRuntime as never,
       platformFetch: unusedFetch,
       dataDir,
@@ -113,6 +123,8 @@ describe('option skew wiring: startup catch-up', () => {
   it('throws at assembly when the options-expiry write port is unbound (never silently drops snapshots)', () => {
     resetOptionsExpiryWritePortForTests()
     expect(() => wireOptionSkew({
+      productId: PRODUCT_ID,
+      jobId: JOB_ID,
       jobRuntime: jobRuntimeStub() as never,
       platformFetch: unusedFetch,
       dataDir: '/tmp/option-skew-unbound',

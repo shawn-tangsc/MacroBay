@@ -14,7 +14,7 @@ import { writeOptionsExpiryRound } from '@capabilities/event-watch'
 import { readOptionsExpiryMonthSchedule, writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 import { buildOptionSkewChainFixture, type DeribitChainSnapshot, type DeribitOptionsClient } from '@capabilities/sentiment'
 import { createOptionSkewPointStore, EMPTY_OPTION_SKEW_STORE, readFetchFailureCode, type OptionSkewPointStore } from '@capabilities/sentiment'
-import { createOptionSkewRuntime } from './optionSkewRuntime'
+import { createOptionSkewRuntime } from '@capabilities/sentiment'
 
 /**
  * **链抓到了、偏斜算不出来，不等于「这一轮没采到」**（架构师 2026-11-25 的必修）。
@@ -85,6 +85,8 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
     // 只有 25 天的到期 → 插不出 30 天的 25Δ 括号：偏斜算不出来，但链是抓到的。
     const fixture = buildOptionSkewChainFixture({ expiriesInDays: [25], baseVols: [52] })
     const runtime = createOptionSkewRuntime({
+      productId: 'market-intelligence',
+      jobId: 'market-intelligence.collect-option-skew',
       jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
       store,
       client: {
@@ -127,6 +129,8 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
     const store = realStore()
     await store.load()
     const failing = createOptionSkewRuntime({
+      productId: 'market-intelligence',
+      jobId: 'market-intelligence.collect-option-skew',
       jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
       store,
       client: {
@@ -142,6 +146,8 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
     // 下一轮抓到了：链的失败码清掉（哪怕偏斜还是算不出来）。
     const fixture = buildOptionSkewChainFixture({ expiriesInDays: [25], baseVols: [52] })
     const recovered = createOptionSkewRuntime({
+      productId: 'market-intelligence',
+      jobId: 'market-intelligence.collect-option-skew',
       jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
       store,
       client: {
@@ -188,6 +194,8 @@ function runtimeWith(input: {
   expirySnapshots?: Readonly<{ write: (rows: readonly OptionsExpirySnapshot[]) => number; writeMonths: (months: readonly OptionsExpirySourceMonth[], observedAt: string) => number; purge: (today: string) => number }>
 }) {
   return createOptionSkewRuntime({
+      productId: 'market-intelligence',
+      jobId: 'market-intelligence.collect-option-skew',
     jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
     store: input.store,
     client: {

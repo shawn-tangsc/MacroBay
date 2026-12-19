@@ -14,6 +14,8 @@ import { optionSkewPolicy } from './optionSkewPolicy'
  */
 import type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '../contracts/dvolContracts'
 
+export type { DeribitDvolClient, DvolFailureCode, DvolIndex, DvolReading, DvolSnapshot } from '../contracts/dvolContracts'
+
 const REQUEST_TIMEOUT_MS = 30_000
 
 /** 指数名是 Deribit 自己的：`btcdvol_usdc` / `ethdvol_usdc`（DVOL 就发布在这两个名字下）。 */

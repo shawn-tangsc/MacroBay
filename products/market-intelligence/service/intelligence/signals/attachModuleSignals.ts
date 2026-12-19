@@ -7,7 +7,7 @@ import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macr
 import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCardPolicy'
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { createCapitalStablecoinSignalQuery } from './capitalStablecoinSignal'
-import { createFearGreedSignalQuery } from './fearGreedSignal'
+import { createFearGreedSignalQuery } from '@capabilities/sentiment'
 import { createUstRatesSignalQuery } from './ustRatesSignal'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'

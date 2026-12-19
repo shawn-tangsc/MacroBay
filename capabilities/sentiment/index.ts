@@ -8,6 +8,17 @@
  */
 export { parseAlternativeFearGreedPayload } from './sources/alternativeFearGreedParser'
 
+export * from './analysis/fearGreedTriggerPolicy'
+export * from './analysis/fearGreedSignal'
+export * from './analysis/fearGreedWorkLogContent'
+export * from './analysis/fearGreedWorkLogContentOfRun'
+export {
+  wireOptionSkew, type OptionSkewWiring, type OptionSkewWiringDeps
+} from './jobs/optionSkewWiring'
+export {
+  createOptionSkewRuntime, needsStartupCatchUp, type OptionSkewRunResult, type OptionSkewRuntime
+} from './jobs/optionSkewRuntime'
+
 export * from './contracts'
 export * from './option-skew/optionSkewPolicy'
 export * from './store/optionSkewPointStore'

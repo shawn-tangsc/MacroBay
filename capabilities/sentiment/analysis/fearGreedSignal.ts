@@ -1,9 +1,10 @@
-import type { SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
-import type { FearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
-import { buildSignalDedupeKey, isCanonicalSignalTime, moduleSignalPolicy, type ModuleSignal, type SignalCadence, type SignalSeverity } from '../../../contracts/moduleSignal'
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import { decideFearGreedTriggers, fearGreedTriggerPolicy, type FearGreedTriggerHit, type FearGreedTriggerRuleId } from '../analysis/fearGreedTriggerPolicy'
-import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
+import type { FearGreedSnapshotBucket } from '../contracts/fearGreedQueryContracts'
+import type { SentimentOptionsCardResult } from '../contracts/sentimentOptionsContracts'
+import {
+  buildSignalDedupeKey, isCanonicalSignalTime, moduleSignalContract, withRuleWindow,
+  type ModuleSignal, type ModuleSignalProducer, type SignalCadence, type SignalSeverity, type SignalWithWindow
+} from '@capabilities/shared-contracts'
+import { decideFearGreedTriggers, fearGreedTriggerPolicy, type FearGreedTriggerHit, type FearGreedTriggerRuleId } from './fearGreedTriggerPolicy'
 
 /**
  * 恐惧与贪婪什么时候叫醒一次分析：把判定函数的结果组装成模块信号。
@@ -33,7 +34,7 @@ export type FearGreedRule = Readonly<{
 }>
 
 export const fearGreedSignalPolicy = Object.freeze({
-  moduleId: 'fear-greed',
+  moduleId: 'fear-greed' as const,
   /**
    * 日历日：指数与偏斜都是**每天一个桶**（周末也有指数的日读数），不是交易所交易日。
    * 用 `trading-day` 会让「前一日」在周末被读成上一个交易日，跨三天却报一天。
@@ -78,7 +79,7 @@ export type FearGreedSignalReadings = Readonly<{
 }>
 
 /** 一条「这一路判不了」的信号：只写覆盖数，不写读数。 */
-function buildUnavailable(rule: FearGreedRule, observedAt: string, coveredDays: number): ModuleSignal | undefined {
+function buildUnavailable(rule: FearGreedRule, observedAt: string, coveredDays: number): ModuleSignal<'fear-greed'> | undefined {
   return buildSignal({
     rule,
     observedAt,
@@ -94,7 +95,7 @@ function buildUnavailable(rule: FearGreedRule, observedAt: string, coveredDays: 
  * `readings === undefined` 表示这一路**读不到**（读炸了），与「读到了但不够两天」是两件事：
  * 前者一条读数都没有，后者有一条——两者的 `coveredDays` 都照实写。
  */
-export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefined, asOf: string): readonly ModuleSignal[] {
+export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefined, asOf: string): readonly ModuleSignal<'fear-greed'>[] {
   const indexInstant = instantOf(readings?.index?.day) ?? canonicalOrUndefined(asOf)
   if (indexInstant === undefined) return Object.freeze([])
 
@@ -113,7 +114,7 @@ export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefi
     })
   })
 
-  const signals: ModuleSignal[] = []
+  const signals: ModuleSignal<'fear-greed'>[] = []
   for (const rule of fearGreedSignalPolicy.rules) {
     const instant = indexInstant
     const leg = readings?.index
@@ -133,7 +134,7 @@ export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefi
 }
 
 /** 整路读不到时的两条 `unavailable`（读炸、卡片整块不可用）：0/1 是如实的覆盖数。 */
-export function fearGreedUnavailableSignals(asOf: string): readonly ModuleSignal[] {
+export function fearGreedUnavailableSignals(asOf: string): readonly ModuleSignal<'fear-greed'>[] {
   return buildFearGreedSignals(undefined, asOf)
 }
 
@@ -177,9 +178,9 @@ export function fearGreedReadingsFromCard(result: SentimentOptionsCardResult): F
  */
 export function createFearGreedSignalQuery(deps: Readonly<{
   readCard: (input: Readonly<{ asOf: string }>) => Promise<SentimentOptionsCardResult>
-}>): ModuleSignalProducer {
+}>): ModuleSignalProducer<'fear-greed'> {
   return {
-    async query(input): Promise<readonly SignalWithWindow[]> {
+    async query(input): Promise<readonly SignalWithWindow<'fear-greed'>[]> {
       let result: SentimentOptionsCardResult | undefined
       try {
         result = await deps.readCard({ asOf: input.asOf })
@@ -203,7 +204,7 @@ function buildSignal(input: Readonly<{
   severity: SignalSeverity
   readiness: 'available' | 'unavailable'
   values: Readonly<Record<string, number>>
-}>): ModuleSignal | undefined {
+}>): ModuleSignal<'fear-greed'> | undefined {
   const dedupeKey = buildSignalDedupeKey({
     moduleId: fearGreedSignalPolicy.moduleId,
     ruleId: input.rule.ruleId,
@@ -214,7 +215,7 @@ function buildSignal(input: Readonly<{
   })
   if (dedupeKey === undefined) return undefined
   return Object.freeze({
-    version: moduleSignalPolicy.version,
+    version: moduleSignalContract.version,
     moduleId: fearGreedSignalPolicy.moduleId,
     ruleId: input.rule.ruleId,
     asset: null,
@@ -225,7 +226,7 @@ function buildSignal(input: Readonly<{
     dedupeKey,
     readiness: input.readiness,
     triggerOwner: 'module-signal'
-  }) satisfies ModuleSignal
+  }) satisfies ModuleSignal<'fear-greed'>
 }
 
 /** 读数所属那一天（00:00Z）。日期不合规就是 `undefined`，不猜。 */

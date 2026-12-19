@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  buildOptionSkewChainFixture, type DeribitChainSnapshot, type DeribitOptionsClient, type OptionSkewChainFixture
-} from '@capabilities/sentiment'
-import type { OptionSkewPointStore } from '@capabilities/sentiment'
-import type { OptionSkewPoint } from './optionSkewPolicy'
+import { buildOptionSkewChainFixture, type OptionSkewChainFixture } from '../option-skew/optionSkewChainFixture'
+import type { DeribitChainSnapshot, DeribitOptionsClient } from '../option-skew/deribitOptionsClient'
+import type { OptionSkewPointStore } from '../store/optionSkewPointStore'
+import type { OptionSkewPoint } from '../option-skew/optionSkewPolicy'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 
 /** 一条可用的链快照：BTC 一定有；到期聚合读 `chains`（R46 §5）。 */
@@ -71,6 +70,8 @@ describe('option skew runtime', () => {
     const { store, points } = memoryStore()
     const fixture = buildOptionSkewChainFixture()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning(availableSnapshot(fixture, new Date(NOW_MS).toISOString())),
@@ -106,6 +107,8 @@ describe('option skew runtime', () => {
       }
     }
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning(availableSnapshot(buildOptionSkewChainFixture(), new Date(NOW_MS).toISOString())),
@@ -120,6 +123,8 @@ describe('option skew runtime', () => {
   it('keeps the skew point when the DVOL fetch explodes', async () => {
     const { store, points } = memoryStore()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning(availableSnapshot(buildOptionSkewChainFixture(), new Date(NOW_MS).toISOString())),
@@ -137,6 +142,8 @@ describe('option skew runtime', () => {
     const { store, points } = memoryStore()
     const fetchChain = vi.fn()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: { fetchChain, probe: async () => ({ state: 'available' }) },
@@ -150,6 +157,8 @@ describe('option skew runtime', () => {
   it('records the failure cause and writes no point when the venue is unreachable', async () => {
     const { store, points, failures } = memoryStore()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning({ state: 'unavailable', failureCode: 'connection-unavailable' }),
@@ -165,6 +174,8 @@ describe('option skew runtime', () => {
     const { store, points, failures } = memoryStore()
     const fixture = buildOptionSkewChainFixture({ expiriesInDays: [25], baseVols: [52] })
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning(availableSnapshot(fixture, new Date(NOW_MS).toISOString())),
@@ -180,6 +191,8 @@ describe('option skew runtime', () => {
     const jobRuntime = jobRuntimeStub()
     let enabled = true
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntime as never,
       store,
       client: clientReturning({ state: 'unavailable', failureCode: 'connection-unavailable' }),
@@ -187,19 +200,21 @@ describe('option skew runtime', () => {
     })
     runtime.start()
     await vi.waitFor(() => expect(jobRuntime.setSchedule).toHaveBeenCalled())
-    expect(jobRuntime.registerHandler).toHaveBeenCalledWith('market-intelligence.collect-option-skew', expect.any(Function))
+    expect(jobRuntime.registerHandler).toHaveBeenCalledWith('probe.collect-option-skew', expect.any(Function))
     const definition = jobRuntime.setSchedule.mock.calls[0]?.[0] as { trigger: { intervalMs: number } }
     expect(definition.trigger.intervalMs).toBe(60 * 60_000)
 
     enabled = false
     await runtime.sync()
-    expect(jobRuntime.removeSchedule).toHaveBeenCalledWith('market-intelligence.collect-option-skew')
+    expect(jobRuntime.removeSchedule).toHaveBeenCalledWith('probe.collect-option-skew')
   })
 
   it('probes through the client without pulling a chain', async () => {
     const { store } = memoryStore()
     const probe = vi.fn(async () => ({ state: 'available' as const }))
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: { fetchChain: vi.fn(), probe },
@@ -234,6 +249,8 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
     const purged: string[] = []
     const { store } = memoryStore()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning(snapshot),
@@ -254,6 +271,8 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
     const writes: unknown[][] = []
     const { store, failures } = memoryStore()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning({ state: 'unavailable', failureCode: 'connection-unavailable' }),
@@ -280,6 +299,8 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
     const logs: string[] = []
     const { store } = memoryStore()
     const runtime = createOptionSkewRuntime({
+      productId: 'probe-product',
+      jobId: 'probe.collect-option-skew',
       jobRuntime: jobRuntimeStub() as never,
       store,
       client: clientReturning({

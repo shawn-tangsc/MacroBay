@@ -10,6 +10,7 @@ export * from './contracts/sentimentVolatilityWindow'
 export * from './contracts/fearGreedWorkRecord'
 export * from './contracts/publicQueryMethods'
 export * from './contracts/dvolContracts'
+export * from './contracts/fearGreedLabels'
 
 /**
  * 恐惧贪婪日频读数的新鲜度窗口（36 小时 = 容忍漏发一次日更）。

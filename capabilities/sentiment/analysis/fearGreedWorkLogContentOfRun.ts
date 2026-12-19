@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { fearGreedWorkLogContent, type FearGreedWorkLogFact } from '../analysis/fearGreedWorkLogContent'
+import { fearGreedWorkLogContent, type FearGreedWorkLogFact } from './fearGreedWorkLogContent'
 
 /**
  * 寅虎那一行的**运行级**入口（Chief 2026-12-11）：给写点层一行调用就能拿到本跑的内容。

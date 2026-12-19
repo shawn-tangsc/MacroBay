@@ -1,5 +1,6 @@
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../../../contracts/marketAnalysisContracts'
 import type { MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
+import { fearGreedBandLabels } from '@capabilities/sentiment/browser'
 
 /**
  * The words the model reads.
@@ -116,13 +117,7 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
    * 档位是**值**，不是标识符：`extreme-fear` 落进中文结论里没人读得懂。
    * 五个词与卡片弧下方的档位词同义，边界只有一个来源（`resolveFearGreedSnapshotBucket`）。
    */
-  fearGreedBand: Object.freeze({
-    'extreme-fear': '极端恐惧',
-    'fear': '恐惧',
-    'neutral': '中性',
-    'greed': '贪婪',
-    'extreme-greed': '极端贪婪'
-  }),
+  fearGreedBand: fearGreedBandLabels,
   positioningState: Object.freeze({
     'deleveraging': '去杠杆 · 多头减仓',
     'short-crowded': '空头拥挤',
