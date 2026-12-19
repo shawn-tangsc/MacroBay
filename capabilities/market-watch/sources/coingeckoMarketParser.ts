@@ -1,5 +1,4 @@
-import type { MetricIntelligenceEventDraft, MetricSurpriseDirection } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceConfig, MetricIntelligenceEventDraft, MetricSurpriseDirection } from '@capabilities/data-sources'
 
 export const COINGECKO_GLOBAL_METRIC_VERSION = 'coingecko-global-v1'
 

@@ -1,5 +1,5 @@
-import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import { extractBaseAsset } from '@capabilities/data-sources'
+import type { IntelligenceSourceConfig, MetricIntelligenceEventDraft } from '@capabilities/data-sources'
 
 type BinanceTickerPayload = {
   symbol?: string
@@ -57,14 +57,4 @@ export function parseBinanceSpotMarketPayload(
   }
 
   return drafts
-}
-
-export function extractBaseAsset(symbol: string): string {
-  const normalized = symbol.toUpperCase()
-  for (const quote of ['USDT', 'USDC', 'BUSD', 'USD', 'BTC', 'ETH']) {
-    if (normalized.endsWith(quote) && normalized.length > quote.length) {
-      return normalized.slice(0, -quote.length)
-    }
-  }
-  return normalized
 }

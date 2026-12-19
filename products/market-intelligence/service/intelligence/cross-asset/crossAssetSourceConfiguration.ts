@@ -1,15 +1,6 @@
-import { crossAssetPolicy } from './crossAssetPolicy'
-
-export function createCrossAssetSourceConfiguration(deps: {
-  profileStore: { getProfile: (sourceId: string) => Promise<unknown>; resolveProfile: (sourceId: string) => Promise<unknown> }
-}) {
-  return { async read(): Promise<{ state: 'configured' | 'default'; enabled: boolean } | { state: 'unknown' }> {
-    try {
-      const saved = await deps.profileStore.getProfile(crossAssetPolicy.sourceId)
-      const profile = saved === undefined ? await deps.profileStore.resolveProfile(crossAssetPolicy.sourceId) : saved
-      if (!profile || typeof profile !== 'object' || !('sourceId' in profile) || profile.sourceId !== crossAssetPolicy.sourceId ||
-        !('enabled' in profile) || typeof profile.enabled !== 'boolean') return { state: 'unknown' }
-      return { state: saved === undefined ? 'default' : 'configured', enabled: profile.enabled }
-    } catch { return { state: 'unknown' } }
-  } }
-}
+/**
+ * 搬迁转发壳（W2 `market-watch`）：正文在 `capabilities/market-watch/cross-asset/crossAssetSourceConfiguration.ts`。
+ *
+ * 产品旧消费方这一轮一行不改；C8 删旧时删本文件。
+ */
+export * from '@capabilities/market-watch/browser'

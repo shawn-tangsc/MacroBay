@@ -36,7 +36,7 @@ export type MarketWatchSourceDeclaration = Readonly<{
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   id: 'market-watch',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -55,12 +55,20 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     Object.freeze({
       id: 'binance-spot-market',
       source: 'binance',
-      endpoint: 'https://api.binance.com/api/v3/ticker/24hr'
+      endpoint: 'https://api.binance.com/api/v3/ticker/24hr',
+      parser: Object.freeze({
+        module: './sources/binanceSpotMarketParser.ts',
+        export: 'parseBinanceSpotMarketPayload'
+      })
     }),
     Object.freeze({
       id: 'coingecko-market',
       source: 'coingecko',
-      endpoint: 'https://api.coingecko.com/api/v3/global'
+      endpoint: 'https://api.coingecko.com/api/v3/global',
+      parser: Object.freeze({
+        module: './sources/coingeckoMarketParser.ts',
+        export: 'parseCoingeckoGlobalPayload'
+      })
     })
   ])
 })
