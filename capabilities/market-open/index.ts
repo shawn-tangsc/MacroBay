@@ -22,6 +22,12 @@ export {
   type AnalysisSessionBrief
 } from './analysis/sessionOpenContext'
 export { buildSessionOpenActionMessages } from './analysis/sessionOpenPlanPrompt'
+export {
+  runSessionPlanRound,
+  sessionPlanFrom,
+  sessionPlanGap,
+  type SessionPlanRoundOutcome
+} from './analysis/sessionOpenPlanRound'
 export { isSessionOpenTrigger, isSessionPlanBlock, sessionPlanDefect } from './analysis/sessionOpenPlanRule'
 export { previousSessionOf, type PreviousSession, type PreviousSessionReading } from './analysis/previousSession'
 export { slotCatchUpOf, sessionSlotCatchUpOf } from './analysis/slotCatchUp'

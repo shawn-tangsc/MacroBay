@@ -50,6 +50,7 @@
 | `sessionOpenSlices.ts` | 盘口旧切片函数 `sessionOpenSlicesOf` + `SessionOpenSliceFact`：Q1=8h 收益、Q2=持仓/费率/ETF/情绪/偏斜、Q3=只认还没到点的日历事件（`scheduled-at` > asOf） | 仅包内/产品旧测试在用；运行时切片由产品 `profileSlicesOf` 按 `sessionOpenProfile.questions[].metrics` 做 |
 | `sessionOpenContext.ts` | `analysisSessionContext` 三场常态（asia/europe/us 的流动性、波动、驱动、checkpoints）、`sessionBriefForTriggerKey`、`analysisSessionPromptRules`（先验不是结论） | 产品 `analysisModelPrompt.ts`（组装 session 段）与 `analysisOrchestrator` |
 | `sessionOpenPlanPrompt.ts` | `buildSessionOpenActionMessages`：第二轮只问两段动作（建议 / 避免），不重发快照 | 产品 `analysisOrchestrator` 第二轮 |
+| `sessionOpenPlanRound.ts` | `runSessionPlanRound` / `sessionPlanFrom` / `sessionPlanGap` / `SessionPlanRoundOutcome`：第二轮的调用与结果判定（两段齐合入、缺段拒收、没跑起来写缺口）；A3 从产品 `analysisSessionPlanRound.ts` 搬入 | 产品 `analysisOrchestrator` / `analysisOrchestratorDeps`（改引本包入口；产品旧路径 `analysisSessionPlanRound.ts` 留转发壳） |
 | `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `analysisOutputValidator`、`analysisSessionPlanRound`；包内 `sessionOpenWorkLog` 同判据 |
 | `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `analysisOrchestrator`（上一盘的读数） |
 | `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 产品时间轴 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
@@ -57,6 +58,7 @@
 | `sessionOpenContext.test.ts` | 对应 `sessionOpenContext.ts`：三场常态逐场有值且三场措辞不同；只从槽位触发键解析，手动/日历/空键返回 null | 随包 |
 | `previousSession.test.ts` | 对应 `previousSession.ts`：手动无名模块的「立即分析」算上一盘；带模块的重跑不算 | 随包 |
 | `sessionOpenReadings.test.ts` | 对应 `sessionOpenReadings.ts`：profile 的 metric 集合 = 归属表 = `dependsOn`；五个归属能力公开入口确实导出对应读口 | 随包 |
+| `sessionOpenPlanRound.test.ts` | 对应 `sessionOpenPlanRound.ts`：两段齐合入 / 抛错或返回失败写缺口（errorCode 透传）/ 缺段拒收；`sessionPlanFrom` 解析字符串与对象 | 随包 |
 
 ## jobs/ —— 盘口节奏（到点 / 覆盖窗 / 补跑 / 次数）
 
@@ -118,7 +120,8 @@
   `analysisSessionDialogueRun|Execution|Record`、`analysisOrchestrator` / `analysisOrchestratorDeps`、
   `analysisOutputValidator`、`analysisSessionPlanRound`、`analysisModelPrompt`、`analysisSignificancePolicy`、
   `analysisTriggerSourcePolicy`、`triggerStatusProjection` —— 均直接引 `@capabilities/market-open` 或
-  `@capabilities/shared-contracts`，本包不反向引用。
+  `@capabilities/shared-contracts`，本包不反向引用。`analysisSessionPlanRound.ts` 只是 A3 留下的转发壳，
+  C8 删旧时删。
 - **文案与界面**：`desktop/shared/i18n/productText.ts`（`triggerStatus` 盘的槽位词、`scheduledOpen` 类名等）、
   `desktop/shared/i18n/text/pages/workLog.ts`（`title.rooster.*`、`field.rooster.*`）、
   `MarketAnalysisTimeline.tsx` / `AnalysisConclusionDetail.tsx` / `AnalysisTriggerStatusLine.tsx` /
@@ -137,7 +140,7 @@
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，8 个文件 28 条）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，9 个文件 32 条）。
 - 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）、
   `products/market-intelligence/agents/agents/sessionOpenSkillDataSources.test.ts`（skill ↔ 只读工具目录）。
 - 类型：`pnpm typecheck:products`；注册表：`pnpm generate:capabilities`（工作区验证，不提交生成物）。

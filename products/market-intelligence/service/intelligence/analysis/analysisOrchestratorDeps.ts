@@ -41,7 +41,7 @@ import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepos
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'
-import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
+import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
