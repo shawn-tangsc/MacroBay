@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 
 import { marketIntelligenceTraceabilityPolicy } from '../../../../contracts/provenanceContracts'
-import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import {FRED_MACRO_ADAPTER_CONFIG } from '../../../../service/intelligence/application/macroSourceCatalogMetadata'
 import * as serviceSide from '../../../../service/intelligence/provenance/traceabilityCatalog'
 import * as rendererSide from './crossAssetTraceability'

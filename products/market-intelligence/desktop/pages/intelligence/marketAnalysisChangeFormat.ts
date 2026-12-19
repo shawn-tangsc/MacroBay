@@ -6,7 +6,7 @@ import {
   readableAnalysisName,
   type MarketAnalysisReadableLocale,
   type MarketAnalysisReadableNames
-} from '../../../contracts/marketAnalysisReadableText'
+} from '@capabilities/briefing/browser'
 import type { MarketAnalysisChangeView } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 

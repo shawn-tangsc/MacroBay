@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { macroCalendarEventContextFromReads } from './macroCalendarEventContextAdapter'
 
 const query = { eventKey: 'US.CPI', month: '2026-10', asOf: '2026-10-11T09:00:00.000Z' }

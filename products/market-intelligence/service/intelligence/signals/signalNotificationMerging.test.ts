@@ -6,7 +6,7 @@ import type { NotificationRuntimeSettings } from '@platform/notifications/contra
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
 
 /**

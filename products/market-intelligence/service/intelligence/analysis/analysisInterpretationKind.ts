@@ -1,5 +1,5 @@
-import type { AnalysisKind } from '../../../contracts/analysisKinds'
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisKind } from '@capabilities/briefing/browser'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

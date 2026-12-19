@@ -6,8 +6,8 @@
  * 上限常量、白名单、注释全部原样搬，客户端只留「调 IPC + 交给校验器」。
  * 类型反向以 `import type` 取：运行时不构成环。
  */
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
-import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
+import type { AnalysisConclusion, AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'

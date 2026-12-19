@@ -1,6 +1,6 @@
-import { buildSignalDedupeKey, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { buildSignalDedupeKey, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
-import { fundingSignFlipPolicy, resolveFundingSignFlip } from '../../../contracts/fundingSignFlip'
+import { fundingSignFlipPolicy, resolveFundingSignFlip } from '@capabilities/derivatives/browser'
 
 /**
  * 费率符号反转，作为一条信号。

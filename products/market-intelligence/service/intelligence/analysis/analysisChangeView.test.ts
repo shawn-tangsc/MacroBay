@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { readableAnalysisName } from '@capabilities/briefing/browser'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { formatChangeEntries } from '../../../desktop/pages/intelligence/marketAnalysisChangeFormat'
 
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from './analysisHash'

@@ -1,7 +1,7 @@
-import { openInterestBucketPolicy } from '../../../contracts/openInterestHistory'
-import { liquidationHintPolicy, type LiquidationHint } from '../../../contracts/openInterestPositioning'
-import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
-import { buildSignalDedupeKey, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { openInterestBucketPolicy } from '@capabilities/derivatives/browser'
+import { liquidationHintPolicy, type LiquidationHint } from '@capabilities/derivatives/browser'
+import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
+import { buildSignalDedupeKey, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 
 /**
  * The open-interest rule, as a signal.

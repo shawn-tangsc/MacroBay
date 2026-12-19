@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 
-import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsInterpretationRules, toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
 

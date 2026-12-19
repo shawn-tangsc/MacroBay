@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import { dashboardFeedStatusPublicPolicy } from '../../../../contracts/macro/dashboardFeedStatusContracts'
-import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import {
 } from '../../ipc/registerWorkLogIpc'
 import { createWorkLogStore } from '../../store/workLogStore'

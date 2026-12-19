@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { oxDivisionLifecyclePolicy } from '../../../contracts/oxDivision'
+import { oxDivisionLifecyclePolicy } from '@capabilities/event-watch/browser'
 import { createOxDivisionMemberStore } from './oxDivisionMemberStore'
 import { runDueOxDivisionTasks } from './oxDivisionRunner'
 

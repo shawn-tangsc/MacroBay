@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { repairPromptFor } from './dailyBriefingPrompt'
 
-import type { BriefingNextItem, DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { BriefingNextItem, DailyBriefingDocument, DailyBriefingLocale } from '@capabilities/briefing/browser'
 import { DailyBriefTurnAbortedError, maximumRepairRounds, runDailyBriefAgentTurn } from './dailyBriefAgentTurn'
 
 const CJK = /[\u4e00-\u9fff]/

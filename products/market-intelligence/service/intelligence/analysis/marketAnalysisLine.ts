@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'

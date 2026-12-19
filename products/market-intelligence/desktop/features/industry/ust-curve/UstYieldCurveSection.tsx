@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
 
-import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
+import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import { UstYieldCurveCard } from './UstYieldCurveCard'
 import { logDashboardReadTrace } from '../../../shared/ipc/dashboardReadTrace'
 

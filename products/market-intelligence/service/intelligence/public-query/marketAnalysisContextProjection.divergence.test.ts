@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
-import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { projectCapital } from './marketAnalysisContextProjection'
 
 const asOf = '2026-10-30T12:00:00.000Z'

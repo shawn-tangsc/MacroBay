@@ -1,4 +1,4 @@
-import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import type { TraceabilityEntry, TraceabilityFamilyId } from '../../../../contracts/provenanceContracts'
 import { buildUstRows, changeSet } from '../ust-curve/ustCurveModel'
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { nextWeeklyRegimeDueAt, weeklyRegimeHorizonMs } from './weeklyRegimeDueAt'
 import { predictionErrorClassOf, isCodeFillableErrorClass } from './predictionErrorClass'
-import { codeFillablePredictionErrorClasses, predictionErrorClasses } from '../../../contracts/marketAnalysisContracts'
+import { codeFillablePredictionErrorClasses, predictionErrorClasses } from '@capabilities/briefing/browser'
 
 /**
  * 判断台账的两条纯判据（需求稿 185 / 方案 186）：周档到期时刻、错因归类。

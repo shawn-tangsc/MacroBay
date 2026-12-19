@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
-import { dailyBriefingToMarkdown } from '../../../contracts/dailyBriefingMarkdown'
-import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
+import { dailyBriefingToMarkdown } from '@capabilities/briefing/browser'
+import { briefingSessionLine } from '@capabilities/briefing/browser'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { buildBriefingNoticeRequest } from './dailyBriefingNotifier'
 

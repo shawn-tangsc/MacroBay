@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
-import { localizeAnalysisMagnitudeUnits } from '../../../contracts/marketAnalysisReadableText'
+import { localizeAnalysisMagnitudeUnits } from '@capabilities/briefing/browser'
 
 import { analysisConclusionDirectionPolicy, analysisDirectionKey, localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import type { AnalysisDirectionsText } from './AnalysisDirectionsBlock'

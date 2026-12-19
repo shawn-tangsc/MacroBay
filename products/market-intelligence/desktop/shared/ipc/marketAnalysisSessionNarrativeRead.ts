@@ -1,5 +1,5 @@
 import type { MarketAnalysisTimelineDetail } from './marketAnalysisTimelineViews'
-import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
+import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 
 /**
  * 盘口四段与两段动作的读取（用户 2026-12-06 21:3x）。

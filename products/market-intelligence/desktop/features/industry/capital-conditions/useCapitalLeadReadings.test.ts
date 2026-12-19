@@ -4,7 +4,7 @@ import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
+import type { MacroSeriesReadingsResultDto } from '@capabilities/macro-research/browser'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import {macroMarketDailySeries } from '../../../../service/intelligence/macro-market/macroMarketSeries'
 import { capitalLeadGroupsOf, type CapitalLeadGroups } from '@capabilities/funds-ledger/ui'

@@ -400,7 +400,7 @@ export const marketIntelligenceProductManifest = {
   productAgentTools: toManifestRegistrations(intelligenceAgentCapabilities)
 } as const satisfies ProductManifest
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { dashboardFeedStatusPublicPolicy } from './contracts/macro/dashboardFeedStatusContracts'
-import { macroMarketSnapshotPublicPolicy } from './contracts/macro/macroMarketSnapshotContracts'
-import { macroRatesSnapshotPublicPolicy } from './contracts/macro/macroRatesSnapshotContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { provenanceMethods } from './contracts/provenanceContracts'

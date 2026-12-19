@@ -10,7 +10,7 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import {
   compareOxDivisionMembers, type OxDivisionMember, type OxDivisionMemberStatus
-} from '../../../contracts/oxDivision'
+} from '@capabilities/event-watch/browser'
 import { DivisionBackfillAction } from '../../features/macro/economic-calendar/DivisionBackfillAction'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import type { CalendarBackfillClient } from '../../shared/ipc/macroCalendarBackfillClient'

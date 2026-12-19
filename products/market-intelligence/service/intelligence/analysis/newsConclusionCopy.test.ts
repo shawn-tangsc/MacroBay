@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 import { parseDeepReviewAnswer } from './newsInterpretationRounds'
 

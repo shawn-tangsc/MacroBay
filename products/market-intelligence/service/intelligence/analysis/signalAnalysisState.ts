@@ -4,7 +4,7 @@ import type { SignalAnalysisStateView } from '@capabilities/shared-contracts'
 /** 四个中止码按闭集顺序取名：投射器只用这些常量，拼错或新增域外码都编译不过。 */
 const [RUN_CANCELLED, RUN_SUPERSEDED, RUN_UNRECOGNIZED, RUN_EXPIRED] = SIGNAL_ANALYSIS_STOP_REASONS
 
-import type { SignalSeverity } from '../../../contracts/moduleSignal'
+import type { SignalSeverity } from '@capabilities/briefing/browser'
 
 /** 牌子字段的形状在共享契约；本文件保留账本/运行的服务侧投射器与中止原因闭集。 */
 export type { SignalAnalysisStateView } from '@capabilities/shared-contracts'

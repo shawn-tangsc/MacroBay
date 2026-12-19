@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { triggerOriginOf, ustRatesRuleCategories, type TriggerOriginCategory } from './analysisTriggerOrigin'
-import { moduleSignalPolicy } from './moduleSignal'
+import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import type { UstRatesRuleId } from '../service/intelligence/analysis/ustRatesTriggerPolicy'
 
 /**

@@ -4,12 +4,12 @@ import {
   MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT,
   type AgentFact,
   type AnalysisDomain
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import {
   crossAssetCurveStrideMs,
   type CrossAssetRange,
   type CrossAssetSnapshot
-} from '../../../contracts/crossAssetObservationContracts'
+} from '@capabilities/market-watch/browser'
 import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { fact } from './marketAnalysisContextProjection'

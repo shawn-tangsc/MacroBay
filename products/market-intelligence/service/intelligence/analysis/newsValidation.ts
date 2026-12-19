@@ -1,13 +1,13 @@
 import { newsObservedAtText } from './newsTimeText'
 
-import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import {
   NEWS_INTERPRETATION_EFFECTS, NEWS_INTERPRETATION_GAP_ITEMS, NEWS_INTERPRETATION_GAP_STATES,
   NEWS_INTERPRETATION_STANCES,
   type NewsInterpretationBody, type NewsInterpretationCheck, type NewsInterpretationInvalidation,
   type NewsInterpretationParagraphs, type NewsInterpretationRecord, type NewsInterpretationStance
-} from '../../../contracts/newsInterpretationContracts'
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsIdentityRuleOf, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'

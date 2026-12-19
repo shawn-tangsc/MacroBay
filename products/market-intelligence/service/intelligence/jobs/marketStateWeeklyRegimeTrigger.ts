@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AnalysisRun, EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import { analysisTriggerSourcePolicy } from '../analysis/analysisTriggerSourcePolicy'
 
 /**

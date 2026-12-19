@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_CONTRACT_POLICY, isMarketAnalysisCanonicalUtc, type EventGroup, type MarketAnalysisContextAvailable } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, isMarketAnalysisCanonicalUtc, type EventGroup, type MarketAnalysisContextAvailable } from '@capabilities/briefing/browser'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { hashMarketAnalysisJson } from './analysisHash'
 import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'

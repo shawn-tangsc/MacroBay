@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import {
   createEventGroupService,
   eventGroupMergeKey,

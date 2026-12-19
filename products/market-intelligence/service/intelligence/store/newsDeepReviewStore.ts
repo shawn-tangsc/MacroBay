@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import type { NewsDeepReviewPackage } from '../../../contracts/newsDeepReviewPackage'
+import type { NewsDeepReviewPackage } from '@capabilities/intelligence'
 
 /**
  * 深评选题包落库（一次转出 = 一行）。

@@ -1,7 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '../../../contracts/newsAudience'
-import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
+import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '@capabilities/briefing/browser'
+import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '@capabilities/briefing/browser'
+import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { eventKindOf } from '@capabilities/intelligence'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { meetsDeepReviewScore, meetsEnterListScore } from '@capabilities/intelligence'
@@ -16,7 +16,7 @@ import {
 } from './newsReadingBaseline'
 import { decideNewsEventStaleness, newsEventStaleSentenceOf } from './newsEventStaleness'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisReadableText'
+import { readableAnalysisFactValue } from '@capabilities/briefing/browser'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsReadingsProseOf, newsRoundQuestions,

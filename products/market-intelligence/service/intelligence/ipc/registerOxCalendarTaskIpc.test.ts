@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { OX_CALENDAR_TASK_IPC_METHODS } from '../../../contracts/oxCalendarTaskIpc'
+import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { registerOxCalendarTaskIpc } from './registerOxCalendarTaskIpc'
 
 /**

@@ -174,3 +174,5 @@ export { isCalendarPeriodToken, isMPeriodKey, normalizeCalendarPeriodKey, normal
 export { calendarPeriodProvenance, periodsComparableAcrossSources } from './schema/marketCalendarPeriodProvenance'
 export type { EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, IntelligenceTimelinePage, IntelligenceTimelineQuery, NormalizedMarketEvent } from './schema/marketEvent'
 export type { NarwhalReleaseRow, NarwhalReleaseValue } from './schema/narwhalReleaseContracts'
+export * from './contracts/oxDivision'
+export * from './contracts/oxCalendarTaskIpc'

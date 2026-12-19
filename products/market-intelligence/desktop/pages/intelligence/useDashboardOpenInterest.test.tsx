@@ -5,7 +5,7 @@ import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { OpenInterestHistoryResult } from '@capabilities/derivatives/ui'
-import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
+import type { ModuleSignal, SignalWindow } from '@capabilities/briefing/browser'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'

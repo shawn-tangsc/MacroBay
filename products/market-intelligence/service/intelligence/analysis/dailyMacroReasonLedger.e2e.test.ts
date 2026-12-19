@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { EventGroup, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { analysisConclusionPushEligible } from './analysisConclusionPush'
 import { createAnalysisRunService } from './analysisRunService'

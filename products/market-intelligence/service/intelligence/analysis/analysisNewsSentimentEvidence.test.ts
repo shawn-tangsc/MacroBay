@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MarketAnalysisContextAvailable } from '../../../contracts/marketAnalysisContracts'
+import type { MarketAnalysisContextAvailable } from '@capabilities/briefing/browser'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, resolveNewsSentimentWindow } from './analysisNewsSentimentEvidence'
 

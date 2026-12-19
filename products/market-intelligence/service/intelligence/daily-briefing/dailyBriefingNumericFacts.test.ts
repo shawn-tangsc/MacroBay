@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BriefingMarketRow, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { BriefingMarketRow, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { buildNumericFactWhitelist, findUnknownNumber } from './dailyBriefingNumericFacts'
 import { validateDailyBriefingEditorial } from './dailyBriefingValidation'
 

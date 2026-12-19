@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BriefingGenerationProgress } from '../../../contracts/dailyBriefing'
+import type { BriefingGenerationProgress } from '@capabilities/briefing/browser'
 import { liveProgressFor, progressLookup } from './dailyBriefingProgressReader'
 
 /**

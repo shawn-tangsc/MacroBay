@@ -6,7 +6,7 @@ import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabi
 import { oxDivisionTaskKeyOf, runWebMetadataTick, storeEventKeyOf, validateTimeEvidence } from './marketCalendarWebMetadataTick'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import { createOxDivisionMemberStore } from './oxDivisionMemberStore'
-import type { OxDivisionMember } from '../../../contracts/oxDivision'
+import type { OxDivisionMember } from '@capabilities/event-watch/browser'
 import { createZodiacHall, createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'

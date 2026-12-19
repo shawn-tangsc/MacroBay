@@ -7,16 +7,16 @@ import type {
   EventGroup,
   PredictionLedgerEntry,
   TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import {
   mostSevereSkippedEvidence, parseSignalEvidence, signalEvidenceJson
 } from '../../../contracts/moduleSignalEvidence'
 import {
   ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey, type ModuleSignalModuleId
-} from '../../../contracts/moduleSignal'
+} from '@capabilities/briefing/browser'
 import {
   ANALYSIS_KIND_INVALID_ERROR, ANALYSIS_KIND_MISSING_ERROR, analysisKindOf, isAnalysisKind, type AnalysisKind
-} from '../../../contracts/analysisKinds'
+} from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash, snapshotHashInput } from '../analysis/analysisHash'
 
 /**

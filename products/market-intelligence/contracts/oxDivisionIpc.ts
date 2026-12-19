@@ -1,4 +1,4 @@
-import type { OxDivisionMember } from './oxDivision'
+import type { OxDivisionMember } from '@capabilities/event-watch/browser'
 
 /**
  * 「丑牛事业部」成员名单的**只读** IPC（用户 2026-12-10：殿页面挂进应用时要有数据来源）。

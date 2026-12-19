@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import {macroMarketRatesSeries, macroMarketRatesSeriesIds, macroRateSeriesRegistry } from './macroMarketSeries'
 
 /**

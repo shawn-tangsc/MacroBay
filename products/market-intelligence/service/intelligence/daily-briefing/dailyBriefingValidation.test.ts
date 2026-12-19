@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { applyDailyBriefingEditorial, validateDailyBriefingEditorial } from './dailyBriefingValidation'
 
 const document = (): DailyBriefingDocument => ({

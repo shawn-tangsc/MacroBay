@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobHandler, JobRuntime } from '@platform/jobs'
 
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '../application/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '../application/marketAnalysisSettingsService'

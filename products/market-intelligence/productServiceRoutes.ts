@@ -3,12 +3,12 @@ import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContra
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
-import { OX_CALENDAR_TASK_IPC_METHODS } from './contracts/oxCalendarTaskIpc'
+import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { dashboardFeedStatusPublicPolicy } from './contracts/macro/dashboardFeedStatusContracts'
-import { macroMarketSnapshotPublicPolicy } from './contracts/macro/macroMarketSnapshotContracts'
-import { macroRatesSnapshotPublicPolicy } from './contracts/macro/macroRatesSnapshotContracts'
-import { macroSeriesReadingsPublicPolicy } from './contracts/macro/macroSeriesReadingsContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
+import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
 import { provenanceMethods } from './contracts/provenanceContracts'
 
 /**

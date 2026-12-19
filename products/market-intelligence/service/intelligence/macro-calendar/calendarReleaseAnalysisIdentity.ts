@@ -1,4 +1,4 @@
-import { buildSignalDedupeKey } from '../../../contracts/moduleSignal'
+import { buildSignalDedupeKey } from '@capabilities/briefing/browser'
 import type { MarketCalendarAnalysisPhase } from './marketCalendarAnalysisDueTable'
 
 /**

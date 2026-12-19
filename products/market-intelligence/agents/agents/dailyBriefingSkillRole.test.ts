@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { ANALYST_SHARED_WRITING_RULES } from '../../contracts/analystSharedWriting'
+import { ANALYST_SHARED_WRITING_RULES } from '@capabilities/briefing/browser'
 
 /**
  * 卯兔（daily-briefing）是**生成者**，不是聊日报的助手（用户 2026-12-05 22:3x）。

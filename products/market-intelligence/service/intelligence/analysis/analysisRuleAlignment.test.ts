@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { listAnalysisProfiles } from '../../../contracts/analysisProfiles'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import {

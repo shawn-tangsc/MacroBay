@@ -1,6 +1,6 @@
-import type { AgentFact, AnalysisConclusion } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, AnalysisConclusion } from '@capabilities/briefing/browser'
 import { percentagesIn } from './analysisPrintedNumbers'
-import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '@capabilities/briefing/browser'
 
 /**
  * How a conclusion cites policy probabilities.

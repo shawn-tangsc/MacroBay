@@ -6,7 +6,7 @@ import {
 } from './marketAnalysisLayoutContract'
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { MarketAnalysisReadableLocale } from '../../../contracts/marketAnalysisReadableText'
+import type { MarketAnalysisReadableLocale } from '@capabilities/briefing/browser'
 import type { productText } from '../../shared/i18n/productText'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'

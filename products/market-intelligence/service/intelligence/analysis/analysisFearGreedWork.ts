@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import type {
   FearGreedLeg,
   FearGreedLegId,
@@ -6,7 +6,7 @@ import type {
   FearGreedQuestionRecord,
   FearGreedRerun,
   FearGreedWork
-} from '../../../contracts/marketAnalysisWorkRecord'
+} from '@capabilities/briefing/browser'
 
 /**
  * 寅虎一次工作的结构化记录：**只读这次运行已有的东西**（冻结快照、每问回包、运行行），

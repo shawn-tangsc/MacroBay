@@ -5,8 +5,8 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '../../../contracts/marketAnalysisContracts'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'

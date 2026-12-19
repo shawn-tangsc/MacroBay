@@ -8,7 +8,7 @@ import type {
   SentimentOptionsCardResult,
   VixCardSection
 } from '../../../contracts/intelligenceQueryContracts'
-import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOptionsContracts'
+import type { BtcWindowReturn } from '@capabilities/sentiment/browser'
 import {
   fearGreedSnapshotPolicy as snapshotPolicy,
   isCanonicalFearGreedSnapshotTime,

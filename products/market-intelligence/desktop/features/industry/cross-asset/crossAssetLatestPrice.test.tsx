@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { AssetStatusRow } from './crossAssetStatusRows'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 

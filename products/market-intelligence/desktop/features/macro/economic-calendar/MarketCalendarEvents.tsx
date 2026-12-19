@@ -9,7 +9,7 @@ import {
   toCalendarSurpriseView,
   type MarketCalendarSurpriseAssessment
 } from '@capabilities/event-watch/browser'
-import { formatReadableAnalysisValue } from '../../../../contracts/marketAnalysisReadableText'
+import { formatReadableAnalysisValue } from '@capabilities/briefing/browser'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { calendarEventExplanation } from './calendarEventExplanation'
 import { calendarCountryLabel } from '@capabilities/event-watch/ui'

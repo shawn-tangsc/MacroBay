@@ -1,4 +1,4 @@
-import type { BriefingNewsSource } from '../../../contracts/dailyBriefing'
+import type { BriefingNewsSource } from '@capabilities/briefing/browser'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'

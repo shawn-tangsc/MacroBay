@@ -5,7 +5,7 @@ import {
   analysisProfilesByCategory, analysisProfilesByModuleId, analysisProfileForRun, analysisProfileOf, listAnalysisProfiles,
   resolveAnalysisProfileForTrigger
 } from '../../../contracts/analysisProfiles'
-import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 
 /**

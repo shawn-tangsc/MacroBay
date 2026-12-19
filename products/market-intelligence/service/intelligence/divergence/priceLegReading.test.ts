@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { createPriceLegReader, priceLegStepBackMs } from './priceLegReading'
 
 const asOf = '2026-10-30T12:00:00.000Z'

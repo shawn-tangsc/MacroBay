@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type {
   CapitalConditionsSnapshotResult,
   FearGreedSnapshotResult,
   FundingRateHistoryResult
 } from '../../../contracts/intelligenceQueryContracts'
-import type { AnalysisSummary, Prediction } from '../../../contracts/marketAnalysisContracts'
-import type { MacroMarketSnapshotView } from '../../../contracts/macro/macroMarketSnapshotContracts'
-import type { MacroRatesSnapshotView } from '../../../contracts/macro/macroRatesSnapshotContracts'
+import type { AnalysisSummary, Prediction } from '@capabilities/briefing/browser'
+import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
+import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
-import { dailyBriefingPolicy } from '../../../contracts/dailyBriefing'
+import { dailyBriefingPolicy } from '@capabilities/briefing/browser'
 import { buildDailyBriefingDocument, scoreBriefingNextRelevance, selectMacroFloorItem } from './dailyBriefingDocument'
 import { briefingMacroCategoryVisible } from './dailyBriefingDocumentMacro'
 import { selectMacroAnalysisCandidates } from './dailyBriefingDocumentMacro'

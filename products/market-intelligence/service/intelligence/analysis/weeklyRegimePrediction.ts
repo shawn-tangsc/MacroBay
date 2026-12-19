@@ -1,5 +1,5 @@
-import type { AnalysisRun, AnalysisSummary, Prediction } from '../../../contracts/marketAnalysisContracts'
-import { crossAssetReadingStoryCopy, crossAssetReadingStoryIds, type CrossAssetReadingStoryId } from '../../../contracts/crossAssetReadingStoryCopy'
+import type { AnalysisRun, AnalysisSummary, Prediction } from '@capabilities/briefing/browser'
+import { crossAssetReadingStoryCopy, crossAssetReadingStoryIds, type CrossAssetReadingStoryId } from '@capabilities/market-watch/browser'
 import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
 
 /**

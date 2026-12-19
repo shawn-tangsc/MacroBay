@@ -1,4 +1,4 @@
-import type { AnalysisRun } from '../../../contracts/marketAnalysisRunContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
 import { isMarketCalendarAnalysisBudgetSkipReason } from './marketCalendarAnalysisDueTable'
 import type { CalendarReleaseAnalysisRunOutcome } from './marketCalendarReleaseAnalysisScanJob'

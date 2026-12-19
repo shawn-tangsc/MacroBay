@@ -11,7 +11,7 @@ import type {
   EventGroup,
   Prediction,
   TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'

@@ -56,6 +56,8 @@ export {
 export * from './contracts/openInterestHistory'
 export * from './contracts/openInterestPositioning'
 export * from './contracts/fundingRateHistoryContracts'
+export * from './contracts/fundingSignFlip'
+export * from './contracts/positioningStorageStandard'
 export * from './contracts/cockpitDialScales'
 export * from './contracts/sentimentBucketPort'
 export * from './contracts/publicQueryMethods'

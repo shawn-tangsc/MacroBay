@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketAnalysisContextAvailable } from '../../../contracts/marketAnalysisContracts'
+import type { MarketAnalysisContextAvailable } from '@capabilities/briefing/browser'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'

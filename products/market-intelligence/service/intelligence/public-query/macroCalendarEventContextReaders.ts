@@ -1,4 +1,4 @@
-import type { AgentEvidenceRef, AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentEvidenceRef, AgentFact } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
 import { marketCalendarObservationPolicy, readMarketCalendarObservations } from '@capabilities/event-watch'
 import { isVisibleAsOf } from './asOfVisibility'

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AnalysisRetryResult } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRetryResult } from '@capabilities/briefing/browser'
 
 /**
  * The one transport retry a run may take, read from the run rows themselves.

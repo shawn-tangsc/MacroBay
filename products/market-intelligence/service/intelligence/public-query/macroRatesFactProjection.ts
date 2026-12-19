@@ -1,12 +1,12 @@
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   type AgentFact
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import {
   macroRatesSnapshotPublicPolicy,
   type MacroRatesReading,
   type MacroRatesSpread
-} from '../../../contracts/macro/macroRatesSnapshotContracts'
+} from '@capabilities/macro-research/browser'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import {
   mergeDomainObservation,

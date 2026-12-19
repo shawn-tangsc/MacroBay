@@ -1,4 +1,4 @@
-import type { MarketFactId } from '../../../contracts/factSources'
+import type { MarketFactId } from '@capabilities/briefing/browser'
 
 import {allSources } from '../application/providerRegistry'
 

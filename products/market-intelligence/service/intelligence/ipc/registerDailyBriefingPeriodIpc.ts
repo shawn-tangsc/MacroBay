@@ -3,11 +3,11 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import {
   isDailyBriefingLocale,
   type DailyBriefingLocale
-} from '../../../contracts/dailyBriefing'
+} from '@capabilities/briefing/browser'
 import {
   briefingPeriodDraftIssue,
   type BriefingPeriodDraft
-} from '../../../contracts/dailyBriefingPeriod'
+} from '@capabilities/briefing/browser'
 import type { BriefingPeriodStore } from '../daily-briefing/dailyBriefingPeriodStore'
 import { DAILY_BRIEFING_IPC_METHODS } from './registerDailyBriefingIpc'
 

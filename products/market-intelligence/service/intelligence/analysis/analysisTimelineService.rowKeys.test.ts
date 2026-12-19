@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createAnalysisTimelineService } from './analysisTimelineService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'

@@ -1,4 +1,4 @@
-import type { EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from '@capabilities/briefing/browser'
 import { marketAnalysisSectionFields, type AnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisValidationPolicy } from './analysisConstants'
 import { isPlainRecord } from './analysisOutputRedaction'

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { isUsEquityTradingDay } from '@capabilities/event-watch'
-import { etfFlowPolicy } from '../../../contracts/etfFlows'
+import { etfFlowPolicy } from '@capabilities/funds-ledger/browser'
 import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from './marketAnalysisContextProjection'
 
 const asOf = '2026-10-30T12:00:00.000Z'

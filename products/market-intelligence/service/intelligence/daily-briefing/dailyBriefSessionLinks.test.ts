@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { DEFAULT_PERIOD_ID } from '../../../contracts/dailyBriefing'
+import { DEFAULT_PERIOD_ID } from '@capabilities/briefing/browser'
 import { createDailyBriefSessionLinkStore } from './dailyBriefSessionLinks'
 
 const dir = () => mkdtempSync(join(tmpdir(), 'daily-brief-sessions-'))

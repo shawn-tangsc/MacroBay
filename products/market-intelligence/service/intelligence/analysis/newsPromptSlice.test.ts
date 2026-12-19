@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'

@@ -1,6 +1,6 @@
 import type {
   AnalysisRun, AnalysisSummary, Prediction, TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 
 /**

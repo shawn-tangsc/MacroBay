@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { createAnalysisOrchestrator, marketAnalysisInvocationPolicy } from './analysisOrchestrator'
 import { createModelNetworkReadinessGate } from './modelNetworkReadiness'
@@ -1791,7 +1791,7 @@ function fixtureSnapshot() {
     id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash', profileId: 'crypto-market-analysis-v1',
     facts: [fixtureFact('fact-1', 'evidence-1', 'actual', 'macro', 'CPI')],
     missingDomains: [], caveats: [], evidenceRefs: [{ evidenceRefId: 'evidence-1' }], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
-  } as unknown as import('../../../contracts/marketAnalysisContracts').EvidenceSnapshot
+  } as unknown as import('@capabilities/briefing/browser').EvidenceSnapshot
 }
 
 describe('macro release trigger facts (R44)', () => {

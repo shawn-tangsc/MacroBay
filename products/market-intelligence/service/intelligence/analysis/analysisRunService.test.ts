@@ -4,7 +4,7 @@ import { buildAnalysisIdempotencyKey } from './analysisHash'
 import { createAnalysisRunService } from './analysisRunService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { buildAnalysisSnapshotHash } from './analysisHash'
-import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 
 const asOf = '2026-09-27T00:00:00.000Z'
 describe('analysisRunService', () => {

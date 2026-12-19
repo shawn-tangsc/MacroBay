@@ -1,5 +1,5 @@
 import type { ModuleSignalAnalysisRead as SharedModuleSignalAnalysisRead } from '@capabilities/shared-contracts'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { projectSignalAnalysisStates, type SignalAnalysisStateView, type SignalTriggerLedgerState } from './signalAnalysisState'
 

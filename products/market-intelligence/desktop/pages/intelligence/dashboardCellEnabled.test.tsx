@@ -8,7 +8,7 @@ import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardCellId, QUOTES_STATUS_ROW_CELLS, resetDashboardCellEnabledCacheForTests, useDashboardCellEnabled, type CellEnabledIo } from './dashboardCellEnabled'
 import { notifySettingsRevision } from '@capabilities/data-sources/ui'
-import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 
 const asOf = '2026-08-05T00:00:00.000Z'
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard

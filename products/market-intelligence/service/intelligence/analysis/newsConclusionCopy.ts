@@ -1,5 +1,5 @@
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { sourceDisplayNameFor } from '../application/sourceServices'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'

@@ -1,11 +1,11 @@
-import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 
 // 徽记色的唯一一处定义：这张表的 colorToken 全部落在这个文件里，组件里零色值。
 import './analysisPosterBadges.css'
 import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 // 播报的 🐂 只有一处定义（播报那条线自己的常量）；这里只借它的值，不另写一枚字面量。
 import { calendarBroadcastBadge } from '@capabilities/event-watch/browser'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 
 /**
  * 时间轴的徽记：**一条来源一枚生肖**（用户 2026-11-30 定，对应关系即契约，加模块才动）。

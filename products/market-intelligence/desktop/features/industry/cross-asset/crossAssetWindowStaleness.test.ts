@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetMetric } from '../../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetMetric } from '@capabilities/market-watch/browser'
 import { freshWindowMetrics } from './crossAssetWindowStaleness'
 
 /**

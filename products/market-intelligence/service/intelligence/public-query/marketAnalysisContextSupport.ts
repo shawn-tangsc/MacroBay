@@ -1,4 +1,4 @@
-import type { AgentFact, SourceHealthFlag } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, SourceHealthFlag } from '@capabilities/briefing/browser'
 import type {
   MarketIntelligenceQueryResult,
   SourceCoverageAsOf,

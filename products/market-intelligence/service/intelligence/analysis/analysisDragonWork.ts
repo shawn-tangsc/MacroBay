@@ -15,10 +15,10 @@
 export {
   dragonGapCodes, dragonSectionKeys,
   type DragonGap, type DragonGapCode, type DragonSection, type DragonSectionKey, type DragonWork
-} from '../../../contracts/marketAnalysisDragonWork'
+} from '@capabilities/briefing/browser'
 
-import type { DragonGap, DragonGapCode, DragonSection, DragonSectionKey, DragonWork } from '../../../contracts/marketAnalysisDragonWork'
-import { dragonGapCodes } from '../../../contracts/marketAnalysisDragonWork'
+import type { DragonGap, DragonGapCode, DragonSection, DragonSectionKey, DragonWork } from '@capabilities/briefing/browser'
+import { dragonGapCodes } from '@capabilities/briefing/browser'
 
 /** 这一档各段取哪一问（角色配置；不写进殿，也不写进契约的固定顺序）。 */
 export const dragonSectionSources: Readonly<Partial<Record<DragonSectionKey, string>>> = Object.freeze({

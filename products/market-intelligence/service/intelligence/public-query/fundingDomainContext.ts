@@ -1,11 +1,11 @@
-import type { AgentFact, AnalysisDomain } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
 import { safeProject, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import {
   projectFunding,
   projectFuturesCrowding
 } from './marketAnalysisContextProjection'
 import { safeQuery } from './marketAnalysisContextSupport'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisCaveats'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
 
 /**

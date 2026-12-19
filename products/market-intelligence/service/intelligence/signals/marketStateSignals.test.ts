@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isModuleSignal, moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { isModuleSignal, moduleSignalPolicy } from '@capabilities/briefing/browser'
 import {
   createMarketStateSharpMoveSignalQuery,
   marketStateSharpMoveRuleIds,

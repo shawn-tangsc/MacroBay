@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { dailyBriefingPolicy, type BriefingGenerationTrace, type DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import { dailyBriefingPolicy, type BriefingGenerationTrace, type DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
 
 const document = (date: string, text = '今日要点。'): DailyBriefingDocument => ({

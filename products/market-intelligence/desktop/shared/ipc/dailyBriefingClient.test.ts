@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { dailyBriefingClient } from './dailyBriefingClient'
 
 const document = (): DailyBriefingDocument => ({

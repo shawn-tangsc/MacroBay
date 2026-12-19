@@ -1,5 +1,5 @@
-import type { OxCalendarTaskKey, OxCalendarTaskRunResult } from '../../../contracts/oxCalendarTaskIpc'
-import { OX_CALENDAR_TASK_IPC_METHODS } from '../../../contracts/oxCalendarTaskIpc'
+import type { OxCalendarTaskKey, OxCalendarTaskRunResult } from '@capabilities/event-watch/browser'
+import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
 import type { ProductsInvoke } from './workLogClient'
 
 /**

@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { derivativesText } from '@capabilities/derivatives/ui'
-import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
+import { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
 import { useMarketAnalysisTimeline, type UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 

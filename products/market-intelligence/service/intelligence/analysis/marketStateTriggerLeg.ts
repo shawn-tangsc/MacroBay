@@ -1,6 +1,6 @@
 import {
   MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT, MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { analysisValidationRules, type AnalysisRuleNotApplicable } from './analysisValidationRules'
 
 /**

@@ -4,7 +4,7 @@ import { analysisSessionContext } from '@capabilities/market-open'
 
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { slotInstantAtOrBefore } from '@capabilities/market-open'
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 
 /**
  * 盘口常态如何进入提示词（产品侧）：先验从 `@capabilities/market-open` 取，提示词组装留产品。

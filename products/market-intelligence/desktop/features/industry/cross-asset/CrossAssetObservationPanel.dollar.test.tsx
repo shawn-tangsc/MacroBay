@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
-import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**

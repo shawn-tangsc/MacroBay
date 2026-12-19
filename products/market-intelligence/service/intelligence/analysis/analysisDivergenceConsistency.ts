@@ -1,4 +1,4 @@
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 
 /**
  * 背离一致性（`02` 系统设计 §8「分析输出校验：背离一致性」）。

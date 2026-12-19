@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dailyBriefingDocumentSchemas, dailyBriefingPolicy, dailyBriefingPolicyVersions, type DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import { dailyBriefingDocumentSchemas, dailyBriefingPolicy, dailyBriefingPolicyVersions, type DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { isDocument } from './dailyBriefingDocument'
 
 /**

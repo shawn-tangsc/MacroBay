@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MARKET_ANALYSIS_ERROR_CODES, type EventGroup } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '../analysis/analysisDiagnosticLog'
 import type { AnalysisDiagnosticLog } from './requestInitialMarketAnalysis'

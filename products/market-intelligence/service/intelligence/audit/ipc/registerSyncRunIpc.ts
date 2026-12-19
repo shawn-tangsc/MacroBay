@@ -1,7 +1,7 @@
 import type { JobRunRecord, JobRuntime } from '@platform/jobs'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import type { AnalysisRun } from '../../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import {SYNC_RUN_IPC_METHODS, SYNC_RUN_LIMITS, SYNC_RUN_LOAD_CAP, isAnalysisRunId, syncRunAggregateDayWindow, type SyncRunAggregateResult, type SyncRunQuery, type SyncRunResult, type SyncRunWindow } from '@capabilities/data-sources'
 import { projectDailyAggregates } from '../syncRunAggregation'
 import { projectSyncAudit, projectSyncRun, projectSyncRuns, type SyncRunAnalysisLookup } from '../syncRunProjection'

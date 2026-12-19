@@ -2,7 +2,7 @@ import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
 
 import {
   createOxDivisionMember, oxDivisionMemberStatuses, type OxDivisionMember
-} from '../../../contracts/oxDivision'
+} from '@capabilities/event-watch/browser'
 import type { OxDivisionMemberStorage } from './oxDivisionMemberStore'
 
 /**

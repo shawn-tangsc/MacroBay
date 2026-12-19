@@ -1,7 +1,7 @@
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { describe, expect, it } from 'vitest'
 
-import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
 import { planSignalScan } from './signalScan'

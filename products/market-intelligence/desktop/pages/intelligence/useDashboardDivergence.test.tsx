@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
+import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { DashboardDivergenceViewState } from './dashboardDivergenceModel'
 import { useDashboardDivergence } from './useDashboardDivergence'
 

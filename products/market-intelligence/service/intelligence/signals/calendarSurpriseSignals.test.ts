@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isModuleSignal } from '../../../contracts/moduleSignal'
+import { isModuleSignal } from '@capabilities/briefing/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { calendarSignalRule, calendarSurpriseSignals } from './calendarSurpriseSignals'
 

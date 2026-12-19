@@ -1,7 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
-import { crossAssetReadingStoryIds, type CrossAssetReadingStoryId } from '../../../contracts/crossAssetReadingStoryCopy'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
+import { crossAssetReadingStoryIds, type CrossAssetReadingStoryId } from '@capabilities/market-watch/browser'
 import { MARKET_STATE_NOTIFICATION_AGENT_ID, MARKET_STATE_NOTIFICATION_PRODUCER_ID } from './marketStateNotifiers'
 
 /**

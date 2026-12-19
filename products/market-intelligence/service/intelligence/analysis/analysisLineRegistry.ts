@@ -1,12 +1,12 @@
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
 import type { AnalysisTriggerNews } from './analysisTriggerNews'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { AnalysisKind } from '@capabilities/briefing/browser'
 import type {
   AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { AnalysisContentNote } from './analysisContentNotes'
@@ -121,7 +121,7 @@ export type AnalysisLinePersistDeps = Readonly<{
    *
    * 给了就**不再自己拼**：发布侧重算一次就是「拼进去的和校验要的不是同一句」（2026-12-07）。
    */
-  paragraphs?: import('../../../contracts/newsInterpretationContracts').NewsInterpretationParagraphs
+  paragraphs?: import('@capabilities/briefing/browser').NewsInterpretationParagraphs
   /**
    * 周档写预测台账要读「此刻是哪一档」：判读状态机给的闭集 id（`risk-off` 这类），**不是正文**。
    *

@@ -1,4 +1,4 @@
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
 import { notifyEtfFlowAnomalySignals, type SignalNoticeSubmit } from './etfFlowAnomalyNotifier'
 
 /**

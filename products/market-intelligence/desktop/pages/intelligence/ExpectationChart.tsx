@@ -4,7 +4,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellCompactInstant, formatShellDay } from '@platform/ui/time/shellTimeFormat'
 
-import { expectationBp, type PolicyPathDistribution, type PolicyPathOutcome } from '../../../contracts/policyPath'
+import { expectationBp, type PolicyPathDistribution, type PolicyPathOutcome } from '@capabilities/macro-research/browser'
 import { pickReadoutWidth, placeReadout, READOUT_TIP_WIDTH } from './readoutPlacement'
 import {
   B, computeExpectationGeometry, EXPECTATION_NARROW_PX, L, RM, T0

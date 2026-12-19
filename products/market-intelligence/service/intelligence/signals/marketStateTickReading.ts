@@ -1,4 +1,4 @@
-import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
 import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'

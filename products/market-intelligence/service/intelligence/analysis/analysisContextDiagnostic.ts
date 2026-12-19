@@ -1,7 +1,7 @@
 import {
   MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS,
   type MarketAnalysisContextAvailable
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 
 export function formatMarketAnalysisContextDiagnostic(input: Readonly<{
   asOf: string

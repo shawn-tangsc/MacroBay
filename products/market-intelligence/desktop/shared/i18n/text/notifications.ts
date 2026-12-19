@@ -4,7 +4,7 @@ import { indicatorNames } from '@capabilities/event-watch/browser'
 import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
 import { newsArrivalTemplates } from '@capabilities/intelligence'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
-import { crossAssetReadingStoryCopy as storyCopy } from '../../../../contracts/crossAssetReadingStoryCopy'
+import { crossAssetReadingStoryCopy as storyCopy } from '@capabilities/market-watch/browser'
 import {
   ACKNOWLEDGE_ACTION_KEY,
   ANALYSIS_CHECK_MODEL_ACTION_KEY,

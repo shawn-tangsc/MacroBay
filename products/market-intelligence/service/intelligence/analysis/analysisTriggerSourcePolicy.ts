@@ -1,5 +1,5 @@
-import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
-import { moduleSignalPolicy, signalModuleIdOfTriggerKey, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { AnalysisPhase } from '@capabilities/briefing/browser'
+import { moduleSignalPolicy, signalModuleIdOfTriggerKey, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { dailyMacroTriggerPolicy, isDailyMacroTriggerKey } from './analysisSchedulePolicy'
 

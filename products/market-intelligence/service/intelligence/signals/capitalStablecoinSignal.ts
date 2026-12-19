@@ -1,9 +1,9 @@
 import { capitalWorkLogContent } from '../store/capitalWorkLogContent'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
-import type { ModuleSignal, SignalCadence, SignalSeverity } from '../../../contracts/moduleSignal'
-import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import type { ModuleSignal, SignalCadence, SignalSeverity } from '@capabilities/briefing/browser'
+import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import { netFlowForWindow, type StablecoinSeriesRow } from '../../../contracts/stablecoinDailySeries'
+import { netFlowForWindow, type StablecoinSeriesRow } from '@capabilities/funds-ledger/browser'
 import {
   decideStablecoinTriggers,
   stablecoinTriggerPolicy,

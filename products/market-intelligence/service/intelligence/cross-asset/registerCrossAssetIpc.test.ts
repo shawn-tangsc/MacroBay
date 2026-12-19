@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createProductIpcRegistry } from '../../../../../platform/desktop/ipc/productIpcRegistry'
 import { registerCrossAssetIpc } from './registerCrossAssetIpc'
-import { crossAssetMethods } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetMethods } from '@capabilities/market-watch/browser'
 
 describe('cross-asset product IPC registration', () => {
   it('registers exactly eight methods, validates before invocation, and normalizes private failures', async () => {

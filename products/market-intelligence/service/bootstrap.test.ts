@@ -26,7 +26,7 @@ import { MARKET_ANALYSIS_IPC_METHODS } from '../contracts/marketAnalysisIpcContr
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { crossAssetMethods } from '../contracts/crossAssetObservationContracts'
+import { crossAssetMethods } from '@capabilities/market-watch/browser'
 import * as crossAssetStorage from './intelligence/cross-asset/crossAssetStore'
 
 /**

@@ -12,8 +12,8 @@ import {
   type AnalysisDomain,
   type MarketAnalysisContextInput,
   type MarketAnalysisContextResult
-} from '../../../contracts/marketAnalysisContracts'
-import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+} from '@capabilities/briefing/browser'
+import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
 import { crossAssetCaveatsOf } from './crossAssetDomainCaveats'
 import { readCrossAssetSnapshots, writeCrossAssetDiagnostic } from './crossAssetDiagnostics'

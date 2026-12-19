@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
-import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
+import type { EventGroup } from '@capabilities/briefing/browser'
+import type { ModuleSignal, SignalWindow } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'

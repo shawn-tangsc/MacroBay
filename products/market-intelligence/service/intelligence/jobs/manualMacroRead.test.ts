@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AnalysisRun, EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import {
   createManualMacroGroupEnsurer,

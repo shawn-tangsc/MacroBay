@@ -1,4 +1,4 @@
-import { analysisConclusionLocale, type MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
+import { analysisConclusionLocale, type MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
 import { productText } from '../../shared/i18n/productText'
 
 /**

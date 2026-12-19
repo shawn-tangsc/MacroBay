@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { isOxDivisionMember, type OxDivisionMember } from '../../../contracts/oxDivision'
+import { isOxDivisionMember, type OxDivisionMember } from '@capabilities/event-watch/browser'
 
 /**
  * **小弟实体的落盘**（Chief 2026-12-10 接线）：丑牛那套存储接口只要求

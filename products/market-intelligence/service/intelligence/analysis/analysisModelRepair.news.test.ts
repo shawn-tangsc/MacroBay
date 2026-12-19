@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { newsInterpretationRules } from './newsValidation'
 import { repairMessage } from './analysisModelRepair'
 

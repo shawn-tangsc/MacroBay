@@ -6,8 +6,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '../../../contracts/marketAnalysisContracts'
-import { signalModuleIdOfTriggerKey } from '../../../contracts/moduleSignal'
+import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
+import { signalModuleIdOfTriggerKey } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 

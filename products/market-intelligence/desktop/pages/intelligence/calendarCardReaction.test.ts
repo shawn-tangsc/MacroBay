@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CrossAssetId } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetId } from '@capabilities/market-watch/browser'
 import { attachReactions, createCalendarCardReactionReader, reactionAnchors, reactionReturns, calendarCardReactionPolicy } from './calendarCardReaction'
 import type { CalendarCardProjection, CalendarCardRow } from '@capabilities/event-watch/ui'
 

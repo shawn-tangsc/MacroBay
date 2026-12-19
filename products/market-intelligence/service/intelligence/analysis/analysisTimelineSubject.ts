@@ -4,7 +4,7 @@
  * 时间轴行的「主体名」：组本身没有主体名时，退回触发那条新闻/事实的标题——读者要知道
  * 这一行是哪条新闻在解析。从 `analysisTimelineService` 抽出来（那份文件贴着体积门禁）。
  */
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { Repository } from './analysisTimelineService'
 
 export function triggerSubjectLabel(deps: { repository: Repository }, run: AnalysisRun): string | null {

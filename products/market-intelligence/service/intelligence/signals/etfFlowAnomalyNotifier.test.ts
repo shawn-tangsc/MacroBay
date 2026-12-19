@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { notificationDedupeBuilders } from '@platform/notifications/contracts/notificationDedupeKeys'
 
-import { etfFlowSignalOutletPolicy } from '../../../contracts/etfFlows'
+import { etfFlowSignalOutletPolicy } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignal } from './etfFlowAnomalySignal'
 import { buildEtfFlowAnomalySignalRequest, notifyEtfFlowAnomalySignals } from './etfFlowAnomalyNotifier'
 

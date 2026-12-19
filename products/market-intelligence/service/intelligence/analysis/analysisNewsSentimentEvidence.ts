@@ -4,7 +4,7 @@ import {
   type AnalysisRun,
   type EventGroup,
   type MarketAnalysisContextAvailable
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsPolarity, NewsSentimentQuery, NewsSentimentSymbol } from '@capabilities/intelligence'
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'

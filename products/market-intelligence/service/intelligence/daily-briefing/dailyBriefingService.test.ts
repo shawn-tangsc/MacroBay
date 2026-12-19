@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { factSnapshotFromPacket } from './dailyBriefingFactSnapshot'
 
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { DailyBriefTurnAbortedError } from './dailyBriefAgentTurn'

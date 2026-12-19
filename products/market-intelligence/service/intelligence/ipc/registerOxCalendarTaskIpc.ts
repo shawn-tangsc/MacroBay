@@ -2,7 +2,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 
 import {
   isOxCalendarTaskKey, OX_CALENDAR_TASK_IPC_METHODS, type OxCalendarTaskKey, type OxCalendarTaskRunResult
-} from '../../../contracts/oxCalendarTaskIpc'
+} from '@capabilities/event-watch/browser'
 
 /**
  * 丑牛四个任务的**手动测试入口**（用户 2026-12-15 06:1x）。

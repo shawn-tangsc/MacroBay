@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
-import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
 import {
   backfillDailyBriefFact,
   createDailyBriefBackfillExecutor,
@@ -12,7 +12,7 @@ import type { EtfHistoryAsOfReading } from './etfHistoryAsOf'
 import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from './macroHistoryAsOf'
 import type { StablecoinHistoryAsOfResult } from './stablecoinHistoryAsOf'
 import { createStablecoinHistoryAsOf } from './stablecoinHistoryAsOf'
-import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
 import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
 
 const cutoff = '2026-10-30T00:00:00.000Z'

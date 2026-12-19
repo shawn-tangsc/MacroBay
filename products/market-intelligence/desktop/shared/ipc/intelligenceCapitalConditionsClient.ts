@@ -9,7 +9,7 @@ import {
   type CapitalConditionsSnapshotResult
 } from '../../../contracts/intelligenceQueryContracts'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { marketPulsePolicy } from '../../../contracts/marketPulse'
+import { marketPulsePolicy } from '@capabilities/briefing/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

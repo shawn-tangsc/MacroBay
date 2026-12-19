@@ -2,7 +2,7 @@ import {
   dashboardFeedStatusPublicPolicy,
   parseDashboardFeedStatus,
   type DashboardFeedStatusView
-} from '../../../contracts/macro/dashboardFeedStatusContracts'
+} from '@capabilities/market-watch/browser'
 
 /** The request carries no arguments; the answer is re-validated on arrival, never trusted. */
 export function createDashboardFeedStatusClient(invoke: (productId: string, method: string, payload: unknown) => Promise<unknown> =

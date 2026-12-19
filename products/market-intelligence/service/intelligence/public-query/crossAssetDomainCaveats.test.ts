@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisCaveats'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { crossAssetCaveatsOf } from './crossAssetDomainCaveats'
 
 /**

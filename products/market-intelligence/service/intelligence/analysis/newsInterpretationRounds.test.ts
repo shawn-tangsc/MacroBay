@@ -4,7 +4,7 @@ import {
   assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
   parseInvalidationAnswer, parseReadingAnswers, stripReadingLetters
 } from './newsInterpretationRounds'
-import { newsAudiencePolicy, resolveNewsAudienceText } from '../../../contracts/newsAudience'
+import { newsAudiencePolicy, resolveNewsAudienceText } from '@capabilities/briefing/browser'
 
 /**
  * 申猴新闻解读改三轮问答（用户 2026-12-09）：不许再要一次性 JSON，每轮只说一件事，代码拼五段。

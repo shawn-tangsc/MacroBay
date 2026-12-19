@@ -1,7 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
-import type { AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
@@ -16,7 +16,7 @@ import { fearGreedLegsOf } from './analysisFearGreedWork'
 import { manualRatesBriefHeader, manualRatesBriefLines } from './analysisManualRatesBrief'
 import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
 import { marketStateRuleNames } from '../signals/marketStateRuleNames'
-import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { readableAnalysisName } from '@capabilities/briefing/browser'
 
 /**
  * 盘口档把「五问一答」跑起来的那一段（用户 2026-12-06 17:3x / 18:4x）。

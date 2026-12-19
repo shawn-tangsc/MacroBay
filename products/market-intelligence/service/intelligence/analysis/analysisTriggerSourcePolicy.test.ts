@@ -3,7 +3,7 @@ import {
   analysisRunLineOf, analysisTriggerSourcePolicy, analysisTriggerSources, isGateEligible, isGateExempt,
   isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, signalModuleOf, type AnalysisTriggerSource
 } from './analysisTriggerSourcePolicy'
-import { signalModuleIdOfTriggerKey } from '../../../contracts/moduleSignal'
+import { signalModuleIdOfTriggerKey } from '@capabilities/briefing/browser'
 
 it('maps every caller to the trigger key that says who asked', () => {
   expect(resolveTriggerKey('calendar-refresh', 'refresh')).toBe('calendar.refresh')

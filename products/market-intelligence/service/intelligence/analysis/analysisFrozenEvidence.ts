@@ -1,5 +1,5 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
-import type { AgentFact, EvidenceSnapshot, SnapshotChange } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, EvidenceSnapshot, SnapshotChange } from '@capabilities/briefing/browser'
 import type { FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { TriggerFocus } from './analysisTriggerFocus'
 import { resolveTriggerFocus } from './analysisTriggerFocus'

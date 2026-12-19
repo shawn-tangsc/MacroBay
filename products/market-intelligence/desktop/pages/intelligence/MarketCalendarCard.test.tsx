@@ -12,7 +12,7 @@ import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import {
   CalendarTextProvider, MarketCalendarCard as CapabilityMarketCalendarCard
 } from '@capabilities/event-watch/ui'
-import { formatReadableAnalysisValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { formatReadableAnalysisValue, readableAnalysisName } from '@capabilities/briefing/browser'
 import { crossAssetSignedValue } from '../../features/industry/cross-asset/crossAssetFormat'
 import { holidayDayStatusCopy } from '@capabilities/event-watch/ui'
 import { calendarDayStatusSlot } from '@capabilities/event-watch/ui'

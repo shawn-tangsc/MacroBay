@@ -1,5 +1,5 @@
-import type { AnalysisDomain, AgentFact } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisDomain, AgentFact } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import type {
   FearGreedCardSection,
   FearGreedSnapshotBucket,
@@ -9,7 +9,7 @@ import type {
   SentimentOptionsCardResult
 } from '../../../contracts/intelligenceQueryContracts'
 import { resolveFearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
-import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
+import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { fact, pushDivergenceFacts } from './marketAnalysisContextProjection'
 import { sentimentOptionsCardPolicy } from './sentimentOptionsCardPolicy'

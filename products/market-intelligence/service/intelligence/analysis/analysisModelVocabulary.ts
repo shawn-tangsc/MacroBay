@@ -1,5 +1,5 @@
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../../../contracts/marketAnalysisContracts'
-import type { MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
+import type { MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
 import { fearGreedBandLabels } from '@capabilities/sentiment/browser'
 
 /**

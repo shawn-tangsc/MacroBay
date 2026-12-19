@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot, Prediction, TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from './analysisHash'

@@ -1,8 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
-import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import type { MacroMarketSnapshotReading } from '@capabilities/market-watch/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import {
   crossAssetMacroReading, crossAssetMacroSeriesIds, crossAssetStatusRows, plannedCrossAssetStatusIds, resolveCrossAssetStatusRows
 } from './crossAssetStatusRegistry'

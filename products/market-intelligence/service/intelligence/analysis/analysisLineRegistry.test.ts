@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
-import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
+import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'

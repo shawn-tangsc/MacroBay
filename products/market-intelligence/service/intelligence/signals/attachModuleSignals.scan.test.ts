@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
-import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
 import { attachModuleSignals } from './attachModuleSignals'
 import { planSignalScan } from './signalScan'
 

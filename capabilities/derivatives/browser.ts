@@ -7,3 +7,5 @@
  */
 export * from './contracts/openInterestHistory'
 export * from './contracts/openInterestPositioning'
+export * from './contracts/fundingSignFlip'
+export * from './contracts/positioningStorageStandard'

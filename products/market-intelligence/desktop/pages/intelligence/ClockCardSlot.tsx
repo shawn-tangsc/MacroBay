@@ -10,7 +10,7 @@ import { clockScheduleMetrics } from '@capabilities/event-watch/ui'
 import { clockCardText } from '@capabilities/event-watch/ui'
 import { useClockCalendarWindow } from '@capabilities/event-watch/ui'
 import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
-import { metricConceptOf } from '../../../contracts/metricKeyConcept'
+import { metricConceptOf } from '@capabilities/macro-research/browser'
 
 type DashboardText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']
 /** 这里只用到政策路径那几句文案；收窄到用到的部分，免得为了它把整份看板文案传进来。 */

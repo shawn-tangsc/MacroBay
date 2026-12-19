@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { newsRoundQuestions } from './newsInterpretationRounds'
 
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { newsBrevityRules, runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
 import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'

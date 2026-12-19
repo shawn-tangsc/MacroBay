@@ -1,8 +1,8 @@
 import { newsBudgetLimits } from '@capabilities/intelligence'
-import { isCanonicalSignalTime, moduleSignalPolicy, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
+import { isCanonicalSignalTime, moduleSignalPolicy, type ModuleSignal, type SignalSeverity, type SignalWindow } from '@capabilities/briefing/browser'
 import { isSignalWindow } from '@capabilities/shared-contracts'
 import type { SignalWithWindow as SharedSignalWithWindow } from '@capabilities/shared-contracts'
-import type { ModuleSignalModuleId } from './moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { SignalLedgerError, signalLedgerErrorCodes } from './signalLedgerErrors'
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { BriefingPeriod } from '../../../contracts/dailyBriefingPeriod'
+import type { BriefingPeriod } from '@capabilities/briefing/browser'
 import { missedScheduledPeriods } from './dailyBriefingMissedPeriods'
 
 const ZONE = 'Asia/Shanghai'

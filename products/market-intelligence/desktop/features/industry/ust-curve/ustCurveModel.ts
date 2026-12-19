@@ -1,7 +1,7 @@
-import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import type {
   MacroRatesReading, MacroRatesSnapshotView, MacroRatesSpread
-} from '../../../../contracts/macro/macroRatesSnapshotContracts'
+} from '@capabilities/macro-research/browser'
 
 import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 

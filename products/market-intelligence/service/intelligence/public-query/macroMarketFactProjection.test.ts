@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS, type AgentFact } from '../../../contracts/marketAnalysisContracts'
-import type { MacroMarketSnapshotReading } from '../../../contracts/macro/macroMarketSnapshotContracts'
-import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS, type AgentFact } from '@capabilities/briefing/browser'
+import type { MacroMarketSnapshotReading } from '@capabilities/market-watch/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import {
   MACRO_MARKET_FACT_METRICS,

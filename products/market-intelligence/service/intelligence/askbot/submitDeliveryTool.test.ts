@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import { shortOrderId } from '../../../contracts/shortOrderId'
+import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
 import type { GroupTaskStepSpec } from '@platform/ai/agent/capabilities/groupTask'
 import {
   beginGroupTaskDeliveries,

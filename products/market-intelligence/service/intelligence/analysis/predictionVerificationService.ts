@@ -1,6 +1,6 @@
-import type { Prediction, PredictionLedgerCondition, PredictionVerification } from '../../../contracts/marketAnalysisContracts'
-import { PREDICTION_LEDGER_SHAPE_POLICY } from '../../../contracts/marketAnalysisContracts'
-import { crossAssetReadingStoryIds } from '../../../contracts/crossAssetReadingStoryCopy'
+import type { Prediction, PredictionLedgerCondition, PredictionVerification } from '@capabilities/briefing/browser'
+import { PREDICTION_LEDGER_SHAPE_POLICY } from '@capabilities/briefing/browser'
+import { crossAssetReadingStoryIds } from '@capabilities/market-watch/browser'
 
 /**
  * Exported so the horizon list the verifier checks can be asserted against the window policy the

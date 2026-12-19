@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
+import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from './marketDivergenceQuery'
 

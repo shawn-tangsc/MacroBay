@@ -1,4 +1,4 @@
-import type { AnalysisSummary } from './marketAnalysisContracts'
+import type { AnalysisSummary } from '@capabilities/briefing/browser'
 
 /**
  * 落库摘要（`mi_analysis_summaries.payload_json`）序列化后会出现的顶层键。

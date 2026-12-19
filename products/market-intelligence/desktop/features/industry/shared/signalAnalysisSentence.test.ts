@@ -4,8 +4,8 @@ import { derivativesTextKeys, resolveDerivativesText } from '@capabilities/deriv
 
 import { SIGNAL_ANALYSIS_STOP_REASONS, signalAnalysisBadgePolicy, toSignalAnalysisBadge } from '@capabilities/shared-contracts'
 
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../../contracts/marketAnalysisContracts'
-import { SIGNAL_ANALYSIS_UNRECORDED_REASON } from '../../../../contracts/signalAnalysisBadge'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { SIGNAL_ANALYSIS_UNRECORDED_REASON } from '@capabilities/shared-contracts'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
 import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 

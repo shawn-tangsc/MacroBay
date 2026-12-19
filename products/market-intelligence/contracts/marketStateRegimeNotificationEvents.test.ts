@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { crossAssetReadingStoryIds } from './crossAssetReadingStoryCopy'
+import { crossAssetReadingStoryIds } from '@capabilities/market-watch/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from './notificationEventKeys'
 import { marketStateRegimeChangedNotificationEvent } from './marketStateRegimeNotificationEvents'
 import { readingScenarioIds } from '../service/intelligence/signals/marketStateReadingChange'

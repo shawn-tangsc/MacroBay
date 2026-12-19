@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 
 /**
  * 读者可见正文里**不许出现**的三类机器写法（用户 2026-12-05 真机）。

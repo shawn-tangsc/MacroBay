@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { crossAssetContractPolicy } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
 import { crossAssetFlatBand } from './crossAssetAnalytics'
 import {
   crossAssetLegDirection,

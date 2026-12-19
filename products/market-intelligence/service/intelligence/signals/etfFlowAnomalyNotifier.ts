@@ -4,10 +4,10 @@ import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import { notificationDedupeBuilders } from '@platform/notifications/contracts/notificationDedupeKeys'
 
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
 import { signalAssetSymbol } from './signalNotificationCopy'
 import { renderEtfFlowAnomalySentence } from './signalNotificationSentence'
-import { etfFlowSignalOutletPolicy, isEtfFlowSignalOutletOpen, type EtfFlowSignalOutletSwitch } from '../../../contracts/etfFlows'
+import { etfFlowSignalOutletPolicy, isEtfFlowSignalOutletOpen, type EtfFlowSignalOutletSwitch } from '@capabilities/funds-ledger/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 
 /**

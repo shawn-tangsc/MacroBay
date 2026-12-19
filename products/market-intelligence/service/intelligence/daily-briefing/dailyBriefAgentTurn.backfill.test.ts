@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { collectDataGaps, runDailyBriefAgentTurn, type DailyBriefBackfillExecutor } from './dailyBriefAgentTurn'
 
 const WINDOW_END = '2026-10-30T00:00:00.000Z'

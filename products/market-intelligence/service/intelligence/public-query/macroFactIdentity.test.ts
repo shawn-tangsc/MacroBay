@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import { fact, projectMacroCalendar } from './marketAnalysisContextProjection'

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS, type AgentFact } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS, type AgentFact } from '@capabilities/briefing/browser'
 import {
   macroRatesSnapshotPublicPolicy,
   type MacroRatesReading
-} from '../../../contracts/macro/macroRatesSnapshotContracts'
+} from '@capabilities/macro-research/browser'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import {
   MACRO_RATES_FACT_METRICS,

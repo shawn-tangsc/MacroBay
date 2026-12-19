@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
-import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 import { createAnalysisConclusionManualSend } from './analysisConclusionManualSend'
 
 /**

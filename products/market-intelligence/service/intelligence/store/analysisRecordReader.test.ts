@@ -7,8 +7,8 @@ import { expect, it } from 'vitest'
 
 import type {
   AnalysisRun, AnalysisSummary, EvidenceSnapshot, EventGroup, TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
-import type { AnalysisKind } from '../../../contracts/analysisKinds'
+} from '@capabilities/briefing/browser'
+import type { AnalysisKind } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'

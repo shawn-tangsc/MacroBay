@@ -38,6 +38,8 @@ export * from './contracts/marketAnalysisReadableText'
 export * from './contracts/factSources'
 export * from './contracts/latestPublishedAnalysis'
 export * from './contracts/moduleSignal'
+export * from './contracts/moduleSignalRead'
+export * from './contracts/signalSeverityLabels'
 export * from './contracts/analysis/marketAnalysisDragonWork'
 
 /* 包声明（身份行与 manifest）。 */

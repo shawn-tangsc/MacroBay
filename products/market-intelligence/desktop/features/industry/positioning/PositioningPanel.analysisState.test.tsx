@@ -11,7 +11,7 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
-import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
+import { toSignalAnalysisBadge } from '@capabilities/shared-contracts'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 
 /**

@@ -1,4 +1,4 @@
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'
 import { linkedCalendarImportance } from '@capabilities/event-watch/browser'
@@ -28,7 +28,7 @@ export async function readPriorConclusions(
   asOf: string,
   windowStart: string,
   locale: DailyBriefingLocale
-): Promise<readonly import('../../../contracts/dailyBriefing').BriefingPriorConclusion[]> {
+): Promise<readonly import('@capabilities/briefing/browser').BriefingPriorConclusion[]> {
   const analysis = collectAnalysisPriorConclusions({
     entries: timeline,
     windowStart,

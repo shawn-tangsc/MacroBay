@@ -19,7 +19,7 @@
 export type AnalysisProfileObject = 'coin' | 'event' | 'narrative'
 
 import { triggerOriginOf } from './analysisTriggerOrigin'
-import type { ModuleSignalModuleId } from './moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 
 export type AnalysisProfile = Readonly<{
   /** `<文件基名>@<版本>`：版本随文本走，改文本必须改这里。 */

@@ -1,4 +1,4 @@
-import type { EvidenceClaim } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceClaim } from '@capabilities/briefing/browser'
 
 /**
  * Short handles for the frozen snapshot's machine references.

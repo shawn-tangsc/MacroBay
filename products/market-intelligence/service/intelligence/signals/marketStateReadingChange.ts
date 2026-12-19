@@ -1,4 +1,4 @@
-import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { crossAssetReadingScenarios } from '../cross-asset/crossAssetReading'
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import { sharpMoveTickBucketStart } from './marketStateSharpMove'

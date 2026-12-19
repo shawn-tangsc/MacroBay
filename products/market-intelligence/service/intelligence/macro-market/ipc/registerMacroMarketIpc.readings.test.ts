@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { marketIntelligenceServiceRoutes } from '../../../../productServiceRoutes'
-import { macroSeriesReadingsPublicPolicy } from '../../../../contracts/macro/macroSeriesReadingsContracts'
+import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
 import { dailyClosesOnly, registerMacroMarketIpc } from './registerMacroMarketIpc'
 
 /**

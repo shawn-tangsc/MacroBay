@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BriefingMacroItem, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { BriefingMacroItem, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { snapshotFacts, factSnapshotFromPacket } from './dailyBriefingFactSnapshot'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 

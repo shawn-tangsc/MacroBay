@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
-import type { DashboardFeedStatusView } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
+import type { DashboardFeedStatusView } from '@capabilities/market-watch/browser'
 import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
 import type { DashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
 

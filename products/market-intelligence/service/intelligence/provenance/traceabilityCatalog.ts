@@ -1,4 +1,4 @@
-import { crossAssetContractPolicy } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
 import type { TraceabilityEntry, TraceabilityFamilyId } from '../../../contracts/provenanceContracts'
 import {
   analyzeCrossAssetHistory, crossAssetAnalyticsPolicy, crossAssetFlatBand, crossAssetObservationPolicy

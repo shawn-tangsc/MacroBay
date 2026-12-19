@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '@capabilities/intelligence'
-import type { NewsInterpretationRecord } from '../../../contracts/newsInterpretationContracts'
+import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
 import { analysisCallCountOf } from './workLogRunTokens'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
 import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'

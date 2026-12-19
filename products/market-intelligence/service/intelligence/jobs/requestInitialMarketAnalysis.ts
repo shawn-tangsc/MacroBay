@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { JobRuntime } from '@platform/jobs'
-import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisRun } from '../../../contracts/marketAnalysisRunContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
 import { calendarReleaseRunOutcome } from './calendarReleaseRunOutcome'
 

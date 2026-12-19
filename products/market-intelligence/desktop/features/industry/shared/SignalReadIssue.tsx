@@ -3,7 +3,7 @@ import { CircleAlert } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 
-import type { ModuleSignalReadFailureCode } from '../../../../contracts/moduleSignalRead'
+import type { ModuleSignalReadFailureCode } from '@capabilities/briefing/browser'
 
 import './SignalReadIssue.css'
 

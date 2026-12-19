@@ -4,7 +4,7 @@ import { productText } from '../../shared/i18n/productText'
 import {
   analysisPosterModuleBadges, analysisPosterNonModuleBadges, analysisPosterNonModuleKeys
 } from './analysisPosterBadges'
-import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import { calendarBroadcastBadge } from '@capabilities/event-watch/browser'
 
 /**

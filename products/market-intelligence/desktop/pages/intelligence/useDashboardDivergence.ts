@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
+import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { projectDashboardDivergence, type DashboardDivergenceViewState } from './dashboardDivergenceModel'
 import { trackQuietRevision } from './useDataChangeRevision'
 import { withQueryDeadline } from '@platform/ui/async/queryDeadline'

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { ANALYST_SHARED_WRITING_RULES, renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
+import { ANALYST_SHARED_WRITING_RULES, renderAnalystSharedWritingBlock } from '@capabilities/briefing/browser'
 
 /**
  * 共用写规则**只有一份**（#124，用户 2026-11-27 定）。

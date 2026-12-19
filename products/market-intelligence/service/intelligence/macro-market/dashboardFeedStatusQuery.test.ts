@@ -1,4 +1,4 @@
-import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { describe, expect, it } from 'vitest'
 
 import { createDashboardFeedStatusQuery } from './dashboardFeedStatusQuery'

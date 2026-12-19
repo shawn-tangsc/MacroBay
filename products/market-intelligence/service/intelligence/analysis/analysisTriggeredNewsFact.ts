@@ -3,7 +3,7 @@ import {
   isMarketAnalysisCanonicalUtc,
   type MarketAnalysisContextAvailable,
   type SnapshotTrigger
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'

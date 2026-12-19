@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { moduleSignalNotificationMergeWindowMs } from '../../../product.manifest'
 import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
 import {

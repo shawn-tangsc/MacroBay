@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildNewsDeepReviewPackage } from '../../../contracts/newsDeepReviewPackage'
+import { buildNewsDeepReviewPackage } from '@capabilities/intelligence'
 import { createNewsDeepReviewStore, deepReviewDayKeyOf } from './newsDeepReviewStore'
 
 const TZ = 'Asia/Shanghai'

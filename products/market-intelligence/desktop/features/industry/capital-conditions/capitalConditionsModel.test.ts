@@ -6,7 +6,7 @@ import {
   projectEtfFlowAnomalyChip
 } from '@capabilities/funds-ledger/ui'
 import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from '@capabilities/funds-ledger/ui'
-import type { ModuleSignal } from '../../../../contracts/moduleSignal'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
 import { isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay } from '@capabilities/event-watch/browser'
 
 const asOf = '2026-08-18T08:00:00.000Z'

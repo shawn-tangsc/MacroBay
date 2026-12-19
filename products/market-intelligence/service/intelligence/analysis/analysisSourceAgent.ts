@@ -1,7 +1,7 @@
 import { roleKeyOfDshBotId } from '@platform/ai/agent/capabilities/runtime'
 
 import { agentRoles } from '../../../contracts/agentRoles'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { MODULE_ZODIAC } from '../../../contracts/analysisDshRoles'
 
 /**

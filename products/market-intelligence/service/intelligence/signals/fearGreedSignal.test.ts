@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import type { SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
-import { isModuleSignal } from '../../../contracts/moduleSignal'
+import { isModuleSignal } from '@capabilities/briefing/browser'
 import { fearGreedSignalPolicy, fearGreedTriggerPolicy, buildFearGreedSignals, createFearGreedSignalQuery, fearGreedReadingsFromCard, fearGreedUnavailableSignals } from '@capabilities/sentiment'
 
 const AS_OF = '2026-11-28T06:00:00.000Z'

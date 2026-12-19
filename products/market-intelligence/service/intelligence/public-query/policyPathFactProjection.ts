@@ -4,7 +4,7 @@ import {
   MARKET_ANALYSIS_POLICY_PATH_METRICS,
   MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID,
   type AgentFact
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
 import type { PolicyPathContextRead, PolicyPathReading } from '../policy-path/policyPathQueryService'
 import { mergeDomainObservation, observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'

@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
 import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from '@capabilities/intelligence'

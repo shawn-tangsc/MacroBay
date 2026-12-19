@@ -1,6 +1,6 @@
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 import { analysisValidationRules, type AnalysisRuleNotApplicable } from './analysisValidationRules'
-import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 
 /**
  * 宏观发布档的触发判据（R44）：**语义 + 覆盖，同一个码**。

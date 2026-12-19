@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefingStoredEdition } from './dailyBriefingService'
 import { briefingHistorySummaries } from './dailyBriefingHistory'
 

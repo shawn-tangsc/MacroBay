@@ -1,5 +1,5 @@
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/ai/agent/capabilities/runtime'
 import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/ai/agent/capabilities/runtime'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'

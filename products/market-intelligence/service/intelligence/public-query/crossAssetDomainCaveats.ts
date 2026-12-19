@@ -1,5 +1,5 @@
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisCaveats'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 
 /**
  * 跨资产这一域的读取结果怎么落成**读者面**的 caveat（Chief 2026-12-07 定）。

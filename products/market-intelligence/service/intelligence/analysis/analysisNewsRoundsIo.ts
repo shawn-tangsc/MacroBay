@@ -1,6 +1,6 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 
 /**

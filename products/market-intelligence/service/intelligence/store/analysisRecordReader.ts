@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
-import { analysisKindOf, type AnalysisKind } from '../../../contracts/analysisKinds'
+import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
+import { analysisKindOf, type AnalysisKind } from '@capabilities/briefing/browser'
 import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
 import { createAnalysisFailedRunRepository } from './marketAnalysisFailedRunRepository'
 

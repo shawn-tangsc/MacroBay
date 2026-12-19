@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
-import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisReadableText'
-import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { readableAnalysisFactValue } from '@capabilities/briefing/browser'
+import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
-import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
 import { projectFunding } from './marketAnalysisContextProjection'
 
 const asOf = '2026-10-29T00:00:00.000Z'

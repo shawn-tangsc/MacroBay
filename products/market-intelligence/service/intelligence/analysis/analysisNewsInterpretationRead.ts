@@ -1,4 +1,4 @@
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { NewsInterpretationLastRun, NewsInterpretationReadResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { buildEvidenceFingerprint } from './analysisHash'
 import { prepareMarketAnalysisSnapshot, type PreparationDependencies } from './analysisSnapshotPreparation'

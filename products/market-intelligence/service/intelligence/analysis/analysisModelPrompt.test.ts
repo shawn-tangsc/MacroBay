@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 
 const asOf = '2026-10-07T09:06:14.792Z'

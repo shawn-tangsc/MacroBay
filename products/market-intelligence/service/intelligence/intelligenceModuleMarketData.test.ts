@@ -31,8 +31,8 @@ import {allSources } from './application/providerRegistry'
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
-import { resolveFactSource } from '../../contracts/factSources'
-import { marketPulsePolicy } from '../../contracts/marketPulse'
+import { resolveFactSource } from '@capabilities/briefing/browser'
+import { marketPulsePolicy } from '@capabilities/briefing/browser'
 
 /**
  * M3 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。

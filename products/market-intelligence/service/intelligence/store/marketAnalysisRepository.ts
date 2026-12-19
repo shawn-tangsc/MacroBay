@@ -13,8 +13,8 @@ import type {
   PredictionLedgerEntry,
   PredictionVerification,
   TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
-import { PREDICTION_LEDGER_SHAPE_POLICY } from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
+import { PREDICTION_LEDGER_SHAPE_POLICY } from '@capabilities/briefing/browser'
 import { recordRunAuthor as recordRunAuthorIn } from './marketAnalysisRunAuthor'
 import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from './marketAnalysisPushRecord'
 import {

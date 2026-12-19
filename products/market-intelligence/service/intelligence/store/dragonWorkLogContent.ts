@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
-import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '@capabilities/briefing/browser'
 import { MACRO_RATES_FACT_METRICS } from '../public-query/macroRatesFactProjection'
 
 /**

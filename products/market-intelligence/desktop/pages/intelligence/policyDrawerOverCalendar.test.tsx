@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
-import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 
 const asOf = '2026-08-05T00:00:00.000Z'
 

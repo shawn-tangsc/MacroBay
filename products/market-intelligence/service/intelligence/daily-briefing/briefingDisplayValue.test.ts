@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { assertNoSerializedValueObjects, restoreAndReportBriefingDisplayValues, restoreBriefingDisplayValues, serializedDisplayValueHits, toDisplayString, toDisplayText } from './briefingDisplayValue'
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 
 it('拒绝把值对象序列化进展示字段，并指出事件与字段', () => {
   // 线上文档的真实路径是 `news.macro[]`，不是某个顶层数组；递归扫整份文档才能抓到它。

@@ -1,4 +1,4 @@
-import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { analysisDiagnosticLog } from '../analysis/analysisDiagnosticLog'
 
 /**

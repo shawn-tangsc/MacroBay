@@ -1,4 +1,4 @@
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 
 /**
  * 同一条**故事**连续失败 → 只停它自己，而且**停得有个头**（用户 2026-12-08）。

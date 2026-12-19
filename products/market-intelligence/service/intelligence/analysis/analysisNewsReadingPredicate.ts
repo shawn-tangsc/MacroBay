@@ -1,5 +1,5 @@
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 
 /**
  * 新闻线「什么算盘面读数」「什么算日历事实」：**唯一一份**（2026-12-07）。

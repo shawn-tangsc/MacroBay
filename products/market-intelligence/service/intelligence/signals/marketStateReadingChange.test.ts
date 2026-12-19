@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isModuleSignal } from '../../../contracts/moduleSignal'
+import { isModuleSignal } from '@capabilities/briefing/browser'
 import { crossAssetReadingScenarios } from '../cross-asset/crossAssetReading'
 import {
   createReadingChangeSignalsQuery,

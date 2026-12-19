@@ -1,5 +1,5 @@
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

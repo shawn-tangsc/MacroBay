@@ -1,6 +1,6 @@
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import type { AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 
 /**
  * 宏观页抽屉右上角的两个动作（Chief 2026-12-07）：叫辰龙解读、推送到已启用通道。

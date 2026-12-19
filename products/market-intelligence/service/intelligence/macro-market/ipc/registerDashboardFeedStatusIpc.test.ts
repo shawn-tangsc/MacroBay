@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import { dashboardFeedStatusPublicPolicy, type DashboardFeedSourceStatus } from '../../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy, type DashboardFeedSourceStatus } from '@capabilities/market-watch/browser'
 import { registerDashboardFeedStatusIpc } from './registerMacroMarketIpc'
 
 const entries: readonly DashboardFeedSourceStatus[] = [

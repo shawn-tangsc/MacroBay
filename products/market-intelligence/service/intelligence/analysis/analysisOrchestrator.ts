@@ -7,7 +7,7 @@ import {
   type EvidenceSnapshot,
   type Prediction,
   type TimelineEntry
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'

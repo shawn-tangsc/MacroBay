@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { factSnapshotFromPacket } from './dailyBriefingFactSnapshot'
 
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import {
   createDailyBriefingService,

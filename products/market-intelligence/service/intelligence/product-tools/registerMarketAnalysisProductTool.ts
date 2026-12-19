@@ -2,7 +2,7 @@ import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-t
 
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
-import type { MarketAnalysisContextInput, MarketAnalysisContextResult } from '../../../contracts/marketAnalysisContracts'
+import type { MarketAnalysisContextInput, MarketAnalysisContextResult } from '@capabilities/briefing/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { DEFAULT_PERIOD_ID, type DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import { DEFAULT_PERIOD_ID, type DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { createDailyBriefingSqliteStore, dailyBriefingStoragePolicy } from './dailyBriefingStore'
 import {
   DAILY_BRIEFING_BACKUP_SUFFIX,

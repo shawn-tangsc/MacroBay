@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetMetric } from '../../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetMetric } from '@capabilities/market-watch/browser'
 import { crossAssetCurveStrideMs, crossAssetWindowReturns, crossAssetWindows } from './crossAssetWindowReturns'
 
 const percentPerPoint = (points: number, step = 0.1): { returnPercent: number }[] =>

@@ -1,5 +1,5 @@
-import type { DivergenceBound, DivergenceLeg, MarketDivergenceResult } from '../../../contracts/marketDivergence'
-import { isMarketDivergenceResult } from '../../../contracts/marketDivergence'
+import type { DivergenceBound, DivergenceLeg, MarketDivergenceResult } from '@capabilities/market-watch/browser'
+import { isMarketDivergenceResult } from '@capabilities/market-watch/browser'
 
 /** What the card renders: the rows it may show, and the pairs it had to refuse. */
 import type { DashboardDivergenceViewState, DivergenceRowView, DivergenceWithheldView } from '@capabilities/market-watch/ui'

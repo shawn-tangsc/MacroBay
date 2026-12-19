@@ -1,6 +1,6 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
-import { isModuleSignalRead } from '../../../contracts/moduleSignalRead'
+import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
+import { isModuleSignalRead } from '@capabilities/briefing/browser'
 import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
 import type { SignalAnalysisStateView } from '../../../service/intelligence/analysis/signalAnalysisState'
 

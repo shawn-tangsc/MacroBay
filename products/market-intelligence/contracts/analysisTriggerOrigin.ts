@@ -1,4 +1,4 @@
-import { signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from './moduleSignal'
+import { signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 
 /**
  * 「这次分析是因为什么触发的」——把运行记录里的 `triggerKey` 与 `moduleId` 翻译成读者看得懂的一档分类。

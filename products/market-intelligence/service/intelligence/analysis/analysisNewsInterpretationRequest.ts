@@ -1,4 +1,4 @@
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import {
   NEWS_INTERPRETATION_FAILURE_CODES, NEWS_INTERPRETATION_INSUFFICIENT_REASONS, NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS,
   type NewsInterpretationReadResult, type NewsInterpretationRequestResult

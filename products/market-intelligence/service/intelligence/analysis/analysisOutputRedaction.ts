@@ -1,4 +1,4 @@
-import { isMarketAnalysisFiniteNumber } from '../../../contracts/marketAnalysisContracts'
+import { isMarketAnalysisFiniteNumber } from '@capabilities/briefing/browser'
 import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
 
 /**

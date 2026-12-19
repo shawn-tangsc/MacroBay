@@ -1,4 +1,4 @@
-import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 
 /**
  * 「这次分析写了什么、为什么跑」的读口（Chief 2026-12-12）。

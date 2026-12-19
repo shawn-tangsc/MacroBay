@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
-import type { MacroRatesReading, MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
+import type { MacroRatesReading, MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 import {
   buildUstCurve, buildUstRows, changeSet, UST_TOOLTIP_EDGE, UST_TOOLTIP_OFFSET, UST_TOOLTIP_WIDTH,

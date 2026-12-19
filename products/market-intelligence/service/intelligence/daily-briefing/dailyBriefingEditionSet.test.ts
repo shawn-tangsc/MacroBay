@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { briefingEditionRowIds, briefingFactDirection, firstRowSetDifference, isOppositeDirection, restrictEditionRows } from './dailyBriefingEditionSet'
 
 /** The two fixtures the acceptance asks for live here: a dropped row and an opposite verdict. */

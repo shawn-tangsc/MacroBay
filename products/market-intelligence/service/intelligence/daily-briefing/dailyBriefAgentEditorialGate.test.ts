@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import { runEditorialGate } from './dailyBriefAgentEditorialGate'
 

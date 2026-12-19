@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import { readDailyBriefingPeriodsSettings } from './dailyBriefingGenerationSettings'
 import {
   createEditionLanguageSettingsService,

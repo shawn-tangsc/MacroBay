@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BriefingGenerationStageId, BriefingGenerationTrace, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { BriefingGenerationStageId, BriefingGenerationTrace, DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { factSnapshotFromPacket } from './dailyBriefingFactSnapshot'

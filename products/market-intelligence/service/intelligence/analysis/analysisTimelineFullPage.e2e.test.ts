@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { it } from 'vitest'
 
-import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, EventGroup, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, EventGroup, TimelineEntry } from '@capabilities/briefing/browser'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import { sanitizePage } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from './analysisHash'

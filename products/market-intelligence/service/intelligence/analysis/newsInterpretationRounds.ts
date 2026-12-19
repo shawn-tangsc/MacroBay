@@ -1,4 +1,4 @@
-import { newsAudienceTextOf } from '../../../contracts/newsAudience'
+import { newsAudienceTextOf } from '@capabilities/briefing/browser'
 import { newsInterpretationSectionTitles, renderNewsInterpretationText } from './newsInterpretationTemplate'
 
 /**

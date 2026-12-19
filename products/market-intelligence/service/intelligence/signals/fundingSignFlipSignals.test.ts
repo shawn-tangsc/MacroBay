@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { isModuleSignal } from '../../../contracts/moduleSignal'
+import { isModuleSignal } from '@capabilities/briefing/browser'
 import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
 import { fundingSignFlipRule, fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
 

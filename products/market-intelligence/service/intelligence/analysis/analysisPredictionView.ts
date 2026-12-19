@@ -1,4 +1,4 @@
-import type { Prediction } from '../../../contracts/marketAnalysisContracts'
+import type { Prediction } from '@capabilities/briefing/browser'
 
 /**
  * 预测读口的服务端固定投影。

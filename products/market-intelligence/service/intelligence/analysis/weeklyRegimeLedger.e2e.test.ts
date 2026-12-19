@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisSummary, EvidenceSnapshot, EventGroup, Prediction, PredictionVerification } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisSummary, EvidenceSnapshot, EventGroup, Prediction, PredictionVerification } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createPredictionVerificationService } from '../analysis/predictionVerificationService'

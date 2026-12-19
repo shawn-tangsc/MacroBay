@@ -2,7 +2,7 @@ import { emitAgentHallActivity, emitAgentHallAppended } from '@platform/agent-ha
 
 import { createWorkLogActivity, registerWorkLogActivity } from './store/workLogActivity'
 import { registerWorkLogAppendedEmitter } from './store/workLogStore'
-import type { AnalysisRun } from '../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 
 /**
  * 殿的两处实时接线（2026-12-09 从 `intelligenceModuleRuntimes` 搬出来，语义不变）。

@@ -1,7 +1,7 @@
-import type { BriefingPeriod } from '../../../contracts/dailyBriefingPeriod'
+import type { BriefingPeriod } from '@capabilities/briefing/browser'
 import type { JobRuntime } from '@platform/jobs'
 
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefingService } from './dailyBriefingService'
 import { catchUpMissedDailyBriefings } from './dailyBriefingCatchUp'
 import { notifyDailyBriefing, type DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'

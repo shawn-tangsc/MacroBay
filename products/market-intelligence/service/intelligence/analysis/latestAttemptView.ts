@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '@capabilities/briefing/browser'
 
 /**
  * 「最近一次尝试」读口的服务端固定投影。

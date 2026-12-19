@@ -12,7 +12,7 @@
  *   `removed` 没有现值，旧主进程也可能不发；收紧成必填等于把「少一个键就整条读不出」装回去。
  * - `toleratedKeys`：渲染端认得、服务端今天不发的键。只读容忍，不是「也算写了」。
  */
-import type { SnapshotFactChange } from './marketAnalysisEvidenceContracts'
+import type { SnapshotFactChange } from '@capabilities/briefing/browser'
 
 /** 变更条目投给读者的形状（服务端投影、渲染端取值的同一份契约）。 */
 export type MarketAnalysisChangeFactView = Readonly<{

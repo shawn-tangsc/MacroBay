@@ -8,7 +8,7 @@ import { productText } from '../../shared/i18n/productText'
 import { sentimentText } from '@capabilities/sentiment/browser'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { derivativesText } from '@capabilities/derivatives/ui'
-import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 
 /**
  * 政策路径的读口在 hook 里直接 import（页面不注入），所以这里换掉那个模块，只留下可计数的 read。

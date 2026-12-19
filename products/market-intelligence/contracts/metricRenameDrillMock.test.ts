@@ -16,7 +16,7 @@ import { describe, expect, it, vi } from 'vitest'
 const conceptModulePath = ['..', '..', '..', 'capabilities', 'macro-research', 'contracts', 'metricKeyConcept'].join('/')
 
 vi.doMock(conceptModulePath, async () => {
-  const actual = await vi.importActual<typeof import('./metricKeyConcept')>(conceptModulePath)
+  const actual = await vi.importActual<typeof import('@capabilities/macro-research/browser')>(conceptModulePath)
   /* **表和函数都要换**：盘口那张表读的是 `metricConceptByMetricKey[...]`，只改函数不算概念改名
      （我上一版就栽在这里——slug 照样查得到，于是「没有断点」，演练白跑）。 */
   const renamedTable = Object.fromEntries(Object.entries(actual.metricConceptByMetricKey)

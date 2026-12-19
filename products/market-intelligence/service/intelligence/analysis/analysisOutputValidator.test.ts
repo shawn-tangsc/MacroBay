@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
 import { analysisValidationRules, formatMarketAnalysisAcceptanceMarker, validateAnalysisModelOutput } from './analysisOutputValidator'
 
@@ -584,7 +584,7 @@ describe('analysisOutputValidator', () => {
 
 })
 
-type TestSnapshot = import('./analysisOutputValidator').FrozenAnalysisEvidence & { facts: import('../../../contracts/marketAnalysisContracts').AgentFact[] }
+type TestSnapshot = import('./analysisOutputValidator').FrozenAnalysisEvidence & { facts: import('@capabilities/briefing/browser').AgentFact[] }
 
 function frozenSnapshot(): TestSnapshot {
   // The fixture is wider than the validator's read-only view (it carries source/unit/confidence for
@@ -595,7 +595,7 @@ function frozenSnapshot(): TestSnapshot {
   } as unknown as TestSnapshot
 }
 
-function policyExtraFact(metric: string, value: string | number): import('../../../contracts/marketAnalysisContracts').AgentFact {
+function policyExtraFact(metric: string, value: string | number): import('@capabilities/briefing/browser').AgentFact {
   return {
     factId: `mi-fact-${metric}`, evidenceRefId: 'mi-ev-policy', metric, domain: 'macro', subject: 'us',
     value, unit: 'percent', sourceId: 'policy-path-market', sourceLabel: 'policy-path-market',
@@ -604,7 +604,7 @@ function policyExtraFact(metric: string, value: string | number): import('../../
   }
 }
 
-function policyProbabilityFact(value = 71, observedAt = '2026-10-30T15:00:00.000Z'): import('../../../contracts/marketAnalysisContracts').AgentFact {
+function policyProbabilityFact(value = 71, observedAt = '2026-10-30T15:00:00.000Z'): import('@capabilities/briefing/browser').AgentFact {
   return {
     factId: `mi-fact-macro-policy-implied-probability-${value}-${observedAt}`, evidenceRefId: 'mi-ev-policy',
     metric: 'policy-implied-probability', domain: 'macro', subject: 'hike-25', value, unit: 'percent',

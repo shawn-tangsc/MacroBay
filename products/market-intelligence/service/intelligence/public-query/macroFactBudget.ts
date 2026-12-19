@@ -1,6 +1,6 @@
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID } from '../../../contracts/marketAnalysisContracts'
-import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID } from '@capabilities/briefing/browser'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 
 /**

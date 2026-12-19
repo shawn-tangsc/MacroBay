@@ -1,6 +1,6 @@
 import { notificationEvent } from './notificationEventDeclaration'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from './notificationEventKeys'
-import { crossAssetReadingStoryIds } from './crossAssetReadingStoryCopy'
+import { crossAssetReadingStoryIds } from '@capabilities/market-watch/browser'
 
 /**
  * 盘中环境通知（用户 2026-12-13 放行；需求稿 183 / 技术方案 184 §2）。

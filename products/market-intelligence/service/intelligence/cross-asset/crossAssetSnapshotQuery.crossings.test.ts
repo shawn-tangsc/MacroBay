@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import { parseCrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { createCrossAssetSnapshotQuery } from './crossAssetSnapshotQuery'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { applyMacroFactCap } from './macroFactBudget'
 
 function fact(index: number, sourceId = 'macro-calendar-bls-values', domain: AgentFact['domain'] = 'macro', observedAt?: string): AgentFact {

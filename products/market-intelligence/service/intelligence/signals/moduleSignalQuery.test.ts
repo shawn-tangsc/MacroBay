@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { isModuleSignal } from '../../../contracts/moduleSignal'
+import { isModuleSignal } from '@capabilities/briefing/browser'
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, withRuleWindow } from './moduleSignalQuery'
 
 const asOf = '2026-10-31T14:45:00.000Z'

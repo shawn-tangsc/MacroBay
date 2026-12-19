@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
-import { newsEventKindLabelOf } from '../../../contracts/newsEventKindLabels'
-import { signalSeverityLabelOf } from '../../../contracts/signalSeverityLabels'
+import { newsEventKindLabelOf } from '@capabilities/intelligence'
+import { signalSeverityLabelOf } from '@capabilities/briefing/browser'
 import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
 
 /**

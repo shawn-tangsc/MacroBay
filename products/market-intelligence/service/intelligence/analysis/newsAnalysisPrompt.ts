@@ -1,8 +1,8 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import { readableAnalysisFactValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
+import { readableAnalysisFactValue, readableAnalysisName } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective } from './analysisOutputLanguage'

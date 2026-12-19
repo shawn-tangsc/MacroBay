@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '@capabilities/briefing/browser'
 
 /**
  * 一次运行多久没有终态就算「陈尸」。

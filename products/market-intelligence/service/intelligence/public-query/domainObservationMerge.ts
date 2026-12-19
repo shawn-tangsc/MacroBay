@@ -1,7 +1,7 @@
 import type {
   AnalysisFreshness,
   MarketAnalysisQueryState
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 
 /** One domain's runtime read state: what the queries answered, and how many facts came back. */
 export type MarketAnalysisDomainObservation = Readonly<{

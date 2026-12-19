@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
-import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
+import type { AnalysisKind } from '@capabilities/briefing/browser'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
 

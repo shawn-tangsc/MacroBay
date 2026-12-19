@@ -1,7 +1,7 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { numbersIn } from './analysisPrintedNumbers'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import type { SnapshotChange } from '../../../contracts/marketAnalysisContracts'
+import type { SnapshotChange } from '@capabilities/briefing/browser'
 import { isUnchangedSnapshot, printedChangeValuePairs } from './snapshotChange'
 
 /**

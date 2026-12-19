@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { OpenInterestHistoryResult, OpenInterestLiquidationHint } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult, OpenInterestLiquidationHint } from '@capabilities/derivatives/browser'
 import type { SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
-import { signalTriggerKey } from '../../../contracts/moduleSignal'
+import { signalTriggerKey } from '@capabilities/briefing/browser'
 import {
   createOpenInterestSignalNotifier,
   createSignalledOpenInterestRefresh,

@@ -1,10 +1,10 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { sourceAgentIdOfModule } from '../analysis/analysisSourceAgent'
 
-import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
+import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { liquidationHintPolicy } from '../../../contracts/openInterestPositioning'
+import { liquidationHintPolicy } from '@capabilities/derivatives/browser'
 import { openInterestSignalsFromHistory, openInterestShortSignalRule, openInterestSignalRule } from './openInterestSignals'
 import { signalAssetSymbol } from './signalNotificationCopy'
 import { renderOpenInterestSentence } from './signalNotificationSentence'

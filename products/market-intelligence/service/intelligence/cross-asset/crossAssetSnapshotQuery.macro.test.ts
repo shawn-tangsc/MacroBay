@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import { parseCrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { createCrossAssetSnapshotQuery } from './crossAssetSnapshotQuery'
 
 /**

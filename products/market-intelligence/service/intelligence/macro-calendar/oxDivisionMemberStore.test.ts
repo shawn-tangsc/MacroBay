@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type OxDivisionMember, createOxDivisionMember } from '../../../contracts/oxDivision'
+import { type OxDivisionMember, createOxDivisionMember } from '@capabilities/event-watch/browser'
 import {
   createOxDivisionMemberStore, oxDivisionFixedMembers, oxDivisionMemberNameOf, oxDivisionNameTable
 } from './oxDivisionMemberStore'

@@ -12,8 +12,8 @@ import {
   type OpenInterestHistoryResult,
   type OpenInterestPoint,
   type OpenInterestWindow
-} from '../../../contracts/openInterestHistory'
-import { detectLiquidationHints, liquidationHintPolicy, type LiquidationHint, type PositioningBar } from '../../../contracts/openInterestPositioning'
+} from '@capabilities/derivatives/browser'
+import { detectLiquidationHints, liquidationHintPolicy, type LiquidationHint, type PositioningBar } from '@capabilities/derivatives/browser'
 import type { PerpetualPositioningStore, PositioningStoredBar } from '@capabilities/derivatives'
 
 /** Read from the one bucket source; a second literal here would drift silently. */

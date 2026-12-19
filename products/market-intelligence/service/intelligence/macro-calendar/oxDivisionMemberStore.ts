@@ -4,7 +4,7 @@ import { deputyRoles } from '../../../contracts/agentRoles'
 import {
   createOxDivisionMember, isOxDivisionMember, isOxDivisionMemberDispatchable, oxDivisionLastActionKeys,
   oxDivisionLifecyclePolicy, OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember
-} from '../../../contracts/oxDivision'
+} from '@capabilities/event-watch/browser'
 
 /**
  * **小弟实体与它的生命周期**（Chief 2026-12-10 派，用户批准）：

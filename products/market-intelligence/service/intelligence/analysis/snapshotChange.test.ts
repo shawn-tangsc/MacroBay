@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentFact, AgentEvidenceRef, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, AgentEvidenceRef, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { computeSnapshotChange, isUnchangedSnapshot, snapshotChangePolicy } from './snapshotChange'
 
 const fact = (factId: string, value: string, metric = 'actual'): AgentFact => ({

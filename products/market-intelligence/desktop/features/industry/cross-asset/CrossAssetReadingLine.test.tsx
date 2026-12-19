@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 
-import type { CrossAssetReading } from '../../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetReading } from '@capabilities/market-watch/browser'
 import { productText } from '../../../shared/i18n/productText'
 import { CrossAssetReadingLine } from './CrossAssetReadingLine'
 import { marketWatchText } from '@capabilities/market-watch/ui'

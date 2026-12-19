@@ -1,6 +1,6 @@
 import type { JobRunRecord } from '@platform/jobs'
 
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import {getSource } from '../application/providerRegistry'
 
 import {SYNC_RUN_LOAD_CAP, SYNC_RUN_LIMITS, type SyncAuditEntry, type SyncRunAction, type SyncRunAnalysis, type SyncRunAnalysisResult, type SyncRunOutcome, type SyncRunQuery, type SyncRunCounts, type SyncRunRow, type SyncRunWindow } from '@capabilities/data-sources'

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 
-import type { BriefingPeriod } from '../../../contracts/dailyBriefingPeriod'
+import type { BriefingPeriod } from '@capabilities/briefing/browser'
 import type { DailyBriefingPeriod } from '../daily-briefing/dailyBriefingGenerationSettings'
 import { applyDailyBriefingSchedules, registerDailyBriefingJob } from './registerDailyBriefingJob'
 import { syncDailyBriefingSchedules } from './dailyBriefingSchedules'

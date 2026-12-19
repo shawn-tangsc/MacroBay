@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 
 /**

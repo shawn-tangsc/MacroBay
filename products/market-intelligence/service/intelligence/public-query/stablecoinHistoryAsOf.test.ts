@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
 import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
 import {
   createStablecoinHistoryAsOf,

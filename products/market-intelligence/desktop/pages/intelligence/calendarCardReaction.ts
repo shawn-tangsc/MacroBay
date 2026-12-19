@@ -1,4 +1,4 @@
-import { crossAssetContractPolicy, crossAssetCurveStrideMs, type CrossAssetId, type CrossAssetMacroProxyId } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetContractPolicy, crossAssetCurveStrideMs, type CrossAssetId, type CrossAssetMacroProxyId } from '@capabilities/market-watch/browser'
 import {
   attachReactions,
   calendarCardReactionPolicy,

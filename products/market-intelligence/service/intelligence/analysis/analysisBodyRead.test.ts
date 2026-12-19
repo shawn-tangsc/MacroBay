@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 import { analysisBodyOf, analysisTriggerReasonOf } from './analysisBodyRead'
 
 /**

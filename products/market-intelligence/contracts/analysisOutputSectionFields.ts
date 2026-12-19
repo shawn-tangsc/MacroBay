@@ -14,7 +14,7 @@
  * 方向：本文件在 `contracts/`，服务端与渲染端都能 import；反方向（服务端 import 渲染端）
  * 会把渲染层的依赖拖进主进程，不做。
  */
-import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim, Scenario } from './marketAnalysisContracts'
+import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim, Scenario } from '@capabilities/briefing/browser'
 
 /** 类型上必填的键（去掉可选修饰后仍必须给出的那些）。 */
 type RequiredKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] & string

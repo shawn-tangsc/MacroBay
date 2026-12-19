@@ -1,12 +1,12 @@
-import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/browser'
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
-import { signalWindow, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { signalWindow, type ModuleSignal } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { firstSeenReleaseWindowMs } from '../analysis/significanceChangeMatcher'
 import { calendarSurpriseSignals, calendarUnavailableSignals } from './calendarSurpriseSignals'
 import { buildEtfFlowAnomalySignal, etfFlowAnomalyUnavailableSignals } from './etfFlowAnomalySignal'
-import { etfFlowAnomalyPolicy } from '../../../contracts/etfFlows'
+import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
 import { openInterestSignalsFromHistory } from './openInterestSignals'
 import { fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
 
@@ -26,7 +26,7 @@ import type {
   ModuleSignalProducer as SharedModuleSignalProducer,
   ModuleSignalQuery as SharedModuleSignalQuery
 } from '@capabilities/shared-contracts'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 
 import { withRuleWindow } from '@capabilities/shared-contracts'
 

@@ -9,7 +9,7 @@ import { ANALYSIS_RUN_TARGET_KEYS, ANALYSIS_WEEKLY_REGIME_RUN_TARGET, type Analy
 import {
   OX_CALENDAR_TASK_KEYS, OX_CALENDAR_TASK_LABEL_KEY_PREFIX,
   type OxCalendarTaskKey, type OxCalendarTaskRunResult
-} from '../../../contracts/oxCalendarTaskIpc'
+} from '@capabilities/event-watch/browser'
 import { createOxCalendarTaskClient } from '../../shared/ipc/oxCalendarTaskClient'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from './analysisPosterBadges'
 

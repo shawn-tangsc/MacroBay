@@ -3,7 +3,7 @@ import {
   isMacroSeriesReadingsInput,
   macroSeriesReadingsPublicPolicy,
   type MacroSeriesReadingsResultDto
-} from '../../../contracts/macro/macroSeriesReadingsContracts'
+} from '@capabilities/macro-research/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

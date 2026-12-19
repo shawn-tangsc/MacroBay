@@ -1,4 +1,4 @@
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { EventGroupService } from '../analysis/eventGroupService'
 import type { ChangeResolution } from './analysisRuntimeChangeResolver'

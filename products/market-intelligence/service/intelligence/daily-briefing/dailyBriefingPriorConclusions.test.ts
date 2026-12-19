@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisSummary, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
-import type { BriefingPriorConclusion, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { AnalysisSummary, TimelineEntry } from '@capabilities/briefing/browser'
+import type { BriefingPriorConclusion, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import {
   collectAnalysisPriorConclusions,
   collectBriefingPriorConclusions,

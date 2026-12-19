@@ -4,7 +4,7 @@ import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   MARKET_ANALYSIS_POLICY_PATH_CAVEATS,
   MARKET_ANALYSIS_POLICY_PATH_METRICS
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { PolicyPathReading } from '../policy-path/policyPathQueryService'
 import { buildMarketAnalysisContext } from './marketAnalysisContextQuery'
 

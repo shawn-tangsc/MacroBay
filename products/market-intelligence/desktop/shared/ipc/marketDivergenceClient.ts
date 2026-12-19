@@ -4,7 +4,7 @@ import {
   isCanonicalDivergenceTime,
   isMarketDivergenceResult,
   type MarketDivergenceResult
-} from '../../../contracts/marketDivergence'
+} from '@capabilities/market-watch/browser'
 
 /**
  * The renderer's only door to the cross-panel reading.

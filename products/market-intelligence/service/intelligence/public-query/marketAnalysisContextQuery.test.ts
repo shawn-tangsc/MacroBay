@@ -9,12 +9,12 @@ import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityC
 import {
   MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS,
   formatMarketAnalysisDataAccessAcceptanceMarker
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '../../../contracts/intelligenceQueryContracts'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '../analysis/analysisContextPolicy'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
-import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
-import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import {
@@ -39,7 +39,7 @@ import {
   macroCalendarOfficialSourceRegistry,
 } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '../../../contracts/intelligenceQueryContracts'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { dailyBriefingPolicy } from '../../../contracts/dailyBriefing'
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import { dailyBriefingPolicy } from '@capabilities/briefing/browser'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { createDailyBriefingService, type DailyBriefingStore, type DailyBriefingStoredEdition } from './dailyBriefingService'
 
 /**

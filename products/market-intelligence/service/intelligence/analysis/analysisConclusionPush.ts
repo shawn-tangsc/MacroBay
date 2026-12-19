@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 // 额度判据（含观察期旁路）在 `analysisConclusionPushQuota`：那份文件只做这一件事。

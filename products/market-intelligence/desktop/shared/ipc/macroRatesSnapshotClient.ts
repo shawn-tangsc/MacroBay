@@ -2,7 +2,7 @@ import {
   macroRatesSnapshotPublicPolicy,
   parseMacroRatesSnapshot,
   type MacroRatesSnapshotView
-} from '../../../contracts/macro/macroRatesSnapshotContracts'
+} from '@capabilities/macro-research/browser'
 
 /**
  * The renderer's read of the dashboard's daily FRED rate rows. The request carries no arguments; the

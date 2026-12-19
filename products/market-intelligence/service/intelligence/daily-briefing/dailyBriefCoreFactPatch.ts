@@ -4,7 +4,7 @@ import type {
   BriefingValueFormat,
   BriefingWindow,
   DailyBriefingDocument
-} from '../../../contracts/dailyBriefing'
+} from '@capabilities/briefing/browser'
 import type { DailyBriefFactEnsureEntry } from './dailyBriefFactEnsureCache'
 import { combineDailyBriefingReadingStates } from './dailyBriefingDocument'
 import type { DailyBriefCoreFactMetric } from './dailyBriefCoreFactPolicy'

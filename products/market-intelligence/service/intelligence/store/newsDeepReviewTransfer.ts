@@ -1,7 +1,7 @@
 import {
   buildNewsDeepReviewPackage,
   type NewsDeepReviewPackage
-} from '../../../contracts/newsDeepReviewPackage'
+} from '@capabilities/intelligence'
 import type { NewsDeepReviewStore } from './newsDeepReviewStore'
 import type { NewsMaterials } from '@capabilities/intelligence'
 

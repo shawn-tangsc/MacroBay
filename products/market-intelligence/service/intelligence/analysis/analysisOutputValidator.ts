@@ -13,7 +13,7 @@ import {
   type AgentFact,
   type AnalysisConclusion,
   type SnapshotTrigger
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
 import { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
 export { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
@@ -25,7 +25,7 @@ import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
 import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { AnalysisContentNote } from './analysisContentNotes'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
 import { readerVisibleTextRuleOf } from './analysisReaderVisibleText'
 import { collectContentProblems } from './analysisContentChecks'

@@ -1,4 +1,4 @@
-import type { OxDivisionMember } from '../../../contracts/oxDivision'
+import type { OxDivisionMember } from '@capabilities/event-watch/browser'
 import type { OxDivisionMembersIpcResult } from '../../../contracts/oxDivisionIpc'
 import { OX_DIVISION_IPC_METHODS, OX_DIVISION_PRODUCT_ID } from '../../../contracts/oxDivisionIpc'
 import type { ProductsInvoke } from './workLogClient'

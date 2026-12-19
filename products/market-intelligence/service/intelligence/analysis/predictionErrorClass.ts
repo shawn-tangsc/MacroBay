@@ -1,7 +1,7 @@
 import {
   codeFillablePredictionErrorClasses,
   type PredictionErrorClass
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 
 /**
  * 错因归类的**唯一一处**（需求稿 185 / 技术方案 186 §5）。

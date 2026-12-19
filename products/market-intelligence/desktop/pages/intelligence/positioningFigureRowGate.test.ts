@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { decideCellRead, dashboardCellId } from './dashboardCellEnabled'
 import { mayQueryFuturesCrowding, positioningFigureRowVisible } from './futuresCrowdingRowState'
 

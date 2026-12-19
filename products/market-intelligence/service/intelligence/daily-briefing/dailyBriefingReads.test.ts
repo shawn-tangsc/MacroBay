@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
 import { createDailyBriefingReads } from './dailyBriefingReads'
-import type { BriefingGenerationTrace, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { BriefingGenerationTrace, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import type { DailyBriefingStore } from './dailyBriefingService'
 
 const trace = {

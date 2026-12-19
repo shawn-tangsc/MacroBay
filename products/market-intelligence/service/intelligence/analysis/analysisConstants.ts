@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 
 export const marketAnalysisValidationPolicy = Object.freeze({
   owner: 'market-intelligence.analysis-output-validator',

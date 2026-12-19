@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import { LEGACY_PERIOD_MIGRATION_MARKER, runBriefingPeriodDataMigration } from './dailyBriefingPeriodDataMigration'
 import type { BriefingPeriodStorage } from './dailyBriefingPeriodStore'
 

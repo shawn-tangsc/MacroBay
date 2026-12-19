@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { crossAssetContractPolicy } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
 import { marketIntelligenceTraceabilityPolicy } from '../../../contracts/provenanceContracts'
 import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
 import { crossAssetReadingPolicy } from '../cross-asset/crossAssetReading'

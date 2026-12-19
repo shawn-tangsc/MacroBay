@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentFact, SnapshotChange } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, SnapshotChange } from '@capabilities/briefing/browser'
 import { changeValuesForPrompt } from './analysisChangeValues'
 import { computeSnapshotChange } from './snapshotChange'
 

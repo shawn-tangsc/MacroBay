@@ -1,4 +1,4 @@
-import { crossAssetMethods, parseCrossAssetInput, parseCrossAssetCommandResult, parseCrossAssetSnapshot, type CrossAssetQueryInput, type CrossAssetRejection, type CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetMethods, parseCrossAssetInput, parseCrossAssetCommandResult, parseCrossAssetSnapshot, type CrossAssetQueryInput, type CrossAssetRejection, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 export function createCrossAssetObservationClient(invoke: (productId: string, method: string, payload: unknown) => Promise<unknown> =
   (productId, method, payload) => window.platform.products.invoke(productId, method, payload)) {
   const unavailable = () => ({ state: 'unavailable' as const })

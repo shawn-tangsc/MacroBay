@@ -1,4 +1,4 @@
-import type { NewsInterpretationRecord } from '../../../contracts/newsInterpretationContracts'
+import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
 import type { NewsMaterialRow } from '@capabilities/intelligence'
 
 /**

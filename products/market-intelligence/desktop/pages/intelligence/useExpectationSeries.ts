@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 
-import type { PolicyPathOutcome } from '../../../contracts/policyPath'
+import type { PolicyPathOutcome } from '@capabilities/macro-research/browser'
 
-import { metricConceptOf } from '../../../contracts/metricKeyConcept'
+import { metricConceptOf } from '@capabilities/macro-research/browser'
 
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import {
   expectationBp, expectationEventMoves, matchedRelevantConcept
-} from '../../../contracts/policyPath'
+} from '@capabilities/macro-research/browser'
 import type { ExpectationChartText, ExpectationPoint } from './ExpectationChart'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { expectationChartCopy } from './expectationChartCopy'

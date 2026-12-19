@@ -1,4 +1,4 @@
-import type { AnalysisDomain, EventGroup, EventGroupType } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisDomain, EventGroup, EventGroupType } from '@capabilities/briefing/browser'
 
 export const eventGroupPolicy = Object.freeze({
   version: 'cryptoMarketAnalysisTriggerPolicy.v1',

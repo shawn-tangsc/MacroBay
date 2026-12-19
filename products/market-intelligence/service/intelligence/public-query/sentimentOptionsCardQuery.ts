@@ -11,8 +11,8 @@ import {
   type VixCardSection,
   type VixSeriesPoint
 } from '../../../contracts/intelligenceQueryContracts'
-import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOptionsContracts'
-import { volatilityWindowOf } from '../../../contracts/sentimentVolatilityWindow'
+import type { BtcWindowReturn } from '@capabilities/sentiment/browser'
+import { volatilityWindowOf } from '@capabilities/sentiment/browser'
 import { fearGreedStaleAfterMs } from '@capabilities/sentiment/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'

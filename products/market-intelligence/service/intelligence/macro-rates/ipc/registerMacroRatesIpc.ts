@@ -5,7 +5,7 @@ import {
   macroRatesSnapshotPublicPolicy,
   parseMacroRatesSnapshot,
   type MacroRatesSnapshotView
-} from '../../../../contracts/macro/macroRatesSnapshotContracts'
+} from '@capabilities/macro-research/browser'
 import type { MacroRatesSnapshot } from '../macroRatesSnapshotQuery'
 
 const productId = 'market-intelligence'

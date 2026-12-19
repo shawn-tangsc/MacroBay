@@ -5,9 +5,9 @@ import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { CapabilityDomain } from './capabilityTypes'
 import { projectTimelineRow } from './projections'
-import { buildMarketPulseRows } from '../../../contracts/marketPulse'
+import { buildMarketPulseRows } from '@capabilities/briefing/browser'
 import { dailyBriefingEnabledFromProfiles } from '../daily-briefing/dailyBriefingReadingSources'
-import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
+import { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
 import {
   DOMAIN_ORDER,
   type CrossAssetInput,

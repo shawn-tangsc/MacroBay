@@ -1,6 +1,6 @@
-import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
+import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/browser'
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
-import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
+import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroRouteQuery } from '../public-query/macroRouteQuery'
 import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macroRouteQuery'

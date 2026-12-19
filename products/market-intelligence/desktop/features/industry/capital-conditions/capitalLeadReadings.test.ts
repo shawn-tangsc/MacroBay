@@ -1,7 +1,7 @@
 import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
-import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
+import type { MacroSeriesReadingsResultDto } from '@capabilities/macro-research/browser'
 import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
 
 /**

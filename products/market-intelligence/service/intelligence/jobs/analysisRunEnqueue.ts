@@ -1,6 +1,6 @@
 import type { JobRuntime } from '@platform/jobs'
-import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
-import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { AnalysisPhase } from '@capabilities/briefing/browser'
+import type { AnalysisKind } from '@capabilities/briefing/browser'
 import { isStalledAnalysisRun } from '../analysis/analysisRunStaleness'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 

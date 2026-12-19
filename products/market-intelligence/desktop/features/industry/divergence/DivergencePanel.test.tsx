@@ -10,7 +10,7 @@ import { resolveStateViewText } from '@platform/ui/components/state'
 import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewText'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { divergencePolicy } from '../../../../contracts/marketDivergence'
+import { divergencePolicy } from '@capabilities/market-watch/browser'
 import { DivergencePanel } from './DivergencePanel'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 

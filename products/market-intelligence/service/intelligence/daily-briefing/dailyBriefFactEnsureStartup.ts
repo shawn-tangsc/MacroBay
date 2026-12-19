@@ -1,4 +1,4 @@
-import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument, DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefFactEnsure } from './dailyBriefFactEnsure'
 import type { DailyBriefingStore } from './dailyBriefingService'
 

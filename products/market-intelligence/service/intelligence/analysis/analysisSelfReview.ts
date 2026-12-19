@@ -1,7 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import type { FearGreedLeg, FearGreedWork } from '../../../contracts/marketAnalysisWorkRecord'
-import type { AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
+import type { FearGreedLeg, FearGreedWork } from '@capabilities/briefing/browser'
+import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 
 /**
  * 寅虎的自审回合（用户 2026-12-09）：写完四段之后，把「自己写的」和「本次六路读数」放在一起再问一次——

@@ -1,4 +1,4 @@
-import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 import { createNewsDeepReviewStore } from './newsDeepReviewStore'
 import type { NewsMaterials } from '@capabilities/intelligence'
 import { transferNewsDeepReview } from './newsDeepReviewTransfer'

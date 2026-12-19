@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { projectPreviousBaseline } from '../analysis/previousSignificanceBaseline'

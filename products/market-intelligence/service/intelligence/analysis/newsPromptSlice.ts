@@ -1,4 +1,4 @@
-import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 
 /**

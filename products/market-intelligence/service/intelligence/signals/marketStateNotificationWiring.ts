@@ -1,7 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
-import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
+import { parseCrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { DatabaseSync } from 'node:sqlite'
 import { createMarketStateLegStatusStore } from '../store/marketStateLegStatusStore'
 import { sharpMoveLegs } from './marketStateSharpMove'

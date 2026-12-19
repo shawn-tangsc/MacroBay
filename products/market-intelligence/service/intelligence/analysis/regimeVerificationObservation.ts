@@ -1,4 +1,4 @@
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 
 /**
  * 核验用的一条「档位观测」：`regime_persisted(<档>)` 判的就是它（方案 186 §③）。

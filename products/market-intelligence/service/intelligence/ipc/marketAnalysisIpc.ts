@@ -11,7 +11,7 @@ import { macroCalendarEventContextFromReads } from '../public-query/macroCalenda
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { readAnalysisRunRawOutput } from '../analysis/analysisRunRawOutput'
-import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

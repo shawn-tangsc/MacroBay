@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
+import type { ModuleSignal, SignalWindow } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
 import { createSignalScanRunner } from './signalScanRunner'

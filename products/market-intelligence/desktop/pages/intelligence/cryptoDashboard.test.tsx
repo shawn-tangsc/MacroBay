@@ -19,11 +19,11 @@ import { CHART_PALETTE_FIXTURE } from '@capabilities/sentiment/ui'
 import {
   CHART_FONTS_FALLBACK, fearGreedChartOption, skewChartOption
 } from '@capabilities/sentiment/ui'
-import type { MacroMarketSnapshotView } from '../../../contracts/macro/macroMarketSnapshotContracts'
+import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 import { AgentPortal } from './AgentPortal'
 import { CryptoIntelligenceDashboard as RawCryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
-import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { resetDashboardCellEnabledCacheForTests } from './dashboardCellEnabled'
 import type { FearGreedSnapshotResult, SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
 

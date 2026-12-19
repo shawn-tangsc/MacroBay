@@ -1,4 +1,4 @@
-import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { readableAnalysisName } from '@capabilities/briefing/browser'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 

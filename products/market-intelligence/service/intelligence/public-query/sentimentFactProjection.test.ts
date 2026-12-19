@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 
 import type { FearGreedCardSection, OptionSkewCardSection, FearGreedSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import { resolveFearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
-import type { AgentFact, AnalysisDomain } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
+import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
 import type { MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { projectSentiment } from './sentimentFactProjection'
 

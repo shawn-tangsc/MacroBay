@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { calendarEventProfile, fearGreedProfile, marketStateProfile, positioningProfile, sessionOpenProfile, sessionProfileIdOf } from './analysisSessionProfiles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { readableAnalysisName } from '@capabilities/briefing/browser'
 
 /**
  * 每档一份配置（用户 2026-12-06 23:0x）：问题集由各模块线出规格，框架只读配置。

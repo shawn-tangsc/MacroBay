@@ -1,5 +1,5 @@
-import type { AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
-import type { MarketAnalysisReadableLocale, MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
+import type { AnalysisSummary } from '@capabilities/briefing/browser'
+import type { MarketAnalysisReadableLocale, MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
 import { parseConclusionDirection, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
 
 /**

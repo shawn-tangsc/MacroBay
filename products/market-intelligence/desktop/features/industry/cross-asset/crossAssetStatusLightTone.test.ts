@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import type { MacroMarketSnapshotReading } from '@capabilities/market-watch/browser'
 import { crossAssetStatusLightTone } from './crossAssetStatusLightTone'
 
 /**

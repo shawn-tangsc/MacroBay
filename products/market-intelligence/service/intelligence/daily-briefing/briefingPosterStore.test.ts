@@ -10,7 +10,7 @@ import { createBriefingPosterFiles, posterFileName } from './briefingPosterFiles
 import { createBriefingPosterSource } from './briefingPosterSource'
 import { createBriefingPosterStore } from './briefingPosterStore'
 import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
 
 /** 一张真的 1×1 PNG：格式判据、尺寸解析、字节哈希都按真文件走，不造「看起来像」的字节。 */
 const PNG_1X1 = Buffer.from(

@@ -28,6 +28,8 @@ export * from './contracts/marketAnalysisReadableText'
 export * from './contracts/factSources'
 export * from './contracts/latestPublishedAnalysis'
 export * from './contracts/moduleSignal'
+export * from './contracts/moduleSignalRead'
+export * from './contracts/signalSeverityLabels'
 export * from './contracts/analysis/marketAnalysisDragonWork'
 export type { DailyBriefingAiSettings, DailyBriefingAiSettingsPatch } from './schema/dailyBriefingAiSettings'
 export {

@@ -1,4 +1,4 @@
-import { moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import type { SignalAnalysisOutcome, SignalAnalysisService } from '../jobs/requestSignalAnalysis'
 import { withRuleWindow } from '../signals/moduleSignalQuery'
 import type { CalendarReleaseAnalysisEnqueue, CalendarReleaseAnalysisEnqueueOutcome } from './marketCalendarReleaseAnalysisScanJob'

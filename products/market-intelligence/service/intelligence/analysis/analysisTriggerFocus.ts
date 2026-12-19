@@ -1,4 +1,4 @@
-import type { AnalysisConclusion, SnapshotChange, SnapshotTrigger } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisConclusion, SnapshotChange, SnapshotTrigger } from '@capabilities/briefing/browser'
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 
 /**

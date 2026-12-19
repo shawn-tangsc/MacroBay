@@ -1,12 +1,12 @@
 import type {
   AnalysisDomain, MarketAnalysisContextAvailable, SnapshotTrigger
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from './analysisWebEvidence'

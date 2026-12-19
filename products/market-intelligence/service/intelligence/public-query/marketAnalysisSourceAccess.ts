@@ -4,10 +4,10 @@ import {
   type MarketAnalysisCrossAssetInstrument,
   type MarketAnalysisDomainAccess,
   type MarketAnalysisDomainAdmission
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS as marketIntelligenceQueryCaveats } from '../../../contracts/intelligenceQueryContracts'
-import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
-import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
+import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
+import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { defaultObservation, type MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 

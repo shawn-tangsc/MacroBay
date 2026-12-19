@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { canonicalizeMarketAnalysisJson } from './analysisHash'
 import { projectCrossAsset } from '../public-query/crossAssetFactProjection'
 

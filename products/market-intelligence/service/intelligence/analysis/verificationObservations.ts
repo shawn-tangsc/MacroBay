@@ -1,4 +1,4 @@
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { crossAssetAnalysisWindowPolicy, type CrossAssetPriceHorizon } from '../cross-asset/crossAssetAnalysisWindows'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { PredictionVerificationObservation } from './predictionVerificationService'

@@ -7,7 +7,7 @@ import { analysisFailureDetailCodes } from '../../service/intelligence/analysis/
 import { analysisValidationRules } from '../../service/intelligence/analysis/analysisValidationRules'
 import { analysisModelVocabulary } from '../../service/intelligence/analysis/analysisModelVocabulary'
 import { marketStateRuleNames } from '../../service/intelligence/signals/marketStateRuleNames'
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 
 /**
  * skill 文本会**原样进模型上下文**，所以里面不许出现失败原因码。

@@ -1,7 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
 import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSummary } from './newsFactSummary'

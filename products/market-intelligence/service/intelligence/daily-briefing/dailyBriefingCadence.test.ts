@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type {
   CapitalConditionsSnapshotResult,
   FearGreedSnapshotResult,
   FundingRateHistoryResult
 } from '../../../contracts/intelligenceQueryContracts'
-import type { MacroRatesSnapshotView } from '../../../contracts/macro/macroRatesSnapshotContracts'
-import type { MacroMarketSnapshotView } from '../../../contracts/macro/macroMarketSnapshotContracts'
+import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
+import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
 import { buildBriefingReadingRows, rowCadence } from './dailyBriefingMarketRows'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 

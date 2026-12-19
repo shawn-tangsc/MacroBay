@@ -1,9 +1,9 @@
-import { computeEtfCumulativeFlow } from '../../../contracts/etfFlows'
-import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
-import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
-import { resolvePositioningState } from '../../../contracts/openInterestPositioning'
-import { longShortRatioPolicy, type LongShortRatioResult, type LongShortRatioSeriesId } from '../../../contracts/longShortRatio'
-import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
+import { computeEtfCumulativeFlow } from '@capabilities/funds-ledger/browser'
+import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
+import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
+import { resolvePositioningState } from '@capabilities/derivatives/browser'
+import { longShortRatioPolicy, type LongShortRatioResult, type LongShortRatioSeriesId } from '@capabilities/derivatives'
+import type { FootprintDensityResult } from '@capabilities/derivatives'
 import {
   FUTURES_CROWDING_FACT_METRICS, footprintDistancePercent, type FuturesCrowdingSnapshotData
 } from '@capabilities/derivatives'
@@ -22,7 +22,7 @@ import {
   type MarketAnalysisCrossAssetInstrument,
   type MarketAnalysisDomainAccess,
   type MarketAnalysisQueryState,
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import type {
   AgentSafeEvidenceRef,
   CapitalConditionsSnapshotResult,
@@ -37,8 +37,8 @@ import type {
   MacroCalendarProviderObservation,
   MacroCalendarProviderObservationSet
 } from '@capabilities/event-watch'
-import type { AgentEvidenceRef } from '../../../contracts/marketAnalysisContracts'
-import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import type { AgentEvidenceRef } from '@capabilities/briefing/browser'
+import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
 import { hashSafeEvidenceIdentity } from './marketAnalysisContextSupport'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'

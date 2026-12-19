@@ -1,7 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
-import type { ModuleSignal } from '../../../contracts/moduleSignal'
+import type { ModuleSignal } from '@capabilities/briefing/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
 import { signalAssetSymbol } from './signalNotificationCopy'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairMessage, TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 

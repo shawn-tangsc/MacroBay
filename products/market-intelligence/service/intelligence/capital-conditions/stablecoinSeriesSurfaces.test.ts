@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildMarketPulseRows } from '../../../contracts/marketPulse'
+import { buildMarketPulseRows } from '@capabilities/briefing/browser'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
-import { snapshotFromStablecoinSeries, summarizeStablecoinSeries, type StablecoinSeriesRow } from '../../../contracts/stablecoinDailySeries'
-import type { AgentFact } from '../../../contracts/marketAnalysisEvidenceContracts'
+import { snapshotFromStablecoinSeries, summarizeStablecoinSeries, type StablecoinSeriesRow } from '@capabilities/funds-ledger/browser'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { projectCapital } from '../public-query/marketAnalysisContextProjection'
 import { createCapitalConditionsRefreshService } from './capitalConditionsRefreshService'
 import { createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage } from './stablecoinCapitalCurrentStateStore'

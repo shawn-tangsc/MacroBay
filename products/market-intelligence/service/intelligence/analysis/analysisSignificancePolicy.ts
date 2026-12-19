@@ -1,4 +1,4 @@
-import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisPhase } from '@capabilities/briefing/browser'
 import { hashMarketAnalysisJson } from './analysisHash'
 import { decideBudget, type BudgetDecision, type DailyQuota } from './analysisBudgetPolicy'
 import { isScheduledSlotTriggerKey, slotForTriggerKey, type AnalysisSessionSlot } from '@capabilities/shared-contracts'

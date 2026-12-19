@@ -1,11 +1,11 @@
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   type AgentFact
-} from '../../../contracts/marketAnalysisContracts'
+} from '@capabilities/briefing/browser'
 import {
   macroMarketSnapshotPublicPolicy,
   type MacroMarketSnapshotReading
-} from '../../../contracts/macro/macroMarketSnapshotContracts'
+} from '@capabilities/market-watch/browser'
 import { goldLivePolicy } from '../macro-market/goldLivePolicy'
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'

@@ -1,4 +1,4 @@
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
 import { signalBasisOfKey } from './triggerStatusProjection'
 

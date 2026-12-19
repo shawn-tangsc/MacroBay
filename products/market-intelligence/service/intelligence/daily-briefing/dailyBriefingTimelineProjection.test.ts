@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DailyBriefingAttemptRecord } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingAttemptRecord } from '@capabilities/briefing/browser'
 import type { DailyBriefingPeriodRun } from './dailyBriefingServiceContracts'
 import { readBriefingTimeline } from './dailyBriefingTimelineProjection'
 

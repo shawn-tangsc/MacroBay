@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { describe, expect, it } from 'vitest'
 
-import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
+import type { MacroSeriesReadingsResultDto } from '@capabilities/macro-research/browser'
 import { CapitalLeadConditionsBlock } from '@capabilities/funds-ledger/ui'
 import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
 

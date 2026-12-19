@@ -2,7 +2,7 @@ import { createElement, useMemo } from 'react'
 
 import type { FundsLedgerUiChrome } from '@capabilities/funds-ledger/ui'
 
-import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
+import { toSignalAnalysisBadge } from '@capabilities/shared-contracts'
 import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'

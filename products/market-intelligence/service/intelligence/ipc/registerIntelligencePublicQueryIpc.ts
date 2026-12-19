@@ -4,7 +4,7 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { marketPulsePolicy } from '../../../contracts/marketPulse'
+import { marketPulsePolicy } from '@capabilities/briefing/browser'
 import { registerFuturesCrowdingQueryIpc } from './futuresCrowdingQueryIpc'
 import { registerCockpitExtrasQueryIpc, registerCockpitQueryIpc } from './cockpitQueryIpc'
 import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
@@ -40,10 +40,10 @@ import {
 } from '../../../contracts/intelligenceQueryContracts'
 import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives'
 import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
-import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '../../../contracts/marketDivergence'
+import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { isValidTimeZone } from '../public-query/sentimentOptionsCardPolicy'
-import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
-import type { ModuleSignalRead } from '../../../contracts/moduleSignalRead'
+import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
+import type { ModuleSignalRead } from '@capabilities/briefing/browser'
 import {
   isCanonicalOpenInterestTime,
   isOpenInterestHistoryResult,
@@ -51,7 +51,7 @@ import {
   openInterestHistoryPolicy,
   type OpenInterestHistoryResult,
   type OpenInterestWindow
-} from '../../../contracts/openInterestHistory'
+} from '@capabilities/derivatives/browser'
 
 export const PRODUCT_ID = 'market-intelligence'
 

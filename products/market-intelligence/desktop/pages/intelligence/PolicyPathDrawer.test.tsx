@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import type { PolicyPathSettlement } from '../../../contracts/policyPath'
+import type { PolicyPathSettlement } from '@capabilities/macro-research/browser'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import { policyPathDay } from './policyPathMonth'
 import { PolicyPathDrawer, PolicyPathTextProvider } from './PolicyPathDrawer'

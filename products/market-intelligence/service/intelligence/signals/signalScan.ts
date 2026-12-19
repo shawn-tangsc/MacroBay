@@ -1,7 +1,7 @@
-import type { EventGroupType } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroupType } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { moduleSignalEvidencePolicy } from '../../../contracts/moduleSignalEvidence'
-import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 
 /**
  * Turns one tick's derived signals into the runs it should ask for.

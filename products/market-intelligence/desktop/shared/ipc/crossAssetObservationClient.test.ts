@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 import { createCrossAssetObservationClient } from './crossAssetObservationClient'
-import { crossAssetMethods } from '../../../contracts/crossAssetObservationContracts'
+import { crossAssetMethods } from '@capabilities/market-watch/browser'
 
 describe('cross-asset renderer product client', () => {
   it('uses only this product IPC and rejects unsafe inputs before invoking', async () => {

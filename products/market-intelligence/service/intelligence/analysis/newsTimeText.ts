@@ -1,5 +1,5 @@
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 
 /**
  * 观测时刻的**读者格式**串：`observedAtText` 的唯一实现（2026-12-07）。

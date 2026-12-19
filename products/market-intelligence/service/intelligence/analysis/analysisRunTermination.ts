@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '@capabilities/briefing/browser'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
 import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import { analysisRunLineOf, isGateExempt } from './analysisTriggerSourcePolicy'

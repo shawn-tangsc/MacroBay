@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import {
   NEWS_READING_BASELINE_MAX_GAP_MS,
   newsNoBaselineNoticeOf,

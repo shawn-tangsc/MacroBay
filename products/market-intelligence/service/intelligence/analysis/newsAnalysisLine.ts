@@ -1,7 +1,7 @@
-import type { AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisSummary } from '@capabilities/briefing/browser'
 import type {
   NewsInterpretationBody, NewsInterpretationRecord
-} from '../../../contracts/newsInterpretationContracts'
+} from '@capabilities/briefing/browser'
 import type { AnalysisLine } from './analysisLineRegistry'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'

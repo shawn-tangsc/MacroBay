@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobRunRecord } from '@platform/jobs'
 
-import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { SyncRunRow } from '@capabilities/data-sources'
 import { projectSyncRun, projectSyncRuns, syncRunsCsv } from './syncRunProjection'
 

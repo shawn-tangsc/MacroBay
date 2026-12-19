@@ -1,9 +1,9 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { getChannelPosterOutbox } from '@platform/storage/channelPosterOutbox'
 
-import { isDailyBriefingEditionDate, isDailyBriefingLocale, type DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import { isDailyBriefingEditionDate, isDailyBriefingLocale, type DailyBriefingLocale } from '@capabilities/briefing/browser'
 import type { DailyBriefingService } from '../daily-briefing/dailyBriefingService'
-import type { DailyBriefingWindowHours } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingWindowHours } from '@capabilities/briefing/browser'
 import type { DailyBriefingPeriodDeletion } from '../daily-briefing/dailyBriefingPeriodDeletion'
 import type { DailyBriefingSettingsPatch, DailyBriefingSettingsService } from '../daily-briefing/dailyBriefingSettingsService'
 import { withRunDeadline } from '../daily-briefing/dailyBriefingRunDeadline'

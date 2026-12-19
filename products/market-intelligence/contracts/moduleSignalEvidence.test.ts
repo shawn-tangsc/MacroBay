@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { moduleSignalPolicy, signalWindow, type ModuleSignal, type SignalCadence } from './moduleSignal'
+import { moduleSignalPolicy, signalWindow, type ModuleSignal, type SignalCadence } from '@capabilities/briefing/browser'
 import {
   moduleSignalEvidencePolicy, mostSevereSkippedEvidence, parseSignalEvidence, queuedSignalEvidence, signalEvidenceJson,
   skippedSignalEvidence, type QueuedSignalEvidence, type SignalWithWindow

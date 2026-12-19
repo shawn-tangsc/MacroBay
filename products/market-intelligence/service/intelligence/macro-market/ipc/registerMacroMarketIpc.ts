@@ -5,12 +5,12 @@ import {
   macroMarketSnapshotPublicPolicy,
   parseMacroMarketSnapshot,
   type MacroMarketSnapshotView
-} from '../../../../contracts/macro/macroMarketSnapshotContracts'
+} from '@capabilities/market-watch/browser'
 import {
   dashboardFeedStatusPublicPolicy,
   isDashboardFeedStatusQuery,
   parseDashboardFeedStatus
-} from '../../../../contracts/macro/dashboardFeedStatusContracts'
+} from '@capabilities/market-watch/browser'
 import type { DashboardFeedStatusQuery } from '../dashboardFeedStatusQuery'
 import type { MacroMarketSnapshot } from '../macroMarketSnapshotQuery'
 import type { WorkLogStore } from '../../store/workLogStore'
@@ -22,7 +22,7 @@ import {
   isMacroSeriesReadingsInput,
   macroSeriesReadingsPublicPolicy,
   type MacroSeriesReadingsResultDto
-} from '../../../../contracts/macro/macroSeriesReadingsContracts'
+} from '@capabilities/macro-research/browser'
 import { registerWorkLogIpc } from '../../ipc/registerWorkLogIpc'
 import { registerOxDivisionIpc } from '../../ipc/registerOxDivisionIpc'
 import type { OxDivisionMemberStore } from '../../macro-calendar/oxDivisionMemberStore'

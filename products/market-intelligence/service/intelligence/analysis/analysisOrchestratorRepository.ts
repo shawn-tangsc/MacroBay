@@ -1,5 +1,5 @@
 import type { AnalysisIoStore } from '../store/marketAnalysisIoStore'
-import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
 
 /**
  * 编排器向存储要什么——一份依赖形状，单独一处。

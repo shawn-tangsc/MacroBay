@@ -1,6 +1,6 @@
 import { readerWordsOf } from '../../../contracts/readerWords'
-import { ANALYSIS_DIRECTION_KEY_OF_TERM, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
-import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
+import { ANALYSIS_DIRECTION_KEY_OF_TERM, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
+import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
 import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
@@ -62,7 +62,7 @@ export type DialogueRecord = Readonly<{
     judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
     /** 模型写的那句「钱贵不贵、松不松」；没有就不带。 */
     fundsStory?: string
-    dragonWork?: import('../../../contracts/marketAnalysisDragonWork').DragonWork
+    dragonWork?: import('@capabilities/briefing/browser').DragonWork
     sessionNarrative: Readonly<Record<string, unknown>>
   }>
 }>

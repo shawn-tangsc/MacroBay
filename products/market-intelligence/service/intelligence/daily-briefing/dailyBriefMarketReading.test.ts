@@ -4,7 +4,7 @@ import { createCrossAssetSnapshotQuery } from '../cross-asset/crossAssetSnapshot
 import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { parseCrossAssetInput, crossAssetMethods } from '../../../contracts/crossAssetObservationContracts'
+import { parseCrossAssetInput, crossAssetMethods } from '@capabilities/market-watch/browser'
 import { briefingLateDataGraceMs, briefingMarketKnowledgeAt, briefingMarketReady, readBriefingMarketSnapshot } from './dailyBriefMarketReading'
 import { createDailyBriefReadinessFor } from './dailyBriefReadinessGate'
 

@@ -1,5 +1,5 @@
-import type { AgentFact, EvidenceSnapshot, SnapshotChange, SnapshotFactChange } from '../../../contracts/marketAnalysisContracts'
-import { readableAnalysisFactValue, readableAnalysisName, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
+import type { AgentFact, EvidenceSnapshot, SnapshotChange, SnapshotFactChange } from '@capabilities/briefing/browser'
+import { readableAnalysisFactValue, readableAnalysisName, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 
 /**

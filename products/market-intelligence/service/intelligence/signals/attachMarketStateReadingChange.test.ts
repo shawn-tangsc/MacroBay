@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import type { CrossAssetReading } from '../cross-asset/crossAssetReading'
 import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'

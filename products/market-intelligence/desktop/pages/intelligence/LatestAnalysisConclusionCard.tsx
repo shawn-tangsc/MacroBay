@@ -3,14 +3,14 @@ import { Button } from 'antd'
 import { Sparkles } from 'lucide-react'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
-import { localizeAnalysisMagnitudeUnits } from '../../../contracts/marketAnalysisReadableText'
+import { localizeAnalysisMagnitudeUnits } from '@capabilities/briefing/browser'
 import type { AnalysisConclusionDetail, AnalysisDetailText } from './AnalysisConclusionDetail'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { LoadingState } from '@platform/ui/components/loading'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { analysisConclusionSurfacePolicy } from './analysisWorkspaceLayoutPolicy'
 import { analysisConclusionDirectionPolicy } from './analysisConclusionDirectionPolicy'
-import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
+import { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
 import { AnalysisDirectionsBlock } from './AnalysisDirectionsBlock'
 import { readConclusion } from './analysisConclusionBlocks'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
@@ -42,7 +42,7 @@ export type LatestConclusionText = Readonly<{
   openDetail: string
 }>
 
-export { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
+export { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
 
 /**
  * Prominent main-area conclusion surface. It always shows the newest published

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { MARKET_ANALYSIS_ERROR_CODES, isMarketAnalysisFiniteNumber, type AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, isMarketAnalysisFiniteNumber, type AnalysisPhase } from '@capabilities/briefing/browser'
 
 export type AnalysisIdempotencyInput = Readonly<{
   eventGroupId: string

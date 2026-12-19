@@ -1,7 +1,7 @@
 import { marketStateRuleNamesOf, scenarioNamesOf, triggerLegNamesOf } from './analysisTriggerNoteNames'
 import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
 import { Button } from 'antd'
-import { localizeAnalysisMagnitudeUnits, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
+import { localizeAnalysisMagnitudeUnits, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'

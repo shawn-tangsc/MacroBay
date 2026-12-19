@@ -6,7 +6,7 @@ import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
 } from '../../../contracts/notificationEventKeys'
 import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
-import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { AnalysisKind } from '@capabilities/briefing/browser'
 
 /**
  * 分析没跑成时发一条应用内通知（用户 2026-11-17「失败了，怎么不报应用内通知出来」）。

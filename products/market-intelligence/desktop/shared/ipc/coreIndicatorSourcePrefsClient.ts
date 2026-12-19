@@ -1,5 +1,5 @@
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
-import type { CoreIndicatorSourcePrefsClient } from '../../../contracts/coreIndicatorSourcePrefs'
+import type { CoreIndicatorSourcePrefsClient } from '@capabilities/macro-research/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

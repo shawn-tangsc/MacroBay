@@ -1,4 +1,4 @@
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { signalModuleOf } from './analysisTriggerSourcePolicy'
 import { decideNewsSentimentEscalation, decideNewsSentimentTrigger, newsSentimentEscalationTriggerKey, type NewsSentimentEscalationRow, type NewsSentimentTriggerInput } from '@capabilities/intelligence'
 

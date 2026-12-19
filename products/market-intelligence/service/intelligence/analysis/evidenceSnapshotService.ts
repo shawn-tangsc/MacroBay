@@ -1,5 +1,5 @@
-import type { EvidenceSnapshot, MarketAnalysisContextAvailable, SnapshotTrigger } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
+import type { EvidenceSnapshot, MarketAnalysisContextAvailable, SnapshotTrigger } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { computeSnapshotChange } from './snapshotChange'
 

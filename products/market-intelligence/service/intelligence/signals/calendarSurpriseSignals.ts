@@ -1,4 +1,4 @@
-import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { providerReleaseSurprises } from '../analysis/providerReleaseSurprisePolicy'
 import type { PreviousFactKey } from '../analysis/significanceChangeMatcher'

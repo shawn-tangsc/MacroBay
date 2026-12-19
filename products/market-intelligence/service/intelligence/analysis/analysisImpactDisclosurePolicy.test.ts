@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import type { AgentFact } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from './analysisContextPolicy'
 import { analysisImpactDisclosurePolicy, applyReservedFacts, isFactForTriggeredEvent } from './analysisImpactDisclosurePolicy'
 

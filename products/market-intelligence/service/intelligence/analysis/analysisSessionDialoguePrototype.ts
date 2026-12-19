@@ -10,7 +10,7 @@
  * `sessionNarrative` 或另开文档型记录），那是单独一笔，不在原型里偷改。
  */
 
-import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
+import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 
 import type { SessionOpenQuestion, SessionOpenQuestionId, SessionOpenQuestionSet } from '@capabilities/shared-contracts'
 export type { SessionOpenQuestion, SessionOpenQuestionId, SessionOpenQuestionSet } from '@capabilities/shared-contracts'

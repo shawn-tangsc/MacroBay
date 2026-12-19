@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BriefingPriorConclusion, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { BriefingPriorConclusion, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import { validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
 import { buildDailyBriefingPrompt, buildDailyBriefingSelectionPrompt } from './dailyBriefingPrompt'
 import { briefYieldTerms } from './dailyBriefingConclusionWording'

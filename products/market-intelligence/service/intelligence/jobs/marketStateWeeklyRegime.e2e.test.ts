@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import type { EventGroup } from '@capabilities/briefing/browser'
 import { createWeeklyRegimeStarter } from './marketStateWeeklyRegimeTrigger'
 import { MARKET_STATE_WEEKLY_JOB_ID, registerMarketStateWeeklyJob, marketStateWeeklyTriggerKey } from './marketStateWeeklyRegimeJob'
 import type { JobRuntime } from '@platform/jobs'

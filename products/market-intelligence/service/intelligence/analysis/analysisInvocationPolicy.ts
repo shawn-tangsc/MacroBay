@@ -3,7 +3,7 @@
  *
  * 从编排器抽出（那份文件贴着体积门禁），判据与注释原样搬过来，行为不变。
  */
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 
 // The market snapshot can contain a bounded historical ETF/funding window. The
 // owner of this policy keeps the model and job budgets aligned with that input

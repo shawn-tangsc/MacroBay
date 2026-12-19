@@ -1,4 +1,4 @@
-import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 import { zodiacHallWorkIdOf, type ZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
 
 /**

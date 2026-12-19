@@ -1,4 +1,4 @@
-import type { Catalyst } from '../../../contracts/marketAnalysisContracts'
+import type { Catalyst } from '@capabilities/briefing/browser'
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 

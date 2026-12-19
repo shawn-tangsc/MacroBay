@@ -1,4 +1,4 @@
-import type { AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisSummary } from '@capabilities/briefing/browser'
 
 /**
  * 时间轴条目里的**正文四段**（结论 / 论据 / 判断 / 操作建议），只取非空段。

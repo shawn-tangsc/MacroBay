@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
-import type { MacroMarketSnapshotView } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
 import { hasLiveReading, macroMarketViewPolicy, useMacroMarketSnapshot } from './useMacroMarketSnapshot'
 
 /** A gold reading, with or without the live tick: the only difference the cadence reacts to. */

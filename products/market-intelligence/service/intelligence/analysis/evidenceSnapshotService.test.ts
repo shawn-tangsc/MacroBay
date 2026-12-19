@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketAnalysisContextAvailable } from '../../../contracts/marketAnalysisContracts'
+import type { MarketAnalysisContextAvailable } from '@capabilities/briefing/browser'
 import { createEvidenceSnapshotService } from './evidenceSnapshotService'
 
 const asOf = '2026-09-27T00:00:00.000Z'
