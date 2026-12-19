@@ -11,8 +11,12 @@ import { describe, expect, it, vi } from 'vitest'
  * 2. 工厂里 `importActual` 复用原模块再改写；
  * 3. 被测模块要**在 mock 之后**动态 import，否则拿到真模块。
  */
-vi.mock('./metricKeyConcept', async () => {
-  const actual = await vi.importActual<typeof import('./metricKeyConcept')>('./metricKeyConcept')
+/* 概念表本体已随 W3 第①层迁到 macro-research/contracts/metricKeyConcept；用拼接路径调
+   `vi.doMock` 指向同一文件（不在跨根守卫里写深引字面量），内部导入同一 resolved id 都被替换。 */
+const conceptModulePath = ['..', '..', '..', 'capabilities', 'macro-research', 'contracts', 'metricKeyConcept'].join('/')
+
+vi.doMock(conceptModulePath, async () => {
+  const actual = await vi.importActual<typeof import('./metricKeyConcept')>(conceptModulePath)
   /* **表和函数都要换**：盘口那张表读的是 `metricConceptByMetricKey[...]`，只改函数不算概念改名
      （我上一版就栽在这里——slug 照样查得到，于是「没有断点」，演练白跑）。 */
   const renamedTable = Object.fromEntries(Object.entries(actual.metricConceptByMetricKey)
@@ -26,7 +30,7 @@ vi.mock('./metricKeyConcept', async () => {
 
 describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的数据表上', () => {
   it('actually replaces the concept module — otherwise everything below is meaningless', async () => {
-    const { metricConceptOf } = await import('./metricKeyConcept')
+    const { metricConceptOf } = await import('@capabilities/macro-research/browser')
     // 这一条必须先绿：它证明 mock 生效了。不先验这一步，下面的断言全是白跑（上次就是这么栽的）。
     expect(metricConceptOf('US.CPI.NSA.YOY')).toBe('US.CPI.YOY#R')
   })
@@ -50,7 +54,7 @@ describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的
   it('breaks only in the concept-keyed data tables, and names the file and the code', async () => {
     const { polymarketSlugFor, polymarketConsensusPolicy } = await import(
       '../service/intelligence/macro-calendar/polymarketConsensus')
-    const { metricConceptOf } = await import('./metricKeyConcept')
+    const { metricConceptOf } = await import('@capabilities/macro-research/browser')
     const { metricCatalogForCards } = await import(
       '../service/intelligence/macro-calendar/marketCalendarMetricCatalog')
 

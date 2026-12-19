@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '@capabilities/event-watch'
-import { metricCatalog, metricKeysForConceptOf } from './marketCalendarMetricCatalog'
+import { metricCatalog, metricKeysForConceptOf } from './metricCatalog'
 
 /**
  * 指标映射单表的两条完整性守卫（架构师 2026-11-14 规格 `29-指标映射单表规格.md` §3）。
@@ -15,7 +15,7 @@ import { metricCatalog, metricKeysForConceptOf } from './marketCalendarMetricCat
  */
 
 const CATALOG_SOURCE = join(process.cwd(),
-  'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarMetricCatalog.ts')
+  'capabilities/macro-research/contracts/metricCatalog.ts')
 
 describe('守卫 A：12 行卡片逐行断身份齐全', () => {
   it('每一行都给出 名字 / 分组 / 卡片位 / 源腿 / 官方发布（或带原因的例外）', () => {
