@@ -21,7 +21,19 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
  *
  * 只查失败码：产物名（如发布评审）、角色名、集成参数名（如凭据引用）都不在枚举里，保留。
  */
-const SKILLS_ROOT = join(__dirname)
+const SKILLS_ROOTS = [
+  join(__dirname, '../../../platform/ai/agent/skills'),
+  join(__dirname, '../../../capabilities/data-sources/skills/intelligence-ops'),
+  join(__dirname, '../../../capabilities/market-watch/analysis/profiles'),
+  join(__dirname, '../../../capabilities/macro-research/analysis/profiles'),
+  join(__dirname, '../../../capabilities/sentiment/analysis/profiles'),
+  join(__dirname, '../../../capabilities/funds-ledger/analysis/profiles'),
+  join(__dirname, '../../../capabilities/derivatives/analysis/profiles'),
+  join(__dirname, '../../../capabilities/intelligence/analysis/profiles'),
+  join(__dirname, '../../../capabilities/event-watch/analysis/profiles'),
+  join(__dirname, '../../../capabilities/market-open/analysis/profiles'),
+  join(__dirname, '../../../platform/ai/analysis-run/profiles')
+]
 
 function skillFiles(dir: string): readonly string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -52,7 +64,7 @@ const metricAndReasonCodes: readonly string[] = [
 describe('skill 文本里不许出现失败原因码', () => {
   it('carries no failure code from the contracts, in any skill file', () => {
     const offenders: string[] = []
-    for (const file of skillFiles(SKILLS_ROOT)) {
+    for (const file of SKILLS_ROOTS.flatMap((root) => skillFiles(root))) {
       const text = readFileSync(file, 'utf8')
       for (const code of [...failureCodes, ...metricAndReasonCodes]) {
         // 整词匹配：`http-4xx` 不该因为别的词里含这几个字母而误伤，也不该漏掉代码块里的写法。

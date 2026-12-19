@@ -13,8 +13,15 @@ import {
   renderSharedRulesBlock
 } from './analysisSharedRules'
 
-const skillPath = fileURLToPath(new URL('../../../skills/market-analysis/SKILL.md', import.meta.url))
-const profilesDir = fileURLToPath(new URL('../../../skills/market-analysis/profiles/', import.meta.url))
+const root = fileURLToPath(new URL('../../../../..', import.meta.url))
+const skillPath = fileURLToPath(new URL('../../../../../platform/ai/agent/skills/market-analysis/SKILL.md', import.meta.url))
+const profilesDir = [
+  'capabilities/market-watch/analysis/profiles', 'capabilities/macro-research/analysis/profiles',
+  'capabilities/sentiment/analysis/profiles', 'capabilities/funds-ledger/analysis/profiles',
+  'capabilities/derivatives/analysis/profiles', 'capabilities/intelligence/analysis/profiles',
+  'capabilities/event-watch/analysis/profiles', 'capabilities/market-open/analysis/profiles',
+  'platform/ai/analysis-run/profiles'
+].map((dir) => fileURLToPath(new URL(`../../../../../${dir}/`, import.meta.url)))
 
 const asOf = '2026-10-07T09:06:14.792Z'
 
@@ -76,10 +83,11 @@ describe('market analysis shared rules', () => {
  */
 describe('analysis profiles', () => {
   it('每份 profile 都有对应文件、正文有内容，且不复制共用规则', async () => {
-    const files = new Set(await readdir(profilesDir))
+    const files = new Set((await Promise.all(profilesDir.map((dir) => readdir(dir)))).flat())
     for (const profile of listAnalysisProfiles()) {
       expect(files.has(profile.file), profile.file).toBe(true)
-      const text = await readFile(join(profilesDir, profile.file), 'utf8')
+      const dir = await Promise.all(profilesDir.map(async (candidate) => (await readdir(candidate)).includes(profile.file) ? candidate : undefined)).then((hits) => hits.find((hit) => hit !== undefined)!)
+      const text = await readFile(join(dir, profile.file), 'utf8')
       expect(text.trim().length, profile.file).toBeGreaterThan(200)
       expect(text, profile.file).not.toContain(MARKET_ANALYSIS_SHARED_RULES_MARKERS.start)
       expect(text, profile.file).not.toContain('只使用本次分析上下文')
@@ -88,7 +96,7 @@ describe('analysis profiles', () => {
 
   it('映射指向一个不存在的文件就会红', async () => {
     // 反向自证：把一个不存在的文件名交给同一套检查，检查必须失败，否则上面那条只是在读一个常量。
-    const files = new Set(await readdir(profilesDir))
+    const files = new Set((await Promise.all(profilesDir.map((dir) => readdir(dir)))).flat())
     expect(files.has('99-does-not-exist.md')).toBe(false)
   })
 })

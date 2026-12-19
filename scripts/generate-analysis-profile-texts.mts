@@ -12,12 +12,27 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const root = process.cwd()
-const sourceDir = join(root, 'products/market-intelligence/skills/market-analysis/profiles')
+const profileDirs = [
+  'capabilities/market-watch/analysis/profiles',
+  'capabilities/macro-research/analysis/profiles',
+  'capabilities/sentiment/analysis/profiles',
+  'capabilities/funds-ledger/analysis/profiles',
+  'capabilities/derivatives/analysis/profiles',
+  'capabilities/intelligence/analysis/profiles',
+  'capabilities/event-watch/analysis/profiles',
+  'capabilities/market-open/analysis/profiles',
+  'platform/ai/analysis-run/profiles'
+].map(dir => join(root, dir))
 const target = join(root, 'products/market-intelligence/contracts/analysisProfileTexts.ts')
 
-const files = readdirSync(sourceDir)
-  .filter(name => name.endsWith('.md') && name !== 'README.md')
-  .sort()
+const files = profileDirs.flatMap((dir) => readdirSync(dir).filter((name) => name.endsWith('.md'))).sort()
+const filePathOf = (name: string): string => {
+  for (const dir of profileDirs) {
+    const candidate = join(dir, name)
+    try { readFileSync(candidate); return candidate } catch { /* next */ }
+  }
+  throw new Error(`profile markdown not found: ${name}`)
+}
 
 if (files.length === 0) {
   console.error('no profile markdown found; refusing to write an empty table')
@@ -25,14 +40,14 @@ if (files.length === 0) {
 }
 
 const entries = files.map((name) => {
-  const text = readFileSync(join(sourceDir, name), 'utf8')
+  const text = readFileSync(filePathOf(name), 'utf8')
   return `  ${JSON.stringify(name)}: ${JSON.stringify(text)}`
 })
 
 const body = `/**
  * 导读 profile 的正文，**由 scripts/generate-analysis-profile-texts.mts 生成，不要手改**。
  *
- * 正文的唯一来源是 products/market-intelligence/skills/market-analysis/profiles/*.md；
+ * 正文的唯一来源是各能力 analysis/profiles/*.md（10-manual-rerun 在 platform/ai/analysis-run/profiles）；
  * 这个文件只是把它烧成编译期常量，好让主进程零 IO 取到（缺档是 fail-closed，运行时读文件会把
  * 「包内没带」变成「每次分析都失败」）。
  *

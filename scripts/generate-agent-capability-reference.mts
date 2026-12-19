@@ -15,7 +15,7 @@ import { renderReference } from './agentCapabilityReference'
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outputPath = resolve(
   workspaceRoot,
-  'products/market-intelligence/skills/intelligence-ops/reference.md'
+  'capabilities/data-sources/skills/intelligence-ops/reference.md'
 )
 const dshCapabilitiesOutputPath = resolve(workspaceRoot, 'scripts', 'dshReadCapabilities.generated.mts')
 

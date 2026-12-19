@@ -1,7 +1,5 @@
-export const marketAnalysisAutoRunWorkflowV1 = Object.freeze({
-  id: 'market-analysis-auto-run-v1',
-  version: 1,
-  trigger: 'market-intelligence.change',
-  writes: ['market-analysis.snapshot', 'market-analysis.run', 'market-analysis.timeline'],
-  ordinaryChatMessages: false
-})
+/**
+ * 搬迁转发壳：自动运行 workflow 声明已迁 `platform/ai/analysis-run/workflows/marketAnalysisAutoRun`。
+ * 产品 manifest 的 `workflows` 字段由 B2/tools 批清零后删除本壳。
+ */
+export { marketAnalysisAutoRunWorkflowV1 } from '@platform/ai/analysis-run/workflows/marketAnalysisAutoRun'

@@ -1,7 +1,7 @@
 /**
  * 导读 profile 的正文，**由 scripts/generate-analysis-profile-texts.mts 生成，不要手改**。
  *
- * 正文的唯一来源是 products/market-intelligence/skills/market-analysis/profiles/*.md；
+ * 正文的唯一来源是各能力 analysis/profiles/*.md（10-manual-rerun 在 platform/ai/analysis-run/profiles）；
  * 这个文件只是把它烧成编译期常量，好让主进程零 IO 取到（缺档是 fail-closed，运行时读文件会把
  * 「包内没带」变成「每次分析都失败」）。
  *

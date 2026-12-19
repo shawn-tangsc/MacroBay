@@ -13,12 +13,22 @@ import { analysisProfileTexts } from './analysisProfileTexts'
 import { analysisProfilesByCategory, analysisProfilesByModuleId } from './analysisProfiles'
 
 const root = join(__dirname, '../../..')
-const sourceDir = join(root, 'products/market-intelligence/skills/market-analysis/profiles')
+const profileDirs = [
+  'capabilities/market-watch/analysis/profiles', 'capabilities/macro-research/analysis/profiles',
+  'capabilities/sentiment/analysis/profiles', 'capabilities/funds-ledger/analysis/profiles',
+  'capabilities/derivatives/analysis/profiles', 'capabilities/intelligence/analysis/profiles',
+  'capabilities/event-watch/analysis/profiles', 'capabilities/market-open/analysis/profiles',
+  'platform/ai/analysis-run/profiles'
+].map((dir) => join(root, dir))
+const profilePathOf = (name: string): string => {
+  for (const dir of profileDirs) { try { readFileSync(join(dir, name)); return join(dir, name) } catch { /* next */ } }
+  throw new Error(`profile markdown not found: ${name}`)
+}
 
 describe('generated analysis profile texts', () => {
   it('matches every profile markdown verbatim', () => {
     for (const [file, text] of Object.entries(analysisProfileTexts)) {
-      const onDisk = readFileSync(join(sourceDir, file), 'utf8')
+      const onDisk = readFileSync(profilePathOf(file), 'utf8')
       expect(text, `${file} 与磁盘上的 markdown 不一致：改了 .md 要重新生成常量`).toBe(onDisk)
     }
   })
