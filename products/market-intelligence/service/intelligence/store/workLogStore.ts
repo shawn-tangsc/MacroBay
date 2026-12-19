@@ -32,6 +32,7 @@ import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/a
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { configureHallStreamTextResolvers, hallStreamLineInputOfRuntime } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createWorkLogStreamQueue } from '@platform/agent-hall/runtime/workLogStreamQueue'
+import { currentWorkLogAppendedEmitter } from '@platform/agent-hall/runtime/workLogWiring'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
@@ -77,16 +78,6 @@ function agentHallActorPolicy(): WorkLogActorPolicy {
   return createWorkLogActorPolicy(capabilityRegistryAgentRoster)
 }
 
-
-/**
- * 平台 IPC 的叫醒口只在装配根注册一次（`intelligenceModuleRuntimes`）：存储层不 import 平台 IPC，
- * 也不猜产品 id。没注册时写者照常落库，只是没人被叫醒——事件丢了、行不丢。
- */
-let registeredEmitter: ((payload: WorkLogAppendedPayload) => void) | undefined
-
-export function registerWorkLogAppendedEmitter(emit: (payload: WorkLogAppendedPayload) => void): void {
-  registeredEmitter = emit
-}
 
 export type WorkLogStoreOptions = Readonly<{
   /**
@@ -182,7 +173,7 @@ const PROCESS_BOOT_AT = new Date().toISOString()
 const RECONCILED_DATABASES = new WeakSet<DatabaseSync>()
 
 export function createWorkLogStore(database: DatabaseSync, options: WorkLogStoreOptions = {}): WorkLogStore {
-  const emitAppended = options.emitAppended ?? registeredEmitter
+  const emitAppended = options.emitAppended
   /** 外层事务里写完、还没到提交时刻的那批最大 seq（同批只叫醒一次）。 */
   let pendingMaxSeq = 0
   let flushScheduled = false
@@ -250,7 +241,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
      * `emitAppended` 是在建 store 那一刻取的值，那时 `registerWorkLogAppendedEmitter` 还没跑，
      * 取到的是 undefined 并**永久**是 undefined。所以每次叫醒都现取一次。
      */
-    const emit = emitAppended ?? registeredEmitter
+    const emit = emitAppended ?? currentWorkLogAppendedEmitter()
     if (emit === undefined) return
     try {
       emit(Object.freeze({ maxSeq }))
