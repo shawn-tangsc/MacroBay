@@ -3,14 +3,18 @@
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（2026-12-19，F4）：
+ * 现阶段（2026-12-19，S3）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
  *   名册，C3 才切注册表；漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住）。
  * - `dependsOn: ['event-watch']` 是真实依赖：`contracts/etfFlows.ts` 的「连续美股交易日」判据取自
  *   丑牛包的浏览器入口，不是重复实现的一份。
- * - `sources` 两条 parser 都已住在包里：DeFiLlama TVL（G11-4）与 CryptoETF 资金流（域批次后补搬）。
+ * - `sources` 里住着两条 parser（DeFiLlama TVL、CryptoETF 资金流）；另两条是 capital 三格设置面
+ *   绑定的源项（`defillama-stablecoins`、`0xrouter-aggregate-provider`），最小声明（id + 站点 + 端点），
+ *   解析器仍由各自链路按既有方式取。
  * - `cards` 只声明随卡搬入的那个组件；弹层在卡内，所以没有 `detail`。`texts` 不建表：文案由产品挂载处
  *   注入解析器（同 we-media 的做法）。`entrypoints` 无新增。
+ * - `settings` 声明 capital 三格的源项配置（S3）：`component` 的**文件名即导出名**，由 `ui/index.ts`
+ *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
 import {
   FUNDS_LEDGER_GOAT_AGENT_ID, fundsLedgerAgentDeclarations, type FundsLedgerAgentDeclaration
@@ -26,6 +30,17 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   agents: readonly FundsLedgerAgentDeclaration[]
   sources: readonly FundsLedgerSourceDeclaration[]
   cards: readonly FundsLedgerCardDeclaration[]
+  settings: readonly FundsLedgerSettingDeclaration[]
+}>
+
+export type FundsLedgerSettingDeclaration = Readonly<{
+  id: string
+  /** 设置面标题（两语）；设置中心在模块内有多个设置面时用它做子导航。 */
+  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  /** 相对包根、必须在 `./settings/` 下；文件名（去扩展名）即 `ui/index.ts` 的导出名。 */
+  component: string
+  /** 本设置面配置的本包源项（manifest `sources` 的非空子集；非源项类设置可不写）。 */
+  sources?: readonly string[]
 }>
 
 export type FundsLedgerCardDeclaration = Readonly<{
@@ -48,7 +63,7 @@ export type FundsLedgerSourceDeclaration = Readonly<{
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -66,6 +81,17 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
       endpoint: 'https://api.cryptoetf.today/api/v1/flows/{asset}/funds',
       cadence: '10m',
       parser: Object.freeze({ module: './sources/cryptoEtfFundsParser.ts', export: 'parseCryptoEtfFundsResponse' })
+    }),
+    /* 下面两条是 capital 三格设置面绑定的源项（§3.4.4 v43 的前置）：最小声明，不写 parser。 */
+    Object.freeze({
+      id: 'defillama-stablecoins',
+      source: 'defillama',
+      endpoint: 'https://stablecoins.llama.fi/stablecoins'
+    }),
+    Object.freeze({
+      id: '0xrouter-aggregate-provider',
+      source: '0xrouter',
+      endpoint: 'https://0xrouter.app/cexdata/etf/{asset}/flow-history'
     })
   ]),
   /** 资金卡（稳定币与 ETF 净流同一张面板）；弹层在卡内，故无 `detail`。 */
@@ -76,6 +102,15 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
         module: './ui/CapitalConditionsPanel.tsx',
         export: 'CapitalConditionsPanel'
       })
+    })
+  ]),
+  /** capital 三格源项配置（稳定币、ETF、ETF 备用）；界面与文案随包 `settings/`，旧抽屉这一轮不切换。 */
+  settings: Object.freeze([
+    Object.freeze({
+      id: 'capital',
+      title: Object.freeze({ 'zh-CN': '资金面', 'en-US': 'Capital' }),
+      component: './settings/CapitalSourceSettings.tsx',
+      sources: Object.freeze(['defillama-stablecoins', 'cryptoetf-etf-flows', '0xrouter-aggregate-provider'])
     })
   ])
 })

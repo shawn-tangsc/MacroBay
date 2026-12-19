@@ -5,6 +5,48 @@ import type { GeneratedCapabilityEntry } from '@platform/capability-registry/typ
 
 export const capabilityRegistry = [
   {
+    id: "briefing",
+    declaration: {
+      "id": "briefing",
+      "version": 1,
+      "name": {
+        "zh-CN": "日报社",
+        "en-US": "Daily briefing"
+      },
+      "dependsOn": [],
+      "settings": [
+        {
+          "id": "daily-briefing",
+          "title": {
+            "zh-CN": "日报设置",
+            "en-US": "Brief settings"
+          },
+          "component": "./settings/DailyBriefingSettingsPanel.tsx"
+        }
+      ],
+      "agents": [
+        {
+          "id": "zodiac-rabbit",
+          "role": "lead",
+          "title": {
+            "zh-CN": "卯兔",
+            "en-US": "Rabbit"
+          },
+          "roleTitle": {
+            "zh-CN": "日报社",
+            "en-US": "Daily briefing"
+          },
+          "color": "rose",
+          "order": 400,
+          "skills": [
+            "daily-briefing",
+            "plain-speech"
+          ]
+        }
+      ]
+    }
+  },
+  {
     id: "derivatives",
     declaration: {
       "id": "derivatives",
@@ -109,6 +151,82 @@ export const capabilityRegistry = [
       "dependsOn": [
         "macro-research"
       ],
+      "sources": [
+        {
+          "id": "macro-calendar-fed",
+          "source": "federal-reserve",
+          "endpoint": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        },
+        {
+          "id": "macro-calendar-bea",
+          "source": "bea",
+          "endpoint": "https://www.bea.gov/news/schedule"
+        },
+        {
+          "id": "macro-calendar-bls",
+          "source": "bls",
+          "endpoint": "https://www.bls.gov/schedule/news_release/"
+        },
+        {
+          "id": "macro-calendar-narwhal-economic-data",
+          "source": "narwhal",
+          "endpoint": "https://api.narwhalapi.com/v1/economics/calendar#economic-data"
+        },
+        {
+          "id": "macro-calendar-narwhal-financial-events",
+          "source": "narwhal",
+          "endpoint": "https://api.narwhalapi.com/v1/economics/calendar#financial-events"
+        },
+        {
+          "id": "macro-calendar-narwhal-central-bank-activities",
+          "source": "narwhal",
+          "endpoint": "https://api.narwhalapi.com/v1/economics/calendar#central-bank-activities"
+        },
+        {
+          "id": "macro-calendar-0xrouter-economic-data",
+          "source": "0xrouter",
+          "endpoint": "https://0xrouter.app/cexdata/calendar/economic-data"
+        },
+        {
+          "id": "macro-calendar-0xrouter-financial-events",
+          "source": "0xrouter",
+          "endpoint": "https://0xrouter.app/cexdata/calendar/financial-events"
+        },
+        {
+          "id": "macro-calendar-0xrouter-central-bank-activities",
+          "source": "0xrouter",
+          "endpoint": "https://0xrouter.app/cexdata/calendar/central-bank-activities"
+        }
+      ],
+      "settings": [
+        {
+          "id": "calendar-sources",
+          "title": {
+            "zh-CN": "日历源项配置",
+            "en-US": "Calendar source settings"
+          },
+          "component": "./settings/CalendarSourcesSettings",
+          "sources": [
+            "macro-calendar-fed",
+            "macro-calendar-bea",
+            "macro-calendar-bls",
+            "macro-calendar-narwhal-economic-data",
+            "macro-calendar-narwhal-financial-events",
+            "macro-calendar-narwhal-central-bank-activities",
+            "macro-calendar-0xrouter-economic-data",
+            "macro-calendar-0xrouter-financial-events",
+            "macro-calendar-0xrouter-central-bank-activities"
+          ]
+        },
+        {
+          "id": "calendar-reminder",
+          "title": {
+            "zh-CN": "日历提醒",
+            "en-US": "Calendar reminders"
+          },
+          "component": "./settings/CalendarReminderSettings"
+        }
+      ],
       "agents": [
         {
           "id": "zodiac-ox",
@@ -176,7 +294,7 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 5,
+      "version": 6,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
@@ -203,6 +321,31 @@ export const capabilityRegistry = [
             "module": "./sources/cryptoEtfFundsParser.ts",
             "export": "parseCryptoEtfFundsResponse"
           }
+        },
+        {
+          "id": "defillama-stablecoins",
+          "source": "defillama",
+          "endpoint": "https://stablecoins.llama.fi/stablecoins"
+        },
+        {
+          "id": "0xrouter-aggregate-provider",
+          "source": "0xrouter",
+          "endpoint": "https://0xrouter.app/cexdata/etf/{asset}/flow-history"
+        }
+      ],
+      "settings": [
+        {
+          "id": "capital",
+          "title": {
+            "zh-CN": "资金面",
+            "en-US": "Capital"
+          },
+          "component": "./settings/CapitalSourceSettings.tsx",
+          "sources": [
+            "defillama-stablecoins",
+            "cryptoetf-etf-flows",
+            "0xrouter-aggregate-provider"
+          ]
         }
       ],
       "agents": [
@@ -239,12 +382,58 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
       },
       "dependsOn": [],
+      "sources": [
+        {
+          "id": "sec-rss",
+          "source": "sec",
+          "endpoint": "https://www.sec.gov/news/pressreleases.rss"
+        },
+        {
+          "id": "coindesk-rss",
+          "source": "coindesk",
+          "endpoint": "https://www.coindesk.com/arc/outboundfeeds/rss/"
+        },
+        {
+          "id": "binance-announcements",
+          "source": "binance",
+          "endpoint": "https://www.binance.com/bapi/apex/v1/public/apex/cms/article/list/query"
+        },
+        {
+          "id": "okx-latest-announcements",
+          "source": "okx",
+          "endpoint": "https://www.okx.com/api/v5/support/announcements"
+        }
+      ],
+      "settings": [
+        {
+          "id": "news-sources",
+          "title": {
+            "zh-CN": "舆情源项配置",
+            "en-US": "News source settings"
+          },
+          "component": "./settings/NewsSourcesSettings",
+          "sources": [
+            "sec-rss",
+            "coindesk-rss",
+            "binance-announcements",
+            "okx-latest-announcements"
+          ]
+        },
+        {
+          "id": "content-processing",
+          "title": {
+            "zh-CN": "内容处理",
+            "en-US": "Content processing"
+          },
+          "component": "./settings/ProcessingSettingsPanel"
+        }
+      ],
       "agents": [
         {
           "id": "zodiac-monkey",
@@ -343,6 +532,67 @@ export const capabilityRegistry = [
           ]
         }
       ]
+    }
+  },
+  {
+    id: "sentiment",
+    declaration: {
+      "id": "sentiment",
+      "version": 1,
+      "name": {
+        "zh-CN": "情绪交易所",
+        "en-US": "Sentiment exchange"
+      },
+      "dependsOn": [],
+      "sources": [
+        {
+          "id": "alternative-fear-greed",
+          "source": "alternative-me",
+          "endpoint": "https://api.alternative.me/fng/?limit=365",
+          "parser": {
+            "module": "./sources/alternativeFearGreedParser.ts",
+            "export": "parseAlternativeFearGreedPayload"
+          }
+        },
+        {
+          "id": "deribit-options",
+          "source": "deribit",
+          "endpoint": "https://www.deribit.com/api/v2/public"
+        }
+      ],
+      "settings": [
+        {
+          "id": "fear-greed-sources",
+          "title": {
+            "zh-CN": "恐惧与防跌溢价",
+            "en-US": "Fear & Greed and Downside Premium"
+          },
+          "component": "./settings/FearGreedSourcesSettings.tsx",
+          "sources": [
+            "alternative-fear-greed",
+            "deribit-options"
+          ]
+        }
+      ],
+      "agents": [
+        {
+          "id": "zodiac-tiger",
+          "role": "lead",
+          "title": {
+            "zh-CN": "寅虎",
+            "en-US": "Tiger"
+          },
+          "roleTitle": {
+            "zh-CN": "情绪交易所",
+            "en-US": "Sentiment exchange"
+          },
+          "color": "red",
+          "order": 300
+        }
+      ],
+      "texts": {
+        "module": "./i18n/index.ts"
+      }
     }
   },
   {
@@ -492,4 +742,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["derivatives","event-watch","funds-ledger","intelligence","retrospect","trading-desk","we-media"] as const
+export const capabilityIds = ["briefing","derivatives","event-watch","funds-ledger","intelligence","retrospect","sentiment","trading-desk","we-media"] as const
