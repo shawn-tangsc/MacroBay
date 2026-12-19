@@ -4,7 +4,7 @@ import type { NotificationDiagnosticsEntry, NotificationRuntimeSettings } from '
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { buildEtfFlowAnomalySignal } from './signals/etfFlowAnomalySignal'
+import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 import { notifyEtfFlowAnomalySignals } from './signals/etfFlowAnomalyNotifier'
 import { notifyManualAnalysisFailure } from './analysis/analysisManualFailureNotifier'
 import { notifySourceIssueForSource } from './application/sourceIssueNotifier'

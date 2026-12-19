@@ -1,6 +1,6 @@
 import { capitalQuietQuestions } from './analysisSessionDialoguePrototype'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 
 /**
  * 资金面的**平静日短版**（用户 2026-12-08 定：每天一次分析雷打不动，平静日只写短）。

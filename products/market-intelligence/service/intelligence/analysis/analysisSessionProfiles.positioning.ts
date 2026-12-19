@@ -4,7 +4,7 @@
  * 永续持仓（戌狗）一份配置。2026-12-09 拆出（一档一个文件）。
  */
 import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile } from './analysisSessionProfiles'
 const POSITIONING_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // 持仓 × 价格：两个数缺一个就判不出「谁在推」（价涨+持仓增＝新多，价跌+持仓增＝新空）。

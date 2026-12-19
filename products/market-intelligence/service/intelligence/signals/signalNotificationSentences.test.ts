@@ -15,7 +15,7 @@ import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/br
 import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignalRequest } from './etfFlowAnomalyNotifier'
 import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
-import { buildEtfFlowAnomalySignal } from './etfFlowAnomalySignal'
+import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 
 /**
  * 信号通知的**句子层**（契约 v2.56）：话由源头说，中英各一份成品，平台只挑一份转发。

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
-import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
+import { parseStablecoinDailyHistory } from '@capabilities/funds-ledger'
 import {
   createStablecoinHistoryAsOf,
   stablecoinHistoryAsOfPolicy

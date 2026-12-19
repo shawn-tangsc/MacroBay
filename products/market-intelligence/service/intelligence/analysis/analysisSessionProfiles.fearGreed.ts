@@ -4,7 +4,7 @@
  * 恐惧贪婪（寅虎）一份配置。2026-12-09 拆出（一档一个文件）。
  */
 import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
 const FEAR_GREED_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // ①水平与变化 + ②时间结构：档位、上一档、变化点数、档内连续天数、一年分位与基数。

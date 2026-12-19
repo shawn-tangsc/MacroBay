@@ -5,8 +5,8 @@ import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger
 import { snapshotFromStablecoinSeries, summarizeStablecoinSeries, type StablecoinSeriesRow } from '@capabilities/funds-ledger/browser'
 import type { AgentFact } from '@capabilities/briefing/browser'
 import { projectCapital } from '../public-query/marketAnalysisContextProjection'
-import { createCapitalConditionsRefreshService } from './capitalConditionsRefreshService'
-import { createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage } from './stablecoinCapitalCurrentStateStore'
+import { createCapitalConditionsRefreshService } from '@capabilities/funds-ledger'
+import { createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage } from '@capabilities/funds-ledger'
 import { renderStablecoinCapitalUpdateSentence } from './stablecoinCapitalUpdateNotifier'
 
 /**

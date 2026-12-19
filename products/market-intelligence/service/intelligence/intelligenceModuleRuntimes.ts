@@ -48,8 +48,8 @@ import type { createStructuredModelInvocationService } from '@platform/ai/invoca
 import type { RawRecordStore } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
-import type { createCapitalConditionsSourceIntegration } from './capital-conditions/capitalConditionsSourceIntegration'
-import type { createCapitalConditionsSnapshotQueryService } from './capital-conditions/capitalConditionsSnapshotQuery'
+import type { createCapitalConditionsSourceIntegration } from '@capabilities/funds-ledger'
+import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import type { createEtfCurrentStateRefreshService } from '@capabilities/funds-ledger'
 import type {
   createFundingRateHistoryRefreshService, createOpenInterestRefreshService, FundingRateHistoryStore,

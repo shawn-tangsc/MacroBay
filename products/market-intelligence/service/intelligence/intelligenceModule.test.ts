@@ -24,7 +24,7 @@ import { createJobRuntime } from '@platform/jobs'
 import { net } from 'electron'
 
 import { getIntelligenceModule, resetIntelligenceModuleForTests, type IntelligenceModulePlatformHooks } from './intelligenceModule'
-import type { CapitalConditionsPlatformFetch } from './capital-conditions/capitalConditionsHttpClient'
+import type { CapitalConditionsPlatformFetch } from '@capabilities/funds-ledger'
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
 import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'

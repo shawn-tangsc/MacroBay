@@ -6,7 +6,7 @@ import { ensureOfficialHistoryReplayed } from '../intelligence/macro-calendar/ma
 import { mergeMPeriodStandardRows } from '../intelligence/macro-calendar/marketCalendarPeriodKeyMerge'
 import { normalizeCalendarCountryCodes } from '../intelligence/macro-calendar/marketCalendarCountryNormalization'
 import { normalizeObservationCountryAliases } from '../intelligence/macro-calendar/marketCalendarObservationCountryAliasNormalization'
-import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
+import { promoteSourceIdentities } from '@capabilities/event-watch'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
 import { normalizeSourcePeriods, normalizeSourcePeriodsByShape } from '@capabilities/event-watch'
 import { backfillObservationCountries } from '../intelligence/macro-calendar/marketCalendarObservationCountryBackfill'

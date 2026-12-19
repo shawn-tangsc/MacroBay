@@ -1,7 +1,7 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import type { DashboardSourceConnectionResult } from '@capabilities/event-watch/browser'
-import { parseStablecoinCapitalSnapshot } from '../capital-conditions/stablecoinCapitalParser'
+import { parseStablecoinCapitalSnapshot } from '@capabilities/funds-ledger'
 import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
 import { dashboardSourceSurfacePolicy } from '@capabilities/data-sources'
 

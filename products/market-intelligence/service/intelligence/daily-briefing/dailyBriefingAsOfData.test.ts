@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import { declaredSourceIdsForFact } from './dailyBriefingReadingSources'
 
-import { createCapitalConditionsSnapshotQueryService } from '../capital-conditions/capitalConditionsSnapshotQuery'
+import { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import {
   createCapitalConditionsCurrentStateStore,
   createInMemoryCapitalConditionsStateStorage
-} from '../capital-conditions/stablecoinCapitalCurrentStateStore'
+} from '@capabilities/funds-ledger'
 import { buildEtfCurrentStateWindow } from '@capabilities/funds-ledger'
 import { marketPulsePolicy } from '@capabilities/briefing/browser'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
-import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'
+import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '@capabilities/funds-ledger'
 import { buildDailyBriefingDocument } from '@capabilities/briefing'
 import { createDailyBriefingSource, type DailyBriefingSourceDeps } from './dailyBriefingSource'
 

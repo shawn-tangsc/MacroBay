@@ -10,7 +10,7 @@
  *   同一套四段标题（现状 / 判断 / 预期 / 动作），不为周档新增标题文案，也不动渲染层。
  */
 import { MARKET_STATE_WEEKLY_QUESTIONS } from './analysisSessionMarketStateWeeklyQuestions'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
 
 /**

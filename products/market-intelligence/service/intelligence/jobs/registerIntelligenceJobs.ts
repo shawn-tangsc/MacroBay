@@ -10,7 +10,7 @@ import type { createNewsSentimentScoringService } from '../news-sentiment/newsSe
 import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {isZeroXRouterSource } from '@capabilities/data-sources'
 import {getSource } from '../application/providerRegistry'
-import { settledSegmentDriftLogLine, type SettledSegmentDrift } from '../capital-conditions/settledSegmentDrift'
+import { settledSegmentDriftLogLine, type SettledSegmentDrift } from '@capabilities/funds-ledger'
 import type {TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import { enqueueIntelligencePipelineJobs } from './enqueueIntelligencePipelineJobs'
 import { registerRawRecordRecoveryJob } from './rawRecordRecoveryJob'

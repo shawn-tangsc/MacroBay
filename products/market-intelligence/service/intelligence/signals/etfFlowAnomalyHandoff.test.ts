@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { etfFlowAnomalyHandoff } from './etfFlowAnomalyHandoff'
-import { buildEtfFlowAnomalySignal } from './etfFlowAnomalySignal'
+import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 
 const BASELINE_USD = 50_000_000
 const TRADING_DAYS = [

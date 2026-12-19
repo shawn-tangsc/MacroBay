@@ -4,7 +4,7 @@
  * 资金面（未羊）一份配置。2026-12-09 拆出（一档一个文件）。
  */
 import { capitalQuestions } from './analysisSessionDialoguePrototype'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
 const CAPITAL_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   flow: { zh: '稳定币与 ETF 净流的读数', en: 'the stablecoin and ETF flow readings' },

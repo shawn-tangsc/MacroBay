@@ -7,7 +7,7 @@ import { readFredObservationForPeriod, readFredSeriesByPeriod } from '@capabilit
 import { calendarNumericJsonFor } from '@capabilities/event-watch/browser'
 import { calendarNumericUnitHintForMetricKey } from '@capabilities/event-watch/browser'
 import { ensureCalendarStandardTables, recordCalendarUnmapped } from '@capabilities/event-watch/browser'
-import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
+import { promoteSourceIdentities } from '@capabilities/event-watch'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
 import type { JobRuntime } from '@platform/jobs'
 import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'

@@ -13,7 +13,7 @@ import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from '@capabilit
 import type { StablecoinHistoryAsOfResult } from '@capabilities/briefing'
 import { createStablecoinHistoryAsOf } from '@capabilities/briefing'
 import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
-import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
+import { parseStablecoinDailyHistory } from '@capabilities/funds-ledger'
 
 const cutoff = '2026-10-30T00:00:00.000Z'
 

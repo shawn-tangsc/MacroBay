@@ -16,7 +16,7 @@ import type { EventBusRuntime } from '@platform/message-bus'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { CapitalConditionsPlatformFetch } from './capital-conditions/capitalConditionsHttpClient'
+import type { CapitalConditionsPlatformFetch } from '@capabilities/funds-ledger'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
 import type { WebSearchProductHooks } from './webSearchProductHooks'
 

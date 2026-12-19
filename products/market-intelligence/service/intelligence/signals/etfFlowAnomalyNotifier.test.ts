@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { notificationDedupeBuilders } from '@platform/notifications/contracts/notificationDedupeKeys'
 
 import { etfFlowSignalOutletPolicy } from '@capabilities/funds-ledger/browser'
-import { buildEtfFlowAnomalySignal } from './etfFlowAnomalySignal'
+import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignalRequest, notifyEtfFlowAnomalySignals } from './etfFlowAnomalyNotifier'
 
 const BASELINE_USD = 50_000_000

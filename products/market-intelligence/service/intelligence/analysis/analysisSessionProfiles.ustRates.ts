@@ -5,7 +5,7 @@
  * 别的问法与发布解读共用（关键变量/传导/定价/情景/动作）；四段标题除第一段外也相同。
  */
 import { calendarEventQuestions, type SessionOpenQuestion } from './analysisSessionDialoguePrototype'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile } from './analysisSessionProfiles'
 import { CALENDAR_QUESTION_FAMILIES } from './analysisSessionProfiles.calendar'
 

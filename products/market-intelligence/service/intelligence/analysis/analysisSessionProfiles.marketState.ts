@@ -4,7 +4,7 @@
  * 市场状态（子鼠）一份配置。2026-12-09 拆出（一档一个文件）。
  */
 import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
 const MARKET_STATE_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // 谁在一起动：15 分钟与 2 小时两条窗口（共振看的是同一段时间），加美元两条与黄金水平。

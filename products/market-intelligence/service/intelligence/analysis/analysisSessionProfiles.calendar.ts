@@ -4,7 +4,7 @@
  * 发布解读（辰龙）一份配置。2026-12-09 拆出（一档一个文件）。
  */
 import { calendarEventQuestions } from './analysisSessionDialoguePrototype'
-import { specsOf } from './analysisSessionQuestionSpecs'
+import { specsOf } from '@capabilities/shared-contracts'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
 export const CALENDAR_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   event: { zh: '这场发布的读数（事件名、时刻、实际/预期/前值）', en: 'the release readings (name, time, actual, consensus, previous)' },
