@@ -3,7 +3,7 @@
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（2026-12-19，W3 第一批 · ① 契约/声明）：
+ * W3 收口口径（2026-12-19）：
  * - `agents` 的唯一真源是 `agents/roles.ts`（双轨：产品 `contracts/agentRoles.ts` 仍是运行时名册，
  *   C3 才切注册表；漂移由产品侧 `macroResearchPackageManifest.test.ts` 钉住）。
  * - `sources` 声明本包负责的五个源项（站点 id 按 `providerDefinitions` 的 providerId）：
@@ -12,8 +12,9 @@
  * - `dependsOn`：`event-watch`（指标目录/日历读服务/发布时刻派生）、`market-watch`
  *   （macro-market 共用存储的类型）、`intelligence`（判读规则转出与指标事件类型）；均经公开入口取。
  *   event-watch 的反向边已随 `PolicyPathLinkPort` 删除（第⑧层），依赖无环。
- * - `settings`（S7 核心指标屏 + policy-path 利率格 + 美债格）与 `cards` / `texts` / 技能随对应批次补。
- *   本层不改行为。
+ * - `settings`（S7 核心指标屏 + policy-path 利率格 + 美债格）、`cards` / `surfaces`（⑥ 搬入的
+ *   指标卡/抽屉）、`texts`（包内 i18n）与技能均已随包声明；挂载位置与产品接线留产品（C3/C7/C9/S10）。
+ *   声明本身不改行为。
  */
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
@@ -38,6 +39,8 @@ export type MacroResearchCapabilityManifest = Readonly<{
   agents: readonly MacroResearchAgentDeclaration[]
   sources: readonly MacroResearchSourceDeclaration[]
   settings: readonly MacroResearchSettingDeclaration[]
+  cards: readonly Readonly<{ id: string; component: string }>[]
+  surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
   texts?: Readonly<{ module: string }>
 }>
 
@@ -112,6 +115,16 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
       component: './settings/MacroSourceCellsSettings.tsx',
       sources: Object.freeze(['policy-path-market', 'fred-rates-liquidity'])
     })
+  ]),
+  /** 卡面：宏观指标卡与利率路径卡（卡组件在包内 `ui/`；挂载位置归产品看板/抽屉）。 */
+  cards: Object.freeze([
+    Object.freeze({ id: 'macro-indicator-cards', component: './ui/macro-indicator/IndicatorCards' }),
+    Object.freeze({ id: 'policy-path-card', component: './ui/policy-path/PolicyPathCard' })
+  ]),
+  /** 抽屉面：关键指标·预期变化抽屉（主入口）与利率路径抽屉（正文由产品挂载为 slot；本包提供组件）。 */
+  surfaces: Object.freeze([
+    Object.freeze({ id: 'macro-indicator-drawer', kind: 'drawer' as const, primary: true }),
+    Object.freeze({ id: 'policy-path-drawer', kind: 'drawer' as const })
   ]),
   /** 文案：两语码表随包（`useMacroResearchText()` 读壳层语言，按码查表保留）。 */
   texts: Object.freeze({ module: './i18n/index.ts' })

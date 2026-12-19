@@ -83,4 +83,19 @@ describe('macro-research 包声明：与产品角色表一致', () => {
   it('声明里没有产品 id（能力层不许点名产品）', () => {
     expect(JSON.stringify(macroResearchCapabilityManifest)).not.toContain('market-intelligence')
   })
+
+  it('cards / surfaces 随包声明（组件在包内，挂载位置仍归产品）', () => {
+    expect(macroResearchCapabilityManifest.cards).toEqual([
+      { id: 'macro-indicator-cards', component: './ui/macro-indicator/IndicatorCards' },
+      { id: 'policy-path-card', component: './ui/policy-path/PolicyPathCard' }
+    ])
+    expect(macroResearchCapabilityManifest.surfaces).toEqual([
+      { id: 'macro-indicator-drawer', kind: 'drawer', primary: true },
+      { id: 'policy-path-drawer', kind: 'drawer' }
+    ])
+    for (const card of macroResearchCapabilityManifest.cards) {
+      const file = join(ROOT, 'capabilities/macro-research', card.component!)
+      expect(existsSync(`${file}.tsx`), card.id).toBe(true)
+    }
+  })
 })
