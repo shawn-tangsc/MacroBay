@@ -239,7 +239,20 @@ export interface ProductManifest {
   serviceRoutes: readonly ProductServiceRoute[]
   tools: readonly ProductToolRegistration[]
   skills: readonly ProductSkillRegistration[]
+  /**
+   * 产品级（非能力包）智能体。
+   *
+   * 能力包里的智能体只住能力注册表（`capabilityRegistry`），不在这里存副本；产品有哪些智能体
+   * 由 `capabilities` + 这里的条目经 `productKnownAgents` 合成一份统一名册（C3b 口径，设计 §11.2.4）。
+   */
   agents: readonly ProductAgentRegistration[]
+  /**
+   * 本产品启用了哪些能力包（能力 id 列表）。
+   *
+   * 只决定「启用哪些」，不放实现；缺省（C3b-1 迁移期）＝尚未声明，统一名册只取 `agents`。
+   * C3b-2 起产品全列启用的能力 id。
+   */
+  capabilities?: readonly string[]
   workflows: readonly ProductWorkflowRegistration[]
   policies: readonly unknown[]
   evaluations: readonly unknown[]
@@ -316,6 +329,29 @@ export interface ProductSummary {
   workflowCount: number
 }
 
+/** 能力注册表条目里统一名册需要的部分（与生成的 `capabilityRegistry` 结构兼容，测试可注入合成表）。 */
+export type ProductCapabilityAgentSource = Readonly<{
+  id: string
+  declaration: Readonly<{
+    agents: readonly Readonly<{
+      id: string
+      title?: LocalizedText
+      /** 完整显示名（能力包角色行的 title）；有它就优先，逐字沿用，不再拼「名 · 岗」。 */
+      displayTitle?: string
+      roleTitle?: LocalizedText
+      description?: string
+    }>[]
+  }>
+}>
+
+/** 统一名册里的一条：产品级智能体与能力包智能体在这里是同一个形状。 */
+export type ProductKnownAgent = Readonly<{
+  id: string
+  title: string
+  description?: string
+  isDefault?: boolean
+}>
+
 /**
  * 全仓的默认 agent：清单里**恰好一个** `isDefault` 时才返回它。
  *
@@ -327,7 +363,52 @@ export function resolveDefaultAgentId(manifests: readonly ProductManifest[]): st
   return marked.length === 1 ? marked[0] : undefined
 }
 
-export function summarizeProductManifests(manifests: readonly ProductManifest[]): ProductSummary[] {
+/**
+ * 统一名册（设计 §11.2.4 的唯一 helper）：`manifest.agents`（产品级）∪ 能力注册表里
+ * `capabilityId ∈ manifest.capabilities` 的 agents，按 id 去重。
+ *
+ * 迁移期旧 manifest 里还留着能力包那 22 行时，去重后不出重复；C3b-2 删掉副本后由注册表补齐。
+ * 能力包 agent 的显示名取声明里的中文名（有岗位名时用「名 · 岗」），与产品级注册的字符串标题同一形状。
+ */
+export function productKnownAgents(
+  manifest: ProductManifest,
+  capabilityRegistry: readonly ProductCapabilityAgentSource[] = []
+): ProductKnownAgent[] {
+  const known: ProductKnownAgent[] = []
+  const seen = new Set<string>()
+  const add = (agent: ProductKnownAgent): void => {
+    if (seen.has(agent.id)) return
+    seen.add(agent.id)
+    known.push(agent)
+  }
+  for (const agent of manifest.agents) {
+    add({
+      id: agent.id,
+      title: agent.title,
+      ...(agent.description === undefined ? {} : { description: agent.description }),
+      ...(agent.isDefault === undefined ? {} : { isDefault: agent.isDefault })
+    })
+  }
+  const enabled = new Set(manifest.capabilities ?? [])
+  for (const entry of capabilityRegistry) {
+    if (!enabled.has(entry.id)) continue
+    for (const agent of entry.declaration.agents) {
+      const name = agent.title?.['zh-CN'] ?? agent.id
+      const roleTitle = agent.roleTitle?.['zh-CN']
+      add({
+        id: agent.id,
+        title: agent.displayTitle ?? (roleTitle === undefined || roleTitle === '' ? name : `${name} · ${roleTitle}`),
+        ...(agent.description === undefined ? {} : { description: agent.description })
+      })
+    }
+  }
+  return known
+}
+
+export function summarizeProductManifests(
+  manifests: readonly ProductManifest[],
+  capabilityRegistry: readonly ProductCapabilityAgentSource[] = []
+): ProductSummary[] {
   return manifests.map((manifest) => ({
     id: manifest.id,
     name: manifest.name,
@@ -336,7 +417,7 @@ export function summarizeProductManifests(manifests: readonly ProductManifest[])
     routeCount: manifest.routes.length,
     toolCount: manifest.tools.length,
     skillCount: manifest.skills.length,
-    agentCount: manifest.agents.length,
+    agentCount: productKnownAgents(manifest, capabilityRegistry).length,
     workflowCount: manifest.workflows.length
   }))
 }

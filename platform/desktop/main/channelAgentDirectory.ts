@@ -1,4 +1,4 @@
-import type { ProductManifest } from '../../product-manifest'
+import { productKnownAgents, type ProductCapabilityAgentSource, type ProductManifest } from '../../product-manifest'
 import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 
 export type DesiredChannelAgentName = Readonly<{ id: string; name: string }>
@@ -9,7 +9,8 @@ export type DesiredChannelAgentName = Readonly<{ id: string; name: string }>
  */
 export function ensureChannelAgentEntities(
   database: PlatformDatabase,
-  manifests: readonly ProductManifest[]
+  manifests: readonly ProductManifest[],
+  capabilityRegistry: readonly ProductCapabilityAgentSource[] = []
 ): void {
   const insert = database.connection.prepare(
     `insert or ignore into agent_entities (
@@ -21,7 +22,7 @@ export function ensureChannelAgentEntities(
   let order = 0
   database.transact(() => {
     for (const manifest of manifests) {
-      for (const agent of manifest.agents) {
+      for (const agent of productKnownAgents(manifest, capabilityRegistry)) {
         insert.run(
           agent.id,
           'claude-code',

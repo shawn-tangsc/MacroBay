@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { capabilityIds, capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
 import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
-import type { ProductManifest } from '../../product-manifest'
+import { productKnownAgents, type ProductManifest } from '../../product-manifest'
 import {
   ensureChannelAgentEntities,
   listChannelAgentModelIds,
@@ -57,6 +58,37 @@ describe('channel agent directory', () => {
     ).run()
 
     expect(listChannelAgentModelIds(database)).toEqual(['provider:a', 'provider:b'])
+    database.connection.close()
+  })
+})
+
+describe('统一名册接入通道目录（C3b-1）', () => {
+  const capabilityAgentIds = capabilityRegistry.flatMap((entry) =>
+    entry.declaration.agents.map((agent) => agent.id))
+
+  it('生成的注册表带 22 个能力包 agent', () => {
+    expect(capabilityAgentIds).toHaveLength(22)
+  })
+
+  it('按统一名册建兼容表并生成 desired 名单（含 22 个能力包 agent）', () => {
+    const database = createPlatformDatabase(':memory:')
+    const product = {
+      id: 'demo-product',
+      agents: [{ id: 'product-agent', title: '产品级' }],
+      capabilities: [...capabilityIds]
+    } as unknown as ProductManifest
+
+    ensureChannelAgentEntities(database, [product], capabilityRegistry)
+
+    expect(readChannelAgentName(database, 'product-agent')).toBe('产品级')
+    for (const id of capabilityAgentIds) {
+      expect(readChannelAgentName(database, id), id).toBeDefined()
+    }
+
+    const desired = productKnownAgents(product, capabilityRegistry)
+      .map((agent) => ({ id: agent.id, name: agent.title }))
+    expect(desired.map((entry) => entry.id)).toEqual(['product-agent', ...capabilityAgentIds])
+    expect(desired.map((entry) => entry.name).every((name) => name.trim() !== '')).toBe(true)
     database.connection.close()
   })
 })

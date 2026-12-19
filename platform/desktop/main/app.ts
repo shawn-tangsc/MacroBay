@@ -40,7 +40,8 @@ import {
 import { createProviderStore } from '../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
-import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
+import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
+import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
 import type { AppSettingsPatch, NetworkSettings } from '../../settings/schema/appSettings'
 import { createDefaultAppSettings } from '../../settings/schema/appSettings'
@@ -459,7 +460,7 @@ function registerIpcHandlers(
     externalApps: externalAppsService,
     // 隔离副本散落在各存储文件旁边，没有索引：只读扫一遍数据根目录（读者点刷新时重扫）。
     quarantine: { listCopies: () => listQuarantineCopies(app.getPath('userData')) },
-    summarizeProducts: () => summarizeProductManifests(productManifests)
+    summarizeProducts: () => summarizeProductManifests(productManifests, capabilityRegistry)
   })
 
   // 设置读写两个 handler 搬到 ipc/settingsIpc.ts：端口按「设置存储 / 时区 / 工作区通知」三个域给。
@@ -491,7 +492,7 @@ function registerIpcHandlers(
   registerAgentHallIpc(ipcMain)
 
   registerNotificationIpcHandlers()
-  configureDshComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
+  configureDshComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => productKnownAgents(manifest, capabilityRegistry).map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
   getDshComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
@@ -761,7 +762,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     panelWorkspace.registerMainWindow({ webContentsId: workspaceMainWindow.webContents.id })
   }
 
-  ensureChannelAgentEntities(agentDatabase, productManifests)
+  ensureChannelAgentEntities(agentDatabase, productManifests, capabilityRegistry)
 
   // 通道的**库内**收尾留在这里（首屏读到的通道状态必须是收尾之后的）；起运行时与网络自检在挂载之后。
   markBootStep('channels.recover', 'start')
