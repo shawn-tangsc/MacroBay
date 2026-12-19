@@ -15,18 +15,8 @@ import {
 } from './domainObservationMerge'
 import { fact } from './marketAnalysisContextProjection'
 
-export const MACRO_RATES_FACT_METRICS = Object.freeze({
-  us10y: 'us-10y-yield',
-  realRate: 'us-10y-real-yield',
-  us2y: 'us-2y-yield',
-  breakevenInflation: 'us-10y-breakeven-inflation',
-  /**
-   * The daily panel's own extra: the 10-year minus the 2-year, in basis points. It is computed here
-   * because both legs are FRED's own levels for the *same* trading day, and the panel already reads
-   * the same difference; when the two legs disagree about the day it is not stated at all.
-   */
-  termSpread10y2y: 'us-10y-2y-term-spread'
-} as const)
+import { MACRO_RATES_FACT_METRICS } from '@capabilities/macro-research/browser'
+export { MACRO_RATES_FACT_METRICS }
 
 /** Every fact from this source is an official trading-day close, and says so. */
 export const MACRO_RATES_READ_CAVEAT = macroRatesSnapshotPublicPolicy.caveats.officialDailyClose

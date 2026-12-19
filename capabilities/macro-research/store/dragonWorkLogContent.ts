@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
-import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '@capabilities/briefing/browser'
-import { MACRO_RATES_FACT_METRICS } from '../public-query/macroRatesFactProjection'
+import { isMacroResearchAnalysisTrigger } from '../contracts/analysisTrigger'
+import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '../contracts/analysisPolicyPathMetrics'
+import { MACRO_RATES_FACT_METRICS } from '../contracts/macroRatesFactMetrics'
 
 /**
  * 殿上「辰龙 · 宏观发布」那一行的**对象**与**摘要**（Chief 2026-12-11）。
@@ -69,7 +69,7 @@ const rateArms = Object.freeze([
 
 /** 这个触发键是不是辰龙的（与写点挑 actor 用同一份映射，不另写一套规则）。 */
 function isDragonRun(triggerKey: string, moduleId: string | null | undefined): boolean {
-  return dshAnalysisRoleForTrigger(triggerKey, moduleId)?.agentId === 'zodiac-dragon'
+  return isMacroResearchAnalysisTrigger(triggerKey, moduleId)
 }
 
 function numberOf(facts: readonly DragonWorkLogFact[], metric: string): number | undefined {

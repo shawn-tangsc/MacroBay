@@ -1,4 +1,4 @@
-import { capitalWorkLogContent } from '../store/capitalWorkLogContent'
+import { capitalWorkLogContent } from '@capabilities/funds-ledger'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import type { ModuleSignal, SignalCadence, SignalSeverity } from '@capabilities/briefing/browser'
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy } from '@capabilities/briefing/browser'

@@ -1,4 +1,4 @@
-import { decideCapitalQuietDay } from '../analysis/analysisCapitalQuietDay'
+import { decideCapitalQuietDay } from './capitalQuietDay'
 
 /**
  * 殿上「未羊·资金面」那一行的内容：**一条记录一个指标**（用户 2026-12-11 定）。

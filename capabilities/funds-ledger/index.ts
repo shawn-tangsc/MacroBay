@@ -121,3 +121,7 @@ export { capitalConditionsSnapshotPolicy, capitalConditionsDailyFlowPolicy, isVa
 export { fundsLedgerAgentRoles } from './agents/roles'
 
 export { fundsLedgerActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export * from './analysis/capitalQuietDay'
+export * from './analysis/capitalWorkLogContent'
+export * from './analysis/capitalWorkLogContentOfRun'

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
-import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
+import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
+import { capitalWorkLogContentOfRun } from '@capabilities/funds-ledger'
 import { analysisWorkLogContentOfRun } from '@capabilities/derivatives'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun } from '@capabilities/intelligence'

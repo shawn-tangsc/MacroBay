@@ -1,4 +1,5 @@
 import { agentRoles } from './agentRoleCatalog'
+import { isMacroResearchAnalysisTrigger } from '@capabilities/macro-research/browser'
 
 /**
  * 分析运行该交给哪个 DSH 生肖 bot 写（用户 2026-12-06：把「AI 分析」按模块拆到预制的生肖 bot 上）。
@@ -57,15 +58,10 @@ export function dshAnalysisRoleForTrigger(
   if (key === 'signal.macro-calendar.release-initial' || key === 'signal.macro-calendar.release-review') {
     return roleOf(MODULE_ZODIAC['macro-calendar']!)
   }
-  // 每日兜底（用户 2026-12-08）：不是信号也没有越线事件，仍由辰龙写，走同一套七问。
-  if (key === 'schedule.macro.daily') return roleOf('macro-calendar')
-  // 国债与利率路径（Chief 2026-12-06：不新建 `rate-path`，两条规则同挂 `ust-rates`）：精确键，不做前缀。
-  if (key === 'signal.ust-rates.curve-shift' || key === 'signal.ust-rates.policy-path-repricing') {
-    return roleOf('macro-calendar')
-  }
-  // 日历发布（含重跑）归丑牛；美债利率那两条仍归辰龙（不在这次移交里）。
+  // 每日兜底 / 国债与利率路径 / 重跑 ust-rates：都归辰龙；判据由 macro-research 持有。
+  if (isMacroResearchAnalysisTrigger(key, moduleId)) return roleOf('macro-calendar')
+  // 日历发布（含重跑）归丑牛。
   if (moduleId === 'macro-calendar') return roleOf(MODULE_ZODIAC['macro-calendar']!)
-  if (moduleId === 'ust-rates') return roleOf('macro-calendar')
   // 模块信号：`signal.<moduleId>.*` 的第二段是闭集里的模块 id（架构师 2026-11-30 的三条精确规则之一），
   // 拿它查同一张角色表；认不出就返回 undefined，不许拿默认那个 bot 顶上。
   const signalModule = key.startsWith('signal.') ? key.split('.')[1] : undefined

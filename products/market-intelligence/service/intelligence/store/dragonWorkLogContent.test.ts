@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { dragonWorkLogContentOf, dragonWorkLogContentOfRun } from './dragonWorkLogContent'
+import { dragonWorkLogContentOf, dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 
 /**
  * 殿上辰龙那一行的**对象与摘要**（Chief 2026-12-11：`title_params_json` / `payload_json` 不能是 `{}`）。

@@ -63,28 +63,8 @@ export { MARKET_ANALYSIS_CONTEXT_CAVEATS } from './marketAnalysisCaveats'
 /** The source whose facts the analysis reads as a *fixed share* of the context, not an open feed. */
 export const MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID = 'policy-path-market'
 
-/**
- * The metric names one policy-path fact may carry: the closed set the projection writes and the
- * model vocabulary, validator and prompt read. How many of them a run may take, and how many prompt
- * characters they may cost, are budgets and live in `analysis/analysisRunPolicy.ts`.
- */
-export const MARKET_ANALYSIS_POLICY_PATH_METRICS = Object.freeze({
-  nextMeetingDate: 'policy-next-meeting-date',
-  impliedProbability: 'policy-implied-probability',
-  probabilityChange24h: 'policy-implied-probability-change-24h',
-  /**
-   * 五桶分布合成的隐含变动（bp），滚动 24 小时。
-   *
-   * 它存在的原因是**触发要看它**：利率路径那条规则的第二把尺是「非领先桶被重定价」，领先桶概率
-   * 可以一点没动而这条已经动了 8bp。没有这个事实，那一次运行引用不到自己的触发数字，只能空口说
-   * 「市场重定价了」。
-   */
-  expectationChange24h: 'policy-expectation-change-24h',
-  targetRange: 'policy-target-range',
-  sepMedianCurrentYear: 'policy-sep-median-current-year',
-  sepMedianPath: 'policy-sep-median-path',
-  lastDecisionVote: 'policy-last-decision-vote'
-} as const)
+// Policy-path metric keys moved to macro-research (C6): re-exported so existing briefing imports stay unchanged.
+export { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '@capabilities/macro-research/browser'
 
 export const MARKET_ANALYSIS_POLICY_PATH_CAVEATS = Object.freeze({
   oddsAreMarketPricing: 'odds-are-market-pricing',

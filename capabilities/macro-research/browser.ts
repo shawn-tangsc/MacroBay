@@ -25,3 +25,7 @@ export * from './contracts/macroResearchIdentity'
 export * from './signals/ustRatesSignal'
 export * from './analysis/providerReleaseSurprisePolicy'
 export { policyPathText } from './i18n/policyPathText'
+
+export * from './contracts/macroRatesFactMetrics'
+export * from './contracts/analysisTrigger'
+export * from './contracts/analysisPolicyPathMetrics'

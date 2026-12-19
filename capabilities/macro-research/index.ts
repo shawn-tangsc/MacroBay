@@ -72,3 +72,8 @@ export * from './analysis/providerReleaseSurprisePolicy'
 export { macroResearchAgentRoles } from './agents/roles'
 
 export { macroResearchActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export * from './contracts/macroRatesFactMetrics'
+export * from './contracts/analysisTrigger'
+export * from './contracts/analysisPolicyPathMetrics'
+export * from './store/dragonWorkLogContent'
