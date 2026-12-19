@@ -141,6 +141,11 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 - `daily-briefing/SKILL.md`：卯兔（生成者）技能；产品 `agentSkills` 指 `@capabilities/briefing/skills/daily-briefing`。
 - `daily-brief-editor/SKILL.md`：日报 AI 编辑技能；产品 `agentSkills` 指 `@capabilities/briefing/skills/daily-brief-editor`。
 
+### `tools/`
+
+- `seed-daily-briefing-history.mts`：`pnpm seed:briefing-history --out <目录>` 造临时 profile 的「已清理」演练数据；输出目录只来自显式 `--out`（不默认指向产品数据目录），产品 id 取能力包 `BRIEFING_PRODUCT_ID`，写库走统一 `openSqliteDatabase`。
+- `scan-briefing-language.mts`：只读扫已有期次的日报语言命中；数据库只来自显式 `<dbPath>`、`--data-dir <目录>` 或 `MACROBAY_DATA_DIR`（取目录下 `daily-briefings.sqlite`），不默认拼本机产品数据路径。
+
 ## 仍留产品侧与到期条件
 
 - 源读数适配/产品接线（当前 16 个真实产品文件，均在 `products/market-intelligence/service/intelligence/daily-briefing/`：

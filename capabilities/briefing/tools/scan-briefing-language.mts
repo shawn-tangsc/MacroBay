@@ -3,15 +3,37 @@
  * 打印命中（期次 + 路径 + 片段），供 B2 决定是否可以把"整版拒发"打开。
  *
  * 为什么要有这个脚本：拒发是个高风险开关。没有在**真实文档**上量过命中集，就不知道会不会把好稿拒掉。
- * 用法：`tsx scripts/scan-briefing-language.mts [dbPath]`（默认读本机 MacroBay 的日报库）。
+ *
+ * 用法（数据库路径只来自显式参数或 `MACROBAY_DATA_DIR`，不默认拼任何产品数据路径）：
+ *   pnpm exec tsx capabilities/briefing/tools/scan-briefing-language.mts <dbPath>
+ *   pnpm exec tsx capabilities/briefing/tools/scan-briefing-language.mts --data-dir <日报数据目录>
+ *   MACROBAY_DATA_DIR=<日报数据目录> pnpm exec tsx capabilities/briefing/tools/scan-briefing-language.mts
+ * `--data-dir` / `MACROBAY_DATA_DIR` 指向存放 `daily-briefings.sqlite` 的目录。
  */
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
-import { briefingTextBreaches } from '../products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingTextScanner'
+import { briefingTextBreaches } from '../service/dailyBriefingTextScanner'
 
-const dbPath = process.argv[2] ?? join(homedir(), 'Library', 'Application Support', 'MacroBay', 'products', 'market-intelligence', 'daily-briefings.sqlite')
+const args = process.argv.slice(2)
+const positionals: string[] = []
+let dataDirArg: string | undefined
+for (let index = 0; index < args.length; index += 1) {
+  const arg = args[index]!
+  if (arg === '--data-dir') { dataDirArg = args[index + 1]; index += 1; continue }
+  if (arg.startsWith('--data-dir=')) { dataDirArg = arg.slice('--data-dir='.length); continue }
+  positionals.push(arg)
+}
+let dbPath = positionals[0]
+if (dbPath === undefined) {
+  const dataDir = (dataDirArg ?? process.env.MACROBAY_DATA_DIR ?? '').trim()
+  if (dataDir === '') {
+    console.error('缺少数据库路径：请传 <dbPath>，或 --data-dir <日报数据目录>，或设置环境变量 MACROBAY_DATA_DIR。')
+    console.error('用法：pnpm exec tsx capabilities/briefing/tools/scan-briefing-language.mts <dbPath | --data-dir <目录>>')
+    process.exit(1)
+  }
+  dbPath = join(dataDir, 'daily-briefings.sqlite')
+}
 const rows = execFileSync('sqlite3', ['-readonly', '-json', dbPath,
   'select edition_date, period_id, locale, document_json from daily_briefings order by edition_date desc, period_id, locale;'],
 { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })

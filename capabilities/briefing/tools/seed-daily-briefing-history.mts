@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import { markTempDirectoryVerified } from '@platform/storage/sqlite/tempDirectoryReadiness'
 
+import { BRIEFING_PRODUCT_ID } from '../contracts/briefingIdentity'
+
 /**
  * Seeds a throwaway data directory with a history that shows one cleaned writing attempt.
  *
@@ -17,12 +19,13 @@ import { markTempDirectoryVerified } from '@platform/storage/sqlite/tempDirector
  * The row shapes below match storage version 3. The script refuses to write into a directory that
  * already holds a briefing database, so it can never touch a reader's real data.
  *
- *   pnpm exec tsx scripts/seed-daily-briefing-history.mts --out /tmp/briefing-history
+ * 输出目录只来自显式 `--out`（不默认指向任何产品数据目录）；产品 id 由能力包身份常量给出。
+ *
+ *   pnpm exec tsx capabilities/briefing/tools/seed-daily-briefing-history.mts --out /tmp/briefing-history
  *   MACROBAY_USER_DATA=/tmp/briefing-history pnpm dev
  */
 
 const STORAGE_VERSION = 3
-const PRODUCT_DIR = 'market-intelligence'
 const PERIOD_ID = 'default'
 /** The four reading rows every edition of this fixture carries. */
 const editionRowIds = ['fear-greed', 'funding', 'capital', 'calendar']
@@ -48,7 +51,7 @@ const liveEdition = shift(today, -1)
 // 临时目录闸门是给「应用启动时先探一次」用的，脚本里显式打开（见 openSqliteDatabase 注释）。
 markTempDirectoryVerified()
 
-const productDir = join(resolve(out), 'products', PRODUCT_DIR)
+const productDir = join(resolve(out), 'products', BRIEFING_PRODUCT_ID)
 mkdirSync(productDir, { recursive: true })
 
 const briefingsPath = join(productDir, 'daily-briefings.sqlite')
