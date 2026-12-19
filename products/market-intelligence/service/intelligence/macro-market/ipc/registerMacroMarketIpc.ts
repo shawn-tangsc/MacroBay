@@ -23,7 +23,7 @@ import {
   macroSeriesReadingsPublicPolicy,
   type MacroSeriesReadingsResultDto
 } from '@capabilities/macro-research/browser'
-import { registerWorkLogIpc } from '../../ipc/registerWorkLogIpc'
+import { registerPostRunSourceIpc } from '../../ipc/registerPostRunSourceIpc'
 import { registerOxDivisionIpc } from '../../ipc/registerOxDivisionIpc'
 import type { OxDivisionMemberStore } from '../../macro-calendar/oxDivisionMemberStore'
 
@@ -71,7 +71,7 @@ export function registerMacroMarketIpc(
     }
   })
   if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(register, readOnly.feedStatus)
-  if (readOnly.workLog !== undefined) registerWorkLogIpc(register)
+  if (readOnly.workLog !== undefined) registerPostRunSourceIpc(register)
   if (readOnly.workLog !== undefined && readOnly.interpretationCalendarDatabase !== undefined) {
     wireInterpretationBodyReader(
       readOnly.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0],

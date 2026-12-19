@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { WORK_LOG_IPC_METHODS } from '../../../contracts/workLogIpcMethods'
+import { POST_RUN_SOURCE_IPC_METHODS } from '../../../contracts/postRunSourceIpcMethods'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore } from './workLogStore'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
@@ -89,8 +89,8 @@ describe('workLog.completeness（只读巡检）', () => {
     expect(row.payload_json).not.toContain('对象未提供')
   })
 
-  it('殿读口已改走平台通道：产品 IPC 常量表不再含旧 workLog.* 方法名', () => {
-    expect(Object.keys(WORK_LOG_IPC_METHODS)).not.toContain('completeness')
-    expect(Object.values(WORK_LOG_IPC_METHODS)).not.toContain('workLog.completeness')
+  it('殿读口已改走平台通道：产品 IPC 常量表只剩发帖记录只读口', () => {
+    expect(Object.keys(POST_RUN_SOURCE_IPC_METHODS)).toEqual(['postRunSource'])
+    expect(Object.values(POST_RUN_SOURCE_IPC_METHODS)).not.toContain('workLog.completeness')
   })
 })

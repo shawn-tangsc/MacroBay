@@ -1,7 +1,7 @@
 import type { OxDivisionMember } from '@capabilities/event-watch/browser'
 import type { OxDivisionMembersIpcResult } from '../../../contracts/oxDivisionIpc'
 import { OX_DIVISION_IPC_METHODS, OX_DIVISION_PRODUCT_ID } from '../../../contracts/oxDivisionIpc'
-import type { ProductsInvoke } from './workLogClient'
+import type { ProductsInvoke } from './productsInvoke'
 
 /**
  * 「丑牛事业部」成员名单的渲染层读口（**只读**，用户 2026-12-10）。

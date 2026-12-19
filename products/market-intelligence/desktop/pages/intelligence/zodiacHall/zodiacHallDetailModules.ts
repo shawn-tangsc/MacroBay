@@ -7,7 +7,7 @@
  * 壳不 import 产品、也不替产品加载业务注册。
  */
 import { registerPostAgentDirectory, setPostDetailClient } from '@capabilities/we-media/ui'
-import { createWorkLogClient } from '../../../shared/ipc/workLogClient'
+import { createPostRunSourceClient } from '../../../shared/ipc/postRunSourceClient'
 import { allAgentRoles } from '../../../../contracts/agentRoleCatalog'
 
 import './zodiacHallDetailDefaults'
@@ -23,7 +23,7 @@ registerPostAgentDirectory(allAgentRoles.map((role) => ({
   zh: role.zh,
   emoji: role.emoji
 })))
-setPostDetailClient(createWorkLogClient())
+setPostDetailClient(createPostRunSourceClient())
 
 // 寅虎恐贪那一条是函数式注册（不是 import 副作用），在页面模块加载时显式挂上。
 registerFearGreedDetail()

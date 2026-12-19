@@ -1,6 +1,6 @@
 import type { OxCalendarTaskKey, OxCalendarTaskRunResult } from '@capabilities/event-watch/browser'
 import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
-import type { ProductsInvoke } from './workLogClient'
+import type { ProductsInvoke } from './productsInvoke'
 
 /**
  * 丑牛四个任务的手动测试按钮 → 主进程（用户 2026-12-15 06:1x）。

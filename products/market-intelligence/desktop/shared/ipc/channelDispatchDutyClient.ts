@@ -6,7 +6,7 @@
  *  - 读不到（unavailable）不编数字：调用方据此整条不显示；
  *  - 不轮询、不单独 setState、不进整殿 commit——刷新时机由容器在列表增量时顺带触发。
  */
-import type { ProductsInvoke } from './workLogClient'
+import type { ProductsInvoke } from './productsInvoke'
 
 export type ChannelDispatchDuty = Readonly<{ today: number; lastAt: string | null; failed: number }>
 
@@ -15,7 +15,6 @@ export type ChannelDispatchDutyResult =
   | Readonly<{ state: 'unavailable'; reasonCode: string }>
 
 export const CHANNEL_DISPATCH_DUTY_METHOD = 'intelligence.channelDispatchDuty'
-export const WORK_LOG_PRODUCT_ID = 'market-intelligence'
 
 function defaultInvoke(): ProductsInvoke {
   const products = typeof window === 'undefined' ? undefined : window.platform?.products
@@ -29,7 +28,7 @@ export function createChannelDispatchDutyClient(
   return Object.freeze({
     async summary() {
       try {
-        const raw = await invoke(WORK_LOG_PRODUCT_ID, CHANNEL_DISPATCH_DUTY_METHOD, { timeZone: readTimeZone() })
+        const raw = await invoke('market-intelligence', CHANNEL_DISPATCH_DUTY_METHOD, { timeZone: readTimeZone() })
         const envelope = raw as { state?: unknown; duty?: unknown; reasonCode?: unknown } | null
         if (envelope?.state === 'available' && typeof envelope.duty === 'object' && envelope.duty !== null) {
           const duty = envelope.duty as { today?: unknown; lastAt?: unknown; failed?: unknown }

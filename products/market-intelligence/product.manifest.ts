@@ -6,7 +6,6 @@ import { marketStateRegimeNotificationEvents } from './contracts/marketStateRegi
 import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
-import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
 import {

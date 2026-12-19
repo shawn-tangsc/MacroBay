@@ -1,7 +1,7 @@
 import type { ProductManifest } from '../../platform/product-manifest'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
-import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
+import { POST_RUN_SOURCE_IPC_METHODS } from './contracts/postRunSourceIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
@@ -22,8 +22,8 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     ...Object.values(MARKET_ANALYSIS_IPC_METHODS).map(method => ({ method })),
     // 情报这一族与上面同形：方法名只在 contracts/intelligenceIpcMethods.ts 写一次，注册器与基线同源。
     ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),
-    // 十二生肖殿只读三件（list / detail / activity）：写口不进 IPC。
-    ...Object.values(WORK_LOG_IPC_METHODS).map(method => ({ method })),
+    // 发帖记录只读一件（postRunSource，归发帖能力）：写口不进 IPC。
+    ...Object.values(POST_RUN_SOURCE_IPC_METHODS).map(method => ({ method })),
     // 丑牛事业部成员名单只读一件：写口（建/改状态/归档）只在主进程，不进 IPC。
     ...Object.values(OX_DIVISION_IPC_METHODS).map(method => ({ method })),
     { method: 'intelligence.crossAsset.acquire' },

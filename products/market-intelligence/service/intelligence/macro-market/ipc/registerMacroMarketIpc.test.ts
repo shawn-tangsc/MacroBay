@@ -5,8 +5,6 @@ import { describe, expect, it } from 'vitest'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import {
-} from '../../ipc/registerWorkLogIpc'
 import { createWorkLogStore } from '../../store/workLogStore'
 import { goldLivePolicy } from '@capabilities/market-watch/browser'
 import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
