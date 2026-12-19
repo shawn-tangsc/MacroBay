@@ -26,17 +26,18 @@
 | 入口 | 状态 / 给谁 | 说明 |
 |---|---|---|
 | `index.ts`（`@capabilities/intelligence`） | 运行时入口（主进程 / 服务 / 能力） | 以本包直出符号为主（声明与 agent、判读层、schema、store、新闻情绪域、契约与端口、UI 契约类型、广场热点），末尾是上述 13 个留底座过渡转发。**不**转出 `.tsx` / CSS / react / antd，也**不**转出 `ui/` 或 `settings/`。 |
-| `browser.ts` | **本包没有** | 渲染层只用 `ui/index.ts`；本包还没有需要单独给渲染层的 browser 安全入口。 |
+| `browser.ts` | 本包唯一渲染层纯值入口（`@capabilities/intelligence/browser`） | 只转出无 node/react 的纯值：`newsInterpretationTemplateText`、`analysisVocabulary`、`newsInterpretationRequestContracts`（解读写端点的码表与结果类型）。渲染层与产品契约只能从这里取本包纯值，不能 value-import 根 `index.ts`（会带 `node:sqlite` 等）；守卫见 `dataLayerBoundary` G3 / G15 / G17。 |
 | `ui/index.ts`（`@capabilities/intelligence/ui`） | 渲染层入口（仅渲染层） | 从无 node 的叶子模块转出：schema 常量/类型（`NEWS_SENTIMENT_WINDOWS/WINDOW_MS`、`NewsSentimentQuery/Settings/SettingsView/Window`）、`usableTranslatedTitle`、`newsArrivalTemplates`、存储原因码、广场热点摘要槽位、`NewsSentimentFilters`；新闻情绪组件与 hook（`NewsSentimentCard/Drawer/Feature`、`NewsSentimentUiProvider`、`useNewsSentiment`、`useNewsSentimentUi`、`createIconTextResolver`、`hasIconText`、`newsSentimentAutoAnalysisSentence`、解释轮询常量、`NEWS_SENTIMENT_VISIBLE_STEP`、`NEWS_SENTIMENT_BACKOFF_REASON_CODE`）；UI 契约类型；设置组件（`NewsSourcesSettings`、`ProcessingEntryRow`、`ProcessingSettingsPanel`、`ProcessingSection`）与设置文案表/解析器。不经过 `index.ts` 的 node 存储图。 |
 | `settings/` | 本包**全部设置界面**（渲染层） | 舆情源项配置 + 内容处理屏 + 入口行 + 两语文案 + 客户端；不 import 产品、不写产品 id、不碰 `node:*`、不引包根 `index.ts`。公开组件经 `ui/index.ts` 转出，settings-hub 经生成表懒加载（见下）。 |
-| `analysis/` | 本包新闻解读/触发分析（A8，分批迁入中） | 已在本包 28 个文件（清单 36 中的 23 个 + `newsRoundDetachedNote`、`newsReadingValueText`、`analysisModelVocabulary`、`analysisConstants`、`analysisEventEvidence` 5 个辅助件：判读触发、时效、事实段、材料行、工具审计、提示词切片、加权分、续跑/冻结判定、新闻锚点、触发新闻校验、会话切断诊断、读数标签/基线/核对/历史库、词表与输出策略常量、事件证据拼接/新闻舆情证据/触发新闻事实、观察期用量汇总），生产符号经 `index.ts` 转出；产品旧路径保留转发壳。清单其余 13 个因依赖仍留产品侧的 P/S 分析机制或源目录，待依赖迁走后接。 |
+| `analysis/` | 本包新闻解读/触发分析（A8，36/36） | 41 个生产文件：§4.1.1 清单 36 个全部迁入 + 辅助件 `analysisEventEvidence`、`newsReadingValueText`、`newsRoundDetachedNote`、`analysisOutputLanguage`、`analysisVocabulary`。生产符号经 `analysis/index.ts` 由根 `index.ts` 转出；产品旧路径保留转发壳或薄适配器（C8 删壳）。`analysisModelVocabulary` / `analysisConstants` 已按架构师裁定落 `capabilities/shared-contracts`，不在本目录。 |
 | `tools/` | 本包可重跑运维脚本（不进产品运行时） | 现有一支 `export-news-story-fixture.mts`（见下）。 |
 | `agents/roles.ts`、`skills/` | 包声明用纯数据 + 技能正文 | 角色表由 `capability.manifest.ts` 引用；skill 以目录随包打包。 |
 | `capability.manifest.ts` | 能力声明（纯数据） | 见「根目录」。 |
 
-**跨根规矩**：产品/其它根引用本包只能走 `@capabilities/intelligence`（运行时）或
-`@capabilities/intelligence/ui`（渲染层）；直接引 `settings/...` 或包内其它文件即深引（G3）。
-渲染层不得 value-import 根 `index.ts`（会带 `node:sqlite` 等存储依赖）。
+**跨根规矩**：产品/其它根引用本包只能走 `@capabilities/intelligence`（运行时）、
+`@capabilities/intelligence/browser`（纯值/契约，渲染层安全）或 `@capabilities/intelligence/ui`（渲染层）；
+直接引 `settings/...` 或包内其它文件即深引（G3）。渲染层不得 value-import 根 `index.ts`
+（会带 `node:sqlite` 等存储依赖）。
 
 ## 根目录
 
@@ -61,7 +62,7 @@
   巡榜/日摘要、批量处理、存储、只读工具）；末尾 13 个过渡转发。具体符号以文件为准，不在此复制清单。
 - `ui/index.ts`：渲染层入口（见上表）。
 
-## `contracts/` —— 跨域契约、端口与 UI 视图形状（11 个生产文件 + 1 个用例）
+## `contracts/` —— 跨域契约、端口与 UI 视图形状（17 个生产文件 + 3 个用例）
 
 | 文件 | 管什么 / 主要导出 |
 |---|---|
@@ -73,7 +74,9 @@
 | `newsScoringLanguage.ts` | `NewsScoringLanguage` / `NEWS_SCORING_LANGUAGES` 兼容别名，真值定义在 `newsLanguage.ts`。 |
 | `newsSentimentPorts.ts` | 能力注入端口形状：`SourceInjectionPort`、`SourceCoveragePort`、`PipelineReadPort`、`SignalLedgerPort`、`AnalysisRunPort`、`SignalRequestPort`、`NewsSentimentIdentity`、`NotificationEventPort`；缺失一律 fail-closed。 |
 | `newsSentimentStorage.ts` | 舆情库打不开的三种原因 `NEWS_SENTIMENT_STORAGE_REASONS`（`version-newer` / `corrupt-quarantined` / `unavailable`）与消息分类 `newsSentimentStorageReasonOfMessage`；服务层与渲染层共用。 |
-| `newsSentimentUiContracts.ts` | 舆情可见面随包形状与客户端读口：8 个视图形状（`NewsSentimentItemView`、`NewsSentimentView`、`NewsSentimentItemDetail`、`NewsSentimentUnavailableView`、`NewsInterpretationReadResult`、`NewsInterpretationLastRun`、`NewsInterpretationEvidenceScope`、`NewsInterpretationReadView`）、`NewsSentimentClientPort`（7 方法）、`NewsInterpretationPort`（`read`/`request`/`readSummary`）、能力自持的 `NewsInterpretationRequestView`（9 个状态，码字段为 `string`）、`NewsInterpretationCopy` 与 `NewsInterpretationSectionProps`。**边界**：`NewsInterpretationRequestResult`、`NotReadyCode`、`FailedCode`、`InsufficientReason` 与入参校验留产品（IPC 写端点与主进程语义）。 |
+| `newsSentimentUiContracts.ts` | 舆情可见面随包形状与客户端读口：8 个视图形状（`NewsSentimentItemView`、`NewsSentimentView`、`NewsSentimentItemDetail`、`NewsSentimentUnavailableView`、`NewsInterpretationReadResult`、`NewsInterpretationLastRun`、`NewsInterpretationEvidenceScope`、`NewsInterpretationReadView`）、`NewsSentimentClientPort`（7 方法）、`NewsInterpretationPort`（`read`/`request`/`readSummary`）、能力自持的 `NewsInterpretationRequestView`（9 个状态，码字段为 `string`）、`NewsInterpretationCopy` 与 `NewsInterpretationSectionProps`。 |
+| `newsInterpretationRequestContracts.ts` | 按条 AI 解读写端点的闭集契约：`NEWS_INTERPRETATION_FAILURE_CODES`、`NEWS_INTERPRETATION_INSUFFICIENT_REASONS`、`NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS`、`NewsInterpretationFailureCode`、`NewsInterpretationNotReadyCode`、`NewsInterpretationFailedCode`、`NewsInterpretationRequestResult`；经 `browser.ts` 转出，产品 `marketAnalysisIpcContracts` 再导出（入参校验 `isNewsInterpretationRequestInput/ReadInput` 仍留产品）。 |
+| `newsInterpretationTemplateText.ts` | 新闻解读五段模板的纯文本唯一份 `newsInterpretationTemplateText`；经 `browser.ts` 转出给渲染层，产品旧路径只是转发壳；文案改动需产品经理+界面设计签字，纯搬运不改字。 |
 | `newsWorkLogContent.ts` | 一次新闻运行给殿汇报的对象/摘要拼法 `newsWorkLogContentOf` / `newsWorkLogSummaryOf` / `newsWorkLogTextOf`、`NEWS_DIRECTION_WORDS`；量级不进摘要。 |
 | `squareHotTopics.ts` | 广场热门话题契约：五种失败原因 `SQUARE_HOT_TOPICS_FAILURE_REASONS`（含 `proxy-not-configured` 与其它失败分开）、`SquareHotTopicRow` / `SquareHotTopicsCapture`、`squareHotTopicsPolicy`（30 分钟节流、旧数据容忍等）。 |
 | `squareHotTopicsPatrol.ts` | 「值得发帖」的唯一判据 `deservesPosting` 与重要性底线 `SQUARE_HOT_TOPICS_POSTING_IMPORTANCE_FLOOR`（3）；热点库与发帖线共用，不许各写一份。 |
@@ -221,8 +224,12 @@
 
 ## `analysis/` —— 新闻解读与触发分析（A8）
 
-按架构师 §4.1.1 的 intelligence 清单（36 个文件），已迁入 23 个；另把 `newsRoundDetachedNote`、`newsReadingValueText`、`analysisModelVocabulary`、`analysisConstants`、`analysisEventEvidence` 5 个辅助件一并迁入（共 28 个文件，均在
-`capabilities/intelligence/analysis/`，生产符号经根 `index.ts` 转出，产品旧路径为转发壳，C8 删壳）：
+按架构师 §4.1.1 的 intelligence 清单 36 个文件**已全部迁入**（36/36）；另把
+`analysisEventEvidence`、`newsReadingValueText`、`newsRoundDetachedNote`、`analysisOutputLanguage`、
+`analysisVocabulary` 5 个辅助件一并迁入，共 **41 个生产文件**（都在 `capabilities/intelligence/analysis/`，
+生产符号经 `analysis/index.ts` 转出）。产品旧路径保留转发壳或薄适配器，C8 删壳；产品侧只保留装配注入
+（目录读口 `productSourceCatalogReader`、合并词表 `analysisModelVocabulary`、角色映射 `sourceAgentIdOfRun`、
+冻结预计算 `newsInterpretationPreparationPorts` 等）：
 
 - 触发与判读：`analysisAttemptVerdict.ts`（冻结取最新判定，自动按 storyKey、手动回落条目级）、
   `analysisItemSeverity.ts`（一条情报的严重度尺子）、`analysisNewsPushGate.ts`（推送量级闸）、
@@ -235,40 +242,41 @@
   `newsPromptSlice.ts`（新闻提示词的读数/事实切片）、`newsTimeText.ts`（读者时区的观测时刻文本）、
   `newsWeightedScore.ts`（申猴权重评分 S1–S5）、`analysisNewsRoundsIo.ts`（四问逐问留痕调用包装）、
   `newsRoundDetachedNote.ts`（会话切断诊断，只记日志）。
-- 读数与词表：`newsReadingLabel.ts`（按词表取读数可读名）、`newsReadingBaseline.ts`（上一期对比基线）、
+- 读数：`newsReadingLabel.ts`（按词表取读数可读名）、`newsReadingBaseline.ts`（上一期对比基线）、
   `newsReadingCheck.ts`（新闻里写出的数与快照读数逐条比对）、`newsReadingHistoryStore.ts`（历史库读口）、
-  `newsReadingValueText.ts`（读数取值文本）、`analysisModelVocabulary.ts`（分析模型中文词表）、
-  `analysisConstants.ts`（分析输出公共策略常量）。
+  `newsReadingValueText.ts`（读数取值文本）、`analysisVocabulary.ts`（本能力自己的词表片段）。
+- 解读与提示词：`analysisNewsIdentityLine.ts` / `analysisNewsIdentityRule.ts`（新闻身份行与规则）、
+  `analysisNewsInterpretationAdmission.ts`（手动解读准入）、`analysisNewsInterpretationRead.ts` /
+  `analysisNewsInterpretationRequest.ts`（只读判读与写端点，窄依赖注入 `prepareSnapshot`/`SourceCatalogReader`）、
+  `newsInterpretationTemplate.ts` / `newsInterpretationRounds.ts` / `newsInterpretationRoundsRun.ts` /
+  `analysisNewsRoundsWiring.ts`（五段模板、三轮问答与执行/接线）、`newsConclusionCopy.ts`（推送正文）、
+  `newsValidation.ts`（新闻线 13 条校验）、`newsAnalysisPrompt.ts`（三段式提示词，词表经上下文注入）、
+  `newsAnalysisLine.ts`（新闻分析线，构造时注入目录/词表/角色解析）、`analysisOutputLanguage.ts`
+  （输出语言指令与数字写法）。
 - 新闻证据：`analysisEventEvidence.ts`（事件摘录证据拼接；`EvidenceExcerptQuery` 窄读口替代产品公共查询类型）、
   `analysisNewsSentimentEvidence.ts`（把新增非中性舆情作为可引用事实写入快照）、
   `analysisTriggeredNewsFact.ts`（触发那条新闻进入快照的 `triggered-news:<itemId>` 事实）。
 - 用量：`newsAnalysisUsage.ts`（新闻线观察期运行/模型调用汇总与 SQL；状态归类取 `shared-contracts/analysisRunDisplayStatus.ts`）。
-- 对应用例随文件迁入的 6 个：`analysisAttemptVerdict`、`analysisItemSeverity`、`analysisNewsRoundsIo`、
-  `analysisTriggerNews`、`newsEventStaleness`、`newsInterpretationMaterialRows` 的 `.test.ts`。
-  仍留产品侧的用例（`newsFactSummary.test.ts`、`newsInterpretationTools.test.ts`、`newsPromptSlice.test.ts`、
-  `analysisNewsPushGate.test.ts`）还依赖未迁的 `analysisDshTaskMessage` / `analysisDshAllowedTools` /
-  `newsAnalysisPrompt` / `newsValidation` / `newsAnalysisLine`，随那些文件迁完后再搬。
+- 对应用例：目录内有 15 个 `.test.ts`；仍未迁的产品侧用例（如 `newsFactSummary`、`newsInterpretationTools`、
+  `newsPromptSlice`、`analysisNewsPushGate`、`newsValidation`、`newsAnalysisPrompt`、`newsAnalysisLine`）
+  继续经产品旧路径壳/适配器覆盖同一实现，是否随 C8 一起搬由删除旧壳时一并处理。
 - **已下沉平台的 P 组依赖**：`analysisValidationRules` → `platform/ai/analysis-run/validation/rules.ts`、
   `analysisConclusionText` → `run/conclusionText.ts`、`analysisToolBudget` → `run/toolBudget.ts`、
   `analysisReferenceHandles` → `prompt/referenceHandles.ts`；产品旧路径为指向平台具体模块的转发壳
   （避免渲染层经平台根入口拉入 `node:crypto`）。平台入口统一转出，守卫见 `platform/ai/analysis-run/boundary.test.ts`。
   架构师 2026-12-20 裁定：`validation/rules.ts` 的规则码表整体留平台（是输出契约诊断码，不是领域内核），
   `newsSentimentTriggerFactVerdict` 等判定逻辑留各自能力。
-- **S 组两件的暂存（架构师 2026-12-20 裁定）**：
-  - `analysisModelVocabulary` **不回 shared-contracts**（会与 briefing / event-watch / sentiment 的运行时值成环），
-    允许暂放本包。**到期条件**：产品侧还依赖它的 `analysisSessionDialogueExecution`、`readCalendarHandlers`
-    迁入归属能力时，词表按领域拆——公共类型与纯函数进 `shared-contracts`，各领域词条归各能力，
-    提示词装配处合并，`shared-contracts` 不留总词表副本（申猴牵头、跨能力段由对应能力线提供、Chief 排）。
-  - `analysisConstants` 最终归 `shared-contracts`；前置先把 `MARKET_ANALYSIS_CONTRACT_POLICY`（连同导出类型）
-    移到 `platform/ai/analysis-run/contracts/`、briefing 侧原位再导出，再迁 `analysisConstants`。
-    在此之前暂放本包，**其他能力不得从 `@capabilities/intelligence` 取它**（目前消费者都是产品文件）。
-- **尚未迁的 13 个**：`analysisProbabilityCitation`、`analysisModelRepair`、`analysisOutputLanguage`、
-  `analysisInterpretationKind`、`analysisSourceAgent`、`analysisRecordBuilders`、`jobs/analysisRunEnqueue` 的机制
-  已由平台线下沉到 `platform/ai/analysis-run/`，但产品侧仍有带领域策略/文案的适配件，需改用平台入口或把
-  领域片段收回能力后再搬；另仍依赖产品 `application/sourceCatalog`、`sourceServices`/`sourceRegistryPorts`、
-  `public-query/publicQueryService`、`analysisSnapshotPreparation`、`analysisRunFailureDisplay`、
-  `analysisLineRegistry`、`analysisConclusionPush`、产品契约 `marketAnalysisIpcContracts` 与
-  `newsInterpretationTemplateText`。
+- **S 组词表/常量已按架构师 2026-12-20 裁定落位**：`analysisModelVocabulary` 的公共类型/纯函数与
+  `analysisConstants` 已迁 `capabilities/shared-contracts`；`analysisVocabulary.ts` 是本能力自己的词条片段，
+  产品侧 `analysisModelVocabulary` 负责合并各能力片段并经上下文注入新闻提示词/轮次问答。
+  **到期条件**：各能力片段都已归位后，产品侧合并表继续只作为装配视图，不再回能力包；若再有能力需要整表，
+  走装配注入而不是包内静态持有。
+- **仍留产品侧的 P/S 适配件（不在 36 清单内）**：`analysisSnapshotPreparation`（领域冻结步骤，读/写端点经
+  `prepareSnapshot` 端口注入）、`analysisProbabilityCitation` / `analysisModelRepair` / `analysisSourceAgent` /
+  `analysisRecordBuilders` / `analysisInterpretationKind` / `analysisConclusionPush`（平台机制已下沉
+  `platform/ai/analysis-run`，产品侧只保留领域策略/文案）；`newsAnalysisPrompt.ts` / `newsAnalysisLine.ts` /
+  `analysisOutputLanguage.ts` 为注入装配或结构示例的薄适配器。`analysisLineRegistry` 的平台契约在
+  `platform/ai/analysis-run/line/contracts`，新闻线已是能力包实现；到期条件随 C8 删除旧路径壳时一并收回。
 
 ## `tools/` —— 可重跑运维脚本（1 个 .mts，不进产品运行时）
 
