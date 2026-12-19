@@ -61,6 +61,8 @@ export * from './contracts/positioningStorageStandard'
 export * from './contracts/cockpitDialScales'
 export * from './contracts/sentimentBucketPort'
 export * from './contracts/publicQueryMethods'
+/* A5：持仓分析档位（题面/白名单/narrative 配置）随包；渲染层经 `browser.ts` 取同一份。 */
+export { positioningProfile } from './analysis/positioningProfile'
 
 /* 合约驾驶舱的服务侧：采集、读数拼装与运行期（W1）。 */
 export {

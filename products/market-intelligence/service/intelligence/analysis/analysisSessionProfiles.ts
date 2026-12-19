@@ -7,7 +7,7 @@ import { ustRatesProfile } from './analysisSessionProfiles.ustRates'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
 import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
 import { fearGreedProfile } from './analysisSessionProfiles.fearGreed'
-import { positioningProfile } from './analysisSessionProfiles.positioning'
+import { positioningProfile } from '@capabilities/derivatives/browser'
 
 // 一档一个文件（2026-12-09 拆分）：主文件只做聚合与导出，各档归各自的文件改。
 export { sessionOpenProfile, calendarEventProfile, ustRatesProfile, marketStateProfile, marketStateWeeklyProfile, capitalProfile, fearGreedProfile, positioningProfile }
