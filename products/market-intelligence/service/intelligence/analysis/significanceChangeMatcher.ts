@@ -1,6 +1,6 @@
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
-import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { firstSeenReleaseWindowMs, semanticKeyOf, type PreviousFactKey } from '@capabilities/shared-contracts'
 
 export { firstSeenReleaseWindowMs, semanticKeyOf, type PreviousFactKey } from '@capabilities/shared-contracts'
@@ -59,7 +59,7 @@ export type SignificanceBaseline = Readonly<{
   asOf: string
 }>
 
-export { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+export { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 
 type BaselineEvent = MacroEconomicCalendarEventView | MacroCalendarProviderObservation
 

@@ -1,5 +1,5 @@
 import { metricConceptByMetricKey } from '@capabilities/macro-research/browser'
-import { polymarketEventUrl } from '../polymarketEventUrl'
+import { polymarketEventUrl } from '@capabilities/macro-research/browser'
 import { checkConsensusCandidate, weightedMedianFromBuckets, type ConsensusBucket } from './marketConsensusFromBuckets'
 import { polymarketConsensusPolicy } from '@capabilities/macro-research/browser'
 

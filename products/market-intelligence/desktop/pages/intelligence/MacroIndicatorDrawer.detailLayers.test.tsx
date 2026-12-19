@@ -19,7 +19,7 @@ import type { MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabili
  *
  * 这条用例单独成文件：它只钉互斥这一件事，与抽屉其它用例无关（那个文件已经很长）。
  */
-const { MacroIndicatorDrawer } = await import('./MacroIndicatorDrawer')
+const { MacroIndicatorDrawer } = await import('@capabilities/macro-research/ui')
 const policyText = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
 
 let root: Root | undefined

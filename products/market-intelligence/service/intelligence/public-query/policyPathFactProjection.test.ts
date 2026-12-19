@@ -5,7 +5,7 @@ import {
   MARKET_ANALYSIS_POLICY_PATH_CAVEATS,
   MARKET_ANALYSIS_POLICY_PATH_METRICS
 } from '@capabilities/briefing/browser'
-import type { PolicyPathReading } from '../policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import { buildMarketAnalysisContext } from './marketAnalysisContextQuery'
 
 const AS_OF = '2026-09-25T08:30:00.000Z'

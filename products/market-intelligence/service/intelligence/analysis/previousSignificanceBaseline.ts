@@ -1,5 +1,5 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { semanticKeyOf, type PreviousFactKey } from './significanceChangeMatcher'
 
 /**

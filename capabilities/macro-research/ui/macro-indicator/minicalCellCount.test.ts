@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cellCountParts, hasStructureMark, minicalExpiryLabel } from '@capabilities/event-watch/ui'
-import { marketStructureEventKeys, marketStructureNamePriority } from './macroIndicatorDrawerModel'
+import { marketStructureEventKeys, marketStructureNamePriority } from '@capabilities/macro-research/ui'
 
 /**
  * **规则日程不进「当天 N 条」的防线**（Chief 2026-11-30）：12-18 那天只有三条规则日程、零条发布，

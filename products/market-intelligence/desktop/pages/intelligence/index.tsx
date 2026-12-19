@@ -26,7 +26,7 @@ import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
 import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
 import { readMonthOnce } from '@capabilities/event-watch/ui'
-import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
+import type { CalendarDrawerRequest } from '@capabilities/macro-research/ui'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
 
 import './intelligence.css'

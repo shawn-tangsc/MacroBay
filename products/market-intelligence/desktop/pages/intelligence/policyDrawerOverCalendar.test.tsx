@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 

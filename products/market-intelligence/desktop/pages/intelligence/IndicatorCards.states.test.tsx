@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { IndicatorCards, chipText, type IndicatorCardGroup } from './IndicatorCards'
+import { IndicatorCards, chipText, type IndicatorCardGroup } from '@capabilities/macro-research/ui'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { productText } from '../../shared/i18n/productText'
 import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'

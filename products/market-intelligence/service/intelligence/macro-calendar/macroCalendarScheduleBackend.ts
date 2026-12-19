@@ -13,9 +13,9 @@ import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProvi
 import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideJsonStorage, createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 import { createMacroCalendarValueOverrideCache, createMacroCalendarValueOverrideJsonStorage, createMacroCalendarValueOverrideStore } from '@capabilities/event-watch'
 import { createMacroCalendarRepository, migrateMacroCalendarSchema } from '@capabilities/event-watch'
-import { createPolicyPathFactStore } from '../policy-path/policyPathFactStore'
-import { createPolicyPathObservationStore } from '../policy-path/policyPathObservationStore'
-import { createPolicyPathMarketLinkStore } from '../policy-path/policyPathMarketLinkStore'
+import { createPolicyPathFactStore } from '@capabilities/macro-research'
+import { createPolicyPathObservationStore } from '@capabilities/macro-research'
+import { createPolicyPathMarketLinkStore } from '@capabilities/macro-research'
 import { inspectCalendarValueRevisions } from '@capabilities/event-watch'
 import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
 import { auditStandardWriteRecords, calendarStandardWriterVisibility, createCalendarStandardWriteLayer,

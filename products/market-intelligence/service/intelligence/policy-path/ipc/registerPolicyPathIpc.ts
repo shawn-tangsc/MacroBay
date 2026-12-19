@@ -1,6 +1,6 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import type { PolicyPathQueryService } from '../policyPathQueryService'
+import type { PolicyPathQueryService } from '@capabilities/macro-research'
 
 const productId = 'market-intelligence'
 

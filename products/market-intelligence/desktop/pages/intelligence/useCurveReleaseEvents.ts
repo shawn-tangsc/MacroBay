@@ -2,7 +2,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 
 /**
  * 曲线窗口里已发生的发布/事件，供曲线标注「这一刻动了多少」。

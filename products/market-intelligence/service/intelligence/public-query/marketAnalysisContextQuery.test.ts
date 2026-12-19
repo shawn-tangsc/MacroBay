@@ -16,7 +16,7 @@ import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import type { MacroMarketSnapshot } from '@capabilities/market-watch'
-import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import {
   buildMarketAnalysisDomainAccessMatrix,
   buildMarketAnalysisContext,

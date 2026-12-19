@@ -4,7 +4,7 @@ import type { PolicyPathOutcome } from '@capabilities/macro-research/browser'
 
 import { metricConceptOf } from '@capabilities/macro-research/browser'
 
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import {
   expectationBp, expectationEventMoves, matchedRelevantConcept
 } from '@capabilities/macro-research/browser'

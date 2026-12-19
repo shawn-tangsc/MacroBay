@@ -7,7 +7,7 @@ import { productText } from '../../shared/i18n/productText'
 import { CalendarEventRow } from '../../features/macro/economic-calendar/CalendarEventRow'
 import type { CalendarEventItem } from '@capabilities/event-watch/ui'
 import { marketEventOf } from './useCalendarMonthReleases'
-import { dayGroups } from './macroIndicatorDrawerModel'
+import { dayGroups } from '@capabilities/macro-research/ui'
 
 /**
  * 从「路由读回来的那一页」到「行上的国家」，整条链一次走完。

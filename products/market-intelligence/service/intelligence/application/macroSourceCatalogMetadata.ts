@@ -2,7 +2,7 @@
  * Locked provider mappings for P0 macro sources (doc 19 / 23).
  * Parsers and request builders must consume these definitions — do not duplicate ids elsewhere.
  */
-import { macroRateSeriesRegistry } from '../macro-market/macroMarketSeries'
+import { macroRateSeriesRegistry } from '@capabilities/macro-research/browser'
 import type { MacroComparisonBasis, MacroRequestMode, MacroSeriesDefinition, MacroSourceAdapterConfig, MacroTreasuryEndpointDefinition } from '@capabilities/macro-research'
 
 export const MACRO_SOURCE_IDS = [

@@ -7,7 +7,7 @@ import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from './analysis
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
-import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { describeSnapshotChange } from './snapshotChange'

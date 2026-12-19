@@ -21,7 +21,7 @@ import {createIntelligenceRuntimeStateHistoryJsonStorage, readIntelligenceRuntim
 import {createIntelligenceTranslationJsonStorage } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import { createMacroMarketStore, macroMarketStoragePolicy } from '@capabilities/market-watch'
-import { createMacroMarketMetricWindowSink } from './macro-market/macroMarketMetricWindowSink'
+import { createMacroMarketMetricWindowSink } from '@capabilities/macro-research'
 import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
 import {contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
 

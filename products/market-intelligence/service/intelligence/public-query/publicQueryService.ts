@@ -94,12 +94,12 @@ import type {
   MacroHistoryAsOfResult
 } from '@capabilities/briefing'
 import type { MacroMarketSnapshot } from '@capabilities/market-watch'
-import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
 import type { MarketCalendarFreshness } from '@capabilities/event-watch/browser'
 import { createMarketCalendarReadSurface, type MarketCalendarBinding } from './marketCalendarReadSurface'
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
-import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
+import type { PolicyPathContextRead } from '@capabilities/macro-research'
 
 
 export type MarketIntelligencePublicQueryService = {

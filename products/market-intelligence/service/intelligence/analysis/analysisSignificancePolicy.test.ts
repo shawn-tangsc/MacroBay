@@ -4,7 +4,7 @@ import {
   analysisSignificancePolicy, evaluateSignificance, significanceChangeHash, type SignificanceEvaluationInput
 } from './analysisSignificancePolicy'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
-import { providerSurpriseBaselineKey } from './providerReleaseSurprisePolicy'
+import { providerSurpriseBaselineKey } from '@capabilities/macro-research/browser'
 import { semanticKeyOf, type SignificanceBaseline, type SignificanceSignal } from './significanceChangeMatcher'
 
 const eventKey = 'US.CPI.RELEASE.2026-M09'

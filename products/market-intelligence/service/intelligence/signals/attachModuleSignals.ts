@@ -8,9 +8,9 @@ import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCard
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { createCapitalStablecoinSignalQuery } from './capitalStablecoinSignal'
 import { createFearGreedSignalQuery } from '@capabilities/sentiment'
-import { createUstRatesSignalQuery } from './ustRatesSignal'
-import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
-import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
+import { createUstRatesSignalQuery } from '@capabilities/macro-research/browser'
+import type { MacroRatesSnapshot } from '@capabilities/macro-research'
+import type { PolicyPathContextRead } from '@capabilities/macro-research'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
 import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
 

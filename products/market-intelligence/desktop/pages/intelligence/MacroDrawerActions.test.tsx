@@ -11,7 +11,7 @@ const client = vi.hoisted(() => ({
 vi.mock('../../shared/ipc/manualMacroClient', () => client)
 
 import { MacroDrawerActions } from './MacroDrawerActions'
-import { macroDrawerActionsText } from './macroDrawerActionsCopy'
+import { macroDrawerActionsText } from '@capabilities/macro-research/ui'
 
 /**
  * 界面设计点名要钉住的五条（2026-12-07）：

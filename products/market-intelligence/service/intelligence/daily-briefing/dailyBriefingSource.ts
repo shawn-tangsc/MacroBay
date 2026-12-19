@@ -63,7 +63,7 @@ export type DailyBriefingSourceDeps = Readonly<{
     /** 运行时已注册的作业定义 id（`jobRuntime.listSchedules()` 的投影）；补跑清单只认它。 */
     registeredScheduleIds?: () => readonly string[]
   }>
-  policyPathQuery?: { read: (input: { asOf: string }) => import('../policy-path/policyPathQueryService').PolicyPathReading | undefined }
+  policyPathQuery?: { read: (input: { asOf: string }) => import('@capabilities/macro-research').PolicyPathReading | undefined }
   /**
    * Stored brief editions, read-only. Optional so a build without a briefing store still produces a
    * packet; the window then carries analysis conclusions only.

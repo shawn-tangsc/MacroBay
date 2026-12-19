@@ -3,7 +3,7 @@ import {
   type PolicyPathDistribution, type PolicyPathMarker, type PolicyPathOutcome, type PolicyPathPhase,
   type PolicyPathSeriesPoint, type PolicyPathSettlement
 } from '@capabilities/macro-research/browser'
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import { POLICY_PATH_IPC_METHODS } from '../../../service/intelligence/policy-path/ipc/registerPolicyPathIpc'
 
 const productId = 'market-intelligence'

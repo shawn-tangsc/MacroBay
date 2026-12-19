@@ -1,4 +1,4 @@
-import { ustRatesTriggerPolicy } from './ustRatesTriggerPolicy'
+import { ustRatesTriggerPolicy } from '@capabilities/macro-research/browser'
 
 /**
  * 手动宏观解读的「当前读数与门槛」对照（Chief 2026-12-07 拍板）。

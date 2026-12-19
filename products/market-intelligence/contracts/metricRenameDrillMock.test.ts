@@ -37,7 +37,7 @@ describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的
 
   it('lets the read path survive a concept rename — the catalog derives concepts, it does not hardcode them', async () => {
     const { metricCatalogForCards, metricKeysForConceptOf } = await import(
-      '../service/intelligence/macro-calendar/marketCalendarMetricCatalog')
+      '@capabilities/macro-research/browser')
     const rows = metricCatalogForCards()
     // 12 行仍然取得到名称与来源：读路径不依赖概念串本身。
     expect(rows).toHaveLength(12)
@@ -56,7 +56,7 @@ describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的
       '../service/intelligence/macro-calendar/polymarketConsensus')
     const { metricConceptOf } = await import('@capabilities/macro-research/browser')
     const { metricCatalogForCards } = await import(
-      '../service/intelligence/macro-calendar/marketCalendarMetricCatalog')
+      '@capabilities/macro-research/browser')
 
     const breakages: string[] = []
     for (const row of metricCatalogForCards()) {

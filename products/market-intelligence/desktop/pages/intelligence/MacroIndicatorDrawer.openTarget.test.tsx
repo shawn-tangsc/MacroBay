@@ -7,10 +7,10 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 
-import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
+import { MacroIndicatorDrawer } from '@capabilities/macro-research/ui'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
+import type { CalendarDrawerRequest } from '@capabilities/macro-research/ui'
 
 /**
  * 入口带定位（用户 2026-11-16 判为缺陷，不是优化）：

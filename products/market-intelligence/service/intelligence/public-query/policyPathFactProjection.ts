@@ -6,7 +6,7 @@ import {
   type AgentFact
 } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
-import type { PolicyPathContextRead, PolicyPathReading } from '../policy-path/policyPathQueryService'
+import type { PolicyPathContextRead, PolicyPathReading } from '@capabilities/macro-research'
 import { mergeDomainObservation, observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { fact } from './marketAnalysisContextProjection'
 

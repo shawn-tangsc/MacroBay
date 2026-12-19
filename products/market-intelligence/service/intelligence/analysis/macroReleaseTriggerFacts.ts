@@ -1,4 +1,4 @@
-import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { analysisValidationRules, type AnalysisRuleNotApplicable } from './analysisValidationRules'
 import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 

@@ -9,7 +9,7 @@ import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '@capabilit
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
-import { providerReleaseSurprisePolicy } from '../analysis/providerReleaseSurprisePolicy'
+import { providerReleaseSurprisePolicy } from '@capabilities/macro-research/browser'
 import { recognizePeriodicity, type SurprisePeriodicity } from './macroEventCopy'
 import { renderMacroEventSentence } from './macroEventSentence'
 import { firstSeenReleaseWindowMs } from '../analysis/significanceChangeMatcher'

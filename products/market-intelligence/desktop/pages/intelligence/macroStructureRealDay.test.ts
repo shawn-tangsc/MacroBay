@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { readStandardCalendarMonth } from '@capabilities/event-watch/browser'
 import { standardRowsToMarketEvents } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'
-import { dayGroups } from './macroIndicatorDrawerModel'
+import { dayGroups } from '@capabilities/macro-research/ui'
 
 /**
  * 真库两条判据（Chief 2026-11-30，不让用户当验证工具）：

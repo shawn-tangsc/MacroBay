@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MANUAL_MACRO_REFUSAL_CODES, pushManualMacroConclusion, startManualMacroRead } from './manualMacroClient'
-import { macroDrawerActionsText } from '../../pages/intelligence/macroDrawerActionsCopy'
+import { macroDrawerActionsText } from '@capabilities/macro-research/ui'
 
 /**
  * 拒绝码的界面侧（Chief 2026-12-07）：已知码各自有句子；**认不出的码不许悄悄折成通用句**——

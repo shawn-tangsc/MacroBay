@@ -5,7 +5,7 @@ import {
   macroRatesSnapshotPublicPolicy,
   type MacroRatesReading
 } from '@capabilities/macro-research/browser'
-import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import {
   MACRO_RATES_FACT_METRICS,
   MACRO_RATES_READ_CAVEAT,

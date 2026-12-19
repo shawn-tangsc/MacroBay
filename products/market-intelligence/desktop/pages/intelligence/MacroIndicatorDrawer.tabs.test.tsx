@@ -27,7 +27,7 @@ vi.mock('../../shared/ipc/marketCalendarClient', () => ({
   unmappedMonthViewOf: () => unmappedView.current
 }))
 
-const { MacroIndicatorDrawer } = await import('./MacroIndicatorDrawer')
+const { MacroIndicatorDrawer } = await import('@capabilities/macro-research/ui')
 const drawerText = (await import('./macroIndicatorDrawerText')).macroIndicatorDrawerText['zh-CN']
 const policyText = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
 

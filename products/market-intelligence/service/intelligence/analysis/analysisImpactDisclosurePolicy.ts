@@ -1,5 +1,5 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 
 /**
  * Keeps the facts that explain a triggered change inside the context budget.

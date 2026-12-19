@@ -1,6 +1,6 @@
 import type { Catalyst } from '@capabilities/briefing/browser'
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
-import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 
 /**
  * 引用的两条判据：**引用了什么**、**指向哪一场**。

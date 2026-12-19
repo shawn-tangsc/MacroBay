@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { ExpectationChart } from './ExpectationChart'
 import { ExpectationMarketLink } from './ExpectationMarketLink'
-import type { PolicyPathCardText } from './PolicyPathCard'
+import type { PolicyPathCardText } from '@capabilities/macro-research/ui'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { comparisonTextOf, expectationChartText, useExpectationSeries, type ExpectationSeriesEvent } from './useExpectationSeries'
 

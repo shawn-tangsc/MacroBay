@@ -7,7 +7,7 @@ import {
   type MacroRatesReading,
   type MacroRatesSpread
 } from '@capabilities/macro-research/browser'
-import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import {
   mergeDomainObservation,
   observation,

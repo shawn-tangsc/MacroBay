@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { countdownForDate, countdownForInstant, releaseCountdownFor } from './releaseCountdown'
+import { countdownForDate, countdownForInstant, releaseCountdownFor } from '@capabilities/macro-research/ui'
 
 /**
  * 三条口径（用户 2026-11-14 定）：

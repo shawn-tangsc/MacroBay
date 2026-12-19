@@ -1,4 +1,4 @@
-import type { PolicyPathContextRead, PolicyPathQueryService } from './policy-path/policyPathQueryService'
+import type { PolicyPathContextRead, PolicyPathQueryService } from '@capabilities/macro-research'
 
 /**
  * 政策路径的只读包装（2026-12-09 从 `intelligenceModule` 搬出来，语义不变）。

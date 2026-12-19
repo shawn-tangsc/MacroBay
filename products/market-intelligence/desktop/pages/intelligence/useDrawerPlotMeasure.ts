@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { nextMeasuredSize } from './macroIndicatorDrawerMeasure'
+import { nextMeasuredSize } from '@capabilities/macro-research/ui'
 
 /**
  * 抽屉里两张图（读数曲线、政策卡）的尺寸：0 表示**还没量到**。

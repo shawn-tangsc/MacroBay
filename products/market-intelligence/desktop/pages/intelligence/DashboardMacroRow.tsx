@@ -1,4 +1,4 @@
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import type { productText } from '../../shared/i18n/productText'
 import type { CellReadDecision } from './dashboardCellEnabled'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'

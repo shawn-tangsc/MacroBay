@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { ExpectationPanel } from './ExpectationPanel'
 import { productText } from '../../shared/i18n/productText'
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 
 /**
  * 「利率数学期望」标题右侧那颗小箭头（用户 2026-11-27）：点开当期盘口所在的场馆页面。

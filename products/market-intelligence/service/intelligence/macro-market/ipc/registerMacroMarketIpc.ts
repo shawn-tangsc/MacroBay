@@ -17,7 +17,7 @@ import type { WorkLogStore } from '../../store/workLogStore'
 import { wireInterpretationBodyReader } from '../../store/workLogInterpretationBody'
 import { wireAnalysisBodyReader } from '../../store/workLogAnalysisBody'
 import type { AnalysisBodyReader } from '../../analysis/analysisBodyRead'
-import { createMacroSeriesReadingsQuery } from '../../macro-rates/macroSeriesReadingsQuery'
+import { createMacroSeriesReadingsQuery } from '@capabilities/macro-research'
 import {
   isMacroSeriesReadingsInput,
   macroSeriesReadingsPublicPolicy,

@@ -1,4 +1,4 @@
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
+import type { PolicyPathReading } from '@capabilities/macro-research'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 
 /**

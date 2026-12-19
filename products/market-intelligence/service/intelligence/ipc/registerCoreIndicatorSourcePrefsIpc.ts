@@ -8,7 +8,7 @@ import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMeth
 import {
   createCoreIndicatorSourcePrefsStore,
   type CoreIndicatorSourcePrefs
-} from '../application/coreIndicatorSourcePrefsStore'
+} from '@capabilities/macro-research'
 
 const PRODUCT_ID = 'market-intelligence'
 

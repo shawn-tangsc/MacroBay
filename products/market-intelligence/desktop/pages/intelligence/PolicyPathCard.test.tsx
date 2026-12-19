@@ -8,10 +8,10 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import type { PolicyPathSettlement } from '@capabilities/macro-research/browser'
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
-import { PolicyPathCard, PolicyPathTextProvider, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
+import type { PolicyPathReading } from '@capabilities/macro-research'
+import { PolicyPathCard, PolicyPathTextProvider, PolicyPathUnavailable, type PolicyPathCardText } from '@capabilities/macro-research/ui'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { policyPathDay } from './policyPathMonth'
+import { policyPathDay } from '@capabilities/macro-research/ui'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
 const reading: PolicyPathReading = {

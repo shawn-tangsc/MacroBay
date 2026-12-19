@@ -4,7 +4,7 @@ import { decideBudget, type BudgetDecision, type DailyQuota } from './analysisBu
 import { isScheduledSlotTriggerKey, slotForTriggerKey, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { slotDedupeDay } from '@capabilities/market-open'
 import { isGateEligible } from './analysisTriggerSourcePolicy'
-import { providerReleaseSurprisePolicy, providerReleaseSurprises, type ProviderReleaseSurprise } from './providerReleaseSurprisePolicy'
+import { providerReleaseSurprisePolicy, providerReleaseSurprises, type ProviderReleaseSurprise } from '@capabilities/macro-research/browser'
 import { diffSignificance, type PreviousFactKey, type SignificanceBaseline, type SignificanceSignal } from './significanceChangeMatcher'
 
 /**

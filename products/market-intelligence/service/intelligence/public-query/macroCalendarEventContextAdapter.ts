@@ -1,5 +1,5 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { eventKeyOfEvidenceRef } from '../analysis/macroEvidenceRef'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { assembleMacroCalendarEventContext, type MacroCalendarEventContextFact, type MacroCalendarEventContextQuery, type MacroCalendarEventContextResult } from './macroCalendarEventContextQuery'
 
 /**

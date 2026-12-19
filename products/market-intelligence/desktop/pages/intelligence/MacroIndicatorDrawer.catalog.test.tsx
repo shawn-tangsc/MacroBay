@@ -53,7 +53,7 @@ vi.mock('../../shared/ipc/marketCalendarClient', () => ({
   eventIndexReadOf: (value: unknown) => value
 }))
 
-const { MacroIndicatorDrawer } = await import('./MacroIndicatorDrawer')
+const { MacroIndicatorDrawer } = await import('@capabilities/macro-research/ui')
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined

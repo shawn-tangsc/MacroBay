@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { triggerOriginOf, ustRatesRuleCategories, type TriggerOriginCategory } from './analysisTriggerOrigin'
 import { moduleSignalPolicy } from '@capabilities/briefing/browser'
-import type { UstRatesRuleId } from '../service/intelligence/analysis/ustRatesTriggerPolicy'
+import type { UstRatesRuleId } from '@capabilities/macro-research/browser'
 
 /**
  * 「这次分析是因为什么触发的」只有一处判定（架构师 2026-12-01：判据搬进契约层）。

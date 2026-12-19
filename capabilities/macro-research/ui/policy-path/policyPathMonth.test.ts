@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { policyPathDay, policyPathMonth } from './policyPathMonth'
+import { policyPathDay, policyPathMonth } from '@capabilities/macro-research/ui'
 
 /**
  * 日历日的写法归语言，归日子本身不归时区。

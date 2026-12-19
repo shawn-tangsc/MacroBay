@@ -6,7 +6,7 @@ import {
   parseMacroRatesSnapshot,
   type MacroRatesSnapshotView
 } from '@capabilities/macro-research/browser'
-import type { MacroRatesSnapshot } from '../macroRatesSnapshotQuery'
+import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 
 const productId = 'market-intelligence'
 

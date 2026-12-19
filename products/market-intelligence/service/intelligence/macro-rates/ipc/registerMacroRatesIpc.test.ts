@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
-import { createMacroRatesSnapshotQuery } from '../macroRatesSnapshotQuery'
+import { createMacroRatesSnapshotQuery } from '@capabilities/macro-research'
 import { registerMacroRatesIpc } from './registerMacroRatesIpc'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 

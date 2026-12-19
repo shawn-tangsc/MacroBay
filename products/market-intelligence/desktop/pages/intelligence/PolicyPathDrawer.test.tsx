@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import type { PolicyPathSettlement } from '@capabilities/macro-research/browser'
-import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
-import { policyPathDay } from './policyPathMonth'
-import { PolicyPathDrawer, PolicyPathTextProvider } from './PolicyPathDrawer'
+import type { PolicyPathReading } from '@capabilities/macro-research'
+import { policyPathDay } from '@capabilities/macro-research/ui'
+import { PolicyPathDrawer, PolicyPathTextProvider } from '@capabilities/macro-research/ui'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath

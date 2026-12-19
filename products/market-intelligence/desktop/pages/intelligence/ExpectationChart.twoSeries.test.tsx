@@ -9,7 +9,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { ExpectationChart, type ExpectationChartText, type ExpectationPoint } from './ExpectationChart'
 import { B, T0 } from './expectationChartGeometry'
 import { ExpectationPanel } from './ExpectationPanel'
-import type { PolicyPathCardText } from './PolicyPathCard'
+import type { PolicyPathCardText } from '@capabilities/macro-research/ui'
 
 /**
  * **两场会议两条线**（界面设计 2026-12-10 签字的四条）：同一时间轴、同一 Y 轴；本场实线+实心点、
