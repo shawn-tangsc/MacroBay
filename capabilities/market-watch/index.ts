@@ -112,6 +112,10 @@ export * from './analysis/marketStateTriggerKeys'
 export * from './analysis/predictionVerificationService'
 export * from './analysis/weeklyRegimeDueAt'
 export * from './analysis/weeklyRegimePrediction'
+export * from './analysis/regimeVerificationObservation'
+export * from './analysis/verificationObservations'
+export * from './analysis/marketStateWeeklyRegimeTrigger'
+export * from './analysis/weeklyRegimeCatchUp'
 
 export { marketWatchAgentRoles } from './agents/roles'
 
