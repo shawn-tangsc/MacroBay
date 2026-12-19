@@ -28,9 +28,25 @@ describe('新闻线用量汇总', () => {
       ]
     })
     expect(days).toEqual([
-      { day: '2026-12-09', runs: 1, succeeded: 1, failed: 0, inFlight: 0, modelCalls: 0, byTrigger: { 'news.manual': 1 } },
-      { day: '2026-12-08', runs: 3, succeeded: 1, failed: 1, inFlight: 1, modelCalls: 3, byTrigger: { 'signal.news-sentiment.strong-story': 3 } }
+      { day: '2026-12-09', runs: 1, succeeded: 1, failed: 0, skipped: 0, inFlight: 0, modelCalls: 0, byTrigger: { 'news.manual': 1 } },
+      { day: '2026-12-08', runs: 3, succeeded: 1, failed: 1, skipped: 0, inFlight: 1, modelCalls: 3, byTrigger: { 'signal.news-sentiment.strong-story': 3 } }
     ])
+  })
+
+  it('历史 failed + event-stale / 合法低分与 skipped 都不算失败（2026-12-20）', () => {
+    const days = summarizeNewsAnalysisUsage({
+      runs: [
+        { ...run('a', '2026-12-19T01:00:00.000Z', 'failed'), failureCode: 'analysis-event-stale', failureDetailCode: '不能：事件已过时效（2026-12-15 距今 4 天）' },
+        { ...run('b', '2026-12-19T02:00:00.000Z', 'failed'), failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=0' },
+        { ...run('c', '2026-12-19T03:00:00.000Z', 'skipped'), failureCode: 'analysis-news-score-below-threshold' },
+        { ...run('d', '2026-12-19T04:00:00.000Z', 'failed'), failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score-missing:s1' }
+      ],
+      ioRows: []
+    })
+    expect(days).toEqual([{
+      day: '2026-12-19', runs: 4, succeeded: 0, failed: 1, skipped: 3, inFlight: 0, modelCalls: 0,
+      byTrigger: { 'signal.news-sentiment.strong-story': 4 }
+    }])
   })
 
   it('exposes a runnable SQL with the same counting rules', () => {

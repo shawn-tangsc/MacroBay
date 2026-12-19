@@ -16,6 +16,11 @@ export type AnalysisRequestState =
   | 'unavailable' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'
   /** 周档：本周已经跑过（手动与定时共用同一条），不是失败。 */
   | 'weekly-already-ran'
+  /**
+   * 运行结束了但没有产出，且**不是失败**（stale / skipped / cancelled / superseded，2026-12-20）：
+   * 不显示「这次没跑成，可点重新分析」那类失败话术。
+   */
+  | 'not-published'
 
 /**
  * Where a failed request failed.

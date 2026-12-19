@@ -161,8 +161,10 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const formatTime = useShellTimeFormat()
   const timeZone = useShellTimeZone()
   const resolveProductText = useProductTextKey()
-  // An attempt that ended without publishing, kept so an empty list can say why it is empty.
-  const failedAttempt = attempt && !['queued', 'running', 'succeeded'].includes(attempt.status) ? attempt : undefined
+  // 真失败（failed / invalid-output）才画失败块；stale/skipped/cancelled/superseded 是「结束但没产出」，
+  // 用中性 status 行展示原因（2026-12-20：非失败终态不再当失败块，也不再说错原因）。
+  const failedAttempt = attempt && ['failed', 'invalid-output'].includes(attempt.status) ? attempt : undefined
+  const endedAttempt = attempt && ['stale', 'skipped', 'cancelled', 'superseded'].includes(attempt.status) ? attempt : undefined
   // Three failures can be on screen, and each is put away on its own: the request the reader just
   // made, the request that could not start, and the persisted attempt behind an empty list.
   // 「有东西可看」= 运行行或日报行：日报行不是运行，但有它就不该说「暂无」，也不该把整个列表藏起来。
@@ -180,6 +182,12 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
     ?? resolveProductText('pages.intelligence.portal.analysisWorkspace.triggerOrigin.unknown')
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
+  // 非失败终态（stale/skipped/cancelled/superseded）：中性 status 行，有原因就带上，绝不画成失败。
+  const endedAttemptSentence = endedAttempt === undefined
+    ? undefined
+    : [text.attemptFailed, endedAttempt.failureCode === null || endedAttempt.failureCode === undefined ? undefined : text.failureReasons[endedAttempt.failureCode]]
+      .filter((part): part is string => part !== undefined && part !== '')
+      .join('：')
   // While a run is in flight the action is unavailable, so its label stays the request it was:
   // it used to become the whole queued sentence, which duplicated the status line below it and
   // re-widened the button on every request.
@@ -384,6 +392,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           {!state.loading && !state.failed && !hallRows ? <>
             {/* 整份列表为空时仍用产品那句（页签不出现，也不摆两个空态）。 */}
             <p className="mi-analysis-timeline__state">{text.empty}</p>
+            {endedAttemptSentence === undefined ? null : (
+              <p role="status" className="mi-analysis-timeline__state">{endedAttemptSentence}</p>
+            )}
             {failedAttempt && attemptError.visible ? <AnalysisRequestErrorBanner
               message={text.attemptFailed}
               detail={text.failureReasons[failedAttempt.failureCode ?? ''] ?? text.initialAnalysisFailed}

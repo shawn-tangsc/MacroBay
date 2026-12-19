@@ -33,12 +33,24 @@ describe('signal analysis state', () => {
     const stopped = (status: string) => projectSignalAnalysisState({ severity: 'high', row: row({ analysisRunId: 'run-1' }), run: { status, failureCode: null } })
     // 读者自己关窗、或它被新的一次取代：都不是「它坏了」。
     expect(stopped('cancelled')).toMatchObject({ analysisState: 'stopped', analysisReason: 'run-cancelled' })
-    expect(stopped('stale')).toMatchObject({ analysisState: 'stopped', analysisReason: 'run-superseded' })
+    // 事件过时效（2026-12-20）：不再读成「被更新的一次取代」；没有 failureCode 时才退到过期那句。
+    expect(stopped('stale')).toMatchObject({ analysisState: 'stopped', analysisReason: 'run-expired' })
     expect(stopped('superseded')).toMatchObject({ analysisState: 'stopped', analysisReason: 'run-superseded' })
     // 认不出的状态：既不诬告成「没成」，也不谎报成「在等」，而且必须留下缺陷标记。
     expect(stopped('some-future-status')).toMatchObject({ analysisState: 'stopped', analysisReason: 'run-unrecognized' })
     expect(stopped('cancelled').analysisState).not.toBe('failed')
     expect(stopped('cancelled').analysisState).not.toBe('not-triggered')
+  })
+
+  it('stale 的运行带自己的 failureCode（事件已过时效），skipped 的运行读成已跳过而不是失败', () => {
+    expect(projectSignalAnalysisState({
+      severity: 'high', row: row({ analysisRunId: 'run-1' }),
+      run: { status: 'stale', failureCode: 'analysis-event-stale' }
+    })).toMatchObject({ analysisState: 'stopped', analysisReason: 'analysis-event-stale' })
+    expect(projectSignalAnalysisState({
+      severity: 'high', row: row({ analysisRunId: 'run-1' }),
+      run: { status: 'skipped', failureCode: 'analysis-news-score-below-threshold' }
+    })).toMatchObject({ analysisState: 'skipped', analysisReason: 'analysis-news-score-below-threshold' })
   })
 
   it('turns a low mark with no row into skipped, not into a wait that will never end', () => {

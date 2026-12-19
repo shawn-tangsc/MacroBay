@@ -98,8 +98,13 @@ export function projectSignalAnalysisState(input: Readonly<{
   }
   // 停下来的运行：不是失败，也不是「还没轮到」。
   if (run.status === 'cancelled') return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_CANCELLED }
-  if (run.status === 'stale' || run.status === 'superseded') {
+  if (run.status === 'superseded') {
     return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_SUPERSEDED }
+  }
+  // 事件过时效（2026-12-20）：单独给停止原因（自己的 failureCode，如 `analysis-event-stale`），
+  // 不能读成「被更新的一次取代」——两件事都不是失败，但读者该看到的句子不同。
+  if (run.status === 'stale') {
+    return { analysisOffByReader, analysisState: 'stopped', analysisReason: run.failureCode ?? RUN_EXPIRED }
   }
   // 判定不了就说不出来：不猜成「没成」（诬告），也不猜成「在等」（让人白等）。缺陷由这个码标记。
   return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_UNRECOGNIZED }

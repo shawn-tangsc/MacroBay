@@ -24,6 +24,8 @@ export type WorkLogListFacts = Readonly<{
   actorKey: string
   /** 行状态：`running` / `failed` 必留；`skipped` 不因这条进殿。 */
   status?: string
+  /** 写方自己的记录结构：2026-12-20 起 `stopped`（已中止）行带 `payload.detail` 原因句时也必留。 */
+  payload?: Readonly<Record<string, unknown>>
   titleParams: Readonly<Record<string, unknown>>
   summary?: string
   recordCount?: number
@@ -48,6 +50,9 @@ export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
   if (isFixedRoleWorkLogActor(facts.actorKey)) return false
   // 进行中与失败：状态本身就是内容，不拿「有没有对象/摘要」再判一次。
   if (facts.status === 'running' || facts.status === 'failed') return true
+  // 已中止/已过期（2026-12-20：`stale` 运行落 stopped）：这一单跑过、没产出，原因句就是它的内容。
+  // `skipped` 仍按 12-11 不进殿默认列表，不因这一条放行。
+  if (facts.status === 'stopped' && textOf(facts.payload?.detail) !== '') return true
   if (hasReportableObjectOf(facts)) return true
   const summary = textOf(facts.summary)
   if (summary !== '' && !summary.includes(WORK_LOG_SUMMARY_UNAVAILABLE)) return true

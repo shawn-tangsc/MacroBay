@@ -22,6 +22,8 @@ export type AnalysisRequestStatusNoteText = Readonly<{
   /** 独立页头（首页）专用：那里没有列表的空态块，也没有错误横幅。 */
   initialAnalysisUnavailable: string
   analysisRefreshFailed: string
+  /** 运行结束了但没有产出、且不是失败（stale/skipped/cancelled/superseded）。 */
+  attemptFailed: string
   analysisPublished: string
   analysisStillRunning: string
   /** 冻结排上了但还没结束：这是「在跑」，不是失败。 */
@@ -76,6 +78,9 @@ export function AnalysisRequestStatusNote(input: Readonly<{
     case 'failed':
       // 时间轴：失败由错误横幅说（它带原因与关闭），这里不重复；首页没有横幅，由这一行说。
       return standalone ? para('status', text.analysisRefreshFailed) : null
+    case 'not-published':
+      // 非失败终态：不套「这次没跑成 / 可以重试」。时间轴由尝试行的中性 status 行说，首页在这里说。
+      return standalone ? para('status', text.attemptFailed) : null
     default:
       // 没有别的句子要说时才轮到这一行：横幅与上面那些状态句都更具体，两条叠在一起，
       // 读者要读两遍才知道自己到底在不在等（用户 2026-12-01：一屏只许一处提示）。

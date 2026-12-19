@@ -40,6 +40,8 @@ export type AnalysisRegenerateText = Readonly<{
   analysisServiceNotReady: string
   analysisProviderNotReady: string
   analysisInsufficientEvidence: string
+  /** 运行结束但无产出且非失败（stale/skipped/cancelled/superseded）。 */
+  attemptFailed: string
 }>
 
 type Props = Readonly<{
@@ -68,6 +70,7 @@ export function regenerateNoticeOf(result: AnalysisRegenerateResult | 'running' 
   if (result === 'running') return { tone: 'info', message: text.regenerateConclusionRunning }
   if (result.state === 'published') return { tone: 'info', message: text.regenerateConclusionPublished }
   if (result.state === 'pending') return { tone: 'info', message: text.analysisStillRunning }
+  if (result.state === 'not-published') return { tone: 'info', message: text.attemptFailed }
   if (result.state === 'failed' || result.state === 'unreadable') return { tone: 'error', message: text.analysisRefreshFailed }
   switch (result.reason) {
     case 'already-available': return { tone: 'info', message: text.analysisRefreshAlreadyAvailable }

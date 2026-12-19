@@ -1,4 +1,5 @@
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '@capabilities/briefing/browser'
+import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
 
 /**
  * 「最近一次尝试」读口的服务端固定投影。
@@ -16,13 +17,18 @@ export type LatestAttemptView = Readonly<{
 }>
 
 export function latestAttemptView(
-  run: Readonly<Pick<AnalysisRun, 'id' | 'status' | 'failureCode' | 'queuedAt'>>,
+  run: Readonly<Pick<AnalysisRun, 'id' | 'status' | 'failureCode' | 'queuedAt'> & { failureDetailCode?: string | null }>,
   evidenceCount: number
 ): LatestAttemptView {
   const knownCode = Object.values(MARKET_ANALYSIS_ERROR_CODES).find(code => code === run.failureCode)
   return {
     id: run.id,
-    status: run.status,
+    // 历史行不改写：旧的 failed + event-stale / 合法低分读成 stale / skipped，别让它们再以 failed 进来。
+    status: analysisRunDisplayStatusOf({
+      status: run.status,
+      failureCode: run.failureCode,
+      failureDetailCode: run.failureDetailCode ?? null
+    }),
     failureCode: run.failureCode ? knownCode ?? MARKET_ANALYSIS_ERROR_CODES.providerError : null,
     queuedAt: run.queuedAt,
     evidenceCount

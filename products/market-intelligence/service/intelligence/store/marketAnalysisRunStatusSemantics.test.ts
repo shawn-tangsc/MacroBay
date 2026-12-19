@@ -113,4 +113,32 @@ describe('分析运行终态写库与殿行原因（2026-12-20）', () => {
     expect(item?.status).toBe('stopped')
     expect(String(item?.payload?.detail)).toContain('事件已过时效')
   })
+
+  it('旧 failed + 合法低分归一成 skipped 后，与库内 skipped 同口径：默认殿列表都不出现', () => {
+    const { database, repository } = seed()
+    insertNewsRun(database, 'run-old-low')
+    insertNewsRun(database, 'run-new-skip')
+    for (const id of ['run-old-low', 'run-new-skip']) expect(repository.claimRun(id, T0)).toBe(true)
+    expect(repository.updateRunStatus({
+      id: 'run-old-low', status: 'failed', completedAt: T1,
+      failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=0'
+    })).toBe(true)
+    expect(repository.updateRunStatus({
+      id: 'run-new-skip', status: 'skipped', completedAt: T1,
+      failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=2'
+    })).toBe(true)
+
+    const reader = createWorkLogReader(database)
+    const keysOf = (page: ReturnType<typeof reader.list>): readonly string[] => page.items.map(item => item.workKey)
+    const oldKey = workKeyOf(database, 'run-old-low')
+    const newKey = workKeyOf(database, 'run-new-skip')
+    const defaultPage = reader.list({})
+    expect(keysOf(defaultPage)).not.toContain(oldKey)
+    expect(keysOf(defaultPage)).not.toContain(newKey)
+
+    const fullPage = reader.list({ includeUnproductive: true })
+    expect(fullPage.items.find(item => item.workKey === oldKey)).toMatchObject({ status: 'skipped' })
+    expect(fullPage.items.find(item => item.workKey === newKey)).toMatchObject({ status: 'skipped' })
+    expect(String(fullPage.items.find(item => item.workKey === oldKey)?.payload?.detail)).toContain('第一问权重评分有效但低于进列表门槛')
+  })
 })

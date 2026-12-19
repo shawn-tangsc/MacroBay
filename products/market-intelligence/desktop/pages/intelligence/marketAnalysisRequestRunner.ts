@@ -13,7 +13,7 @@ import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '../../../c
  * 从 `useMarketAnalysisTimeline` 抽出来，hook 只留编排与渲染态。时间轴自己的按钮与按条「AI 解读」
  * 共用这一份，所以界面上只有一种「正在解析」；两者只是入口不同、落点不同。
  */
-export type PollOutcome = 'published' | 'failed' | 'pending' | 'unreadable'
+export type PollOutcome = 'published' | 'failed' | 'not-published' | 'pending' | 'unreadable'
 export type PollResult = Readonly<{ outcome: PollOutcome }>
 
 /**
@@ -26,6 +26,8 @@ export type AnalysisRegenerateResult =
   | Readonly<{ state: 'refused'; reason: AnalysisRequestState }>
   /** 运行跑完却没有发布。 */
   | Readonly<{ state: 'failed' }>
+  /** 运行结束但没有产出，不是失败（stale / skipped / cancelled / superseded）。 */
+  | Readonly<{ state: 'not-published' }>
   /** 还在跑，本次不再等（不是失败）。 */
   | Readonly<{ state: 'pending' }>
   /** 列表自己读不到，判不出结果。 */
@@ -92,13 +94,19 @@ export function createAnalysisRequestRunner(deps: Readonly<{
       return { outcome: 'published' }
     }
     const latest = loaded.attempt
-    // `stale`/`superseded` never publish either: they are terminal for this reader's purposes,
-    // and leaving them out made the poll run to its limit and report a failure with no reason.
-    const terminalFailure = latest && ['failed', 'invalid-output', 'cancelled', 'stale', 'superseded', 'skipped'].includes(latest.status)
+    // 真失败才报 failed；`stale`/`skipped`/`cancelled`/`superseded` 是正常结束但没有产出，
+    // 单独一档（2026-12-20）：不能套「这次没跑成，可点重新分析」。
+    const terminalFailure = latest && ['failed', 'invalid-output'].includes(latest.status)
     if (terminalFailure) {
       deps.setRequestState('failed')
       deps.setRequestFailure('run')
       return { outcome: 'failed' }
+    }
+    const terminalNotPublished = latest && ['stale', 'skipped', 'cancelled', 'superseded'].includes(latest.status)
+    if (terminalNotPublished) {
+      deps.setRequestState('not-published')
+      deps.setRequestFailure(undefined)
+      return { outcome: 'not-published' }
     }
     if (latest?.status === 'succeeded') {
       // A succeeded run whose node never appeared is a real "not published", unlike a run that

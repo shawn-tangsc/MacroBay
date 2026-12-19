@@ -1,3 +1,5 @@
+import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+
 /**
  * 观察期（用户 2026-12-09「放开所有额度，我要看看一天到底能用多少」）的**用量统计**。
  *
@@ -15,6 +17,9 @@ export type NewsUsageRun = Readonly<{
   /** 队列时刻（UTC，规范 ISO）。 */
   queuedAt: string
   status: string
+  /** 历史行按原因码归类用（2026-12-20：过时效/合法低分不算失败）。 */
+  failureCode?: string | null
+  failureDetailCode?: string | null
   triggerKey: string
   analysisKind?: string | null
   moduleId?: string | null
@@ -27,7 +32,10 @@ export type NewsUsageDay = Readonly<{
   day: string
   runs: number
   succeeded: number
+  /** 真失败（failed / invalid-output）才计。 */
   failed: number
+  /** 正常结束但没有产出（stale / skipped / cancelled / superseded，经读侧归类）——不是失败。 */
+  skipped: number
   inFlight: number
   /** 模型调用次数：这些运行的 io 行数之和。 */
   modelCalls: number
@@ -49,15 +57,22 @@ export function summarizeNewsAnalysisUsage(input: Readonly<{
 }>): readonly NewsUsageDay[] {
   const callsByRun = new Map<string, number>()
   for (const row of input.ioRows) callsByRun.set(row.analysisRunId, (callsByRun.get(row.analysisRunId) ?? 0) + 1)
-  const byDay = new Map<string, { runs: number; succeeded: number; failed: number; inFlight: number; modelCalls: number; byTrigger: Record<string, number> }>()
+  const byDay = new Map<string, { runs: number; succeeded: number; failed: number; skipped: number; inFlight: number; modelCalls: number; byTrigger: Record<string, number> }>()
   for (const run of input.runs) {
     if (!isNewsRun(run)) continue
     const day = run.queuedAt.slice(0, 10)
-    const bucket = byDay.get(day) ?? { runs: 0, succeeded: 0, failed: 0, inFlight: 0, modelCalls: 0, byTrigger: {} }
+    const bucket = byDay.get(day) ?? { runs: 0, succeeded: 0, failed: 0, skipped: 0, inFlight: 0, modelCalls: 0, byTrigger: {} }
     bucket.runs += 1
-    if (run.status === SUCCEEDED) bucket.succeeded += 1
-    else if (IN_FLIGHT.has(run.status)) bucket.inFlight += 1
-    else bucket.failed += 1
+    // 历史行按原因码归类（2026-12-20）：只有 failed / invalid-output 算失败，stale/skipped 不算。
+    const status = analysisRunDisplayStatusOf({
+      status: run.status as Parameters<typeof analysisRunDisplayStatusOf>[0]['status'],
+      failureCode: run.failureCode ?? null,
+      failureDetailCode: run.failureDetailCode ?? null
+    })
+    if (status === SUCCEEDED) bucket.succeeded += 1
+    else if (IN_FLIGHT.has(status)) bucket.inFlight += 1
+    else if (status === 'failed' || status === 'invalid-output') bucket.failed += 1
+    else bucket.skipped += 1
     bucket.modelCalls += callsByRun.get(run.id) ?? 0
     bucket.byTrigger[run.triggerKey] = (bucket.byTrigger[run.triggerKey] ?? 0) + 1
     byDay.set(day, bucket)
@@ -78,7 +93,17 @@ select substr(r.queued_at, 1, 10) as day,
        count(*) as runs,
        sum(case when r.status = 'succeeded' then 1 else 0 end) as succeeded,
        sum(case when r.status in ('queued', 'running') then 1 else 0 end) as in_flight,
-       sum(case when r.status not in ('succeeded', 'queued', 'running') then 1 else 0 end) as failed,
+       sum(case when r.status in ('failed', 'invalid-output')
+                  and not (r.failure_code = 'analysis-event-stale'
+                           or (r.failure_code = 'analysis-news-score-below-threshold'
+                               and r.failure_detail_code like 'score=%'))
+            then 1 else 0 end) as failed,
+       sum(case when r.status in ('stale', 'skipped', 'cancelled', 'superseded')
+                  or (r.status = 'failed'
+                      and (r.failure_code = 'analysis-event-stale'
+                           or (r.failure_code = 'analysis-news-score-below-threshold'
+                               and r.failure_detail_code like 'score=%')))
+            then 1 else 0 end) as skipped,
        (select count(*) from mi_analysis_io io where io.analysis_run_id in (
           select r2.id from mi_analysis_runs r2 where substr(r2.queued_at, 1, 10) = substr(r.queued_at, 1, 10)
             and (r2.analysis_kind = 'news' or r2.trigger_key = 'news.manual' or r2.trigger_key like 'signal.news-sentiment.%')

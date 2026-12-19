@@ -62,6 +62,17 @@ describe('殿行人话：真失败与正常跳过都有原因，不再落「未�
     expect(analysisFailureSentenceOf('analysis-timeout', 'dsh-run-timeout')).toContain('超时')
     expect(analysisFailureSentenceOf('no-such-code', 'x')).toBeUndefined()
   })
+
+  it('五个原先漏网的真失败码都有句子（2026-12-20 界面设计复核）', () => {
+    for (const code of [
+      'analysis-unsafe-output', 'analysis-insufficient-data', 'analysis-archive-unavailable',
+      'analysis-prediction-unsupported-condition', 'analysis-not-available'
+    ] as const) {
+      const sentence = analysisFailureSentenceOf(code, undefined)
+      expect(sentence, code).toBeDefined()
+      expect(sentence, code).not.toBe('')
+    }
+  })
 })
 
 /**

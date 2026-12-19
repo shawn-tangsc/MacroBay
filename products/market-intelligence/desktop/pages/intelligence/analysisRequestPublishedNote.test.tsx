@@ -52,6 +52,16 @@ describe('the line a finished request leaves on screen', () => {
     expect(noteOf('idle', false)).toBe('')
   })
 
+  it('非失败终态（stale/skipped/cancelled/superseded）不套「这次没跑成，可点重新分析」', () => {
+    // 时间轴由尝试行的中性 status 行说，这里不重复；首页这一行是唯一入口，说中性的「上次分析未发布」。
+    expect(noteOf('not-published', false)).toBe('')
+    const standalone = renderToStaticMarkup(createElement(AnalysisRequestStatusNote, {
+      requestState: 'not-published', hasEntries: false, listStale: false, standalone: true, text
+    }))
+    expect(standalone).toContain(text.attemptFailed)
+    expect(standalone).not.toContain(text.analysisRefreshFailed)
+  })
+
   it('retires the published line after the note window, so it does not hang there forever', async () => {
     vi.useFakeTimers()
     let state: string | undefined

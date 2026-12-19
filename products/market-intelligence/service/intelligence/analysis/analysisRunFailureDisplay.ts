@@ -81,6 +81,16 @@ export function analysisFailureSentenceOf(
       return '分析结果没有存住。'
     case MARKET_ANALYSIS_ERROR_CODES.triggerLedgerUnreadable:
       return '没有读到这次运行的触发记录。'
+    case MARKET_ANALYSIS_ERROR_CODES.unsafeOutput:
+      return '结论里有不该出现的内容，这次没有发布。'
+    case MARKET_ANALYSIS_ERROR_CODES.insufficientData:
+      return '读数不够，这次判不出来。'
+    case MARKET_ANALYSIS_ERROR_CODES.archiveUnavailable:
+      return '归档读不到，这次没跑成。'
+    case MARKET_ANALYSIS_ERROR_CODES.predictionUnsupportedCondition:
+      return '这个条件没法当成可验证的结论，没有发布。'
+    case MARKET_ANALYSIS_ERROR_CODES.notAvailable:
+      return '这一档此刻没有可分析的内容。'
     default:
       return undefined
   }

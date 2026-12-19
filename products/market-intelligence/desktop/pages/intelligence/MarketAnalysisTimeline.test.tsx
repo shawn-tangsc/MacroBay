@@ -138,6 +138,30 @@ describe('MarketAnalysisTimeline', () => {
     expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { retryRunId: 'mi-ar-failed' })
     expect(Array.from(container.querySelectorAll('button')).find(button => button.textContent === '重试分析')?.disabled).toBe(false)
   })
+
+  it('非失败终态（stale/skipped）用中性 status 行，不画失败横幅（2026-12-20）', async () => {
+    for (const [status, failureCode] of [['stale', 'analysis-event-stale'], ['skipped', 'analysis-news-score-below-threshold']] as const) {
+      const invoke = vi.fn(async (_product: string, method: string) => {
+        if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [], nextCursor: null }
+        if (method === 'marketAnalysis.getLatestAttempt') return { id: `mi-ar-${status}`, status, failureCode, queuedAt: asOf, evidenceCount: 0 }
+        return { itemId: 'item-1', queued: true }
+      })
+      vi.stubGlobal('platform', { products: { invoke } })
+      const container = document.createElement('div')
+      document.body.append(container)
+      root = createRoot(container)
+      await act(async () => root?.render(createElement(Timeline, { text })))
+      // 不是红色失败横幅；是中性 status 行，带原因句。
+      expect(container.querySelector('[data-analysis-error]'), status).toBeNull()
+      const statusLine = Array.from(container.querySelectorAll('p[role="status"]'))
+        .map(node => node.textContent ?? '')
+        .find(text => text.includes(productText['zh-CN'].pages.intelligence.portal.analysisTimeline.attemptFailed))
+      expect(statusLine, status).toContain(text.failureReasons[failureCode])
+      await act(async () => root?.unmount())
+      root = undefined
+      container.remove()
+    }
+  })
   it('loads the actual product IPC timeline and opens safe summary and prediction detail', async () => {
     const invoke = vi.fn(async (_productId: string, method: string) => {
       if (method === 'marketAnalysis.listTimeline') return {

@@ -18,8 +18,10 @@ import { useAnalysisRequestState } from '../pages/intelligence/useAnalysisReques
  * 就会变成「点完立刻说失败」。只认基线之后出现的那一条。
  */
 
-/** 运行结束但没发布的那几档：都是这一次运行的终点（不是「还在跑」）。 */
-const TERMINAL_RUN_STATUSES = ['failed', 'invalid-output', 'cancelled', 'stale', 'superseded', 'skipped'] as const
+/** 真失败：只有这两档。其余非 succeeded 终态是正常结束但没有产出，不是失败（2026-12-20）。 */
+const FAILED_RUN_STATUSES = ['failed', 'invalid-output'] as const
+/** 运行结束但没产出、且不是失败（stale / skipped / cancelled / superseded）。 */
+const NOT_PUBLISHED_RUN_STATUSES = ['cancelled', 'stale', 'superseded', 'skipped'] as const
 
 export type HomeAnalysisRun = Readonly<{
   requestState: ReturnType<typeof useAnalysisRequestState>[0]
@@ -49,8 +51,12 @@ export function useHomeAnalysisRun(): HomeAnalysisRun {
         setRequestState('published')
         return
       }
-      if (thisRun && (TERMINAL_RUN_STATUSES as readonly string[]).includes(latest.status)) {
+      if (thisRun && (FAILED_RUN_STATUSES as readonly string[]).includes(latest.status)) {
         setRequestState('failed')
+        return
+      }
+      if (thisRun && (NOT_PUBLISHED_RUN_STATUSES as readonly string[]).includes(latest.status)) {
+        setRequestState('not-published')
         return
       }
       await new Promise<void>((resolve) => {

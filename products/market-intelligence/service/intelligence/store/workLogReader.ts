@@ -169,7 +169,21 @@ export function createWorkLogReader(
   return Object.freeze({
     statusSummary: platform.statusSummary,
     completeness: platform.completeness,
-    list: (input?: WorkLogListQueryInput): WorkLogPage => normalizePage(platform.list(input)),
+    list: (input?: WorkLogListQueryInput): WorkLogPage => {
+      const page = normalizePage(platform.list(input))
+      // 读侧归一出来的 `skipped` 与库内 `skipped` 同口径（2026-12-20）：默认列表（非 includeUnproductive）
+      // 一律挡掉——旧的 failed + 合法低分/过时效行读出来是 skipped，不能它们进殿而新 skipped 不进。
+      if (input?.includeUnproductive === true) return page
+      const keep = (item: WorkLogListItem): boolean => item.status !== 'skipped'
+      const items = page.items.filter(keep)
+      const hidden = page.hiddenFixedRoleItems?.filter(keep)
+      if (items.length === page.items.length && (hidden === undefined || hidden.length === page.hiddenFixedRoleItems!.length)) return page
+      return Object.freeze({
+        ...page,
+        items,
+        ...(hidden === undefined ? {} : { hiddenFixedRoleItems: hidden })
+      })
+    },
     detail: (workKey: string): WorkLogDetail => {
       const base = normalizeDetail(platform.detail(workKey))
       const rowDetail = (base as { rowDetail?: { marketStateDetail?: WorkLogDetail['marketStateDetail'] } }).rowDetail

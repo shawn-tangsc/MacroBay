@@ -58,7 +58,8 @@ export function HomeHeaderActions(): React.ReactElement {
     analysisStillRunning: resolve(`${TEXT_PREFIX}.analysisStillRunning`),
     analysisPreparing: resolve(`${TEXT_PREFIX}.analysisPreparing`),
     analysisInternalFailure: resolve(`${TEXT_PREFIX}.analysisInternalFailure`),
-    analysisRefreshStale: resolve(`${TEXT_PREFIX}.analysisRefreshStale`)
+    analysisRefreshStale: resolve(`${TEXT_PREFIX}.analysisRefreshStale`),
+    attemptFailed: resolve(`${TEXT_PREFIX}.attemptFailed`)
   }), [resolve])
 
   return <>

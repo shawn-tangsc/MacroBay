@@ -24,4 +24,18 @@ describe('latest attempt view', () => {
     expect(projected.failureCode).toBe(MARKET_ANALYSIS_ERROR_CODES.providerError)
     expect(latestAttemptView({ ...run, failureCode: null }, 0).failureCode).toBeNull()
   })
+
+  it('历史 failed 行按原因码归类：过时效读成 stale、合法低分读成 skipped（2026-12-20）', () => {
+    expect(latestAttemptView({
+      ...run, status: 'failed', failureCode: 'analysis-event-stale',
+      failureDetailCode: '不能：事件已过时效（2026-12-15 距今 4 天）'
+    }, 0).status).toBe('stale')
+    expect(latestAttemptView({
+      ...run, status: 'failed', failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=0'
+    }, 0).status).toBe('skipped')
+    // 再问仍缺的 score-missing 仍是真失败。
+    expect(latestAttemptView({
+      ...run, status: 'failed', failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score-missing:s1'
+    }, 0).status).toBe('failed')
+  })
 })
