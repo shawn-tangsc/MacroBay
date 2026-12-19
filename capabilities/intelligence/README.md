@@ -1,51 +1,297 @@
 # intelligence（申猴 · 情报黑市）
 
-情报这条线的能力包：新闻舆情的判读、存储、自动分析与升级触发，广场热点采集与巡榜，
-以及申猴（`zodiac-monkey`）与青尾 / 墨尾两只小弟的声明和 `news-sentiment-analysis` 技能。
+情报这条线的能力包：新闻舆情的准入、判读、存储、自动分析与升级触发，广场热点（Binance Square）的
+抓取、巡榜、分类与解读，以及申猴（`zodiac-monkey`）与青尾 / 墨尾两只小弟的声明和
+`news-sentiment-analysis` 技能。本包不 import 产品代码、不出现产品 id（G2/G5），不依赖别的能力包
+（`dependsOn: []`）。设计口径见 `capabilities/README.md` 与
+`docs-private/02-architecture/capability-layer-design-2026-12-17.md`。
 
 ## 管什么 / 不管什么
 
 - **管**：判读层（`judgement/` 的评分、聚类、标的关联、影响规则、源分类器与条目标签）、判读产物形状
   （`schema/`）、新闻情绪域本体（`news-sentiment/`）、广场热点域（`square-hot-topics/`）、
-  新闻/热点的共享契约与端口类型（`contracts/`）、判读流水线快照与素材存储（`store/`）、
-  渲染层入口（`ui/`）、agent 声明（`agents/`）与 `skills/news-sentiment-analysis`。
-- **不管**：站点级源目录、凭据、限额、源健康（`capabilities/data-sources`，且底座不许反向 import 本包）；
-  其它能力包的域（日历、宏观、行情、情绪、资金、合约、日报等）；产品页面挂载、看板布局、产品文案表、
-  IPC/引导装配、通知事件键、角色名册（C3 前仍是产品 `contracts/agentRoles.ts` 运行时名册，双轨）；
-  平台 AI 运行时、调度与通知基础设施。
+  新闻/热点的共享契约、端口与界面视图形状（`contracts/`）、判读流水线快照与新闻素材存储（`store/`）、
+  本包全部设置界面（`settings/`）、渲染卡片/抽屉/组件（`ui/`）、agent 声明（`agents/`）与
+  `skills/news-sentiment-analysis`。
+- **不管**：站点级源目录、凭据、限额、源健康（`capabilities/data-sources`，且底座不许反向 import
+  本包，G11）；其它能力包的域（日历、宏观、行情、情绪、资金、合约、日报等）；产品页面挂载、
+  看板布局、产品文案表、IPC 注册与引导装配、通知事件键、角色名册（C3 前仍是产品
+  `contracts/agentRoles.ts` 运行时名册，双轨）；平台 AI 运行时、调度与通知基础设施。
 - **留底座的过渡转发**：`intelligenceLayer` / `intelligenceRelevanceScope` 两组 schema 的 canonical
   在 `@capabilities/data-sources`（采集底座内部仍在用，搬入会触发 G11 反向依赖）；`index.ts` 末尾
   只保留 **13 个**过渡转发（7 个类型 + 6 个值/类型），只转发、不在这里定义第二份形状，G11 收口时收回。
 
-## 布局与入口
+## 公开入口与边界
 
-| 位置 | 放什么 |
+| 入口 | 状态 / 给谁 | 说明 |
+|---|---|---|
+| `index.ts`（`@capabilities/intelligence`） | 运行时入口（主进程 / 服务 / 能力） | 以本包直出符号为主（声明与 agent、判读层、schema、store、新闻情绪域、契约与端口、UI 契约类型、广场热点），末尾是上述 13 个留底座过渡转发。**不**转出 `.tsx` / CSS / react / antd，也**不**转出 `ui/` 或 `settings/`。 |
+| `browser.ts` | **本包没有** | 渲染层只用 `ui/index.ts`；本包还没有需要单独给渲染层的 browser 安全入口。 |
+| `ui/index.ts`（`@capabilities/intelligence/ui`） | 渲染层入口（仅渲染层） | 从无 node 的叶子模块转出：schema 常量/类型（`NEWS_SENTIMENT_WINDOWS/WINDOW_MS`、`NewsSentimentQuery/Settings/SettingsView/Window`）、`usableTranslatedTitle`、`newsArrivalTemplates`、存储原因码、广场热点摘要槽位、`NewsSentimentFilters`；新闻情绪组件与 hook（`NewsSentimentCard/Drawer/Feature`、`NewsSentimentUiProvider`、`useNewsSentiment`、`useNewsSentimentUi`、`createIconTextResolver`、`hasIconText`、`newsSentimentAutoAnalysisSentence`、解释轮询常量、`NEWS_SENTIMENT_VISIBLE_STEP`、`NEWS_SENTIMENT_BACKOFF_REASON_CODE`）；UI 契约类型；设置组件（`NewsSourcesSettings`、`ProcessingEntryRow`、`ProcessingSettingsPanel`、`ProcessingSection`）与设置文案表/解析器。不经过 `index.ts` 的 node 存储图。 |
+| `settings/` | 本包**全部设置界面**（渲染层） | 舆情源项配置 + 内容处理屏 + 入口行 + 两语文案 + 客户端；不 import 产品、不写产品 id、不碰 `node:*`、不引包根 `index.ts`。公开组件经 `ui/index.ts` 转出，settings-hub 经生成表懒加载（见下）。 |
+| `agents/roles.ts`、`skills/` | 包声明用纯数据 + 技能正文 | 角色表由 `capability.manifest.ts` 引用；skill 以目录随包打包。 |
+| `capability.manifest.ts` | 能力声明（纯数据） | 见「根目录」。 |
+
+**跨根规矩**：产品/其它根引用本包只能走 `@capabilities/intelligence`（运行时）或
+`@capabilities/intelligence/ui`（渲染层）；直接引 `settings/...` 或包内其它文件即深引（G3）。
+渲染层不得 value-import 根 `index.ts`（会带 `node:sqlite` 等存储依赖）。
+
+## 根目录
+
+- `capability.manifest.ts`：纯数据声明，现为 **version 4**。
+  - `id: 'intelligence'`、`name: 情报黑市 / Intelligence`、`dependsOn: []`；
+  - `sources` 四条：`sec-rss`（`sec`）、`coindesk-rss`（`coindesk`）、`binance-announcements`（`binance`）、
+    `okx-latest-announcements`（`okx`），各带 endpoint；站点级凭据/限额仍归 `data-sources`；
+  - `settings` 两条：`news-sources`（`./settings/NewsSourcesSettings`，`sources` 引上述四个源项）、
+    `content-processing`（`./settings/ProcessingSettingsPanel`，非源项类不写 `sources`）；
+  - `agents` 取 `agents/roles.ts`；`entrypoints` 一条：`get_square_hot_topics`（`access: 'public'`）；
+  - `cards` 一条：`{ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' }`；
+  - `surfaces` 暂不写（抽屉 `NewsSentimentDrawer` 只在包内 `NewsSentimentFeature` 里开，没有独立挂载
+    点；写它还得在 manifest 里再声明一份可见标题，需界面设计重签）。将来有独立挂载点时按注释补
+    `{ id: 'news-sentiment-drawer', kind: 'drawer', component: './ui/news-sentiment/NewsSentimentDrawer', primary: true }`；
+  - `texts` 不写：可见文案仍留产品 `productText`，经注入的 `runtime.text` 给组件；
+    `jobs` 不是 manifest 字段：调度 id 只存后缀，注册方拼前缀（`square-hot-topics/squareHotTopicsJob.ts`）。
+- `index.ts`：运行时唯一公开入口。导出面按族：manifest 与 agent 声明；`judgement/`（评分、聚类、标的
+  关联、影响规则、源分类器、条目标签）；`schema/`（判读形状与新闻情绪常量/类型）；`store/`（流水线
+  快照、素材存储/只读访问）；`news-sentiment/`（正文抽取/富化、评分与字段判读、幅度、触发/升级、信号、
+  自动分析、到达提醒、存储与设置、工作记录注入等）；`contracts/`（到达提醒句式、素材字段、质量口径、
+  预算限制、存储原因、工作记录内容、端口类型、UI 契约类型）；`square-hot-topics/`（采集器、作业、
+  巡榜/日摘要、批量处理、存储、只读工具）；末尾 13 个过渡转发。具体符号以文件为准，不在此复制清单。
+- `ui/index.ts`：渲染层入口（见上表）。
+
+## `contracts/` —— 跨域契约、端口与 UI 视图形状（11 个生产文件 + 1 个用例）
+
+| 文件 | 管什么 / 主要导出 |
 |---|---|
-| `index.ts` | 运行时唯一公开入口（主进程/服务/能力）：以本包直出符号为主，末尾是上述 13 个留底座过渡转发；不带 `.tsx`/CSS |
-| `ui/index.ts`（`@capabilities/intelligence/ui`） | 渲染层入口：只从无 node 的叶子模块转出渲染层要用的纯符号与类型（窗口常量、`usableTranslatedTitle`、`newsArrivalTemplates`、存储原因码、广场热点摘要槽位等），不经过 `index.ts` 的 node 存储图 |
-| `settings/` | 本包**全部设置界面**：舆情源项配置（4 条新闻源行/频率）＋内容处理屏（情绪评分模型开关/模型选择，从产品 `ProcessingSettingsPanel` 迁入）＋设置入口行；只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S2 批建 |
-| `judgement/` | 判读层：`impactRules/`（央行/交易所/行业/宏观/微观/监管/状态事件规则）、`sourceClassifiers/`、`sentimentScoring`、`buildSentimentSignals`、`buildAssessmentFromImpacts`、`symbolExposureMatcher`、`clusterResolver`、`intelligenceItemLabels` |
-| `schema/` | 判读产物 shape：`intelligenceAssessment`、`intelligenceImpact`、`intelligenceItem`、`intelligenceMetricEvent`、`intelligenceSentiment`、`newsSentiment` |
-| `news-sentiment/` | 新闻情绪域本体（当前范围）：设置/开关与 SQLite 存储（表结构、重建、保留期、坏链接退避）、条文抓取与抽取、条目判读与字段评分、幅度与升级/触发策略、到达提醒与通知文案、自动分析读口与触发器、查询/端口适配所需的域函数；含实现与用例 |
-| `square-hot-topics/` | 广场热点域（当前范围）：Binance Square 新闻抓取与解析、趋势 payload、采集器/作业/巡榜/批量处理/存储/工具读口与巡榜运行 |
-| `contracts/` | 跨域契约：到达提醒句式、材料字段、质量口径、评分配置、端口类型、存储原因码、工作记录内容、广场热点契约与巡榜策略 |
-| `store/` | 判读流水线快照（JSON/内存存储）与新闻素材存储/读访问 |
-| `agents/roles.ts` | 申猴（lead）+ 青尾 · 取数 / 墨尾 · 提炼（deputy）的包内声明；唯一真源在本包，产品名册双轨对账 |
-| `skills/news-sentiment-analysis/SKILL.md` | 随包搬入的申猴技能（内容原样） |
-| `capability.manifest.ts` | 能力包声明（纯数据） |
+| `newsArrivalSentences.ts` | 舆情到达桌面通知的成品句式：两语模板 `newsArrivalTemplates`（标题 `{来源名} · {条目标题}`、正文只写发布时间、方向不外显）、`renderNewsArrival`、`readerTimeLabel`、`NEWS_ARRIVAL_HEADLINE_LIMIT`（60）。产品 `notifications.ts` 从包根取模板（Node 侧，不碰 CSS）。 |
+| `newsBudgetLimits.ts`（+ `.test.ts`） | 新闻批量（扫描/一批信号成员数）的唯一样本上限 `newsBudgetLimits()`；按轮次挡的评分/富化额度已退役，这里不留配额。 |
+| `newsMaterialFields.ts` | 「一条新闻拆出来的素材」字段闭集 `newsMaterialFields` / `newsMaterialFieldOf` / `NewsMaterialRow` / `NewsMaterialSource`（`scoring` / `interpretation`）：一行一个字段，多值一行一个值。 |
+| `newsQualityCriteria.ts` | 一条解读算不算合格的判据 `newsQualityCriteria(language)`（新闻线/热点线共用，只给模型的要求，不含可在代码里拦的句式）。 |
+| `newsScoringLanguage.ts` | 本能力支持打分的语言联合 `NewsScoringLanguage` 与 `NEWS_SCORING_LANGUAGES`（`zh-CN` / `en-US`），与平台 `supportedLanguages` 反漂移；能力包不 import `@platform/settings`（G14）。 |
+| `newsSentimentPorts.ts` | 能力注入端口形状：`SourceInjectionPort`、`SourceCoveragePort`、`PipelineReadPort`、`SignalLedgerPort`、`AnalysisRunPort`、`SignalRequestPort`、`NewsSentimentIdentity`、`NotificationEventPort`；缺失一律 fail-closed。 |
+| `newsSentimentStorage.ts` | 舆情库打不开的三种原因 `NEWS_SENTIMENT_STORAGE_REASONS`（`version-newer` / `corrupt-quarantined` / `unavailable`）与消息分类 `newsSentimentStorageReasonOfMessage`；服务层与渲染层共用。 |
+| `newsSentimentUiContracts.ts` | 舆情可见面随包形状与客户端读口：8 个视图形状（`NewsSentimentItemView`、`NewsSentimentView`、`NewsSentimentItemDetail`、`NewsSentimentUnavailableView`、`NewsInterpretationReadResult`、`NewsInterpretationLastRun`、`NewsInterpretationEvidenceScope`、`NewsInterpretationReadView`）、`NewsSentimentClientPort`（7 方法）、`NewsInterpretationPort`（`read`/`request`/`readSummary`）、能力自持的 `NewsInterpretationRequestView`（9 个状态，码字段为 `string`）、`NewsInterpretationCopy` 与 `NewsInterpretationSectionProps`。**边界**：`NewsInterpretationRequestResult`、`NotReadyCode`、`FailedCode`、`InsufficientReason` 与入参校验留产品（IPC 写端点与主进程语义）。 |
+| `newsWorkLogContent.ts` | 一次新闻运行给殿汇报的对象/摘要拼法 `newsWorkLogContentOf` / `newsWorkLogSummaryOf` / `newsWorkLogTextOf`、`NEWS_DIRECTION_WORDS`；量级不进摘要。 |
+| `squareHotTopics.ts` | 广场热门话题契约：五种失败原因 `SQUARE_HOT_TOPICS_FAILURE_REASONS`（含 `proxy-not-configured` 与其它失败分开）、`SquareHotTopicRow` / `SquareHotTopicsCapture`、`squareHotTopicsPolicy`（30 分钟节流、旧数据容忍等）。 |
+| `squareHotTopicsPatrol.ts` | 「值得发帖」的唯一判据 `deservesPosting` 与重要性底线 `SQUARE_HOT_TOPICS_POSTING_IMPORTANCE_FLOOR`（3）；热点库与发帖线共用，不许各写一份。 |
 
-## 现状（2026-12-19）
+## `schema/` —— 判读产物与舆情记录形状（6 个文件）
 
-- `capability.manifest.ts` 仍为 **version 1**：只声明 `id` / `name` / `dependsOn: []` / `agents`。
-  `cards` / `sources` / `entrypoints` / `texts` 等字段仍待**最后一批**补齐并同步升 `version`——此刻写它们
-  会指向还不存在或未收口的包内文件，校验会红。
-- `capability.manifest.ts` 的 `agents` 与产品 `contracts/agentRoles.ts` 仍是双轨：包侧先声明，产品侧
-  运行时名册到 C3 才切到注册表；漂移由产品侧 `intelligencePackageManifest.test.ts` 钉住。
-- 产品侧仍保留 `service/intelligence/news-sentiment/` 的装配/编排与适配器（例如 `newsSentimentServices`、
-  `newsSentimentQuery`、`newsSentimentPortAdapters`）、`intelligenceModule.ts` / `bootstrap.ts` 的接线、
-  产品页面/文案表/通知事件键与工作记录声明；这些随后续批次收口，当前不归本包。
-- `ui/index.ts` 是渲染层唯一允许的取值入口（G16 要求）：渲染层不得从 `index.ts` 取值或引其传递图，
-  因为 `index.ts` 会带 `news-sentiment/` / `store/` 的 `node:*` 存储依赖。
+| 文件 | 管什么 |
+|---|---|
+| `intelligenceAssessment.ts` | 判读评估 `IntelligenceAssessment` / `IntelligenceAssessmentType`（`rule` / `ai`）。 |
+| `intelligenceImpact.ts` | 单条影响的形状 `IntelligenceImpact` / `IntelligenceImpactDraft` / `IntelligenceImpactEvidence` 与证据解析 `parseImpactEvidence`。 |
+| `intelligenceItem.ts` | 判读侧事件簇与条目 `IntelligenceItem` / `IntelligenceEventCluster`（`IntelligenceEventClusterStatus` / `Type`）；G11-5 按符号从 `data-sources` 切出，采集层的原始记录/修订仍留底座。 |
+| `intelligenceMetricEvent.ts` | 落库后的完整指标事件 `MetricIntelligenceEvent`（采集草稿 `MetricIntelligenceEventDraft` 在 `data-sources`）。 |
+| `intelligenceSentiment.ts` | 情绪聚合形状（`IntelligenceSentimentSignal/Aggregate/Label/Scope/Horizon`）与权重/时限常量（`HORIZON_MS`、`LABEL_BASE_SCORE`、`LAYER_WEIGHTS`、`SCOPE_WEIGHTS`、`TRUST_WEIGHTS`）。 |
+| `newsSentiment.ts` | 舆情稳定契约（471 行）：方向 `NewsPolarity`、引擎、符号（只 BTC/ETH）、实体类别与事件类闭集 `NEWS_SENTIMENT_EVENT_KINDS`、来源闭集/窗口、重要性与市场影响定义、模型失败码、`NewsDocumentRecord` / `NewsSentimentJudgment` / `NewsSentimentRecord` / `NewsSentimentQuery` / `NewsSentimentSettings(View)` / `NewsSentimentSourceReadiness` 等；渲染层需要的常量也从这里取（巡榜视图类型在 `news-sentiment/newsSentimentPatrolView.ts`）。 |
 
-维护者：殿开发（共享文件唯一写者）；本包 `capability.manifest.ts`、`index.ts`、`agents/`、`skills/`
+## `judgement/` —— 判读层（25 个生产文件 + 9 个用例）
+
+- 根下：`sentimentScoring.ts`（= 情绪信号评分、聚合与衰减）、`buildSentimentSignals.ts`（impact → 情绪信号、时间窗映射）、
+  `buildAssessmentFromImpacts.ts`（多条影响 → 判读评估，含中性评估）、`clusterResolver.ts`（按标题/实体/
+  事件类归并事件簇）、`symbolExposureMatcher.ts`（事件 → 关注标的/市场事件匹配；事件形状暂为本地镜像，
+  避免反向 import event-watch，G11 收口时改回引用）、`intelligenceItemLabels.ts`（处理标签序列化/解析、时间与
+  回填判定、文本清洗、评估状态类型）。
+- `impactRules/`：`impactRuleEngine.ts`（`evaluateImpact` 汇总入口）、`impactRuleTypes.ts`、
+  `impactRuleHelpers.ts`（证据构造与通胀类共用规则）、`impactClassifierHint.ts`（分类器提示的
+  方向/情绪/动作读取），以及七组规则：`centralBankImpactRules`、`exchangeAnnouncementImpactRules`、
+  `industryImpactRules`（现为空实现）、`macroImpactRules`（CPI/PCE/就业/收益率等）、
+  `marketStructureImpactRules`、`microImpactRules`、`regulatorImpactRules`、`statusIncidentImpactRules`。
+- `sourceClassifiers/`：`classifyParsedIntelligence.ts`（分发并富化分类结果，`SOURCE_CLASSIFIER_VERSION`）、
+  `sourceClassifierTypes.ts`（输入/结果/忽略原因码/caveat 形状），以及
+  `exchangeAnnouncementClassifier`、`fedTextClassifier`、`marketStructureMetricClassifier`、
+  `regulatorRelevanceClassifier`、`statusIncidentClassifier` 五个分类器。
+
+## `store/` —— 判定流水线快照与新闻素材（3 个生产文件 + 3 个用例）
+
+- `intelligencePipelineStateStorage.ts`：判读流水线快照形状 `IntelligencePipelineSnapshot` 与 JSON/内存
+  两种存储、同步读取与归一化。
+- `newsMaterialStore.ts`：新闻素材 SQLite 表（按字段一行一值，不存整段题面/答复），`createNewsMaterialStore`、
+  `createNewsMaterialStoreOrUndefined`、`readNewsMaterialsOf` 等。
+- `newsMaterialReadAccess.ts`：素材只读访问器（延迟开库、复用实例），三态结果 `materials` / `empty` /
+  `unreadable` 分开，不把「读不到」写成「没有」。
+
+## `news-sentiment/` —— 新闻情绪域本体（57 个生产文件 + 36 个用例）
+
+- **存储、迁移与设置**：`newsSentimentStore.ts`（SQLite 主存储、`newsSentimentStoragePolicy`、打开/读/写/聚合）、
+  `newsSentimentSchemaSql.ts`（建表/索引 SQL）、`newsSentimentRowMapping.ts`（行 ↔ 记录）、
+  `newsSentimentRecordValidation.ts`（记录/文档形状断言）、`newsSentimentStoreRecovery.ts`（隔离损坏库与重建）、
+  `newsSentimentV17Migration.ts`（v17 迁移：去掉 strength 的 NOT NULL）、`newsSentimentAuxStores.ts`
+  （升级表 + 模型健康表合建）、`newsSentimentDocumentStore.ts`、`newsSentimentEscalationStore.ts`、
+  `newsSentimentSettings.ts` / `newsSentimentSettingsStore.ts`（设置默认值、归一、补丁、模型解析与 JSON 存储）、
+  `newsSentimentModelHealth.ts` / `newsSentimentModelHealthStore.ts`（模型不可用暂停与持久健康状态）、
+  `newsAnalysisBaselineStore.ts`（自动分析冷启动基线）、`newsBodyUrlFailuresStore.ts`（正文 URL 连续失败
+  退避）、`newsSentimentRetention.ts`（保留期切点与清理目标）、`newsSentimentRecordBuilder.ts`
+  / `newsSentimentRules.ts`（记录构造与例行通知判据）。
+- **抓取、正文、翻译与素材**：`newsDocumentExtractor.ts`（HTML 正文抽取与可用性下限）、
+  `newsSentimentBodyGate.ts`（评分前正文闸：正文缺失升级给申猴，不拿标题硬猜）、
+  `binanceAnnouncementBody.ts`（币安公告 URL/正文提取）、`newsBodySuccessReport.ts`（正文成功率日报）、
+  `newsSentimentEnrichmentService.ts`（补正文服务）、`newsSentimentTranslationAdmission.ts`（翻译准入）、
+  `newsTitleLanguage.ts`（中文标题可用性）、`newsSentimentProperNames.ts`（专名纠错）、
+  `newsSentimentMaterialRows.ts`（评分素材行落库）、`newsSentimentFactsExtraction.ts`（事实抽取与未核验
+  事实名检查）、`newsSentimentEntities.ts`（实体解析/归一化）。
+- **判读、评分、模型与幅度**：`newsSentimentItemJudge.ts`（条目判读编排，字段提示词版本）、
+  `newsSentimentFieldQuestions.ts`（字段题面：事实/方向/主流/理由/标题/受众与 token 预算）、`newsSentimentFieldScoring.ts`（字段评分与失败码）、
+  `newsSentimentDirectionPrompt.ts` / `newsSentimentDirectionParsers.ts`（方向题面、事件类边界/反例、方向与
+  结论解析）、`newsSentimentImpactGradeQuestion.ts`（影响量级答案解析）、`newsSentimentModel.ts`（旧整块
+  模型消息与极性解析）、`newsSentimentLocalAsk.ts`（本地文本调用口）、`newsSentimentScoringLog.ts`
+  （评分日志与 sink）、`newsSentimentMagnitude.ts` / `newsSentimentMagnitudePrompt.ts` /
+  `newsSentimentMagnitudeReader.ts`（影响量级清单、权重、档位、闸门阈值与读口）、
+  `newsSentimentJudgementReader.ts`（按条读判读结果）、`newsSentimentReadiness.ts`（源/覆盖就绪度汇总）、
+  `newsSentimentAdmission.ts`（进不进评分/空态共用的唯一准入判据；OKX 只判三类公告）、
+  `newsSentimentQueryDiagnostics.ts`（查询失败日志）。
+- **身份、归并与查重**：`newsSentimentStoryKey.ts`（`storyKeyOf` / `itemIdOfStoryKey`、故事合并策略）、
+  `newsSentimentTitleLookup.ts`（按标题+时间回查 itemId）、`newsStoryPeerReader.ts`（同故事其他条目读口）。
+- **触发、升级、信号与自动分析**：`newsSentimentTriggerPolicy.ts`（触发/升级策略、键与防重键、可触发判据）、
+  `newsSentimentEventTriggers.ts`（事件触发判定）、`newsSentimentSignals.ts`（最近舆情读口与
+  `newsSentimentSignalOf` / 窗口/升级信号构造）、`newsSentimentAutoAnalysis.ts`（自动分析视图解析）、
+  `newsSentimentAutoAnalysisReader.ts`（端口注册与触发入口、待分析计数）。
+- **到达提醒与产品衔接件**：`newsArrivalNotice.ts`（到达通知判据、请求构造、提交）、
+  `newsSentimentNotificationPort.ts`（通知端口形状）、`newsSentimentPatrolView.ts`（巡榜视图类型）、
+  `workLogNewsJudgementInjection.ts`（工作记录注入申猴的记录库口径）。
+
+## `square-hot-topics/` —— 广场热点域（13 个生产文件 + 14 个用例）
+
+- 采集与解析：`binanceSquareNews.ts`（`binanceSquareNewsAdapter`：Square 新闻源适配器）、
+  `binanceSquareNewsParser.ts`（列表/响应解析与 raw 记录构造）、`squareTrendsPayload.ts`（趋势页 → 榜单行，
+  纯函数，失败方向可单测）、`squareHotTopicsCollector.ts`（真浏览器页面读取 → 一次抓取的分类与节流）。
+- 状态与作业：`squareHotTopicsLifecycle.ts`（热点状态机：新进/更新/重判）、
+  `squareHotTopicsJob.ts`（30 分钟一次的 `@platform/jobs` 作业定义与调度后缀 `collectSquareHotTopics`）、
+  `squareHotTopicsStore.ts`（SQLite 主存储与展示判定）、`squareHotTopicsPatrolStore.ts`（巡榜/日摘要存储）。
+- 巡榜、处理与读口：`squareHotTopicsPatrol.ts`（榜单变化、值得深读、值得发帖、每日综述时段）、
+  `squareHotTopicsPatrolRun.ts`（巡榜与每日综述运行）、`squareHotTopicsProcessing.ts`（批量分类/解读处理，
+  `SquareHotTopicsAskPort`）、`squareHotTopicsPrompts.ts`（分类 6 问 + 解读 3 问提示词与阈值）、
+  `squareHotTopicsTool.ts`（只读工具读口 `handleGetSquareHotTopics` / `setSquareHotTopicsReader`；
+  不触发抓取，交 `capturedAt` / `stale`）。
+
+## `settings/` —— 本包全部设置界面（11 个文件）
+
+- `NewsSourcesSettings.tsx`：舆情源项配置面——四个新闻源（SEC / CoinDesk / 币安公告 / OKX 公告）的行、
+  开关与采集频率档；复用 `@capabilities/data-sources/ui` 的 `BusinessSettingsContent` / `SourcesUiProvider`，
+  读写走能力自有客户端与运行时。
+- `newsSourcesModel.ts`：四个新闻源数据（`newsSentimentSourceModule`，模块 id `news`、四格 `cellKey` 显式等于
+  sourceId、`cellId` 形如 `news:<sourceId>`、`sourceRows` 模板 `setting:sources.enabled@<sourceId>` /
+  `setting:sources.collection-preset@<sourceId>`）与 `readNewsSourceCadence`（按作业 id 的 `:<sourceId>` 后缀
+  匹配节奏读数）。
+- `newsSourcesRuntime.ts`：`data-sources` 的 `SourcesUiRuntime` 在舆情这一面的最小实现（只写方法 id，
+  不写产品 id）；`newsSourcesClient.ts`：源项设置客户端（`intelligenceSources.getSettingsView` /
+  `listProfiles` / `saveProfile`、`intelligence.readCellEnabled` / `setCellEnabled`，经
+  `invokeRegisteredMethod` 查生成路由表）。
+- `useNewsSourceCadence.ts`：`window.platform.jobs.listSchedules()` 的节奏读数 hook（读不到按整批
+  「读不到」）。
+- `ProcessingSettingsPanel.tsx`：配置抽屉「内容处理」屏——翻译偏好 + 情绪评分（模型开关与模型下拉），
+  读写 `intelligence.getNewsSentimentSettings` / `saveNewsSentimentSettings`，打开模型设置走平台
+  `navigateTo({ page: 'settings', panel: 'models' })`。
+- `ProcessingEntryRow.tsx`：舆情源项卡里的「内容处理」入口行（整行可点，`onOpen` 由宿主给）。
+- `newsSentimentSettingsClient.ts`：内容处理设置客户端（两个方法 id）。
+- `newsSentimentSettingsText.ts`：设置面自持文案表（54 个键 × 两语，键路径与产品旧表一致；另 4 个源名
+  `newsSentimentSourceNames`）与 `resolveNewsSentimentSettingsText`。
+- `ProcessingSettingsPanel.css`、`processingEntryRow.css`：设置面样式。
+
+**加载路径**：生成表 `capabilities/generated/capabilitySettingsLoaders.ts` 有
+`intelligence/news-sources` 与 `intelligence/content-processing` 两条，均懒加载
+`@capabilities/intelligence/ui` 上的同名导出；`capabilities/generated/capabilityRegistry.ts` 的
+`intelligence` 条目携带 manifest v4（含两条 `settings`）。生成物归注册表线，本线改 manifest 后只在
+工作区跑 `pnpm generate:capabilities` 核对 diff，不手改、不夹带别线。
+
+## `ui/` —— 渲染层（`ui/index.ts` + `ui/news-sentiment/` 27 个生产/资源文件 + 9 个用例）
+
+- 入口：`ui/index.ts` 是唯一跨根渲染入口；`ui/news-sentiment/index.ts` 是包内小桶（被 `ui/index.ts` 转出）。
+- 组件：`NewsSentimentFeature.tsx`（卡片 + 抽屉 + 模型设置的主组件，读取只经 `useNewsSentiment`）、
+  `NewsSentimentCard.tsx`（看板卡，首屏与「加载更多」步长 30）、`NewsSentimentDrawer.tsx`（全量抽屉，
+  含右键菜单与解释/巡榜入口）、`NewsSentimentDrawerFilters.tsx` / `NewsSentimentDrawerList.tsx` /
+  `NewsSentimentDrawerToolbar.tsx`、`NewsSentimentAvailability.tsx`（缺失/停用/读不到三态）、
+  `NewsSentimentInterpretation.tsx`、`HotTopicsPatrolPanel.tsx`（巡榜/日摘要面板，在抽屉内用）。
+- 运行时注入：`runtime.ts` 定义 `NewsSentimentUiRuntime` 五项——`text(key, params?)`、
+  `sentimentClient`（`NewsSentimentClientPort`）、`interpretationClient`（`NewsInterpretationPort`）、
+  `interpretationCopy`、可选 `aiInterpretationSlot`（缺省整节不画）；`NewsSentimentUiProvider` /
+  `useNewsSentimentUi` 把产品注入值交给组件树，能力包内不构造运行时。
+- hook：`useNewsSentiment.ts`（窗口/列表/刷新重试）、`useNewsSentimentItemDetail.ts`（抽屉正文单条读）、
+  `useNewsInterpretationRead.ts`、`useNewsInterpretationView.ts`（解释轮询与等待）。
+- 纯逻辑与常量：`types.ts`（`NewsSentimentFilters`）、`newsSentimentFilters.ts`、`newsSentimentDriverOrder.ts`
+  （排序：发布时间倒序 → 强度×置信度，缺失不按 0）、`newsSentimentEmptyState.ts`（五种空态归因）、
+  `newsSentimentFreshness.ts`（过期阈值）、`newsSentimentTimeout.ts`、`newsSentimentDrawerModel.ts`、
+  `newsSentimentIconText.ts`（图标按钮文案键闭集）、`newsSentimentAutoAnalysisCopy.ts`
+  （自动分析到哪一步）、`newsSentimentInterpretationMenu.ts`（AI 解读菜单项四态）。
+- 样式：`newsSentiment.css`、`sourceAvailability.css`。
+
+## `agents/` 与 `skills/`
+
+- `agents/roles.ts`：申猴（`zodiac-monkey`，`lead`，`violet`，`order: 900`，技能
+  `news-sentiment-analysis` / `plain-speech`）+ 青尾 · 取数（`zodiac-monkey-fetch`，`order: 901`）+
+  墨尾 · 提炼（`zodiac-monkey-digest`，`order: 902`）的纯数据声明；两位小弟归申猴。
+- `skills/news-sentiment-analysis/SKILL.md`：申猴的舆情解读与定时巡热点写法；产品
+  `contracts/agentSkills.ts` 的 `news-sentiment-analysis-skill-v1` 行 `module` 指
+  `@capabilities/intelligence/skills/news-sentiment-analysis`，产品目录不再留副本。
+
+## 仍留产品侧（与到期条件）
+
+- **角色名册与技能注册（双轨到 C3）**：`contracts/agentRoles.ts` 的申猴/青尾/墨尾三行仍是运行时写校验名册，
+  `contracts/agentSkills.ts` 的 `news-sentiment-analysis-skill-v1` 行仍在；**到期**：C3 注册表切换后删产品行。
+  漂移由 `contracts/intelligencePackageManifest.test.ts` 钉住（agent 名单/主人/显示字段/技能路径/无产品 id），
+  `agents/agents/monkeyRoles.test.ts` 读本包 SKILL.md 核职责与「抓取不归它」。
+- **产品转发壳（到 C8/S10）**：
+  - `desktop/pages/intelligence/ProcessingSettingsPanel.tsx`、`ProcessingEntryRow.tsx` 只转发
+    `@capabilities/intelligence/ui`（旧看板设置抽屉 `DashboardSettingsDrawer.tsx` /
+    `CryptoIntelligenceDashboard.tsx` / 看板页接线仍用旧容器，S10 才切入口并删旧抽屉）。**到期**：S10 切换后删壳与旧调用；
+  - 类型再导出（消费者零改动、不留第二份定义）：`service/intelligence/news-sentiment/newsSentimentQuery.ts`
+    （三个视图形状）、`desktop/shared/ipc/newsSentimentClient.ts`（`NewsSentimentUnavailableView`）、
+    `contracts/marketAnalysisIpcContracts.ts`（`NewsInterpretationEvidenceScope/LastRun/ReadResult`；
+    请求结果与 `NotReadyCode`/`FailedCode`/`InsufficientReason` 留产品）、
+    `desktop/shared/ipc/newsInterpretationClient.ts`（`NewsInterpretationReadView`）。**到期**：各文件所属收口批次
+    删壳，消费者改直取 `@capabilities/intelligence` / `/ui`。
+- **产品服务与装配（装配与产品身份留产品）**：`service/intelligence/news-sentiment/` 的
+  `newsSentimentServices.ts`（评分/补正文/查询/自动分析装配）、`newsSentimentScoringService.ts`（评分编排）、
+  `newsSentimentQuery.ts`（读时聚合 `createNewsSentimentQuery`）、`newsSentimentPortAdapters.ts`
+  （源目录/覆盖/管线/信号账本/通知等端口的产品适配器）；`intelligenceModuleNewsSentiment.ts` 及
+  `intelligenceModule*.ts`、`bootstrap.ts`（模块装配、store/job/reader 接线）；`ipc/registerIntelligenceIpc.ts` /
+  `registerIntelligenceSourcesIpc.ts` 与 `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端
+  `invokeRegisteredMethod` 查生成路由表）；`service/intelligence/analysis/*` 的新闻解读请求/准入/轮次编排；
+  `contracts/newsInterpretationContracts.ts`、`newsInterpretationTemplateText.ts` 与
+  `desktop/shared/i18n/newsInterpretationResultCopy.ts`（解读请求/结果码表与文案）。**到期**：平台接管方法注册/
+  能力编排，或后续批次收口时再搬；在此之前只经端口注入能力包。
+- **产品页面、运行时注入与文案（挂载位与产品文案表）**：
+  - `MarketAnalysisAgentWorkspace.tsx` 挂 `NewsSentimentFeature` 并注入五项运行时：`text`（产品
+    `resolveProductText` 同源解析器）、`sentimentClient`（`newsSentimentClient` 实现 7 方法）、
+    `interpretationClient`（`read` / `requestNewsInterpretation` / `readInterpretationSummary`）、
+    `interpretationCopy`（`newsInterpretationResultCopy`）、`aiInterpretationSlot`（
+    `desktop/features/shared/AiInterpretationSection.tsx`，留产品，缺省不画）。
+  - `desktop/shared/i18n/productText.ts` 与 `desktop/shared/i18n/text/notifications.ts`（后者从包根取
+    `newsArrivalTemplates`）；本包 `settings/newsSentimentSettingsText.ts` 是设置面自持文案，产品旧表已按
+    S9 删过一批已由能力接管的键，剩余旧抽屉/预览/站点源页仍读的键（如 `configDrawer.menus.processing`、
+    `rows.sentimentModel`、`reasonAria`、`newsSentiment.settingsModal`）**到期**：S10 删旧抽屉/旧调用后删。
+  - 通知事件键：`contracts/notificationEventKeys.ts`（`market-intelligence.news.item-arrived`、
+    `OPEN_SENTIMENT_ACTION_KEY`）、`contracts/newsArrivalNotificationEvents.ts`、`intelligenceNotificationTest.ts`
+    留产品（事件键归产品/平台通知目录）。
+  - 站点源页与旧设置容器：`desktop/settings/intelligence-sources/`（`sourcesUiRuntime.ts`、
+    `dashboardSourceModules.ts`、`sourceSettingRows.ts` 等站点级配置 UI 与旧看板模块表）留产品；站点级源目录
+    `service/intelligence/application/sourceCatalog.ts`、`providerRegistry.ts` 与 `product.manifest.ts` 的源/工具
+    声明留产品（AGENTS 规定源注册表在产品；manifest 四个 `sources` 只是能力名下的源项声明）。
+  - 广场热点工具接线：`tools/square-hot-topics.ts`、`product-tools/registerIntelligenceProductTools.ts`
+    （调包内 `handleGetSquareHotTopics`）、`agent-capabilities/handlerRegistry.ts` / `capabilityCatalog.ts`
+    / `product.manifest.ts` 的工具声明；读口由 `intelligenceModuleNewsSentiment.ts` 的
+    `setSquareHotTopicsReader` 装配。
+  - 产品侧集成/守卫用例（使用真 `productText` / 真 IPC 客户端）：`desktop/features/industry/news-sentiment/`
+    的 4 个用例、`ProcessingSettingsPanel.test.tsx`、`drawerTranslationDom/Placement/drawerScreenImports`、
+    `intelligencePackageManifest.test.ts`、`newsSentimentTierWords.test.ts` 等留产品。
+
+## 守卫与验证
+
+- `platform/product-registry/dataLayerBoundary.test.ts`：G2（能力不 import 产品、不点名产品 id）、
+  G3（跨根只走 `index.ts` / `ui/index.ts`）、G5（允许 UI，仍禁产品/壳内部）、G6（不直连网络）、
+  G11（data-sources 不反向 import 本包）、G12（主进程不 import 能力 `ui/` / `settings/`）、
+  G13、G14（本包不依赖 `@platform/settings`）、G15′/G15″（`ui/index.ts` 与 `settings/**` 传递闭包无
+  `node:*`、不引自己 `index.ts`）、G17、G18（舆情 UI 不命中 `@products/`、`products/`、`window.`、
+  `@platform/desktop/preload`）。
+- `platform/capability-registry`：G8 注册表同步、G10 manifest 校验（`sources` / `settings`：
+  `component` 在 `./settings/` 下且文件存在、`sources` 是 manifest `sources` 非空去重子集且一源项一声明、
+  `cards` / `entrypoints` 等）。
+- 包内用例：`capabilities/intelligence/**/*.test.ts(x)`（72 个文件；其中 `news-sentiment/` 36、
+  `square-hot-topics/` 14、`judgement/` 9、`ui/news-sentiment/` 9、`store/` 3、`contracts/` 1）。
+- 常用检查：`pnpm exec vitest run capabilities/intelligence`、`pnpm typecheck:products`、
+  `pnpm exec vitest run platform/product-registry/dataLayerBoundary.test.ts platform/capability-registry`、
+  `pnpm generate:capabilities`（只核对生成物，不提交别线生成物）。
+
+维护者：殿开发（共享文件与生成物唯一写者）；本包 `capability.manifest.ts`、`index.ts`、`agents/`、`skills/`
 由申猴单写。
