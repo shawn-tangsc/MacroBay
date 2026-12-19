@@ -586,7 +586,11 @@ export const capabilityRegistry = [
             "en-US": "Macro research"
           },
           "color": "periwinkle",
-          "order": 500
+          "order": 500,
+          "skills": [
+            "macro-event-analysis",
+            "plain-speech"
+          ]
         }
       ],
       "texts": {

@@ -24,7 +24,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'macro-event-analysis-skill-v1',
     title: '宏观事件分析',
     description: '按一场发布的实际值、预期与前值做条件式判断，写法与五段话术（用户 2026-11-27）。',
-    module: './agents/skills/macro-event-analysis'
+    module: '@capabilities/macro-research/skills/macro-event-analysis'
   },
   {
     id: 'news-sentiment-analysis-skill-v1',

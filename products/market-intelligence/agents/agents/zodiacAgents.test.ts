@@ -852,7 +852,7 @@ describe('十二生肖智能体', () => {
 
     // 文本独立：不是复制粘贴的同一份，也不引用辰龙那份 skill 的 id。
     const oxText = readFileSync(skillFile('ox-macro-event-analysis'), 'utf8')
-    const dragonText = readFileSync(join(SKILLS_DIR, 'macro-event-analysis', 'SKILL.md'), 'utf8')
+    const dragonText = readFileSync(skillFile('macro-event-analysis'), 'utf8')
     expect(oxText).not.toBe(dragonText)
     expect(oxText).not.toContain(dragonSkillId)
     expect(oxText).not.toContain('固定七步')

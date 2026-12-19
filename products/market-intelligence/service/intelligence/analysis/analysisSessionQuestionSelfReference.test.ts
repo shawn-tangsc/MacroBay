@@ -82,7 +82,7 @@ describe('运行时代码拼出来的句子也不许自指', () => {
  * 这是**我们自己的文案**守卫，不是对模型输出做词表校验。
  */
 describe('技能文档不许要求罗列指标', () => {
-  const skill = readFileSync(new URL('../../../agents/skills/macro-event-analysis/SKILL.md', import.meta.url), 'utf8')
+  const skill = readFileSync(new URL('../../../../../capabilities/macro-research/skills/macro-event-analysis/SKILL.md', import.meta.url), 'utf8')
 
   it('does not ask for a metric-by-metric listing any more', () => {
     for (const banned of ['对比预期与前值', '五段顺序']) {

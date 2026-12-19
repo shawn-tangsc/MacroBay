@@ -25,6 +25,7 @@ export const macroResearchAgentDeclarations: readonly MacroResearchAgentDeclarat
     id: MACRO_RESEARCH_DRAGON_AGENT_ID, role: 'lead' as const,
     title: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }),
     roleTitle: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
-    color: 'periwinkle', order: 500
+    color: 'periwinkle', order: 500,
+    skills: Object.freeze(['macro-event-analysis', 'plain-speech'])
   })
 ])

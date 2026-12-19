@@ -15,7 +15,7 @@ import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-
  *
  * 下面每条都是可判的：改坏一处就红。
  */
-const SKILL = readFileSync(join(import.meta.dirname, '..', 'skills', 'macro-event-analysis', 'SKILL.md'), 'utf8')
+const SKILL = readFileSync(join(import.meta.dirname, '../../../../capabilities/macro-research/skills/macro-event-analysis/SKILL.md'), 'utf8')
 
 /**
  * 这一场发布的**四段叙述顺序**（`3c261f884` 改的口径：这场发布 / 关键变量 / 传导与定价 / 情景与动作）。
