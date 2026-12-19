@@ -50,8 +50,8 @@
 | `sessionOpenSlices.ts` | 盘口旧切片函数 `sessionOpenSlicesOf` + `SessionOpenSliceFact`：Q1=8h 收益、Q2=持仓/费率/ETF/情绪/偏斜、Q3=只认还没到点的日历事件（`scheduled-at` > asOf） | 仅包内/产品旧测试在用；运行时切片由产品 `profileSlicesOf` 按 `sessionOpenProfile.questions[].metrics` 做 |
 | `sessionOpenContext.ts` | `analysisSessionContext` 三场常态（asia/europe/us 的流动性、波动、驱动、checkpoints）、`sessionBriefForTriggerKey`、`analysisSessionPromptRules`（先验不是结论） | 产品 `analysisModelPrompt.ts`（组装 session 段）与 `analysisOrchestrator` |
 | `sessionOpenPlanPrompt.ts` | `buildSessionOpenActionMessages`：第二轮只问两段动作（建议 / 避免），不重发快照 | 产品 `analysisOrchestrator` 第二轮 |
-| `sessionOpenPlanRound.ts` | `runSessionPlanRound` / `sessionPlanFrom` / `sessionPlanGap` / `SessionPlanRoundOutcome`：第二轮的调用与结果判定（两段齐合入、缺段拒收、没跑起来写缺口）；A3 从产品 `analysisSessionPlanRound.ts` 搬入 | 产品 `analysisOrchestrator` / `analysisOrchestratorDeps`（改引本包入口；产品旧路径 `analysisSessionPlanRound.ts` 留转发壳） |
-| `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `analysisOutputValidator`、`analysisSessionPlanRound`；包内 `sessionOpenWorkLog` 同判据 |
+| `sessionOpenPlanRound.ts` | `runSessionPlanRound` / `sessionPlanFrom` / `sessionPlanGap` / `SessionPlanRoundOutcome`：第二轮的调用与结果判定（两段齐合入、缺段拒收、没跑起来写缺口）；A3 从产品 `analysisSessionPlanRound.ts` 搬入 | 产品 `analysisOrchestrator` / `analysisOrchestratorDeps`（改引本包入口；旧产品路径已删） |
+| `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `analysisOutputValidator`；包内 `sessionOpenWorkLog`、`sessionOpenPlanRound` 同判据 |
 | `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `analysisOrchestrator`（上一盘的读数） |
 | `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 产品时间轴 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
 | `sessionOpenReadings.ts` | `sessionOpenReadingOwners`（读数 → 归属能力）、`sessionOpenReadingCapabilities`、`sessionOpenReadingOwnerOf`；`dependsOn` 与它一致 | 守卫 `sessionOpenReadings.test.ts`；供后续接线查归属 |
@@ -75,7 +75,7 @@
 
 | 文件 | 管什么 / 导出 | 谁在调 |
 |---|---|---|
-| `sessionOpenWorkLog.ts` | `SESSION_OPEN_SUMMARY_MISSING`（缺口句，点名 8 小时不全；诊断码不上屏）、`sessionOpenWorkLogSummary`（`sessionNarrative` 的前两段，原样搬、不裁句）、同判据 `isSessionOpenTrigger`（包入口转出的是 `analysis/sessionOpenPlanRule` 那一份，同一判据） | 产品 `workLogRunContent` / `workLogLateRows`；包内 `sessionOpenRowContent` |
+| `sessionOpenWorkLog.ts` | `SESSION_OPEN_SUMMARY_MISSING`（缺口句，点名 8 小时不全；诊断码不上屏）、`sessionOpenWorkLogSummary`（`sessionNarrative` 的前两段，原样搬、不裁句）、同判据 `isSessionOpenTrigger`（包入口转出的是 `analysis/sessionOpenPlanRule` 那一份，同一判据） | 产品 `workLogRunContent`；包内 `sessionOpenRowContent` |
 | `sessionOpenRowContent.ts` | `sessionOpenRowContent` / `SessionOpenRowRun` / `SessionOpenRowContent`：盘口成功行的 payload 只写 `summary`（前两段）、`session`（从触发键推三场）、`queuedAt`（UTC 原值）；**不存** `lateCatchUp` 布尔（换时区会打架，殿读口按当前读者时区现算）、**不写** `focusRef`（无生产者）；摘要缺失时只记具名诊断 `MI_WORKLOG_SUMMARY_MISSING` | 产品 `store/workLogRunContent.ts` 的酉鸡分支 |
 | `roosterRecord.ts` | `roosterActorDeclaration`（`WorkLogActorDeclaration`）：酉鸡记录结构，`payloadSchemaVersion: 2`，三格 `session` / `lateCatchUp`（读口现算）/ `focusRef`（保留缺口，无生产者无读口），`labelKeys` 与 `valueKeys` 两语 | 产品写点与殿读口经本包公开入口读取；详情按这份结构显示 |
 | `sessionOpenWorkLog.test.ts` | 对应 `sessionOpenWorkLog.ts`：摘要只取前两段、空白段当没有、两段全缺返回 undefined（不写「无数据」）、缺口句点名 8 小时、三键闭集 | 随包 |
@@ -109,19 +109,16 @@
   `agents/roles.ts` / `skills/session-open/`，能力注册表统一读取；对齐由
   `marketOpenPackageManifest.test.ts`（角色/技能/元数据）与
   `sessionOpenSkillDataSources.test.ts`（技能引用）钉住。
-- **旧工作记录转发壳**：已在 C8 删除；角色声明与记录内容由本包直接提供。
-  2. `store/workLogWritePoints.ts:20` 仍从 `./workLogLateRows` 引 `sessionOpenRowContent`（未使用）；
-     改指 `@capabilities/market-open` 或删后，**到期删** `store/workLogLateRows.ts` 顶部那行对包的转发导出。
+- **旧工作记录与分析转发壳**：均已在 C8/A3 删除；角色声明、记录内容与分析判定由本包直接提供。
 - **产品读/写接线**：`store/workLogRunContent.ts`（调 `isSessionOpenTrigger`/`sessionOpenRowContent`）、
   `store/workLogReader.ts`（`computedLateCatchUpOf` 调 `sessionSlotCatchUpOf` 现算）、
-  `store/workLogLateRows.ts`（丑牛 W7/W8 同行，保原样）、`jobs/registerMarketAnalysisRuntime.ts` 与
-  `jobs/registerMarketAnalysisJobs.ts`（job 注册与 tick 组装，平台按 manifest `jobs` 注册前留产品）。
+  `jobs/registerMarketAnalysisRuntime.ts` 与 `jobs/registerMarketAnalysisJobs.ts`
+  （job 注册与 tick 组装，平台按 manifest `jobs` 注册前留产品）。
 - **分析编排留产品**：`analysisSessionProfiles.ts`（注册表，只 import 包的 `sessionOpenProfile`）、
   `analysisSessionDialogueRun|Execution|Record`、`analysisOrchestrator` / `analysisOrchestratorDeps`、
-  `analysisOutputValidator`、`analysisSessionPlanRound`、`analysisModelPrompt`、`analysisSignificancePolicy`、
+  `analysisOutputValidator`、`analysisModelPrompt`、`analysisSignificancePolicy`、
   `analysisTriggerSourcePolicy`、`triggerStatusProjection` —— 均直接引 `@capabilities/market-open` 或
-  `@capabilities/shared-contracts`，本包不反向引用。`analysisSessionPlanRound.ts` 只是 A3 留下的转发壳，
-  C8 删旧时删。
+  `@capabilities/shared-contracts`，本包不反向引用。
 - **文案与界面**：`desktop/shared/i18n/productText.ts`（`triggerStatus` 盘的槽位词、`scheduledOpen` 类名等）、
   `desktop/shared/i18n/text/pages/workLog.ts`（`title.rooster.*`、`field.rooster.*`）、
   `MarketAnalysisTimeline.tsx` / `AnalysisConclusionDetail.tsx` / `AnalysisTriggerStatusLine.tsx` /
