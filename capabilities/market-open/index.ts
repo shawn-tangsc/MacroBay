@@ -1,0 +1,12 @@
+/**
+ * market-open 能力（酉鸡 · 开盘钟楼）的公开入口。
+ *
+ * 主进程/服务的唯一运行时入口：只导出声明与纯判定/服务（不导出 `.tsx`/CSS；渲染层走 `./ui`）。
+ * 逐层加导出：① 声明与角色；② profile/问题/切片/上下文/plan；③ jobs；④ 记录内容；⑤ skills。
+ */
+export { marketOpenCapabilityManifest, type MarketOpenCapabilityManifest } from './capability.manifest'
+export {
+  MARKET_OPEN_ROOSTER_AGENT_ID,
+  marketOpenAgentDeclarations,
+  type MarketOpenAgentDeclaration
+} from './agents/roles'

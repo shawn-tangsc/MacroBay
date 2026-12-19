@@ -1,0 +1,39 @@
+/**
+ * market-open（酉鸡 · 开盘钟楼）的能力包声明（设计 §11.5 / §4 #10）。
+ *
+ * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
+ *
+ * 现阶段（2026-12-19，① 契约/声明）：
+ * - `agents` 的唯一真源是 `agents/roles.ts`（双轨：产品 `contracts/agentRoles.ts` 仍是运行时名册，
+ *   C3 才切注册表；漂移由产品侧 `marketOpenPackageManifest.test.ts` 钉住）。
+ * - `dependsOn` 写的是盘口每问白名单实际要读的能力：行情窗口（market-watch）、持仓与费率
+ *   （derivatives）、ETF 净流（funds-ledger）、情绪与期权偏斜（sentiment）、日历事件（event-watch）。
+ * - `skills` / `cards` / `surfaces` / `texts` 随各自层补（⑤ / ⑦），文件没到位前不声明假入口。
+ * - 读者无可配设置：三场开盘时刻固定、分析总开关是产品级，不建 `settings/`。
+ */
+import {
+  MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration
+} from './agents/roles'
+
+export { MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration }
+
+export type MarketOpenCapabilityManifest = Readonly<{
+  id: string
+  version: number
+  name: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  summary: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  dependsOn: readonly string[]
+  agents: readonly MarketOpenAgentDeclaration[]
+}>
+
+export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
+  id: 'market-open',
+  version: 1,
+  name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
+  summary: Object.freeze({
+    'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
+    'en-US': 'The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do.'
+  }),
+  dependsOn: Object.freeze(['market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch']),
+  agents: marketOpenAgentDeclarations
+})
