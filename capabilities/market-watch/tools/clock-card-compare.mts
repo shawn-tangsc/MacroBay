@@ -1,5 +1,5 @@
 /**
- * 时钟卡「计算值」对照脚本。
+ * 时钟卡「计算值」对照脚本（子鼠 · 市场状态的看板卡时钟部分）。
  *
  * 用途：把原型的实际计算样式与实现的算一遍，逐项三元组对比——不是看截图。
  * 量法：无头 Chrome 打开两个页面，页面内脚本对同一批元素取 `getComputedStyle`，
@@ -8,14 +8,23 @@
  * 允许的差异只有五项（用户 2026-11-15 定）：示例数据、文案抽 i18n、class 作用域、
  * 接真实数据、无障碍属性。数据驱动的项（牌的 left/top/opacity、牌上文字）单列为
  * 「数据项」，不参与样式判等，但要逐条打印出来核对。
+ *
+ * 用法（任意目录）：
+ *   pnpm exec tsx capabilities/market-watch/tools/clock-card-compare.mts [原型 HTML 路径]
+ * 没给原型路径时读仓库内 `docs-private/05-desktop/ui-audit/prototypes/FINAL-时钟卡-实现依据.html`。
+ * `MACROBAY_CHROME_PATH` 可指定 Chrome 可执行文件（默认 macOS 安装路径）。
+ * 临时页写在操作系统临时目录，不读也不写任何用户数据目录。
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const ROOT = process.cwd()
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+const CHROME = process.env.MACROBAY_CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
-const PROTO = `${ROOT}/docs-private/05-desktop/ui-audit/prototypes/FINAL-时钟卡-实现依据.html`
+const PROTO = process.argv[2] ?? join(REPO_ROOT, 'docs-private/05-desktop/ui-audit/prototypes/FINAL-时钟卡-实现依据.html')
 
 /** 原型选择器 → 实现选择器；两边取同一批属性。 */
 const SELECTORS: ReadonlyArray<readonly [string, string, string]> = [
@@ -92,9 +101,9 @@ function implementationPage(model: Readonly<{ withIcon: boolean }>): string {
   const plaque = (zone: 'past' | 'future', name: string, value: string, x: number, y: number, opacity: number, center = false) =>
     `<div class="mi-clock__node${zone === 'past' ? ' mi-clock__node--past' : ''}"${center ? ' data-center="true"' : ''} style="left:${x}px;top:${y}px;--o:${opacity}"><span>${name}</span><b>${value}</b></div>`
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<link rel="stylesheet" href="file://${ROOT}/platform/ui/tokens/tokens.css">
-<link rel="stylesheet" href="file://${ROOT}/apps/desktop-shell/src/renderer/src/styles.css">
-<link rel="stylesheet" href="file://${ROOT}/capabilities/event-watch/ui/clock/clockCard.css">
+<link rel="stylesheet" href="${pathToFileURL(join(REPO_ROOT, 'platform/ui/tokens/tokens.css')).href}">
+<link rel="stylesheet" href="${pathToFileURL(join(REPO_ROOT, 'apps/desktop-shell/src/renderer/src/styles.css')).href}">
+<link rel="stylesheet" href="${pathToFileURL(join(REPO_ROOT, 'capabilities/event-watch/ui/clock/clockCard.css')).href}">
 <style>html,body{margin:0;background:var(--bg);color:var(--text);font:400 var(--font-body)/1.5 -apple-system,"PingFang SC",sans-serif}body{padding:20px;display:grid;justify-items:center}</style>
 </head><body>
 <section class="mi-clock">
@@ -125,16 +134,24 @@ function implementationPage(model: Readonly<{ withIcon: boolean }>): string {
 
 async function main(): Promise<void> {
   const proto = readFileSync(PROTO, 'utf8').replace('</body>', `<script>${MEASURE_SCRIPT(SELECTORS, PROPERTIES, 'proto')}</script></body>`)
-  const protoPath = '/tmp/clock-proto.html'
-  const implPath = '/tmp/clock-impl.html'
-  const implNoIconPath = '/tmp/clock-impl-noicon.html'
+  const workDir = mkdtempSync(join(tmpdir(), 'clock-card-compare-'))
+  const protoPath = join(workDir, 'clock-proto.html')
+  const implPath = join(workDir, 'clock-impl.html')
+  const implNoIconPath = join(workDir, 'clock-impl-noicon.html')
   writeFileSync(protoPath, proto)
   writeFileSync(implPath, implementationPage({ withIcon: true }))
   writeFileSync(implNoIconPath, implementationPage({ withIcon: false }))
 
-  const [protoValues, implValues, implNoIconValues] = await Promise.all([
-    measure(protoPath), measure(implPath), measure(implNoIconPath)
-  ])
+  let protoValues: Map<string, string>
+  let implValues: Map<string, string>
+  let implNoIconValues: Map<string, string>
+  try {
+    [protoValues, implValues, implNoIconValues] = await Promise.all([
+      measure(protoPath), measure(implPath), measure(implNoIconPath)
+    ])
+  } finally {
+    rmSync(workDir, { recursive: true, force: true })
+  }
 
   // 数据项：牌的挂点与透明度由数据算，原型那组是示例数据 → 单列，不参与判等。
   // 数据驱动的项：牌的挂点与透明度（原型是示例数据、实现是真数据），
