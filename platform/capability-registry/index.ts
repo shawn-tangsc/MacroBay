@@ -2,6 +2,7 @@ export type {
   CapabilityAccess, CapabilityAgentDeclaration, CapabilityAgentRole, CapabilityCardDeclaration,
   CapabilityEntrypointDeclaration, CapabilityJobDeclaration, CapabilityManifest, CapabilityModuleRef,
   CapabilitySettingDeclaration, CapabilitySourceDeclaration, CapabilitySurfaceDeclaration, CapabilityTextsDeclaration,
+  CapabilityToolDeclaration,
   GeneratedCapabilityEntry
 } from './types'
 export {
@@ -14,12 +15,12 @@ export {
 } from './validate'
 export {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
+  renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from './render'
 export {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
   CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
-  auditCapabilitySources, generateCapabilityRegistry,
+  CAPABILITY_TOOLS_PATH, auditCapabilitySources, auditCapabilityTools, generateCapabilityRegistry,
   type BuildCapabilityRegistryResult, type GenerateCapabilityRegistryOptions,
   type GenerateCapabilityRegistryResult
 } from './generate'

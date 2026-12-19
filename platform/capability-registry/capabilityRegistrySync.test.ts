@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
   CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
-  auditCapabilitySources, discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
+  CAPABILITY_TOOLS_PATH, auditCapabilitySources, discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
   renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
+  renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from '@platform/capability-registry'
 
 /**
@@ -35,7 +35,7 @@ describe('G8 capability registry consistency guard', () => {
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -81,6 +81,14 @@ describe('G8 capability registry consistency guard', () => {
     ).toBe(sourceRegistryContent)
     expect(actualSourceRegistry).toContain('export const sourceCatalogEntries')
     expect(actualSourceRegistry).toContain('export const providerSourceItems')
+    const capabilityToolsPath = join(process.cwd(), CAPABILITY_TOOLS_PATH)
+    expect(existsSync(capabilityToolsPath), '缺少生成的 capabilityTools.ts').toBe(true)
+    const actualCapabilityTools = readFileSync(capabilityToolsPath, 'utf8')
+    expect(
+      actualCapabilityTools,
+      '能力工具生成物与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(capabilityToolsContent)
+    expect(actualCapabilityTools).toContain('export const capabilityTools')
   })
 
   it('generator is idempotent: second run writes nothing', async () => {
@@ -93,6 +101,7 @@ describe('G8 capability registry consistency guard', () => {
       const surfaceLoadersAfterFirst = readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')
       const workLogActorsAfterFirst = readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')
       const sourceRegistryAfterFirst = readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')
+      const capabilityToolsAfterFirst = readFileSync(join(dir, 'capabilityTools.ts'), 'utf8')
       const second = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
       expect(second.changed).toBe(false)
       expect(readFileSync(first.filePath, 'utf8')).toBe(afterFirst)
@@ -100,6 +109,7 @@ describe('G8 capability registry consistency guard', () => {
       expect(readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')).toBe(surfaceLoadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')).toBe(workLogActorsAfterFirst)
       expect(readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')).toBe(sourceRegistryAfterFirst)
+      expect(readFileSync(join(dir, 'capabilityTools.ts'), 'utf8')).toBe(capabilityToolsAfterFirst)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

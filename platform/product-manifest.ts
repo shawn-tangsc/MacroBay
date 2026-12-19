@@ -333,6 +333,8 @@ export interface ProductSummary {
 export type ProductCapabilityAgentSource = Readonly<{
   id: string
   declaration: Readonly<{
+    entrypoints?: readonly Readonly<{ id?: unknown; tool?: unknown }>[]
+    internalTools?: readonly Readonly<{ id?: unknown; tool?: unknown }>[]
     agents: readonly Readonly<{
       id: string
       title?: LocalizedText
@@ -409,15 +411,25 @@ export function summarizeProductManifests(
   manifests: readonly ProductManifest[],
   capabilityRegistry: readonly ProductCapabilityAgentSource[] = []
 ): ProductSummary[] {
-  return manifests.map((manifest) => ({
-    id: manifest.id,
-    name: manifest.name,
-    version: manifest.version,
-    description: manifest.description,
-    routeCount: manifest.routes.length,
-    toolCount: manifest.tools.length,
-    skillCount: manifest.skills.length,
-    agentCount: productKnownAgents(manifest, capabilityRegistry).length,
-    workflowCount: manifest.workflows.length
-  }))
+  return manifests.map((manifest) => {
+    const enabled = new Set(manifest.capabilities ?? [])
+    let capabilityToolCount = 0
+    for (const entry of capabilityRegistry) {
+      if (!enabled.has(entry.id)) continue
+      for (const item of [...(entry.declaration.entrypoints ?? []), ...(entry.declaration.internalTools ?? [])]) {
+        if (item.tool !== undefined) capabilityToolCount += 1
+      }
+    }
+    return {
+      id: manifest.id,
+      name: manifest.name,
+      version: manifest.version,
+      description: manifest.description,
+      routeCount: manifest.routes.length,
+      toolCount: manifest.tools.length + capabilityToolCount,
+      skillCount: manifest.skills.length,
+      agentCount: productKnownAgents(manifest, capabilityRegistry).length,
+      workflowCount: manifest.workflows.length
+    }
+  })
 }

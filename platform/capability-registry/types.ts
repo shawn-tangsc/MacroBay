@@ -1,4 +1,4 @@
-import type { LocalizedText } from '../product-manifest'
+import type { LocalizedText, ProductAgentToolApprovalMode } from '../product-manifest'
 
 /**
  * 能力包声明（`capabilities/<id>/capability.manifest.ts`）的公共形状。
@@ -58,6 +58,23 @@ export type CapabilityEntrypointDeclaration = Readonly<{
   summary?: LocalizedText
   contract?: Readonly<{ input: string; output: string }>
   handler?: string | CapabilityModuleRef
+  /** 能力工具元数据（§4.1.4.1）：toolName = entrypoint id；productId 由平台补。 */
+  tool?: CapabilityToolDeclaration | CapabilityModuleRef
+}>
+
+export type CapabilityToolDeclaration = Readonly<{
+  description: string
+  title?: LocalizedText
+  inputSchema: Record<string, unknown>
+  outputSchema: Record<string, unknown>
+  schemaVersion: number
+  readOnly: boolean
+  requiresTemporalBoundary: boolean
+  timeoutMs?: number
+  maxOutputBytes?: number
+  requiresApproval: ProductAgentToolApprovalMode
+  /** 迁移期保留现网 handlerId 后缀；缺省取 entrypoint id。 */
+  handlerKey?: string
 }>
 
 export type CapabilityCardDeclaration = Readonly<{

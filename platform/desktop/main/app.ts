@@ -42,6 +42,7 @@ import { createProviderSqliteStorage } from '../../ai/providers/storage/provider
 import { createElectronSecretVault } from '../../secrets'
 import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
 import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
+import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
 import type { AppSettingsPatch, NetworkSettings } from '../../settings/schema/appSettings'
 import { createDefaultAppSettings } from '../../settings/schema/appSettings'
@@ -139,7 +140,7 @@ import { getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getInstall
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
 import { createAgentRuntime, platformRuntimesDisposed } from './composition/agentRuntime'
-import { registerProductAgentToolManifestMetadata } from '../../ai/product-tools/productAgentToolManifestRegistration'
+import { registerCapabilityAgentTools, registerProductAgentToolManifestMetadata } from '../../ai/product-tools'
 import { createChannelsAndJobs } from './composition/channelsAndJobs'
 import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes'
 
@@ -523,6 +524,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   )
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
   registerProductAgentToolManifestMetadata(productAgentToolRegistry, productManifests)
+  registerCapabilityAgentTools(productAgentToolRegistry, capabilityTools, productManifests)
   const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)
   if (!gotLock) {
     app.quit()

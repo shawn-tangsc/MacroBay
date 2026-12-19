@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
 import {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
+  renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from './render'
 import { CapabilityRegistryValidationError, validateCapabilityManifests } from './validate'
 import { auditSourceRegistries, type CalendarFeedView, type CatalogView, type ProviderSourceView } from './sourceAudit'
@@ -19,6 +20,8 @@ export const CAPABILITY_SURFACE_LOADERS_PATH = 'capabilities/generated/capabilit
 export const CAPABILITY_WORK_LOG_ACTORS_PATH = 'capabilities/generated/capabilityWorkLogActors.ts'
 /** 源项条目聚合（各能力 manifest.sources 投影出 catalog 与 provider 源项段）。 */
 export const CAPABILITY_SOURCE_REGISTRY_PATH = 'capabilities/generated/sourceRegistry.ts'
+/** 能力工具元数据与懒加载 handler 的生成物（§4.1.4.1）。 */
+export const CAPABILITY_TOOLS_PATH = 'capabilities/generated/capabilityTools.ts'
 
 export interface BuildCapabilityRegistryResult {
   capabilities: readonly DiscoveredCapability[]
@@ -27,6 +30,7 @@ export interface BuildCapabilityRegistryResult {
   surfaceLoadersContent: string
   workLogActorsContent: string
   sourceRegistryContent: string
+  capabilityToolsContent: string
 }
 
 export interface GenerateCapabilityRegistryOptions {
@@ -40,8 +44,50 @@ export interface GenerateCapabilityRegistryResult {
   surfaceLoadersFilePath: string
   workLogActorsFilePath: string
   sourceRegistryFilePath: string
+  capabilityToolsFilePath: string
   changed: boolean
   capabilityIds: readonly string[]
+}
+
+type ToolModuleRef = Readonly<{ module: string; export: string }>
+
+function isToolModuleRef(value: unknown): value is ToolModuleRef {
+  return typeof value === 'object' && value !== null
+    && typeof (value as { module?: unknown }).module === 'string'
+    && typeof (value as { export?: unknown }).export === 'string'
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 生成期审计能力工具元数据（含模块引用）与 handler 声明；不完整直接失败。 */
+export async function auditCapabilityTools(capabilities: readonly DiscoveredCapability[]): Promise<void> {
+  const seenToolNames = new Map<string, string>()
+  for (const { capabilityId, directory, manifest } of capabilities) {
+    for (const item of [...(manifest.entrypoints ?? []), ...(manifest.internalTools ?? [])]) {
+      if (item.tool === undefined) continue
+      let metadata: unknown = item.tool
+      if (isToolModuleRef(item.tool)) {
+        const path = resolve(directory, item.tool.module)
+        if (!existsSync(path)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 元数据模块不存在 ${item.tool.module}`)
+        const module = (await import(pathToFileURL(path).href)) as Record<string, unknown>
+        metadata = module[item.tool.export]
+        if (metadata === undefined) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 元数据导出不存在 ${item.tool.export}`)
+      }
+      if (!isPlainRecord(metadata)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 工具元数据必须是对象`)
+      if (typeof metadata.description !== 'string' || metadata.description.trim() === '') throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": description 必填`)
+      if (!isPlainRecord(metadata.inputSchema) || !isPlainRecord(metadata.outputSchema)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": inputSchema/outputSchema 必填且为对象`)
+      if (typeof metadata.schemaVersion !== 'number' || !Number.isFinite(metadata.schemaVersion)) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": schemaVersion 必填`)
+      if (typeof metadata.readOnly !== 'boolean') throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": readOnly 必填`)
+      if (typeof metadata.requiresTemporalBoundary !== 'boolean') throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": requiresTemporalBoundary 必填`)
+      if (!['never', 'on-sensitive', 'always'].includes(String(metadata.requiresApproval))) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": requiresApproval 非法`)
+      if (item.handler === undefined) throw new CapabilityRegistryValidationError(`capability "${capabilityId}" tool "${item.id}": 缺少 handler`)
+      const previous = seenToolNames.get(item.id)
+      if (previous !== undefined && previous !== capabilityId) throw new CapabilityRegistryValidationError(`capability tool id "${item.id}" 同时出现在 "${previous}" 与 "${capabilityId}"`)
+      seenToolNames.set(item.id, capabilityId)
+    }
+  }
 }
 
 /** 扫描 + 校验 + 渲染出文本（不写盘；G8 守卫用它算期望值）。 */
@@ -101,13 +147,15 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
   const capabilities = await discoverCapabilityManifests(workspaceRoot)
   validateCapabilityManifests(capabilities, { workspaceRoot })
   auditCapabilitySources(capabilities)
+  await auditCapabilityTools(capabilities)
   return {
     capabilities,
     content: renderCapabilityRegistryFile(capabilities),
     settingsLoadersContent: renderCapabilitySettingsLoadersFile(capabilities),
     surfaceLoadersContent: renderCapabilitySurfaceLoadersFile(capabilities),
     workLogActorsContent: renderCapabilityWorkLogActorsFile(capabilities),
-    sourceRegistryContent: renderSourceRegistryFile(capabilities)
+    sourceRegistryContent: renderSourceRegistryFile(capabilities),
+    capabilityToolsContent: renderCapabilityToolsFile(capabilities)
   }
 }
 
@@ -119,13 +167,14 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
 export async function generateCapabilityRegistry(
   options: GenerateCapabilityRegistryOptions
 ): Promise<GenerateCapabilityRegistryResult> {
-  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent } = await buildCapabilityRegistry(options.workspaceRoot)
+  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(options.workspaceRoot)
   const outputDir = options.outputDir ?? join(options.workspaceRoot, 'capabilities/generated')
   const filePath = resolve(outputDir, 'capabilityRegistry.ts')
   const settingsLoadersFilePath = resolve(outputDir, 'capabilitySettingsLoaders.ts')
   const surfaceLoadersFilePath = resolve(outputDir, 'capabilitySurfaceLoaders.ts')
   const workLogActorsFilePath = resolve(outputDir, 'capabilityWorkLogActors.ts')
   const sourceRegistryFilePath = resolve(outputDir, 'sourceRegistry.ts')
+  const capabilityToolsFilePath = resolve(outputDir, 'capabilityTools.ts')
   mkdirSync(dirname(filePath), { recursive: true })
   const writeIfChanged = (path: string, next: string): boolean => {
     const previous = existsSync(path) ? readFileSync(path, 'utf8') : undefined
@@ -138,13 +187,15 @@ export async function generateCapabilityRegistry(
   const surfaceLoadersChanged = writeIfChanged(surfaceLoadersFilePath, surfaceLoadersContent)
   const workLogActorsChanged = writeIfChanged(workLogActorsFilePath, workLogActorsContent)
   const sourceRegistryChanged = writeIfChanged(sourceRegistryFilePath, sourceRegistryContent)
+  const capabilityToolsChanged = writeIfChanged(capabilityToolsFilePath, capabilityToolsContent)
   return {
     filePath,
     settingsLoadersFilePath,
     surfaceLoadersFilePath,
     workLogActorsFilePath,
     sourceRegistryFilePath,
-    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged || sourceRegistryChanged,
+    capabilityToolsFilePath,
+    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged || sourceRegistryChanged || capabilityToolsChanged,
     capabilityIds: capabilities.map((entry) => entry.capabilityId)
   }
 }
