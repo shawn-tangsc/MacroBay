@@ -8,10 +8,10 @@ import { weMediaCapabilityManifest } from '@capabilities/we-media'
 import { allAgentRoles } from './agentRoleCatalog'
 
 /**
- * we-media 包声明与产品角色表的**漂移守卫**（架构师 2026-12-18，W6/W7 交界）。
+ * we-media 包声明与产品角色目录的一致性守卫（架构师 2026-12-18，W6/W7 交界）。
  *
- * 现阶段身份行的唯一真源仍是产品 `contracts/agentRoles.ts`（C3 才反向）。包侧声明先写同一份形状，
- * 一旦谁改了一边不改另一边，这里立刻红——否则 W7 的 manifest 只是在纸上写着另一套角色。
+ * 身份行的唯一真源是本包 `agents/roles.ts`；产品角色目录由能力包 manifest 派生（`agentRoleCatalog`）。
+ * 一旦谁改了一边不改另一边，这里立刻红——否则 manifest 只是在纸上写着另一套角色。
  *
  * 判据（逐项，不模糊）：
  * - 包里 7 个 agent id 恰好等于「巳蛇 + 主人为巳蛇的小弟」那 7 行；

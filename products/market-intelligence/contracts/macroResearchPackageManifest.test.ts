@@ -9,9 +9,9 @@ import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
- * macro-research 包声明与产品角色表的**漂移守卫**（W3 第⑦层，双轨期）。
+ * macro-research 包声明与产品角色目录的一致性守卫（W3 第⑦层）。
  *
- * C3 之前名册仍读产品 `contracts/agentRoles.ts`，本包 `agents` 只是声明；两边一旦漂移立刻红。
+ * 产品角色目录由能力包 manifest 派生（`agentRoleCatalog`），本包 `agents` 必须与它一致；两边一旦漂移立刻红。
  */
 const DRAGON = 'zodiac-dragon'
 const ROOT = join(import.meta.dirname, '../../..')

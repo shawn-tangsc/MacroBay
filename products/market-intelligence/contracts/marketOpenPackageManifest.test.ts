@@ -8,9 +8,9 @@ import { marketOpenCapabilityManifest } from '@capabilities/market-open'
 import { allAgentRoles } from './agentRoleCatalog'
 
 /**
- * market-open 包声明与产品角色表的**漂移守卫**（① 契约/声明，双轨期）。
+ * market-open 包声明与产品角色目录的一致性守卫（① 契约/声明）。
  *
- * C3 之前名册仍读产品 `contracts/agentRoles.ts`，本包 `agents` 只是声明；两边一旦漂移立刻红。
+ * 产品角色目录由能力包 manifest 派生（`agentRoleCatalog`），本包 `agents` 必须与它一致；两边一旦漂移立刻红。
  */
 const ROOSTER = 'zodiac-rooster'
 

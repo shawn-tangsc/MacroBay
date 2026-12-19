@@ -8,9 +8,9 @@ import { sentimentCapabilityManifest } from '@capabilities/sentiment'
 import { allAgentRoles } from './agentRoleCatalog'
 
 /**
- * sentiment 包声明与产品角色表的**漂移守卫**（S5 / W1，双轨期）。
+ * sentiment 包声明与产品角色目录的一致性守卫（S5 / W1）。
  *
- * C3 之前名册仍读产品 `contracts/agentRoles.ts`，本包 `agents` 只是声明；两边一旦漂移立刻红。
+ * 产品角色目录由能力包 manifest 派生（`agentRoleCatalog`），本包 `agents` 必须与它一致；两边一旦漂移立刻红。
  * fear-greed 技能已随第⑥层搬进 `capabilities/sentiment/skills/fear-greed/`；共享表
  * `contracts/agentSkills.ts` 的模块路径行由所有者落。
  */

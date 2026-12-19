@@ -9,11 +9,10 @@ import { allAgentRoles } from './agentRoleCatalog'
 import { marketIntelligenceSkills } from './agentSkills'
 
 /**
- * trading-desk 包声明与产品角色表的**漂移守卫**（占位包，Chief 2026-12-19 派）。
+ * trading-desk 包声明与产品角色目录的一致性守卫（占位包，Chief 2026-12-19 派）。
  *
- * 本包还没实现、没启用；C3 之前写校验名册仍读产品 `contracts/agentRoles.ts`，本包 `agents`
- * 只是声明。两边一旦漂移立刻红，避免 manifest 只是纸上另一套角色。产品角色表这轮不删
- * （Chief 口径：双轨、C3 才切注册表）。
+ * 本包还没实现、没启用；产品角色目录由能力包 manifest 派生（`agentRoleCatalog`），
+ * 本包 `agents` 必须与它一致；两边一旦漂移立刻红。
  */
 const PIG = 'zodiac-pig'
 
