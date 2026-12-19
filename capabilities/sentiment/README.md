@@ -8,11 +8,12 @@
 
 - **管**：恐惧贪婪源项解析（`sources/alternativeFearGreedParser.ts`）、期权偏斜取数与 25Δ 计算（`option-skew/`）、
   DVOL/VIX/BTC 窗口收益纯读口（`volatility/`）、偏斜与 DVOL 的 JSON 存储（`store/`）、恐惧贪婪触发规则与
-  工作记录内容（`analysis/`）、期权偏斜采集 runtime 与装配（`jobs/`）、fear-greed 两格设置（`settings/`）、
+  分析（fear-greed profile/work 与工作记录内容，`analysis/`）、期权偏斜采集 runtime 与装配（`jobs/`）、
+  fear-greed 两格设置（`settings/`）、
   看板恐贪合并卡与殿运行详情（`ui/`）、两语码表（`i18n/`）、寅虎技能（`skills/fear-greed/`）。
 - **不管**：站点目录、凭据、限额与源健康底座（`capabilities/data-sources`）；产品看板布局、导航与面板顺序
-  （产品挂载）；角色运行时名册由能力注册表提供；恐惧贪婪的分析编排
-  （`analysisSessionProfiles.fearGreed`、`analysisFearGreedWork`、run/orchestrator、work record 汇总）与
+  （产品挂载）；角色运行时名册由能力注册表提供；通用分析运行器/编排（run/orchestrator、work record 汇总；
+  本包只提供 fear-greed profile、work 组装、规则与信号）与
   跨能力聚合读口（`public-query/*`，见下）；options-expiry 标准表与月排期存储归 `capabilities/event-watch`。
 
 ## 公开入口
@@ -32,11 +33,12 @@
   - `texts`：`./i18n/index.ts`。
 - **`index.ts`（运行时入口，`@capabilities/sentiment`）**：只导 `.ts`，不含 `.tsx`/CSS。导出解析器、契约、
   option-skew policy、两个 store、取数客户端（Deribit options / DVOL）与计算器、fixture、触发规则与信号、
-  工作记录内容、option-skew 作业装配/runtime、manifest 与 agent 声明。存储与 jobs 依赖 `JsonFileStorage` /
+  fear-greed profile / work、工作记录内容、option-skew 作业装配/runtime、manifest 与 agent 声明。存储与 jobs 依赖 `JsonFileStorage` /
   `JobRuntime` 注入，包内不写产品 id。
 - **`browser.ts`（浏览器安全纯值入口，`@capabilities/sentiment/browser`）**：产品契约/常量只从这里取；导出
   查询与期权/波动率/工作记录形状、`fearGreedBandLabels` 五档词、`fearGreedStaleAfterMs`（36 小时，单一实现）、
-  纯读口 `readDvol` / `readVix` / `readBtcWindowReturn`，以及两语码表 `sentimentText` / `resolveSentimentText`。
+  纯读口 `readDvol` / `readVix` / `readBtcWindowReturn`、档位配置 `fearGreedProfile`，以及两语码表
+  `sentimentText` / `resolveSentimentText`。
   不拖 `node:*`、React 或本包 `index.ts`（G15）。
 - **`ui/index.ts`（渲染层入口，`@capabilities/sentiment/ui`）**：导出 `SentimentOptionsCard`、`SentimentGauge`、
   `FearGreedDial`、图表组件与 option/theme 工具、卡片文案、详情注册 `registerFearGreedDetail`、设置组件
@@ -110,6 +112,11 @@
   每日上限、理由码）；同文件测试钉边界。
 - `fearGreedSignal.ts`：从合并卡读数生成 `ModuleSignal<'fear-greed'>`；信号形状、去重键、窗口与时间判据全部从
   `@capabilities/shared-contracts` 引，不走产品 `moduleSignal`。
+- `fearGreedProfile.ts`：寅虎六问的档位配置（每问读数白名单、族名、四段归属、第一问骨架）；问题与 profile 形状
+  取 `@capabilities/shared-contracts`，不依赖产品 `analysisSessionProfiles` / `analysisSessionDialoguePrototype`。
+- `fearGreedWork.ts`：一次寅虎工作的结构化记录组装（六路 legs、每问结果、重跑关系、四段语义声明、
+  `withFearGreedWork`）；只读本次运行的冻结事实，不重算、不卡输出；记录形状取本包
+  `contracts/fearGreedWorkRecord.ts`，caveat 码取 `@capabilities/briefing/browser`；同目录 `fearGreedWork.test.ts`。
 - `fearGreedWorkLogContent.ts`：工作记录里寅虎那一行的标题/摘要/字段内容（一条记录一个读数，五档词来自包内）。
 - `fearGreedWorkLogContentOfRun.ts`：运行级入口（从 `mi_analysis_runs`/摘要读本跑内容；只认
   `module_id = 'fear-greed'`，其它模块返回 `undefined`；依赖 `node:sqlite` 的只读连接）。
@@ -193,11 +200,12 @@
 | `products/market-intelligence/service/intelligence/public-query/{sentimentOptionsCardQuery,fearGreedSnapshotQuery,fearGreedDailyPoints,sentimentOptionsCardPolicy}.ts`、`sentimentFactProjection.ts`、IPC 的 `sentimentOptionsCardSanitizer.ts` | 跨能力聚合：依赖 `IntelligencePipeline`、产品查询契约、日历/宏观读口；§11.5.6 裁定不搬 | 不是迁移漏项；等产品聚合/平台能力接口另行收口 |
 | `products/market-intelligence/service/intelligence/option-skew/{optionSkewPolicy,optionSkewWiring}.ts`、`optionSkewJobId.ts` | 产品薄壳只补 `productId: 'market-intelligence'` 与 `jobId`，保持 `bootstrap` 调用签名 | 平台按启用清单装配作业、身份/job id 由平台注入时删除薄壳（C 阶段） |
 | `products/market-intelligence/service/intelligence/application/optionSkewPortBindings.ts` + 本包 `contracts/optionsExpiryWritePort.ts` | options-expiry 写实现仍归 `event-watch`；本包只声明必需写端口，产品装配绑定现有实现，未绑抛 `options-expiry-write-port-unregistered` | `@capabilities/event-watch` 运行时入口公开 options-expiry 写口后：sentiment 直引并加 `dependsOn: ['event-watch']`，删端口、产品绑定与未绑用例 |
-| 分析编排：`analysisSessionProfiles.fearGreed.ts`、`analysisFearGreedWork.ts`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 中对包内 `fearGreedWorkLogContentOfRun` 的调用 | §11.5.6 裁定编排与 work record 汇总归产品；包只提供规则、信号与内容 | 留产品（不搬） |
+| 通用分析运行/编排：`analysisSessionProfiles.ts` 聚合器、`analysisOrchestrator*`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 对包内 `fearGreedWorkLogContentOfRun` 的调用 | 2026-12-20 §4.1 新口径：通用运行机制下沉平台 `platform/ai/analysis-run`，产品只留展示/挂载；本包已提供 fear-greed profile、work、规则与信号 | 平台通用运行器 A0/A9 收口后产品编排删净；本包不再搬 |
+| 产品旧路径转发壳：`analysis/analysisFearGreedWork.ts`、`analysis/analysisSessionProfiles.fearGreed.ts` | 产品消费者（orchestrator/dialogue execution/聚合器）这一轮一行不改；壳分别转出 `@capabilities/sentiment` 的 work 与 `@capabilities/sentiment/browser` 的 profile | C8 删旧路径时删壳并改产品消费者直引包入口 |
 | `products/market-intelligence/desktop/shared/i18n/productText.ts` 的 `analysisWorkspace.triggerOrigin.zodiac.fear-greed`、产品 `analysisConclusionPushBadges` 对应词 | 产品结论详情的触发来源行与十二徽记表读**整张**干支名表，分析推送测试逐项对它；其余 sentiment 专属键已删 | C3/结论详情收口时改读包内码表或统一到名册 |
 | `products/market-intelligence/desktop/settings/intelligence-sources/dashboardSourceModules.ts` 的 `fear-greed` 模块行 | 旧业务设置/源详情按模块排顺序仍由产品持有；格→源绑定与设置模型已在包内 | S10 设置抽屉收口后按能力 `settings` 声明取用 |
 | `products/market-intelligence/desktop/shared/i18n/useProductOrSentimentTextKey.ts`、`productTextTable.ts` 的 `resolveProductOrSentimentTextKey`、设置页 `useSourcesUiRuntime` 的包回退 | 产品宿主在旧键删除后仍要解析包内句子（含 workLog tiger 行、设置模块名） | C3/C8 产品文案收口后随宿主的包入口直读一起删 |
-| 产品侧集成测试：`option-skew/optionSkewExpiryHealth.test.ts`、`signals/fearGreedSignal.test.ts`、`store/fearGreedWorkLogContentOfRun.test.ts`、`store/workLogWritePoints.fearGreed.test.ts` 等 | 需要产品的 SQLite/仓储/写点装配，不能搬进包（包不许 import 产品） | 留产品做集成验收；被测实现已在包内 |
+| 产品侧集成测试：`analysis/analysisSessionFearGreedProfile.test.ts`、`option-skew/optionSkewExpiryHealth.test.ts`、`signals/fearGreedSignal.test.ts`、`store/fearGreedWorkLogContentOfRun.test.ts`、`store/workLogWritePoints.fearGreed.test.ts` 等 | 需要产品的 SQLite/仓储/写点/编排装配，不能搬进包（包不许 import 产品）；`analysisFearGreedWork.test.ts` 已随 work 实现搬入包内 | 留产品做集成验收；被测实现已在包内 |
 
 产品侧的 `productText.ts` / `text/pages/workLog.ts` 里 sentiment 专属键（`dashboard.fearGreed`、`dashboard.defensivePremium`、
 `dashboard.sentiment`、`workLog.detail/title/field.tiger`）已经删除；两条通用键 `data.sourcesNotEnabledWithSource` /
