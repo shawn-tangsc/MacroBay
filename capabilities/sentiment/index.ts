@@ -1,7 +1,15 @@
 /**
  * sentiment 能力（寅虎 · 情绪交易所）的公开入口。
  *
- * 迁移中（G11-1 阶段 1）：目录先建，公开入口暂转发 data-sources 中的旧实现；
- * G11-4 搬入实际文件后改为直接导出。manifest 与 lead agent 后补。
+ * 运行时入口只导 `.ts`（不含 `.tsx`/CSS，渲染层走 `./ui`）：
+ * - G11-4 已搬入的 `alternative-fear-greed` 解析器从 `./sources/` 直接导出；
+ * - 能力包声明（`capability.manifest.ts`）与 agent 声明同时转出，产品与平台只当数据读。
+ * 设置界面在 `./settings/`，只经 `ui/index.ts` 转出，本入口不 import/export 它（G15″）。
  */
-export { parseAlternativeFearGreedPayload } from '../data-sources/adapters/metricParsers/alternativeFearGreedParser'
+export { parseAlternativeFearGreedPayload } from './sources/alternativeFearGreedParser'
+
+export {
+  SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, sentimentCapabilityManifest,
+  type SentimentAgentDeclaration, type SentimentCapabilityManifest,
+  type SentimentSettingDeclaration, type SentimentSourceDeclaration
+} from './capability.manifest'

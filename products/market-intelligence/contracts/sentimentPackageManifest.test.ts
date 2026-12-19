@@ -1,0 +1,88 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { sentimentCapabilityManifest } from '@capabilities/sentiment'
+
+import { allAgentRoles } from './agentRoles'
+
+/**
+ * sentiment 包声明与产品角色表的**漂移守卫**（S5 / W1，双轨期）。
+ *
+ * C3 之前名册仍读产品 `contracts/agentRoles.ts`，本包 `agents` 只是声明；两边一旦漂移立刻红。
+ * 本批只落建包与 fear-greed 两格设置；fear-greed 技能的模块路径仍在产品共享表里由所有者落
+ * （`contracts/agentSkills.ts` 正被并行线编辑），因此这里不检查 manifest 的 `skills` 字段。
+ */
+const TIGER = 'zodiac-tiger'
+
+describe('sentiment 包声明：与产品角色表、设置契约一致', () => {
+  it('agent 名单恰好是寅虎一人，没有小弟', () => {
+    const expected = allAgentRoles
+      .filter((role) => role.agentId === TIGER || role.ownerAgentId === TIGER)
+      .map((role) => role.agentId)
+      .sort()
+    const declared = sentimentCapabilityManifest.agents.map((agent) => agent.id).sort()
+    expect(declared).toEqual(expected)
+    expect(declared).toEqual([TIGER])
+  })
+
+  it('寅虎是唯一 lead，且声明里的显示元数据与产品表一致', () => {
+    const leads = sentimentCapabilityManifest.agents.filter((agent) => agent.role === 'lead')
+    expect(leads.map((agent) => agent.id)).toEqual([TIGER])
+    expect(sentimentCapabilityManifest.agents.some((agent) => agent.role === 'deputy')).toBe(false)
+    const role = allAgentRoles.find((entry) => entry.agentId === TIGER)
+    expect(role?.title).toContain('寅虎')
+    expect(role?.moduleName).toBe('情绪交易所')
+    expect(sentimentCapabilityManifest.agents[0]?.roleTitle).toEqual({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' })
+    expect(sentimentCapabilityManifest.agents[0]?.color).toBe('red')
+    expect(sentimentCapabilityManifest.agents[0]?.order).toBe(300)
+  })
+
+  it('id、版本、名、依赖齐全', () => {
+    expect(sentimentCapabilityManifest.id).toBe('sentiment')
+    expect(sentimentCapabilityManifest.version).toBeGreaterThanOrEqual(1)
+    expect(sentimentCapabilityManifest.name['zh-CN']).toBe('情绪交易所')
+    expect(sentimentCapabilityManifest.name['en-US']).toBe('Sentiment exchange')
+    expect(sentimentCapabilityManifest.dependsOn).toEqual([])
+  })
+
+  it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
+    const table = readFileSync(join(import.meta.dirname, 'agentRoles.ts'), 'utf8')
+    expect(table).toContain(`agentId: '${TIGER}'`)
+  })
+
+  it('声明里没有产品 id（能力层不许点名产品）', () => {
+    expect(JSON.stringify(sentimentCapabilityManifest)).not.toContain('market-intelligence')
+  })
+
+  it('sources 声明两条名下的源项，alternative-fear-greed 的解析器确实在本包', () => {
+    const sources = sentimentCapabilityManifest.sources
+    expect(sources.map((source) => source.id).sort()).toEqual(['alternative-fear-greed', 'deribit-options'])
+    const fearGreed = sources.find((source) => source.id === 'alternative-fear-greed')
+    expect(fearGreed?.source).toBe('alternative-me')
+    expect(fearGreed?.parser).toEqual({
+      module: './sources/alternativeFearGreedParser.ts',
+      export: 'parseAlternativeFearGreedPayload'
+    })
+    const root = join(import.meta.dirname, '../../..')
+    const parserFile = readFileSync(join(root, 'capabilities/sentiment', fearGreed!.parser!.module), 'utf8')
+    expect(parserFile).toContain('export function parseAlternativeFearGreedPayload')
+    expect(existsSync(join(root, 'capabilities/data-sources/adapters/metricParsers/alternativeFearGreedParser.ts'))).toBe(false)
+  })
+
+  it('settings 声明本包 fear-greed 两格：组件真实存在并从 ui 入口按同名导出', () => {
+    const [setting] = sentimentCapabilityManifest.settings
+    expect(sentimentCapabilityManifest.settings).toHaveLength(1)
+    expect(setting?.id).toBe('fear-greed-sources')
+    expect(setting?.sources).toEqual(['alternative-fear-greed', 'deribit-options'])
+    expect(setting?.component).toBe('./settings/FearGreedSourcesSettings.tsx')
+    const root = join(import.meta.dirname, '../../..')
+    expect(existsSync(join(root, 'capabilities/sentiment', setting!.component))).toBe(true)
+    const component = readFileSync(join(root, 'capabilities/sentiment', setting!.component), 'utf8')
+    expect(component).toContain('export function FearGreedSourcesSettings')
+    const uiEntry = readFileSync(join(root, 'capabilities/sentiment/ui/index.ts'), 'utf8')
+    expect(uiEntry).toContain("from '../settings/FearGreedSourcesSettings'")
+    expect(uiEntry).toContain('FearGreedSourcesSettings')
+  })
+})

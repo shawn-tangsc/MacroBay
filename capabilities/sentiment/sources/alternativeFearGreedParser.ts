@@ -1,5 +1,4 @@
-import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { MetricIntelligenceEventDraft } from '@capabilities/data-sources'
 
 type FearGreedPayload = {
   name?: string
@@ -21,10 +20,12 @@ type FearGreedPayload = {
  * A day without a usable value or a parseable UNIX-seconds timestamp is **skipped**, never stamped
  * with `now()`: a missing timestamp is not "today". A payload with no usable day throws, which is
  * the one case where the adapter reports the source as unreadable rather than empty.
+ *
+ * 解析器只读 `config.sourceId`：入参收成最小形状，产品仍传完整配置（结构上兼容）。
  */
 export function parseAlternativeFearGreedPayload(
   payload: unknown,
-  config: IntelligenceSourceConfig
+  config: Readonly<{ sourceId: string }>
 ): MetricIntelligenceEventDraft[] {
   const body = payload as FearGreedPayload
   const drafts: MetricIntelligenceEventDraft[] = []
