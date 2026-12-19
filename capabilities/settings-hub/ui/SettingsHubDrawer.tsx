@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState, type ComponentType, type ReactElement, ty
 
 import { Button } from 'antd'
 
-import type { SourcesUiRuntime } from '@capabilities/data-sources'
+import type { SourcesUiSiteRuntime } from '@capabilities/data-sources'
 import {
   SourcesSettingsPanel,
   SourcesUiProvider,
   SyncRunSection,
-  type SourcesSettingsPanelProps,
   type SourcesSettingsText,
   type SyncRunText
 } from '@capabilities/data-sources/ui'
@@ -36,12 +35,11 @@ import './settingsHub.css'
  * 加载与错误态由 data-sources 组件自己负责；壳只负责把它们放进抽屉。
  */
 export type SettingsHubCommonSettingsProps = Readonly<{
-  runtime: SourcesUiRuntime
+  runtime: SourcesUiSiteRuntime
   sourcesText: SourcesSettingsText
   runLogText: SyncRunText
   knownSources?: readonly Readonly<{ sourceId: string; label: string }>[]
   analysisFailureReasons?: Readonly<Record<string, string>>
-  cellEnabledIo?: NonNullable<SourcesSettingsPanelProps['cellEnabledIo']>
 }>
 
 export type SettingsHubDrawerProps = Readonly<{
@@ -173,7 +171,6 @@ function SettingsHubDrawerContent(props: SettingsHubDrawerProps): ReactElement {
     if (common === undefined) return <StateView state="disabled" reasonCode="capability-not-wired" />
     if (entry === ENTRY_SOURCES) {
       return <SourcesSettingsPanel
-        cellEnabledIo={common.cellEnabledIo}
         onDraftChange={handleSourcesDraft}
         pane="sources"
         runtime={common.runtime}

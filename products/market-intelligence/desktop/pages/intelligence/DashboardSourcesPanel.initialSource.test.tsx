@@ -57,7 +57,7 @@ describe('带着目标源打开数据源屏', () => {
     await act(async () => {
       root?.render(
         <ShellLanguageProvider language="zh-CN">
-          <DashboardSourcesPanel pane="sources" initialSourceId="fred-rates-liquidity" />
+          <DashboardSourcesPanel initialSourceId="fred-rates-liquidity" />
         </ShellLanguageProvider>
       )
     })

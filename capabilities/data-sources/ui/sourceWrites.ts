@@ -1,9 +1,9 @@
-import type { SourcesUiRuntime } from '@capabilities/data-sources'
+import type { SourcesUiSiteRuntime } from '@capabilities/data-sources'
 
 import { notifySettingsRevision } from './events/settingsRevision'
 
-type WriteRuntime = Pick<SourcesUiRuntime, 'sourceControl'>
-type ClientRuntime = Pick<SourcesUiRuntime, 'clients'>
+type WriteRuntime = Pick<SourcesUiSiteRuntime, 'sourceControl'>
+type ClientRuntime = Pick<SourcesUiSiteRuntime, 'clients'>
 
 /**
  * 「改一个源的启用状态」——**两个宿主共用这一条写路径**（设置页与看板抽屉）。

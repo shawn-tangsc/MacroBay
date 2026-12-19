@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { SettingsInfo } from '@platform/ui/components/settings-info'
-import { useSourcesUi } from './SourcesUiContext'
+import { useSourcesSiteUi } from './SourcesUiContext'
 import { catalogMarkerClass } from './browserSafe'
 import { SourceFilterTabs } from './filter/SourceFilterTabs'
 
@@ -120,7 +120,7 @@ export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilt
   selectedProviderId?: string
   view?: SettingsView
 }): React.ReactElement {
-  const runtime = useSourcesUi()
+  const runtime = useSourcesSiteUi()
   const resolveText = runtime.resolveText
   const isOfficialCalendarSource = (sourceId: string): boolean => runtime.calendar.feedOf(sourceId)?.owner === 'official'
   const visibleFilters = filters ?? FILTERS

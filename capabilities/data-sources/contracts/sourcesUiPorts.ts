@@ -124,6 +124,12 @@ export type SourcesClientsPort = Readonly<{
   syncRun: SyncRunClientPort
 }>
 
+/** 站点级数据源页（来源树 / 站点详情 / 运行日志）只需要这两个客户端。 */
+export type SourcesSiteClientsPort = Readonly<{
+  intelligenceSources: IntelligenceSourcesClientPort
+  syncRun: SyncRunClientPort
+}>
+
 export type SourceControlPort = Readonly<{
   setSourceEnabled: (source: SourceToggleTarget, enabled: boolean) => Promise<void>
   testSourceConnection: (source: SourceToggleTarget) => Promise<SourceConnectionResult>
@@ -176,6 +182,11 @@ export type SourcesCalendarPort = Readonly<{
   gateSourceIdByProviderId: Readonly<Record<string, string>>
 }>
 
+/** 站点级来源树只用 feedOf 区分官方/聚合日历源。 */
+export type SourcesSiteCalendarPort = Readonly<{
+  feedOf: (sourceId: string) => CalendarFeedLookup | undefined
+}>
+
 export type DashboardCellShape = Readonly<{
   label: string
   cellKey: string
@@ -208,6 +219,11 @@ export type SourcesMarketPort = Readonly<{
   officialCoverage: Readonly<Record<string, string>>
 }>
 
+/** 站点级来源树只用模块表给「看板」筛选分组。 */
+export type SourcesSiteMarketPort = Readonly<{
+  dashboardTabModules: readonly DashboardSourceModuleShape[]
+}>
+
 export type SourceRowViewShape = Readonly<{
   descriptor: Readonly<{ labelText?: (view: unknown) => string }>
   value: unknown
@@ -226,14 +242,28 @@ export type SourcesComponentsPort = Readonly<{
   sourceRowAction?: (sourceId: string) => ReactNode
 }>
 
-export type SourcesUiRuntime = Readonly<{
+export type SourcesSiteComponentsPort = Readonly<{
+  /** 源项行内动作（事件监听台等的专用导入入口）；宿主不提供就不画。 */
+  sourceRowAction?: (sourceId: string) => ReactNode
+}>
+
+/** 站点级数据源页的注入端口（产品挂载处建设站点配置那一份）。 */
+export type SourcesUiSiteRuntime = Readonly<{
   resolveText: SourcesUiResolveText
-  clients: SourcesClientsPort
+  clients: SourcesSiteClientsPort
   sourceControl: SourceControlPort
-  calendar: SourcesCalendarPort
-  market: SourcesMarketPort
+  calendar: SourcesSiteCalendarPort
+  market: SourcesSiteMarketPort
   sourceRows: SourcesSourceRowsPort
   navigation: SourcesNavigationPort
+  components: SourcesSiteComponentsPort
+}>
+
+/** 能力包设置面复用业务展示件所需的完整注入端口（含源项级市场/指标数据）。 */
+export type SourcesUiRuntime = Omit<SourcesUiSiteRuntime, 'clients' | 'calendar' | 'market' | 'components'> & Readonly<{
+  clients: SourcesClientsPort
+  calendar: SourcesCalendarPort
+  market: SourcesMarketPort
   components: SourcesComponentsPort
 }>
 

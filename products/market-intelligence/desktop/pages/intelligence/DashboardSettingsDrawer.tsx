@@ -19,7 +19,7 @@ import { RunLogDrawerPanel } from './RunLogDrawerPanel'
  * 所以它和抽屉一起搬：宿主只传状态与回调，不传 provider。
  */
 export function DashboardSettingsDrawer({ open, requestKey, initialMenu, initialDrawerSection, initialSourceFilter,
-  initialBusinessPosition, onOpenProcessingSettings, sourcesDraftDirty, screen, onScreenState, onClose, onDraftChange }: Readonly<{
+  sourcesDraftDirty, screen, onScreenState, onClose, onDraftChange }: Readonly<{
   open: boolean
   requestKey: number
   initialMenu: Parameters<typeof ConfigSettingsDrawer>[0]['initialMenu']
@@ -28,9 +28,6 @@ export function DashboardSettingsDrawer({ open, requestKey, initialMenu, initial
   /** 打开时源列表的筛选档（源屏自己也有默认值，这里只作初值）。 */
   initialSourceFilter?: Parameters<typeof DashboardSourcesPanel>[0] extends infer T
     ? T extends { initialFilter?: infer F } ? F : never : never
-  initialBusinessPosition?: Parameters<typeof DashboardSourcesPanel>[0] extends infer T
-    ? T extends { initialBusinessPosition?: infer P } ? P : undefined : undefined
-  onOpenProcessingSettings?: () => void
   sourcesDraftDirty: boolean
   /** 当前屏的保存栏状态（脏/保存中/失败），由宿主那一个 `useState` 持有。 */
   screen: Readonly<{ dirty: boolean; saving: boolean; failure?: string; save: () => void }>
@@ -60,16 +57,10 @@ export function DashboardSettingsDrawer({ open, requestKey, initialMenu, initial
       notificationsPanel={<ConfigDrawerPanel screen="notifications"><NotificationSettingsPanel
         {...(initialDrawerSection?.menu === 'notifications' ? { initialSection: initialDrawerSection.section as never } : {})} /></ConfigDrawerPanel>}
       sourcesPanel={(nav) => <ConfigDrawerPanel screen="sources"><DashboardSourcesPanel
-        pane="sources"
         {...(nav.focusSourceId === undefined ? {} : { initialSourceId: nav.focusSourceId })}
         initialFilter={initialSourceFilter}
         onDraftChange={onDraftChange} /></ConfigDrawerPanel>}
-      sourcesDataPanel={(nav) => <ConfigDrawerPanel screen="sourcesData"><DashboardSourcesPanel
-        pane="business"
-        {...(initialBusinessPosition === undefined ? {} : { initialBusinessPosition })}
-        onOpenSourceConfig={nav.openSource}
-        {...(onOpenProcessingSettings === undefined ? {} : { onOpenProcessingSettings })}
-        onDraftChange={onDraftChange} /></ConfigDrawerPanel>} />
+      sourcesDataPanel={(nav) => <ConfigDrawerPanel screen="sourcesData">{null}</ConfigDrawerPanel>} />
     }</DrawerDiscardConfirm></ConfirmProvider></ErrorBoundary>
 }
 

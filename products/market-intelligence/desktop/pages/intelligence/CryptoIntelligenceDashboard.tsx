@@ -369,8 +369,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         initialMenu={initialSettingsMenu}
         {...(initialDrawerSection === undefined ? {} : { initialDrawerSection })}
         initialSourceFilter={initialSourceFilter}
-        {...(initialBusinessPosition === undefined ? {} : { initialBusinessPosition })}
-        {...(onOpenProcessingSettings === undefined ? {} : { onOpenProcessingSettings })}
         sourcesDraftDirty={sourcesDraftDirty}
         screen={drawerScreen}
         onScreenState={setDrawerScreen}

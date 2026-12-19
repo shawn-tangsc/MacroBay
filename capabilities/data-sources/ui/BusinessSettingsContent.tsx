@@ -1,14 +1,8 @@
-import { ChevronRight } from 'lucide-react'
-
-import { Select, Switch } from 'antd'
-
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import type { DashboardCellShape as DashboardCell, DashboardSourceModuleShape as DashboardSourceModule, SourceCadenceReadout, SourcesUiRuntime } from '@capabilities/data-sources'
+import type { DashboardCellShape as DashboardCell, SourceCadenceReadout, SourcesUiRuntime } from '@capabilities/data-sources'
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
 import { cellRow } from './cellRow'
-import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
-import { frequencyReadoutView } from './browserSafe'
 import { useSourcesUi } from './SourcesUiContext'
 
 /**
@@ -38,12 +32,6 @@ export type BusinessKey = 'dashboard' | 'calendar' | 'sentiment' | 'coreIndicato
  * **只作初值**：挂载时用一次，读者自己点走之后不再回拽。
  */
 export type BusinessFocus = Readonly<{ business?: BusinessKey; moduleKey?: string; cellId?: string }>
-
-/**
- * 顺序即左侧导航顺序。第四项排在最后：它按指标列源，形态和前三项（按模块卡）不同，
- * 放最后读者不会把它当成「又一组模块」。
- */
-const BUSINESS_KEYS: readonly BusinessKey[] = ['dashboard', 'calendar', 'sentiment', 'coreIndicators']
 
 /** 采集预设三档；值来自 schema（`manual | balanced | frequent`），这里只引用不再定义语义。 */
 const PRESET_VALUES = ['manual', 'balanced', 'frequent'] as const
@@ -129,66 +117,6 @@ export function otherBusinessGroups(
     { key: 'aggregate', label: resolveText('settings.intelligenceSources.calendarGroups.aggregate'), cells: cells.filter((cell) => !isOfficial(cell.sourceId)) }
   ]
   return groups.filter((group) => group.cells.length > 0)
-}
-
-export function BusinessSettingsView(props: {
-  /** 顶部那条筛选页签（由宿主给）：业务设置下**常显**在左列最上面，和三项列表是上下两层。 */
-  tabs?: React.ReactNode
-  business: BusinessKey
-  onBusinessChange: (business: BusinessKey) => void
-  /** 源 id → 读者看到的名字（来自产品文案，不在组件里写源名）。 */
-  sourceNames: Readonly<Record<string, string>>
-  /** 名字取不到时的第二层：源 → 它所属 provider 的显示名。
-   *
-   * **任何情况下不许把源 id 印给读者**（2026-11-13 读者看到 `macro-calendar-narwhal-…` 挤在卡片里）。
-   * 两层都取不到就不渲染这一项，而不是退到 id。
-   */
-  providerNamesBySource?: Readonly<Record<string, string>>
-  resolveText: (key: string) => string
-}): React.ReactElement {
-  const runtime = useSourcesUi()
-  const nameOf = (sourceId: string): string | undefined =>
-    props.sourceNames[sourceId] ?? props.providerNamesBySource?.[sourceId]
-  const labelOf = (key: string): string => props.resolveText(`settings.intelligenceSources.businessTabs.${key}`)
-  const subtitleOf = (business: BusinessKey): string => {
-    // 数字来自数据层：模块数读模块清单，源数读去重后的源集合——删掉一个源，这里跟着变。
-    /* 三种量词，各说各的：模块 / 源 / 项指标。第四项配的是指标，写成「N 个源」会让读者以为这里能接数据源。 */
-    /* 核心指标那一项报**两个数**（组数 · 指标数），两个都从分组表派生，不写死 3 / 12。 */
-    if (business === 'coreIndicators') {
-      return props.resolveText('settings.intelligenceSources.businessSubtitle.coreIndicators')
-        .replace('{groups}', String(runtime.calendar.macroIndicatorGroups.length))
-        .replace('{indicators}', String(runtime.calendar.macroIndicatorCardKeys.length))
-    }
-    const template = business === 'dashboard'
-      ? props.resolveText('settings.intelligenceSources.businessSubtitle.modules')
-      : props.resolveText('settings.intelligenceSources.businessSubtitle.sources')
-    const count = business === 'dashboard'
-      ? runtime.market.modulesForBusiness(business).length
-      : runtime.market.sourceCountForBusiness(business)
-    return template.replace('{count}', String(count))
-  }
-  /* 只交出**列表本体**：页签条与外层两栏归 `SourcesSettingsPane`（切 tab 不重挂载页签）。 */
-  void nameOf
-  return <div className="intelligence-catalog-list">
-      <div className="business-settings__nav">
-      {/* 与来源树同一套行：头像位 + 主文字 + 副标题 + 右侧 chevron；选中态沿用树里那个类。 */}
-      {BUSINESS_KEYS.map((key) => <button
-        aria-current={props.business === key ? 'true' : undefined}
-        className={`intelligence-provider-row${props.business === key ? ' selected' : ''}`}
-        key={key}
-        onClick={() => props.onBusinessChange(key)}
-        type="button">
-        <span className="intelligence-source-avatar" aria-hidden="true">{labelOf(key).slice(0, 1)}</span>
-        <span className="intelligence-provider-main">
-          <strong>{labelOf(key)}</strong>
-          <small>{subtitleOf(key)}</small>
-        </span>
-        <span className="intelligence-provider-state">
-          <ChevronRight aria-hidden="true" size={13} />
-        </span>
-      </button>)}
-      </div>
-  </div>
 }
 
 /** 右内容区：卡片 / 平铺源名。没有源级详情。 */

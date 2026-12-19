@@ -4,7 +4,7 @@ import type {
   IntelligenceSourceProfile,
   IntelligenceSourceDefinition
 } from '@capabilities/data-sources'
-import type { SafeIntelligenceSourceDetailView, SourcesUiRuntime } from '@capabilities/data-sources'
+import type { SafeIntelligenceSourceDetailView, SourcesUiSiteRuntime } from '@capabilities/data-sources'
 import { notifySettingsRevision, subscribeSettingsRevision } from './events/settingsRevision'
 import { createSettingsOrigin, writeSourceEnabled } from './sourceWrites'
 import { isSuccessfulCredentialOperation, resolveEnabledNotice, resolveRunNotice, runOutcomeOf, toSaveProfileInput, upsertProfile, waitForRunHealth, withTimeout, type SourceRunOutcome } from './intelligenceSourceProfileEditor'
@@ -35,7 +35,7 @@ type HookState = {
   otherSideChanged: boolean
 }
 
-export function useIntelligenceSourcesSettings(runtime: SourcesUiRuntime, labels: {
+export function useIntelligenceSourcesSettings(runtime: SourcesUiSiteRuntime, labels: {
   loadFailed: string
   saveFailed: string
   saved: string

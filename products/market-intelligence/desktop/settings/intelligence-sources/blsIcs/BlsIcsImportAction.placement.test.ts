@@ -19,8 +19,11 @@ const PRODUCT_SOURCES_DIR = join(process.cwd(),
 describe('导入 ICS 的位置：那一条源项，不是标题行、不是另一条源项', () => {
   it('keys the action by the schedule source id, not by the provider', () => {
     const runtime = readFileSync(join(PRODUCT_SOURCES_DIR, 'sourcesUiRuntime.ts'), 'utf8')
-    expect(runtime).toContain("sourceId === 'macro-calendar-bls'")
-    expect(runtime).toContain('BlsIcsImportAction')
+    expect(runtime).not.toContain('BlsIcsImportAction')
+    const capability = readFileSync(join(process.cwd(),
+      'capabilities/event-watch/settings/CalendarSourcesSettings.tsx'), 'utf8')
+    expect(capability).toContain('macro-calendar-bls')
+    expect(capability).toContain('BlsIcsImportAction')
     const pane = readFileSync(join(SETTINGS_DIR, 'SourcesSettingsPane.tsx'), 'utf8')
     expect(pane).toContain('sourceRowAction')
     expect(pane).toContain('runtime.components.sourceRowAction?.(sourceId)')

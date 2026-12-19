@@ -3,7 +3,7 @@ import { StatusPill } from '@platform/ui/components/status-pill'
 import { SettingsInfo } from '@platform/ui/components/settings-info'
 import { healthStateBadge, staleReasonLines } from './browserSafe'
 import type { ProviderDetailLabels } from '@capabilities/data-sources'
-import { useSourcesUi } from './SourcesUiContext'
+import { useSourcesSiteUi } from './SourcesUiContext'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { SourceHealthState, SourceView } from '@capabilities/data-sources'
 
@@ -73,7 +73,7 @@ export type SourceEnabledRowProps = Readonly<{
  * 行名取声明的 `labelText(view)`，开关的值取声明的 `read.select(view)`。
  */
 export function SourceEnabledRow(props: SourceEnabledRowProps): React.ReactElement | null {
-  const runtime = useSourcesUi()
+  const runtime = useSourcesSiteUi()
   const { labels, resolveText, source } = props
   const view = { ...source, displayName: props.name }
   const row = runtime.sourceRows.view(runtime.sourceRows.templates.enabled, view)

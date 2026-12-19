@@ -8,7 +8,7 @@ import { StateView } from '@platform/ui/components/state'
 import { IconButton } from '@platform/ui/components/icon-button'
 
 import { SettingsInfo } from '@platform/ui/components/settings-info'
-import { useSourcesUi } from './SourcesUiContext'
+import { useSourcesSiteUi } from './SourcesUiContext'
 import { needsJob } from './SourceRows'
 import { ProviderSourceRow } from './ProviderSourceRow'
 import { useSourceRowTests } from './useSourceRowTests'
@@ -128,7 +128,7 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
   const [runningSourceId, setRunningSourceId] = useState<string>()
   const [testingConnection, setTestingConnection] = useState(false)
   const [connectionFeedback, setConnectionFeedback] = useState<ConnectionFeedback>()
-  const runtime = useSourcesUi()
+  const runtime = useSourcesSiteUi()
   const resolveText = runtime.resolveText
   const client = runtime.clients.intelligenceSources
   /** 唯一一处「这是哪个面」的判定：注册表渲染只发生在设置页那一侧。 */

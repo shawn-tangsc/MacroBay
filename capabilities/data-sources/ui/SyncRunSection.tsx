@@ -17,7 +17,7 @@ import type {
   SyncRunWindow
 } from '@capabilities/data-sources'
 import { isAnalysisRunId, syncRunsCsv } from './browserSafe'
-import { useSourcesUi } from './SourcesUiContext'
+import { useSourcesSiteUi } from './SourcesUiContext'
 import { AnalysisCell, AnalysisRecord, analysisRecordId, formatSyncRunTime } from './SyncRunAnalysisCell'
 import { SyncRunAggregates } from './SyncRunAggregates'
 import { syncRunSourceLabel, syncRunTaskLabel, syncRunTallyText } from './syncRunRowText'
@@ -133,7 +133,7 @@ export function SyncRunSection({ analysisFailureReasons, focusAnalysisRunId, kno
    */
   analysisFailureReasons?: Readonly<Record<string, string>>
 }>): React.ReactElement {
-  const runtime = useSourcesUi()
+  const runtime = useSourcesSiteUi()
   const timeZone = useShellTimeZone()
   // 这一页手里是**解好的**文案（`text`），而 ⓘ 与平台控件只收键——这里把那四条键映射回这一页
   // 的字。只给 ⓘ 用，不是第二套文案表。

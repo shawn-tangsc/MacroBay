@@ -7,16 +7,17 @@
 export * from './SourcesUiContext'
 export * from './SourcesSettingsPanel'
 export * from './SourcesSettingsPane'
+export {
+  BusinessSettingsContent, cellGroupsOf, providerGroupsOf, otherBusinessGroups,
+  type BusinessFocus, type BusinessKey, type CellGroup, type ProviderGroup
+} from './BusinessSettingsContent'
 export * from './BusinessCardFrequencyRow'
-export * from './BusinessSettingsView'
-export * from './CoreIndicatorsSourcesView'
 export * from './FrequencyReadout'
 export * from './ProviderDetail'
 export * from './ProviderSourceRow'
 export * from './SettingsSourceTree'
 export * from './SourceConfigSurface'
 export * from './SourceRows'
-export * from './SourceSpecificSection'
 export * from './NetworkProxyBanner'
 export * from './NoticeBanner'
 export * from './useProxyConfigured'

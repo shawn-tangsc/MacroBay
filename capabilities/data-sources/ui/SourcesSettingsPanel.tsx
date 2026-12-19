@@ -3,10 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { LoadingState } from '@platform/ui/components/loading'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
-import type { IntelligenceSourceProfile, SourcesUiRuntime } from '@capabilities/data-sources'
-import type { BusinessFocus } from './BusinessSettingsView'
+import type { IntelligenceSourceProfile, SourcesUiSiteRuntime } from '@capabilities/data-sources'
 import type { SourceFilter } from './SettingsSourceTree'
-import { SourcesUiProvider, useSourcesUi } from './SourcesUiContext'
+import { SourcesUiProvider, useSourcesSiteUi } from './SourcesUiContext'
 import { SourcesSettingsPane } from './SourcesSettingsPane'
 import type { SourcesSettingsText } from './sourcesText'
 import { useIntelligenceSourcesSettings } from './useIntelligenceSourcesSettings'
@@ -21,19 +20,10 @@ export type SourcesSettingsPanelProps = Readonly<{
   /** 产品提供的来源文案（结构见 `SourcesSettingsText`）。 */
   text: SourcesSettingsText
   /** 产品挂载处构造的注入端口。 */
-  runtime: SourcesUiRuntime
-  /** 格级开关的读写（产品看板读取链同一个客户端实例）。 */
-  cellEnabledIo?: Readonly<{
-    read: () => Promise<Record<string, boolean>>
-    write: (cellId: string, enabled: boolean) => Promise<void>
-    writeSelection?: (cellId: string, sourceId: string | null) => Promise<void>
-  }>
+  runtime: SourcesUiSiteRuntime
   onDraftChange?: (dirty: boolean) => void
-  pane?: 'sources' | 'business'
+  pane?: 'sources'
   initialSourceId?: string
-  onOpenSourceConfig?: (sourceId: string) => void
-  onOpenProcessingSettings?: () => void
-  initialBusinessPosition?: BusinessFocus
   initialFilter?: SourceFilter
 }>
 
@@ -42,12 +32,11 @@ export function SourcesSettingsPanel(props: SourcesSettingsPanelProps): React.Re
 }
 
 function SourcesSettingsPanelInner(props: SourcesSettingsPanelProps): React.ReactElement {
-  const runtime = useSourcesUi()
+  const runtime = useSourcesSiteUi()
   const t = props.text
   // 抽屉落「看板」：打开就省一步。**设置页仍默认「全部」**（那是完整管理面），两边不一致是有意的。
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>(props.initialFilter ?? 'all')
   const [selectedProviderId, setSelectedProviderId] = useState<string>()
-  const [focusSourceId, setFocusSourceId] = useState<string | undefined>(props.initialSourceId)
   const settings = useIntelligenceSourcesSettings(runtime, t)
   const { settingsView, runSourceNow, toggleSourceEnabled, setDraftDirty, profiles, definitions, updateSourceProfile } = settings
   const reportDraftDirty = useCallback((dirty: boolean) => {
@@ -79,13 +68,6 @@ function SourcesSettingsPanelInner(props: SourcesSettingsPanelProps): React.Reac
     setSelectedProviderId((current) => current ?? initialFocusProvider)
   }, [initialFocusProvider])
 
-  const openSourceConfig = (sourceId: string): void => {
-    const providerId = providerOfSource(sourceId)
-    if (providerId !== undefined) setSelectedProviderId(providerId)
-    setFocusSourceId(sourceId)
-    props.onOpenSourceConfig?.(sourceId)
-  }
-
   const state = sourcesPanelState({ errorCode: settings.errorCode, loading: settings.loading, view: settingsView })
   if (state === 'loading') {
     return <div className="config-drawer__sources-state" data-sources-state="loading"><LoadingState label={t.loading} fill /></div>
@@ -107,10 +89,6 @@ function SourcesSettingsPanelInner(props: SourcesSettingsPanelProps): React.Reac
 
   return <SourcesSettingsPane
     {...(props.pane === undefined ? {} : { pane: props.pane })}
-    onOpenSourceConfig={openSourceConfig}
-    {...(props.onOpenProcessingSettings === undefined ? {} : { onOpenProcessingSettings: props.onOpenProcessingSettings })}
-    {...(props.initialBusinessPosition === undefined ? {} : { initialBusinessPosition: props.initialBusinessPosition })}
-    {...(props.cellEnabledIo === undefined ? {} : { cellEnabledIo: props.cellEnabledIo })}
     filter={sourceFilter}
     onRetrySave={settings.retryFailedSave}
     saveFailure={settings.saveFailure}
@@ -127,7 +105,7 @@ function SourcesSettingsPanelInner(props: SourcesSettingsPanelProps): React.Reac
       showSourceDetails: true,
       surface: 'settings',
       revisionOrigin: settings.revisionOrigin,
-      ...(focusSourceId === undefined ? {} : { initialSourceId: focusSourceId })
+      ...(props.initialSourceId === undefined ? {} : { initialSourceId: props.initialSourceId })
     }}
     treeLabels={{ title: t.title, categories: t.sourceCategories, providerNames: t.providerNames, unavailableCountOne: t.unavailableCountOne, unavailableCountOther: t.unavailableCountOther }}
     view={settingsView} />

@@ -47,7 +47,7 @@ const view = {
   counts: { total: 2, enabled: 2, pending: 0, failed: 0 }
 } as never
 
-async function render(pane?: 'sources' | 'business'): Promise<HTMLElement> {
+async function render(pane?: 'sources'): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -88,18 +88,7 @@ describe('SourcesSettingsPane：视图由宿主指定', () => {
     expect(host.querySelectorAll('.intelligence-catalog-filters')).toHaveLength(0)
     expect(host.querySelector('aside.intelligence-catalog-pane')).not.toBeNull()
     // 业务设置那三项不该出现。
-    expect(host.textContent).not.toContain(t.businessTabs.dashboard)
-  })
-
-  it('draws the business rows for pane="business" and no tab bar', async () => {
-    const host = await render('business')
-    expect(host.querySelectorAll('.intelligence-catalog-filters')).toHaveLength(0)
-    for (const label of [t.businessTabs.dashboard, t.businessTabs.calendar, t.businessTabs.sentiment]) {
-      expect(host.textContent).toContain(label)
-    }
-    // 源详情一个都不出现。
-    expect(host.querySelectorAll('h2')).toHaveLength(0)
-    expect(host.textContent).not.toContain(t.testConnection)
+    expect(host.querySelector('.business-settings__nav')).toBeNull()
   })
 
   it('keeps the six-item tab bar when no pane is given (platform settings page)', async () => {
