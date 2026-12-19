@@ -28,7 +28,7 @@ products/*  →  capabilities/*  →  platform/*
 
 | 目录 | 是什么 | 是不是能力包 | 对外入口 |
 |---|---|---|---|
-| `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、settings、i18n、jobs、health | **是** | `index.ts`（运行时）；`ui/index.ts`（渲染层）；`settings/` 的公开组件由 `ui/index.ts` 转出 |
+| `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、settings、tools（可选）、i18n、jobs、health | **是** | `index.ts`（运行时）；`ui/index.ts`（渲染层）；`settings/` 的公开组件由 `ui/index.ts` 转出；`tools/` 不进任何公开入口 |
 | `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、站点配置页 UI | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层） |
 | `capabilities/settings-hub/` | **设置抽屉**通用能力（类 `data-sources`）：抽屉壳、导航/分组、保存栏/脏检查、按能力 `settings` 声明发现模块、通用设置区（转载 `data-sources/ui` 的数据源与运行日志） | **不是** | `@capabilities/settings-hub/ui`（仅渲染层） |
 | `capabilities/shared-contracts/` | 跨能力共享的纯契约与形状：分析档位形状、槽位闭集、模块信号与可读文本等（不含运行期实现） | **不是** | `index.ts` |
@@ -56,6 +56,13 @@ manifest 用 `settings` 列出全部设置面（`component` 指向 `./settings/.
 **产品不再持有设置抽屉/设置页**，只留打开/挂载入口与看板排序（设计 §3.4.4）。
 站点级配置（凭据、启用、连接测试、按源限额、健康、运行记录、保留期、来源树与站点详情）仍只在 `data-sources/ui/`；
 产品级设置（AI 分析开关留产品分析时间线的 `MarketAnalysisSettingsDialog`、通知推送开关迁平台通知设置、平台设置）不在能力包里也不进 settings-hub。
+
+**`tools/`（可选）**：能力自有的运维/一次性数据脚本（码表生成、回填、迁移、修复、离线验收/夹具导出）。
+不进 manifest，不被 `index.ts`/`browser.ts`/`ui/index.ts` 导出也不被它们 import，不被应用打包或调度，只能手动跑；
+跨根不可引用（`@capabilities/<name>/tools/...` 算深引，G3 红）；不得 import 产品/壳/别包内部、不出现产品 id；
+数据/DB 路径走命令行参数或 `MACROBAY_DATA_DIR`；写数据默认 dry-run、先备份、幂等、写后对账。
+判据与去向分工（仓库级 `scripts/` vs 能力 `tools/` vs 产品 `tools/ops/`）见
+`docs-private/02-architecture/directory-structure/子目录/scripts.md` 与 `capability-authoring.md`。
 
 ## 能力包目录一览（十二个）
 
@@ -101,7 +108,8 @@ lead 每包恰好一个；deputy 必须挂**同包**的 lead（`tools` 可以跨
   G6 不直连网络。
 - G7 依赖无环、G8 注册表一致、G10 源项校验（含 manifest `settings`：`id` 包内唯一、`component` 在
   `./settings/` 下且文件存在、`sources` 可选且须是本包 `manifest.sources` 的子集、一个源项只被一家声明配置）、
-  G11 `data-sources/` 不得反向 import 能力包、G12 `data-sources/` 两个入口互不越界。
+  G11 `data-sources/` 不得反向 import 能力包、G12 `data-sources/` 两个入口互不越界；`tools/` 不被运行时入口引用、
+  不被跨根深引（G3 红），且同样受 G2/G5（不 import 产品/壳、不出现产品 id）。
 - `settings/` 与 `ui/` 同受渲染层约束：G3 跨根只经 `ui/index.ts`（`settings/...` 深引即红）；G15′ / G15″ 的
   闭包覆盖 `settings/`（无 `node:*`、不 import 自己的 `index.ts`）；G2/G5 不 import 产品/壳、
   不出现产品 id；主进程不得 import 能力 `ui/`。
