@@ -72,12 +72,17 @@ function projectionColumns(medianPath: Readonly<Record<string, number>> | undefi
     .map((key) => ({ key, label: key === 'longerRun' ? text.longerRun : key.slice(1) }))
 }
 
-export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Readonly<{
+export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo, layer = 'overlay' }: Readonly<{
   reading: PolicyPathReading
   text: PolicyPathDrawerText
   onClose: () => void
   /** 关闭后焦点回到触发它的按钮（关键指标抽屉里的「详情」）。 */
   returnFocusTo?: HTMLElement | null
+  /**
+   * 抽屉栈档位：默认 `overlay` 保留卡片路径（叠在关键指标抽屉上、无遮罩）；
+   * 从殿头像打开的 surface 走 `inline`（有遮罩、inert、回焦），与戌狗驾驶舱同一档。
+   */
+  layer?: 'inline' | 'overlay'
 }>): React.ReactElement {
   // 日历日按读者语言写（`policyPathDay`），概率快照的时刻按统一格式化（`formatTime`）——
   // 两处都不许自己切字符串（红线第 4 条）。
@@ -117,7 +122,7 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
       ? text.sepStepsLevel
       : text.sepSteps.replace('{steps}', String(Math.abs(reading.sep.stepsFromCurrent)))
         .replace('{direction}', reading.sep.stepsFromCurrent > 0 ? '↑' : '↓')
-  return <SideDrawer title={text.title} closeLabel={text.close} onClose={onClose} returnFocusTo={returnFocusTo} layer="overlay"
+  return <SideDrawer title={text.title} closeLabel={text.close} onClose={onClose} returnFocusTo={returnFocusTo} layer={layer}
     meta={<>
       <span>{text.meeting} {policyPathDay(meetingDate, locale)} · {text.daysAway.replace('{days}', String(daysAway))}</span>
       {reading.hasProjectionMaterials ? <em className="mi-policy-drawer__chip">{text.projection}</em> : null}

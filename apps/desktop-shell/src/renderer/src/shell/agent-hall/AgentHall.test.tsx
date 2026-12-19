@@ -148,7 +148,8 @@ describe('C7-1 点头像按 surfaces 选择', () => {
     expect(button.getAttribute('data-surface-state')).toBe('open')
     await act(async () => button.click())
     expect(opened).toEqual([entry])
-    expect(button.getAttribute('aria-pressed')).toBe('false')
+    expect(button.getAttribute('aria-pressed')).toBeNull()
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog')
     expect(el.querySelector('.agent-hall__filter-hint')).toBeNull()
   })
 
@@ -164,7 +165,8 @@ describe('C7-1 点头像按 surfaces 选择', () => {
     const button = el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement
     expect(button.getAttribute('data-surface-state')).toBe('choose')
     await act(async () => { button.click() })
-    expect(button.getAttribute('aria-pressed')).toBe('false')
+    expect(button.getAttribute('aria-pressed')).toBeNull()
+    expect(button.getAttribute('aria-haspopup')).toBe('menu')
     expect(el.querySelector('.agent-hall__filter-hint')).toBeNull()
     const items = [...document.querySelectorAll<HTMLElement>('[data-context-menu] [role="menuitem"]')]
     expect(items.map((item) => item.textContent)).toEqual(['利率路径', '宏观指标'])
@@ -186,6 +188,7 @@ describe('C7-1 点头像按 surfaces 选择', () => {
     expect(opened).toEqual([])
     expect(document.querySelector('[data-context-menu]')).toBeNull()
     expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(button.getAttribute('aria-haspopup')).toBeNull()
     expect(el.querySelector('.agent-hall__filter-hint')?.textContent).toContain('甲')
   })
 })

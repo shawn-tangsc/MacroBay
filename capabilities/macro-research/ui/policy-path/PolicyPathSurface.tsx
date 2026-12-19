@@ -45,7 +45,13 @@ export function PolicyPathSurface({ onClose, returnFocusTo }: PolicyPathSurfaceP
   if (result?.state === 'available') {
     return (
       <PolicyPathTextProvider resolveText={resolverFor(text)}>
-        <PolicyPathDrawer reading={result.reading} text={text} onClose={onClose} returnFocusTo={returnFocusTo} />
+        <PolicyPathDrawer
+          reading={result.reading}
+          text={text}
+          onClose={onClose}
+          returnFocusTo={returnFocusTo}
+          layer="inline"
+        />
       </PolicyPathTextProvider>
     )
   }
@@ -55,7 +61,7 @@ export function PolicyPathSurface({ onClose, returnFocusTo }: PolicyPathSurfaceP
       title={text.title}
       onClose={onClose}
       {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
-      layer="overlay"
+      layer="inline"
     >
       {result?.state === 'unavailable' ? (
         <StateView

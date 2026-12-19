@@ -99,7 +99,7 @@ export function SurfaceHost({
       title={title}
       onClose={onClose}
       {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
-      layer="overlay"
+      layer="inline"
     >
       <StateView
         state="error"
@@ -125,7 +125,7 @@ export function SurfaceHost({
       title={title}
       onClose={onClose}
       {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
-      layer="overlay"
+      layer="inline"
     >
       <StateView state="loading" />
     </SideDrawer>

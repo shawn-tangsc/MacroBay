@@ -36,13 +36,15 @@ async function mount(loaders: SurfaceLoaders, onClose: () => void = () => undefi
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(SurfaceHost, {
-    surface,
-    language: 'zh-CN',
-    onClose,
-    ...(returnFocusTo === undefined ? {} : { returnFocusTo }),
-    loaders
-  })))
+  await act(async () => root!.render(createElement('div', { 'data-surface-shell': '' },
+    createElement('div', { 'data-sibling': '' }, 'main'),
+    createElement(SurfaceHost, {
+      surface,
+      language: 'zh-CN',
+      onClose,
+      ...(returnFocusTo === undefined ? {} : { returnFocusTo }),
+      loaders
+    }))))
   await flush()
   return host
 }
@@ -77,9 +79,13 @@ describe('C7-2 SurfaceHost', () => {
       }
     }
     const el = await mount(loaders)
-    const error = document.body.querySelector('.state-view[data-state="error"]')
+    const error = el.querySelector('.state-view[data-state="error"]')
     expect(error).not.toBeNull()
-    expect(document.body.querySelector('aside.side-drawer')?.textContent).toContain('演示入口')
+    expect(el.querySelector('aside.side-drawer')?.textContent).toContain('演示入口')
+    // 加载/错误壳与成品同一档：inline 有遮罩、并把同级内容 inert。
+    expect(el.querySelector('aside.side-drawer--overlay')).toBeNull()
+    expect(el.querySelector('.side-drawer__scrim')).not.toBeNull()
+    expect(el.querySelector('[data-sibling]')?.hasAttribute('inert')).toBe(true)
     expect(el.querySelector('[data-demo-surface]')).toBeNull()
     const retry = document.body.querySelector('.state-view__action') as HTMLButtonElement
     expect(retry).not.toBeNull()
@@ -90,7 +96,9 @@ describe('C7-2 SurfaceHost', () => {
   })
 
   it('fails visibly when no loader is registered for the declared surface', async () => {
-    await mount({})
-    expect(document.body.querySelector('.state-view[data-state="error"]')).not.toBeNull()
+    const el = await mount({})
+    expect(el.querySelector('.state-view[data-state="error"]')).not.toBeNull()
+    expect(el.querySelector('.side-drawer__scrim')).not.toBeNull()
+    expect(el.querySelector('[data-sibling]')?.hasAttribute('inert')).toBe(true)
   })
 })

@@ -36,7 +36,9 @@ async function mount(): Promise<HTMLDivElement> {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(PolicyPathSurface, { onClose: () => undefined })))
+  await act(async () => root!.render(createElement('div', { 'data-policy-surface-shell': '' },
+    createElement('div', { 'data-sibling': '' }, 'main'),
+    createElement(PolicyPathSurface, { onClose: () => undefined }))))
   await flush()
   return host
 }
@@ -56,19 +58,25 @@ describe('C7-2 PolicyPathSurface', () => {
       asOf: '2026-12-20T00:00:00.000Z',
       reading
     })
-    await mount()
+    const el = await mount()
     expect(mocks.invoke).toHaveBeenCalledWith('intelligence.macro.policyPath.read', expect.anything())
-    const shell = document.body.querySelector('aside.side-drawer')
+    const shell = el.querySelector('aside.side-drawer')
     expect(shell).not.toBeNull()
+    expect(shell?.classList.contains('side-drawer--overlay')).toBe(false)
+    expect(el.querySelector('.side-drawer__scrim')).not.toBeNull()
+    expect(el.querySelector('[data-sibling]')?.hasAttribute('inert')).toBe(true)
     expect(shell?.textContent).toContain('利率路径')
-    expect(document.body.querySelector('.state-view[data-state="error"]')).toBeNull()
+    expect(el.querySelector('.state-view[data-state="error"]')).toBeNull()
   })
 
   it('shows an error state with retry when the reading is unavailable', async () => {
     mocks.invoke.mockResolvedValue({ state: 'unavailable', failureCode: 'no-meeting' })
-    await mount()
-    expect(document.body.querySelector('.state-view[data-state="error"]')).not.toBeNull()
-    expect(document.body.querySelector('.state-view__action')).not.toBeNull()
-    expect(document.body.querySelector('aside.side-drawer')?.textContent).toContain('利率路径')
+    const el = await mount()
+    expect(el.querySelector('.state-view[data-state="error"]')).not.toBeNull()
+    expect(el.querySelector('.state-view__action')).not.toBeNull()
+    expect(el.querySelector('aside.side-drawer')?.classList.contains('side-drawer--overlay')).toBe(false)
+    expect(el.querySelector('.side-drawer__scrim')).not.toBeNull()
+    expect(el.querySelector('[data-sibling]')?.hasAttribute('inert')).toBe(true)
+    expect(el.querySelector('aside.side-drawer')?.textContent).toContain('利率路径')
   })
 })

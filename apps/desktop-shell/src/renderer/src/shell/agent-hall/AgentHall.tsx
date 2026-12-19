@@ -144,7 +144,8 @@ export function AgentHall(props: AgentHallProps): ReactElement {
                 data-actor={actor.actorKey}
                 data-enabled={actor.enabled ? 'true' : 'false'}
                 data-surface-state={surfaceEntry.state}
-                aria-pressed={selectedActor === actor.actorKey}
+                aria-haspopup={surfaceEntry.state === 'open' ? 'dialog' : surfaceEntry.state === 'choose' ? 'menu' : undefined}
+                aria-pressed={surfaceEntry.state === 'detail-only' ? selectedActor === actor.actorKey : undefined}
                 onClick={(event) => {
                   if (surfaceEntry.state === 'open') {
                     setSurfaceMenu(null)
