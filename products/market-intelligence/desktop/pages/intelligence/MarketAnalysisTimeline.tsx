@@ -186,7 +186,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
   // 非失败终态（stale/skipped/cancelled/superseded）：中性 status 行，有原因就带上，绝不画成失败。
-  const endedAttemptSentence = endedAttemptSentenceOf(endedAttempt, text.attemptFailed, text.failureReasons, text.failure?.details)
+  const endedAttemptSentence = endedAttemptSentenceOf(endedAttempt, resolveProductText, text)
   // While a run is in flight the action is unavailable, so its label stays the request it was:
   // it used to become the whole queued sentence, which duplicated the status line below it and
   // re-widened the button on every request.

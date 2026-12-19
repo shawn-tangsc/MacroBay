@@ -286,6 +286,8 @@ mi: miText['zh-CN'],
           },
           analysisTimeline: {
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
+            /* 2026-12-20 界面设计复核：非失败终态行的整句模板（原因句走 failureReasons / failure.details）。 */
+            attemptNotPublished: '上次分析未发布：{reason}',
             postGeneration: '生成帖子', postGenerationRunning: '生成中',
             /* 主进程桥没连上时按钮的可访问名：说清「为什么点不了」，不留死按钮（2026-12-18 用户真机）。 */
             postGenerationNotWired: '生成帖子（未接线：主进程桥没连上）',
@@ -2064,6 +2066,7 @@ mi: miText['en-US'],
           },
           analysisTimeline: {
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
+            attemptNotPublished: 'Last analysis was not published: {reason}',
             postGeneration: 'Generate post', postGenerationRunning: 'Generating',
             /* Accessible name when the host bridge is missing: say why it cannot be clicked. */
             postGenerationNotWired: 'Generate post (not wired: the main-process bridge is not connected)',

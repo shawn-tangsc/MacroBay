@@ -7,9 +7,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../shared/i18n/productText'
 import { derivativesText } from '@capabilities/derivatives/ui'
-import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
+import { MarketAnalysisTimeline, type MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline, type AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 
@@ -30,6 +31,14 @@ const text = {
   failureReasons: packagedDerivativesText.failureReasons,
   triggerStatus: { ...productTimelineText.triggerStatus, reasons: packagedDerivativesText.triggerStatus.reasons }
 }
+const textEn = {
+  ...productText['en-US'].pages.intelligence.portal.analysisTimeline,
+  failureReasons: derivativesText['en-US'].failureReasons,
+  triggerStatus: {
+    ...productText['en-US'].pages.intelligence.portal.analysisTimeline.triggerStatus,
+    reasons: derivativesText['en-US'].triggerStatus.reasons
+  }
+}
 let root: Root | undefined
 
 /**
@@ -37,7 +46,7 @@ let root: Root | undefined
  * exactly as the dashboard layout wires them.
  */
 function Timeline({ text: timelineText, onSelect, onSelectionStateChange, onBack, policy }: {
-  text: typeof text
+  text: MarketAnalysisTimelineText
   onBack?: () => void
   onSelect?: (binding: AnalysisWorkspaceBinding | undefined) => void
   onSelectionStateChange?: (state: AnalysisSelectionState) => void
@@ -167,6 +176,32 @@ describe('MarketAnalysisTimeline', () => {
       root = undefined
       container.remove()
     }
+  })
+
+  it('英文界面的中性状态行用半角冒号 + 空格（不手拼全角冒号）', async () => {
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [], nextCursor: null }
+      if (method === 'marketAnalysis.getLatestAttempt') {
+        return { id: 'mi-ar-en-stale', status: 'stale', failureCode: 'analysis-event-stale', queuedAt: asOf, evidenceCount: 0 }
+      }
+      return { itemId: 'item-1', queued: true }
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(ShellLanguageProvider, {
+      language: 'en-US',
+      children: createElement(Timeline, { text: textEn })
+    })))
+    const statusLine = Array.from(container.querySelectorAll('p[role="status"]'))
+      .map(node => node.textContent ?? '')
+      .find(text => text.includes(textEn.attemptFailed))
+    expect(statusLine).toBe(`Last analysis was not published: ${textEn.failureReasons['analysis-event-stale']}`)
+    expect(statusLine).not.toContain('：')
+    await act(async () => root?.unmount())
+    root = undefined
+    container.remove()
   })
   it('loads the actual product IPC timeline and opens safe summary and prediction detail', async () => {
     const invoke = vi.fn(async (_productId: string, method: string) => {
