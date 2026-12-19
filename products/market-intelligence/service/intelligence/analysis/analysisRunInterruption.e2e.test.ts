@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { createAnalysisRunService } from './analysisRunService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
@@ -56,10 +57,10 @@ const snapshot: EvidenceSnapshot = {
 
 function readerFor(repository: ReturnType<typeof createMarketAnalysisRepository>, now: string) {
   return createNewsInterpretationReader({
-    publicQueryService: {} as never,
+    catalog: productSourceCatalogReader,
+    prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
     pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
     repository,
-    timeZone: () => 'UTC',
     now: () => now,
     // S1 准入：舆情条目要有判定，只读菜单才认「正在解读」。
     latestNewsSentiment: () => ({

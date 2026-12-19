@@ -11,7 +11,7 @@ import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { interpretationKindForGroup } from './analysisInterpretationKind'
 import { newsSentimentTriggerPolicy } from '@capabilities/intelligence'
 import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
-import type { PreparationDependencies } from './analysisSnapshotPreparation'
+import { prepareMarketAnalysisSnapshot, type PreparationDependencies } from './analysisSnapshotPreparation'
 
 /**
  * 按条「AI 解读」：写端点的判读流程（R37 §1.1 / §9.4）。
@@ -46,7 +46,7 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
   readNewsInterpretation: (itemId: string) => Promise<NewsInterpretationReadResult>
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestResult>
 }> {
-  const readNewsInterpretation = createNewsInterpretationReader({ ...deps, now: deps.now })
+  const readNewsInterpretation = createNewsInterpretationReader({ ...deps, prepareSnapshot: input => prepareMarketAnalysisSnapshot({ ...deps }, input), catalog: productSourceCatalogReader, now: deps.now })
 
   async function requestNewsInterpretation(itemId: string): Promise<NewsInterpretationRequestResult> {
     // 条目只认持久化读口：界面读库，这条路也必须读库。重启后没被重新采集的新闻，库里在、

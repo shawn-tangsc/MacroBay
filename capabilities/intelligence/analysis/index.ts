@@ -222,3 +222,11 @@ export {
   type NewsValidationContext,
   type NewsValidationResult
 } from './newsValidation'
+export {
+  createNewsInterpretationReader,
+  type NewsInterpretationItem,
+  type NewsInterpretationItemLookup,
+  type NewsInterpretationPreparedSnapshot,
+  type NewsInterpretationReaderDependencies,
+  type NewsInterpretationSnapshotPreparer
+} from './analysisNewsInterpretationRead'
