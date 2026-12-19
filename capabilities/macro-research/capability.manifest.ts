@@ -133,3 +133,5 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
 export { macroResearchAgentRoles } from './agents/roles'
 
 export { macroResearchPersona } from './agents/persona'
+
+export { macroResearchActorDeclaration } from './contracts/workLogActorDeclaration'

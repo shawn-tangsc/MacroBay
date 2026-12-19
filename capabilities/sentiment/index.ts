@@ -40,3 +40,5 @@ export {
 } from './capability.manifest'
 
 export { sentimentAgentRoles } from './agents/roles'
+
+export { sentimentActorDeclaration } from './contracts/workLogActorDeclaration'

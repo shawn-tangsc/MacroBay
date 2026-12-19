@@ -91,6 +91,7 @@ export {
   type PostNewsMaterialView
 } from './contracts/newsPort'
 export { postWorkLogActorOf } from './contracts/actorDeclaration'
+export { snakeActorDeclaration } from './contracts/workLogActorDeclaration'
 
 // ── 生成流水线（W2b-2）──────────────────────────────────────────────────────
 export * from './workflow/postGenerationGoal'

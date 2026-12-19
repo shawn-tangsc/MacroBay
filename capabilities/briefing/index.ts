@@ -188,3 +188,5 @@ export * from './jobs/dailyBriefingSchedules'
 export type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from './contracts/briefingCalendarFreshness'
 
 export { briefingAgentRoles } from './agents/roles'
+
+export { briefingActorDeclaration } from './contracts/workLogActorDeclaration'

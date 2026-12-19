@@ -87,3 +87,5 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
 })
 
 export { weMediaPersona } from './agents/persona'
+
+export { snakeActorDeclaration } from './contracts/workLogActorDeclaration'

@@ -77,3 +77,5 @@ export {
 } from './capability.manifest'
 
 export { derivativesAgentRoles } from './agents/roles'
+
+export { derivativesActorDeclaration } from './contracts/workLogActorDeclaration'

@@ -3,8 +3,6 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
 import { createWorkLogActorPolicy, type WorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import {
-  actorDeclarationOf,
-  registerActorDeclarations,
   renderableDeclarationOf
 } from '@platform/agent-hall/contracts/actorDeclarations'
 import {
@@ -22,7 +20,7 @@ import {
   type WorkLogEntryInput,
   type WorkLogEventKind,
   type ZodiacActorKey, LEGACY_WORK_LOG_STATUS_MAP } from '../../../contracts/workLog'
-import { workLogActors } from '../../../contracts/workLogActors'
+import { ensureProductWorkLogActorDeclarations } from '../agent-hall/workLogActorDeclarations'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
 import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
@@ -59,13 +57,10 @@ export function createWorkLogSchema(database: DatabaseSync): void {
 }
 
 /**
- * 12 只生肖的 actor 声明在**产品侧**注册（数据留产品、机制在平台）：模块求值即注册一次，纯内存写、无 I/O。
+ * 12 只生肖的 actor 声明由各能力包携带、这里只做装配注册（C8）；模块求值即注册一次。
  * 通用层固定角色声明由平台自动登记，不在这里重复注册。
- * 未注册的 actor 仍可写（可写性归名册），只是读侧走缺省渲染。
  */
-if (actorDeclarationOf('zodiac-rat') === undefined) {
-  registerActorDeclarations(workLogActors)
-}
+ensureProductWorkLogActorDeclarations()
 
 /** 名册策略：写校验与 lead 口径都来自能力注册表的同一份名册（C3/C8）。 */
 function agentHallActorPolicy(): WorkLogActorPolicy {

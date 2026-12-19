@@ -356,3 +356,5 @@ export {
 } from './capability.manifest'
 
 export { eventWatchAgentRoles } from './agents/roles'
+
+export { eventWatchActorDeclaration } from './contracts/workLogActorDeclaration'

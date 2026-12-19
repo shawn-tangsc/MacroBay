@@ -312,3 +312,5 @@ export {
 } from '@capabilities/data-sources'
 
 export { intelligenceAgentRoles } from './agents/roles'
+
+export { intelligenceActorDeclaration } from './contracts/workLogActorDeclaration'

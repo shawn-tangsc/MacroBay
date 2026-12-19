@@ -100,3 +100,5 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
 export { eventWatchAgentRoles } from './agents/roles'
 
 export { eventWatchPersona } from './agents/persona'
+
+export { eventWatchActorDeclaration } from './contracts/workLogActorDeclaration'

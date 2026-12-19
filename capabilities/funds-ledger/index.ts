@@ -119,3 +119,5 @@ export {
 export { capitalConditionsSnapshotPolicy, capitalConditionsDailyFlowPolicy, isValidCapitalConditionsDailyFlows, isWithinCapitalConditionsSnapshotDtoBudget, etfPublicSnapshotPolicy, isWithinEtfPublicSnapshotDtoBudget, isValidEtfPublicSnapshot, toEtfPublicSnapshot, isCanonicalEtfPublicTime, isVisibleEtfPublicSnapshot, isCanonicalCapitalConditionsSnapshotTime } from './contracts/capitalConditionsQueryContracts'
 
 export { fundsLedgerAgentRoles } from './agents/roles'
+
+export { fundsLedgerActorDeclaration } from './contracts/workLogActorDeclaration'

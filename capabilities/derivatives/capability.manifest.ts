@@ -123,3 +123,5 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
 export { derivativesAgentRoles } from './agents/roles'
 
 export { derivativesPersona } from './agents/persona'
+
+export { derivativesActorDeclaration } from './contracts/workLogActorDeclaration'

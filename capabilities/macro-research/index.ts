@@ -70,3 +70,5 @@ export * from './signals/ustRatesSignal'
 export * from './analysis/providerReleaseSurprisePolicy'
 
 export { macroResearchAgentRoles } from './agents/roles'
+
+export { macroResearchActorDeclaration } from './contracts/workLogActorDeclaration'

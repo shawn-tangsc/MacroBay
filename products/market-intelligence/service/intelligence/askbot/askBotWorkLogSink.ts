@@ -1,6 +1,6 @@
 import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, zodiacActorKeys, type WorkLogActorDeclaration, type WorkLogEntryInput, type ZodiacActorKey } from '../../../contracts/workLog'
-import { workLogActorOf } from '../../../contracts/workLogActors'
+import { productWorkLogActorOf } from '../agent-hall/workLogActorDeclarations'
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendVersioned } from '@platform/agent-hall/runtime/versionedAppend'
 
@@ -65,7 +65,7 @@ export function writeAskBotWorkLog(
     console.warn('askbot-record-actor-unmapped', { botName: entry.botName, requestKey: entry.requestKey })
     return 'unmapped'
   }
-  const declaration = workLogActorOf(actorKey)
+  const declaration = productWorkLogActorOf(actorKey)
   if (!declaration.enabled) {
     console.warn('askbot-record-actor-disabled', { actorKey, requestKey: entry.requestKey })
     return 'disabled'

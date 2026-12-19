@@ -9,3 +9,5 @@ export type { RetrospectAgentDeclaration, RetrospectCapabilityManifest } from '.
 export { RETROSPECT_HORSE_AGENT_ID, retrospectAgentDeclarations } from './agents/roles'
 
 export { retrospectAgentRoles } from './agents/roles'
+
+export { retrospectActorDeclaration } from './contracts/workLogActorDeclaration'

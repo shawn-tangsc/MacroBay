@@ -122,3 +122,5 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
 export { sentimentAgentRoles } from './agents/roles'
 
 export { sentimentPersona } from './agents/persona'
+
+export { sentimentActorDeclaration } from './contracts/workLogActorDeclaration'

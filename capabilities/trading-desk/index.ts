@@ -9,3 +9,5 @@ export type { TradingDeskAgentDeclaration, TradingDeskCapabilityManifest } from 
 export { TRADING_DESK_PIG_AGENT_ID, tradingDeskAgentDeclarations } from './agents/roles'
 
 export { tradingDeskAgentRoles } from './agents/roles'
+
+export { tradingDeskActorDeclaration } from './contracts/workLogActorDeclaration'

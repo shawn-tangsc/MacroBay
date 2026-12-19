@@ -102,3 +102,5 @@ export * from './store/marketStateRuleWorkLogContent'
 export * from './jobs/marketStateWeeklyRegimeJob'
 
 export { marketWatchAgentRoles } from './agents/roles'
+
+export { marketWatchActorDeclaration } from './contracts/workLogActorDeclaration'

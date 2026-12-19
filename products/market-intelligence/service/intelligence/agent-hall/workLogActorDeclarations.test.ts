@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../desktop/shared/i18n/productText'
-import { resolveProductOrSentimentTextKey } from '../desktop/shared/i18n/productTextTable'
-import { agentRoles } from './agentRoleCatalog'
+import { productText } from '../../../desktop/shared/i18n/productText'
+import { resolveProductOrSentimentTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import {
   workLogAiActionStatuses, workLogDetailRefKinds, workLogEventKinds, workLogFieldMissingStates,
-  workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints, zodiacActorKeys
-} from './workLog'
-import { enabledWorkLogActors, workLogActors } from './workLogActors'
+  workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints
+} from '@platform/agent-hall/contracts/workLog'
+import { zodiacActorKeys } from '../../../contracts/workLog'
+import { productWorkLogActorDeclarations } from './workLogActorDeclarations'
+
+const workLogActors = productWorkLogActorDeclarations
+const enabledWorkLogActors = workLogActors.filter((actor) => actor.enabled)
 
 /**
  * 十二生肖殿的登记守卫（设计 §4.1）。它守的不是「表里 12 行」这件事本身，而是四条**能反向变红**的差别：

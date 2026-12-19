@@ -118,3 +118,5 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
 export { fundsLedgerAgentRoles } from './agents/roles'
 
 export { fundsLedgerPersona } from './agents/persona'
+
+export { fundsLedgerActorDeclaration } from './contracts/workLogActorDeclaration'

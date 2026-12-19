@@ -12,7 +12,7 @@ import { nameForMetricKey } from '@capabilities/event-watch/browser'
 /**
  * 搬迁转发壳（④ 层）：`workLogWritePoints.ts`（共享 7 文件）仍从本模块取
  * `sessionOpenRowContent`（目前未使用）；正文本体在 `@capabilities/market-open`。
- * 该共享文件改 import 后本行与 `contracts/workLogActorsRooster.ts` 壳一并删（C8）。
+ * 该共享文件改 import 后本行与旧壳一并删（C8）。
  */
 export { sessionOpenRowContent, type SessionOpenRowRun } from '@capabilities/market-open'
 
