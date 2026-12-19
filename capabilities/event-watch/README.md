@@ -1,79 +1,271 @@
 # event-watch（丑牛 · 事件监听台）
 
-宏观日历这条线的能力包：日历事件的采集/解析/标准表/回补、发布播报与解读、事件提醒、
-渲染读口与卡片/小日历/事件抽屉壳，以及丑牛（`zodiac-ox`）与铁角/弯角两位小弟的声明和四本 skill。
+宏观日历这条线的能力包：日历事件的采集、解析、标准表与回补，发布播报与解读，事件提醒，
+日历查询服务与读口，渲染组件（卡片、迷你日历、钟面、事件抽屉壳），以及丑牛（`zodiac-ox`）
+与铁角、弯角两位小弟的声明和四本 skill。本包**不 import 产品代码、不出现产品 id**（G2/G5）。
 
 ## 管什么 / 不管什么
 
 - **管**：日历域本体（`macro-calendar/`）、日历契约与形状（`contracts/`）、读口与端口
-  （`application/`）、渲染组件与入口（`ui/`）、丑牛与小弟的 agent 声明和技能（`agents/`、`skills/`）。
-- **不管**：产品页面挂载与导航、看板布局/格级启停、26 个整页/抽屉正文组件、设置抽屉挂载位、
-  示例模式、产品文案表与角色名册（C3/C5/C6 前仍在产品）。
-- **站点依赖**：Narwhal / 0xRouter / Fed / BEA / [secret] 五个站点仍归 data-sources 的站点目录、
-  凭据、限额与健康；`capabilities/data-sources` **不许反向 import 本包**（G11）。
+  （`application/`）、渲染组件（`ui/`）、本包全部设置界面（`settings/`）、丑牛与小弟的
+  agent 声明和技能（`agents/`、`skills/`）。
+- **不管**：产品页面挂载与导航、看板布局与格级启停、整页/抽屉正文的组合与挂载位、设置抽屉
+  挂载位、示例模式、产品文案表与角色名册（迁移完成前仍在产品，见「仍留产品侧」）。
+- **站点依赖**：Narwhal / 0xRouter / Fed / BEA / [secret] 的站点目录、凭据、限额与健康归
+  `capabilities/data-sources`；`data-sources` **不许反向 import 本包**（G11）。
 
-## 布局与入口
+## 公开入口与边界
 
-| 位置 | 放什么 |
+| 入口 | 状态 | 说明 |
+|---|---|---|
+| `index.ts`（`@capabilities/event-watch`） | 运行时入口（主进程/服务） | 日历域服务、仓储、采集/解析、标准表读写、补值/回补、播报、提醒、解读、查询服务（`createMacroEconomicCalendarQueryService` / `macroEconomicCalendarQueryPolicy`）、惯例时刻与读者投影等。**不许**出现 `.tsx`/CSS/react/antd 或转出 `./ui`（`entry.test.ts` 钉住）。 |
+| `browser.ts`（`@capabilities/event-watch/browser`） | 浏览器安全入口（渲染层与主进程共用） | 只转出纯函数、常量、纯数据表与类型；不引 node-only（`entry.test.ts`、G15 钉住）。渲染层只从这里取日历纯值。 |
+| `ui/index.ts`（`@capabilities/event-watch/ui`） | 渲染层入口（仅渲染层） | 转出设置面容组件、日历卡/迷你日历/钟面/抽屉壳、读口 hook、纯日历 helper 与设置子组件。不引运行时入口 `index.ts`。 |
+| `settings/` | 本包全部设置界面（渲染层） | 公开组件经 `ui/index.ts` 转出；组件与就近 CSS、文案、纯模型、客户端都在包内；不 import 产品、不写产品 id、不碰 `node:*`、不 import `settings-hub`。 |
+| `agents/`、`skills/` | 包声明用纯数据 + 技能正文 | 角色表由 `capability.manifest.ts` 引用；skill 以目录形式随包打包（`calendar-broadcast` 等四本）。 |
+| `sources/`、顶层 `assets/`、顶层 `i18n/` | **本包当前没有** | 本包源项是日历 feed 与官方日历（声明在 `capability.manifest.ts` 的 `sources`）；时钟图片在 `ui/clock/assets/`；设置文案在 `settings/calendarSettingsText.ts`。 |
+
+## 逐目录与关键文件
+
+### 根目录
+
+- `capability.manifest.ts`：纯数据能力声明。`id: event-watch`、`dependsOn: []`；`agents` 引自
+  `agents/roles.ts`；`sources` 声明 9 个日历源项（`macro-calendar-fed/bea/bls`、Narwhal 三 feed、
+  0xRouter 三 feed；Narwhal 三条共用一个接口，endpoint 以 fragment 区分各自负责的事件类）；
+  `settings` 声明两个设置面：`calendar-sources`（`./settings/CalendarSourcesSettings`，
+  `sources` 为上述 9 项）与 `calendar-reminder`（`./settings/CalendarReminderSettings`，无源项）；
+  `entrypoints` / `cards` / `surfaces` 是注册表声明的入口、卡片与抽屉面。
+- `index.ts`：运行时公开入口（见上）。导出面按族包括：`application/*`（端口、读策略、展示名工厂、
+  身份/作业 id、事件存储）、`contracts/*`（查询/事件/提醒/展示形状与守卫）、`schema/*`、
+  `macro-calendar/*`（采集/标准表/回补/播报/提醒/解读/查询服务/惯例时刻/读者投影/期权到期等）、
+  `settings` 不在运行时入口导出。
+- `browser.ts`：渲染层安全入口（见上）。
+- `entry.test.ts`：入口纯度守卫（运行时入口不引 `.tsx`/CSS/react/antd、不转出 `ui`；
+  `ui/index.ts` 传递闭包无 node-only；包内文件不绕回自己的 `ui` 入口）。
+
+### `adapters/metricParsers/`
+
+- `blsReleaseCalendar.ts`：BLS 发布日历的解析与本地 release 时刻口径（`BlsReleaseMetricKind`
+  定义在包内，**不再 import macro-research**）。
+
+### `application/`
+
+- `calendarPorts.ts`：能力与产品之间的**运行时端口**（`CalendarNotifyPort`、`EventLandedPort`、
+  `StreamLinePort`、`CalendarNotificationCopyPort`、`CalendarNotificationAuthorPort` 及注册函数）；
+  未绑定时记具名日志后跳过，不假装成功。`PolicyPathLinkPort` 已随辰龙 ⑧ 收口删除。
+- `calendarReadPolicy.ts`：日历读策略（可见性/状态口径）；`marketCalendarDisplayNames.ts`：展示名工厂；
+  `marketEventStore.ts`：市场事件存储；`officialCalendarAvailability.ts`：官方日历可得性三态与源 id；
+  `eventWatchIdentity.ts`：作业定义与通知事件 id 的唯一常量来源（产品前缀由片段拼出，源码无产品 id 字面量）；
+  `isoTimeOrder.ts`：ISO 时刻比较/校验。
+- `calendarPorts.test.ts`：端口未绑行为与注册转发行为逐条钉住。
+- `expiryRegister.test.ts`：**数据源临时件到期棘轮**——登记临时符号全仓允许出现的文件，要求
+  event-watch 包自身对 data-sources 临时符号 **0 命中**；到期删除后必须同笔把清单改空。
+
+### `contracts/`
+
+日历契约、形状、事件码与跨文件纯数据（32 个文件，均不引 node-only）：
+
+- `marketCalendarQueryContracts.ts`：市场日历事件/页/查询主形状与形状守卫（`isMarketCalendarEvent` 等）、
+  值来源与回补形状、公共策略（时间精度、生命周期、来源闭集）；`marketCalendarPageShape.ts` /
+  `marketCalendarShapeDiagnostics.ts`：整页形状与诊断；`marketCalendarPageFieldContracts.ts`：
+  日期注记与期权到期字段形状。
+- `marketCalendarEventContracts.ts`：事件实体形状；`marketCalendarEventLifecycle.ts`：事件生命周期
+  与 `providerAwaitingData` / `providerLifecycleState`。
+- `economicCalendarQueryContracts.ts`：经济日历视图形状、IPC 方法名（`MACRO_ECONOMIC_CALENDAR_IPC_METHODS`）、
+  回补/刷新入参与结果、提供方设置策略；`macroCalendarProviderContracts.ts`：提供方契约。
+- `calendarEventReminder.ts`：提醒设置形状、默认值、提前档（`CALENDAR_REMINDER_LEAD_MINUTES`）与组键
+  （`CALENDAR_REMINDER_GROUP_KEY`）；`calendarLandedCountries.ts`：落地国家三态与选择归一；
+  `calendarConsensus.ts`：共识合并；`calendarEventMetricKeys.ts`：事件测度键；
+  `calendarFactMetrics.ts` / `calendarReaderEnteredFacts.ts`：分析与读者填值口径；
+  `macroCalendarReleaseIdentity.ts`：发布身份/发布键；`indicatorNames.ts`：指标名登记；
+  `macroIndicatorCardDisplay.ts`：核心指标卡数值与偏差格式化；`marketCalendarSurprise.ts`：意外幅度评估；
+  `marketCalendarWriteFailureContract.ts`：写库失败形状；`coverageClosedSet.test.ts` 等守卫。
+- `marketCalendarOptionsExpirySeries.test.ts` 等：形状/字段守卫用例。
+
+### `schema/`
+
+- `marketEvent.ts`：情报时间线市场事件形状与归一；`macroCalendarContracts.ts`：日历契约公共类型；
+  `marketCalendarEventIdentity.ts` / `marketCalendarPeriodKey.ts` / `marketCalendarPeriodProvenance.ts`：
+  事件身份、期次键与期次来源；`narwhalReleaseContracts.ts`：Narwhal 发布契约；`sha256Hex.ts`：哈希工具。
+
+### `macro-calendar/`（日历域本体）
+
+顶层关键文件按职责分组（均为产品无关实现；测试就近同目录）：
+
+- **仓储与存储**：`macroCalendarRepository.ts`（月读/有效事件/时点读、发布行读写、生命周期与盘点）、
+  `macroCalendarSqlite.ts`、`macroCalendarSchema.ts`、`macroCalendarRevisionRows.ts`、
+  `macroCalendarScheduleRevisionFactory.ts`、`macroCalendarEventTimes.test.ts`。
+- **标准表**：`marketCalendarStandardTable.ts`（建表/upsert/台账/未映射）、`marketCalendarStandardPolicy.ts`、
+  `marketCalendarStandardSchema.ts`、`marketCalendarStandardRowRouting.ts`（唯一分流）、
+  `marketCalendarStandardDualWrite.ts`（观测→标准行双写）、`marketCalendarStandardBackfill.ts`（回填规划）、
+  `marketCalendarStandardBackfillBatches.ts`（分批写、批间让出）、`marketCalendarStandardMonthRead.ts` /
+  `marketCalendarStandardEventAdapter.ts`（月读与事件适配）、`marketCalendarStandardMonthPage.ts`、
+  `marketCalendarStandardConservation.ts`、`marketCalendarStandardDuplicateGuard.ts` /
+  `marketCalendarStandardDuplicateHealing.ts`、`marketCalendarStandardRowSnapshot.ts` /
+  `marketCalendarStandardRowLedger.ts` / `marketCalendarStandardRowLookups.ts`、
+  `marketCalendarStandardSeriesIdFill.ts`、`marketCalendarStandardWriteFailureReport.ts`、
+  `marketCalendarValueRevisionAudit.ts`（值修订审计/盘点）、`marketCalendarUnmappedGrouping.ts`、
+  `calendarStandardWriteLayer.ts`、`calendarStandardValueMerge.ts`、`calendarTaskDurations.ts`。
+- **事件映射与口径**：`marketCalendarCodeTable.ts`（+ `.json` 码表）、`marketCalendarCodeNames.ts`、
+  `marketCalendarCountryCodeTable.ts`（+ `.json`）、`marketCalendarCountryAliases.ts`、
+  `marketCalendarCountryNameCodes.ts` / `marketCalendarCountrySourceMappings.ts` /
+  `marketCalendarZeroXRouterSourceMappings.ts` / `marketCalendarGermanSourceMappings.ts` /
+  `marketCalendarDisplayNameTables.ts`、`marketCalendarMetricIdentity.ts`、`marketCalendarMetricTiers.ts`、
+  `marketCalendarReleaseGroups.ts` / `marketCalendarReleaseGroupAliases.ts`、`marketCalendarSameConceptCodes.ts` /
+  `marketCalendarSameConceptParking.ts`、`marketCalendarSameIdentityMerge.ts` / `marketCalendarSameIdentityWrite.ts`、
+  `marketCalendarEventAliasMerge.ts` / `marketCalendarEventIdentities.ts` / `marketCalendarEventPairing.ts` /
+  `marketCalendarEventCodeTable.ts`、`marketCalendarTierVisibility.ts`、`marketCalendarNumericParse.ts` /
+  `marketCalendarNumericUnits.ts` / `marketCalendarValueEncoding.ts`、`marketCalendarSourcePeriodFromTitle.ts` /
+  `marketCalendarSourcePeriodMigration.ts`、`marketCalendarSourceCountryCorrection.ts`、
+  `marketCalendarSourceEventId.ts` / `marketCalendarSourceFeedIds.ts` / `marketCalendarSourceIdAudit.ts`、
+  `marketCalendarObservationNormalization.ts`、`marketCalendarPublishWindow.ts`、`marketCalendarFeedLiveness.ts`、
+  `marketCalendarReleaseStatusMigration.ts`、`marketCalendarWriteErrorText.ts`、`macroCalendarPolicy.ts`、
+  `macroCalendarTimeZone.ts`、`macroCalendarConventionTime.ts`、`macroCalendarReaderProjection.ts`、
+  `macroCalendarValueKey.ts`、`macroCalendarSourceIdentityNames.ts`、`macroCalendarMonthLevelProviders.ts`。
+- **查询服务**：`macroEconomicCalendarQueryService.ts`（月查询、事件详情、下次/未来 FOMC 会议；
+  `createMacroEconomicCalendarQueryService` 与结果类型经 `index.ts` 公开导出）；
+  `macroEconomicCalendarQueryService.test.ts`；产品旧路径的同名文件现为转发壳。
+- **回补与值/取证**：`marketCalendarWebBackfill.ts`（待跑表/资格/写回；派单与收口在产品的
+  `marketCalendarWebBackfillDispatch.ts` 等，见「仍留产品侧」）、`macroCalendarWebBackfillValues.ts`、
+  `macroCalendarManualValues.ts`、`macroCalendarValueOverrideStore.ts`、`fredIndicatorYoY.ts`（+ 观测
+  fetcher 用例）、`marketCalendarBackfillAge.ts`、`marketCalendarBackfillSourceProfiles.ts`、
+  `macroCalendarEvidenceArchive.ts` / `macroCalendarEvidenceParser.ts` / `macroCalendarEvidenceStore.ts`、
+  `macroCalendarReleaseValueMappingPolicy.ts`、`macroCalendarOfficialSourceRegistry.ts`、
+  `macroCalendarProviderProfile.ts` / `macroCalendarProviderProfileStore.ts`、`coreIndicatorValueSources.ts`、
+  `macroIndicatorCardFacts.ts` / `macroIndicatorCardGroups.ts`、`marketCalendarInterpretationHallAudit.ts`。
+- **播报与提醒**：`calendarBroadcastLog.ts`（播报记录表/档位闭集/读口）、`calendarBroadcastDelivery.ts`
+  （手机那一跳的判据，含 `merged` 单独一档）、`calendarReleaseBroadcast.ts`（四档候选选择）、
+  `calendarBroadcastRetry.ts`、`calendarBroadcastWorkLogContent.ts` / `calendarBroadcastWorkLogWiring.ts`、
+  `calendarDayTypeBroadcast.ts`、`calendarEventReminderCopy.ts`、`calendarEventReminderJob.ts`
+  （提醒/播报作业；`calendarInterpretationReleaseDue.ts` 判「值晚到再看一眼」）、
+  `calendarEventReminderSettingsStore.ts`、`calendarFeedRegistry.ts`（日历 feed 注册表，本包自有）、
+  `registerCalendarEventReminder.ts`、`calendarManualBroadcast.ts`、`calendarPushUpcomingService.ts`、
+  `calendarNotificationTestCandidates.ts`、`calendarOptionExpiryDayList.ts`、`calendarPeriodLabel.ts`、
+  `calendarCollectionStreamLine.ts`、`macroCalendarAuthor.ts`、`calendarEventImportance.ts`。
+- **解读**：`macroCalendarEventInterpretationService.ts`、`calendarInterpretationPush.ts`、
+  `calendarInterpretationReleaseDue.ts`、`interpretation/` 子目录（见下）。
+- **读者读口与渲染只读**：`marketCalendarStandardMonthRead` / `marketCalendarStandardEventAdapter`、
+  `rendering/*`、`macroCalendarReaderProjection.ts`。
+- **期权到期事件行**：`calendarOptionExpiryDayList.ts`（当日列表读口）与 `options-expiry/` 子目录。
+- **市场结构/交易日**：`marketStructureSchedule.ts`、`tradingDayCalendar.ts`、`usEquityTradingDayClosures.ts`。
+- **期权到期**：`options-expiry/`（见下）。
+
+### `macro-calendar/` 子目录
+
+| 子目录 | 管什么 | 关键文件 |
+|---|---|---|
+| `0xrouter-calendar/` | 0xRouter 三路日历的采集、解析、存储、调度与刷新 | `zeroXRouterCalendarCollectionService.ts`、`zeroXRouterCalendarRefreshService.ts`、`zeroXRouterCalendarScheduler.ts`、`zeroXRouterCalendarTransport.ts`、`zeroXRouterEconomicDataParser.ts` / `zeroXRouterFinancialEventsParser.ts` / `zeroXRouterCentralBankActivitiesParser.ts`、`marketCalendarEventRepository.ts`、`marketCalendarStorageQueries.ts`、`marketCalendarStorageReclaim.ts`、`marketCalendarStandardProjection.ts`、`marketCalendarValueIdentities.ts`、`marketCalendarObservationPrecedence.ts`、`fixtures/` |
+| `bea-official-release/` | BEA 官方发布页/RSS 的证据、识别、刷新与修订 | `beaOfficialReleaseRefreshService.ts`、`beaOfficialReleasePageParser.ts`、`beaOfficialReleaseRssRecognizer.ts`、`beaOfficialReleaseRevisionFactory.ts`、`beaOfficialReleaseJobRuntime.ts`、`fixtures/` |
+| `bls-api/` | BLS API 兼容探测与宿主 | `blsApiCompatibilityProbe.ts`、`blsApiCompatibilityHost.ts` |
+| `bls-employment-refresh/` | BLS 就业数据刷新与展示值 | `blsCalendarDisplayValue.ts`、就业刷新服务与证据 |
+| `bls-ics-manual/` | 手动导入 BLS ICS 的解析、契约与导入服务 | `blsManualIcsParser.ts`、`blsManualIcsImportService.ts`、`blsManualIcsContracts.ts`、`fixtures/` |
+| `bls-observations/` | BLS 观测值请求、解析与出处 | `blsObservedValuesRequest.ts`、`blsObservedValuesParser.ts`、`blsObservationProvenance.ts`、`fixtures/` |
+| `bls-python/` | BLS 年度日程同步的 Python 请求桥与同步服务 | `blsPythonRequestsBridge.ts`、`blsEmploymentScheduleSyncService.ts` |
+| `bls-schedule-catch-up/` | BLS 日程/最新值追补工作流与调度 | `blsScheduleAndLatestValuesSyncWorkflow.ts`、`blsScheduleAndValuesScheduler.ts`、`blsOfficialCalendarAvailability.ts` |
+| `fed-statements/` | Fed 声明历史与 FOMC 决议的解析、证据、刷新 | `fedFomcDecisionRefreshService.ts`、`fedFomcManualRefreshService.ts`、`fedFomcStatementHistoryParser.ts`、`fedFomcDecisionParser.ts`、`fedFomcDecisionProvenance.ts`、`fixtures/` |
+| `interpretation/` | 日历事件解读：候选窗（45 分钟）、生成器、DSH 调用、存储、桥与**旧补生成作业模型** | `calendarEventInterpretationBackfillJob.ts`（`releaseWindowMs` 常量与候选读口在此，定时作业已撤）、`calendarEventInterpretationGenerator.ts`、`calendarInterpretationDshInvoke.ts`、`calendarEventInterpretationStore.ts`、`calendarInterpretationIoStore.ts`、`calendarInterpretationReleaseBridge.ts`、`calendarEventInterpretationPolicy.ts`、`calendarInterpretationFacts.ts`、`calendarInterpretationHallBackfill.ts`、`fixtures/` |
+| `narwhal-calendar/` | Narwhal 经济数据三 feed 的采集、解析、归一与调度（三条 feed 共用同一接口，按事件类拆分） | `narwhalCalendarCollector.ts`、`narwhalCalendarParser.ts`、`narwhalCalendarHttp.ts`、`narwhalCalendarIngest.ts`、`narwhalCalendarNormalization.ts`、`narwhalCalendarRuntime.ts`、`narwhalCalendarScheduler.ts` |
+| `narwhal-holidays/` | Narwhal 休市/交易所关闭日历的读取、投影与存储 | `narwhalHolidaysRuntime.ts`、`narwhalHolidaysParser.ts`、`narwhalHolidaysPolicy.ts`、`calendarDayNotesStore.ts`、`calendarDayNotesProjection.ts`、`fixtures/` |
+| `options-expiry/` | 期权主到期的规则日程、聚合、显著性、分页读与存储 | `optionsExpirySchedule.ts`、`optionsExpiryAggregator.ts`、`optionsExpirySignificance.ts`、`optionsExpiryDaysStore.ts`、`optionsExpiryPageRead.ts` |
+| `parsers/` | 已核实日程解析器（BEA/Fed）的公共契约与支持 | `beaReleaseScheduleParser.ts`、`fedFomcScheduleParser.ts`、`verifiedScheduleParserContracts.ts`、`verifiedScheduleParserSupport.ts` |
+| `rendering/` | 渲染读口的只读映射（日历页读、映射规则、官方源解析、未映射/冲突读） | `marketCalendarMappingRulesRead.ts`、`marketCalendarEventListRead.ts`、`marketCalendarEventIndexRead.ts`、`marketCalendarCodeTableRead.ts`、`marketCalendarUnmappedMonthRead.ts`、`marketCalendarSourceConflictsRead.ts`、`officialSourceResolve.ts` |
+| `fixtures/` | 解析与口径的测试夹具（随用例，不是生产数据） | 各 parser/fixture 文件 |
+| `marketCalendarCountrySourceMappings-byCountry/` | 按国家拆分的来源映射声明（数据表） | 按国家的映射表 |
+
+### `settings/`（本包全部设置界面）
+
+| 文件 | 管什么 |
 |---|---|
-| `index.ts` | 运行时入口（主进程/服务）。**不许**出现 `.tsx`/CSS/react/antd 或转出 `./ui` |
-| `browser.ts`（`@capabilities/event-watch/browser`） | 浏览器安全纯值入口：渲染层与主进程都可用的纯数据/函数/类型，不引 node-only |
-| `ui/index.ts`（`@capabilities/event-watch/ui`） | 渲染层入口：ClockCard 族、日历卡、迷你日历、抽屉壳、提醒设置、读口 hook、共用的纯日历 helper |
-| `settings/` | 本包**全部设置界面**：日历源项配置（官方/聚合/provider 分组、feed 开关/频率）、日历提醒设置（开关/提前量/重要性/推送面/落地过滤与国家，从 `ui/calendarSettings/` 归入）、`macro-calendar-bls` 的 ICS 导入动作；只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S1 批建 |
-| `contracts/` | 日历契约、形状、事件码与跨文件纯数据（含 `marketCalendarEventLifecycle.ts`） |
-| `application/` | 端口（`calendarPorts.ts`）、读策略、展示名工厂、身份/作业/通知 id（`eventWatchIdentity.ts`） |
-| `macro-calendar/` | 日历域本体：采集/解析/标准表/回补/播报/解读/提醒/作业 |
-| `agents/` | 包声明用的纯数据角色表（丑牛 + 铁角/弯角） |
-| `skills/` | `calendar-broadcast`、`calendar-evidence-scout`、`calendar-release-value-lookup`、`ox-macro-event-analysis` |
-| `capability.manifest.ts` | 能力包声明（agents / entrypoints / cards / surfaces；纯数据） |
+| `CalendarSourcesSettings.tsx` | 设置面 `calendar-sources`：日历源项配置。复用 `@capabilities/data-sources/ui` 的通用展示件渲染九个日历源项（官方/聚合/provider 分组），格级开关与频率档写入走 `intelligence.readCellEnabled` / `setCellEnabled` 与 `intelligenceSources.saveProfile`（同 payload）；含 `macro-calendar-bls` 的 ICS 行内动作 |
+| `CalendarReminderSettings.tsx` | 设置面 `calendar-reminder`：日历提醒（开关、提前量、重要性、推送面、落地过滤、国家）；读写入走 `intelligence.getCalendarReminderSettings` / `setCalendarReminderSettings` 与平台通知表面选择桥 |
+| `calendarSourcesModel.ts` | 九个日历源项的格子身份（保留历史 `0xRouter …` 三个 `cellKey`）、`OFFICIAL_CALENDAR_COVERAGE`、feed 查询、格 id/默认值、作业→源 cadence 读数（后缀配对） |
+| `calendarSourcesClient.ts` | 能力自有 IPC 客户端：只写方法 id，经平台 `invokeRegisteredMethod` 路由；含日历提醒客户端与 BLS ICS 预览/导入客户端 |
+| `calendarSourcesRuntime.ts` | 给 data-sources 通用设置件构造的 `SourcesUiRuntime`（日历这一面用到的 market/calendar/sourceRows 等） |
+| `calendarSettingsText.ts` | 这些设置自己的两语文案（扁平键，`resolveCalendarSettingsText` 支持 `{param}`） |
+| `useCalendarSourceCadence.ts` / `useCalendarSurfaceSelection.ts` | 日历源项 cadence 读数（监听 `sources` 域重读）与平台通知表面选择读写 |
+| `calendarReminderSettings.css` | 日历提醒设置版式（从旧通知样式截出的行/标签/控件/说明规则） |
+| `calendarSettings/` | 日历提醒的组件与纯逻辑：`calendarDetail.tsx`（通知方式/开始前/发生后三段）、`calendarLandedCountriesRow.tsx`（落地国家选择）、`calendarSettingsUi.tsx`（自持 SettingField/SettingsRow/SettingsGroup 与描述符表）、`useCalendarReminderSettings.ts`（值从服务读/写失败原地提示） |
+| `blsIcs/` | BLS 手动 ICS 导入动作：`BlsIcsImportAction.tsx`（行内按钮）、`ImportBlsIcsDialog.tsx`（预览/结果对话框）、`useBlsIcsImport.ts`、`blsIcsImport.css` |
+| `calendarSettings.test.tsx` | 设置面定向用例：源项模型/写入 payload 逐值相等、两个设置面渲染与开关写入 |
 
-## 端口（能力包不 import 产品）
+`settings/` 组件只经 `ui/index.ts` 转出（不直接深引）；不 import 产品、不出现产品 id、不 import
+`settings-hub`、不碰 `node:*`、不 import 自己包根 `index.ts`（G15″/G2/G5/G3）。
 
-形状与实现都在 `application/calendarPorts.ts`；绑定集中在产品
-`service/intelligence/application/calendarPortBindings.ts`（随 `dataSourcePortBindings` 调用）。
+### `agents/`
+
+- `roles.ts`：纯数据角色声明——丑牛 `zodiac-ox`（lead，事件监听台）+ 铁角 `ox-division-fetcher` /
+  弯角 `ox-division-checker` 两位常驻小弟（`owner: zodiac-ox`）；`capability.manifest.ts` 引用它。
+  运行时写校验名册在 C3/C6 之前仍读产品 `contracts/agentRoles.ts`（双轨，由产品侧
+  `eventWatchPackageManifest.test.ts` 对账）。
+
+### `skills/`
+
+四本随包技能（`SKILL.md`，技能根由平台/打包显式登记）：
+
+| 目录 | 给谁 | 管什么 |
+|---|---|---|
+| `calendar-broadcast/` | 丑牛 | 发布前播报：只播名字、时刻、还有多久；不解读/不预测/不代发 |
+| `calendar-evidence-scout/` | 取证小弟 | 一次一条、零上下文地取回一条事件的共识/发布时刻/官网之一；不写库、不猜 |
+| `calendar-release-value-lookup/` | 分析/取证侧 | 网上回补某一期读数：只找那一期那一个测度并交可复核证据；找不到是合法答案 |
+| `ox-macro-event-analysis/` | 丑牛 | 日历发布解读（v1）：发布到点、值落库后由丑牛解读，事实来自同一份库/冻结快照，分析方式自己一套 |
+
+### `ui/`
+
+| 文件/目录 | 管什么 |
+|---|---|
+| `index.ts` | 渲染层唯一公开入口：转出日历卡、迷你日历、钟面、抽屉壳、设置面与设置子组件、读口 hook、纯日历 helper |
+| `calendar/` | 日历渲染与纯模型：`MarketCalendarCard.tsx`（看板日历卡）、`MiniReleaseCalendar.tsx`（迷你日历）、`MinicalEventRows.tsx` / `MinicalPushUpcomingParts.tsx` / `calendarUpcomingPolicy.ts`（即将发布与播报按钮片段）、`SelectedCalendarEventDrawer.tsx` / `EventDetailLayer.tsx`（抽屉壳/详情层）、`CalendarTextContext.tsx`、`readMarketCalendarMonth.ts` / `useCalendarCardData.ts` / `monthReadOnce.ts`（读口 hook）、`calendarCardEventProjection.ts` / `calendarCardReactionModel.ts` / `calendarCountryLabel.ts` / `calendarEventContext.ts` / `calendarSessionRow.ts` / `dayStatusSlot.ts` / `economicCalendarDayModel.ts` / `economicCalendarModel.ts` / `holidayDayMarker.ts` / `holidayDayStatusCopy.ts` / `macroEconomicCalendarCaveatPolicy.ts` / `minicalCellCount.ts` / `minicalDayItems.ts` / `optionsExpiryCopy.ts`（含 `isOptionsExpiryEvent` 唯一判据）/ `projectUpcomingCalendarCard.ts` |
+| `clock/` | 钟面卡片与可选详情：`ClockCard.tsx`、`ClockFace.tsx`、`ClockCategoryDetail.tsx`、`ClockStructureDetail.tsx`、`useUpcomingStructureDays.ts`、`clockCardModel.ts` / `clockCardSvg.ts` / `clockCardText.ts` / `clockCardTextFormat.ts` / `clockCenterFace.ts` / `clockPlaqueLayout.ts` / `clockRingArrows.ts` / `clockRingCategories.ts` / `clockScheduleMetrics.ts`、`clockCard.css` |
+| `clock/assets/` | 钟面图片资源（`clock-rim.webp`） |
+
+## 端口、临时件与到期断言
+
+端口形状与注册在 `application/calendarPorts.ts`；产品侧绑定在
+`products/market-intelligence/service/intelligence/application/calendarPortBindings.ts`
+（随 `dataSourcePortBindings` 调用）。
 
 | 端口 | 语义 | 未绑时 | 到期 |
 |---|---|---|---|
 | `CalendarNotifyPort` | 刷新失败通知 | 记具名日志后跳过 | **永久** |
 | `EventLandedPort` | 发布落地通知（带去重表） | 记具名日志后跳过 | **永久** |
-| `CalendarNotificationCopyPort` | 通知文案解析 | 返回 `''` + 记日志（等价缺句不发） | **永久**（文案表过渡期留产品，后续换实现） |
-| `CalendarNotificationAuthorPort` | 通知署名角色 | 返回 `undefined` + 记日志 | **永久**（角色表过渡期留产品，后续换实现） |
-| `StreamLinePort` | 采集流水线进度行 | 记具名日志后跳过 | 到期 = hall 有通用实现后换实现，**签名不变** |
-| `createMarketCalendarDisplayNames`（工厂，不是全局端口） | 展示名工厂，必传 `{ metricConceptOf, priorityConcepts }` | 缺参数编译期即红 | `priorityConcepts` 待 `macro-research` 导出后只传引用 |
+| `CalendarNotificationCopyPort` | 通知文案解析 | 返回 `''` + 记日志（等价缺句不发） | 文案表迁出产品后换实现 |
+| `CalendarNotificationAuthorPort` | 通知署名角色 | 返回 `undefined` + 记日志 | 角色表切能力注册表后换实现 |
+| `StreamLinePort` | 采集流水线进度行 | 记具名日志后跳过 | hall 有通用实现后换实现，**签名不变** |
+| `createMarketCalendarDisplayNames`（工厂） | 展示名工厂，必传 `{ metricConceptOf, priorityConcepts }` | 缺参编译期红 | `priorityConcepts` 待 `macro-research` 导出后只传引用 |
 
+数据源临时件（`application/expiryRegister.test.ts` 棘轮住；event-watch 包自身 0 命中）：
 
-## 临时件与到期断言（data-sources 侧）
+| 临时件 | 现在为什么存在 | 到期条件 |
+|---|---|---|
+| `derivedReleaseCalendarPort`（G11-3） | parser 已搬进 `macro-research`，端口与注册已删；清单 `allowed: []` | 已到期（保持全仓 0 命中） |
+| `symbolExposureMatcher` 事件形状镜像（G11-5） | `intelligence` 形状还没被正式引用 | 仅 `capabilities/intelligence/index.ts` 允许出现；intelligence 收口后删 |
+| data-sources 的 `sourceRowAction` 源项动作插槽（E5 后通用 `extraAction`，无日历专用分支） | 承载源项行内动作；data-sources 不认识日历 | 仅 data-sources 的 `SourcesSettingsPane.tsx` / `ProviderDetail.tsx` / `SourceConfigSurface.tsx` / `sourcesUiPorts.ts` 与产品 `sourcesUiRuntime.ts` 允许出现；有通用动作注册表后删插槽 |
 
-| 临时件 | 现在为什么存在 | 到期条件 | 到期后该消失的符号 |
-|---|---|---|---|
-| `capabilities/data-sources/application/symbolExposureMatcher.ts` 的事件形状镜像 | `intelligence` 形状还没被正式引用 | **G11-5**（intelligence 整组搬/收回） | 镜像的 `NormalizedMarketEvent` / `EventMatch` 等本地类型（全仓 0 命中） |
-| `data-sources` 的 `sourceRowAction` 源项动作插槽 | 产品设置页把 event-watch 的 `BlsIcsImportAction` 挂到源项行上；data-sources 本身**不认识日历**，只保留通用 `extraAction` 插槽 | 已不再有日历专用兼容分支（E5 后插槽保持通用）；若以后有通用动作注册表再删插槽 | — |
+## 仍留产品侧（与到期条件）
 
-到期断言由 `application/expiryRegister.test.ts` 棘轮住：上述临时符号只许出现在当前登记的
-文件里（文件/符号消失时断言红，要求同笔更新清单）；G3/E3 四端口与 E4 两端口的未绑行为与
-转发行为在 `application/calendarPorts.test.ts` 逐条钉住。
-
-## 今天仍留在产品侧（与到期）
-
-- **角色名册**：`products/market-intelligence/contracts/agentRoles.ts` 的 `zodiac-ox` 与两位小弟行，
-  以及 `contracts/agentSkills.ts` / `contracts/productAgents.ts` 的注册；C3 前名册仍读产品表
-  （双轨），包侧 `agents` 已先行声明并由 `eventWatchPackageManifest.test.ts` 对账。
-- **文案**：产品 `productText.ts`（过渡期由 `CalendarTextProvider` 注入的 `useProductTextKey` 解析）。
-- **装配与挂载**：`service/wiring/calendar*`、`service/bootstrap.ts`、日历页/设置抽屉/看板
-  （`DashboardMacroRow`、`CryptoIntelligenceDashboard`）、示例模式、`register*Job` 调用点。
-- **页面与正文组件**：`MarketCalendarEvents`、`CalendarInspector`、`EconomicCalendarEventDetail`、
-  `CalendarBackfill*` 等 26 个整页/抽屉正文；事件抽屉正文由产品经 `children` slot 传入。
-- **通知事件登记**：`market-intelligence.calendar.*` 的通知事件 id 与文案仍登记在产品
-  `product.manifest.ts` / 通知文案表；`application/eventWatchIdentity.ts` 只是唯一常量来源。
-- **界面设计非阻塞备注（2026-12-18）**：`MiniReleaseCalendar` 的 `push` 必须由产品挂载处注入
-  （`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`）；不传不会报错，但会**静默没有播报按钮**。
+| 留产品的部分 | 在哪 | 到期条件 |
+|---|---|---|
+| 角色名册与技能注册（写校验名册双轨） | `products/market-intelligence/contracts/agentRoles.ts`、`agentSkills.ts`、`productAgents.ts` | C3/C6 切能力注册表后删产品表；包侧 `agents/` 已先行声明并由 `eventWatchPackageManifest.test.ts` 对账 |
+| 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
+| 装配与作业/IPC 注册接线 | `service/wiring/calendar*`、`service/bootstrap.ts`、`service/intelligence/macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts`、`service/intelligence/application/calendarPortBindings.ts` | 作业/端口随平台注册表切换（C4/C5/C7）；**IPC handler 注册（productId 绑定）按 §3.4.4 留在产品，能力侧客户端走 `invokeRegisteredMethod`** |
+| 日历采集/回填派单/证据组/分析待跑行等产品侧服务 | `service/intelligence/macro-calendar/` 下的 `macroCalendarScheduleBackend.ts`、`macroCalendarScheduleJobRuntime.ts`、`macroCalendarCollectionService.ts`、`macroCalendarHttpClient.ts`、`macroCalendarProviderRuntime.ts`、`macroCalendarProviderSettingsService.ts`、`macroCalendarProviderHealthStore.ts`、`macroCalendarUnifiedProfileStore.ts`、`macroCalendarReleaseTimeOverrideStore.ts`、`macroCalendarWriteActions.ts`、`enabledCalendarFeeds.ts`、`calendarEvidenceGroup.ts` / `calendarEvidenceGroupAttach.ts`、`calendarValueFilledJudge.ts`、`calendarReleaseAggregation.ts` / `calendarReleaseRunOutcome.ts`、`calendarStartupStep.ts`、`marketCalendarWebBackfillDispatch.ts` / `marketCalendarWebBackfillPresence.ts` / `marketCalendarWebBackfillRecord.ts` / `marketCalendarWebBackfillPush.ts` / `marketCalendarWebBackfillAbsence.ts` / `marketCalendarWebBackfillLookup.ts` / `marketCalendarWebMetadataTick.ts`、`marketCalendarUnmappedReasonBackfill.ts`、`marketCalendarReleaseAnalysisScheduling.ts`、`macroCalendarBriefingCatchUp.ts`、`macroCalendarLinkedQueryService.ts` | 随对应批次迁入能力包或平台注册表（C4/C5/C7）；当前与能力包内的标准表/播报/解读/提醒实现配合，能力包不反向依赖它们 |
+| 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`CalendarDayDetailLayers`、`OptionsExpiryDayBlock`、`calendarMinicalWithPush` 等）及产品看板行 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
+| 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |
+| 日历查询服务的旧路径转发壳 | `service/intelligence/macro-calendar/macroEconomicCalendarQueryService.ts`、`macroCalendarConventionTime.ts`、`macroCalendarReaderProjection.ts` | 所有产品消费方改从 `@capabilities/event-watch` 取后删壳（当前 bootstrap / public-query / policy-path / IPC 仍走旧路径） |
+| 通知事件登记与批准表 | 产品 `product.manifest.ts` / `contracts/notificationEventKeys.ts` / `contracts/notificationApprovals.ts`（`market-intelligence.calendar.*` 等） | 平台/能力注册表接通知事件登记后（C4/C7 侧），事件 id 常量已由 `application/eventWatchIdentity.ts` 收口 |
+| 产品 IPC 客户端（productId 绑定） | `desktop/shared/ipc/macroEconomicCalendarClient.ts`、`intelligenceReminderClient.ts` 等 | 能力自有客户端（`settings/calendarSourcesClient.ts`）调用同一批方法；旧客户端随旧屏在 S10/S9 退出 |
+| 界面非阻塞备注（2026-12-18） | `MiniReleaseCalendar` 的 `push` 由产品挂载处注入（`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`） | 不传不报错，但会静默没有播报按钮；随挂载位迁移解决 |
 
 ## 守卫与验证
 
-- `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11（能力层不得 import 产品/点名产品 id）。
-- `capabilities/event-watch/entry.test.ts`：运行时入口不碰 `.tsx`/CSS/react/antd、`ui/index.ts` 传递依赖无 node-only、包内文件不绕回自己的 ui 入口。
+- `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11/G12/G15（能力层不 import 产品/不点名产品 id、跨根只走公开入口、UI/运行时分离、`settings/**` 闭包无 `node:*`）。
+- `platform/capability-registry/validate.test.ts`（G10：`settings`/`sources` 声明与组件文件存在）与 `capabilityRegistrySync.test.ts`（生成物与 manifest 一致）。
+- `capabilities/event-watch/entry.test.ts`：两个入口纯度与包内不绕回自己 `ui` 入口。
+- `capabilities/event-watch/application/expiryRegister.test.ts`：数据源临时件到期棘轮 + 本包 0 命中。
 - `products/market-intelligence/contracts/eventWatchPackageManifest.test.ts`：manifest 与产品角色表/技能注册对账。
 - `platform/ai/agent/frameworks/dsh/capabilitySkillsRoots.test.ts`、`scripts/release/capability-skills-packaging.test.mjs`：技能根与打包逐包显式条目。
-- 定向用例：`pnpm exec vitest run capabilities/event-watch`；两个 typecheck：`pnpm -s typecheck:products`、`pnpm --filter @macrobay/desktop-shell typecheck`。
+- 定向用例：`pnpm exec vitest run capabilities/event-watch`；设置面用例
+  `pnpm exec vitest run capabilities/event-watch/settings/calendarSettings.test.tsx`；
+  两个 typecheck：`pnpm -s typecheck:products`、`pnpm --filter @macrobay/desktop-shell typecheck`。
 
 维护者：殿开发。
