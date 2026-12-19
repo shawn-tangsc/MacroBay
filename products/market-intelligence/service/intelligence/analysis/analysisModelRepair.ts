@@ -1,5 +1,6 @@
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { repairMessageForDefect, type DefectRepairPolicy } from '@platform/ai/analysis-run/prompt/defectRepair'
+import { repairableRejection } from '@platform/ai/analysis-run/prompt/repair'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 /**
@@ -9,18 +10,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
  * 运行状态机，只有「拒绝 → 修复消息」的纯映射，可以单独读、单独改文案。
  */
 
-/**
- * The rejections worth another sample.
- *
- * Not retried: unsafe output (a policy problem, not a formatting one), timeouts, provider errors,
- * and cancellation — each already says something the reader can act on, and another call would
- * only spend the same budget twice.
- */
-export const repairableRejection: ReadonlySet<string> = new Set([
-  MARKET_ANALYSIS_ERROR_CODES.invalidJson,
-  MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema,
-  MARKET_ANALYSIS_ERROR_CODES.missingEvidence
-])
+export { repairableRejection }
 
 /**
  * One concrete instruction per defect.

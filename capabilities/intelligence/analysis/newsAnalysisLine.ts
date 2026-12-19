@@ -2,11 +2,10 @@ import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, NewsInterpretation
 import type {
   NewsInterpretationBody, NewsInterpretationRecord
 } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 import { sourceDisplayNameFor } from '@capabilities/data-sources'
 import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
-import { buildPublishedTimeline as platformBuildPublishedTimeline, makeAnalysisRecordId } from '@platform/ai/analysis-run'
+import { buildPublishedTimeline as platformBuildPublishedTimeline, makeAnalysisRecordId, repairableRejection } from '@platform/ai/analysis-run'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { NewsLanguage } from '../contracts/newsLanguage'
 import type { NewsMaterialRow } from '../contracts/newsMaterialFields'
@@ -25,7 +24,7 @@ const newsRecordPolicy = Object.freeze({
   summarySchemaVersion: 3 as const,
   predictionSchemaVersion: 1 as const,
   timelineSchemaVersion: 1 as const,
-  defaultTimelineTitle: '市场分析已生成',
+  defaultTimelineTitle: '舆情解读',
   horizonMs: {
     '0-15m': 15 * 60_000,
     '15m-2h': 2 * 60 * 60_000,
@@ -33,13 +32,6 @@ const newsRecordPolicy = Object.freeze({
     '1d-3d': 3 * 24 * 60 * 60_000
   }
 })
-
-/** 可重采样的拒收：与产品侧 `analysisModelRepair.repairableRejection` 同一份语义（形状问题）。 */
-const repairableRejection: ReadonlySet<string> = new Set([
-  MARKET_ANALYSIS_ERROR_CODES.invalidJson,
-  MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema,
-  MARKET_ANALYSIS_ERROR_CODES.missingEvidence
-])
 
 export type NewsAnalysisLineOptions = Readonly<{
   catalog: SourceCatalogReader
@@ -192,7 +184,7 @@ export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAn
     }
     const itemId = deps.snapshot.trigger?.itemId
     if (!itemId) throw new Error('news-interpretation-item-missing')
-    const id = makeAnalysisRecordId('mi-as-', deps.idFactory())
+    const id = makeAnalysisRecordId(newsRecordPolicy.summaryIdPrefix, deps.idFactory())
     const record: NewsInterpretationRecord = {
       ...body,
       id, runId: run.id, itemId, createdAt: deps.now,

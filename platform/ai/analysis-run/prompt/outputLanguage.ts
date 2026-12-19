@@ -16,9 +16,6 @@ export type AnalysisProseDirectiveInput = Readonly<{
   numberFormatRule: string
 }>
 
-/** 分析线共用的输出正文语言（与产品设置的语言联合一致，平台不引能力类型）。 */
-export type AnalysisProseLanguage = 'zh-CN' | 'en-US'
-
 const standardVisibleBodyFields = 'conclusion 的 summary、change、causalChain、conditions、macro、evidenceStrength、dataGaps'
 const standardAdditionalBodyFields = 'knownFacts / transmissionHypotheses / marketReaction / supportingEvidence / counterEvidence / nextCatalysts 的 statement、scenarios.baseCase、directions.rationale、dataCaveats'
 const standardEnumRule = 'direction、horizon、confidence、status 等枚举值必须保持契约给定的 key，不得翻译或改写。'
@@ -69,3 +66,4 @@ export function displayLanguageName(language: string): string {
     return language
   }
 }
+import type { AnalysisProseLanguage } from '../contracts/analysisOutput'
