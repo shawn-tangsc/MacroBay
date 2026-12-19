@@ -12,24 +12,8 @@
 
 import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
 
-export type SessionOpenQuestionId =
-  | 'previous' | 'judgement' | 'expectation' | 'plan' | 'chip'
-  // 辰龙（日历发布解读，用户 2026-12-06 22:2x）：按 v2 技能的问法走七问。
-  | 'event' | 'variables' | 'transmission' | 'pricing' | 'scenarios'
-  // 子鼠（市场状态，2026-12-06 规格）：这一拍在动什么 / 动的性质 / 跨资产是否同步 / 接下来盯什么。
-  | 'move' | 'nature' | 'sync' | 'watch'
-  // 未羊（资金面，2026-12-06 规格）：钱在进还是出（两条腿）/ 是持续还是一次性 / 与价格是否背离。
-  | 'flow' | 'persistence' | 'divergence'
-  // 未羊的平静日短版（用户 2026-12-07 真机后重做）：结论 / 论证 / 预期判断 / 观察点 /
-  // 操作建议 / 芯片（用户当天再补：四段齐全，动作那一段不能少）。
-  | 'conclusion' | 'reasoning' | 'action'
-  // 收束写报道那一步（用户 2026-12-14）：前面每一问只产出该环节的结论，最后这一问把它们
-  // 收成一篇简短报道，读者看到的是它，而不是七问答案拼起来。
-  | 'report'
-  // 资金面卡上那句「一句话故事」（用户 2026-12-13）：只说钱贵不贵、松不松，无数字。
-  | 'story'
-
-export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
+import type { SessionOpenQuestion, SessionOpenQuestionId, SessionOpenQuestionSet } from '@capabilities/shared-contracts'
+export type { SessionOpenQuestion, SessionOpenQuestionId, SessionOpenQuestionSet } from '@capabilities/shared-contracts'
 
 /**
  * 四问：**问的顺序**按推理链（过去 → 原因 → 预期 → 怎么做），**读者看到的顺序**是
@@ -45,9 +29,6 @@ export const sessionOpenQuestions: readonly SessionOpenQuestion[] = Object.freez
   // 用户 17:2x：**只有这一问是结构化的**，不混进别的回答。
   { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡/暂不判断/信号冲突。不要写别的。', en: 'One line only: 方向：偏多/偏空/震荡/暂不判断/信号冲突. Nothing else.' }
 ])
-
-/** 一套问题：哪一档用哪一套（盘口＝五问，发布解读＝七问）。 */
-export type SessionOpenQuestionSet = Readonly<{ id: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'market-state-weekly' | 'capital' | 'capital-quiet' | 'fear-greed' | 'positioning'; questions: readonly SessionOpenQuestion[] }>
 
 /**
  * 辰龙的七问（用户 2026-12-06 22:2x，按 v2 技能的问法）：

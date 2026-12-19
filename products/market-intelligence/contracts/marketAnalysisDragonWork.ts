@@ -4,10 +4,9 @@
  * 六段（顺序由角色配置给，不写进殿）：意外 / 结构 / 边际 / 定价 / 传导 / 失效。
  * 缺口码是既有闭集；**「没查」与「真没有」分开**——没有缺口就没有 `gap` 这一项，不留空数组。
  */
-export const dragonSectionKeys = Object.freeze([
-  'surprise', 'structure', 'marginal', 'pricing', 'transmission', 'invalidation'
-] as const)
-export type DragonSectionKey = typeof dragonSectionKeys[number]
+export { dragonSectionKeys } from '@capabilities/shared-contracts'
+export type { DragonSectionKey } from '@capabilities/shared-contracts'
+import type { DragonSectionKey } from '@capabilities/shared-contracts'
 
 export const dragonGapCodes = Object.freeze([
   'no-new-reading', 'no-baseline', 'baseline-too-old', 'read-failed', 'source-disabled'

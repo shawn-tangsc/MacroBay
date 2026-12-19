@@ -4,9 +4,12 @@
  */
 export type { CellReadDecision } from './cellReadDecision'
 export type { EventGroupType } from './eventGroup'
+export * from './analysisSessionProfile'
+export * from './dragonSections'
 export * from './moduleSignal'
 export * from './moduleSignalRead'
 export * from './moduleSignalQuery'
+export * from './sessionSlots'
 export * from './signalAnalysisBadge'
 export * from './signalAnalysisView'
 export * from './significanceChange'
