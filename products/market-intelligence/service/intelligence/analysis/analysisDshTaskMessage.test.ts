@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { validateNewsInterpretation } from './newsValidation'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 
@@ -168,7 +169,7 @@ describe('申猴任务消息给的是短句柄，不是长 id（2026-12-07 三�
       outlook: { direction: 'bearish', mechanism: '短期偏空。', watchFor: [{ refKind: 'fact', ref: watchRef }], invalidation: { refKind: 'fact', factRef: invalidationRef } },
       gaps: []
     })
-    const context = { timeZone: 'UTC', proseLanguage: 'zh-CN' as const, identityLine: `${clock(asOf)} 收到 Binance Square news：Copper Falls` }
+    const context = { catalog: productSourceCatalogReader, timeZone: 'UTC', proseLanguage: 'zh-CN' as const, identityLine: `${clock(asOf)} 收到 Binance Square news：Copper Falls` }
     // 句柄能还原：校验认。
     const okResult = validateNewsInterpretation(JSON.stringify(output(policyLine.factRef, policyLine.factRef)), snapshot as never, context)
     expect(okResult.ok).toBe(true)
@@ -253,7 +254,7 @@ describe('申猴任务消息里的观测时刻：与校验同源（2026-12-07）
       facts: [trigger, market, market2].map(fact => ({ ...fact })),
       evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: 'mi-ev-1' }, { evidenceRefId: 'mi-ev-2' }],
       trigger: { source: 'intelligence-item', itemId, factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}` }
-    } as never, { timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN', identityLine: `${expected} 收到 Binance Square news：Copper Falls` })
+    } as never, { catalog: productSourceCatalogReader, timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN', identityLine: `${expected} 收到 Binance Square news：Copper Falls` })
     expect(result.ok).toBe(true)
   })
 })

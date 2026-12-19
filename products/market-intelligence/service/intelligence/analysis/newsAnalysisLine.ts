@@ -45,6 +45,7 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
   validate(raw, evidence, _focus, context) {
     // 新闻线只认自己的 13 条：不跑市场线的方向/情景/背离校验（记录里没有那些块）。
     return validateNewsInterpretation(raw, evidence, {
+      catalog: productSourceCatalogReader,
       timeZone: context.timeZone,
       ...(context.proseLanguage === undefined ? {} : { proseLanguage: context.proseLanguage }),
       ...(context.identityLine === undefined ? {} : { identityLine: context.identityLine })

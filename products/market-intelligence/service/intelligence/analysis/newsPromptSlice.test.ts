@@ -6,6 +6,7 @@ import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { newsPromptSlicePolicy, selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { validateNewsInterpretation } from './newsValidation'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 新闻线切片（用户 2026-12-07，Chief 派工）。
@@ -166,7 +167,7 @@ describe('新闻线切片', () => {
       facts: snapshot.facts.map(fact => ({ factId: fact.factId, evidenceRefId: fact.evidenceRefId, metric: fact.metric, domain: fact.domain, observedAt: fact.observedAt, value: fact.value })),
       evidenceRefs: snapshot.evidenceRefs,
       trigger: snapshot.trigger
-    }, { timeZone: 'UTC', proseLanguage: 'zh-CN' })
+    }, { catalog: productSourceCatalogReader, timeZone: 'UTC', proseLanguage: 'zh-CN' })
     expect(result.ok).toBe(true)
   })
 })

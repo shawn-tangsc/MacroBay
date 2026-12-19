@@ -5,13 +5,14 @@ import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser
 import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsInterpretationRules, toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 新闻线 13 条校验（R39 §4.3）。每条都用**合法基线 + 只改一处**的方式跑：
  * 断言的是「哪条规则被触发」，不是句子的措辞。
  */
 const asOf = '2026-11-17T12:00:00.000Z'
-const context = { timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN' as const }
+const context = { catalog: productSourceCatalogReader, timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN' as const }
 
 function fact(overrides: Partial<AgentFact> & Pick<AgentFact, 'factId' | 'evidenceRefId'>): AgentFact {
   return {

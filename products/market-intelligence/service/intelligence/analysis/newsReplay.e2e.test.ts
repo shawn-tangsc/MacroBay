@@ -9,6 +9,7 @@ import { createAnalysisOrchestrator } from './analysisOrchestrator'
 import { isCalendarFact } from './analysisNewsReadingPredicate'
 import { selectNewsPromptFacts } from './newsPromptSlice'
 import { newsInterpretationRules, validateNewsInterpretation } from './newsValidation'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 离线端到端回放（Chief 2026-12-07 派工）。
@@ -188,7 +189,7 @@ describe('离线回放：真实失败样本跑一遍（2026-12-07）', () => {
     }
     replayed.outlook.invalidation = { refKind: 'fact', factRef: '注意风险' }
     const result = validateNewsInterpretation(JSON.stringify(replayed), snapshot as never, {
-      timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN'
+      catalog: productSourceCatalogReader, timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN'
     })
     if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
     expect(result.unchecked.map(note => note.rule)).toContain(newsInterpretationRules.invalidationUnresolvable)
@@ -201,7 +202,7 @@ describe('离线回放：真实失败样本跑一遍（2026-12-07）', () => {
     }
     replayed.reading.checks[0]!.evidenceRef = 'query:not-in-this-snapshot:macro:x:y:z:1'
     const result = validateNewsInterpretation(JSON.stringify(replayed), snapshot as never, {
-      timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN'
+      catalog: productSourceCatalogReader, timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN'
     })
     if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
     // 丢掉那一条读数（照发的正文里不再包含它）+ 记一条，供对账。

@@ -101,19 +101,7 @@ export {
 } from './newsReadingCheck'
 export { createNewsReadingHistoryLookup } from './newsReadingHistoryStore'
 export { readingValueText } from './newsReadingValueText'
-export {
-  analysisFactValueGroupByMetric,
-  analysisModelVocabulary,
-  analysisVocabularyRequiredIds,
-  readableFactValueName
-} from './analysisModelVocabulary'
-export {
-  isMarketReactionFact,
-  marketAnalysisUnsafeOutputPolicy,
-  marketAnalysisValidationPolicy,
-  marketReactionEvidencePolicy,
-  marketReactionFactCoverageIncomplete
-} from './analysisConstants'
+export { intelligenceAnalysisVocabulary } from './analysisVocabulary'
 export {
   appendAnalysisEventEvidence,
   type EvidenceExcerptQuery
@@ -226,3 +214,11 @@ export {
   type MonkeyWorkSink,
   type NewsRoundsWiring
 } from './analysisNewsRoundsWiring'
+export {
+  newsInterpretationRules,
+  toSummaryParagraphs,
+  validateNewsInterpretation,
+  type NewsInterpretationRule,
+  type NewsValidationContext,
+  type NewsValidationResult
+} from './newsValidation'
