@@ -59,8 +59,8 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
   id: 'derivatives',
   version: 4,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
-  /** 站点底座不是能力 id；与其它能力无 import（§11.5.1），故这里为空。 */
-  dependsOn: Object.freeze([]),
+  /** 驾驶舱现价复用 market-watch 的跨资产行情公开读口（`useCockpitQuote` → `useCrossAssetObservation`）。 */
+  dependsOn: Object.freeze(['market-watch']),
   agents: derivativesAgentDeclarations,
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_open_interest_history', access: 'public' as const }),
