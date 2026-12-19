@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MarketAnalysisContextAvailable } from '@capabilities/briefing/browser'
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { EvidenceExcerptQuery } from './analysisEventEvidence'
 import { appendTriggeredNewsFact, triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
 
 const asOf = '2026-11-16T09:07:42.000Z'
@@ -57,7 +57,7 @@ function queryReturning(overrides: Record<string, unknown> = {}, refOverrides: R
       }],
       data: { evidenceRef: { evidenceRefId: 'news:item-rss:guid:614afcd7' }, title: item.title, excerpt: 'body', sourceUrl: item.url, ...overrides }
     })
-  } as unknown as Pick<MarketIntelligencePublicQueryService, 'getEvidenceExcerpt'>
+  } as unknown as EvidenceExcerptQuery
 }
 
 describe('触发项作为强制事实进快照（R37 §1）', () => {

@@ -370,6 +370,29 @@ export {
   marketReactionFactCoverageIncomplete
 } from './analysis/analysisConstants'
 export {
+  appendAnalysisEventEvidence,
+  type EvidenceExcerptQuery
+} from './analysis/analysisEventEvidence'
+export {
+  analysisNewsSentimentPolicy,
+  appendAnalysisNewsSentiment,
+  composeFactValue,
+  newsSentimentSince,
+  resolveNewsSentimentWindow,
+  sentimentSubject,
+  type AnalysisNewsSentimentQuery,
+  type AppendNewsSentimentInput,
+  type ComposableSentimentItem,
+  type NewsSentimentWindowResolution
+} from './analysis/analysisNewsSentimentEvidence'
+export {
+  analysisTriggeredNewsPolicy,
+  appendTriggeredNewsFact,
+  triggeredNewsForFreeze,
+  type TriggeredNewsMissingReason,
+  type TriggeredNewsOutcome
+} from './analysis/analysisTriggeredNewsFact'
+export {
   magnitudeOfWeightedScoreAnswer,
   missingWeightedScoreItems,
   newsWeightedScoreQuestion,
