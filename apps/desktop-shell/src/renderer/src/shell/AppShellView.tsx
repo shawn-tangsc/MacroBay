@@ -110,8 +110,9 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings
   } = props
   const activateNavKey = onActivateNavKey
-  // 通知中心那颗「去设置」：只有产品声明了抽屉、且有唯一产品页可落时才存在；否则 null（不渲染）。
-  const notificationSettingsEntry = resolveNotificationCenterSettingsEntry(undefined, productMenuEntries)
+  // 通知中心那颗「去设置」：现在恒定指向平台通知设置页（`settings` / `notifications`），
+  // 不再依赖产品设置抽屉声明（设置抽屉已归 capabilities/settings-hub）。
+  const notificationSettingsEntry = resolveNotificationCenterSettingsEntry()
 
   function renderWorkspace(): React.ReactElement {
     return (
@@ -345,7 +346,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         // 外链动作（舆情那条「看原文」）走浏览器：与落点分开，别让抽屉自己判这是网址还是页面。
         onOpenExternal={(url) => window.platform.app.openExternal(url)}
         settingsEntry={notificationSettingsEntry}
-        {...(notificationSettingsEntry === null ? {} : { onOpenSettings: openNotificationCenterSettings })}
+        onOpenSettings={openNotificationCenterSettings}
         onClose={() => {
           setNotificationCenterOpen(false)
           // 关闭后焦点回铃铛：键盘用户不该被扔回文档开头。

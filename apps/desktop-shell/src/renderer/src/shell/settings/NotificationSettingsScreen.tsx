@@ -18,6 +18,7 @@ import { platformText } from '../../i18n/platformText'
 import { createFooterInfoResolver } from './notifications/footerInfoText'
 import { useNotificationSettingsData, type NotificationSettingsClient } from './notifications/useNotificationSettingsData'
 import { QuietHoursSection } from './notifications/QuietHoursSection'
+import { ChannelEventsSection } from './notifications/ChannelEventsSection'
 
 /** ⓘ 的读屏名：只收键（点分、无空白、无中文），句子由这一屏的解析器给出。 */
 const HINT_KEY_TOAST = 'settings.notifications.hint.toast'
@@ -41,10 +42,11 @@ function hintLabel(key: string, text: NotificationSettingsText): string {
 }
 
 /**
- * 设置 → 通知（规范 v2.27 §2）。
+ * 设置 → 通知（规范 v2.27 §2，2026-12-19 补「推送提醒」事件级开关）。
  *
- * 这一页只剩两个开关 + 一个测试按钮 + 页脚。**订阅矩阵、频道选择、「固定开启」在 v2.20 整块撤销**：
- * 「其余的都是内置规则，只要用户开了就会推，没开就不会推」——不给逐条勾选，就没有清单。
+ * 本机两个开关 + 一个测试按钮 + 页脚；**事件级频道推送开关**由事件目录里批准含 `channel`
+ * 的事件驱动（各产品的通知设置屏随设置抽屉撤走后，这一区迁到平台通知设置页）。
+ * 订阅矩阵、频道选择、「固定开启」仍在 v2.20 撤销：这里没有订阅表，只有「推不推频道」一维。
  *
  * 三条硬规矩落在这里：
  * - 说明只进 ⓘ，页面上每块最多一行；没有 ⓘ 的块一句话都不写；
@@ -167,6 +169,13 @@ export function NotificationSettingsScreen(props: {
               }
             />
           </section>
+
+          <ChannelEventsSection
+            client={client}
+            language={props.language}
+            text={text}
+            delivery={{ pushWired: state.data.pushWired, channels: state.data.channels }}
+          />
 
           <QuietHoursSection client={props.quietHoursClient} language={props.language} />
 

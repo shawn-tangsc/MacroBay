@@ -1,5 +1,6 @@
 import type { LocalizedText, ProductSettingsNavIntent } from '../product-manifest'
 import type { WorkspacePanelRegistration } from '../workspace/contracts'
+import type { NotificationCopyTableSet } from '../notifications/contracts/notificationCopyPort'
 
 export interface GeneratedProductPanelEntry {
   productId: string
@@ -135,4 +136,9 @@ export interface GeneratedProductRegistry {
    * 壳层只读这张表：它不写任何产品字段名，取不到就退回 JSON 摘要。
    */
   approvalFieldLabels: Readonly<Record<string, Readonly<Record<string, LocalizedText>>>>
+  /**
+   * 产品声明的事件文案表（`manifest.notificationCopy`），按 productId 汇总。
+   * 平台通知设置页用 `entry.titleKey` 查它显示事件名；平台不 import 产品代码。
+   */
+  notificationCopy: Readonly<Record<string, NotificationCopyTableSet>>
 }

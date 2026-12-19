@@ -1,9 +1,9 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 /**
- * 设置 → 通知 这一屏自己的文案表（规范 v2.27 §2/§5）。
+ * 设置 → 通知 这一屏自己的文案表（规范 v2.27 §2/§5；2026-12-19 补事件级频道推送开关）。
  *
- * 这一页只剩两个开关 + 一个测试按钮 + 页脚：**没有事件清单、没有频道控件、没有「固定开启」**。
+ * 本机两个开关 + 推送提醒（批准含 channel 的事件逐条开关）+ 免打扰 + 测试按钮 + 页脚。
  * 订阅层在 v2.20 撤销，所以订阅矩阵、未批准灰格、频道行那批键一并删掉了——留着就是死键，
  * 下一任维护者会以为界面上还有那个对象。
  *
@@ -57,6 +57,12 @@ export type NotificationSettingsText = {
   quietHoursCollapsed: string
   quietHoursWriteFailed: string
   quietHoursLoading: string
+  /** 「推送提醒」：批准含 channel 的事件逐条给「推不推频道」开关。 */
+  channelEventsGroup: string
+  /** 频道不可用时的整区提示：开关仍可点，选择会保留。 */
+  channelEventsNotReady: string
+  /** 事件标题键解析不到（或只有占位符）时的兜底行名；绝不印键名或占位符。 */
+  channelEventFallback: string
 }
 
 const zh: NotificationSettingsText = {
@@ -74,7 +80,7 @@ const zh: NotificationSettingsText = {
   sendTest: '发送测试',
   sendCooldown: (seconds) => `刚发过，${seconds} 秒后再试`,
   footerHint:
-    '这些事件都由我们替你决定、不给开关。本机只打扰一次：桌面开着就弹桌面、不再在应用内重复；只有「桌面关着、这台机器不支持桌面通知、发送报错」这三种情况才改在应用内提示。系统里关掉通知这件事我们读不到，也不会因此重复弹一次。手机是另一回事——只有三条离开应用，跟这里的开关无关。',
+    '本机只打扰一次：桌面开着就弹桌面、不再在应用内重复；只有「桌面关着、这台机器不支持桌面通知、发送报错」这三种情况才改在应用内提示。系统里关掉通知这件事我们读不到，也不会因此重复弹一次。推送到频道按上面「推送提醒」里的逐项开关决定，还要频道已启用且可用。',
   testSentToChannel: (channel) => `已发到 ${channel}（测试）`,
   testUnavailable: '测试消息没发出去',
   reasonCode: '原因码',
@@ -93,7 +99,10 @@ const zh: NotificationSettingsText = {
   quietHoursIncomplete: '还没生效：开始和结束时间都要填上，两个都填了才会保存。',
   quietHoursCollapsed: '开始和结束相同，等于不设免打扰——已按关闭保存。',
   quietHoursWriteFailed: '这次没有保存上，时间仍是上一次保存的。',
-  quietHoursLoading: '正在读取免打扰时段…'
+  quietHoursLoading: '正在读取免打扰时段…',
+  channelEventsGroup: '推送提醒',
+  channelEventsNotReady: '还没有可用频道，勾选会保留，等频道能用时生效。',
+  channelEventFallback: '通知事件'
 }
 
 const en: NotificationSettingsText = {
@@ -112,7 +121,7 @@ const en: NotificationSettingsText = {
   sendTest: 'Send test',
   sendCooldown: (seconds) => `Just sent — try again in ${seconds}s`,
   footerHint:
-    'We decide which of these events notify you; there is no switch for them. On this device a notification disturbs you once: if desktop alerts are on it shows on the desktop and does not repeat in the app; only when desktop is off, the system does not support desktop notifications, or sending fails does it fall back to the in-app hint. We cannot read whether notifications are turned off in the system, so we do not fall back a second time and do not repeat the alert. The phone is a separate channel — only three events leave the app, and none of them depend on these switches.',
+    'On this device a notification disturbs you once: if desktop alerts are on it shows on the desktop and does not repeat in the app; only when desktop is off, the system does not support desktop notifications, or sending fails does it fall back to the in-app hint. We cannot read whether notifications are turned off in the system, so we do not fall back a second time and do not repeat the alert. Whether an event is pushed to a channel follows its switch under "Push reminders" above, and the channel must also be enabled and available.',
   testSentToChannel: (channel) => `Sent to ${channel} (test)`,
   testUnavailable: 'The test message did not go out',
   reasonCode: 'Reason code',
@@ -131,7 +140,10 @@ const en: NotificationSettingsText = {
   quietHoursIncomplete: 'Not in effect yet: fill in both the start and end time, and it saves once both are set.',
   quietHoursCollapsed: 'Start and end are the same, so this means no quiet hours — saved as off.',
   quietHoursWriteFailed: 'That change was not saved; the times are still the last saved ones.',
-  quietHoursLoading: 'Reading quiet hours…'
+  quietHoursLoading: 'Reading quiet hours…',
+  channelEventsGroup: 'Push reminders',
+  channelEventsNotReady: 'No channel is available yet. Your choice is kept and will take effect once a channel works.',
+  channelEventFallback: 'Notification event'
 }
 
 /**

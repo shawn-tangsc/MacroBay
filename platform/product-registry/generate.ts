@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 import type { LocalizedText, ProductManifest } from '../product-manifest'
 import type { GeneratedProductRegistry } from './types'
-import { renderProductManifestsFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
+import { renderProductManifestsFile, renderProductNotificationCopyFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import { toProductPanelRegistration } from '../workspace/registry/panelRegistry'
 import { resolveMenuPageWorkspaceCapability } from '../workspace/registry/workspacePageRegistry'
 import {
@@ -170,12 +170,18 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
   })
 
   const approvalFieldLabels = collectApprovalFieldLabels(products)
+  const notificationCopy = Object.fromEntries(
+    products
+      .filter((product) => product.manifest.notificationCopy !== undefined)
+      .map((product) => [product.productId, product.manifest.notificationCopy!])
+  )
 
   return {
     productIds: products.map((product) => product.productId),
     homeContent: homeContentDeclarations[0] ?? null,
     homeHeaderActions,
     approvalFieldLabels,
+    notificationCopy,
     menuEntries,
     windowEntries,
     settingsEntries,
@@ -376,6 +382,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
   writeFileSync(join(outputDir, 'productManifests.ts'), renderProductManifestsFile(products), 'utf8')
   writeFileSync(join(outputDir, 'productServiceRoutes.ts'), renderProductServiceRoutesFile(products), 'utf8')
   writeFileSync(join(outputDir, 'shellRegistry.ts'), renderShellRegistryFile(products, registry), 'utf8')
+  writeFileSync(join(outputDir, 'productNotificationCopy.ts'), renderProductNotificationCopyFile(registry), 'utf8')
   writeFileSync(join(outputDir, 'productServices.ts'), renderProductServicesFile(products), 'utf8')
 
   return registry

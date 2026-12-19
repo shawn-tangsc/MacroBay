@@ -1,51 +1,55 @@
-import type { GeneratedProductMenuEntry, GeneratedProductSettingsDrawerEntry } from '@platform/product-registry/types'
 import { APP_NAVIGATE_EVENT } from '@platform/workspace/navigation/navigationRequest'
 
-import { productMenuEntries, productSettingsDrawers } from '@products/generated/shellRegistry'
-
 /**
- * 通知中心那颗「去设置」的**唯一判据**：产品在自己的 manifest 里声明了设置抽屉、并且有人能真打开它。
+ * 通知中心那颗「去设置」的落点：**平台自己的通知设置页**（不再看产品是否声明设置抽屉）。
  *
- * 规则：
- * - 没有任何产品声明 `notifications` 这一屏 → `null`（**不渲染**，不是渲染一个点了没反应的按钮）；
- * - 多个产品同时声明 → `null`（猜哪个都是猜，猜错比不跳更糟）；
- * - 声明了但产品没有唯一的一级菜单页可落 → `null`（按钮点了也到不了那个产品页）。
+ * 2026-12-19：设置抽屉归能力层 `capabilities/settings-hub/`，产品删掉了 `shellContributions.settingsDrawer`；
+ * 原来按 `productSettingsDrawers` 判有没有入口，会在删声明后返回 `null`，把「去设置」按钮藏掉。
+ * 平台通知设置是内置设置面板，始终存在，所以入口恒在：`navKey: 'settings'`、
+ * `settingsPanelKey: 'notifications'`，走既有 `app-shell:navigate`，不新增事件名。
  *
- * 平台只知道注册表里的数据（`productId / menus / routePath`），不写产品 id、不写产品文案。
+ * 产品的 `settingsDrawer` 通知落点仍由 `openProductSettingsDrawer` 单独承接（产品通知的 deeplink
+ * 仍可带 `settingsDrawer`，那一条不依赖这份入口）。
  */
 export type NotificationCenterSettingsEntry = Readonly<{
+  navKey: 'settings'
+  settingsPanelKey: 'notifications'
+}>
+
+/** 通知中心「去设置」的唯一落点；本构建的平台通知设置页永远存在。 */
+export function resolveNotificationCenterSettingsEntry(): NotificationCenterSettingsEntry {
+  return NOTIFICATION_SETTINGS_ENTRY
+}
+
+const NOTIFICATION_SETTINGS_ENTRY: NotificationCenterSettingsEntry = Object.freeze({
+  navKey: 'settings',
+  settingsPanelKey: 'notifications'
+})
+
+/** 发导航：切到设置页并选中平台通知面板。 */
+export function openNotificationCenterSettings(entry: NotificationCenterSettingsEntry = NOTIFICATION_SETTINGS_ENTRY): void {
+  window.dispatchEvent(
+    new CustomEvent(APP_NAVIGATE_EVENT, {
+      detail: { navKey: entry.navKey, settingsPanelKey: entry.settingsPanelKey }
+    })
+  )
+}
+
+/** 产品来的一屏设置抽屉落点（仍在产品自己的页里消费 `settingsDrawer`，与平台设置页无关）。 */
+export type ProductSettingsDrawerTarget = Readonly<{
   productId: string
   menuId: string
   routePath: string
 }>
 
-export function resolveNotificationCenterSettingsEntry(
-  drawers: readonly GeneratedProductSettingsDrawerEntry[] = productSettingsDrawers,
-  menuEntries: readonly GeneratedProductMenuEntry[] = productMenuEntries,
-  menuId = 'notifications'
-): NotificationCenterSettingsEntry | null {
-  const declaring = drawers.filter((drawer) => drawer.menus.includes(menuId))
-  if (declaring.length !== 1) return null
-  const owner = declaring[0]!
-  const routes = menuEntries.filter((entry) => entry.productId === owner.productId)
-  if (routes.length !== 1) return null
-  return { productId: owner.productId, menuId, routePath: routes[0]!.routePath }
-}
-
 /**
- * 发导航：走既有 `app-shell:navigate`，detail 里带 `settingsDrawer`（产品页按自己的 productId 过滤）。
- * 先切到该产品页，否则监听者根本没挂载——按钮点了也不会有人接。
+ * 发产品抽屉导航：先切到该产品页，否则监听者根本没挂载；`settingsDrawer` 由产品页按自己的 productId 消费。
+ * 通知 deeplink 带 `settingsDrawer` 时走这里（不是通知中心的「去设置」按钮）。
  */
-export function openProductSettingsDrawer(entry: NotificationCenterSettingsEntry): void {
-  // 先切到产品页，否则监听者根本没挂载；`settingsDrawer` 由产品页按自己的 productId 消费。
+export function openProductSettingsDrawer(entry: ProductSettingsDrawerTarget): void {
   window.dispatchEvent(
     new CustomEvent(APP_NAVIGATE_EVENT, {
       detail: { navKey: entry.routePath, settingsDrawer: { productId: entry.productId, menuId: entry.menuId } }
     })
   )
-}
-
-/** 通知中心那颗按钮的动作；与深链落点共用同一个 dispatch（一处实现）。 */
-export function openNotificationCenterSettings(entry: NotificationCenterSettingsEntry): void {
-  openProductSettingsDrawer(entry)
 }
