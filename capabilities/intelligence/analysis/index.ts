@@ -243,3 +243,9 @@ export {
   newsPromptSchemaExample,
   type NewsPromptContext
 } from './newsAnalysisPrompt'
+export {
+  createNewsAnalysisLine,
+  type NewsAnalysisLine,
+  type NewsAnalysisLineOptions,
+  type NewsAnalysisPersistDeps
+} from './newsAnalysisLine'
