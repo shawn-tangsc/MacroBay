@@ -1,9 +1,2 @@
-import { productText } from '../../../shared/i18n/productText'
-
-/**
- * The calendar page's own copy.
- *
- * It lives beside the page rather than inside it so the month-result seam and the page's
- * components can name the same type without importing the page back.
- */
-export type EconomicCalendarText = (typeof productText)[keyof typeof productText]['pages']['intelligence']['portal']['calendar']
+/** 转发壳（2026-12-20）：日历文案类型已搬进 `capabilities/event-watch/ui/economic-calendar/`。 */
+export type { EconomicCalendarText } from '@capabilities/event-watch/ui'

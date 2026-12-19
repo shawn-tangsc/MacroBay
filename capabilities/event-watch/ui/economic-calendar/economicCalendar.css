@@ -1,0 +1,448 @@
+/*
+ * The calendar's tokens belong to its detail surface too, not only to the page.
+ *
+ * The same drawer is opened from the market dashboard, where no `.mi-economic-calendar` ancestor
+ * exists. An undefined `var()` is invalid at computed-value time — the declaration does not fall back
+ * to another rule, it unset the property — so there the body lost its padding (0 instead of 20px) and
+ * the inspector's labels lost their muted colour, quietly, without anything failing. The drawer class
+ * carries the tokens with it so one detail surface looks the same wherever it is opened.
+ *
+ * The BLS import dialog is the same story one step further out: the platform `Modal` mounts it on
+ * `body`, so its own class has to carry the tokens too.
+ */
+.mi-economic-calendar,
+.mi-calendar-detail,
+/* 关键指标抽屉的右列（`.mk-col-r`）也画这一套当日列表，同样需要这批 token：
+   少了它们 `grid-template-columns: var(--mi-calendar-time-width) …` 会在计算值阶段失效、
+   退回单列——行就变成「时刻一行、名字一行」，正是用户在抽屉里看到的样子。 */
+.mk-col-r {
+  /* EconomicCalendarMonthLayoutPolicy — design 122 §2.1. */
+  --mi-calendar-day-height: 200px;
+  --mi-calendar-row-height: 22px;
+  --mi-calendar-title-size: 12px;
+  --mi-calendar-time-size: 11px;
+  --mi-calendar-time-width: 40px;
+  /* 国家这一格**永远占位**：查得到名字/码就写字，查不到就是「未知国家」——列宽固定，
+     标题的起始 x 才在每个行上一样（用户 2026-11-16 第二次要求「事件前面要显示国家」）。
+     52px 是**量出来的**（无头 Chrome + 应用那条字体栈：Inter, ui-sans-serif…；11px）：
+     「未知国家」scrollWidth 46px、`Unknown` 51px，所以 44px 仍会截成「未知…」/`Unknow…`，
+     52px 才两者都放得下（52/52）。28px 年代连「美国」都勉强——那等于把「不知道是哪国」
+     画成一条省略号，而这一格恰恰是这条信息唯一的位置。 */
+  --mi-calendar-country-width: 52px;
+  --mi-calendar-date-size: 13px;
+  --mi-calendar-day-padding: 8px;
+  --mi-calendar-group-gap: 8px;
+  --mi-calendar-group-title-gap: 4px;
+  --mi-calendar-status-received: #6ddc96;
+  --mi-calendar-status-upcoming: #7cb9ff;
+  --mi-calendar-status-awaiting: #ffbd69;
+  --mi-calendar-status-pending: #a4adbb;
+  --mi-calendar-status-cancelled: #ff8d96;
+  /* A refused write is neither a missing release nor a cancelled one; it needs its own token. */
+  --mi-calendar-status-limited: #c4a2ff;
+  --mi-market-status-gap: 12px;
+  --mi-market-detail-max-height: 75vh;
+  --mi-market-detail-inset: 20px;
+  --mi-market-detail-layer: 20;
+  --mi-economic-page-inline: 20px;
+  --mi-economic-page-block: 12px;
+  --mi-economic-gap: 22px;
+  --mi-economic-inspector-width: 320px;
+  --mi-economic-radius: 11px;
+  --mi-economic-line: var(--border);
+  --mi-economic-surface: var(--surface);
+  --mi-economic-surface-strong: var(--surface-strong);
+  --mi-economic-muted: var(--muted);
+  --mi-economic-text: var(--text);
+  --mi-economic-strong: var(--text-strong);
+  --mi-economic-lime: var(--accent);
+  --mi-economic-amber: color-mix(in srgb, var(--danger) 58%, var(--accent));
+  --mi-economic-dialog-width: min(520px, calc(100vw - 32px));
+  --mi-economic-dialog-list-height: min(360px, 50vh);
+  --mi-economic-month-picker-width: 112px;
+}
+/*
+ * 抽屉右列的行档：**与「接下来要看的」那张卡同一套视觉**（用户 2026-11-19：两处不要两套）。
+ *
+ * 对照（卡片 = `.mi-calendar-card__row`，在 `intelligence.css`）：
+ * - 字号：卡片 12px → 这里 `--mi-calendar-title-size: 12px`（原来 11px，比上面小一档）；
+ * - 行高：卡片 `padding: 7px 8px` + 12px 正文 ≈ 30px → 这里 `--mi-calendar-row-height: 30px`
+ *   （原来 15.9px，只有卡片一半，所以「上面大下面小」）；
+ * - 时间列：卡片 84px 是「时间 + 名称」两列的配额，右列更窄，取 44px 仍能放下 `21:30`；
+ * - 国家：卡片用次级色紧挨名字，这里沿用 `--mi-economic-muted`，且排在名称左邻。
+ * 只覆盖这几个 token，不动日历页那套（那边是 12px / 22px）。
+ */
+.mk-col-r {
+  --mi-calendar-row-height: 30px;
+  --mi-calendar-title-size: 12px;
+  --mi-calendar-time-size: 12px;
+  --mi-calendar-time-width: 44px;
+}
+
+.mi-economic-calendar {
+  height: 100%;
+  /* One column, and the detail is an overlay layer on top of it — not a sibling that takes width.
+     The page was briefly a `row-reverse` flex row with the panel as the second column, which
+     squeezed the seven week columns every time an event was opened (calendar widths changed by the
+     panel's 480px). The drawer this replaced was a maskless overlay; the reader asked for the mask
+     back (2026-11-26), so the detail is now a `modal` drawer — still at the window's left edge, so
+     the layout below is unchanged.
+
+     `position: relative` anchors the overlay layer (`.mi-calendar-detail-layer`) the detail drawer
+     sits in, so opening it cannot move the grid. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--mi-economic-text);
+}
+/* The calendar itself: toolbar, status, legend and the month/day workspace. It owns the page
+   padding and is the only in-flow child, so nothing it renders can be narrowed by the overlay. */
+.mi-economic-calendar__column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--mi-economic-page-block) var(--mi-economic-page-inline);
+  overflow: hidden;
+}
+/*
+ * 详情的承载：**平台抽屉**（`modal` + `left` + `large`），只做框。
+ *
+ * 抽屉走 antd 的 portal（挂 body），所以这一层里并不装可见的面板——它留的是**锚点**与
+ * 「不进流」这条不变量：详情开与关都不改七列周视图的列宽（被排进流内就是 R34 回归）。
+ * 遮罩由 `modal` 自带，覆盖整窗；左置由 `side` 决定（`3f7b70329` 拆开两根轴之后才成立）。
+ *
+ * 这里**不再有** `.drawer--inline` 的定位规则：那个分支已经不走了，留着就是一条没人命中的死规则。
+ */
+.mi-calendar-detail-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+:root[data-theme='light'] .mi-economic-calendar {
+  --mi-calendar-status-received: #16713b;
+  --mi-calendar-status-upcoming: #1c5fa8;
+  --mi-calendar-status-awaiting: #935000;
+  --mi-calendar-status-pending: #555f6d;
+  --mi-calendar-status-cancelled: #b52b39;
+  --mi-calendar-status-limited: #6d3fa8;
+}
+.mi-calendar-status-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; margin-bottom: 8px; }
+/* The source-status line, on the page's strip and inside a market detail alike. */
+.mi-calendar-detail-status { font-size: 11px; color: var(--mi-economic-muted); margin-bottom: 8px; }
+[data-event-status='data-received'] { --mi-calendar-event-status-color: var(--mi-calendar-status-received); }
+[data-event-status='upcoming'] { --mi-calendar-event-status-color: var(--mi-calendar-status-upcoming); }
+[data-event-status='awaiting-data'] { --mi-calendar-event-status-color: var(--mi-calendar-status-awaiting); }
+[data-event-status='time-pending'], [data-event-status='elapsed-unconfirmed'] { --mi-calendar-event-status-color: var(--mi-calendar-status-pending); }
+[data-event-status='cancelled'] { --mi-calendar-event-status-color: var(--mi-calendar-status-cancelled); }
+[data-event-status='storage-limited'] { --mi-calendar-event-status-color: var(--mi-calendar-status-limited); }
+.mi-calendar-status-legend [data-event-status] { color: var(--mi-calendar-event-status-color); }
+
+.mi-economic-calendar *, .mi-economic-calendar *::before, .mi-economic-calendar *::after { box-sizing: border-box; }
+.mi-market-calendar__status { display: flex; flex-wrap: wrap; gap: var(--mi-market-status-gap); margin-bottom: var(--mi-market-status-gap); color: var(--mi-economic-muted); font-size: 11px; }
+.mi-market-calendar__inspector h2 { overflow-wrap: anywhere; }
+.mi-market-calendar__inspector strong { overflow-wrap: anywhere; min-width: 0; }
+.mi-economic-calendar h1, .mi-economic-calendar h2, .mi-economic-calendar p, .mi-economic-calendar dl, .mi-economic-calendar dd,
+.mi-calendar-detail h1, .mi-calendar-detail h2, .mi-calendar-detail p, .mi-calendar-detail dl, .mi-calendar-detail dd { margin: 0; }
+.mi-economic-calendar__header, .mi-economic-calendar__heading, .mi-economic-calendar__tools, .mi-economic-calendar__workspace, .mi-economic-calendar__month, .mi-economic-calendar__inspector { min-width: 0; }
+.mi-economic-calendar__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mi-market-status-gap); margin-bottom: var(--mi-market-status-gap); }
+.mi-economic-calendar h1, .mi-calendar-detail h1 { font-size: var(--mi-calendar-date-size); font-weight: 650; line-height: 1.2; }
+.mi-economic-calendar__import.ant-btn { display: inline-flex; align-items: center; gap: 6px; border-color: var(--mi-economic-lime); background: color-mix(in srgb, var(--mi-economic-lime) 10%, var(--mi-economic-surface)); color: var(--mi-economic-text); font-size: 12px; }
+.mi-economic-calendar__import.ant-btn:hover { border-color: var(--mi-economic-lime); background: color-mix(in srgb, var(--mi-economic-lime) 17%, var(--mi-economic-surface)); color: var(--mi-economic-text); }
+.mi-economic-calendar__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.mi-economic-calendar__tools > span,
+.mi-economic-calendar__tools > button,
+.mi-economic-calendar__tools > .ant-btn,
+.mi-economic-calendar__tools > .ant-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--mi-economic-line);
+  border-radius: 8px;
+  background: var(--mi-economic-surface);
+  color: var(--mi-economic-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+}
+.mi-economic-calendar__tools > span { color: var(--mi-economic-muted); }
+.mi-economic-calendar__tools > button { cursor: pointer; }
+.mi-economic-calendar__tools > .ant-btn:hover,
+.mi-economic-calendar__tools > button:hover {
+  border-color: var(--mi-economic-lime);
+  color: var(--mi-economic-text);
+}
+.mi-economic-calendar__tools > .ant-btn > span { display: inline-flex; align-items: center; gap: 6px; }
+.mi-economic-calendar__tools > .ant-picker { padding: 0 8px; }
+.mi-economic-calendar__tools .ant-picker-input > input { height: 30px; font-size: 12px; }
+.mi-economic-calendar__month-picker.ant-picker { width: var(--mi-economic-month-picker-width); }
+.mi-economic-calendar__tools > button:focus-visible, .mi-economic-calendar__event:focus-visible, .mi-economic-calendar__more-button:focus-visible, .mi-day-events-dialog__event:focus-visible { outline: 2px solid var(--mi-economic-lime); outline-offset: 2px; }
+.mi-economic-calendar__workspace { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) var(--mi-economic-inspector-width); gap: var(--mi-economic-gap); }
+.mi-calendar-month-scroll { min-width: 0; min-height: 0; overflow-y: auto; }
+/* The right column stands on its own: the detail opens beside the board instead of replacing it,
+   so this surface is never swapped out from under the reader. */
+.mi-calendar-day-list { min-width: 0; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
+/* 10px, not 20: `SidePanel`'s body already pads 10px, and the detail keeps the 20px it had in the
+   drawer. Both numbers are visible here on purpose — this rule and the panel's padding are a pair. */
+/* 正文容器：抽屉那层是 `flush`（不引入新内距），所以 20px 由这里给——与旧面板的
+   10（面板体）+ 10（容器）合计一致，字段位置一字不差。 */
+.mi-calendar-detail-container { min-width: 0; overflow-wrap: anywhere; padding: 20px; }
+.mi-calendar-day-list { display: grid; align-content: start; gap: var(--mi-calendar-group-gap); padding-left: var(--mi-economic-gap); border-left: 1px solid var(--mi-economic-line); }
+.mi-calendar-day-list [data-calendar-group], .mi-calendar-detail-container [data-calendar-group] { border-top: 1px solid var(--mi-economic-line); padding-top: var(--mi-calendar-group-gap); margin-top: var(--mi-calendar-group-gap); }
+.mi-calendar-day-list [data-calendar-group] > h3, .mi-calendar-detail-container [data-calendar-group] > h3 { color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); margin: 0 0 var(--mi-calendar-group-title-gap); }
+/* 第二层（只在「经济指标」组内出现：一级/二级/未分级）：比类型标题低一档、与计数同字号，
+   让读者先看到类型、再看到分级，而不是两排一样大的标题。 */
+.mi-calendar-day-list [data-calendar-subgroup] > h4, .mi-calendar-detail-container [data-calendar-subgroup] > h4 { color: var(--mi-economic-muted); font-size: var(--mi-calendar-time-size); margin: var(--mi-calendar-group-title-gap) 0 var(--mi-calendar-group-title-gap); }
+.mi-calendar-day-list [data-day-summary], .mi-calendar-detail-container [data-day-summary] { color: var(--mi-economic-muted); font-size: var(--mi-calendar-time-size); }
+/* 标题行：标题在左、计数在右，同一行。`min-width: 0` 让标题先被省略，计数 `flex: none` 保完整。 */
+.mi-calendar-day-list__head { display: flex; align-items: baseline; gap: var(--mi-calendar-group-gap); min-width: 0; }
+.mi-calendar-day-list__head > h2 { flex: 1 1 auto; flex-shrink: 1000; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi-calendar-day-list__head > [data-day-summary] { flex: none; margin: 0 0 0 auto; white-space: nowrap; text-align: right; }
+/* The current day is a fixed square badge while its number is one line of the cell's type, so the
+   number is centered in that square on both axes; left to itself the line box sits at the top. */
+.mi-economic-calendar__date[aria-current='date'] { display: grid; place-items: center; justify-self: start; width: var(--mi-calendar-row-height); height: var(--mi-calendar-row-height); border-radius: 50%; background: var(--mi-economic-lime); color: var(--mi-economic-surface); }
+.mi-economic-calendar__month { overflow: hidden; border: 1px solid var(--mi-economic-line); border-radius: var(--mi-economic-radius); background: var(--mi-economic-surface); }
+.mi-economic-calendar__weekdays, .mi-economic-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mi-economic-calendar__weekdays { border-bottom: 1px solid var(--mi-economic-line); background: var(--mi-economic-surface-strong); }
+.mi-economic-calendar__weekdays span { padding: 10px; color: var(--mi-economic-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: .08em; text-align: right; }
+.mi-economic-calendar__day { display: grid; align-content: start; height: var(--mi-calendar-day-height); min-width: 0; padding: var(--mi-calendar-day-padding); border-right: 1px solid var(--mi-economic-line); border-bottom: 1px solid var(--mi-economic-line); background: var(--mi-economic-surface); }
+.mi-economic-calendar__day:nth-child(7n) { border-right: 0; }
+.mi-economic-calendar__day[data-month='outside'] { background: color-mix(in srgb, var(--bg) 86%, var(--mi-economic-surface)); }
+.mi-economic-calendar__day[data-month='outside'] .mi-economic-calendar__date { color: color-mix(in srgb, var(--mi-economic-muted) 48%, transparent); }
+.mi-economic-calendar__date { color: var(--mi-economic-muted); height: var(--mi-calendar-row-height); font-variant-numeric: tabular-nums; font-size: var(--mi-calendar-date-size); text-align: left; }
+.mi-economic-calendar__events { display: grid; align-content: start; min-width: 0; }
+.mi-economic-calendar__event { position: relative; display: grid; grid-template-columns: var(--mi-calendar-time-width) var(--mi-calendar-country-width) minmax(0, 1fr) auto; align-items: center; gap: 0 6px; height: var(--mi-calendar-row-height); min-width: 0; width: 100%; border: 0; border-radius: 0; background: transparent; color: var(--mi-economic-text); cursor: pointer; font: inherit; padding: 0; text-align: left; }
+/* 行尾类别文字：与名字同号（meta 档）、次级色；只占横向、不撑高行。 */
+.mi-economic-calendar__event-kindname { justify-self: end; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); font-style: normal; white-space: nowrap; }
+/* 没有动作的行（`div`）不是控件：去指针、去悬停反馈。行高与栅格照旧。 */
+div.mi-economic-calendar__event { cursor: default; }
+div.mi-economic-calendar__event:hover { background: transparent; }
+.mi-economic-calendar__event-title { color: var(--mi-calendar-event-status-color); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mi-calendar-title-size); }
+.mi-economic-calendar__event[data-event-status='cancelled'] .mi-economic-calendar__event-title { text-decoration: line-through; }
+.mi-economic-calendar__event[data-importance='high'] .mi-economic-calendar__event-title { font-weight: 600; }
+/* 「市场 · 未验证」（界面设计 2026-11-27）：标题末尾、名字之后，小字次级色、与名字间隔 4；
+   不加图标、不加括号、不可点。它说的是一条数据事实（这个数没经过官方口径核对），不是施工状态。 */
+.mi-economic-calendar__event-unverified { margin-left: 4px; font-size: var(--font-meta); font-style: normal; color: var(--text-secondary); }
+/* A high-importance row leads its name with a dot, in the month cell and in the day list alike. The
+   title's colour already answers "what is this value doing", so importance gets a mark of its own
+   rather than borrowing the status palette; the dot is empty and the accessible name says the word. */
+.mi-economic-calendar__event-marker { display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; vertical-align: middle; background: var(--mi-economic-lime); }
+/* The kind is a glyph rather than a word: the cell has no room for 经济指标/央行活动/财经事件, and it
+   leads the title run so the glyphs line up down a column that mixes kinds. */
+.mi-economic-calendar__event-kind { display: inline-flex; align-items: center; margin-right: 4px; color: var(--mi-economic-muted); vertical-align: -1.5px; }
+/* The provider's country rides inside the title, never as a third grid child: the row is
+   `time | minmax(0, 1fr)`, and a box of its own collapsed the title to an ellipsis in the month
+   cell. Inline, the ellipsis applies to "country + name" as one string. */
+/* 格子的宽度由第二列给（`--mi-calendar-country-width`），这里只负责「不把列撑开、超长省略」。
+   它是网格的第二子元素、**永远渲染**（没有国家时是空串）——少了它，标题会掉进这一列。 */
+.mi-economic-calendar__event-country { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 2px; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); font-weight: 400; }
+.mi-economic-calendar__event:hover, .mi-economic-calendar__event[aria-pressed='true'] { border-color: var(--mi-economic-lime); background: color-mix(in srgb, var(--mi-economic-lime) 10%, var(--mi-economic-surface)); }
+.mi-economic-calendar__event-time { min-width: 0; overflow: hidden; color: var(--mi-economic-muted); font-variant-numeric: tabular-nums; font-size: var(--mi-calendar-time-size); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+/* 期权到期的各档行：**只有时刻 + 档位名**，不是事件——不可点、没有 hover/选中态。
+   它仍是一条**列出来的行**（组标题与 tab 都数它），所以列要与事件行对齐，而不是自成一套。
+   **第二列留空（国家列）是刻意的**：事件标题落在第三列，档位名也落在第三列，同一天两种行并排
+   才是同一列。少了这个空列，档位名会从第二列起（50px 处），和从 108px 起的标题差出一截，
+   看起来像排版坏了（界面设计 2026-11-26）。抽屉右列用同一条规则，不另写一份。 */
+.mi-economic-calendar__tier-row { display: grid; grid-template-columns: var(--mi-calendar-time-width) var(--mi-calendar-country-width) minmax(0, 1fr); align-items: baseline; gap: 0 6px; min-width: 0; padding: 1px 0; }
+.mi-economic-calendar__tier-name { grid-column: 3; min-width: 0; overflow: hidden; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); text-overflow: ellipsis; white-space: nowrap; }
+/* 档位行**可点**（用户 2026-11-26：「也不给我点」）：它点开的是这一档自己的数字。
+   平台 reset 只清 font/border，按钮自带的 UA 背景、内距、居中与指针仍会露出来，所以逐项回到
+   与文字行一致（与 `.mi-economic-calendar__event` 同一套做法）。
+   **可点性靠 pointer + hover + focus 承担**（界面设计 2026-11-26）：静态字号与颜色不动（时刻与
+   档位名仍 muted），不放大字、不加边框、不加第二套选中态。hover 与 focus-visible 都取事件行那一处
+   的值——同一个可点行两种反馈，读者才不用重新学一遍。 */
+/* 命中区跟事件行同高（界面设计 2026-11-26 探针：`padding: 1px 0` + 17px 行只有 19px，
+   低于最小命中区，也没到 `--mi-calendar-row-height` 的 22/30）。混排时与事件行上下对齐。 */
+button.mi-economic-calendar__tier-row { width: 100%; min-height: var(--mi-calendar-row-height); border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; }
+button.mi-economic-calendar__tier-row:hover { background: color-mix(in srgb, var(--mi-economic-lime) 10%, var(--mi-economic-surface)); }
+button.mi-economic-calendar__tier-row:focus-visible { outline: 2px solid var(--mi-economic-lime); outline-offset: 2px; }
+.mi-economic-calendar__source-tag.ant-tag { margin-inline-end: 0; border-color: var(--mi-economic-line); background: color-mix(in srgb, var(--mi-economic-lime) 8%, var(--mi-economic-surface)); color: var(--mi-economic-muted); font-size: 9px; line-height: 16px; }
+.mi-economic-calendar__more { color: var(--mi-economic-muted); font-size: 10px; padding-left: 2px; }
+.mi-economic-calendar__empty-state { display: flex; align-items: center; justify-content: space-between; gap: var(--mi-economic-gap); padding: 14px; border-top: 1px solid var(--mi-economic-line); background: var(--mi-economic-surface-strong); }
+.mi-economic-calendar__empty-state-title { color: var(--mi-economic-text); font-size: 12px; font-weight: 650; }
+.mi-economic-calendar__empty-state-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/*
+ * 「还有 N 条」已是 antd `Button`（text 档）。这一行里两个 `revert` 是**回到替换前**，不是新取值：
+ * 替换前这条规则没写 `padding` 与 `display`，而壳层 reset 只清 `font` 与 `border`
+ * （`apps/desktop-shell/src/renderer/src/styles.css:112-123`），所以它们来自浏览器 UA——
+ * Chromium 的 `button` 是 `padding: 1px 6px`、`display: inline-block`。antd 会把它们改成自己的
+ * （内距 `0 7px`、`inline-flex`），后者还会让文字落进 flex 子项，`text-overflow: ellipsis` 截不出省略号。
+ *
+ * **第一版这里写的是 `padding: 0`，把左内距从约 6px 抹成 0（可见位移）**，审计 2026-11-09 抓到；
+ * 现在改回 `revert`：不抄 Chromium 的默认数字，就不会在浏览器换掉默认值时再错一次。
+ * `line-height: inherit` **不是**这一类的改动：壳层 reset 的 `font: inherit` 已经把行高设成继承值，
+ * 替换前算出来就是继承值，写 `inherit` 与原来一致（写法上留个显式声明，免得再有人以为它是 UA 的 `normal`）。
+ */
+.mi-economic-calendar__more-button.ant-btn { display: revert; height: var(--mi-calendar-row-height); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: fit-content; border: 0; background: transparent; cursor: pointer; font-size: var(--mi-calendar-time-size); line-height: inherit; padding: revert; text-align: left; }
+.mi-economic-calendar__more-button.ant-btn:hover { background: transparent; color: var(--mi-economic-text); text-decoration: underline; }
+.mi-economic-calendar__inspector { display: grid; align-content: start; gap: 15px; padding-left: var(--mi-economic-gap); border-left: 1px solid var(--mi-economic-line); }
+.mi-economic-calendar h2, .mi-calendar-detail h2 { font-size: 20px; font-weight: 650; line-height: 1.3; }
+.mi-economic-calendar__surprise { width: fit-content; border: 1px solid var(--mi-economic-line); border-radius: 999px; color: var(--mi-economic-muted); font-size: 11px; padding: 5px 9px; }
+.mi-economic-calendar__surprise[data-surprise='above-consensus'] { border-color: var(--mi-economic-amber); color: var(--mi-economic-amber); }
+.mi-economic-calendar__surprise[data-surprise='below-consensus'], .mi-economic-calendar__surprise[data-surprise='in-line'] { border-color: var(--mi-economic-lime); color: var(--mi-economic-lime); }
+.mi-economic-calendar__metadata, .mi-economic-calendar__provenance { display: grid; gap: 8px; }
+/* 事件说明（R36 #34）：三段固定文案，字号与行高都走档位 token，不新造一档。
+   它是正文（读的），不是标签（扫的），所以不跟 dt 那 11px 走。 */
+.mi-calendar-explanation { display: grid; gap: 6px; }
+.mi-calendar-explanation p { margin: 0; color: var(--mi-economic-text); font-size: var(--font-body); line-height: var(--line-body); }
+/* AI 解读（R36 #34 第二半）：与固定说明同一档正文，标题与小标题同一档；生成时刻/依据是元信息。 */
+.mi-calendar-interpretation { display: grid; gap: 6px; }
+.mi-calendar-interpretation > h3 { margin: 0; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); font-weight: 600; }
+.mi-calendar-interpretation p { margin: 0; color: var(--mi-economic-text); font-size: var(--font-body); line-height: var(--line-body); }
+.mi-calendar-interpretation__meta { color: var(--mi-economic-muted); font-size: var(--font-meta); }
+/* `justify-items: start`：grid 子项默认 stretch，antd 按钮会被拉满整行（界面设计量过 420 宽容器 → 按钮 420）。 */
+.mi-calendar-interpretation__failed { display: grid; gap: 6px; justify-items: start; }
+/* 失败句替代的是正文那一槽，字号不跟着掉档（界面设计 2026-11-25）。 */
+.mi-calendar-interpretation__failure { margin: 0; color: var(--mi-economic-muted); font-size: var(--font-body); line-height: var(--line-body); }
+/* 「事件内容」那一段：小标题与详情里的标签同一档字号，不新造一套层级；两行沿用元信息表的栅格。 */
+.mi-calendar-content { display: grid; gap: 8px; }
+.mi-calendar-content > h3 { margin: 0; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); font-weight: 600; }
+.mi-economic-calendar__metadata div, .mi-economic-calendar__provenance div { display: grid; grid-template-columns: minmax(92px, .9fr) minmax(0, 1fr); gap: 10px; }
+.mi-economic-calendar dt, .mi-calendar-detail dt { color: var(--mi-economic-muted); font-size: 11px; }
+.mi-economic-calendar dd, .mi-calendar-detail dd { color: var(--mi-economic-text); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.mi-economic-calendar__values { display: grid; border-top: 1px solid var(--mi-economic-line); border-bottom: 1px solid var(--mi-economic-line); }
+.mi-economic-calendar__values div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--mi-economic-line); }
+.mi-economic-calendar__values div:last-child { border-bottom: 0; }
+.mi-economic-calendar__values span { color: var(--mi-economic-muted); font-size: 11px; }
+.mi-economic-calendar__values strong { color: var(--mi-economic-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; text-align: right; }
+/* 值 + 标记：同一个右侧子项里，标记紧贴值（界面设计 2026-11-16）。
+   标记是**说明**，不是控件：无背景/描边/内距/hover/cursor，不进 Tab 序；字族跟正文，不继承值的等宽。 */
+.mi-calendar-value { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.mi-calendar-value__marker { color: var(--mi-economic-muted); font-family: inherit; font-size: var(--font-meta); font-weight: 400; }
+/* 预期差是这一屏的判断，不是又一条读数：给它底色、描边和更大字号；方向用既有颜色 token。 */
+.mi-economic-calendar__values [data-market-value='surprise'] { align-items: center; }
+.mi-economic-calendar__values [data-market-value='surprise'] span { color: var(--mi-economic-text); font-weight: 650; }
+.mi-economic-calendar__values [data-market-value='surprise'] strong { display: inline-flex; width: fit-content; margin-left: auto; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--mi-economic-muted) 34%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--mi-economic-surface-strong) 78%, transparent); color: var(--mi-economic-muted); font-family: inherit; font-size: 13px; font-weight: 700; line-height: 18px; }
+.mi-economic-calendar__values [data-market-value='surprise'][data-surprise='beat'] strong { border-color: color-mix(in srgb, var(--mi-economic-lime) 54%, transparent); background: color-mix(in srgb, var(--mi-economic-lime) 15%, transparent); color: var(--mi-economic-lime); }
+.mi-economic-calendar__values [data-market-value='surprise'][data-surprise='miss'] strong { border-color: color-mix(in srgb, var(--danger) 54%, transparent); background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.mi-economic-calendar__values [data-market-value='surprise'][data-surprise='inline'] strong { color: var(--mi-economic-text); }
+/* 值那一行的右槽（界面设计 2026-11-28）：值 + 铅笔（或 22px 空槽）在右侧一组，行名与值仍然两端对齐。
+   **空槽是为了三行数字右缘在同一条竖线上**：只有两行能编辑，第三行不留位置就会比它们靠右一格。 */
+.mi-economic-calendar__values .mi-calendar-value { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.mi-economic-calendar__values .mi-calendar-value > strong { margin-left: auto; }
+.mi-economic-calendar__values .mi-calendar-value__slot { display: inline-block; flex: none; width: 22px; height: 22px; }
+/* 编辑中：输入框右对齐、等宽，数字不横向跳；行高只这一行变。 */
+.mi-economic-calendar__values .mi-calendar-value__input { width: 120px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+/* 「人工」跟着行名走（11px、次级色）：它说的是这一行的属性，不是数字的一部分，也不进 Tab 序。 */
+.mi-economic-calendar__values .mi-calendar-value__manual { color: var(--mi-economic-muted); font-size: 11px; }
+/* 行内第二行：错误句与「已保存」（后者只给读屏）。 */
+.mi-economic-calendar__values .mi-calendar-value__error { flex-basis: 100%; color: var(--danger); font-size: 11px; }
+.mi-economic-calendar__values .mi-calendar-value__status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mi-economic-calendar__comparison-rule { padding-left: 12px; border-left: 3px solid var(--mi-economic-lime); color: var(--mi-economic-muted); font-size: 11px; line-height: 1.55; }
+/* 置灰的刷新键与它的原因同一行：键在前、句子贴着它，窄栏里自然换行，不留一段孤立解释。 */
+.mi-economic-calendar__refresh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mi-economic-calendar__refresh-blocked { color: var(--mi-economic-muted); font-size: var(--font-meta); line-height: 1.55; }
+.mi-economic-calendar__provenance { border-top: 1px solid var(--mi-economic-line); padding-top: 12px; }
+
+/*
+ * 这里原先有两条**窗口断点**（1279 与 1023），都随旧日历页一起失去了对象：它们改的
+ * `.mi-economic-calendar` 与 `.mi-economic-calendar__workspace` 已经没有任何调用点渲染，
+ * 而落在 `.mi-calendar-day-list` 上的那条「窄了就撤掉左边框、改成上边框」正是抽屉里的那一列——
+ * 于是窗口 1024 时抽屉里那列被剥掉边框、两列却仍并排挤着，窗口 1024–1279 之间又完全没人管。
+ *
+ * 现在这条收放归抽屉自己：`macroIndicatorDrawer.css` 用 `.ant-drawer-body` 当容器（`@container
+ * mk-drawer`），量的是抽屉正文真正剩下的宽度。日历这套样式不再对窗口宽度做任何判断。
+ */
+/* The drawer carries the detail on every width now, so its own gutter is the drawer's, not the
+   column's: the inspector keeps the type and drops the rule that separated it from the month. */
+.mi-calendar-detail-container .mi-economic-calendar__inspector { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; }
+
+/* The release time reads as the row's value, not as a control: same type as its neighbours, with a
+   quiet affordance that only appears for a row that may still be changed. A released row keeps the
+   identical type with no affordance at all, because its time is history rather than a setting. */
+.mi-economic-calendar__release-time { display: grid; grid-template-columns: minmax(92px, .9fr) minmax(0, 1fr); gap: 10px; }
+.mi-economic-calendar__release-time dt { color: var(--mi-economic-muted); font-size: 11px; }
+.mi-economic-calendar__release-time dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--mi-economic-text); font-size: 12px; line-height: 1.45; }
+.mi-economic-calendar__release-time-value {
+  padding: 1px 6px; margin: -1px -6px; border: 1px dashed transparent; border-radius: 4px;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.mi-economic-calendar__release-time-value:hover { border-color: var(--mi-economic-line); background: color-mix(in srgb, var(--mi-economic-text) 6%, transparent); }
+.mi-economic-calendar__release-time-value:focus-visible { outline: 2px solid var(--mi-economic-lime); outline-offset: 1px; }
+.mi-economic-calendar__release-time-value[data-release-time-fixed] { padding: 0; margin: 0; border-color: transparent; cursor: default; }
+.mi-economic-calendar__release-time-value[data-release-time-fixed]:hover { border-color: transparent; background: none; }
+.mi-economic-calendar__release-time-picker { width: 100%; max-width: 240px; }
+.mi-economic-calendar__release-time-actions { display: inline-flex; align-items: center; gap: 8px; }
+
+.mi-calendar-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.mi-calendar-panel__provider {
+  display: grid;
+  gap: 2px;
+}
+
+.mi-calendar-panel__provider h3 {
+  margin: 0;
+  padding: 4px 10px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mi-calendar-panel__source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.mi-calendar-panel__source:last-child {
+  border-bottom: 0;
+}
+
+.mi-calendar-panel__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mi-calendar-panel__copy strong {
+  font-size: 13px;
+}
+
+.mi-calendar-panel__copy small {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+/* 手动触发补采（用户 2026-12-10）：行尾「查询」图标 + 三态文字。
+   图标不缩、值可省略——这一块 `flex: 0 0 auto`，压的是左边那截文字。 */
+.mi-calendar-backfill { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; margin-left: 4px; }
+.mi-calendar-backfill__state { color: var(--mi-economic-muted); font-size: var(--font-meta); white-space: nowrap; }
+/* 「没查到」用中性色，不用 warn：查证结果不是故障，别和「读取失败」同一种红黄。 */
+.mi-calendar-backfill__state[data-state='missed'] { color: var(--text-secondary); }
+.mi-calendar-backfill-all { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
+.mi-calendar-backfill-all .text-action { font-size: var(--font-meta); color: var(--mi-economic-muted); padding: 0; height: auto; }
+.mi-calendar-backfill-today { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.mi-calendar-backfill-today .text-action { font-size: var(--font-meta); color: var(--mi-economic-muted); padding: 0; height: auto; }
+.mi-calendar-backfill-today .mi-calendar-backfill__state[data-empty='true'] { color: var(--mi-economic-muted); }
+/* 「今天还有 N 条缺预期」那行（2026-12-10）：整行可点，行尾只是文字，不是第二个控件。
+   11px/400/--muted：它是一条安静的提示，不抢日历卡的注意力。 */
+.mi-calendar-backfill-gap { display: flex; align-items: center; gap: 6px; width: 100%; margin: 6px 0 2px;
+  padding: 0; border: 0; background: none; color: var(--mi-economic-muted); font-size: var(--font-meta);
+  font-weight: 400; text-align: left; cursor: pointer; }
+.mi-calendar-backfill-gap:hover .mi-calendar-backfill-gap__text,
+.mi-calendar-backfill-gap:focus-visible .mi-calendar-backfill-gap__text { color: var(--text-secondary); }
+.mi-calendar-backfill-gap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.mi-calendar-backfill-gap__action { margin-left: auto; }
+/* 行 + 行尾动作（2026-12-10）：动作是行按钮的兄弟，不嵌在按钮里；行仍占满剩余宽度、行高不变。 */
+.mi-calendar-day-row-with-action { display: flex; align-items: center; gap: 4px; }
+.mi-calendar-day-row-with-action > .mi-economic-calendar__event { flex: 1 1 auto; min-width: 0; width: auto; }
