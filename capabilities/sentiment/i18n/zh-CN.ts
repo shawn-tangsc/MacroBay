@@ -1,3 +1,4 @@
+import { sentimentCopyZh } from './copy.zh'
 /**
  * sentiment 能力包文案（zh-CN）——S5 先搬 fear-greed 两格设置所需的句子。
  *
@@ -53,5 +54,6 @@ export const sentimentTextZh = {
       saveFailed: '保存失败，请重试。',
       saveFailureRetry: '重试'
     }
-  }
+  },
+  ...sentimentCopyZh
 }

@@ -1,3 +1,4 @@
+import { sentimentCopyEn } from './copy.en'
 /**
  * sentiment package copy (en-US) — the sentences the fear-greed settings face needs in S5.
  *
@@ -53,5 +54,6 @@ export const sentimentTextEn = {
       saveFailed: 'Save failed. Try again.',
       saveFailureRetry: 'Retry'
     }
-  }
+  },
+  ...sentimentCopyEn
 }

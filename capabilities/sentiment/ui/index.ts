@@ -8,3 +8,8 @@
 export { FearGreedSourcesSettings, type FearGreedSettingsPaneState, type FearGreedSourcesSettingsProps } from '../settings/FearGreedSourcesSettings'
 export type { FearGreedSettingsPort } from '../settings/fearGreedSettingsClient'
 export { FEAR_GREED_CELLS, FEAR_GREED_MODULE_ID, type FearGreedCell } from '../settings/fearGreedSettingsModel'
+
+export { intelligenceFearGreedClient, type IntelligenceFearGreedClient } from './read/intelligenceFearGreedClient'
+export { intelligenceSentimentOptionsCardClient, type IntelligenceSentimentOptionsCardClient } from './read/intelligenceSentimentOptionsCardClient'
+export { useDashboardSentimentOptionsCard, type DashboardSentimentOptionsState } from './read/useDashboardSentimentOptionsCard'
+export { FearGreedGaugePresentationPolicy, dashboardFearGreedPresentationPolicy, projectDashboardFearGreedSnapshot, type DashboardFearGreedState } from './read/dashboardFearGreedModel'
