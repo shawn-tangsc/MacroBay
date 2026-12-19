@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../desktop/shared/i18n/productText'
+import { resolveProductOrSentimentTextKey } from '../desktop/shared/i18n/productTextTable'
 import { agentRoles } from './agentRoles'
 import {
   workLogAiActionStatuses, workLogDetailRefKinds, workLogEventKinds, workLogFieldMissingStates,
@@ -21,12 +22,8 @@ import { enabledWorkLogActors, workLogActors } from './workLogActors'
 type Language = keyof typeof productText
 
 function textOf(language: Language, key: string): string | undefined {
-  let node: unknown = productText[language]
-  for (const part of key.split('.')) {
-    if (node === null || typeof node !== 'object') return undefined
-    node = (node as Record<string, unknown>)[part]
-  }
-  return typeof node === 'string' && node.length > 0 ? node : undefined
+  const value = resolveProductOrSentimentTextKey(language, key)
+  return value === '' ? undefined : value
 }
 
 function declaration(actorKey: string) {

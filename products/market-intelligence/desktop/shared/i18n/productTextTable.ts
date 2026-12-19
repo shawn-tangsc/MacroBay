@@ -4,6 +4,8 @@
  *
  * 未知键返回空串，不回退成键名（全产品同一口径）。
  */
+import { resolveSentimentText } from '@capabilities/sentiment/browser'
+
 import { productText } from './productText'
 
 export type ProductTextLanguage = keyof typeof productText
@@ -59,4 +61,17 @@ export function resolveProductTextKey(
   const template = table.get(key) ?? ''
   if (template === '') return ''
   return formatProductText(template, params)
+}
+
+/**
+ * 产品文案优先；sentiment 专属键已随能力包搬走，产品表删键后落到包内同一份码表。
+ * 渲染层 hook 与主进程文案端口共用这一份回退规则，避免两处各写一套。
+ */
+export function resolveProductOrSentimentTextKey(
+  language: ProductTextLanguage,
+  key: string,
+  params?: Readonly<Record<string, string | number>>
+): string {
+  const product = resolveProductTextKey(language, key, params)
+  return product === '' ? resolveSentimentText(language, key, params) : product
 }

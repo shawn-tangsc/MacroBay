@@ -8,7 +8,6 @@ export const workLogText = {
       // 解读那一行：有对象用带槽位的 `.interpretation`；拿不到对象走 `.interpretationNoObject`
       // （无槽位）——模板里留着 `{object}` 会把占位原样印出来（2026-12-15）。
       ox: { aiAction: '丑牛 · 事件监听台 · 事件监听', webBackfill: '丑牛 · 网上取证 · {object}', calendarBroadcast: '丑牛 · 日历播报 · {object}', interpretation: '丑牛 · 发布解读 · {object}', interpretationNoObject: '丑牛 · 发布解读' },
-      tiger: { ruleTrigger: '寅虎 · 情绪交易所 · 情绪判断', aiAction: '寅虎 · 情绪交易所 · 情绪判断' },
       // 对象 = 「日期 + 窗口」这句话：值由 `briefingWorkLogContent` 按这一期自己的语言填，词只在这里。
       rabbit: {
         aiAction: '卯兔 · 日报社 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}',
@@ -28,7 +27,6 @@ export const workLogText = {
     field: {
       rat: { band: '档位', readsState: '读数状态' },
       ox: { slot: '播报档位', itemCount: '条数', deliveryState: '交付结果' },
-      tiger: { legs: '六路读数', dataDay: '数据日' },
       rabbit: {
         edition: '期号', missingBlocks: '缺块',
         newsItems: '要闻条数', macroItems: '事件条数', blocksWithContent: '六块中有内容',
@@ -46,41 +44,6 @@ export const workLogText = {
       // 布尔格子的两个词只此一处：写侧存 true/false，读侧按它翻。
       boolean: { yes: '是', no: '否' },
       dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' }
-    },
-    // 详情抽屉里「寅虎 · 情绪交易所 · 情绪研判」的内容区（用户 2026-12-12 批准，按原型 1:1）。
-    // 四块：结论 / 读数 / 依据 / 失效条件；值都是「标签：值」里的值，不成句。
-    detail: {
-      tiger: {
-        conclusion: '结论',
-        currentState: '当前状态',
-        readings: '读数',
-        observedAt: '数据时点',
-        evidence: '依据',
-        invalidation: '失效条件',
-        direction: '方向',
-        directionLong: '偏多',
-        directionShort: '偏空',
-        directionRange: '震荡',
-        index: '恐惧与贪婪指数',
-        bandLabel: '档位',
-        change: '与上次发布',
-        streak: '档内连续',
-        bandMove: '跨档变化',
-        skew: '期权情绪',
-        divergence: '价格与情绪背离',
-        unit: '分',
-        band: { extremeFear: '极端恐惧', fear: '恐惧', neutral: '中性', greed: '贪婪', extremeGreed: '极端贪婪' },
-        value: {
-          number: '{value}',
-          points: '{points} 点',
-          days: '{days} 天',
-          bandSame: '未跨档 · {points} 点',
-          bandCross: '{previous}→{band} · {points} 点',
-          skewOnly: '25Δ 偏斜 {points} 点',
-          skew: '25Δ 偏斜 {points} 点 · 5 日 {change} 点'
-        },
-        stance: { bearish: '看空', bullish: '看多', unpriced: '未定价' }
-      }
     },
     hall: {
       title: '十二生肖殿',
@@ -367,7 +330,6 @@ export const workLogText = {
     title: {
       rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · market watch' },
       ox: { aiAction: 'Ox · Calendar monitor · event watch', webBackfill: 'Ox · Web evidence · {object}', calendarBroadcast: 'Ox · Calendar broadcast · {object}', interpretation: 'Ox · Release interpretation · {object}', interpretationNoObject: 'Ox · Release interpretation' },
-      tiger: { ruleTrigger: 'Tiger · Fear & greed · sentiment check', aiAction: 'Tiger · Fear & greed · sentiment check' },
       rabbit: {
         aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}',
         object: '{date} edition · {hours}h window'
@@ -382,7 +344,6 @@ export const workLogText = {
     field: {
       rat: { band: 'Band', readsState: 'Reading state' },
       ox: { slot: 'Broadcast tier', itemCount: 'Items', deliveryState: 'Delivery' },
-      tiger: { legs: 'Six legs', dataDay: 'Data day' },
       rabbit: {
         edition: 'Edition', missingBlocks: 'Missing blocks',
         newsItems: 'News items', macroItems: 'Macro events', blocksWithContent: 'Blocks with content',
@@ -398,39 +359,6 @@ export const workLogText = {
       },
       boolean: { yes: 'Yes', no: 'No' },
       dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' }
-    },
-    detail: {
-      tiger: {
-        conclusion: 'Conclusion',
-        currentState: 'Current state',
-        readings: 'Readings',
-        observedAt: 'Data as of',
-        evidence: 'Evidence',
-        invalidation: 'Invalidation',
-        direction: 'Direction',
-        directionLong: 'Long',
-        directionShort: 'Short',
-        directionRange: 'Range',
-        index: 'Fear & greed index',
-        bandLabel: 'Band',
-        change: 'Since last release',
-        streak: 'Days in band',
-        bandMove: 'Band change',
-        skew: 'Options sentiment',
-        divergence: 'Price vs sentiment',
-        unit: 'pts',
-        band: { extremeFear: 'Extreme fear', fear: 'Fear', neutral: 'Neutral', greed: 'Greed', extremeGreed: 'Extreme greed' },
-        value: {
-          number: '{value}',
-          points: '{points} pts',
-          days: '{days} days',
-          bandSame: 'Same band · {points} pts',
-          bandCross: '{previous} → {band} · {points} pts',
-          skewOnly: '25Δ skew {points} pts',
-          skew: '25Δ skew {points} pts · 5-day {change} pts'
-        },
-        stance: { bearish: 'Bearish', bullish: 'Bullish', unpriced: 'Unpriced' }
-      }
     },
     hall: {
       title: 'Zodiac hall',

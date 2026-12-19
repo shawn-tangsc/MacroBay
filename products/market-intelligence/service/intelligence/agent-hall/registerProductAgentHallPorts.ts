@@ -12,7 +12,7 @@ import { ensureProductActorDirectory } from './actorDirectory'
 import { currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
-import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { resolveProductOrSentimentTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { createHallRecordVerdictPort } from './hallVerdict'
 
 export function ensureProductAgentHallPorts(
@@ -24,7 +24,7 @@ export function ensureProductAgentHallPorts(
   if (currentAgentHallCopyPort() === undefined) {
     registerAgentHallCopyPort({
       resolve: (language, key, params) => {
-        const text = resolveProductTextKey(language, key, params)
+        const text = resolveProductOrSentimentTextKey(language, key, params)
         return text === '' || text === key ? null : text
       }
     })

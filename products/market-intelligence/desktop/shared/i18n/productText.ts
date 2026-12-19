@@ -920,102 +920,6 @@ mi: miText['zh-CN'],
               sourceStates: { loading: '加载中', available: '日程读到', empty: '本月无日程', unavailable: '日程读不到' },
               manageSettings: '管理宏观日历设置'
             },
-            fearGreed: {
-              title: '恐惧与贪婪',
-              loading: '正在加载恐惧与贪婪指数…',
-              empty: '暂无已采集的恐惧与贪婪指数。',
-              score: '指数得分',
-              observedAt: '观测时间',
-              sourceName: '恐惧与贪婪指数',
-              sourceStates: { loading: '加载中', available: '指数读到', stale: '指数偏旧 · 截至 {time}', empty: '暂无观测值', unavailable: '指数读不到' },
-              manageSettings: '管理恐惧与贪婪设置',
-              buckets: { 'extreme-fear': '极度恐惧', fear: '恐惧', neutral: '中性', greed: '贪婪', 'extreme-greed': '极度贪婪' }
-            },
-            /**
-             * 恐惧与防跌溢价卡。键名由界面定稿冻结；`titleInfo` / `titleInfoLabel` 是界面键表里的
-             * `title.info` / `title.infoLabel`——`title` 已被卡名占用，TS 里不能再当对象父键，
-             * 见 docs-private/.../178-*.md §6.2 的说明。
-             */
-            defensivePremium: {
-              title: '恐惧与防跌溢价',
-              titleInfo: '把「恐惧与贪婪」和「BTC 期权的防跌溢价」放在一起读：一边是市场怕不怕，一边是买下跌保护贵不贵。它回答情绪落在哪一档、保费在往哪边动，以及两者合起来是什么局面——只表达组合，不给方向，也不给买卖点。两半口径不同：恐惧贪婪是全球加密情绪指数，防跌溢价来自 BTC、Deribit 单所的期权；两者不能相加，也不能互相印证；两半各自怎么读，看那一格自己的 ⓘ。两半的日期都是数据源日（UTC）。数据来源：恐惧贪婪来自 Alternative.me，偏斜来自 Deribit。',
-              titleInfoLabel: '关于这张卡',
-              window: '近 30 天',
-              observedAt: '观测时间',
-              fearGreed: {
-                name: '恐惧与贪婪',
-                axis: '指数 0–100',
-                asOf: '截至',
-                infoLabel: '关于恐惧贪婪',
-                info: {
-                  volatility: '恐惧贪婪指数本身包含波动率因子：它和隐含波动率同涨时，不能当成两个独立证据。',
-                  percentile: '过去一年排在第 {percentile}%',
-                  percentileInsufficient: '历史不足，暂不给分位'
-                }
-              },
-              skew: {
-                name: 'BTC 期权偏斜（Deribit）',
-                asOf: '截至',
-                unit: '百分点',
-                axis: 'BTC 期权偏斜（百分点）',
-                notConnected: '期权偏斜还没接入。',
-                empty: '暂无已采集的期权偏斜读数。',
-                accumulating: '还在攒：已有 {collected} 个读数，还差 {remaining} 个。',
-                infoLabel: '关于期权偏斜',
-                openSourceAria: '打开 {name} 在 Deribit 的期权页面',
-                info: {
-                  definition: '30 天 25Δ 风险反转：25Δ 看跌 IV − 25Δ 看涨 IV',
-                  relative: '隐含波动率的绝对值没有意义，要和它自己的历史比；线往上只说明比过去贵。',
-                  since: '偏斜是接入后才开始攒的，更早那段留白'
-                },
-                unavailable: {
-                  connection: '期权偏斜：Deribit 连不上。',
-                  source: '期权偏斜：来源暂时不可用。',
-                  read: '期权偏斜：读数没读出来。'
-                },
-                direction: {
-                  window: '近 5 天',
-                  steeper: '走阔',
-                  flatter: '收窄',
-                  flat: '基本没动'
-                }
-              },
-              history: { remaining: '从 {date} 开始记录 · 还差 {n} 个读数' },
-              chart: {
-                fearGreedAria: '恐惧贪婪指数走势图：横轴是日期，纵轴是 0 到 100 的指数值',
-                skewAria: '25Δ 风险反转走势图：横轴是日期，纵轴是百分点',
-                fearGreedSummary: '恐惧贪婪走势：{from} 至 {to}，共 {count} 个源日；首值 {first}，末值 {last}，指数 0–100。',
-                skewSummary: '25Δ 风险反转走势：{from} 至 {to}，共 {count} 个源日；首值 {first}，末值 {last}，单位百分点。'
-              },
-              volatility: {
-                legendFearGreed: '恐惧贪婪指数',
-                legendVix: 'VIX · 美股恐慌指数（{from} → {to}，{change}）· 截至 {asOf}',
-                note: 'VIX 属美股，只看走势方向，不比高低。',
-                chartAria: '恐惧贪婪与 VIX 归一化走势：同一窗口起点 100、单轴倍数；{from} 至 {to}。',
-                baselineLine: '起点 100',
-                cardLine: '价格近 {days} 天 {priceReturn}，VIX 同期 {vixChange}。'
-              },
-              /* DVOL（用户 2026-12-13）：偏斜读数行下面另起一行，BTC/ETH 各带自己的时点。
-                 「未接 / 暂时读不到 / 没有读数」是三句话，不许合成一句；不写 0。 */
-              dvol: {
-                label: 'DVOL',
-                eth: 'ETH',
-                asOf: '截至 {date}',
-                withDay: '{label} {value}（{date}）',
-                unavailable: '暂时读不到'
-              },
-              stale: { pill: '偏旧', stopsAt: '数据停在 {date}' },
-              action: { refresh: '刷新', enable: '去启用', viewSource: '查看来源' },
-              verdict: {
-                insufficient: '偏斜还不够 5 天，暂不判方向。',
-                stale: '偏斜数据停在 {date}，暂不判方向。',
-                discontinuous: '偏斜读数不连续，暂不判方向。'
-              },
-              degraded: {
-                fearGreed: '恐惧贪婪这半读不到，这句结论给不出组合。',
-                skew: '偏斜这半读不到，这句结论给不出组合。'
-              }
-            },
             divergence: {
               title: '跨面板背离',
               chip: '背离：资金-杠杆',
@@ -1275,7 +1179,6 @@ mi: miText['zh-CN'],
               signalDetailHelpLabel: '口径与来源说明', signalInsufficientHelpLabel: '数据不齐说明',
               signalDetailGroupAnalysis: '这次分析', signalDetailGroupReadings: '读数', signalDetailGroupTime: '时间与来源'
             },
-            sentiment: { title: '市场情绪', fearGreed: '恐惧与贪婪', observedAt: '观测时间', gaugeMarkers: { fear: '极恐', neutral: '中性', greed: '极贪' } },
             macroMarket: {
               sourceName: '宏观市场（Twelve Data）',
               sourceStates: {
@@ -3054,95 +2957,6 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               sourceStates: { loading: 'Loading', available: 'Schedule read', empty: 'No schedule this month', unavailable: 'Schedule could not be read' },
               manageSettings: 'Manage macro calendar settings'
             },
-            fearGreed: {
-              title: 'Fear & Greed',
-              loading: 'Loading Fear & Greed Index…',
-              empty: 'No collected Fear & Greed observation.',
-              score: 'Index score',
-              observedAt: 'Observed at',
-              sourceName: 'Fear & Greed Index',
-              sourceStates: { loading: 'Loading', available: 'Index read', stale: 'Index is old · as of {time}', empty: 'No observation', unavailable: 'Index could not be read' },
-              manageSettings: 'Manage Fear & Greed settings',
-              buckets: { 'extreme-fear': 'Extreme fear', fear: 'Fear', neutral: 'Neutral', greed: 'Greed', 'extreme-greed': 'Extreme greed' }
-            },
-            defensivePremium: {
-              title: 'Fear & Greed and Downside Premium',
-              titleInfo: 'Read the Fear & Greed index together with the cost of downside protection from BTC options: one side is how afraid the market is, the other is how expensive it is to insure against a fall. It answers which band sentiment sits in, which way the premium is moving, and what the two together describe — the pairing only, with no direction and no trade signal. The two halves measure different things: Fear & Greed is a global crypto sentiment index, while the downside premium comes from BTC options on Deribit alone; they cannot be added together or used to confirm each other — how to read each half is in that half\'s own ⓘ. Dates on both halves are the data source\'s day (UTC). Sources: Fear & Greed from Alternative.me; skew from Deribit.',
-              titleInfoLabel: 'About this card',
-              window: 'Last 30 days',
-              observedAt: 'Observed at',
-              fearGreed: {
-                name: 'Fear & Greed',
-                axis: 'Index 0–100',
-                asOf: 'As of',
-                infoLabel: 'About the Fear & Greed reading',
-                info: {
-                  volatility: 'The Fear & Greed index already contains a volatility factor: when it and implied volatility rise together, that is one piece of evidence, not two.',
-                  percentile: '{percentile}th percentile over the past year',
-                  percentileInsufficient: 'Not enough history yet; no percentile'
-                }
-              },
-              skew: {
-                name: 'BTC options skew (Deribit)',
-                asOf: 'As of',
-                unit: 'percentage points',
-                axis: 'BTC options skew (percentage points)',
-                notConnected: 'Options skew is not connected yet.',
-                empty: 'No option-skew reading collected yet.',
-                accumulating: 'Still filling in: {collected} of 30 readings, {remaining} to go.',
-                infoLabel: 'About options skew',
-                openSourceAria: 'Open {name} on Deribit',
-                info: {
-                  definition: '30-day 25-delta risk reversal: 25-delta put IV − 25-delta call IV',
-                  relative: 'An implied-volatility level means nothing on its own; only its own history gives it meaning. A rising line says options are more expensive than before.',
-                  since: 'Skew only accumulates from the day it was connected; earlier days stay blank'
-                },
-                unavailable: {
-                  connection: 'Options skew: Deribit is unreachable.',
-                  source: 'Options skew: the source is unavailable.',
-                  read: 'Options skew: the reading could not be read.'
-                },
-                direction: {
-                  window: 'Last 5 days',
-                  steeper: 'Widening',
-                  flatter: 'Narrowing',
-                  flat: 'Little changed'
-                }
-              },
-              history: { remaining: 'Recording since {date} · {n} more readings needed' },
-              chart: {
-                fearGreedAria: 'Fear & Greed index chart: dates along the horizontal axis, the index from 0 to 100 along the vertical axis',
-                skewAria: '25-delta risk reversal chart: dates along the horizontal axis, percentage points along the vertical axis',
-                fearGreedSummary: 'Fear & Greed: {count} source days from {from} to {to}; first {first}, last {last}, index 0–100.',
-                skewSummary: '25-delta risk reversal: {count} source days from {from} to {to}; first {first}, last {last}, in percentage points.'
-              },
-              volatility: {
-                legendFearGreed: 'Fear & Greed',
-                legendVix: 'VIX · US fear index ({from} → {to}, {change}) · through {asOf}',
-                note: 'VIX is a US market index: compare the direction only, never the level.',
-                chartAria: 'Fear & Greed and VIX, normalized to 100 at the window start, one axis: {from} to {to}.',
-                baselineLine: 'baseline 100',
-                cardLine: 'Price over the last {days} days: {priceReturn}; VIX over the same window: {vixChange}.'
-              },
-              dvol: {
-                label: 'DVOL',
-                eth: 'ETH',
-                asOf: 'through {date}',
-                withDay: '{label} {value} ({date})',
-                unavailable: 'Temporarily unreadable'
-              },
-              stale: { pill: 'Stale', stopsAt: 'Data stops at {date}' },
-              action: { refresh: 'Refresh', enable: 'Turn on', viewSource: 'View source' },
-              verdict: {
-                insufficient: 'Fewer than 5 days of skew, so no direction is called yet.',
-                stale: 'Skew data stops at {date}, so no direction is called yet.',
-                discontinuous: 'Skew readings are discontinuous, so no direction is called yet.'
-              },
-              degraded: {
-                fearGreed: 'The Fear & Greed half cannot be read, so this line cannot combine the two.',
-                skew: 'The skew half cannot be read, so this line cannot combine the two.'
-              }
-            },
             divergence: {
               title: 'Cross-panel divergence',
               chip: 'Divergence: funding – leverage',
@@ -3382,7 +3196,6 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               signalDetailHelpLabel: 'Scope and source help', signalInsufficientHelpLabel: 'Insufficient data help',
               signalDetailGroupAnalysis: 'This analysis', signalDetailGroupReadings: 'Readings', signalDetailGroupTime: 'Time and source'
             },
-            sentiment: { title: 'Market sentiment', fearGreed: 'Fear & Greed', observedAt: 'Observed at', gaugeMarkers: { fear: 'Extreme fear', neutral: 'Neutral', greed: 'Extreme greed' } },
             macroMarket: {
               sourceName: 'Macro market (Twelve Data)',
               sourceStates: {

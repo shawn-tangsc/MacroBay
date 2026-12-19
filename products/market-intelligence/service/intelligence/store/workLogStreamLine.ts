@@ -25,7 +25,7 @@ import {
 import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
-import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { currentHallStreamLanguage, type HallStreamLanguage } from '../workLogStreamLanguage'
 
 const HALL = 'pages.intelligence.portal.dashboard.workLog.hall'
@@ -83,7 +83,7 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
   const params = stringParamsOf(input.titleParams)
-  const productTitle = resolveProductTextKey(language, input.titleKey, params)
+  const productTitle = resolveProductOrSentimentTextKey(language, input.titleKey, params)
   const title = productTitle === ''
     ? resolveWorkLogFixedRoleCopy(language, input.titleKey, params) ?? ''
     : productTitle

@@ -40,6 +40,9 @@ describe('产品文案端口实现', () => {
     ])
     expect(resolveAgentHallCopy('zh-CN', [{ key, params: { object: 'BTC' } }])[0]).toContain('BTC')
     expect(resolveAgentHallCopy('en-US', [{ key, params: { object: 'BTC' } }])[0]).toContain('BTC')
+    const tigerKey = 'pages.intelligence.portal.dashboard.workLog.title.tiger.aiAction'
+    expect(resolveAgentHallCopy('zh-CN', [{ key: tigerKey }])).toEqual(['寅虎 · 情绪交易所 · 情绪判断'])
+    expect(resolveAgentHallCopy('en-US', [{ key: tigerKey }])).toEqual(['Tiger · Fear & greed · sentiment check'])
     expect(resolveAgentHallCopy('zh-CN', [{ key: 'no.such.key' }])).toEqual([null])
   })
 

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
+import { sentimentText } from '@capabilities/sentiment/browser'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { derivativesText } from '@capabilities/derivatives/ui'
 import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
@@ -294,7 +295,7 @@ describe('看板按「采集写了库」重读自己的读口', () => {
     expect(funding).toHaveBeenCalledTimes(2)
     expect(query.sentimentOptions).toHaveBeenCalledTimes(2)
     expect(host.textContent).not.toContain(derivativesText['zh-CN'].positioning.loading)
-    expect(host.textContent).not.toContain(text.fearGreed.loading)
+    expect(host.textContent).not.toContain(sentimentText['zh-CN'].pages.intelligence.portal.dashboard.fearGreed.loading)
 
     await act(async () => {
       resolveFunding?.({ state: 'empty' as const, asOf })

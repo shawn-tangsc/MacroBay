@@ -114,7 +114,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'fear-greed-skill-v1',
     title: '情绪交易所（寅虎）',
     description: '看情绪换没换档、期权偏斜同不同意，按代码里的触发口径解释为什么跑。',
-    module: './agents/skills/fear-greed'
+    module: '@capabilities/sentiment/skills/fear-greed'
   },
   {
     id: 'daily-briefing-skill-v1',
