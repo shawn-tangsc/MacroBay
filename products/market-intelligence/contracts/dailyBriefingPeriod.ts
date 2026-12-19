@@ -13,4 +13,4 @@ export {
   type BriefingPeriodDraft,
   type BriefingPeriodDraftIssue,
   type BriefingPeriodOrigin
-} from '@capabilities/briefing'
+} from '@capabilities/briefing/browser'

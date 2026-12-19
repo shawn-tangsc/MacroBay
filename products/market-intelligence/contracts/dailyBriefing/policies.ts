@@ -13,4 +13,4 @@ export {
   isDailyBriefingGenerationTime,
   isDailyBriefingWindowHours,
   type DailyBriefingWindowHours
-} from '@capabilities/briefing'
+} from '@capabilities/briefing/browser'
