@@ -37,35 +37,36 @@
   overflow: auto;
 }
 
-/* 弹层里的详情块不再自带边框与内边距：它已经不是卡片里的一块脚注，而是弹层的正文。 */
-.mi-capital-signal-dialog__body .mi-signal-detail {
+/* 弹层里的详情块不再自带边框与内边距：它已经不是卡片里的一块脚注，而是弹层的正文。
+   选择器用平台 `SignalDetail` 的根类名 `signal-detail*`（T1 后从 `mi-signal-detail*` 改过来；旧名不再命中）。 */
+.mi-capital-signal-dialog__body .signal-detail {
   gap: 14px;
   padding: 0;
   border: 0;
   font-size: 11.5px;
 }
 
-.mi-capital-signal-dialog__body .mi-signal-detail__group { gap: 6px; }
+.mi-capital-signal-dialog__body .signal-detail__group { gap: 6px; }
 
-.mi-capital-signal-dialog__body .mi-signal-detail__group-title {
+.mi-capital-signal-dialog__body .signal-detail__group-title {
   font-size: 11.5px;
   font-weight: 650;
 }
 
-.mi-capital-signal-dialog__body .mi-signal-detail__rows { gap: 6px; }
+.mi-capital-signal-dialog__body .signal-detail__rows { gap: 6px; }
 
 /* 两列固定：标签 136px、值占其余；值列放得下最长那一行「数据所属交易日（UTC）」。 */
-.mi-capital-signal-dialog__body .mi-signal-detail__rows div {
+.mi-capital-signal-dialog__body .signal-detail__rows div {
   display: grid;
   grid-template-columns: 136px 1fr;
   gap: 9px;
 }
 
-.mi-capital-signal-dialog__body .mi-signal-detail__rows dt { color: var(--mi-dashboard-muted); }
-.mi-capital-signal-dialog__body .mi-signal-detail__rows dd { font-size: 12px; }
+.mi-capital-signal-dialog__body .signal-detail__rows dt { color: var(--mi-dashboard-muted); }
+.mi-capital-signal-dialog__body .signal-detail__rows dd { font-size: 12px; }
 
 /* 落款不是第五条读数：一条分隔线把它和读数分开。 */
-.mi-capital-signal-dialog__body .mi-signal-detail__note {
+.mi-capital-signal-dialog__body .signal-detail__note {
   border-top: 1px solid var(--mi-dashboard-line);
   padding-top: 9px;
 }
