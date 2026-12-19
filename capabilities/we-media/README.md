@@ -20,6 +20,7 @@
 | `agents/` | 七条身份行（纯数据，唯一真源）＋角色显示名登记 ＋写手稳定 id |
 | `skills/` | 六本技能：`publish-angle` / `publish-write` / `publish-deep-review` / `publish-review` / `publish-playbook` / `publish-material` |
 | `ui/` | 渲染层入口 `ui/index.ts`、发帖记录读口端口，以及两张殿详情页（`postRunDetail/`、`postGenerationDetail/`） |
+| `tools/` | 本包自己的可重跑运维脚本（不进产品运行时） |
 | `settings/` | 本包**全部设置界面**（今天无独立设置面，预留；出现设置时按 §3.4.4 建）：只在渲染层用，公开组件经 `ui/index.ts` 转出 |
 | `capability.manifest.ts` | 能力包声明（纯数据入口，同时是产品角色表的反向数据源） |
 
@@ -131,6 +132,12 @@
 | `ui/postRunDetail/registerSnakeHallDetail.tsx` | 殿详情注册：按 workKey 前缀把 `askbot:` 分派到老发稿单、`postgen:` 分派到生成帖子，否则回落殿默认 |
 | `ui/postGenerationDetail/PostGenerationDetailContent.tsx` | 「生成帖子」（`postgen:`）的殿详情页：正文 → 状态条 → 过程 → 开工前 → 产物 → 群与协作 → 发布 → 失败四件 |
 | `ui/postGenerationDetail/postGenerationDetailParts.tsx`、`postGenerationStatus.ts` | 生成帖子详情的分区零件与状态上色 |
+
+### `tools/` —— 可重跑运维脚本（不进产品运行时）
+
+| 文件 | 管什么 |
+|---|---|
+| `migrate-publish-short-ids.mts` | 把误落成 4 位短号的 `publish_post.id` 迁回完整 requestKey：改前备份、单事务改三张表、幂等跳过、改后孤儿对账。数据目录只认 `--data-dir <目录>` 或 `MACROBAY_DATA_DIR`，没给就报用法退出（不拼任何产品路径）；用法 `pnpm exec tsx capabilities/we-media/tools/migrate-publish-short-ids.mts --data-dir <目录> [--dry]` |
 
 ### `capability.manifest.ts` —— 能力包声明（纯数据入口）
 

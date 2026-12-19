@@ -8,43 +8,41 @@
  *  3. 只动短号 id 那几行，按精确匹配，不扫别的；
  *  4. 幂等：完整号那行已存在就跳过并记日志，不覆盖；
  *  5. 改完对账：三张表各改几行、孤儿行（子表 post_id 指向不存在的 post）几条；
- *  6. 放 scripts/ 可重跑，不进产品运行时。
+ *  6. 放进 `capabilities/we-media/tools/` 可重跑，不进产品运行时。
  *
- * 用法：pnpm exec tsx scripts/migrate-publish-short-ids.mts [--dry]
- * 数据目录取 MACROBAY_DATA_DIR，否则 ~/Library/Application Support/MacroBay/products/market-intelligence。
+ * 用法：pnpm exec tsx capabilities/we-media/tools/migrate-publish-short-ids.mts --data-dir <目录> [--dry]
+ * 数据目录取显式 `--data-dir <目录>`（或 `--data-dir=<目录>`），否则取环境变量 `MACROBAY_DATA_DIR`；
+ * 二者都没给就报用法并退出——**不再默认拼任何产品数据路径**，脚本里不出现产品 id。
  *
- * 开库走统一入口（`openSqliteDatabase`）：`busy_timeout` 与 WAL 只有一份实现，脚本写出来的库
- * 也是真库，`sqliteOpenPathBoundary` 守卫据此拦裸开。
+ * 开库走统一入口（`@platform/storage/sqlite/openSqliteDatabase`）：`busy_timeout` 与 WAL 只有一份实现，
+ * 脚本写出来的库也是真库，`sqliteOpenPathBoundary` 守卫据此拦裸开。
  */
 import { copyFileSync, existsSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
-import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
+import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '@platform/storage/sqlite/tempDirectoryReadiness'
 
-const dataDir = process.env.MACROBAY_DATA_DIR
-  ?? join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence')
+const argv = process.argv.slice(2)
+const dryRun = argv.includes('--dry')
+const usage = '用法：pnpm exec tsx capabilities/we-media/tools/migrate-publish-short-ids.mts --data-dir <目录> [--dry]'
+const dataDirArg = (() => {
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]!
+    if (arg === '--data-dir') return argv[index + 1] ?? ''
+    if (arg.startsWith('--data-dir=')) return arg.slice('--data-dir='.length)
+  }
+  return undefined
+})()
+const dataDir = dataDirArg !== undefined && dataDirArg.trim() !== '' ? dataDirArg.trim() : process.env.MACROBAY_DATA_DIR?.trim()
+if (dataDir === undefined || dataDir === '') {
+  console.error('缺少数据目录：请传 --data-dir <目录>，或设置环境变量 MACROBAY_DATA_DIR。')
+  console.error(usage)
+  process.exit(1)
+}
 const boardPath = join(dataDir, 'publish-board.sqlite')
 const workPath = join(dataDir, 'market-analysis.sqlite')
-const dryRun = process.argv.includes('--dry')
-
-/** 与 contracts/shortOrderId.ts 逐字相同（脚本独立可跑，不 import 产品代码）。 */
-function shortOrderId(requestKey: string): string {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < requestKey.length; index += 1) {
-    hash ^= requestKey.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  const alphabet = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-  let rest = hash
-  let out = ''
-  for (let index = 0; index < 4; index += 1) {
-    out += alphabet[rest % alphabet.length]
-    rest = Math.floor(rest / alphabet.length)
-  }
-  return `#${out}`
-}
 
 if (!existsSync(boardPath)) {
   console.error(`找不到帖子库：${boardPath}`)
