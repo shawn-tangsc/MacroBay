@@ -8,7 +8,10 @@ export const DERIVATIVES_PUBLIC_QUERY_METHODS = {
   queryLongShortRatio: 'intelligence.queryLongShortRatio',
   queryLiquidationMapReference: 'intelligence.queryLiquidationMapReference',
   queryFootprintDensity: 'intelligence.queryFootprintDensity',
-  queryCockpitExtras: 'intelligence.queryCockpitExtras'
+  queryCockpitReadings: 'intelligence.queryCockpitReadings',
+  queryCockpitExtras: 'intelligence.queryCockpitExtras',
+  queryFundingRateHistory: 'intelligence.queryFundingRateHistory',
+  queryOpenInterestHistory: 'intelligence.queryOpenInterestHistory'
 } as const
 
 export type DerivativesPublicQueryMethod =

@@ -1,36 +1,21 @@
-
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import {
+  registerCockpitExtrasQueryIpc as registerCapabilityCockpitExtrasQueryIpc,
+  registerCockpitQueryIpc as registerCapabilityCockpitQueryIpc
+} from '@capabilities/derivatives'
 
+/**
+ * 产品旧路径薄包装（B1）：驾驶舱读数 IPC handler 已迁入
+ * `capabilities/derivatives/ipc/cockpitQueryIpc.ts`；这里只绑定本产品 id 并保持原函数签名，
+ * 到期随旧路径清理批删除。
+ */
 const PRODUCT_ID = 'market-intelligence'
 
-/**
- * 驾驶舱读数的 IPC 出口（2026-12-08）。
- *
- * 只认 `{asOf, asset}` 两个键；形状不对回 unavailable（与合约拥挤度三端点同一条写法）。
- * 读口本身已保证：库命中零请求、缺则现取、各段带 state/asOf/stale、asset 不符丢弃。
- * 失败只记原因码与端点，不记凭据、不记入参。
- */
-/**
- * 抽屉三块（爆仓历史柱 / 实时爆仓列表 / 巨鲸）的出口：与读数同一个 registrar、同一个文件。
- * 单独成文件会让注册根多两行、直接顶破 500 行上限，所以并在这里。
- */
 export function registerCockpitExtrasQueryIpc(
   register: ProductIpcRegistrar,
   extras: () => ((input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>) | undefined
 ): void {
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCockpitExtras, async (payload: unknown) => {
-    try {
-      const input = asAssetAsOf(payload)
-      const read = extras()
-      if (input === undefined || read === undefined) {
-        return { state: 'unavailable', failureCode: 'cockpit-extras-query-unavailable' }
-      }
-      return await read(input)
-    } catch {
-      return { state: 'unavailable', failureCode: 'cockpit-extras-query-unavailable' }
-    }
-  })
+  registerCapabilityCockpitExtrasQueryIpc(PRODUCT_ID, register, extras)
 }
 
 export function registerCockpitQueryIpc(
@@ -38,29 +23,5 @@ export function registerCockpitQueryIpc(
   readings: () => ((input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>) | undefined,
   onFailure?: (failure: Readonly<{ reasonCode: 'handler-error' | 'unavailable'; endpoint: 'cockpit' }>) => void
 ): void {
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCockpitReadings, async (payload: unknown) => {
-    try {
-      const input = asAssetAsOf(payload)
-      const read = readings()
-      if (input === undefined || read === undefined) {
-        onFailure?.({ reasonCode: 'unavailable', endpoint: 'cockpit' })
-        return { state: 'unavailable', failureCode: 'cockpit-readings-query-unavailable' }
-      }
-      return await read(input)
-    } catch {
-      onFailure?.({ reasonCode: 'handler-error', endpoint: 'cockpit' })
-      return { state: 'unavailable', failureCode: 'cockpit-readings-query-unavailable' }
-    }
-  })
-}
-
-/** 只认 `{ asOf, asset }`：多一个少一个都当形状错。 */
-function asAssetAsOf(payload: unknown): Readonly<{ asOf: string; asset: 'btc' | 'eth' }> | undefined {
-  if (payload === null || typeof payload !== 'object') return undefined
-  const keys = Object.keys(payload as Record<string, unknown>).sort()
-  if (keys.length !== 2 || keys[0] !== 'asOf' || keys[1] !== 'asset') return undefined
-  const value = payload as { asOf?: unknown; asset?: unknown }
-  if (typeof value.asOf !== 'string' || Number.isNaN(Date.parse(value.asOf))) return undefined
-  if (value.asset !== 'btc' && value.asset !== 'eth') return undefined
-  return { asOf: value.asOf, asset: value.asset }
+  registerCapabilityCockpitQueryIpc(PRODUCT_ID, register, readings, onFailure)
 }

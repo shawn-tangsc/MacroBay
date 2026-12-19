@@ -68,6 +68,9 @@ export { positioningProfile } from './analysis/positioningProfile'
 /* A5：持仓/费率两条信号 producer（纯规则拼装；产品旧 signals 路径为转发壳）。 */
 export * from './analysis/openInterestSignals'
 export * from './analysis/fundingSignFlipSignals'
+/* B1：按需读 helper handler（产品注册接线绑定 productId；包内不写产品名）。 */
+export * from './ipc/cockpitQueryIpc'
+export * from './ipc/futuresCrowdingQueryIpc'
 
 /* 合约驾驶舱的服务侧：采集、读数拼装与运行期（W1）。 */
 export {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../contracts/publicQueryMethods'
 import { registerFuturesCrowdingQueryIpc, type FuturesCrowdingHandlerFailure } from './futuresCrowdingQueryIpc'
 
 /**
@@ -9,6 +9,7 @@ import { registerFuturesCrowdingQueryIpc, type FuturesCrowdingHandlerFailure } f
  * 一模一样，日志里也没有痕迹。这一组钉住它们各记一个原因码，且好路径不被误记。
  */
 const asOf = '2026-12-07T10:30:00.000Z'
+const PRODUCT_ID = 'test-product'
 
 function harness(service: Readonly<{
   queryLongShortRatio?: () => Promise<unknown>
@@ -17,21 +18,31 @@ function harness(service: Readonly<{
 }>) {
   const handlers = new Map<string, (payload: unknown) => Promise<unknown>>()
   const failures: FuturesCrowdingHandlerFailure[] = []
+  const registered: Array<{ productId: string; method: string }> = []
   const register = (productId: string, method: string, handler: (payload: unknown) => Promise<unknown>) => {
-    void productId
+    registered.push({ productId, method })
     handlers.set(method, handler)
   }
-  registerFuturesCrowdingQueryIpc(register as never, () => service as never, (failure) => failures.push(failure))
+  registerFuturesCrowdingQueryIpc(PRODUCT_ID, register as never, () => service as never, (failure) => failures.push(failure))
   const call = (method: string, payload: unknown = { asOf, asset: 'btc' }) => handlers.get(method)!(payload)
-  return { call, failures }
+  return { call, failures, registered }
 }
 
 describe('合约拥挤度 handler 的失败原因', () => {
+  it('uses the explicit product id and package method ids', () => {
+    const { registered } = harness({})
+    expect(registered).toEqual([
+      { productId: PRODUCT_ID, method: DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio },
+      { productId: PRODUCT_ID, method: DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference },
+      { productId: PRODUCT_ID, method: DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity }
+    ])
+  })
+
   it('服务抛错记 handler-error，回 unavailable', async () => {
     const { call, failures } = harness({
       queryLongShortRatio: async () => { throw new Error('boom') }
     })
-    await expect(call(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio)).resolves.toMatchObject({ state: 'unavailable' })
+    await expect(call(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio)).resolves.toMatchObject({ state: 'unavailable' })
     expect(failures).toEqual([{ reasonCode: 'handler-error', endpoint: 'ratio' }])
   })
 
@@ -39,14 +50,14 @@ describe('合约拥挤度 handler 的失败原因', () => {
     const { call, failures } = harness({
       queryFootprintDensity: async () => ({ state: 'available', asOf: 'wrong-instant' })
     })
-    await expect(call(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity))
+    await expect(call(DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity))
       .resolves.toMatchObject({ state: 'unavailable' })
     expect(failures).toEqual([{ reasonCode: 'shape-rejected', endpoint: 'footprint' }])
   })
 
   it('入参形状不对也算形状被拒，不记成读失败', async () => {
     const { call, failures } = harness({})
-    await expect(call(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference, { asOf, asset: 'btc', extra: 1 }))
+    await expect(call(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference, { asOf, asset: 'btc', extra: 1 }))
       .resolves.toMatchObject({ state: 'unavailable' })
     expect(failures).toEqual([])
   })
@@ -58,7 +69,7 @@ describe('合约拥挤度 handler 的失败原因', () => {
         notionalUnit: 'usd', estimated: true, levels: [{ price: 41_300, notionalUsd: 5.0e8 }]
       })
     })
-    await expect(call(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference)).resolves.toMatchObject({ state: 'available' })
+    await expect(call(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference)).resolves.toMatchObject({ state: 'available' })
     expect(failures).toEqual([])
   })
 
@@ -66,7 +77,7 @@ describe('合约拥挤度 handler 的失败原因', () => {
     const { call, failures } = harness({
       queryLongShortRatio: async () => ({ state: 'unavailable', failureCode: 'long-short-ratio-query-unavailable' })
     })
-    await expect(call(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio)).resolves.toMatchObject({ state: 'unavailable' })
+    await expect(call(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio)).resolves.toMatchObject({ state: 'unavailable' })
     expect(failures).toEqual([])
     expect(vi.fn()).toBeDefined()
   })
