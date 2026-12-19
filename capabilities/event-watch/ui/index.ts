@@ -73,3 +73,22 @@ export { calendarEventExplanation, calendarEventExplanationKeyFor, calendarEvent
 export { CalendarDetailPanelPolicy, CalendarInspector } from './economic-calendar/CalendarInspector'
 export { CalendarEventRow } from './economic-calendar/CalendarEventRow'
 export { CalendarSourceStatusInfo, MarketCalendarSourceStatus, calendarSourceStatusFragments, type CalendarSourceStatusFragments } from './economic-calendar/MarketCalendarSourceStatus'
+export { CalendarClientsProvider, useCalendarClients, useOptionalCalendarClients, type CalendarClients } from './economic-calendar/CalendarClientsContext'
+export type {
+  CalendarBackfillClientPort, CalendarInterpretationClientPort, CalendarMacroClientPort,
+  CalendarManualValueClientPort, CalendarMarketClientPort, CalendarReleaseTimeClientPort,
+  CalendarValueRevisionEntry, CalendarValueRevisionRead, UnmappedMonthView
+} from './economic-calendar/calendarClientPorts'
+export { CalendarBackfillQuery } from './economic-calendar/CalendarBackfillQuery'
+export { useCalendarDayBackfillEntry, type CalendarDayBackfillEntry } from './economic-calendar/CalendarDayBackfillEntry'
+export { CalendarDayEventList } from './economic-calendar/CalendarDayEventList'
+export { CalendarReleaseTimeRow, canEditReleaseTime, releaseTimeText, type CalendarReleaseTimeValue } from './economic-calendar/CalendarReleaseTimeRow'
+export { DivisionBackfillAction } from './economic-calendar/DivisionBackfillAction'
+export { EconomicCalendarEventDetail, EconomicCalendarEventDetailState, type EconomicCalendarRefreshFeedback, type EconomicCalendarRefreshOperation, type EconomicCalendarRefreshState } from './economic-calendar/EconomicCalendarEventDetail'
+export { EventValueRevisions } from './economic-calendar/EventValueRevisions'
+export { MarketCalendarInspector, sourceLabel } from './economic-calendar/MarketCalendarEvents'
+export { MarketValueRows, valueInputError, type MarketValueWriteClient } from './economic-calendar/MarketValueRows'
+export { calendarBackfillPoll, useCalendarBackfill, type CalendarBackfillController, type CalendarBackfillItemView } from './economic-calendar/useCalendarBackfill'
+export { calendarBackfillEventKeyOf, missingConsensus, useCalendarBackfillDay, type CalendarBackfillDayGap, type CalendarBackfillDayState } from './economic-calendar/useCalendarBackfillDay'
+export { useEventSourceWrites } from './economic-calendar/useEventSourceWrites'
+export { marketCalendarReadPolicy, useMarketCalendar } from './economic-calendar/useMarketCalendar'
