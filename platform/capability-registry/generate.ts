@@ -2,15 +2,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
-import { renderCapabilityRegistryFile } from './render'
+import { renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile } from './render'
 import { validateCapabilityManifests } from './validate'
 
 /** 生成物相对仓库根的路径（脚本与守卫共用同一常数）。 */
 export const CAPABILITY_REGISTRY_PATH = 'capabilities/generated/capabilityRegistry.ts'
+/** 渲染层设置装载表（按 `settings[].component` 懒加载各包 `ui/index.ts` 的同名导出）。 */
+export const CAPABILITY_SETTINGS_LOADERS_PATH = 'capabilities/generated/capabilitySettingsLoaders.ts'
 
 export interface BuildCapabilityRegistryResult {
   capabilities: readonly DiscoveredCapability[]
   content: string
+  settingsLoadersContent: string
 }
 
 export interface GenerateCapabilityRegistryOptions {
@@ -20,6 +23,7 @@ export interface GenerateCapabilityRegistryOptions {
 
 export interface GenerateCapabilityRegistryResult {
   filePath: string
+  settingsLoadersFilePath: string
   changed: boolean
   capabilityIds: readonly string[]
 }
@@ -28,7 +32,11 @@ export interface GenerateCapabilityRegistryResult {
 export async function buildCapabilityRegistry(workspaceRoot: string): Promise<BuildCapabilityRegistryResult> {
   const capabilities = await discoverCapabilityManifests(workspaceRoot)
   validateCapabilityManifests(capabilities, { workspaceRoot })
-  return { capabilities, content: renderCapabilityRegistryFile(capabilities) }
+  return {
+    capabilities,
+    content: renderCapabilityRegistryFile(capabilities),
+    settingsLoadersContent: renderCapabilitySettingsLoadersFile(capabilities)
+  }
 }
 
 /**
@@ -39,12 +47,23 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
 export async function generateCapabilityRegistry(
   options: GenerateCapabilityRegistryOptions
 ): Promise<GenerateCapabilityRegistryResult> {
-  const { capabilities, content } = await buildCapabilityRegistry(options.workspaceRoot)
+  const { capabilities, content, settingsLoadersContent } = await buildCapabilityRegistry(options.workspaceRoot)
   const outputDir = options.outputDir ?? join(options.workspaceRoot, 'capabilities/generated')
   const filePath = resolve(outputDir, 'capabilityRegistry.ts')
+  const settingsLoadersFilePath = resolve(outputDir, 'capabilitySettingsLoaders.ts')
   mkdirSync(dirname(filePath), { recursive: true })
-  const previous = existsSync(filePath) ? readFileSync(filePath, 'utf8') : undefined
-  const changed = previous !== content
-  if (changed) writeFileSync(filePath, content, 'utf8')
-  return { filePath, changed, capabilityIds: capabilities.map((entry) => entry.capabilityId) }
+  const writeIfChanged = (path: string, next: string): boolean => {
+    const previous = existsSync(path) ? readFileSync(path, 'utf8') : undefined
+    if (previous === next) return false
+    writeFileSync(path, next, 'utf8')
+    return true
+  }
+  const registryChanged = writeIfChanged(filePath, content)
+  const loadersChanged = writeIfChanged(settingsLoadersFilePath, settingsLoadersContent)
+  return {
+    filePath,
+    settingsLoadersFilePath,
+    changed: registryChanged || loadersChanged,
+    capabilityIds: capabilities.map((entry) => entry.capabilityId)
+  }
 }

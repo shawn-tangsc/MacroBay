@@ -12,7 +12,9 @@ async function main(): Promise<void> {
     console.log(`capability registry unchanged (${result.capabilityIds.join(', ')})`)
     return
   }
-  console.log(`capability registry written: capabilities/generated/capabilityRegistry.ts (${result.capabilityIds.join(', ')})`)
+  console.log(
+    `capability registry written: capabilities/generated/capabilityRegistry.ts, capabilities/generated/capabilitySettingsLoaders.ts (${result.capabilityIds.join(', ')})`
+  )
 }
 
 void main().catch((error: unknown) => {

@@ -7,12 +7,14 @@ import type { CapabilityManifest } from './types'
 /**
  * 显式排除的能力目录名（不是能力包）：
  * - `data-sources`：站点级底座（与十二包同级但无 lead / manifest）；
+ * - `settings-hub`：设置抽屉通用能力（类 data-sources：无 lead / manifest、只给渲染层）；
  * - `shared-skills`：跨包共享技能；
  * - `generated`：构建期生成物（注册表自己）；
  * - `_template`：保留的目录模板名（按 capability-authoring §8 与 data-sources 同一排除）。
  */
 export const EXCLUDED_CAPABILITY_DIRECTORIES: ReadonlySet<string> = new Set([
   'data-sources',
+  'settings-hub',
   'shared-skills',
   'generated',
   '_template'

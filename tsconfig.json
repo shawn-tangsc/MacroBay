@@ -15,6 +15,7 @@
     "baseUrl": ".",
     "paths": {
       "@platform/*": ["platform/*"],
+      "@capabilities/settings-hub/ui": ["capabilities/settings-hub/ui"],
       "@capabilities/*": ["capabilities/*"],
       "@products/*": ["products/*"],
       "@renderer/*": ["apps/desktop-shell/src/renderer/src/*"],

@@ -21,7 +21,7 @@
 
 | 入口 | 状态 | 说明 |
 |---|---|---|
-| `@capabilities/settings-hub/ui`（仅渲染层） | 待建（P0 原型用户点头后，由 S10 建立） | 抽屉壳、分组/导航、保存栏/脏检查、通用设置区（`data-sources/ui`）、模块发现与装载 |
+| `@capabilities/settings-hub/ui`（仅渲染层） | 已建骨架（P0 取消，先落骨架；旧产品抽屉暂留，S10 切入口/删旧） | 抽屉壳、分组/导航、保存栏/脏检查、通用设置区（`data-sources/ui`）、模块发现与装载 |
 
 无运行时 `index.ts`：没有主进程代码。跨根只走 `@capabilities/settings-hub/ui`。
 
@@ -46,5 +46,10 @@
 
 - 适用：G2/G5（`capabilities/**` 全扫，不 import 产品/壳、不出现产品 id）、G3（跨根只经 `ui/index.ts`）、
   G12/主进程构建拦截（主进程不得 import 能力 `ui/`）、G15′（`ui/index.ts` 闭包无 `node:*`、不引自己的 `index.ts`）。
-- 现状：**只落了口径与 README**；`settings-hub` 的代码在 P0 新形态原型经用户点头后，随 S10 建立
-  （见 `docs-private/02-architecture/capability-layer-design-2026-12-17.md` §3.4.4）。
+- 现状：**骨架已建**（`ui/SettingsHubDrawer.tsx`、`ui/settingsHubDiscovery.ts`、
+  `ui/settingsHubText.ts`、`ui/settingsHubTypes.ts`、`ui/settingsHub.css`）；`ui/index.ts` 是唯一渲染层入口。
+  模块发现读 `capabilityRegistry[].declaration.settings`，装载读 `capabilitySettingsLoaders`（由
+  `pnpm generate:capabilities` 生成）。通用设置区直接渲染 `@capabilities/data-sources/ui` 的
+  `SourcesSettingsPanel`（`pane="sources"`）与 `SyncRunSection`，未传入 `commonSettings` 时显示平台
+  `StateView` disabled 态。各能力 `settings/` 组件接收 `onState` 上报脏/保存状态，壳据此渲染保存栏并在
+  关闭/切换前确认丢弃。本轮不删不切产品旧抽屉与 7 屏，等 S1–S8 迁完由 S10 收口。

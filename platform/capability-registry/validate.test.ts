@@ -41,6 +41,7 @@ describe('capability manifest 校验规则', () => {
     expect(ids.length).toBeGreaterThanOrEqual(2)
     expect(ids).toEqual(expect.arrayContaining(['event-watch', 'we-media']))
     expect(ids).not.toContain('data-sources')
+    expect(ids).not.toContain('settings-hub')
     expect(ids).not.toContain('shared-skills')
     expect(() => validate(discovered)).not.toThrow()
   })

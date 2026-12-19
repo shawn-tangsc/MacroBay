@@ -7,6 +7,7 @@ export default {
   resolve: {
     alias: {
       '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
+      '@capabilities/settings-hub/ui': resolve(__dirname, 'capabilities/settings-hub/ui/index.ts'),
       '@capabilities/event-watch/ui': resolve(__dirname, 'capabilities/event-watch/ui/index.ts'),
       '@capabilities/event-watch/browser': resolve(__dirname, 'capabilities/event-watch/browser.ts'),
       '@capabilities/we-media/ui': resolve(__dirname, 'capabilities/we-media/ui/index.ts'),

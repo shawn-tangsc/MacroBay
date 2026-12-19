@@ -12,9 +12,9 @@ export {
   CapabilityRegistryValidationError, findCapabilityDependencyCycles, validateCapabilityManifests,
   type CapabilityValidationOptions
 } from './validate'
-export { renderCapabilityRegistryFile } from './render'
+export { renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile } from './render'
 export {
-  buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, generateCapabilityRegistry,
+  buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH, generateCapabilityRegistry,
   type BuildCapabilityRegistryResult, type GenerateCapabilityRegistryOptions,
   type GenerateCapabilityRegistryResult
 } from './generate'

@@ -125,6 +125,10 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
       if (target === undefined || !isUnder(target, CAPABILITY_ROOT)) continue
+      if (target === `${CAPABILITY_ROOT}/settings-hub`) {
+        offenders.push(`${path}:${line} deep-imports ${specifier}（settings-hub 只给渲染层，经 @capabilities/settings-hub/ui）`)
+        continue
+      }
       if (
         CAPABILITY_ENTRY.test(target)
         || CAPABILITY_UI_ENTRY.test(target)
@@ -472,6 +476,13 @@ export function capabilitySettingsEntryViolations(files: readonly ScannedFile[])
     const match = /^capabilities\/([^/]+)\/settings\/.+\.(?:ts|tsx)$/u.exec(path)
     if (match === null || /\.test\.(?:ts|tsx)$/u.test(path)) continue
     const ownIndex = `capabilities/${match[1]}/index.ts`
+    for (const { line, specifier } of importSpecifiers(byPath.get(path) ?? '')) {
+      const target = resolveSpecifier(path, specifier)
+      if (target === undefined) continue
+      if (target === 'capabilities/settings-hub' || target.startsWith('capabilities/settings-hub/')) {
+        offenders.push(`${path}:${line} 设置组件不得 import settings-hub（不造环）`)
+      }
+    }
     for (const edge of importEdgesOf(byPath, path)) {
       const key = `${edge.from}:${edge.line}:${edge.specifier}`
       if (reported.has(key)) continue
@@ -765,6 +776,13 @@ describe('the boundary rules themselves go red', () => {
     ])
     expect(uiOffenders).toEqual([
       'capabilities/demo/settings/bad.ts:1 imports @products/market-intelligence/desktop/x（能力层不得 import 产品/壳内部代码）'
+    ])
+    const settingsHubRoot = deepCapabilityImportViolations([
+      { path: 'products/market-intelligence/desktop/page5.tsx', source: fromSpecifier('@capabilities/settings-hub') },
+      { path: 'products/market-intelligence/desktop/page6.tsx', source: fromSpecifier('@capabilities/settings-hub/ui') }
+    ])
+    expect(settingsHubRoot).toEqual([
+      'products/market-intelligence/desktop/page5.tsx:1 deep-imports @capabilities/settings-hub（settings-hub 只给渲染层，经 @capabilities/settings-hub/ui）'
     ])
   })
 
@@ -1079,6 +1097,7 @@ describe('capability entries and renderer runtime closure stay off node modules 
       { path: 'capabilities/self-settings/index.ts', source: 'export const thing = 1' },
       { path: 'capabilities/root-leak/index.ts', source: "export { Panel } from './settings/Panel'" },
       { path: 'capabilities/root-leak/settings/Panel.tsx', source: 'export function Panel() { return null }' },
+      { path: 'capabilities/cycle-leak/settings/Panel.tsx', source: fromSpecifier('@capabilities/settings-hub/ui') },
       { path: 'capabilities/ok-settings/settings/Panel.tsx', source: "import React from 'react'\nimport { Button } from 'antd'\nexport { React, Button }" },
       { path: 'capabilities/no-settings/index.ts', source: 'export const nothing = 1' }
     ]
@@ -1089,6 +1108,9 @@ describe('capability entries and renderer runtime closure stay off node modules 
     expect(offenders.some((line) => line.startsWith('capabilities/self-settings/settings/Panel.tsx') && line.includes('自己的 index.ts'))).toBe(true)
     expect(offenders).toContain(
       'capabilities/root-leak/index.ts:1 运行时入口不得 import/export settings/（设置只给渲染层，经 ui/index.ts 转出）'
+    )
+    expect(offenders).toContain(
+      'capabilities/cycle-leak/settings/Panel.tsx:1 设置组件不得 import settings-hub（不造环）'
     )
     expect(offenders.filter((line) => line.startsWith('capabilities/ok-settings/') || line.startsWith('capabilities/no-settings/'))).toEqual([])
   })

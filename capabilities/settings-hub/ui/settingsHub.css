@@ -1,0 +1,106 @@
+/* 设置抽屉骨架：左栏导航 + pane；样式只用 token，不另造一套配置抽屉样式。 */
+.settings-hub {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.settings-hub__nav {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 6px 8px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.settings-hub__nav-group {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.settings-hub__nav-group + .settings-hub__nav-group {
+  margin-top: 12px;
+}
+
+.settings-hub__nav-group-title {
+  padding: 0 10px 4px;
+  color: var(--muted-strong);
+  font-size: var(--font-meta);
+  font-weight: 600;
+  line-height: var(--line-meta);
+}
+
+.settings-hub__nav-item,
+.settings-hub__subnav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-hub__nav-item[aria-current='page'],
+.settings-hub__nav-item.active,
+.settings-hub__subnav-item[aria-current='page'],
+.settings-hub__subnav-item.active {
+  background: var(--surface);
+  color: var(--text-strong);
+  font-weight: 500;
+}
+
+.settings-hub__nav-item:focus-visible,
+.settings-hub__subnav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings-hub__pane {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.settings-hub__subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-hub__subnav-item {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.settings-hub__setting {
+  min-width: 0;
+}
+
+.settings-hub__savebar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.settings-hub__save {
+  min-width: 96px;
+}

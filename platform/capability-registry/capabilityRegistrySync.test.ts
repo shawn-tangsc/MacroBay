@@ -5,8 +5,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
-  buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, discoverCapabilityManifests,
-  generateCapabilityRegistry, renderCapabilityRegistryFile
+  buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
+  discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
+  renderCapabilitySettingsLoadersFile
 } from '@platform/capability-registry'
 
 /**
@@ -27,11 +28,12 @@ describe('G8 capability registry consistency guard', () => {
     expect(ids).toEqual(expected)
     expect(ids).toEqual(expect.arrayContaining(['event-watch', 'we-media']))
     expect(ids).not.toContain('data-sources')
+    expect(ids).not.toContain('settings-hub')
     expect(ids).not.toContain('shared-skills')
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -44,6 +46,14 @@ describe('G8 capability registry consistency guard', () => {
     for (const entry of capabilities) {
       expect(content).toContain(JSON.stringify(entry.capabilityId))
     }
+    const loadersPath = join(process.cwd(), CAPABILITY_SETTINGS_LOADERS_PATH)
+    expect(existsSync(loadersPath), '缺少生成的 capabilitySettingsLoaders.ts').toBe(true)
+    const actualLoaders = readFileSync(loadersPath, 'utf8')
+    expect(
+      actualLoaders,
+      '设置装载表与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(settingsLoadersContent)
+    expect(actualLoaders).toContain('export const capabilitySettingsLoaders =')
   })
 
   it('generator is idempotent: second run writes nothing', async () => {
@@ -52,9 +62,11 @@ describe('G8 capability registry consistency guard', () => {
       const first = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
       expect(first.changed).toBe(true)
       const afterFirst = readFileSync(first.filePath, 'utf8')
+      const loadersAfterFirst = readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')
       const second = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
       expect(second.changed).toBe(false)
       expect(readFileSync(first.filePath, 'utf8')).toBe(afterFirst)
+      expect(readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')).toBe(loadersAfterFirst)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -82,5 +94,39 @@ describe('G8 capability registry consistency guard', () => {
     expect(content).toContain('"settings": [')
     expect(content).toContain('"./settings/Panel.tsx"')
     expect(content).not.toContain('() => import(')
+  })
+
+  it('renders the settings loaders file: lazy-loads via the package ui entry and uses the file name as export', () => {
+    const content = renderCapabilitySettingsLoadersFile([{
+      capabilityId: 'demo',
+      directory: '/tmp/demo',
+      manifestPath: '/tmp/demo/capability.manifest.ts',
+      manifest: {
+        id: 'demo',
+        version: 1,
+        name: { 'zh-CN': '示例', 'en-US': 'Demo' },
+        agents: [{ id: 'demo-lead', role: 'lead' }],
+        settings: [
+          { id: 'cfg-1', component: './settings/Panel.tsx', title: { 'zh-CN': '配置', 'en-US': 'Config' } },
+          { id: 'cfg-2', component: './settings/Other' }
+        ]
+      }
+    }])
+    // 用变量拼装动态 import 字面量：G1 平台边界守卫按文本扫 import(...)，测试断言里也不留裸写法。
+    const load = 'import('
+    expect(content).toContain(
+      `  "demo/cfg-1": () => ${load}"@capabilities/demo/ui").then((module) => module.Panel)`
+    )
+    expect(content).toContain(
+      `  "demo/cfg-2": () => ${load}"@capabilities/demo/ui").then((module) => module.Other)`
+    )
+    expect(content).toContain('as const satisfies Readonly<Record<string, () => Promise<unknown>>>')
+  })
+
+  it('renders an empty settings loaders table when no package declares settings', () => {
+    const content = renderCapabilitySettingsLoadersFile([])
+    expect(content).toContain(
+      'export const capabilitySettingsLoaders = {} as const satisfies Readonly<Record<string, () => Promise<unknown>>>'
+    )
   })
 })
