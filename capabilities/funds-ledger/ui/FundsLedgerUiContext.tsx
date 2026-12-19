@@ -1,29 +1,38 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
+
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { ModuleSignalReadFailureCode, SignalAnalysisStateView } from '@capabilities/shared-contracts'
 
+import { resolveFundsLedgerText, type FundsLedgerTextLanguage } from '../i18n'
+
 /**
- * 资金卡片的面板壳槽位：文案解析器与产品注入的界面部件。
+ * 资金卡片的文案解析器与产品注入的界面部件。
  *
- * 过渡期产品文案表仍在产品侧（`productText.ts`），挂载处把 `useFundsLedgerText()` 作为 `resolveText`
- * 传进来；能力包不持有文案表、也不另立文本端口。缺 provider 是装配错误——直接抛具名错误，
- * 不让组件静默把键名印给读者。
+ * T1 后文案表已随包进 `../i18n`：缺 provider 时 `useFundsLedgerText` 用包内表（按读者语言），
+ * 不再抛 `funds-ledger-text-provider-missing`；`FundsLedgerTextProvider` 仍保留为覆盖/产品注入
+ * （产品挂载处仍可传真 `productText` 的解析器，行为与可见文案不变）。
  */
 export type FundsLedgerTextResolver = (key: string, params?: Readonly<Record<string, string | number>>) => string
 
 const TextContext = createContext<FundsLedgerTextResolver | undefined>(undefined)
 
 export function FundsLedgerTextProvider({ resolveText, children }: Readonly<{
-  resolveText: FundsLedgerTextResolver
+  /** 覆盖解析器；省略时使用包内 `../i18n` 的两语表。 */
+  resolveText?: FundsLedgerTextResolver
   children: ReactNode
 }>): ReactNode {
   return <TextContext.Provider value={resolveText}>{children}</TextContext.Provider>
 }
 
 export function useFundsLedgerText(): FundsLedgerTextResolver {
-  const resolveText = useContext(TextContext)
-  if (resolveText === undefined) throw new Error('funds-ledger-text-provider-missing')
-  return resolveText
+  const provided = useContext(TextContext)
+  const language = useShellLanguage()
+  return useMemo(
+    () => provided ?? ((key: string, params?: Readonly<Record<string, string | number>>) =>
+      resolveFundsLedgerText(language as FundsLedgerTextLanguage, key, params)),
+    [provided, language]
+  )
 }
 
 /** 信号展开块（`SignalDetail` 的入参形状）：每行/每组由所属模块格式化好再交进来。 */

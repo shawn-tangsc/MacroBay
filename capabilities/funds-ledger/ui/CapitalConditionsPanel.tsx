@@ -17,6 +17,7 @@ import type { CapitalLeadGroups } from './capitalLeadReadings'
 import { CapitalFlowDialog } from './CapitalFlowDialog'
 import { CapitalFlowLegend } from './CapitalFlowLegend'
 import { useFundsLedgerChrome, useFundsLedgerText } from './FundsLedgerUiContext'
+import { useFundsLedgerCardText } from '../i18n'
 import type { SourceCellOff } from './ports'
 import {
   type DashboardCapitalConditionsState,
@@ -149,9 +150,10 @@ export type DashboardCapitalCellAvailability = Readonly<{
   etf?: DashboardCapitalCellOff
 }>
 
-export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = false, refreshFailed = false, cellAvailability, leadGroups, leadStory }: Readonly<{
+export function CapitalConditionsPanel({ state, text: providedText, onRefresh, refreshing = false, refreshFailed = false, cellAvailability, leadGroups, leadStory }: Readonly<{
   state: DashboardCapitalConditionsState
-  text: Text
+  /** 卡片文案；省略时用包内 `../i18n` 的两语表（T1 后默认解析；产品挂载仍可传 productText 覆盖）。 */
+  text?: Text
   /** 卡底「外部资金条件」：四条日频读数（用户 2026-12-13 方案 C）。缺席时这一块不画。 */
   leadGroups?: CapitalLeadGroups
   /** 分析输出里那句「钱紧/钱松」：字段有就画，没有整行不出现。 */
@@ -165,6 +167,8 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
    */
   cellAvailability?: DashboardCapitalCellAvailability
 }>): React.ReactElement {
+  const fallbackText = useFundsLedgerCardText() as unknown as Text
+  const text = providedText ?? fallbackText
   const dataText = useFundsLedgerText() as (key: string) => string
   // 「重启应用」这颗按钮的文字取平台闭集里那一句（与 `StateView` 的 needs-restart 同一个词），不另造。
   const restartLabel = useStateViewText()(STATE_VIEW_ACTION_KEYS.restart_app)

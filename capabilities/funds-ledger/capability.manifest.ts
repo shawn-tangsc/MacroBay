@@ -11,8 +11,9 @@
  * - `sources` 里住着两条 parser（DeFiLlama TVL、CryptoETF 资金流）；另两条是 capital 三格设置面
  *   绑定的源项（`defillama-stablecoins`、`0xrouter-aggregate-provider`），最小声明（id + 站点 + 端点），
  *   解析器仍由各自链路按既有方式取。
- * - `cards` 只声明随卡搬入的那个组件；弹层在卡内，所以没有 `detail`。`texts` 不建表：文案由产品挂载处
- *   注入解析器（同 we-media 的做法）。`entrypoints` 无新增。
+ * - `cards` 只声明随卡搬入的那个组件；弹层在卡内，所以没有 `detail`。
+ * - `texts` 指向本包 `i18n/index.ts`（T1，两语）：资金卡文案随包；缺 provider 时包内组件用这张表，
+ *   产品挂载处仍可注入解析器覆盖。`entrypoints` 无新增。
  * - `settings` 声明 capital 三格的源项配置（S3）：`component` 的**文件名即导出名**，由 `ui/index.ts`
  *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
@@ -35,6 +36,7 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   settings: readonly FundsLedgerSettingDeclaration[]
   entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
   internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  texts?: Readonly<{ module: string }>
 }>
 
 export type FundsLedgerSettingDeclaration = Readonly<{
@@ -59,11 +61,13 @@ export type FundsLedgerSourceDeclaration = CapabilitySourceEntry
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 7,
+  version: 8,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: fundsLedgerAgentDeclarations,
+  /** 资金卡两语文案表（T1）：manifest 的 `texts.module` 指向包内 i18n 入口。 */
+  texts: Object.freeze({ module: './i18n/index.ts' }),
   internalTools: Object.freeze([
     Object.freeze({ id: 'get_capital_conditions_snapshot', access: 'internal' as const })
   ]),

@@ -70,7 +70,9 @@ export const capabilityRegistry = [
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
       },
-      "dependsOn": [],
+      "dependsOn": [
+        "market-watch"
+      ],
       "settings": [
         {
           "id": "contract-sources",
@@ -320,7 +322,7 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 7,
+      "version": 8,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
@@ -387,7 +389,10 @@ export const capabilityRegistry = [
             "export": "CapitalConditionsPanel"
           }
         }
-      ]
+      ],
+      "texts": {
+        "module": "./i18n/index.ts"
+      }
     }
   },
   {
