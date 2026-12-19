@@ -65,6 +65,7 @@ describe('这次分析要用的模型允许吗', () => {
 
 describe('判据只有一处：两条线共用，不许各写一份', () => {
   const sourceRoot = join(process.cwd(), 'products/market-intelligence/service')
+  const platformRoot = join(process.cwd(), 'platform/ai/analysis-run')
   const walk = (dir: string): string[] => readdirSync(dir).flatMap(entry => {
     const full = join(dir, entry)
     if (statSync(full).isDirectory()) return walk(full)
@@ -74,9 +75,10 @@ describe('判据只有一处：两条线共用，不许各写一份', () => {
   it('拒绝码与「本地分类」判断只在本文件出现', () => {
     // 市场线与新闻线都走同一个编排器，判据落在模型解析那一层（`resolveModelForRunGate`）。
     // 谁在一条线上再写一份，这里立刻红——这周已经因为「判据复制成两份」返工三次。
-    const codeHits = walk(sourceRoot).filter(file => readFileSync(file, 'utf8').includes("'analysis-local-model-not-allowed'"))
-    expect(codeHits.map(file => basename(file))).toEqual(['analysisLocalModelGuard.ts'])
-    const categoryHits = walk(sourceRoot).filter(file => readFileSync(file, 'utf8').includes('providerCategoryOf('))
-    expect(categoryHits.map(file => basename(file))).toEqual(['analysisLocalModelGuard.ts'])
+    const files = [...walk(sourceRoot), ...walk(platformRoot)]
+    const codeHits = files.filter(file => readFileSync(file, 'utf8').includes("'analysis-local-model-not-allowed'"))
+    expect(codeHits.map(file => basename(file))).toEqual(['localModelGuard.ts'])
+    const categoryHits = files.filter(file => readFileSync(file, 'utf8').includes('providerCategoryOf('))
+    expect(categoryHits.map(file => basename(file))).toEqual(['localModelGuard.ts'])
   })
 })
