@@ -32,3 +32,12 @@ export { providerSites } from './application/providerSites'
 export { providerLinks } from './application/providerLinks'
 export { narwhalSourcePolicy } from './application/narwhalSourcePolicy'
 export { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
+export { defaultEventFamily, defaultImpactScopes, inferDataDomain, inferIntelligenceLayer, inferReliabilityTier } from './application/sourceCatalogMetadata'
+export {
+  attachSourceApplicability,
+  DEFAULT_SOURCE_APPLICABILITY,
+  listCatalogApplicabilitySeeds,
+  resolveSourceApplicability,
+  type SourceApplicabilitySeeds
+} from './application/sourceCatalogApplicability'
+export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'

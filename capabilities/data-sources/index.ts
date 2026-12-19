@@ -156,3 +156,13 @@ export type { CollectionPolicyLabels, CollectionPolicyNotConfigurable } from './
 export type * from './contracts/sourcesUiPorts'
 export type { SourceCatalogReader, SourceItemReader } from './application/sourceRegistryPorts'
 export { RETIRED_ANALYSIS_TABLES, retireLegacyAnalysisTables, type LegacyRetirementReport } from './store/legacyTableRetirement'
+
+export { defaultEventFamily, defaultImpactScopes, inferDataDomain, inferIntelligenceLayer, inferReliabilityTier } from './application/sourceCatalogMetadata'
+export {
+  attachSourceApplicability,
+  DEFAULT_SOURCE_APPLICABILITY,
+  listCatalogApplicabilitySeeds,
+  resolveSourceApplicability,
+  type SourceApplicabilitySeeds
+} from './application/sourceCatalogApplicability'
+export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'

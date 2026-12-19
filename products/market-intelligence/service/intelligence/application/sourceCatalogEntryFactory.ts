@@ -1,49 +1,8 @@
 /**
- * 目录条目的构造器：补默认值（层/域/可信度/事件族/影响范围/就绪度），再附着适用范围。
- *
- * 从 `sourceCatalog.ts` 拆出来，因为两组条目文件都要用它；它不含任何条目数据。
+ * 搬迁转发壳（B1）：条目构造器机制已迁 `@capabilities/data-sources`，
+ * 产品这里只绑定自己的适用性种子表（53 条数据待按架构师裁定拆回 owner）。
  */
-import type {IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { attachSourceApplicability } from './sourceCatalogApplicability'
-import { defaultEventFamily, defaultImpactScopes, inferDataDomain, inferIntelligenceLayer, inferReliabilityTier } from './sourceCatalogMetadata'
+import { createSourceCatalogEntryFactory } from '@capabilities/data-sources/browser'
+import { APPLICABILITY_BY_SOURCE_ID } from './sourceCatalogApplicability'
 
-export function source(
-  input: Partial<IntelligenceSourceCatalogEntry> &
-    Pick<
-      IntelligenceSourceCatalogEntry,
-      'sourceId' | 'displayName' | 'sourceGroup' | 'adapterType' | 'category' | 'parserStrategy' | 'adapterConfig'
-    >
-): IntelligenceSourceDefinition {
-  const intelligenceLayer = input.intelligenceLayer ?? inferIntelligenceLayer(input.sourceGroup, input.category)
-  const dataDomain = input.dataDomain ?? inferDataDomain(input.category)
-  const reliabilityTier = input.reliabilityTier ?? inferReliabilityTier(input.adapterType)
-  const eventFamily = defaultEventFamily(input.eventFamily, input.adapterType)
-  const supportedImpactScopes = input.supportedImpactScopes ?? defaultImpactScopes(intelligenceLayer)
-  const readiness = input.readiness ?? 'live'
-  const supportsRunNow =
-    readiness === 'planned' || readiness === 'fixture-ready' ? false : (input.supportsRunNow ?? true)
-
-  return attachSourceApplicability({
-    executionMode: 'polling',
-    authMode: 'none',
-    trustLevel: 'high',
-    language: 'en',
-    defaultCollectionPreset: 'balanced',
-    defaultRetentionMode: 'balanced',
-    defaultScopePolicy: 'watchlist-priority',
-    supportsSentiment: true,
-    supportsRunNow,
-    supportsReplay: true,
-    collectionOwner: 'adapter',
-    sourceSpecificFields: [],
-    visibility: 'visible',
-    ...input,
-    intelligenceLayer,
-    dataDomain,
-    reliabilityTier,
-    eventFamily,
-    supportedImpactScopes,
-    readiness,
-    readinessNote: input.readinessNote
-  })
-}
+export const source = createSourceCatalogEntryFactory(APPLICABILITY_BY_SOURCE_ID)

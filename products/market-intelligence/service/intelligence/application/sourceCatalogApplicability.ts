@@ -1,8 +1,24 @@
-import type {IntelligenceApplicabilityMode, IntelligenceFocusMarket, IntelligenceSourceApplicability, IntelligenceSourceCatalogEntry, IntelligenceSourceDefinition, IntelligenceSourceKind } from '@capabilities/data-sources'
+import {
+  attachSourceApplicability as attachSourceApplicabilityBase,
+  listCatalogApplicabilitySeeds as listCatalogApplicabilitySeedsBase,
+  resolveSourceApplicability as resolveSourceApplicabilityBase
+} from '@capabilities/data-sources/browser'
+import type {
+  IntelligenceApplicabilityMode,
+  IntelligenceFocusMarket,
+  IntelligenceSourceApplicability,
+  IntelligenceSourceCatalogEntry,
+  IntelligenceSourceDefinition,
+  IntelligenceSourceKind
+} from '@capabilities/data-sources'
 
+/**
+ * 产品侧源项适用性种子表（53 条，等架构师裁定按 owner 拆回各能力后删）。
+ * 机制已迁 `@capabilities/data-sources`，这里只绑定这张数据表并保留旧导出签名。
+ */
 type ApplicabilitySeed = IntelligenceSourceApplicability
 
-const APPLICABILITY_BY_SOURCE_ID: Record<string, ApplicabilitySeed> = {
+export const APPLICABILITY_BY_SOURCE_ID: Readonly<Record<string, ApplicabilitySeed>> = Object.freeze({
   'federal-reserve-rss': {
     sourceKind: 'official-macro',
     applicabilityMode: 'global',
@@ -166,55 +182,26 @@ const APPLICABILITY_BY_SOURCE_ID: Record<string, ApplicabilitySeed> = {
     applicabilityMode: 'market-domain',
     focusMarkets: ['digital-assets']
   }
-}
-
-const DEFAULT_APPLICABILITY: ApplicabilitySeed = {
-  sourceKind: 'mixed-news-hub',
-  applicabilityMode: 'market-domain',
-  focusMarkets: ['digital-assets']
-}
+})
 
 export function resolveSourceApplicability(
   sourceId: string,
   overrides?: Partial<IntelligenceSourceApplicability>
 ): IntelligenceSourceApplicability {
-  const seed = APPLICABILITY_BY_SOURCE_ID[sourceId] ?? DEFAULT_APPLICABILITY
-  return {
-    ...seed,
-    ...overrides,
-    focusMarkets: overrides?.focusMarkets ?? seed.focusMarkets
-  }
+  return resolveSourceApplicabilityBase(sourceId, overrides, APPLICABILITY_BY_SOURCE_ID)
 }
 
 export function attachSourceApplicability(
   definition: IntelligenceSourceCatalogEntry
 ): IntelligenceSourceDefinition {
-  const overrides: Partial<IntelligenceSourceApplicability> = {}
-  if (definition.sourceKind) overrides.sourceKind = definition.sourceKind
-  if (definition.applicabilityMode) overrides.applicabilityMode = definition.applicabilityMode
-  if (definition.focusMarkets?.length) overrides.focusMarkets = definition.focusMarkets
-  if (definition.venueScopes?.length) overrides.venueScopes = definition.venueScopes
-  if (definition.instrumentScopes?.length) overrides.instrumentScopes = definition.instrumentScopes
-  if (definition.dynamicClassification !== undefined) {
-    overrides.dynamicClassification = definition.dynamicClassification
-  }
-
-  const applicability = resolveSourceApplicability(definition.sourceId, overrides)
-
-  return {
-    ...definition,
-    ...applicability
-  }
+  return attachSourceApplicabilityBase(definition, APPLICABILITY_BY_SOURCE_ID)
 }
 
 export function listCatalogApplicabilitySeeds(): Array<{
   sourceId: string
   applicability: IntelligenceSourceApplicability
 }> {
-  return Object.entries(APPLICABILITY_BY_SOURCE_ID).map(([sourceId, applicability]) => ({
-    sourceId,
-    applicability
-  }))
+  return listCatalogApplicabilitySeedsBase(APPLICABILITY_BY_SOURCE_ID)
 }
 
 export type { IntelligenceSourceKind, IntelligenceApplicabilityMode, IntelligenceFocusMarket }
