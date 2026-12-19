@@ -21,5 +21,6 @@ export {
   parseCoingeckoGlobalPayload
 } from '../data-sources/adapters/metricParsers/coingeckoMarketParser'
 export * from './macro-market/marketQuoteSeries'
+export * from './macro-market/macroMarketStore'
 export { classifyMarketStructureMetric } from '@capabilities/intelligence'
 export { evaluateMarketStructureRules } from '@capabilities/intelligence'
