@@ -5,23 +5,40 @@
  * 用途只有一个——把**一次真实运行**的产出原样钉成用例夹具。它不写库、不改产品代码，
  * 也不生成任何内容：库里没有实体就导不出来，这正是不许「人工编一个数糊过去」的意思。
  *
- * 用法（脚本里的 `@platform/...` 别名要经 tsx 解析，直接用 node 跑会 ERR_MODULE_NOT_FOUND）：
- *   pnpm exec tsx scripts/export-news-story-fixture.mts --db <news-sentiment.sqlite> \
- *     --state <pipeline-state.json> [--item item-rss:guid:…]… [--limit 40]
+ * 用法（脚本里的 `@platform/...` 别名与本包相对 import 要经 tsx 解析，直接用 node 跑会
+ * ERR_MODULE_NOT_FOUND）：
+ *   pnpm exec tsx capabilities/intelligence/tools/export-news-story-fixture.mts \
+ *     --db <intelligence-news-sentiment.sqlite> --state <intelligence-pipeline-state.json> \
+ *     [--item item-rss:guid:…]… [--limit 40]
+ *
+ * 也可以只给数据目录：`--data-dir <目录>`（或环境变量 `MACROBAY_DATA_DIR`），默认取该目录下的
+ * `intelligence-news-sentiment.sqlite`（库文件名取自本包 `newsSentimentStoragePolicy`）与
+ * `intelligence-pipeline-state.json`（状态文件存在才用）。不写死任何产品数据路径。
  *
  * 输出到 stdout，含出身信息（capturedAt / promptVersion / modelRef 集合 / itemIds），
  * 以及每条 itemId / publishedAt / title / entities / storyKey / why。
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
-import { markTempDirectoryVerified } from '@platform/storage/sqlite/tempDirectoryReadiness'
+import { newsSentimentStoragePolicy } from '../news-sentiment/newsSentimentStore'
+import { openSqliteDatabase } from '../../../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../../../platform/storage/sqlite/tempDirectoryReadiness'
 
 type Row = Record<string, unknown>
 
+const usage =
+  '用法：pnpm exec tsx capabilities/intelligence/tools/export-news-story-fixture.mts ' +
+  '--db <intelligence-news-sentiment.sqlite> [--state <intelligence-pipeline-state.json>] [--item <id>]… [--limit 40]\n' +
+  '   或：… --data-dir <目录>（或环境变量 MACROBAY_DATA_DIR）'
+
 function arg(name: string): string | undefined {
-  const index = process.argv.indexOf(`--${name}`)
-  return index >= 0 ? process.argv[index + 1] : undefined
+  for (let index = 0; index < process.argv.length; index += 1) {
+    if (process.argv[index] === `--${name}`) return process.argv[index + 1]
+    const inline = `--${name}=`
+    if (process.argv[index]?.startsWith(inline)) return process.argv[index]!.slice(inline.length)
+  }
+  return undefined
 }
 
 function args(name: string): string[] {
@@ -32,12 +49,17 @@ function args(name: string): string[] {
   return out.filter(Boolean)
 }
 
-const dbPath = arg('db')
-const statePath = arg('state')
+const dataDirArg = arg('data-dir') ?? process.env.MACROBAY_DATA_DIR
+const dataDir = dataDirArg !== undefined && dataDirArg.trim() !== '' ? dataDirArg.trim() : undefined
+const dbPath = arg('db') ?? (dataDir === undefined ? undefined : join(dataDir, newsSentimentStoragePolicy.fileName))
 if (!dbPath) {
-  process.stderr.write('missing --db <news-sentiment.sqlite>\n')
+  process.stderr.write(`missing --db <news-sentiment.sqlite> or --data-dir <dir> / MACROBAY_DATA_DIR\n${usage}\n`)
   process.exit(1)
 }
+const explicitState = arg('state')
+const derivedState = dataDir === undefined ? undefined : join(dataDir, 'intelligence-pipeline-state.json')
+const statePath = explicitState
+  ?? (derivedState !== undefined && existsSync(derivedState) ? derivedState : undefined)
 const wanted = new Set(args('item'))
 const limit = Number(arg('limit') ?? 40)
 

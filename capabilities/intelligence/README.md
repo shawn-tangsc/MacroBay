@@ -29,6 +29,7 @@
 | `browser.ts` | **本包没有** | 渲染层只用 `ui/index.ts`；本包还没有需要单独给渲染层的 browser 安全入口。 |
 | `ui/index.ts`（`@capabilities/intelligence/ui`） | 渲染层入口（仅渲染层） | 从无 node 的叶子模块转出：schema 常量/类型（`NEWS_SENTIMENT_WINDOWS/WINDOW_MS`、`NewsSentimentQuery/Settings/SettingsView/Window`）、`usableTranslatedTitle`、`newsArrivalTemplates`、存储原因码、广场热点摘要槽位、`NewsSentimentFilters`；新闻情绪组件与 hook（`NewsSentimentCard/Drawer/Feature`、`NewsSentimentUiProvider`、`useNewsSentiment`、`useNewsSentimentUi`、`createIconTextResolver`、`hasIconText`、`newsSentimentAutoAnalysisSentence`、解释轮询常量、`NEWS_SENTIMENT_VISIBLE_STEP`、`NEWS_SENTIMENT_BACKOFF_REASON_CODE`）；UI 契约类型；设置组件（`NewsSourcesSettings`、`ProcessingEntryRow`、`ProcessingSettingsPanel`、`ProcessingSection`）与设置文案表/解析器。不经过 `index.ts` 的 node 存储图。 |
 | `settings/` | 本包**全部设置界面**（渲染层） | 舆情源项配置 + 内容处理屏 + 入口行 + 两语文案 + 客户端；不 import 产品、不写产品 id、不碰 `node:*`、不引包根 `index.ts`。公开组件经 `ui/index.ts` 转出，settings-hub 经生成表懒加载（见下）。 |
+| `tools/` | 本包可重跑运维脚本（不进产品运行时） | 现有一支 `export-news-story-fixture.mts`（见下）。 |
 | `agents/roles.ts`、`skills/` | 包声明用纯数据 + 技能正文 | 角色表由 `capability.manifest.ts` 引用；skill 以目录随包打包。 |
 | `capability.manifest.ts` | 能力声明（纯数据） | 见「根目录」。 |
 
@@ -215,6 +216,14 @@
   `newsSentimentIconText.ts`（图标按钮文案键闭集）、`newsSentimentAutoAnalysisCopy.ts`
   （自动分析到哪一步）、`newsSentimentInterpretationMenu.ts`（AI 解读菜单项四态）。
 - 样式：`newsSentiment.css`、`sourceAvailability.css`。
+
+## `tools/` —— 可重跑运维脚本（1 个 .mts，不进产品运行时）
+
+- `export-news-story-fixture.mts`：只读导出库里已评分条目（实体集、归并键、`why`、`prompt_version`、
+  `model_ref`）成夹具 JSON，给 `news-sentiment/newsSentimentStoryKey.fixture.test.ts` 钉真实运行产出；
+  不写库、不生成内容。库文件名取本包 `newsSentimentStoragePolicy.fileName`，数据路径只认显式
+  `--db`/`--state`，或 `--data-dir <目录>` / `MACROBAY_DATA_DIR`（不写死产品数据路径）；库与状态
+  文件路径写在输出 `source` 里。用法见脚本头注释。
 
 ## `agents/` 与 `skills/`
 

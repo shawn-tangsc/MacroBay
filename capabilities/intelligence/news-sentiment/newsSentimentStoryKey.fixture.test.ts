@@ -13,9 +13,9 @@ import { storyKeyOf } from './newsSentimentStoryKey'
  * **为什么现在跳过**：夹具只能是「一轮真实评分」的拷贝（模型用读者的配置跑），人工编一份就等于
  * 把「模型抽取质量」这件事藏起来——那和今晚抓的假绿是同一类。产出方式：
  *
- *   node scripts/export-news-story-fixture.mts --db <news-sentiment.sqlite> \
- *     --state <intelligence-pipeline-state.json> --item <id>… > \
- *     products/market-intelligence/service/intelligence/news-sentiment/__fixtures__/storyKeyFixture.json
+ *   pnpm exec tsx capabilities/intelligence/tools/export-news-story-fixture.mts \
+ *     --db <intelligence-news-sentiment.sqlite> --state <intelligence-pipeline-state.json> --item <id>… > \
+ *     capabilities/intelligence/news-sentiment/__fixtures__/storyKeyFixture.json
  *
  * 拿到文件后填上 `groups`（观察到的分组就是判断，不是数据），这里的 `skipIf` 会自动变成真断言。
  * 抽得不好就报「质量不够」，**不许改 entities 让它变绿**。
