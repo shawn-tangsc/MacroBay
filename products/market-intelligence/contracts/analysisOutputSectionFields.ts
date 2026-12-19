@@ -15,29 +15,10 @@
  * 会把渲染层的依赖拖进主进程，不做。
  */
 import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim, Scenario } from '@capabilities/briefing/browser'
+import { analysisSectionFieldsOf } from '@platform/ai/analysis-run/contracts/analysisOutputShape'
+import type { AnalysisSectionFields } from '@platform/ai/analysis-run/contracts/analysisOutputShape'
 
-/** 类型上必填的键（去掉可选修饰后仍必须给出的那些）。 */
-type RequiredKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] & string
-
-/** 类型上可选的键（`?` 的那些）。 */
-type OptionalKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? K : never }[keyof T] & string
-
-export type AnalysisSectionFields = Readonly<{
-  /** 必须出现的键。 */
-  required: readonly string[]
-  /** 可以出现、也可以缺席的键。 */
-  optional: readonly string[]
-}>
-
-function sectionFields<T>(
-  required: Readonly<Record<RequiredKeys<T>, true>>,
-  optional: Readonly<Record<OptionalKeys<T>, true>>
-): AnalysisSectionFields {
-  return Object.freeze({
-    required: Object.freeze(Object.keys(required)),
-    optional: Object.freeze(Object.keys(optional))
-  })
-}
+export type { AnalysisSectionFields }
 
 /**
  * 每段的键表。加一段就加一条；改一段的字段就改它对应的契约类型，这里由编译器逼着同步。
@@ -47,25 +28,25 @@ function sectionFields<T>(
  */
 export const marketAnalysisSectionFields = Object.freeze({
   /** 后续关注：一句话 + 依据证据，可选指向日历上某一场。 */
-  nextCatalysts: sectionFields<Catalyst>({ statement: true, evidenceRefIds: true }, { calendarEventKey: true }),
+  nextCatalysts: analysisSectionFieldsOf<Catalyst>({ statement: true, evidenceRefIds: true }, { calendarEventKey: true }),
   /** 事实登记：一条快照事实 + 它依据的证据引用。 */
-  knownFacts: sectionFields<FactClaim>({ factId: true, statement: true, evidenceRefIds: true }, {}),
+  knownFacts: analysisSectionFieldsOf<FactClaim>({ factId: true, statement: true, evidenceRefIds: true }, {}),
   /** 市场反应：价格反应一句话 + 它引用的事实与证据。 */
-  marketReaction: sectionFields<ReactionClaim>({ statement: true, factIds: true, evidenceRefIds: true }, {}),
+  marketReaction: analysisSectionFieldsOf<ReactionClaim>({ statement: true, factIds: true, evidenceRefIds: true }, {}),
   /** 操作方向：一段一个周期，理由 + 置信 + 依据证据。 */
-  directions: sectionFields<DirectionAdvice>({ horizon: true, direction: true, rationale: true, confidence: true, evidenceRefIds: true }, {}),
+  directions: analysisSectionFieldsOf<DirectionAdvice>({ horizon: true, direction: true, rationale: true, confidence: true, evidenceRefIds: true }, {}),
   /** 传导假设：一句话 + 它依据的证据引用。 */
-  transmissionHypotheses: sectionFields<Hypothesis>({ statement: true, evidenceRefIds: true }, {}),
+  transmissionHypotheses: analysisSectionFieldsOf<Hypothesis>({ statement: true, evidenceRefIds: true }, {}),
   /** 支撑证据 / 反向证据：一句话 + 一条证据引用（两段共用同一个判据，键表也各有一份）。 */
-  supportingEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
-  counterEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
+  supportingEvidence: analysisSectionFieldsOf<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
+  counterEvidence: analysisSectionFieldsOf<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
   /**
    * 情景：资产 + 周期 + 基本情形 + 触发条件 + 失效条件 + 状态。
    *
    * 失效条件在旧记录里是一句话（`StoredInvalidation` 的字符串那支），新记录是引用快照事实或时刻的
    * 结构——键集只约束**这一段自己的六个键**，失效条件内部形状由校验器与渲染端各自容忍两种。
    */
-  scenarios: sectionFields<Scenario>({ asset: true, horizon: true, baseCase: true, conditions: true, invalidation: true, status: true }, {})
+  scenarios: analysisSectionFieldsOf<Scenario>({ asset: true, horizon: true, baseCase: true, conditions: true, invalidation: true, status: true }, {})
 })
 
 /**
@@ -79,7 +60,7 @@ export const marketAnalysisSectionFields = Object.freeze({
  * 两组都由契约类型算出来：类型上加必填字段进 `writtenKeys`，新增/保留的可选字段进
  * `readOnlyHistoricalKeys`，两边都不会漏。
  */
-const conclusionSection = sectionFields<AnalysisConclusion>({
+const conclusionSection = analysisSectionFieldsOf<AnalysisConclusion>({
   direction: true,
   summary: true,
   change: true,
