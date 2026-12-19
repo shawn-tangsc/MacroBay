@@ -297,6 +297,60 @@ export const derivativesTextZh = {
     // languages may disagree later, and a literal in a card is a word nobody can edit.
     changeArrows: { up: '↑', down: '↓' }
   },
+  /**
+   * 合约设置（S4）：positioning 四格 + quotes 的 BTC/ETH/纳指三格。
+   *
+   * 格名与旧屏逐字一致（旧看板模块表里是中文字面量，两语都显示这一串）；
+   * 改译属可见变化，另案。`collectionPolicy` / `cellEnabled` / `openSourceConfig`
+   * 是通用行控件的文案，句与原产品表逐字一致（旧屏的真实读者句子）。
+   */
+  settings: {
+    loading: '加载中…',
+    saveFailed: '保存失败，请重试。',
+    saveFailureRetry: '重试',
+    dashboardModuleTitles: { marketState: '市场状态' },
+    cells: {
+      oi: '永续持仓名义额',
+      funding: '资金费率',
+      ratio: '多空比',
+      liquidation: '清算地图',
+      btc: 'BTC',
+      eth: 'ETH',
+      ndx: '纳指'
+    },
+    sourceNames: {
+      'binance-futures-positioning': '币安合约持仓',
+      '0xrouter-futures-long-short-ratio': '合约多空比（0xRouter·备源）',
+      '0xrouter-futures-liquidation-map': '合约清算地图（0xRouter，估算）'
+    },
+    openSourceConfig: '打开 {name} 的配置',
+    cellEnabled: { disable: '停用 {cell} 这一格', enable: '启用 {cell} 这一格' },
+    collectionPolicy: {
+      collectionPreset: '采集预设',
+      frequency: '频率',
+      builtinCadence: '内置频率',
+      builtinCadenceNote: '这个源的采集节奏由产品内置，不能在这里调整。',
+      builtinCadenceNoteAria: '内置频率说明',
+      manualPresetNoteAria: '采集预设说明',
+      notConfigurableAria: '这一行不能修改的说明',
+      onDemandValue: '按需读取',
+      onDemandNote: '画图时才读取，不需要设置采集节奏。',
+      presets: { manual: '手动', balanced: '均衡', frequent: '高频' },
+      durationMinutes: '{count} 分钟',
+      durationHours: '{count} 小时',
+      readoutNextAt: '间隔 {interval} · 约 {time}',
+      readoutRunning: '间隔 {interval} · 正在采集',
+      readoutNotStarted: '间隔 {interval} · 尚未开始',
+      readoutNextUnreadable: '间隔 {interval} · 下次读不到',
+      readoutManual: '手动：不自动采集',
+      readoutDisabled: '未启用，不采集',
+      readoutUnscheduled: '未安排',
+      readoutScheduleUnreadable: '这次没读到采集排期，所以间隔和下次都没有显示。',
+      presetIntervalsNote: '网页 30 分钟 / RSS 15 分钟 / 接口 10 分钟 / 状态页 2 分钟 / 宏观指标 6 小时；频繁约为均衡的 1/3，最快是状态页每分钟一次。',
+      nextIsEstimateNote: '「下次」是推算的，会随任务队列前后浮动，不是承诺时刻；正在采集时不给倒计时。',
+      readoutEdgesNote: '手动档只在点按钮或事件驱动时采，没有下次；排期读不到就写读不到，不写 0、也不写从未。'
+    }
+  },
   signalAnalysis: {
     label: '分析到哪一步',
     states: {

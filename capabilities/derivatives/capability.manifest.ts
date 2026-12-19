@@ -6,8 +6,8 @@
  * 现阶段（2026-12-19，D2）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
  *   名册，C3 才切注册表；漂移由产品侧 `derivativesPackageManifest.test.ts` 钉住）。
- * - `sources` 只声明**已经住在包里**的 parser：币安合约持仓/费率那支随 G11-4 搬入；
- *   `binance-futures-long-short-ratio` 是按需读源项（无采集 parser），其源项声明等源项目录归属收口。
+ * - `sources` 声明本包三个源项：币安合约持仓/费率（G11-4 的 parser 随包）与 0xRouter 的
+ *   多空比、清算地图（按需读，无采集 parser）。
  * - `cards` / `surfaces` 等驾驶舱卡面与抽屉搬入后再补；`texts` 已随 T1 搬进包内 `i18n/`
  *   （两语码表，manifest 只声明模块路径）。
  */
@@ -24,6 +24,7 @@ export type DerivativesCapabilityManifest = Readonly<{
   dependsOn: readonly string[]
   agents: readonly DerivativesAgentDeclaration[]
   sources: readonly DerivativesSourceDeclaration[]
+  settings: readonly DerivativesSettingDeclaration[]
   cards: readonly DerivativesCardDeclaration[]
   surfaces: readonly DerivativesSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
@@ -49,9 +50,18 @@ export type DerivativesSourceDeclaration = Readonly<{
   parser?: Readonly<{ module: string; export: string }>
 }>
 
+export type DerivativesSettingDeclaration = Readonly<{
+  id: string
+  title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  /** 相对包根、必须在 `./settings/` 下；导出名取文件名（生成装载表按名取）。 */
+  component: string
+  /** 这个设置面配置的源项（`manifest.sources` 的非空子集；一个源项只归一个设置面）。 */
+  sources?: readonly string[]
+}>
+
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
   id: 'derivatives',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /** 站点底座不是能力 id；与其它能力无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
@@ -65,6 +75,30 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
         module: './sources/binanceFuturesPositioningParser.ts',
         export: 'parseBinanceFundingRatePayload'
       })
+    }),
+    /* 按需读源项（collection: none）：三个多空比序列一次读，无采集 parser。 */
+    Object.freeze({
+      id: '0xrouter-futures-long-short-ratio',
+      source: '0xrouter',
+      endpoint: 'https://0xrouter.app/cexdata/futures/funding-rate/top-long-short-position-ratio/history'
+    }),
+    Object.freeze({
+      id: '0xrouter-futures-liquidation-map',
+      source: '0xrouter',
+      endpoint: 'https://0xrouter.app/cexdata/futures/liquidation/aggregated-map'
+    })
+  ]),
+  /** 源项配置（S4）：positioning 四格 + quotes 的 BTC/ETH/纳指三格。 */
+  settings: Object.freeze([
+    Object.freeze({
+      id: 'contract-sources',
+      title: Object.freeze({ 'zh-CN': '合约数据源', 'en-US': 'Contract data sources' }),
+      component: './settings/DerivativesSourcesSettings.tsx',
+      sources: Object.freeze([
+        'binance-futures-positioning',
+        '0xrouter-futures-long-short-ratio',
+        '0xrouter-futures-liquidation-map'
+      ])
     })
   ]),
   /** 卡面：合约驾驶舱卡与永续持仓卡（卡组件在包内 `ui/`；挂载位置归产品看板）。 */

@@ -68,16 +68,51 @@ describe('derivatives 包声明：与产品角色表一致', () => {
     expect(JSON.stringify(derivativesCapabilityManifest)).not.toContain('market-intelligence')
   })
 
-  it('sources 只声明包内已有解析器：binance-futures-positioning 的 parser 指向包内文件', () => {
+  it('sources 声明三个源项：binance-futures-positioning 的 parser 指向包内文件，两条 0xRouter 按需读', () => {
     const declared = derivativesCapabilityManifest.sources.map((source) => [
       source.id, source.source, source.endpoint, source.parser?.module, source.parser?.export
     ])
-    expect(declared).toEqual([[
+    expect(declared).toEqual([
+      [
+        'binance-futures-positioning',
+        'binance',
+        'https://fapi.binance.com/fapi/v1/fundingRate',
+        './sources/binanceFuturesPositioningParser.ts',
+        'parseBinanceFundingRatePayload'
+      ],
+      [
+        '0xrouter-futures-long-short-ratio',
+        '0xrouter',
+        'https://0xrouter.app/cexdata/futures/funding-rate/top-long-short-position-ratio/history',
+        undefined,
+        undefined
+      ],
+      [
+        '0xrouter-futures-liquidation-map',
+        '0xrouter',
+        'https://0xrouter.app/cexdata/futures/liquidation/aggregated-map',
+        undefined,
+        undefined
+      ]
+    ])
+  })
+
+  it('settings 声明：源项配置指向 ./settings/ 下的组件且源项是本包 sources 的子集', () => {
+    const root = join(import.meta.dirname, '../../..')
+    const settings = derivativesCapabilityManifest.settings
+    expect(settings.map((setting) => setting.id)).toEqual(['contract-sources'])
+    const setting = settings[0]!
+    expect(setting.title).toEqual({ 'zh-CN': '合约数据源', 'en-US': 'Contract data sources' })
+    expect(setting.component).toBe('./settings/DerivativesSourcesSettings.tsx')
+    expect(existsSync(join(root, 'capabilities/derivatives/settings/DerivativesSourcesSettings.tsx'))).toBe(true)
+    expect(setting.sources).toEqual([
       'binance-futures-positioning',
-      'binance',
-      'https://fapi.binance.com/fapi/v1/fundingRate',
-      './sources/binanceFuturesPositioningParser.ts',
-      'parseBinanceFundingRatePayload'
-    ]])
+      '0xrouter-futures-long-short-ratio',
+      '0xrouter-futures-liquidation-map'
+    ])
+    const declaredSources = new Set(derivativesCapabilityManifest.sources.map((source) => source.id))
+    for (const sourceId of setting.sources ?? []) expect(declaredSources.has(sourceId), sourceId).toBe(true)
+    const uiEntry = readFileSync(join(root, 'capabilities/derivatives/ui/index.ts'), 'utf8')
+    expect(uiEntry).toContain("export { DerivativesSourcesSettings, type DerivativesSourcesSettingsProps } from '../settings/DerivativesSourcesSettings'")
   })
 })

@@ -12,7 +12,7 @@
   `derivativesIdentity`）、`futures-crowding/`、`open-interest/`、`funding-rate/` 三域本体、
   `store/`（持仓、资金费率、多空比/足迹与驾驶舱的存储）、`cockpit/`（驾驶舱服务侧读数拼装与运行期）、
   `sources/`（G11-4 持仓/费率解析器与两支 funding fixtures）、`ui/`（驾驶舱组件、读数 hooks 与按需读客户端）、
-  `agents/`、`skills/positioning`。
+  `settings/`（源项配置面）、`agents/`、`skills/positioning`。
 - **不管**：驾驶舱卡面与抽屉组件、positioning 组件（`desktop/features/industry/cockpit/**`、
   `positioning/**`）与 7 个读数模型仍留产品，等下一批随 C5 卡面搬入；产品页面挂载与看板布局、
   文案表（`productText`）、角色名册与技能注册（`agentRoles`/`agentSkills`）、装配（`bootstrap`、
@@ -27,7 +27,7 @@
 |---|---|
 | `index.ts` | 运行时入口（主进程/服务）：三域、存储、驾驶舱服务侧、契约与 manifest。不许 `.tsx`/CSS/react/antd，不转出 `./ui` |
 | `ui/index.ts`（`@capabilities/derivatives/ui`） | 渲染层入口：驾驶舱纯模型、合约域契约与包内文案（渲染层只走这个入口，不取运行时入口——会拖进 node:sqlite） |
-| `settings/` | 本包**全部设置界面**：positioning 源项配置（永续持仓名义额/资金费率/多空比/清算地图）＋行情卡 BTC/ETH/纳指三格：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S4 批建 |
+| `settings/` | 本包**全部设置界面**（S4 已建）：`DerivativesSourcesSettings` 管 positioning 源项配置（永续持仓名义额/资金费率/多空比/清算地图）＋行情卡 BTC/ETH/纳指三格，以及它的读写 client、纯模型与文案；只在渲染层用，公开组件经 `ui/index.ts` 转出 |
 | `i18n/` | 两语码表（`zh-CN.ts` / `en-US.ts`）与 `useDerivativesText()`；manifest `texts.module` 指向 `./i18n/index.ts`，按码查表保留 |
 | `contracts/` | 合约域契约、形状与跨文件纯数据（含 `publicQueryMethods` 的按需读方法 id） |
 | `ui/read/` | 渲染层读数 hooks 与两个按需读客户端（客户端经平台 `invokeRegisteredMethod` 路由，不写产品 id） |
@@ -37,7 +37,21 @@
 | `sources/` | G11-4 的 `binanceFuturesPositioningParser` 与 `fixtures/`（两支 funding 夹具） |
 | `agents/` | 包声明用的纯数据角色表（戌狗单 lead） |
 | `skills/positioning/` | 戌狗技能 `positioning`（四步：四象限 → 大户持仓比 → 费率符号与松紧 → 下一拍看什么）与它的静态守卫 |
-| `capability.manifest.ts` | 能力包声明（agents / sources；cards 等 C5 卡面搬入后再补） |
+| `capability.manifest.ts` | 能力包声明（agents / sources / settings / cards / surfaces / texts） |
+
+## 设置（S4）
+
+- `settings/DerivativesSourcesSettings.tsx` 经 `ui/index.ts` 转出；manifest `settings` 只有一条
+  `contract-sources`（`./settings/DerivativesSourcesSettings.tsx`），绑定三个源项
+  `binance-futures-positioning`、`0xrouter-futures-long-short-ratio`、`0xrouter-futures-liquidation-map`
+  （均在 `manifest.sources`）；两个 0xRouter 源项按需读、无采集 parser。
+- 读写自持：`settings/derivativesSettingsClient.ts` 只写方法 id（`intelligence.readCellEnabled` /
+  `setCellEnabled` / `setCellSelection`、`intelligenceSources.getSettingsView` / `listProfiles` /
+  `saveProfile`），经平台 `invokeRegisteredMethod` + 生成路由表调用，不写产品 id、不 import 产品。
+- 渲染复用 `@capabilities/data-sources/ui` 的通用行控件（`cellRow`）；格键、格 id、源名与写入 payload
+  与原产品设置页逐值相同（`positioning:oi` / `:funding` / `:多空比` / `:清算地图`、`quotes:btc` /
+  `:eth` / `:ndx`）。设置文案在包内 `i18n` 的 `settings.*`（与原产品表逐字一致）。
+- 旧设置入口本轮不切换（S10 才切）；产品旧抽屉与 7 屏照常可用，可见面零变化。
 
 ## 端口（能力包不 import 产品）
 

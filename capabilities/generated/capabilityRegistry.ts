@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
@@ -23,6 +23,31 @@ export const capabilityRegistry = [
             "module": "./sources/binanceFuturesPositioningParser.ts",
             "export": "parseBinanceFundingRatePayload"
           }
+        },
+        {
+          "id": "0xrouter-futures-long-short-ratio",
+          "source": "0xrouter",
+          "endpoint": "https://0xrouter.app/cexdata/futures/funding-rate/top-long-short-position-ratio/history"
+        },
+        {
+          "id": "0xrouter-futures-liquidation-map",
+          "source": "0xrouter",
+          "endpoint": "https://0xrouter.app/cexdata/futures/liquidation/aggregated-map"
+        }
+      ],
+      "settings": [
+        {
+          "id": "contract-sources",
+          "title": {
+            "zh-CN": "合约数据源",
+            "en-US": "Contract data sources"
+          },
+          "component": "./settings/DerivativesSourcesSettings.tsx",
+          "sources": [
+            "binance-futures-positioning",
+            "0xrouter-futures-long-short-ratio",
+            "0xrouter-futures-liquidation-map"
+          ]
         }
       ],
       "agents": [
