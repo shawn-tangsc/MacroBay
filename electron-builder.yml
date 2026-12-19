@@ -66,6 +66,12 @@ extraResources:
     to: skills/capabilities/retrospect
   - from: capabilities/trading-desk/skills
     to: skills/capabilities/trading-desk
+  - from: capabilities/sentiment/skills
+    to: skills/capabilities/sentiment
+  - from: capabilities/briefing/skills
+    to: skills/capabilities/briefing
+  - from: capabilities/macro-research/skills
+    to: skills/capabilities/macro-research
   # 产物溯源：写入提交哈希、tag、dirty、版本、构建时刻与平台架构（白名单见
   # platform/desktop/packaging/buildInfo.ts）。build/ 由 `pnpm build:info` 在打包前生成。
   - from: build/build-info.json
