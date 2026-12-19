@@ -27,3 +27,5 @@ export * from './macro-indicator/useMacroIndicatorFacts'
 
 export * from './macro-indicator/macroIndicatorDrawerText'
 export * from './macro-indicator/macroIndicatorDrawerModel'
+
+export * from './macro-indicator/MacroIndicatorDrawerSlots'
