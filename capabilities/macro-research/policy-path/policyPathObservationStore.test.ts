@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite, migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { createPolicyPathObservationStore } from './policyPathObservationStore'
-import type { PolicyPathObservation } from '../../../contracts/policyPath'
+import type { PolicyPathObservation } from '../contracts/policyPath'
 
 const open: ReturnType<typeof createMacroCalendarSqlite>[] = []
 const makeStore = () => {

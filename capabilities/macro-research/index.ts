@@ -45,4 +45,10 @@ export {
   readMacroReleaseCadence,
   resolveMacroFreshnessWindowMs
 } from './application/macroSourceHealth'
+export * from './policy-path/policyPathFactStore'
+export * from './policy-path/policyPathObservationStore'
+export * from './policy-path/policyPathMarketLinkStore'
+export * from './policy-path/policyPathMarketSource'
+export * from './policy-path/policyPathSepParser'
+export * from './policy-path/readPublishedTargetRange'
 export { evaluateMacroRules } from '@capabilities/intelligence'
