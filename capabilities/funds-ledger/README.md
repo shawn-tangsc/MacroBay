@@ -1,102 +1,342 @@
 # funds-ledger（未羊 · 资金账房）
 
 稳定币总量与净流、链上池子、BTC/ETH 现货 ETF 净流的读数、存储、卡片与判读。设计口径见
-`docs-private/02-architecture/capability-layer-design-2026-12-17.md` §11.5（W1 第一只）。
+`docs-private/02-architecture/capability-layer-design-2026-12-17.md` §11.5（W1 第一只）；能力设置口径见
+§3.4.4（v43）。
 
-## 已进包（2026-12-19）
+## 目录一览
 
-| 目录 | 内容 |
-|---|---|
-| `agents/` | 未羊（`zodiac-goat`）一位主代理人，无小弟；双轨期产品 `contracts/agentRoles.ts` 仍是运行时名册（C3 才切） |
-| `skills/funds/` | 资金面三步（流向 → 持续性 → 背离）的 SKILL.md，内容随搬未改 |
-| `sources/` | ETF 源策略与刷新节奏（600s）、DeFiLlama TVL 解析器、CryptoETF 资金流解析器 + 响应夹具 |
-| `contracts/` | `etfFlows`（9 符号，含 27 例用例）、`stablecoinDailySeries`、`capitalConditionsQueryTypes`、`capitalConditionsQueryContracts`、`capitalFlowNotificationSentences` |
-| `capital-conditions/` | 8 生产 + 8 测试：刷新、HTTP、快照查询、源集成、审决算漂移、状态存储、稳定币解析器 |
-| `etf/` | 5 生产 + 5 测试 + 2 份 0xRouter 历史夹具 |
-| `store/` | ETF 当前状态表（SQLite + schema），别的包不许直接读 |
-| `signals/` | ETF 流出异常信号（用 `@capabilities/shared-contracts` 的 `ModuleSignal`，不调产品 `isModuleSignal`） |
-| `ui/` | 资金卡 `CapitalConditionsPanel` + 图表/表格/图例/弹层：42 个随卡搬入（27 生产 + 12 纯模型测试 + 3 自有 CSS）+ 2 个新件（`FundsLedgerUiContext.tsx`、`ports.ts`）。文案、徽记、感知句、信号详情与读失败两个组件走 provider 槽位，端口全必填、无默认回落 |
-| `settings/` | 本包设置界面（S3）：capital 三格源项配置 `CapitalSourceSettings`（稳定币 / ETF / ETF 备用），自己的两语文案 `fundsLedgerSettingsText.ts`、格模型 `capitalSourceSettingsModel.ts`、读写 client `fundsLedgerSettingsClient.ts`。只在渲染层用；组件经 `ui/index.ts` 转出，不 import 产品、不碰 `node:*`、不引包根 `index.ts` |
+| 目录 | 内容 | 一句话 |
+|---|---|---|
+| `agents/` | `roles.ts` | 未羊的 agent 声明（唯一真源） |
+| `skills/funds/` | `SKILL.md` | 资金面三步判读技能（流向 → 持续性 → 背离） |
+| `sources/` | 4 生产 + 1 测试 + 1 夹具 | 源身份/策略/节奏、两支解析器（DeFiLlama、CryptoETF） |
+| `contracts/` | 5 生产 + 2 测试 | 资金域纯契约：ETF 流水、稳定币序列、查询 DTO、通知句 |
+| `capital-conditions/` | 8 生产 + 8 测试 | 稳定币口径：抓取、刷新、快照查询、状态、漂移、领先读数 |
+| `etf/` | 5 生产 + 5 测试 + 2 夹具 | ETF 两源窗口、历史解析、合并、定稿修订 |
+| `store/` | 2 生产 + 1 测试 | ETF 当前状态的形状/策略/迁移（`etfCurrentStateSchema.ts`）与 SQLite/内存存储 |
+| `signals/` | 1 生产 + 1 测试 | ETF 流出异常信号（`ModuleSignal<'etf-flows'>`） |
+| `ui/` | 29 生产 + 12 测试 + 3 CSS | 资金卡 `CapitalConditionsPanel`、图表/表格/弹层、hooks 与模型 |
+| `settings/` | 6 生产 + 1 测试 | capital 三格源项配置（S3，§3.4.4） |
+| 根 | `capability.manifest.ts`、`index.ts`、`browser.ts`、`README.md` | 声明与三个公开入口 |
 
-`capability.manifest.ts` 现为 **v6**：`agents`；`sources` 四条——两条带 parser（`defillama-tvl` →
-`./sources/defillamaParser.ts`；`cryptoetf-etf-flows` → `./sources/cryptoEtfFundsParser.ts`，站点 `cryptoetf`、
-endpoint `https://api.cryptoetf.today/api/v1/flows/{asset}/funds`、`cadence: 10m`），另两条是 capital 设置面
-绑定的源项（`defillama-stablecoins`，站点 `defillama`、endpoint `https://stablecoins.llama.fi/stablecoins`；
-`0xrouter-aggregate-provider`，站点 `0xrouter`、endpoint `https://0xrouter.app/cexdata/etf/{asset}/flow-history`，
-最小声明、不写 parser）；`dependsOn: ['event-watch']`（`contracts/etfFlows.ts` 的连续美股交易日判据取自丑牛包
-浏览器入口，是真边）；`cards`（`capital-conditions` → `./ui/CapitalConditionsPanel.tsx`，无 `detail`：弹层在
-卡内）；`settings` 一条（`id: capital`，`component: './settings/CapitalSourceSettings.tsx'`，文件名即
-`ui/index.ts` 的导出名，`sources` = 上面三条源项，一个源项只被一个设置面声明）。`texts` 不建表（卡片文案
-仍由产品挂载处注入解析器；**设置面文案在包内** `settings/fundsLedgerSettingsText.ts`，两语，含共享展示件按
-旧键名取的 `settings.intelligenceSources.*` 句子，逐字照抄不改字）。`entrypoints` 无新增。守卫额外核每个
-`parser` 的**导出名**真实存在，且设置面 `component` 导出真实存在。
+测试与实现同目录放置；测试文件名即 `*.test.ts(x)`，不占生产名额。数据型夹具只有
+`sources/fixtures/defillama-chains-sample.json`、`etf/fixtures/zeroxrouter-{btc,eth}-flow-history-structural.json`。
 
-公开入口三条，职责固定（架构师 2026-12-19 裁定）：
-- `index.ts` = 主进程与产品服务（可带 node，如 `store/` 的 `node:sqlite`），不许转出 `.tsx`/CSS；
-- `browser.ts` = 渲染层纯值/纯类型（无 node、无 react），**不许 import `index.ts`**；G3 按包名显式名额，
-  与 `ui/` 的通配刻意不同——browser 决定哪些纯值能进渲染包，要逐包人看；
-- `ui/index.ts` = 渲染组件（可 react/antd，无 node），产品只从这里或 `@capabilities/funds-ledger/ui` 取。
+## 公开入口（三个代码入口 + `settings/` 目录）
 
-产品契约壳 → `browser`，组件 → `ui/index.ts`，装配 → `index.ts`。`node:sqlite` 曾因契约壳指了 `index.ts`
-漏进渲染包，选壳时按这个对照。
+| 入口 | 给谁 | 管什么 / 允许什么 / 禁止什么 |
+|---|---|---|
+| `index.ts` | 主进程、产品服务 | 运行时唯一入口：manifest、agents 声明、源策略与解析器、契约、capital-conditions、etf、store、signals 与查询契约。**可带 node**（`store/` 用 `node:fs`/`node:sqlite`），**不许转出 `.tsx`/CSS**，也不引 `settings/` |
+| `browser.ts` | 渲染层与主进程的纯值 | 浏览器安全入口：`etfFlowStaleAfterMs`（96h，全仓唯一一份）、`cryptoEtfSourcePolicy`、`etfFlows` 9 符号、`stablecoinDailySeries`、查询类型、通知句、查询策略/校验器、ETF 异常信号纯函数。**不许 import `index.ts`，无 node/react**；G3 按包名显式名单放行（与 `ui/` 的通配刻意不同：browser 决定哪些纯值能进渲染包，逐包人看） |
+| `ui/index.ts` | 产品渲染层 | 渲染层唯一入口：`FundsLedgerUiContext`、`ports`、卡片与图表/表格/弹层、模型、hooks，以及 `settings/` 的 `CapitalSourceSettings`。可 react/antd，**不许拖入 node**（G15′）；产品只能从这里或 `@capabilities/funds-ledger/ui` 取 |
+| `settings/` | 设置中心（经 `ui/index.ts` 转出） | 设置面的组件/模型/文案/读写 client/hooks。整目录只在渲染层使用，**不进根 `index.ts`，不碰 `node:*`，不引自己的 `index.ts`**（G15″）；manifest `settings[].component` 的文件名（去扩展名）就是 `ui/index.ts` 的导出名 |
 
-产品侧留 **14 个转发壳**（资金域 11 个 + `contracts` 三个：`etfFlows`、`stablecoinDailySeries`、
-`capitalConditionsQueryContracts`），只转发包入口，消费者一行未改；C8 删旧时删壳。
+择入口的对照：产品契约壳 → `browser`，组件 → `ui/index.ts`，装配/主进程 → `index.ts`。
+`node:sqlite` 曾因契约壳指了 `index.ts` 漏进渲染包；新增壳或消费点时按上表选，不做「先指 index 再说」。
 
-## 留产品（不在本包，按裁定）
+## `capability.manifest.ts`（现为 v6）
 
-- `stablecoinCapitalUpdateNotifier.ts` + 其用例：产品通知编排（提醒链路 P1「值变了」），import 产品
-  `notificationEventKeys` 与 `signals/notificationSentenceTemplate`，唯一调用方是产品装配
-  `intelligenceModuleMarketData.ts`。键 `capital-flow-stablecoin-update:{day}`、一天一条、弹框+桌面、
-  不穿透免打扰，全部原样。**到期条件**：通知事件键或句式模板将来提到平台、或进另一只能力包时再收。
-- `stablecoinSeriesSurfaces.test.ts`：跨「卡片/简报/AI 上下文/通知」四面的用例，读 `projectCapital` 与
-  `buildMarketPulseRows`，属产品集成测试。
-- 资金面 UI 里依赖产品 `productText`／IPC 客户端／CSS 路径的 17 个集成用例：留产品，从
-  `@capabilities/funds-ledger/ui` 取组件、照旧用真 `productText` 与真客户端（挂载件
-  `CapitalConditionsCardHost`、`ProductFundsLedgerUiProvider`、`useProductFundsLedgerChrome` 也在产品）。
+- `id`：`funds-ledger`；`name`：资金账房 / Funds ledger；`dependsOn: ['event-watch']`（`contracts/etfFlows.ts`
+  的连续美股交易日判据取 `@capabilities/event-watch/browser`，是真边）。
+- `agents`：来自 `agents/roles.ts`——`zodiac-goat`（lead，未羊，yellow，order 800，skills `['funds']`），
+  没有小弟。双轨期产品 `contracts/agentRoles.ts` 仍是运行时写校验名册（C3 才切注册表），漂移由产品侧
+  `fundsLedgerPackageManifest.test.ts` 逐项钉住。
+- `sources` 四条：
+  - `defillama-tvl`：站点 `defillama`，`https://api.llama.fi/v2/chains`，parser
+    `./sources/defillamaParser.ts` / `parseDefillamaTvlPayload`；
+  - `cryptoetf-etf-flows`：站点 `cryptoetf`，`https://api.cryptoetf.today/api/v1/flows/{asset}/funds`，
+    `cadence: '10m'`，parser `./sources/cryptoEtfFundsParser.ts` / `parseCryptoEtfFundsResponse`；
+  - `defillama-stablecoins`：站点 `defillama`，`https://stablecoins.llama.fi/stablecoins`（capital 设置面绑定的
+    最小声明，不写 parser）；
+  - `0xrouter-aggregate-provider`：站点 `0xrouter`，`https://0xrouter.app/cexdata/etf/{asset}/flow-history`
+    （ETF 备用；最小声明，不写 parser）。
+- `cards`：一条 `capital-conditions` → `./ui/CapitalConditionsPanel.tsx` / `CapitalConditionsPanel`；弹层在
+  卡内，所以没有 `detail`。
+- `settings`：一条 `id: 'capital'`，`title`：资金面 / Capital，`component`：
+  `./settings/CapitalSourceSettings.tsx`，`sources`：`defillama-stablecoins`、`cryptoetf-etf-flows`、
+  `0xrouter-aggregate-provider`（都必须在上面 `sources` 里，一个源项只被一个设置面声明）。
+- `texts` 不声明：卡片文案仍由产品挂载处注入解析器（`FundsLedgerTextProvider`/`useFundsLedgerText`）；
+  **设置面文案随包**在 `settings/fundsLedgerSettingsText.ts`。`entrypoints` 无新增。
 
-## 设置面（S3，2026-12-19）
+改 `capability.manifest.ts` 后跑 `pnpm generate:capabilities` 重生成
+`capabilities/generated/capabilityRegistry.ts` 与 `capabilities/generated/capabilitySettingsLoaders.ts`；后者的键是
+`funds-ledger/capital`，懒加载 `@capabilities/funds-ledger/ui` 的同名导出 `CapitalSourceSettings`。
 
-- `settings/CapitalSourceSettings.tsx` 只渲染 capital 三格（模块卡、两组：`稳定币` / `ETF` 含 `ETF 备用`；
-  三个格 id `capital:stablecoin`、`capital:etf`、`capital:etf-fallback` 与源名逐字照搬前）。复用
-  `@capabilities/data-sources/ui` 的 `cellRow` / 频率行，开关写 `intelligence.setCellEnabled` /
-  `intelligence.setCellSelection`，改档写 `intelligenceSources.saveProfile`（经平台
-  `invokeRegisteredMethod` 查生成路由表，不写产品 id）；读 `intelligenceSources.getSettingsView` /
-  `listProfiles` 与 `intelligence.readCellEnabled`。写入 payload 与旧屏逐值相等。
-- **旧设置入口这一轮不切换**（S10 才切）：产品 `SourcesSettingsPanel` / `BusinessSettingsView` 与文案表一行
-  未改，旧屏照常可用。等价证据：`products/market-intelligence/desktop/settings/intelligence-sources/fundsLedgerSettings.equivalence.test.tsx`
-  （同一份数据下新旧 capital 卡的 DOM 逐项相同；切换与改档的写入 payload 相等）。
-- 文案：三格卡头在旧屏里是中文字面量（英文界面也显示同一份），搬包按原样进两语表（en-US 同字）——
-  这是「零变化」的代价；要本地化是另一笔可见变化，归界面设计复签。
-- 已知待接：源被关掉时整行是「打开该源配置」的跳转，旧屏由产品传 `onOpenSourceConfig`；设置中心壳
-  （`settings-hub`）当前只传 `onState`，需在 S10 前把该回调（或到通用「数据源」入口的导航）传给模块设置面，
-  否则禁用行在设置中心里会是一个无动作的 role=button（不造假控件的处理是缺回调时不该把它画成按钮，
-  这要等壳的导航口定下来一起收）。
+## 逐目录说明
 
-## 已知不自足（下一手别把包当完整搬走）
+### `agents/`
+
+- `roles.ts`：只存数据——未羊（`zodiac-goat`）的主代理人声明（标题、岗位名、颜色、排序、`skills: ['funds']`）
+  与类型 `FundsLedgerAgentDeclaration`。不 import 实现、不读环境；`capability.manifest.ts` 从这里取
+  `agents`。
+
+### `skills/funds/`
+
+- `SKILL.md`：资金面三步（第一步 流向 → 第二步 持续性 → 第三步 背离）。硬判据：单日不算趋势、1 日只做
+  脚注；长窗没跟上写一次性；稳定币与 ETF 反向是结构在换不叫背离；同向只算确认、背离单独说。经
+  `@capabilities/funds-ledger/skills/funds` 注册到产品技能表；打包条目在 `electron-builder.yml`。
+
+### `sources/`
+
+- `cryptoEtfSourcePolicy.ts`：CryptoETF 源身份与请求治理——`sourceId: 'cryptoetf-etf-flows'`、providerId、
+  官方显示名、API 基址、限额（60 次/分，`x-ratelimit-*` 为准）、超时、响应体积上限、行数/基金条数/绝对量级
+  边界、逐基金合计容差；纯函数 `cryptoEtfFlowFundsUrl`（`/api/v1/flows/{asset}/funds`）与
+  `cryptoEtfAuthorizationHeader`。**`sourceId` 只在这里写一次**。
+- `cryptoEtfRefreshSchedule.ts`：ETF 读数的固定刷新节奏——`collectionPreset: 'balanced'`、
+  `intervalSeconds: 600`（10 分钟）；日频读数仍要发现「今天这一行刚定稿」，固定 10 分钟，不交给通用预设。
+- `cryptoEtfFundsParser.ts`：CryptoETF `/funds` 响应解析器（`parseCryptoEtfFundsResponse(body, asset)`）与
+  `CryptoEtfFundsParseResult` / audit / settled day / reason 类型；只收已观测到的结构，不保留源端文本。
+- `defillamaParser.ts`：DeFiLlama `/v2/chains` TVL 解析（`parseDefillamaTvlPayload`）。
+- `fixtures/defillama-chains-sample.json`：解析器夹具。
+
+### `contracts/`
+
+- `etfFlows.ts`：ETF 净流的唯一规则与纯函数（9 符号：`etfFlowPolicy`、`etfFlowAnomalyPolicy`、
+  `etfFlowSignalOutletPolicy`、`isEtfFlowSignalOutletOpen`、`computeEtfCumulativeFlow`、
+  `latestCompleteWindow`、三个类型 `EtfFlowSignalOutlet`/`EtfFlowSignalOutletSwitch`/`EtfCumulativeFlowWindow`；
+  另导 `EtfCapitalFlowUpdate`）。连续交易日判据取 `@capabilities/event-watch/browser` 的
+  `areConsecutiveUsEquityTradingDays`（因此 manifest `dependsOn: ['event-watch']`）；测试 27 例随实现。
+- `stablecoinDailySeries.ts`：稳定币逐日序列的窗口口径——`STABLECOIN_WINDOWS`、`netFlowForWindow`、
+  `snapshotFromStablecoinSeries`、`summarizeStablecoinSeries` 与 `StablecoinSeriesSnapshot` 等类型；
+  「柱之和 = 窗口差」在这里唯一实现。
+- `capitalConditionsQueryTypes.ts`：只放类型——快照查询输入/结果、`EtfProjection`、`EtfPublicAssetSnapshot`、
+  `EtfPublicFlow`、`EtfPublicSnapshot`、`EtfPublicSourceId`。
+- `capitalConditionsQueryContracts.ts`：快照/逐日流/ETF 公开快照的策略与校验器
+  （`isValidCapitalConditionsDailyFlows`、`isWithinCapitalConditionsSnapshotDtoBudget`、
+  `isValidEtfPublicSnapshot(value, etfStaleAfterMs)`、`toEtfPublicSnapshot`、`isVisibleEtfPublicSnapshot` 等）。
+  **`etfStaleAfterMs` 是显式参数、无默认值**：数字只有 `browser.ts` 的 `etfFlowStaleAfterMs` 一处，装配与
+  渲染层各自显式传它。
+- `capitalFlowNotificationSentences.ts`：资金流通知的两语句子、`netFlowDirection`、`readerDayKey`
+  （读者日）以及两语类型；通知编排（事件键、发送）留产品。
+
+### `capital-conditions/`
+
+稳定币一路的全部实现，与产品侧 7 个转发壳一一对应：
+
+- `capitalConditionsHttpClient.ts`：传输策略（稳定币快照 `/stablecoins` 与历史
+  `/stablecoincharts/all`、1 MiB / 2 MiB 响应上限、`redirect: 'manual'`、`cache: 'no-store'` +
+  `Cache-Control: no-cache` 两层防缓存、仅 `application/json`）与 `createCapitalConditionsHttpClient`
+  （平台注入 `CapitalConditionsPlatformFetch`，不裸 fetch）；带响应头/字节账本回执。
+- `capitalConditionsRefreshService.ts`：一轮刷新的总装——读源、解析快照与逐日历史、按已结算段判
+  `updated | unchanged | unavailable`，并带回 `verifiedAt`、`lastDays`、`settledSegmentDrift`（只记账，不进
+  闸门、不挡写库）。
+- `capitalConditionsSnapshotQuery.ts`：有界历史快照查询服务——按 `asOf` 取「那一刻之前已知且已核」的最新点，
+  严格输入形状校验（`asOf` + `allowStale`）、DTO 字节预算、ETF 投影；`etfStaleAfterMs` 由 deps 注入
+  （产品装配传 `marketPulsePolicy.etfStaleAfterMs`），契约里不写默认值；读失败给出 `EtfProjection` 原因码。
+- `capitalConditionsSourceIntegration.ts`：`capitalConditionsSourcePolicy`（`sourceId:
+  'defillama-stablecoins'`）与源集成适配器（`refresh` / `probe` / `getHealth(enabled)`），给产品采集编排
+  调用。
+- `settledSegmentDrift.ts`：已结算段漂移——比较同一批已定稿交易日两次读数差多少，产出 `SettledSegmentDrift`
+  与 `settledSegmentDriftLogLine`（只记账不挡写库）。
+- `stablecoinCapitalCurrentStateStore.ts`：稳定币当前状态（`CapitalBasis`、快照状态、健康）的策略、存储形状、
+  `createCapitalConditionsCurrentStateStore` 与内存/JSON 文件两种 `CapitalConditionsStateStorage`；保留期与
+  写入规则都在这里。
+- `stablecoinCapitalParser.ts`：稳定币源身份口径（`coreStablecoinIdentityPolicy`：USDT/USDC 的 assetId、
+  pegType、锚；`coreStablecoinIdentityFields`）与三个解析：`parseStablecoinCapitalSnapshot`（身份校验）、
+  `parseStablecoinTodayTotal`（序列里今天那格总供给）、`parseStablecoinDailyHistory`（逐日总供给→日净流）；
+  数字只从逐日序列派生。
+- `fundsLeadReadings.ts`：资金面两条领先读数（信用利差 HY/IG、美元融资 USD/JPY、逆回购、TGA）的纯判定——
+  日频收盘、必须带自己的观测日，读不到返回 `missing`（不返回 0、不拿上一交易日顶）；只在本机展示，
+  不缓存/转发源端原始序列。
+
+### `etf/`
+
+ETF 两源（主 CryptoETF、备 0xRouter）的读数窗口与定稿修订：
+
+- `etfCurrentStateRefreshService.ts`：ETF 当前状态刷新——只区分「解析到源」与「没有可用源」
+  （`EtfSourceResolution`，缺失/冲突 fail-closed）；产出 `etf-flows` 的 `ModuleSignal`，驱动异常信号与
+  `reportSettledEtfRevisions`；启用/凭据未过时零请求零写。
+- `etfCurrentStateWindow.ts`：窗口策略与构造——`sourceId: 'cryptoetf-etf-flows'`、旧 id `0xrouter` 只读迁移、
+  资产 BTC/ETH、至少 5 个完整共同交易日、每资产最多 30 行、单日绝对流上限；`buildEtfCurrentStateWindow`、
+  `isValidEtfCurrentStateWindow`、来源映射与基于 `node:crypto` 的 `etfWindowRevision`（只在运行时入口可达）。
+- `etfFlowHistoryParser.ts`：0xRouter 流水历史的结构投影解析（`parseEtfFlowHistoryResponse`、
+  `hasObservedEtfFlowHistoryShape`），只保留 `date`/`changeUsd`/`updateTime`/可选 `source`，不保留源端文本。
+- `etfSettledRevision.ts`：已定稿交易日再次变化时记一条（前值/后值/资产/交易日），只在两次读取都已静置满
+  结算窗口的日子上比；只记账、不翻案、不挡写库。
+- `etfSourceMerge.ts`：两支流水的逐日合并——同一天两源都同值保留旧行、不同值用主源、单边有值用单边；
+  相等只比 `changeUsd`（避免抓取时刻造成假变更）；合并后窗口不变 → revision 不变 → store `replace`
+  返回 `unchanged`。
+- `fixtures/zeroxrouter-{btc,eth}-flow-history-structural.json`：解析器结构夹具。
+
+### `store/`
+
+- `etfCurrentStateSchema.ts`：ETF 当前状态的形状、策略、迁移与校验——`schemaVersion: 2`、窗口字节上限 16 KB /
+  状态 256 KB / 原子盘 512 KB、快照年龄、历史归档覆盖 30 小时/密集 2 小时/最多 48 条、30 分钟稀释等；
+  `migrateEtfCurrentState`、`isValidEtfCurrentState`、`isSafeState` 与 `EtfCurrentStateStorage` 类型。
+- `etfCurrentStateStore.ts`：`createEtfCurrentStateStore`（read/compare/replace 当前窗口、历史归档、读失败
+  记 `readFailed` 并退空态）、内存/JSON 文件存储与 SQLite 存储（`node:sqlite` + `node:fs`）。**别的能力包
+  不许直接读这个库**，一律走本包入口。
+
+### `signals/`
+
+- `etfFlowAnomalySignal.ts`：ETF 流出异常规则——`etfFlowAnomalyPolicy`（窗口与基线）、
+  `etfFlowSettlePolicy`、`etfFlowFreshnessPolicy`、`settledEtfFlowRows`、
+  `buildEtfFlowAnomalySignal`、`etfFlowAnomalyUnavailableSignals`。用共享契约
+  `@capabilities/shared-contracts` 的 `ModuleSignal`/`buildSignalDedupeKey`/`moduleSignalContract`，不调用
+  产品 `isModuleSignal`；求和/去重桶/覆盖检查取 `contracts/etfFlows.ts` 与
+  `@capabilities/event-watch/browser` 的交易日判据。未就绪给 `unavailable`，不补数字。
+
+### `ui/`
+
+产品渲染层只经 `@capabilities/funds-ledger/ui` 取；本目录内部按「一卡一文件、就近 CSS/测试」放：
+
+- `index.ts`：只转出，不写组件、不做注册（转出上下文、端口类型、卡片/图表/表格/弹层、模型、hooks，以及
+  `settings/` 的 `CapitalSourceSettings`）。
+- `FundsLedgerUiContext.tsx`：两个 provider——`FundsLedgerTextProvider`/`useFundsLedgerText`（文案解析器，
+  缺 provider 抛 `funds-ledger-text-provider-missing`）与 `FundsLedgerUiChromeProvider`/`useFundsLedgerChrome`
+  （卡头徽记与名称、分析状态白话、信号详情与读失败槽位；缺 provider 抛
+  `funds-ledger-ui-chrome-provider-missing`，槽位无默认回落）。
+- `ports.ts`：渲染层端口形状（产品实现结构化满足）——`FundsLedgerCapitalConditionsClient`（快照查询）、
+  `FundsLedgerSignalClient`（信号分析查询）、`FundsLedgerMacroSeriesClient`（宏观序列读数，`state` / `series`
+  / `readings` 或 `reasonCode` 的窄形状）、`SourceCellOff`（格被关掉时给源名与去配置动作）。
+- `CapitalConditionsPanel.tsx`：**资金卡本体**（稳定币与 ETF 净流同一张面板）——props 接收
+  `state`、`text`、`onRefresh`、`refreshing`、`refreshFailed`、`cellAvailability`、`leadGroups`、`leadStory`；
+  内部用 `capitalConditionsModel`/`capitalConditionsPresentation` 组织读数、表格、图表与弹层；被产品
+  `CapitalConditionsCardHost` 挂载，manifest `cards[0]` 指向它。
+- 图表与配套：`CapitalFlowChart.tsx`（稳定币+ETF 流图）、`CapitalLeadChart.tsx`（领先读数图，带 hover 用例）、
+  `CapitalLeadConditionsBlock.tsx`、`CapitalLeadSparkline.tsx`、`CapitalFlowLegend.tsx`、`capitalFlowTooltip.ts`
+  （图表 tooltip 几何与文案）、`capitalFlowRows.ts` / `capitalFlowFormat.ts` / `capitalFlowLabels.ts` /
+  `capitalFlowAccessibleName.ts` / `capitalCardStatusTone.ts`（行/格式化/标签/可访问名/状态色纯函数与测试）。
+- 表格与弹层：`capitalTables.tsx`（稳定币与 ETF 读数表）、`CapitalFlowDailyTable.tsx`（逐日明细表）、
+  `CapitalFlowDialog.tsx`（资金流弹层，卡内弹层不需要 `detail`）、`EtfFlowAnomalySignal.tsx`
+  （异常 chip 与详情对话框，消费 `renderSignalDetail` / `renderSignalReadIssue` 槽位）、`capitalUnavailable.tsx`
+  （读不到/未就绪的呈现）。
+- 模型与读数：`capitalConditionsModel.ts`（卡片状态/行/摘要模型，含 ETF 用例）、
+  `capitalConditionsPresentation.ts`（呈现派生）、`capitalConditionsCollection.ts`（读数集合与窗口）、
+  `capitalEtfReading.ts`（ETF 行按 `etfFlowStaleAfterMs` 判陈旧：超 96h 为 `state: 'unreadable'` +
+  `missing: { source-unreadable }`，不显示旧数）、`capitalStablecoinSeries.ts`、`capitalRowSource.ts`
+  （行的来源/停用判定）、`capitalLeadReadings.ts`（领先读数模型）。
+- hooks：`useCapitalConditions.ts`（快照读、刷新、`signalClient`/`runSourceNow` 必填端口，无默认回落）、
+  `useCapitalLeadReadings.ts`（领先读数读取）。
+- 样式：`capitalConditions.css`、`capitalFlowChart.css`（含随卡搬来的 `.mi-capital-conditions__chart-day i`
+  柱形规则）、`capitalSignalDialog.css`。**不是自足样式**：卡片布局还依赖产品 `cryptoDashboard.css`
+  与 `sampleMode.css` 的页面级变量（见「已知不自足与到期条件」）。
+- 测试：12 个纯模型/渲染测试（`capitalConditionsCollection`、`capitalConditionsModel.etf`、
+  `capitalFlowAccessibleName`、`capitalFlowChart`、`capitalFlowFormat`、`capitalFlowLabels`、
+  `capitalFlowLiveSurfaces`、`capitalFlowRows`、`capitalFlowTooltip`、`capitalCardStatusTone`、
+  `capitalStablecoinSeries`、`CapitalLeadChart.hover`），与实现同目录。
+
+### `settings/`
+
+capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 归本包：
+
+- `CapitalSourceSettings.tsx`：设置面组件（默认导出名 `CapitalSourceSettings`，文件名即导出名，经
+  `ui/index.ts` 转出）。只渲染 capital 一张模块卡：两组（`稳定币` / `ETF`，含 `ETF 备用`），三个格 id
+  `capital:stablecoin` / `capital:etf` / `capital:etf-fallback`，源名与旧屏逐字一致。复用
+  `@capabilities/data-sources/ui` 的 `cellRow` 与频率行，保证行 DOM/类名/属性与旧屏同一套。props：
+  `onState?`（设置中心保存栏上报位，本体立即写、无脏状态）、`onOpenSourceConfig?`（源未开启时整行跳转的
+  宿主回调；不提供时 `cellRow` 本身仍会给出按钮语义，见「已知待接」）。
+- `capitalSourceSettingsModel.ts`：三格的唯一模型——`FUNDS_LEDGER_CAPITAL_MODULE`（`cellKey`/`sourceId`/
+  `labelKey`/`fallback`/`fact`）、`fundsLedgerCapitalCellId`、`fundsLedgerCapitalCellGroups`（按去掉
+  `-fallback` 的格键归组）、`fundsLedgerCapitalCellEnabled`（缺键主格开、备用关）、
+  `fundsLedgerSettingsSourceRows`（`data-setting-key`/`data-setting-template`/`data-source-row` 锚点）与三格的
+  站点/端点表。格键与源 id 是读者已存设置的稳定主键，不许随显示名漂移。
+- `fundsLedgerSettingsText.ts`：设置面两语文案（`resolveFundsLedgerSettingsText` 与
+  `fundsLedgerSettingsCopy`）。含本包自己的标题/三格名/源名，并保留共享展示件按旧键名取的
+  `settings.intelligenceSources.*` 句子；**逐字照搬搬迁前的旧屏**（包括三格卡头在英文界面也是中文这一旧屏事实，
+  本地化是另一笔可见变化）。
+- `fundsLedgerSettingsClient.ts`：设置面读写 client——方法名常量 `FUNDS_LEDGER_SETTINGS_METHODS`（
+  `intelligenceSources.getSettingsView`、`listProfiles`、`saveProfile`、`intelligence.readCellEnabled`、
+  `setCellEnabled`、`setCellSelection`）与 `fundsLedgerSettingsClient`。经平台 `invokeRegisteredMethod`
+  查生成路由表（不写产品 id），`{ ok: false, error }` 还原为抛错；响应形状最小校验。
+- `useCapitalSourceSettingsData.ts`：数据面 hook——并行读设置视图与源档案，读格级开关（读失败保持空表、
+  不画成「全关」）；按旧屏同一算法派生出「哪些源可调档（`presets`）/哪些走内置频率（`builtinCadence`）」；
+  格开关写 `setCellEnabled` + 开格时 `setCellSelection`（同组互斥、先关同组再开自己），写失败按旧屏语义
+  不假装生效；改档写 `saveProfile`（复用 `toSaveProfileInput`/`upsertProfile`），失败回滚并保留一次重试；
+  订阅/广播 `sources` 设置域 revision（自己的 origin 不回读），并挂 `useCapitalSourceCadence`。
+- `useCapitalSourceCadence.ts`：三格的「当前间隔 / 下次采集」读数——`window.platform.jobs.listSchedules()`
+  里按 `id === sourceId` 或 `:sourceId` 后缀找排期（不写死产品 job 前缀），再交给
+  `@capabilities/data-sources/browser` 的 `readSourceCadence` 投影；桥缺失/调用失败 = `available: false`
+  （界面不画读数并让 ⓘ 说明），不画成 0。
+- `CapitalSourceSettings.test.tsx`：9 例——模型分组/文案、三行渲染、英文名、备用格互斥写 payload、改档
+  `saveProfile` payload、写失败回滚/重试、读失败 error+重试、源关掉时的跳转回调。
+
+**与旧屏的关系（现状）**：产品侧 S9 已把旧「采集与数据」业务设置分支清掉（`SourcesSettingsPane` 只剩
+站点级 `sources`），产品抽屉的 `sourcesData` 槽当前是空 `null`；`capabilities/settings-hub` 已建骨架，会按
+manifest `settings` 发现本组件并经生成的 `capabilitySettingsLoaders.ts` 懒加载，但 settings-hub 尚未在产品
+挂载（S10）。等价证据仍在产品侧
+`products/market-intelligence/desktop/settings/intelligence-sources/fundsLedgerSettings.equivalence.test.tsx`
+（同一份数据下新旧 capital 卡 DOM 逐项相同、切换与改档写入 payload 相等）。
+
+## 跨层依赖（谁用谁）
+
+- 本包 → 产品：**没有**（G2 扫 `capabilities/**`，含 `import type`）。
+- 本包 → 同层：`@capabilities/event-watch/browser`（连续美股交易日，`etfFlows`）；`@capabilities/shared-contracts`
+  （`ModuleSignal`、`SignalAnalysisStateView` 等）；`@capabilities/data-sources/browser`（`readSourceCadence`）；
+  `@capabilities/data-sources/ui`（`cellRow`、`BusinessCardFrequencyRow`/`FrequencyReadout`、`subscribeSettingsRevision`/
+  `notifySettingsRevision`/`createSettingsOrigin`、`toSaveProfileInput`/`upsertProfile` 与共享样式）。
+- 本包 → 平台：`@platform/desktop/ipc/invokeRegisteredMethod`（设置写/读路由）、`@platform/ui/*`（组件、
+  `useShellLanguage`、`useShellTimeZone`）、`@platform/jobs`（仅类型）、`@platform/storage/*`（SQLite/原子 JSON
+  写）、`@platform/settings/schema/appSettings`（语言类型）。
+- 产品 → 本包：主进程/服务走 `@capabilities/funds-ledger`（`index.ts`）；渲染层契约壳走
+  `@capabilities/funds-ledger/browser`；组件走 `@capabilities/funds-ledger/ui`（含 `settings` 组件）。当前产品
+  侧仍引用本包的入口消费方包括 `intelligenceModule*` 装配、`capital-conditions/` 读链、`public-query/`、
+  `activationRegistry`、`sourceCatalogEntriesMacroMarket`、`cryptoEtfFlowClient` 等；它们不在本包内，本包
+  只保证入口导出稳定。
+
+## 留产品侧（不在本包，含到期条件）
+
+- **12 个旧路径转发壳**只转发包入口（消费者这一轮一行未改；`etf/` 下 4 个壳已在 `869de6eab` 删除）：
+  - `contracts/`：`capitalConditionsQueryContracts.ts`、`etfFlows.ts`、`stablecoinDailySeries.ts`；
+  - `service/intelligence/capital-conditions/`：`capitalConditionsHttpClient.ts`、
+    `capitalConditionsRefreshService.ts`、`capitalConditionsSnapshotQuery.ts`、
+    `capitalConditionsSourceIntegration.ts`、`settledSegmentDrift.ts`、
+    `stablecoinCapitalCurrentStateStore.ts`、`stablecoinCapitalParser.ts`；
+  - `service/intelligence/signals/etfFlowAnomalySignal.ts`；
+  - `service/intelligence/store/etfCurrentStateStore.ts`。
+  **到期**：C8 删旧时删壳（壳内注释写着本体路径）。
+- `service/intelligence/capital-conditions/stablecoinCapitalUpdateNotifier.ts` + 其用例：产品通知编排
+  （提醒链路 P1「值变了」），import 产品 `notificationEventKeys` 与 `signals/notificationSentenceTemplate`，
+  唯一调用方是产品装配 `intelligenceModuleMarketData.ts`。键 `capital-flow-stablecoin-update:{day}`、
+  一天一条、弹框+桌面、不穿透免打扰，全部原样。**到期**：通知事件键或句式模板将来提到平台、或进另一只
+  能力包时再收。
+- `service/intelligence/capital-conditions/stablecoinSeriesSurfaces.test.ts`：跨「卡片/简报/AI 上下文/通知」
+  四面的产品集成用例（读 `projectCapital` 与 `buildMarketPulseRows`），不进包。
+- 产品 `desktop/features/industry/capital-conditions/`：3 个挂载/提供件
+  （`CapitalConditionsCardHost.tsx`、`ProductFundsLedgerUiProvider.tsx`、`useProductFundsLedgerChrome.ts`）与
+  **17 个依赖真 `productText`／IPC 客户端／CSS 路径的集成用例**；它们从 `@capabilities/funds-ledger/ui` 取
+  组件，产品侧提供真实文案与客户端。`useProductFundsLedgerChrome.ts` 里的槽位实现：`IdentityBadge`/
+  `IdentityBadgeName` 取平台件，`renderSignalDetail` 走平台 `SignalDetail`，`renderSignalReadIssue` 仍走产品
+  `features/industry/shared/SignalReadIssue.tsx`，分析状态句取产品徽章映射与 derivatives 的
+  `signalAnalysisBadgeSentence`。**到期**：`SignalReadIssue` 在第二只能力包也要用、或
+  `capabilities/shared-ui/` 建立时，把组件本体连同 CSS 提进公共件并删槽位；产品挂载件随 C8/壳收口。
+- 资金面卡片文案（`productText` 的 capital 段）与 17 个集成用例的文案：仍由产品挂载处注入
+  `FundsLedgerTextProvider`，能力包不持有。**到期**：卡片文案随包（`texts`）是后续批次，另行复签。
+
+## 已知不自足与到期条件
 
 - **卡片的部分布局仍在产品** `products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css`
-  （约 131 行命中 capital：`.mi-capital-conditions` 及 `__header`/`__flow-head`/`__content-row` 等，
-  加 `--mi-dashboard-capital-content-column-gap`、`-row-gap`、`-summary-allocation` 三个页面级变量）。
-  本包三个自有 CSS 对这些变量引用 0 处。**到期条件**：卡片出现第二个消费方，或页面样式表拆分时——只移
-  规则、一条声明都不改，逐选择器核层叠顺序，报用户看。
-- `etfFlowStaleAfterMs`（96h）**已由本包 `browser.ts` 持有**（全仓唯一一处数字）；产品
-  `contracts/marketPulse.ts` 已反向从 `@capabilities/funds-ledger/browser` 取这一颗，产品
-  `marketPulsePolicy.etfStaleAfterMs` 只转出它（渲染层与装配的取值路径不变）。因此 C8 判据
-  「删掉整包产品照常启动」对本包**暂不成立**。**到期条件**：C8 前把阈值收进平台契约，或产品留一份、包内注入。
+  （约 131 行命中 capital：`.mi-capital-conditions` 及 `__header`/`__flow-head`/`__content-row` 等，另加
+  `--mi-dashboard-capital-content-column-gap`、`-row-gap`、`-summary-allocation` 三个页面级变量）。
+  本包三个自有 CSS 对这些变量引用 0 处。**到期条件**：卡片出现第二个消费方，或页面样式表拆分时——只移规则、
+  一条声明都不改，逐选择器核层叠顺序，报用户看。
 - **卡片样式依赖页面级变量**：包内 UI 引用 7 个 `--mi-dashboard-*`（`muted`、`line`、`text`、`chart-dxy`、
   `chart-gold`、`etf-flow-axis-width`、`etf-flow-chart-height`），定义都在产品
   `pages/intelligence/sampleMode.css` 的深浅两套里。换壳时不带这些变量，卡片与柱子会失色/透明且不报错。
   到期条件与上一条相同。
 - 例外一条已随卡搬走：`.mi-capital-conditions__chart-day i` 的 `height: var(--mi-flow-height)` 那一整行
-  （柱形四条声明）现在在 `ui/capitalFlowChart.css`，产品 `cryptoDashboard.css` 只剩删除；层叠顺序经界面设计
+  （柱形四条声明）在 `ui/capitalFlowChart.css`，产品 `cryptoDashboard.css` 只剩删除；层叠顺序经界面设计
   核对（同元素另 6 条属性选择器特异性更高，包内无同权重竞争）。
 - `sourceAvailability.css`（产品共享样式）由产品页级加载，包内不复制。**到期条件**：提到 `platform/ui` 或
   `shared-ui` 时连 derivatives 一起收（它也在用）。
-- `SignalDetail` / `SignalReadIssue` 走 provider 槽位（缺 provider 抛具名错，不许空块）。**到期条件**：第二只
-  能力包也要用、或 `capabilities/shared-ui/` 建立时，把组件本体连同 CSS 提进公共件并删槽位。
-- `toSignalAnalysisBadge` 已随 `capabilities/shared-contracts` 收（`e1882078f`），产品 `contracts/signalAnalysisBadge.ts`
-  留 re-export 壳；`SIGNAL_ANALYSIS_UNRECORDED_REASON` 单份、措辞与 badge 档位不变。
+- `etfFlowStaleAfterMs`（96h）由本包 `browser.ts` 持有（全仓唯一一处数字）。当前引用链：
+  `capabilities/briefing/contracts/marketPulse.ts` 从 `@capabilities/funds-ledger/browser` 取这一颗并放进
+  `marketPulsePolicy.etfStaleAfterMs`；产品 `contracts/marketPulse.ts` 已是转发壳（转 `@capabilities/briefing/browser`），
+  渲染层与装配照旧读 `marketPulsePolicy.etfStaleAfterMs`（取值路径不变）。因此 C8 判据「删掉整包产品照常
+  启动」对本包**暂不成立**（briefing 与产品链仍挂在本包 `browser` 上）。**到期条件**：C8 前把阈值收进平台
+  契约，或产品留一份、包内注入。
+- **设置面待接**：`capabilities/settings-hub` 当前只传 `onState` 给模块设置组件，没有 `onOpenSourceConfig`；
+  源被关掉时整行在 `cellRow` 里仍是 `role=button` 但无动作（不造假控件的处理需要壳的导航口或把该回调传给
+  模块设置面）。**到期条件**：S10 挂载 settings-hub 时一并接好（传回调，或提供到通用「数据源」入口的导航），
+  同时把产品抽屉 `sourcesData` 空槽收掉。
+- **`etfFlowStaleAfterMs` 的读取路径**：包内 `ui/capitalEtfReading.ts` 从本包 `browser` 取阈值；
+  渲染层不再读产品 `marketPulsePolicy`（产品只做转出）。任何新 UI 文件请从 `browser` 取，不要再写 96h 或
+  反向 import 产品。
+- 生成物：`capabilities/generated/capabilityRegistry.ts` 与 `capabilitySettingsLoaders.ts` 由
+  `pnpm generate:capabilities` 生成，**不手改**；`capabilityRegistry.ts` 的增长按 file-size 门禁在
+  `scripts/file-size-baseline.json` 登记（当前数值以该文件为准，只减不增）。后者的 `funds-ledger/capital`
+  条目指向 `@capabilities/funds-ledger/ui` 的 `CapitalSourceSettings`。
 
-维护者：殿开发（共享文件唯一写者）；本包 `capability.manifest.ts`、`index.ts`、`agents/`、`skills/`
-由未羊单写。
+维护者：殿开发（共享文件唯一写者）；本包 `capability.manifest.ts`、`index.ts`、`browser.ts`、`agents/`、
+`skills/`、`settings/` 由未羊单写。
