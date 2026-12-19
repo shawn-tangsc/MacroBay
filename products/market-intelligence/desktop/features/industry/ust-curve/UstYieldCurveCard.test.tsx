@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import type { MacroRatesReading, MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { UstYieldCurveCard } from './UstYieldCurveCard'
-import { ustRowLinks, type UstRowLink } from './ustRowLinks'
-import type { UstRowId } from './ustCurveModel'
+import { UstYieldCurveCard } from '@capabilities/macro-research/ui'
+import { ustRowLinks, type UstRowLink } from '@capabilities/macro-research/ui'
+import type { UstRowId } from '@capabilities/macro-research/ui'
 
 const series = macroRatesSnapshotPublicPolicy.series
 const copy = (key: string): string => resolveProductTextKey('zh-CN', key)

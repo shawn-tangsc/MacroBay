@@ -3,13 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { ustRowLinks } from './ustRowLinks'
-import type { UstRowId } from './ustCurveModel'
+import { ustRowLinks } from '@capabilities/macro-research/ui'
+import type { UstRowId } from '@capabilities/macro-research/ui'
 
 const KEY = 'pages.intelligence.portal.dashboard.ustCurve'
 /** 站点闭集：五个期限在 CNBC 的行情页，三条派生序列在 FRED 的序列页。 */
 const HOSTS = new Set(['www.cnbc.com', 'fred.stlouisfed.org'])
-const DIRECTORY = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/ust-curve')
+const DIRECTORY = resolve(process.cwd(), 'capabilities/macro-research/ui/ust-curve')
 
 /**
  * 行名外链的取值表（用户 2026-11-27「行情优先」）。

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import type { MacroRatesReading, MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { UstYieldCurveSection } from './UstYieldCurveSection'
+import { UstYieldCurveSection } from '@capabilities/macro-research/ui'
 import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
 
 const series = macroRatesSnapshotPublicPolicy.series

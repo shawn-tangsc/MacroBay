@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { UST_TOOLTIP_WIDTH } from './ustCurveModel'
+import { UST_TOOLTIP_WIDTH } from '@capabilities/macro-research/ui'
 
 /**
  * 这张卡的样式必须**自成一体**，不能借用上面那张联动面板的作用域。
@@ -16,7 +16,7 @@ import { UST_TOOLTIP_WIDTH } from './ustCurveModel'
  * `--text` / `--surface`，**不再留任何一个跨组件的名字**。
  */
 const css = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/ust-curve/ustYieldCurve.css'),
+  resolve(process.cwd(), 'capabilities/macro-research/ui/ust-curve/ustYieldCurve.css'),
   'utf8'
 )
 

@@ -6,7 +6,7 @@ import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 import {
   buildUstCurve, buildUstRows, changeSet, UST_TOOLTIP_EDGE, UST_TOOLTIP_OFFSET, UST_TOOLTIP_WIDTH,
   ustCurveRanges, ustTooltipLeft
-} from './ustCurveModel'
+} from '@capabilities/macro-research/ui'
 
 const series = macroRatesSnapshotPublicPolicy.series
 
