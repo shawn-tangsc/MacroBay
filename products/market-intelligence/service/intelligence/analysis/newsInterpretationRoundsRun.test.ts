@@ -792,3 +792,77 @@ describe('硬时效线（用户 2026-12-14）：第 1 问回来就判，过期�
     expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
   })
 })
+
+/**
+ * 第一问入参（2026-12-20 真库事故）：
+ * - 两条 fear-greed correction 被当作新闻评分，第一问题面标题为空、无 itemId → 模型七项全留空的
+ *   `score-missing`；入参必须先给 itemId/标题回退，两者都没有时预检失败、不烧模型调用。
+ * - Anglo American 那条模型答 `S1= | 原文没有金额…`，解析拼不出分；解析仍严格，但缺项要
+ *   **同一问再问一次**（最多一次），仍缺才是 `score-missing`，detail 指出缺哪项。
+ */
+describe('第一问：入参回退与缺项重问', () => {
+  const answerAll = (scoreAnswer: (attempt: number) => string) => {
+    let attempts = 0
+    return vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) {
+        attempts += 1
+        return { ok: true as const, text: scoreAnswer(attempts) }
+      }
+      const text = question.includes('发生了什么') ? answers[0]!
+        : question.includes('影响哪个资产') ? answers[2]!
+          : question.includes('印证') ? answers[1]!
+            : question.includes('这个判断就不成立') ? answers[3]!
+              : question.includes('经济影响') ? answers[5]!
+                : answers[4]!
+      return { ok: true as const, text }
+    })
+  }
+
+  it('缺标题且缺 itemId：预检具名失败，0 次模型调用', async () => {
+    const inputless = { ...snapshot, facts: [], evidenceRefs: [], trigger: undefined } as unknown as EvidenceSnapshot
+    const invokeText = vi.fn(async () => ({ ok: true as const, text: '不该被问到' }))
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-noinput', snapshot: inputless, invokeText, language: 'zh-CN' })
+    expect(outcome).toMatchObject({ ok: false, errorCode: 'news-input-missing', detailCode: 'missing-title-and-item-id', calls: 0 })
+    expect(invokeText).not.toHaveBeenCalled()
+  })
+
+  it('第一问题面带 itemId 与标题回退（标题不在 subjectLabel 时用快照里的标题段）', async () => {
+    const facts = [{ ...snapshot.facts[0]!, subjectLabel: '', value: 'bearish｜Anglo American’s Los Bronces Copper Mine Ordered to Halt Operations for 10 Days After Leaks' }]
+    const withTitleInValue = { ...snapshot, facts: [...facts, ...snapshot.facts.slice(1)] } as unknown as EvidenceSnapshot
+    let scoringQuestion = ''
+    const invokeText = answerAll(() => SCORE_PASS_ANSWER)
+    const wrapped = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) scoringQuestion = question
+      return invokeText(request)
+    })
+    await runNewsInterpretationRounds({ runId: 'mi-ar-title', snapshot: withTitleInValue, invokeText: wrapped, language: 'zh-CN' })
+    expect(scoringQuestion).toContain('Anglo American’s Los Bronces Copper Mine')
+    expect(scoringQuestion).toContain('item-1')
+  })
+
+  it('S1 留空 → 同一问再问一次；第二次给齐 S1=0 后继续，原话不默认成 0', async () => {
+    const incomplete = ['S1= | 原文没有金额，只写了去年约 16.5 万吨铜产量', 'S2=2 | 测试', 'S3=0 | 测试', 'S4=1 | 测试', 'S5=2 | 测试', 'systemic=否', 'sensitivity=中'].join('\n')
+    const invokeText = answerAll((attempt) => attempt === 1 ? incomplete : SCORE_PASS_ANSWER)
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-reask', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 7 问 + 第一问重问一次 = 8 次调用。
+    expect(invokeText).toHaveBeenCalledTimes(8)
+    expect(outcome.body.magnitude).toMatchObject({ s1: 2, score: 22, magnitude: 6 })
+    // 重问只发问题本身（不带系统提示），并指出缺 S1。
+    const retry = invokeText.mock.calls[1]![0] as { messages: readonly { role: string; content: string }[] }
+    expect(retry.messages).toHaveLength(1)
+    expect(retry.messages[0]!.content).toContain('S1')
+    expect(retry.messages[0]!.content).toContain('权重评分')
+  })
+
+  it('再问一次仍缺 S1 → score-missing 且 detail 指明缺哪项', async () => {
+    const incomplete = ['S1= | 原文没有金额', 'S2=2 | 测试', 'S3=0 | 测试', 'S4=1 | 测试', 'S5=2 | 测试', 'systemic=否', 'sensitivity=中'].join('\n')
+    const invokeText = answerAll(() => incomplete)
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-still-missing', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome).toMatchObject({ ok: false, errorCode: 'news-score-below-threshold', detailCode: 'score-missing:s1', calls: 2 })
+    expect(invokeText).toHaveBeenCalledTimes(2)
+  })
+})

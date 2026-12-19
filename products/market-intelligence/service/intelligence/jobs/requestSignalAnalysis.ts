@@ -335,7 +335,9 @@ export function createSignalAnalysisRequest(deps: Readonly<{
           // 舆情强档的组是 sentiment 组，于是自动那份与读者右键那份是同一套提示词、同一套校验、
           // 同一份证据——两条链只在「准入」与「去向」上不同，不再各写一篇。
           // 判据复用 `interpretationKindForGroup`（与手动入口同一个函数），不在这里另写一份。
-          analysisKind: interpretationKindForGroup(group, deps.repository),
+          // 信号组必须按**模块身份**分线：fear-greed 与 news-sentiment 同属 sentiment 板，
+          // 只看 groupType 会把 fear-greed 的 correction 送进新闻评分链（2026-12-19 真库两条空标题）。
+          analysisKind: interpretationKindForGroup(group, deps.repository, { moduleId: primary.signal.moduleId }),
           // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
           moduleId: primary.signal.moduleId,
           // 舆情这条腿必须把「哪条新闻」带进去（用户 2026-12-02：解读要围绕那条新闻）。

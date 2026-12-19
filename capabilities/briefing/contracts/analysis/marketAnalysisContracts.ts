@@ -133,6 +133,8 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   /** 事件已过时效：不判读、不推手机，只留痕。 */
   eventStale: 'analysis-event-stale',
   cancelled: 'analysis-cancelled', newsScoreBelowThreshold: 'analysis-news-score-below-threshold',
+  /** 第一问缺标题与条目 id：预检失败，不调用模型（2026-12-20 真库两条空标题 correction）。 */
+  newsInputMissing: 'analysis-news-input-missing',
   invalidJson: 'analysis-invalid-json',
   invalidOutputSchema: 'analysis-invalid-output-schema',
   missingEvidence: 'analysis-missing-evidence',

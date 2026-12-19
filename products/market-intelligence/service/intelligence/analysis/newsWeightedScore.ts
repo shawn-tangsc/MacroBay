@@ -9,6 +9,8 @@ import { parseImpactGradeAnswer } from '@capabilities/intelligence'
  */
 export function newsWeightedScoreQuestion(input: Readonly<{
   title: string
+  /** 条目 id：第一问必须带上，模型靠它调 `get_news_material` 取素材（2026-12-19 真库两条空标题）。 */
+  itemId?: string
   publishedAt?: string
   triggerFactValue?: string
   articleText?: string
@@ -17,6 +19,7 @@ export function newsWeightedScoreQuestion(input: Readonly<{
   return [
     '先给这条新闻做权重评分。按上面的 7 行格式回答，不要写别的。',
     `标题：${input.title}`,
+    ...(input.itemId === undefined || input.itemId.trim() === '' ? [] : [`条目 id（itemId）：${input.itemId.trim()}`]),
     ...(input.publishedAt === undefined ? [] : [`发布时间（UTC）：${input.publishedAt}`]),
     ...(input.triggerFactValue === undefined ? [] : [`已知新闻摘要：${input.triggerFactValue}`]),
     ...(input.articleText === undefined || input.articleText.trim().length === 0
@@ -28,6 +31,31 @@ export function newsWeightedScoreQuestion(input: Readonly<{
     ]),
     '材料不够时，先调用 get_news_material 读取这条新闻的素材，再按要求的 7 行格式回答。'
   ].join('\n')
+}
+
+export const WEIGHTED_SCORE_ITEMS = Object.freeze(['s1', 's2', 's3', 's4', 's5'] as const)
+export type WeightedScoreItem = (typeof WEIGHTED_SCORE_ITEMS)[number]
+
+/**
+ * 第一问回答里缺了哪几项（S1–S5 中没解析出 0–3 整数的那些）。
+ *
+ * 解析仍严格（缺项＝那一项不存在，不拿 0 顶）；这里只回答「缺哪几项」，给同一问的补答用。
+ */
+export function missingWeightedScoreItems(answer: string): readonly WeightedScoreItem[] {
+  const parsed = parseImpactGradeAnswer(answer)
+  return WEIGHTED_SCORE_ITEMS.filter(item => parsed[item] === undefined)
+}
+
+/**
+ * 第一问的**同一问再问一次**：只发问题本身 + 指出缺哪几项、按题面补成 0–3 的整数。
+ * 最多问一次；仍缺就落 `score-missing:<缺项>`，不把缺失默认成 0。
+ */
+export function weightedScoreRetryQuestion(baseQuestion: string, missing: readonly WeightedScoreItem[]): string {
+  const names = missing.map(item => item.toUpperCase()).join('、')
+  return [
+    baseQuestion,
+    `上一次回答缺少 ${names}。请按题面把这几项补成 0–3 的整数（原文没有对应事实就按题面给 0；真的读不到新闻内容才留空并写明读不到），其余项照上一次的回答。`
+  ].join('\n\n')
 }
 
 /** 申猴第一问的回答 → 量级（清单五项 + 代码算出的 score/magnitude）。 */

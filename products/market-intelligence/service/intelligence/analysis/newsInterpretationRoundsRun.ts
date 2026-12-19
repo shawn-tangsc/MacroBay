@@ -1,23 +1,25 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { AnalysisConclusionDirection, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { eventKindOf } from '@capabilities/intelligence'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { meetsDeepReviewScore, meetsEnterListScore } from '@capabilities/intelligence'
 import { magnitudeSystemFor } from '@capabilities/intelligence'
-import { magnitudeOfWeightedScoreAnswer, newsWeightedScoreQuestion } from './newsWeightedScore'
+import {
+  magnitudeOfWeightedScoreAnswer, missingWeightedScoreItems, newsWeightedScoreQuestion, weightedScoreRetryQuestion
+} from './newsWeightedScore'
+import { newsTitleOf } from './newsConclusionCopy'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
-import { analysisDiagnosticLog } from './analysisDiagnosticLog'
+import { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 import { newsReadingLabelOf } from './newsReadingLabel'
 import {
   newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf,
   type NewsReadingHistoryLookup
 } from './newsReadingBaseline'
 import { decideNewsEventStaleness, newsEventStaleSentenceOf } from './newsEventStaleness'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { readableAnalysisFactValue } from '@capabilities/briefing/browser'
 import { newsVerificationInstruction } from './newsInterpretationTools'
+import { readingValueText } from './newsReadingValueText'
 import {
   assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsReadingsProseOf, newsRoundQuestions,
   parseAudienceAnswer, parseDeepReviewAnswer, parseInvalidationAnswer, parseReadingAnswers, firstSentenceOf
@@ -87,29 +89,6 @@ function userMessage(question: string): StructuredModelMessage {
  * 名字走 `newsReadingLabelOf`（与读数核对算子同一份）：题面给的英文指标 id 会让模型在正文里
  * 自行翻译成中文，核对时两边名字对不上（2026-12-12：12 个数 11 个 unparsed）。
  */
-/**
- * 读数里那个数字怎么写成字：与正文同一份格式化（百分比带 %、大数说「亿美元」）。
- *
- * 原样拼会把 `-0.31859433124031833 percent` 塞进题面（真机样本里就是），模型于是照抄一串浮点到正文里。
- * 这里**只决定数字长什么样**：行的结构与「上一期 / 变动」怎么算，全在 `newsReadingBaselineLineOf` 一处。
- */
-function readingValueText(
-  fact: AgentFact, value: number | string | null, unit: string | null, language: 'zh-CN' | 'en-US'
-): string {
-  // 资金费率这类百分数是 0.0028% 量级：按读者侧那两位小数舍成 0% 就没法核对了
-  // （真机 `mi-ar-18dfa9ad`：现值 0.002755% 印成「0%」）。题面里按量级多给几位。
-  if (typeof value === 'number' && (unit === 'percent' || unit === 'relative-percent')) {
-    const magnitude = Math.abs(value)
-    const digits = magnitude >= 1 ? 2 : magnitude >= 0.01 ? 3 : 4
-    const rounded = Number(value.toFixed(digits))
-    return `${rounded > 0 ? '+' : ''}${rounded}%`
-  }
-  // 其余（美元大数、状态词）走与正文同一份格式化；非数值读数也在这里翻，别让题面印内部码。
-  return readableAnalysisFactValue(
-    analysisModelVocabulary, String(fact.metric ?? ''), value, unit, language
-  ) ?? String(value ?? '')
-}
-
 export async function runNewsInterpretationRounds(input: Readonly<{
   runId: string
   snapshot: EvidenceSnapshot
@@ -167,9 +146,23 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     evidenceRefId: baseline.fact.evidenceRefId!,
     label: newsReadingBaselineLineOf(baseline, input.language, (value, unit) => readingValueText(baseline.fact, value, unit, input.language))
   })))
-  const title = typeof triggerFact?.subjectLabel === 'string' ? triggerFact.subjectLabel : (triggerFact?.subject ?? '')
+  /**
+   * 标题回退（2026-12-20）：`subjectLabel` → 快照里的标题段（`newsTitleOf`，中文译文优先）→ `subject`。
+   * `subject` 在舆情事实里常是资产名（BTC）或空串，不能压在快照标题前面。
+   */
+  const title = [triggerFact?.subjectLabel, newsTitleOf(input.snapshot), triggerFact?.subject]
+    .map(value => (typeof value === 'string' ? value.trim() : ''))
+    .find(value => value.length > 0) ?? ''
   // 正文是否缺失：触发事实里那段引句为空，说明这条新闻只有标题。
   const itemId = input.snapshot.trigger?.itemId
+  /**
+   * 第一问的预检（2026-12-20 真库两条 fear-greed correction 被当新闻评分、标题与 itemId 全空）：
+   * 两样都没有时**不调用模型**，具名失败——没有标题也没有条目 id，模型只能把七项全留空。
+   */
+  if (title.length === 0 && (itemId === undefined || itemId.trim().length === 0)) {
+    console.log(JSON.stringify({ marker: 'MI_NEWS_INPUT_MISSING', runId: input.runId }))
+    return { ok: false, errorCode: 'news-input-missing', detailCode: 'missing-title-and-item-id', calls: 0 }
+  }
   const bodyMissing = String((input.snapshot.facts ?? []).find(fact => fact.factId === input.snapshot.trigger?.factId)?.value ?? '')
     .split('｜').slice(2).join('｜').trim().length === 0
   if (bodyMissing) {
@@ -263,20 +256,51 @@ export async function runNewsInterpretationRounds(input: Readonly<{
      */
     const scoringContext = newsWeightedScoreQuestion({
       title,
+      ...(itemId === undefined || itemId.trim() === '' ? {} : { itemId }),
       ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
       ...(triggerFact?.value === undefined ? {} : { triggerFactValue: String(triggerFact.value) }),
       ...(input.articleText === undefined ? {} : { articleText: input.articleText }),
       ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary })
     })
-    const scoringAnswer = await ask(scoringContext, calls, undefined,
+    let scoringAnswer = await ask(scoringContext, calls, undefined,
       magnitudeSystemFor(input.eventKind === undefined ? undefined : eventKindOf(input.eventKind))); calls += 1
+    /**
+     * S1–S5 缺项时**同一问再问一次**（最多一次，2026-12-20 真库 Anglo American 那条：
+     * 模型把没有金额的 S1 留空，原解析直接 `score-missing`）。只发问题本身 + 指出缺哪几项；
+     * 仍缺才落 `score-missing:<缺项>`，不把缺失默认成 0。
+     */
+    const missingBefore = missingWeightedScoreItems(scoringAnswer)
+    if (missingBefore.length > 0 && scoringAnswer.trim().length > 0) {
+      const retryQuestion = weightedScoreRetryQuestion(scoringContext, missingBefore)
+      console.log(JSON.stringify({
+        marker: 'MI_NEWS_SCORE_INCOMPLETE', runId: input.runId, missing: missingBefore, retry: true
+      }))
+      calls += 1
+      const retry = await input.invokeText({
+        taskId: `${input.runId}:q1:r`,
+        messages: [userMessage(retryQuestion)],
+        ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+        ...(input.signal === undefined ? {} : { abortSignal: input.signal })
+      })
+      if (!retry.ok) throw Object.assign(new Error(retry.errorCode), { detailCode: retry.detailCode, calls })
+      scoringAnswer = retry.text
+    }
+    const missingAfter = missingWeightedScoreItems(scoringAnswer)
     const magnitude = magnitudeOfWeightedScoreAnswer(scoringAnswer)
     const score = magnitude?.score
+    if (missingAfter.length > 0) {
+      return {
+        ok: false,
+        errorCode: 'news-score-below-threshold',
+        detailCode: `score-missing:${missingAfter.join(',')}`,
+        calls
+      }
+    }
     if (score === undefined || !meetsEnterListScore(score)) {
       return {
         ok: false,
         errorCode: 'news-score-below-threshold',
-        detailCode: score === undefined ? 'score-missing' : `score=${score}`,
+        detailCode: score === undefined ? `score-missing:${missingAfter.join(',') || 'unknown'}` : `score=${score}`,
         calls
       }
     }
@@ -457,43 +481,4 @@ function directionText(direction: AnalysisConclusionDirection): string {
 /** 受众文本落库前的唯一形状判据（12 字、去引号、空则不落）。 */
 export function newsAudienceForRecord(answer: string): string | undefined {
   return newsAudienceTextOf(answer)
-}
-
-/** 锚点：读数名与标题/事实里的词（中文取二元组，英文与数字至少 3 个字符）。 */
-export function anchorsOf(sources: readonly string[]): ReadonlySet<string> {
-  const anchors = new Set<string>()
-  for (const source of sources) {
-    for (const token of source.split(/[\s·、,，。;；:：/()（）\[\]「」【】%]+/u)) {
-      const text = token.trim().toLowerCase()
-      if (text === '') continue
-      if (/^[a-z0-9.+-]+$/u.test(text)) {
-        if (text.length >= 3) anchors.add(text)
-        continue
-      }
-      for (let index = 0; index + 2 <= text.length; index += 1) anchors.add(text.slice(index, index + 2))
-    }
-  }
-  return anchors
-}
-
-/**
- * 第 2 问起，回答与题面的读数名/标题/事实词一个都不沾 → 记一行 `MI_NEWS_ROUND_DETACHED`。
- *
- * 这是**诊断不是判据**：不判失败、不重问、不改正文（团队红线：不许用内容判断卡模型输出）。
- * 太短的答案不看（「都不沾」这种本身就没有可对的名词），免得把正常短答错记成切断。
- * 走平台诊断口，`logs/app.log` 才收得到。
- */
-function noteDetachedAnswer(input: Readonly<{ runId: string; index: number; answer: string; anchors: ReadonlySet<string> }>): void {
-  // 第 1 问是权重评分、第 2 问是事实摘取：都不是「沿用前文读数」的问，从第 3 问起才判切断。
-  if (input.index < 2) return
-  const text = input.answer.replace(/\s+/gu, '').toLowerCase()
-  if (text.length < 12) return
-  if (input.anchors.size === 0) return
-  for (const anchor of input.anchors) if (text.includes(anchor)) return
-  const line = JSON.stringify({
-    marker: 'MI_NEWS_ROUND_DETACHED', runId: input.runId, q: input.index + 1,
-    answerChars: input.answer.length, anchors: input.anchors.size
-  })
-  console.log(line)
-  analysisDiagnosticLog()?.('warn', 'news-round-detached', { line })
 }

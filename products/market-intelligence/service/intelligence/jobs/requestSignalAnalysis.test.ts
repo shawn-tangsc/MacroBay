@@ -170,6 +170,17 @@ it('舆情信号走新闻线，其余模块仍走市场线（用户 2026-12-07�
   const other = entry()
   await expect(other.service(request())).resolves.toMatchObject({ state: 'queued' })
   expect((other.enqueued[0] as { payload: Record<string, unknown> }).payload).toMatchObject({ analysisKind: 'market' })
+
+  // 2026-12-19 真库两条：fear-greed 的 correction 单被按 news 评分链跑、标题与 itemId 全空。
+  // 它和 news-sentiment 同属 sentiment 板，但写的模块是 fear-greed → 必须是 market 线。
+  const fearGreed = entry()
+  await expect(fearGreed.service({
+    signals: [{ signal: signal({
+      moduleId: 'fear-greed', ruleId: 'fear-greed-index-move', asset: null, dedupeKey: 'fear-greed|fear-greed-index-move||2026-12-19'
+    }), window }],
+    groupType: 'sentiment'
+  })).resolves.toMatchObject({ state: 'queued' })
+  expect((fearGreed.enqueued[0] as { payload: Record<string, unknown> }).payload).toMatchObject({ analysisKind: 'market' })
 })
 
 it('一条故事连续失败只停它自己：同组退避，别的故事照常入队（用户 2026-12-08 的死结）', async () => {
