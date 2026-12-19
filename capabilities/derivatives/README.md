@@ -51,14 +51,15 @@
 
 ### 关键文件
 
-- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 3`）：`id: 'derivatives'`；name
-  「合约赌坊 / Contract desk」；`dependsOn: []`；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
+- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 4`）：`id: 'derivatives'`；name
+  「合约赌坊 / Contract desk」；`dependsOn: ['market-watch']`（驾驶舱现价复用市场状态跨资产行情读口）；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
   `cards` 两条、`surfaces` 一条、`texts: ./i18n/index.ts`。声明内容每变一次 `version` 必须 +1，并重生成
   `capabilities/generated/capabilityRegistry.ts` 与 `capabilitySettingsLoaders.ts`。
 - `index.ts` —— 运行时入口（见上表）。主要转出：`parseBinanceFundingRatePayload`；`derivativesText` /
   `resolveDerivativesText` 等；contracts 全套；`futures-crowding` / `open-interest` / `funding-rate` 的
-  client / refresh / read；`store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` /
-  `createCockpitExtrasQuery`；`analysis/` 的 `positioningProfile` 与两条信号 producer；manifest 与戌狗声明。
+  client / refresh / read 与历史查询（`queryFundingRateHistoryAsync`、`queryOpenInterestHistoryAsync`）；
+  `store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` / `createCockpitExtrasQuery`；
+  `analysis/` 的 `positioningProfile` 与两条信号 producer；`ipc/` 的按需读 handler；manifest 与戌狗声明。
 - `browser.ts` —— 浏览器安全入口，暴露纯契约与 `analysis/positioningProfile`（见上表）。
 - `ui/index.ts` —— 渲染层入口，转出 `ui/cockpit/`、`ui/positioning/`、`ui/read/`、`ui/analysis/`、
   `ui/shared/`、`model/`、contracts、i18n 与 `settings/DerivativesSourcesSettings`。
@@ -86,7 +87,7 @@
 | `fundingRateHistoryContracts.ts` | 资金费率历史读口形状 `FundingRateHistoryResult`、8 小时结算点与精度策略 `fundingRateHistoryPolicy`、校验函数 | 产品 `contracts/fundingRateHistoryContracts.ts` 转发壳已按 C8 删除 |
 | `futuresCrowdingReadPath.ts` | 拥挤度三源的采集/新鲜度节律 `FUTURES_CROWDING_CADENCE_MS` / `FUTURES_CROWDING_FRESHNESS_MS`、读源与存储写形状 | 包内 collector / reader 共用 |
 | `futuresCrowdingFacts.ts` | 拥挤度快照事实键 `FUTURES_CROWDING_FACT_METRICS`、`densestFootprintBand`、`footprintDistancePercent` 与快照类型 | 供快照投影与图表 |
-| `publicQueryMethods.ts` | 按需读方法 id：`DERIVATIVES_PUBLIC_QUERY_METHODS`（queryLongShortRatio / queryLiquidationMapReference / queryFootprintDensity / queryCockpitExtras） | 包内客户端只写方法 id，路由由平台 `invokeRegisteredMethod` 查生成表 |
+| `publicQueryMethods.ts` | 按需读方法 id：`DERIVATIVES_PUBLIC_QUERY_METHODS`（queryLongShortRatio / queryLiquidationMapReference / queryFootprintDensity / queryCockpitReadings / queryCockpitExtras / queryFundingRateHistory / queryOpenInterestHistory） | 包内客户端与 handler 只写方法 id，路由由平台 `invokeRegisteredMethod` 查生成表 |
 | `derivativesIdentity.ts` | 既有作业 id 与产品标识的值（由片段拼出，源码中不出现产品 id 字面量）：`DERIVATIVES_PRODUCT_ID`、`derivativesJobId`、`FUTURES_CROWDING_JOB_IDS` | 等 C3/C6 切注册表时随 manifest 收口；G2 守卫 |
 | `sentimentBucketPort.ts` | 情绪五档注入端口：`registerSentimentBucketPolicy` / `sentimentBucketPolicy` / `resetSentimentBucketPolicyForTests` 与类型 | **必需端口**，未绑抛 `sentiment-bucket-policy-unregistered`；见「端口与到期」 |
 
@@ -111,16 +112,18 @@
 | 文件 | 管什么 / 导出 | 备注 |
 |---|---|---|
 | `binanceOpenInterestClient.ts` | 币安 `openInterestHist` + `klines` 客户端：`createBinanceOpenInterestClient`、`KlineRow` / `OpenInterestBarRow` / `OpenInterestClient` | 走 `platformFetch`，不直连网络 |
+| `openInterestHistoryQuery.ts` | 永续持仓历史读口 `queryOpenInterestHistoryAsync`：按 24h/7d 折桶、按需带日收盘与爆仓提示；只读 `store.read`，不采集 | B1 从产品 `public-query/` 迁入；产品旧路径为转发壳；纯模型用例随迁 |
 | `openInterestRefreshService.ts` | 持仓刷新服务：`createOpenInterestRefreshService`、`openInterestCollectionPolicy`、冷启动分页 `coldStartPages` / `isColdStartWithinPageCap` | 冷启动页数上限；产品作业调用 refresh |
-| `binanceOpenInterestClient.test.ts`、`openInterestRefreshService.test.ts` | 随包用例 | 见 `pnpm exec vitest run capabilities/derivatives/open-interest` |
+| `binanceOpenInterestClient.test.ts`、`openInterestHistoryQuery.test.ts`、`openInterestRefreshService.test.ts` | 随包用例 | 见 `pnpm exec vitest run capabilities/derivatives/open-interest` |
 
 ### `funding-rate/` —— 资金费率历史
 
 | 文件 | 管什么 / 导出 | 备注 |
 |---|---|---|
 | `binanceFundingRateHistoryClient.ts` | 币安 `fapi/v1/fundingRate` 历史客户端：`createBinanceFundingRateHistoryClient`；重导 `fundingRateCollectionWindowPolicy` | 走 `platformFetch` |
+| `fundingRateHistoryQuery.ts` | 资金费率历史读口 `queryFundingRateHistoryAsync`：按 8 小时结算点校验、截取 22 点窗口，按需带 UTC 日收盘并守 DTO 预算 | B1 从产品 `public-query/` 迁入；产品旧路径为转发壳；纯模型用例随迁 |
 | `fundingRateHistoryRefreshService.ts` | 资金费率历史刷新：`createFundingRateHistoryRefreshService`、`fundingRateCollectionWindowPolicy` | 与 open-interest 同一源开关；产品作业调用 refresh |
-| `binanceFundingRateHistoryClient.test.ts`、`fundingRateHistoryRefreshService.test.ts` | 随包用例 | 见 `pnpm exec vitest run capabilities/derivatives/funding-rate` |
+| `binanceFundingRateHistoryClient.test.ts`、`fundingRateHistoryQuery.test.ts`、`fundingRateHistoryRefreshService.test.ts` | 随包用例 | 见 `pnpm exec vitest run capabilities/derivatives/funding-rate` |
 
 ### `store/` —— 本包自己的表与读口
 
@@ -175,6 +178,17 @@
 | `service/intelligence/signals/openInterestSignalNotifier.ts` | 持仓信号通知出站：拼通知句子与提交、读取产品侧 `analysisSourceAgent`、`notificationEventKeys`、共享 `signalNotificationCopy` / `signalNotificationSentence`；依赖通用信号/通知机制尚未下沉 | 平台通用信号/通知机制下沉并暴露公共入口后，随该批迁入；当前保留 |
 | `service/intelligence/signals/fundingSignFlipNotifier.ts` | 费率符号反转通知出站：同上（另需 `analysisSourceAgent` 与 `notificationEventKeys`） | 同上 |
 | 产品旧路径转发壳：`analysis/analysisSessionProfiles.positioning.ts`、`signals/openInterestSignals.ts`、`signals/fundingSignFlipSignals.ts` | 旧引用零改过渡；`analysisSessionProfiles.ts` 已改从 `@capabilities/derivatives/browser` 取 profile，notifier/moduleSignalQuery 经旧壳取信号 | **A9** 收口删产品 `service/intelligence/analysis/` 与 signals 旧壳时一并删除 |
+
+### `ipc/` —— 按需读 IPC handler（B1）
+
+| 文件 | 管什么 / 导出 | 备注 |
+|---|---|---|
+| `cockpitQueryIpc.ts` | 驾驶舱读数与抽屉三块 handler：`registerCockpitQueryIpc`、`registerCockpitExtrasQueryIpc`；只认 `{asOf, asset}`，形状不对回 unavailable | 收显式 `productId`，不写产品 id；产品旧路径薄包装绑定产品 id |
+| `futuresCrowdingQueryIpc.ts` | 合约拥挤度三项 handler：`registerFuturesCrowdingQueryIpc`、最小结构读口 `FuturesCrowdingQueryService`、失败原因码类型 `FuturesCrowdingHandlerFailure`；回包过契约校验，失败记原因码 | 收显式 `productId`；替代产品 `MarketIntelligencePublicQueryService` 类型依赖 |
+| `cockpitQueryIpc.test.ts`、`futuresCrowdingQueryIpc.test.ts` | 包内 handler 守卫：显式产品 id 与方法 id 注册、形状拒绝与失败原因码、好路径不误记 | `futuresCrowdingQueryIpc.test.ts` 由产品纯 handler 用例随迁 |
+
+注册接线与产品包装：产品 `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts` 只绑定
+`market-intelligence` 并保持原函数签名，`registerIntelligencePublicQueryIpc.ts` 不改。
 
 ### `sources/` —— G11-4 源项解析器与夹具
 
@@ -234,6 +248,8 @@
 | `futuresCrowdingRequestCache.ts` / `futuresCrowdingReadGate.ts` | 按需读请求缓存（TTL、按 key 合并）与全局合并器：`createFuturesCrowdingRequestCache`、`futuresCrowdingReadGate`、`futuresCrowdingReadKey`、`clearFuturesCrowdingReadGate` |
 | `intelligenceFuturesCrowdingClient.ts` | 三个按需读客户端方法：多空比 / 足迹 / 清算地图参考层；方法 id 来自 `contracts/publicQueryMethods.ts`，经 `invokeRegisteredMethod` 路由 |
 | `intelligenceCockpitExtrasClient.ts` | 驾驶舱附加读 `queryCockpitExtras`（方法 `intelligence.queryCockpitExtras`） |
+| `intelligenceFundingRateHistoryClient.ts` | 资金费率历史读口：exact-key 校验 DTO 与日收盘（`includeDailyCloses`），经 `invokeRegisteredMethod` 路由，不写产品 id | B1 从产品 `shared/ipc/` 迁入；产品旧路径为转发壳 |
+| `intelligenceOpenInterestClient.ts` | 永续持仓历史读口：校验 `asOf`/窗口与结果契约，经 `invokeRegisteredMethod` 路由，不写产品 id；导出 `IntelligenceOpenInterestClient` | B1 从产品 `shared/ipc/` 迁入；产品旧路径为转发壳 |
 | `useDashboardRatio.ts` / `useDashboardFootprint.ts` / `useDashboardLiquidationOverlay.ts` | 看板三个按需读 hook（按资产 + 小时桶合并、60 秒 TTL 语义） |
 | `useCockpitExtras.ts` | 驾驶舱抽屉附加读 hook |
 | `futuresCrowdingRowState.ts` | 足迹/多空比两行的可见性、四态（hidden/loading/ready/empty/unreadable）与按需读前置判据；`CellReadDecision` 取共享契约 |
@@ -242,7 +258,8 @@
 | `trackQuietRevision.ts` | 两支持仓 hook 共用的「后台重读」纯判据（从产品 `useDataChangeRevision` 随迁的本地 helper） |
 
 同目录测试：`futuresCrowdingRequestCache.test.ts`、`intelligenceFuturesCrowdingClient.test.ts`、
-`intelligenceCockpitExtrasClient.test.ts`、`futuresCrowdingRowState.test.ts`、
+`intelligenceCockpitExtrasClient.test.ts`、`intelligenceFundingRateHistoryClient.test.ts`、
+`intelligenceOpenInterestClient.test.ts`、`futuresCrowdingRowState.test.ts`、
 `useDashboardOpenInterest.test.tsx`、`useDashboardFundingRateHistory.test.tsx`。
 
 #### `ui/analysis/` —— 信号分析状态句
@@ -341,22 +358,24 @@
     从 `@capabilities/derivatives` 取 runtime / 存储 / read 并装配；到期：平台按能力/清单注册 runtime 后回收。
   - `service/intelligence/application/dataSourcePortBindings.ts`：绑定 `registerSentimentBucketPolicy` 与
     `registerMetricSourceParser('binance-futures-positioning', …)`；到期：平台按 manifest/sources 自动绑定后回收。
-  - `service/intelligence/ipc/registerIntelligencePublicQueryIpc.ts`、`futuresCrowdingQueryIpc.ts`、
-    `cockpitQueryIpc.ts`：按方法 id 注册按需读 handler；到期：平台按入口声明注册后回收（当前 `entrypoints` 未声明）。
+  - `service/intelligence/ipc/registerIntelligencePublicQueryIpc.ts`：按方法 id 注册按需读 handler；到期：平台按入口
+    声明注册后回收（当前 `entrypoints` 未声明）。同目录 `futuresCrowdingQueryIpc.ts`、`cockpitQueryIpc.ts` 现为
+    薄包装，只绑定产品 id 并转出本包 `ipc/` 的 handler，到期随旧路径清理批删除。
   - `service/intelligence/jobs/registerIntelligenceJobs.ts`（`binance-futures-positioning` 分支调
     `fundingRateHistory.refresh` / `openInterest.refresh`）、`jobs/sourceCollectionStreamLine.ts`（`zodiac-dog` 归属）、
     `application/activationRegistry.ts`（funding-rate / futures-crowding 组）：到期：平台按 manifest `jobs` /
     能力注册表接线后回收。
-- **产品读口与信号（公共读口的消费者）**：`service/intelligence/public-query/{fundingRateHistoryQuery,
-  openInterestHistoryQuery,fundingDomainContext,marketAnalysisContextProjection,publicQueryService}.ts`、
+- **产品读口与信号（公共读口的消费者）**：`service/intelligence/public-query/{fundingDomainContext,
+  marketAnalysisContextProjection,publicQueryService}.ts`（`fundingDomainContext` 仍依赖产品 D 组投影与
+  尚未落的 shared-contracts 形状，待架构师裁定；`fundingRateHistoryQuery.ts` / `openInterestHistoryQuery.ts`
+  已迁入本包，产品旧路径为薄转发壳）、
   `service/intelligence/signals/{openInterestSignalNotifier,fundingSignFlipNotifier,moduleSignalQuery}.ts`
   （两个 notifier 与通用查询装配留产品；前两条信号 producer 本体与纯模型用例已进本包 `analysis/`，
   旧 `signals/openInterestSignals.ts` / `fundingSignFlipSignals.ts` 为转发壳）、
   `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,
-  intelligenceOpenInterestClient}.ts`（shared/ipc 客户端留产品；页面 hook 已迁入本包，旧路径是转发壳）、
+  intelligenceOpenInterestClient}.ts`（实现与用例已迁入本包 `ui/read/`，产品旧路径只留转发壳）、
   `desktop/features/industry/positioning/index.ts`（转发）。
-  这些是产品看板/通知的读口接线与校验客户端，留产品；到期随产品页与通用信号/通知机制收口，
-  包内只提供纯契约、档位与信号 producer。
+  这些是产品看板/通知的读口接线；到期随产品页与通用信号/通知机制收口。
 - **产品侧回归用例**：`desktop/features/industry/cockpit/*.test.*`（25 个）与
   `desktop/features/industry/positioning/*.test.*`（18 个）、`service/intelligence/signals/{openInterestSignalNotifier,
   fundingSignFlipNotifier,moduleSignalQuery}.test.ts`、`analysis/analysisSessionProfilesPositioning.test.ts`，以及
@@ -365,7 +384,10 @@
 - **产品旧路径转发壳（桌面残留清单）**：`desktop/features/industry/cockpit/useCockpitQuote.ts`、
   `desktop/pages/intelligence/{useDashboardOpenInterest,useDashboardFundingRateHistory,futuresCrowdingRowState}.ts`
   现在只转出本包 `ui/` 实现；`useDashboardOpenInterest` 壳负责注入产品的 `moduleSignalClient`，页面暂不改。
-  到期：桌面旧路径清理批删除（共享/产品 IPC 客户端仍在 product）。
+  B1 新留的旧路径壳还有 `service/intelligence/public-query/{fundingRateHistoryQuery,openInterestHistoryQuery}.ts`、
+  `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts`（绑定产品 id）与
+  `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,intelligenceOpenInterestClient}.ts`。
+  到期：桌面旧路径清理批删除。
 - **设置入口**：`settings-hub` 抽屉壳与生成装载表已在能力层；产品侧设置抽屉仍停在旧壳（`ConfigSettingsDrawer` /
   `DashboardSettingsDrawer`，`sourcesDataPanel` 为空），尚未挂到 `settings-hub`。本包 `settings/` 已声明但
   **未由产品旧抽屉挂载**；与旧业务设置屏的等价由产品 `derivativesSettingsEquivalence.test.tsx` 钉住（旧屏代码已在 S9 撤出）。
