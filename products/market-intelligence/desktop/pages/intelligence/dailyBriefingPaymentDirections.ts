@@ -1,5 +1,6 @@
 import { productText } from '../../shared/i18n/productText'
 import { derivativesText } from '@capabilities/derivatives/ui'
+import { sentimentText } from '@capabilities/sentiment/browser'
 
 /**
  * The funding-direction words, resolved once from the copy that owns them.
@@ -61,5 +62,5 @@ export function changeArrowFor(value: number | undefined, words: changeArrowWord
 export type fearGreedBucketWords = Readonly<Record<'extreme-fear' | 'fear' | 'neutral' | 'greed' | 'extreme-greed', string>>
 
 export function briefingFearGreedBuckets(locale: 'zh-CN' | 'en-US'): fearGreedBucketWords {
-  return productText[locale].pages.intelligence.portal.dashboard.fearGreed.buckets
+  return sentimentText[locale].pages.intelligence.portal.dashboard.fearGreed.buckets
 }

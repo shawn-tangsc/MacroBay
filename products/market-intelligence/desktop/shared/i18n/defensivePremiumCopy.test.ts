@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { sentimentText } from '@capabilities/sentiment/browser'
 import { sentimentOptionsCardPolicy } from '../../../service/intelligence/public-query/sentimentOptionsCardPolicy'
-import { productText } from './productText'
 
 /**
  * 恐惧与防跌溢价卡的中英文案守卫（配置线，2026-11-21）。
@@ -107,7 +107,7 @@ const DIRECTION_WORDS = [
 type Leaf = Readonly<{ path: string; value: string }>
 
 function block(locale: 'zh-CN' | 'en-US'): Record<string, unknown> {
-  let node: unknown = productText[locale]
+  let node: unknown = sentimentText[locale]
   for (const key of BAND_PREFIX) node = (node as Record<string, unknown> | undefined)?.[key]
   expect(node, `${locale}: ${BAND_PREFIX.join('.')} missing`).toBeTypeOf('object')
   return node as Record<string, unknown>
@@ -225,7 +225,7 @@ describe('fear & greed + downside premium card copy', () => {
     for (const locale of ['zh-CN', 'en-US'] as const) {
       const skewEmpty = valueOf(locale, 'skew.empty')
       // 左半的空态句在隔壁那张卡的块里（卡片装配读的是 `dashboard.fearGreed.empty`）。
-      let node: unknown = productText[locale]
+      let node: unknown = sentimentText[locale]
       for (const key of ['pages', 'intelligence', 'portal', 'dashboard', 'fearGreed', 'empty']) {
         node = (node as Record<string, unknown> | undefined)?.[key]
       }

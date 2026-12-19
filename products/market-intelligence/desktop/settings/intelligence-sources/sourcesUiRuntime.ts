@@ -3,7 +3,7 @@ import { createElement, useMemo } from 'react'
 import type { SourcesUiResolveText, SourcesUiRuntime } from '@capabilities/data-sources'
 import { BlsIcsImportAction } from '@capabilities/event-watch/ui'
 
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
+import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
 import { resolveDerivativesText } from '@capabilities/derivatives/ui'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
@@ -93,7 +93,7 @@ export function buildSourcesUiRuntime(resolveText: SourcesUiResolveText): Source
 
 export function useSourcesUiRuntime(): SourcesUiRuntime {
   const language = useShellLanguage()
-  const resolveProductText = useProductTextKey()
+  const resolveProductText = useProductOrSentimentTextKey()
   /** 产品键优先；永续持仓那格的标题键已随能力包搬走（`positioning.title`），查不到时落到包内码表。 */
   const resolveText = useMemo(
     () => (key: string, params?: Readonly<Record<string, string | number>>) =>

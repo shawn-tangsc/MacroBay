@@ -23,3 +23,8 @@ export const fearGreedStaleAfterMs = 36 * 60 * 60 * 1_000
 export { readDvol, type DvolReadResult, type DvolStoredPoint } from './volatility/dvolReading'
 export { readVix, type VixReading, type VixStoredPoint } from './volatility/vixReading'
 export { readBtcWindowReturn, type BtcDayClose } from './volatility/btcCloseReading'
+
+/* 能力包两语码表的纯查表入口：产品侧旧文案键删除后，宿主仍可经这个入口读同一份句子。 */
+export {
+  sentimentText, resolveSentimentText, type SentimentTextLanguage, type SentimentTextTables
+} from './i18n/tables'

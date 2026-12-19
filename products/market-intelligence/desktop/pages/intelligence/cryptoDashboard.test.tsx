@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
+import { sentimentText } from '@capabilities/sentiment/browser'
 import { CHART_HEIGHT } from '@capabilities/sentiment/ui'
 import { fearGreedDialGeometry } from '@capabilities/sentiment/ui'
 import { dialNeedleRotationDeg } from '@platform/ui/dial/scale'
@@ -34,6 +35,25 @@ const allSourcesEnabled = {
 }
 const CryptoIntelligenceDashboard = (props: Parameters<typeof RawCryptoIntelligenceDashboard>[0]): React.ReactElement =>
   createElement(RawCryptoIntelligenceDashboard, { dashboardFeedStatusClient: allSourcesEnabled, ...props })
+
+/** 看板文案：产品键仍在时优先产品表，sentiment 专属部分始终取包内同一份码表。 */
+function dashboardCopyWithSentiment(locale: 'zh-CN' | 'en-US') {
+  const product = productText[locale].pages.intelligence.portal.dashboard
+  const sentiment = sentimentText[locale].pages.intelligence.portal.dashboard
+  return {
+    ...product,
+    fearGreed: sentiment.fearGreed,
+    sentiment: sentiment.sentiment,
+    defensivePremium: sentiment.defensivePremium
+  }
+}
+
+function portalCopyWithSentiment(locale: 'zh-CN' | 'en-US') {
+  return {
+    ...productText[locale].pages.intelligence.portal,
+    dashboard: dashboardCopyWithSentiment(locale)
+  }
+}
 import { marketIntelligenceAgents } from './agentPortalModel'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellInstant, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
@@ -110,7 +130,7 @@ describe('the old source drawer has no entry left', () => {
 })
 
 describe('crypto intelligence dashboard', () => {
-  const text = productText['zh-CN'].pages.intelligence.portal
+  const text = portalCopyWithSentiment('zh-CN')
 
   /** One dashboard whose only meaningful panel input is the score, for the gauge-only cases. */
   async function renderSentimentGauge(score: number, bucket: 'extreme-fear' | 'fear' | 'neutral' | 'greed' | 'extreme-greed') {
@@ -147,7 +167,7 @@ describe('crypto intelligence dashboard', () => {
     expect(dashboard).not.toMatch(/CryptoDashboardPreview|cryptoMarketReadIds|cryptoCheckIds|market-read|judgment|macro-card|check-step|calendar-rule|staticPreview|notAdvice|__as-of|preview/)
     expect(styles).not.toMatch(/market-read|judgment|macro-card|check-step|calendar-rule|__caveat|__workspace|__sidebar/)
     for (const locale of ['zh-CN', 'en-US'] as const) {
-      const dashboardText = productText[locale].pages.intelligence.portal.dashboard
+      const dashboardText = dashboardCopyWithSentiment(locale)
       // `AS OF` is only a defect as a baked-in date — the static preview printed `AS OF 2026-08-01
       // 18:05`. The rate rows legitimately print an observation date, and their English template says
       // `(as of {date})` with the date filled in at render time. The guard still catches any literal
@@ -226,7 +246,7 @@ describe('crypto intelligence dashboard', () => {
       cellEnabledIo: { read: pendingRead, readSelection: pendingSelection },
       dashboardFeedStatusClient: allSourcesEnabled,
       onConfigureSources: () => undefined, onManageSource: () => undefined,
-      text: productText['zh-CN'].pages.intelligence.portal.dashboard
+      text: dashboardCopyWithSentiment('zh-CN')
     })))
     await flush()
 
@@ -251,7 +271,7 @@ describe('crypto intelligence dashboard', () => {
       client: dashboardClient(), sentimentOptionsClient: sentimentOptionsClient(result), fundingRateClient: fundingRateClient(),
       openInterestClient: openInterestClient(), now: () => new Date(asOf),
       onConfigureSources: () => undefined, onManageSource: () => undefined,
-      text: productText['zh-CN'].pages.intelligence.portal.dashboard
+      text: dashboardCopyWithSentiment('zh-CN')
     })))
     await flush()
 
@@ -851,7 +871,7 @@ describe('crypto intelligence dashboard', () => {
     await act(async () => root?.render(createElement(CryptoIntelligenceDashboard, {
       client: dashboardClient(), sentimentOptionsClient: sentimentOptionsClient(), fundingRateClient: fundingRateClient(), openInterestClient: openInterestClient(),
       capitalConditionsClient: capitalConditionsClient(), now: () => new Date(asOf), onConfigureSources: () => undefined,
-      onManageSource: () => undefined, text: productText['en-US'].pages.intelligence.portal.dashboard
+      onManageSource: () => undefined, text: dashboardCopyWithSentiment('en-US')
     } as never)))
     await flush()
     const row = container.querySelector<HTMLElement>('.mi-crypto-dashboard__capital-positioning-row')!
@@ -1149,7 +1169,7 @@ async function flush(): Promise<void> {
  * 这类缺 import 的错因此看不见。以下用例一律把两个口注入，并用确定性微任务轮次推进（不 sleep）。
  */
 describe('host wiring: cells switched off and sources judged', () => {
-  const dashboardText = productText['zh-CN'].pages.intelligence.portal.dashboard
+  const dashboardText = dashboardCopyWithSentiment('zh-CN')
   const dataText = productText['zh-CN'].pages.intelligence.portal.data
   const readableSentiment = { state: 'available' as const, asOf, score: 22, bucket: 'extreme-fear' as const, observedAt: '2026-08-04T10:00:00.000Z' }
   const allEnabled = [
@@ -1548,7 +1568,7 @@ function skewPoints(count: number) {
 }
 
 describe('the defensive premium band', () => {
-  const dashboardText = productText['zh-CN'].pages.intelligence.portal.dashboard
+  const dashboardText = dashboardCopyWithSentiment('zh-CN')
 
   /** 偏斜还没接入时的复合查询结果：左半有读数、右半是「未接入」，结论走降级句。 */
   const notConnectedSkew = {
@@ -2470,7 +2490,7 @@ describe('the defensive premium band', () => {
 })
 
 describe('host wiring: capital cells, one row at a time', () => {
-  const dashboardText = productText['zh-CN'].pages.intelligence.portal.dashboard
+  const dashboardText = dashboardCopyWithSentiment('zh-CN')
   const dataText = productText['zh-CN'].pages.intelligence.portal.data
   const capitalSnapshot = {
     state: 'available' as const, asOf, conclusion: 'partial' as const, etf: { state: 'unavailable' as const },
@@ -2628,7 +2648,7 @@ describe('host wiring: each capital cell focuses its own cell', () => {
         { sourceId: 'alternative-fear-greed' as const, enabled: true, hasCredential: true }
       ] }) },
       onConfigureSources: () => undefined, onManageSource,
-      text: productText['zh-CN'].pages.intelligence.portal.dashboard,
+      text: dashboardCopyWithSentiment('zh-CN'),
       cellEnabledIo: { read: async () => ({ 'capital:stablecoin': false }) }
     } as never)))
     for (let round = 0; round < 20; round += 1) {
@@ -2637,7 +2657,7 @@ describe('host wiring: each capital cell focuses its own cell', () => {
     }
     const action = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__title-action')
     expect(action).not.toBeNull()
-    expect(action!.textContent).toBe(productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset.enableData)
+    expect(action!.textContent).toBe(dashboardCopyWithSentiment('zh-CN').crossAsset.enableData)
     await act(async () => action!.click())
     // 只证「点了有反应」；落点是哪个 cellId 见上面的 TODO(focus)。
     expect(onManageSource).toHaveBeenCalledTimes(1)
@@ -2667,7 +2687,7 @@ describe('the calendar entry opens the drawer, not a page', () => {
         eventType: 'economic-indicator', importance: 'high', scheduledAt: '2026-08-10T12:30:00.000Z',
         source: 'Narwhal', sourceObservedAt: '2026-08-04T09:00:00.000Z', coverage: 'observed-unverified'
       }] as never, sources: [] }),
-      text: productText['zh-CN'].pages.intelligence.portal.dashboard
+      text: dashboardCopyWithSentiment('zh-CN')
     })))
     await flush()
     expect(document.body.querySelector('.mk-minical')).toBeNull()
@@ -2686,7 +2706,7 @@ describe('the calendar entry opens the drawer, not a page', () => {
         eventType: 'economic-indicator', importance: 'high', scheduledAt: '2026-08-10T12:30:00.000Z',
         source: 'Narwhal', sourceObservedAt: '2026-08-04T09:00:00.000Z', coverage: 'observed-unverified'
       }] as never, sources: [] }),
-      text: productText['zh-CN'].pages.intelligence.portal.dashboard
+      text: dashboardCopyWithSentiment('zh-CN')
     })))
     await flush()
     // 抽屉以 portal 挂到 body（modal 档），不在看板容器里。
@@ -2718,7 +2738,7 @@ it('hands the injected calendar block down to the drawer, not just to its own pr
     calendarBlock: createElement('div', { 'data-test-calendar-block': '' }, '接下来要看的'),
     calendarEventTitles: { cpi: 'CPI' },
     readCalendarMonth: async () => ({ events: [] as never, sources: [] }),
-    text: productText['zh-CN'].pages.intelligence.portal.dashboard
+    text: dashboardCopyWithSentiment('zh-CN')
   })))
   await flush()
   expect(document.body.querySelector('[data-drawer-calendar-block] [data-test-calendar-block]')).not.toBeNull()

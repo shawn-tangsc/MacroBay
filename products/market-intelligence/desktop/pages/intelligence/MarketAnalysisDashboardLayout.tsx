@@ -14,7 +14,7 @@ import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
 import type { CalendarCardReactionReader } from '@capabilities/event-watch/ui'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import { findOpenTimelineEntry } from './analysisTimelineEntryLookup'
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
+import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
 import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
@@ -150,7 +150,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
    */
   const drawerTier: MarketAnalysisDrawerTier = 'full'
   // 视图切换的键：与界面原来的「市场看板 / 数字货币解读 Agent」逐字一致，只是不再从已解析的句子回填。
-  const resolveWorkspaceText = useProductTextKey()
+  const resolveWorkspaceText = useProductOrSentimentTextKey()
   const [binding, setBinding] = useState<AnalysisWorkspaceBinding>()
   const [selectionState, setSelectionState] = useState<AnalysisSelectionState>('none')
   const [openEntryId, setOpenEntryId] = useState<string>()
