@@ -18,7 +18,7 @@ import { resetAnalysisDiagnosticLog } from './analysisDiagnosticLog'
  * 第一段按这个次序回放（模型只会答最后一条 q1 的新闻），第二段走生产接线，
  * 证明整条链在车道上不再被插队。
  */
-vi.mock('./newsInterpretationRoundsRun', () => ({
+vi.mock('@capabilities/intelligence/analysis/newsInterpretationRoundsRun', () => ({
   runNewsInterpretationRounds: async (input: {
     runId: string
     snapshot: { subject: string }
@@ -48,6 +48,7 @@ vi.mock('./newsInterpretationRoundsRun', () => ({
 
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 type RecordedCall = Readonly<{ runId: string; question: number; subject: string }>
 
@@ -141,11 +142,11 @@ describe('新闻多问链走会话车道', () => {
 
     const [first, second] = await Promise.all([
       newsRoundsWiringOf({
-        run: newsRun('mi-ar-fupeng'), authorInvocation: author,
+        run: newsRun('mi-ar-fupeng'), catalog: productSourceCatalogReader, authorInvocation: author,
         snapshot: snapshotOf('Fupeng-AI'), timeoutMs: 1_000
       }),
       newsRoundsWiringOf({
-        run: newsRun('mi-ar-james'), authorInvocation: author,
+        run: newsRun('mi-ar-james'), catalog: productSourceCatalogReader, authorInvocation: author,
         snapshot: snapshotOf('JamesWynn-balance'), timeoutMs: 1_000
       })
     ])

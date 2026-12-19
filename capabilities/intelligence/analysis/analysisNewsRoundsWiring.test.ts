@@ -13,7 +13,8 @@ vi.mock('./newsInterpretationRoundsRun', () => ({
 }))
 
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
-import { analysisToolBudgetPolicy } from './analysisToolBudget'
+import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run'
+const catalog = { get: () => undefined } as never
 
 /**
  * 工具预算的接线（用户 2026-12-12：申猴是带工具的 agent）。
@@ -37,7 +38,7 @@ describe('新闻解读的工具预算账', () => {
       return { ok: true, paragraphs: { summary: 'a', change: 'b', causalChain: 'c' }, body: {}, calls: 3 }
     })
 
-    const outcome = await newsRoundsWiringOf({ run: newsRun, authorInvocation, snapshot, timeoutMs: 1_000 })
+    const outcome = await newsRoundsWiringOf({ run: newsRun, catalog: catalog, authorInvocation, snapshot, timeoutMs: 1_000 })
 
     expect(outcome).toMatchObject({ ok: true, calls: 3 })
     expect(begin).toHaveBeenCalledWith({ runId: 'mi-ar-1', budget: analysisToolBudgetPolicy })
@@ -49,7 +50,7 @@ describe('新闻解读的工具预算账', () => {
     begin.mockClear()
     rounds.mockImplementation(async () => { throw new Error('boom') })
 
-    await expect(newsRoundsWiringOf({ run: newsRun, authorInvocation, snapshot, timeoutMs: 1_000 })).rejects.toThrow('boom')
+    await expect(newsRoundsWiringOf({ run: newsRun, catalog: catalog, authorInvocation, snapshot, timeoutMs: 1_000 })).rejects.toThrow('boom')
     expect(begin).toHaveBeenCalledTimes(1)
     expect(end).toHaveBeenCalledTimes(1)
   })
@@ -60,7 +61,7 @@ describe('新闻解读的工具预算账', () => {
     rounds.mockClear()
 
     const outcome = await newsRoundsWiringOf({
-      run: { id: 'mi-ar-2', analysisKind: 'market' }, authorInvocation, snapshot, timeoutMs: 1_000
+      run: { id: 'mi-ar-2', analysisKind: 'market' }, catalog: catalog, authorInvocation, snapshot, timeoutMs: 1_000
     })
 
     expect(outcome).toBeUndefined()
@@ -85,7 +86,7 @@ describe('新闻解读的工具预算账', () => {
       }
     }
 
-    const pending = newsRoundsWiringOf({ run: newsRun, authorInvocation: queuedAuthor, snapshot, timeoutMs: 1_000 })
+    const pending = newsRoundsWiringOf({ run: newsRun, catalog: catalog, authorInvocation: queuedAuthor, snapshot, timeoutMs: 1_000 })
     await Promise.resolve()
     expect(begin).not.toHaveBeenCalled()
     expect(rounds).not.toHaveBeenCalled()

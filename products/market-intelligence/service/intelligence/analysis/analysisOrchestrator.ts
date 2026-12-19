@@ -321,6 +321,7 @@ export function createAnalysisOrchestrator(
       const newsEventKind = newsTriggerItemId === undefined ? undefined : deps.newsEventKindOf?.(newsTriggerItemId)
       const newsRounds = await newsRoundsWiringOf({
         run: runRecord,
+        catalog: productSourceCatalogReader,
         holdsConversationLane: laneHeld,
         authorInvocation: newsRoundsInvocationWithIo(authorInvocation, {
           runId: runRecord.id,

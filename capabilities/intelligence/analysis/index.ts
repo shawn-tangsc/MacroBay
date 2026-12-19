@@ -212,3 +212,17 @@ export {
   WEIGHTED_SCORE_ITEMS,
   type WeightedScoreItem
 } from './newsWeightedScore'
+export {
+  newsAudienceForRecord,
+  newsBrevityRules,
+  runNewsInterpretationRounds,
+  type NewsRoundInvokeText,
+  type NewsRoundOutcome
+} from './newsInterpretationRoundsRun'
+export {
+  failMonkeyWork,
+  newsRoundsWiringOf,
+  publishMonkeyWork,
+  type MonkeyWorkSink,
+  type NewsRoundsWiring
+} from './analysisNewsRoundsWiring'
