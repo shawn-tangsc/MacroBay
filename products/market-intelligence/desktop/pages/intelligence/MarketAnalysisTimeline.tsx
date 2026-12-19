@@ -37,6 +37,7 @@ import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisR
 import { AnalysisTriggerStatusLine, type MarketAnalysisTriggerStatusText, type TriggerOriginNames } from './AnalysisTriggerStatusLine'
 import { TimelineRowBody } from './TimelineNarrativeBlocks'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
+import { endedAttemptSentenceOf } from './analysisAttemptEndedLine'
 
 export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   /** The calm status shown when a refresh had nothing to do because an analysis already exists. */
@@ -80,6 +81,8 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   analysisStillRunning: string
   /** 这次刷新没读出来、旧条目还在：说清屏幕上是上一次的读数。 */
   analysisRefreshStale: string
+  /** 失败明细码的句子表（productText 的 `analysisTimeline.failure.details`，含 `restart-expired` 等）。 */
+  failure?: Readonly<{ details?: Readonly<Record<string, string>> }>
   analysisServiceNotReady: string
   /** 请求被拒是因为没有可用的模型：一次冻结都没排，读者要去看模型设置。 */
   analysisProviderNotReady: string
@@ -183,11 +186,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
   // 非失败终态（stale/skipped/cancelled/superseded）：中性 status 行，有原因就带上，绝不画成失败。
-  const endedAttemptSentence = endedAttempt === undefined
-    ? undefined
-    : [text.attemptFailed, endedAttempt.failureCode === null || endedAttempt.failureCode === undefined ? undefined : text.failureReasons[endedAttempt.failureCode]]
-      .filter((part): part is string => part !== undefined && part !== '')
-      .join('：')
+  const endedAttemptSentence = endedAttemptSentenceOf(endedAttempt, text.attemptFailed, text.failureReasons, text.failure?.details)
   // While a run is in flight the action is unavailable, so its label stays the request it was:
   // it used to become the whole queued sentence, which duplicated the status line below it and
   // re-widened the button on every request.

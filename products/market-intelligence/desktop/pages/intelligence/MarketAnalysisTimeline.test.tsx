@@ -140,7 +140,12 @@ describe('MarketAnalysisTimeline', () => {
   })
 
   it('非失败终态（stale/skipped）用中性 status 行，不画失败横幅（2026-12-20）', async () => {
-    for (const [status, failureCode] of [['stale', 'analysis-event-stale'], ['skipped', 'analysis-news-score-below-threshold']] as const) {
+    for (const [status, failureCode, expectedReason] of [
+      ['stale', 'analysis-event-stale', text.failureReasons['analysis-event-stale']],
+      ['skipped', 'analysis-news-score-below-threshold', text.failureReasons['analysis-news-score-below-threshold']],
+      // 重启对账的 stale 不是事件过时效：用 productText 的 details['restart-expired']。
+      ['stale', 'restart-expired', text.failure.details['restart-expired']]
+    ] as const) {
       const invoke = vi.fn(async (_product: string, method: string) => {
         if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [], nextCursor: null }
         if (method === 'marketAnalysis.getLatestAttempt') return { id: `mi-ar-${status}`, status, failureCode, queuedAt: asOf, evidenceCount: 0 }
@@ -156,7 +161,8 @@ describe('MarketAnalysisTimeline', () => {
       const statusLine = Array.from(container.querySelectorAll('p[role="status"]'))
         .map(node => node.textContent ?? '')
         .find(text => text.includes(productText['zh-CN'].pages.intelligence.portal.analysisTimeline.attemptFailed))
-      expect(statusLine, status).toContain(text.failureReasons[failureCode])
+      expect(statusLine, `${status}:${failureCode}`).toContain(expectedReason)
+      if (failureCode === 'restart-expired') expect(statusLine, status).not.toContain('事件已过时效')
       await act(async () => root?.unmount())
       root = undefined
       container.remove()

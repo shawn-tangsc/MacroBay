@@ -73,6 +73,18 @@ describe('殿行人话：真失败与正常跳过都有原因，不再落「未�
       expect(sentence, code).not.toBe('')
     }
   })
+
+  it('五个码用产品经理 2026-12-20 定稿逐字；restart-expired 不读成事件过时效', () => {
+    expect(analysisFailureSentenceOf('analysis-unsafe-output', undefined)).toBe('这一版结论里有不该出现的内容，没有发布。')
+    expect(analysisFailureSentenceOf('analysis-insufficient-data', undefined)).toBe('这次能拿到的证据不够，分析没有做成。')
+    expect(analysisFailureSentenceOf('analysis-archive-unavailable', undefined)).toBe('这次要用的原始记录读不到（归档暂不可用），分析没有开始。')
+    expect(analysisFailureSentenceOf('analysis-prediction-unsupported-condition', undefined)).toBe('这一版给的条件目前没法按规则核验，分析没有完成。')
+    expect(analysisFailureSentenceOf('analysis-not-available', undefined)).toBe('这份分析现在没有可读的结果，可能还没生成，也可能已不在。')
+    // 重启对账的过期：说清是重启过期，不说事件过时效。
+    const restart = analysisFailureSentenceOf('restart-expired', 'restart-expired')
+    expect(restart).toBe('重启后这次分析已过期，没有再补跑。')
+    expect(restart).not.toContain('事件已过时效')
+  })
 })
 
 /**
