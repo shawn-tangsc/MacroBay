@@ -252,6 +252,12 @@ export { macroIndicatorDeviationFactOf, macroIndicatorDeviationFacts } from './m
 export type { MacroIndicatorDeviationFact } from './macro-calendar/macroIndicatorDeviationFact'
 
 export { macroReleaseTriggerFactsVerdict, macroReleaseMissingFieldRule } from './analysis/macroReleaseTriggerFacts'
+export {
+  marketAnalysisCalendarUpdateTriggerPolicy,
+  requestMarketAnalysisForCalendarUpdate
+} from './analysis/marketAnalysisCalendarUpdateTrigger'
+export type { CalendarRefreshRow, MarketAnalysisCalendarUpdateResult } from './analysis/marketAnalysisCalendarUpdateTrigger'
+
 export type { MacroReleaseRuleNotApplicable, MacroReleaseTriggerFactsVerdict } from './analysis/macroReleaseTriggerFacts'
 
 export { reconcileCalendarImportance } from './macro-calendar/marketCalendarImportanceReconciliation'
