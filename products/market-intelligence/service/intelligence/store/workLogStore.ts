@@ -23,7 +23,7 @@ import {
   type WorkLogEventKind
 } from '@platform/agent-hall/contracts/workLog'
 import { zodiacActorKeys, type ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
-import { ensureProductWorkLogActorDeclarations } from '../agent-hall/workLogActorDeclarations'
+import { ensureCapabilityWorkLogActorDeclarations } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
 import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
@@ -68,10 +68,10 @@ export function createWorkLogSchema(database: DatabaseSync): void {
 }
 
 /**
- * 12 只生肖的 actor 声明由各能力包携带、这里只做装配注册（C8）；模块求值即注册一次。
+ * 12 只生肖的 actor 声明由各能力包携带、平台从生成汇总里注册（C8）；模块求值即注册一次。
  * 通用层固定角色声明由平台自动登记，不在这里重复注册。
  */
-ensureProductWorkLogActorDeclarations()
+ensureCapabilityWorkLogActorDeclarations()
 
 /** 名册策略：写校验与 lead 口径都来自能力注册表的同一份名册（C3/C8）。 */
 function agentHallActorPolicy(): WorkLogActorPolicy {

@@ -1,7 +1,7 @@
 import { agentRoles } from '../../../contracts/agentRoleCatalog'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
-import { productWorkLogActorOf } from '../agent-hall/workLogActorDeclarations'
+import { capabilityWorkLogActorOf } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 
 /**
  * 「谁」与「哪一类的标题键」的**唯一推导**（写点 §5 第 1 条）：
@@ -33,5 +33,5 @@ export function workLogActorForTrigger(triggerKey: string, moduleId?: string | n
  * 这里不拼句子：标题句子在文案表，库里只存键与参数。
  */
 export function titleKeyOf(actorKey: ZodiacActorKey, suffix: string): string | undefined {
-  return productWorkLogActorOf(actorKey).titleKeys.find((key) => key.endsWith(suffix))
+  return capabilityWorkLogActorOf(actorKey).titleKeys.find((key) => key.endsWith(suffix))
 }

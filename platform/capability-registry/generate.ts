@@ -3,7 +3,8 @@ import { dirname, join, resolve } from 'node:path'
 
 import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
 import {
-  renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile
+  renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
+  renderCapabilityWorkLogActorsFile
 } from './render'
 import { validateCapabilityManifests } from './validate'
 
@@ -13,12 +14,15 @@ export const CAPABILITY_REGISTRY_PATH = 'capabilities/generated/capabilityRegist
 export const CAPABILITY_SETTINGS_LOADERS_PATH = 'capabilities/generated/capabilitySettingsLoaders.ts'
 /** 渲染层能力入口装载表（按 `surfaces[].component` 懒加载各包 `ui/index.ts` 的薄入口）。 */
 export const CAPABILITY_SURFACE_LOADERS_PATH = 'capabilities/generated/capabilitySurfaceLoaders.ts'
+/** 能力包工作记录 actor 声明汇总（按主代理人顺序排）。 */
+export const CAPABILITY_WORK_LOG_ACTORS_PATH = 'capabilities/generated/capabilityWorkLogActors.ts'
 
 export interface BuildCapabilityRegistryResult {
   capabilities: readonly DiscoveredCapability[]
   content: string
   settingsLoadersContent: string
   surfaceLoadersContent: string
+  workLogActorsContent: string
 }
 
 export interface GenerateCapabilityRegistryOptions {
@@ -30,6 +34,7 @@ export interface GenerateCapabilityRegistryResult {
   filePath: string
   settingsLoadersFilePath: string
   surfaceLoadersFilePath: string
+  workLogActorsFilePath: string
   changed: boolean
   capabilityIds: readonly string[]
 }
@@ -42,7 +47,8 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     capabilities,
     content: renderCapabilityRegistryFile(capabilities),
     settingsLoadersContent: renderCapabilitySettingsLoadersFile(capabilities),
-    surfaceLoadersContent: renderCapabilitySurfaceLoadersFile(capabilities)
+    surfaceLoadersContent: renderCapabilitySurfaceLoadersFile(capabilities),
+    workLogActorsContent: renderCapabilityWorkLogActorsFile(capabilities)
   }
 }
 
@@ -54,11 +60,12 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
 export async function generateCapabilityRegistry(
   options: GenerateCapabilityRegistryOptions
 ): Promise<GenerateCapabilityRegistryResult> {
-  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent } = await buildCapabilityRegistry(options.workspaceRoot)
+  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent } = await buildCapabilityRegistry(options.workspaceRoot)
   const outputDir = options.outputDir ?? join(options.workspaceRoot, 'capabilities/generated')
   const filePath = resolve(outputDir, 'capabilityRegistry.ts')
   const settingsLoadersFilePath = resolve(outputDir, 'capabilitySettingsLoaders.ts')
   const surfaceLoadersFilePath = resolve(outputDir, 'capabilitySurfaceLoaders.ts')
+  const workLogActorsFilePath = resolve(outputDir, 'capabilityWorkLogActors.ts')
   mkdirSync(dirname(filePath), { recursive: true })
   const writeIfChanged = (path: string, next: string): boolean => {
     const previous = existsSync(path) ? readFileSync(path, 'utf8') : undefined
@@ -69,11 +76,13 @@ export async function generateCapabilityRegistry(
   const registryChanged = writeIfChanged(filePath, content)
   const loadersChanged = writeIfChanged(settingsLoadersFilePath, settingsLoadersContent)
   const surfaceLoadersChanged = writeIfChanged(surfaceLoadersFilePath, surfaceLoadersContent)
+  const workLogActorsChanged = writeIfChanged(workLogActorsFilePath, workLogActorsContent)
   return {
     filePath,
     settingsLoadersFilePath,
     surfaceLoadersFilePath,
-    changed: registryChanged || loadersChanged || surfaceLoadersChanged,
+    workLogActorsFilePath,
+    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged,
     capabilityIds: capabilities.map((entry) => entry.capabilityId)
   }
 }

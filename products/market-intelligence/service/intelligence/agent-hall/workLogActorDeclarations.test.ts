@@ -8,9 +8,9 @@ import {
   workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints
 } from '@platform/agent-hall/contracts/workLog'
 import { zodiacActorKeys } from '../../../contracts/zodiacActorKeys'
-import { productWorkLogActorDeclarations } from './workLogActorDeclarations'
+import { capabilityWorkLogActorDeclarations } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 
-const workLogActors = productWorkLogActorDeclarations
+const workLogActors = capabilityWorkLogActorDeclarations
 const enabledWorkLogActors = workLogActors.filter((actor) => actor.enabled)
 
 /**

@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
-  CAPABILITY_SURFACE_LOADERS_PATH,
+  CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH,
   discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
-  renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile
+  renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
+  renderCapabilityWorkLogActorsFile
 } from '@platform/capability-registry'
 
 /**
@@ -34,7 +35,7 @@ describe('G8 capability registry consistency guard', () => {
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -63,6 +64,14 @@ describe('G8 capability registry consistency guard', () => {
       '能力入口装载表与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
     ).toBe(surfaceLoadersContent)
     expect(actualSurfaceLoaders).toContain('export const capabilitySurfaceLoaders =')
+    const workLogActorsPath = join(process.cwd(), CAPABILITY_WORK_LOG_ACTORS_PATH)
+    expect(existsSync(workLogActorsPath), '缺少生成的 capabilityWorkLogActors.ts').toBe(true)
+    const actualWorkLogActors = readFileSync(workLogActorsPath, 'utf8')
+    expect(
+      actualWorkLogActors,
+      '工作记录 actor 声明汇总与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(workLogActorsContent)
+    expect(actualWorkLogActors).toContain('export const capabilityWorkLogActorDeclarations =')
   })
 
   it('generator is idempotent: second run writes nothing', async () => {
@@ -73,11 +82,13 @@ describe('G8 capability registry consistency guard', () => {
       const afterFirst = readFileSync(first.filePath, 'utf8')
       const loadersAfterFirst = readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')
       const surfaceLoadersAfterFirst = readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')
+      const workLogActorsAfterFirst = readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')
       const second = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
       expect(second.changed).toBe(false)
       expect(readFileSync(first.filePath, 'utf8')).toBe(afterFirst)
       expect(readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')).toBe(loadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')).toBe(surfaceLoadersAfterFirst)
+      expect(readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')).toBe(workLogActorsAfterFirst)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -132,6 +143,34 @@ describe('G8 capability registry consistency guard', () => {
       `  "demo/cfg-2": () => ${load}"@capabilities/demo/ui").then((module) => module.Other)`
     )
     expect(content).toContain('as const satisfies Readonly<Record<string, () => Promise<unknown>>>')
+  })
+
+  it('renders work log actor declarations in lead order and skips packages without one', () => {
+    const content = renderCapabilityWorkLogActorsFile([
+      {
+        capabilityId: 'late',
+        directory: '/tmp/late',
+        manifestPath: '/tmp/late/capability.manifest.ts',
+        manifest: { id: 'late', version: 1, name: { 'zh-CN': '后', 'en-US': 'Late' }, agents: [{ id: 'late-lead', role: 'lead', order: 20 }] },
+        workLogActorExport: 'lateActorDeclaration'
+      },
+      {
+        capabilityId: 'no-actor',
+        directory: '/tmp/no-actor',
+        manifestPath: '/tmp/no-actor/capability.manifest.ts',
+        manifest: { id: 'no-actor', version: 1, name: { 'zh-CN': '无', 'en-US': 'None' }, agents: [{ id: 'none-lead', role: 'lead', order: 5 }] }
+      },
+      {
+        capabilityId: 'early',
+        directory: '/tmp/early',
+        manifestPath: '/tmp/early/capability.manifest.ts',
+        manifest: { id: 'early', version: 1, name: { 'zh-CN': '先', 'en-US': 'Early' }, agents: [{ id: 'early-lead', role: 'lead', order: 10 }] },
+        workLogActorExport: 'earlyActorDeclaration'
+      }
+    ])
+    expect(content).toContain('import { earlyActorDeclaration } from "@capabilities/early/capability.manifest"')
+    expect(content.indexOf('earlyActorDeclaration }')).toBeLessThan(content.indexOf('lateActorDeclaration }'))
+    expect(content).not.toContain('no-actor')
   })
 
   it('renders an empty settings loaders table when no package declares settings', () => {

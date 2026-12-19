@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import { workLogPolicy, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
 import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
-import { productWorkLogActorDeclarations, productWorkLogActorOf } from '../agent-hall/workLogActorDeclarations'
+import { capabilityWorkLogActorDeclarations, capabilityWorkLogActorOf } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
@@ -235,7 +235,7 @@ describe('mi_work_log：一行 = 一次状态变化', () => {
     const db = database()
     const store = createWorkLogStore(db)
     const appended = store.appendWorkLog(aiAction())
-    const declaration = productWorkLogActorOf('zodiac-rat')
+    const declaration = capabilityWorkLogActorOf('zodiac-rat')
 
     expect(appended.payloadSchemaVersion).toBe(declaration.payloadSchemaVersion)
     const row = rows(db)[0]!
@@ -314,9 +314,9 @@ describe('mi_work_log：SQL CHECK 是判据（绕过写者直接插）', () => {
 
   it('12 个合法 actor_key 全部被 CHECK 接受（灰的两只也认识）', () => {
     const db = seeded()
-    for (const actor of productWorkLogActorDeclarations) rawInsert(db, { actorKey: actor.actorKey })
+    for (const actor of capabilityWorkLogActorDeclarations) rawInsert(db, { actorKey: actor.actorKey })
     const accepted = new Set(rows(db).map((row) => String(row.actor_key)))
-    expect(accepted).toEqual(new Set(productWorkLogActorDeclarations.map((actor) => actor.actorKey)))
+    expect(accepted).toEqual(new Set(capabilityWorkLogActorDeclarations.map((actor) => actor.actorKey)))
   })
 
   it('(work_key, revision) 唯一：同一次工作的同一个 revision 不许两行', () => {
