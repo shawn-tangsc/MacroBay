@@ -163,7 +163,7 @@ export const NEWS_MAGNITUDE_CLASS_ANCHORS: Readonly<Partial<Record<NewsSentiment
   })
 
 
-/** 通用兜底（不按类）：四个小项的字面判据（产品经理 2026-12-15 清单）。 */
+/** 通用兜底（不按类）：五个小项的字面判据（产品经理 2026-12-15 清单）。 */
 export const NEWS_MAGNITUDE_GENERAL_ANCHORS: readonly string[] = [
   'S1 规模：0 原文没有任何金额或数量（纯定性）；1 不到 1000 万美元；2 1000 万–1 亿美元；3 1 亿美元以上。只看原文写出的金额，不按主体级别推。',
   'S2 波及范围：0 单一项目内部；1 一个平台或一个币种；2 一个板块（一类资产、一类平台）；3 跨市场或跨资产类别。',
@@ -174,7 +174,27 @@ export const NEWS_MAGNITUDE_GENERAL_ANCHORS: readonly string[] = [
   '只有明确超过 72 小时才给 0；时间算不出来（题面 published_at 也是 unknown、原文又没写）就把 S5= 留空，不要猜、不要填 0。'
 ]
 
-/** 回答格式：6 行、每行一个键值；S1–S4 每行后面跟一句依据（`|` 之后）。 */
+/**
+ * 五个小项「没有对应事实时怎么给 0」（2026-12-20，用户定「失败两个字只能是真的失败」）。
+ *
+ * 事故：一篇没写金额的铜矿新闻，模型照着旧题面最后一句「判不出哪一项就把等号后留空」
+ * 答了 `S1= | 原文没有金额…`，而解析要求 S1–S5 全是 0–3 的整数，于是 `score-missing` 整单失败。
+ * 题面自己教了让解析必然拒绝的写法，这是题面的错，不是模型的错。
+ *
+ * 现在每个小项的「没有事实」都落到它自己的 0 档；只有真的读不到新闻内容（整条判不了）才留空，
+ * 且必须在依据里写明读不到什么。**解析的严格口径不动**：缺任何一项仍拼不出分、不拿缺项当 0。
+ */
+export const NEWS_MAGNITUDE_MISSING_FACT_GUIDANCE: readonly string[] = [
+  '【原文给不出对应事实时：按 0 档给，不许留空（五个小项都必须是 0–3 的整数）】',
+  'S1：原文没有金额或数量（纯定性）→ S1=0；不要因为「原文没有金额」就留空。',
+  'S2：原文看不出波及范围、只能算一个项目内部 → S2=0；没有比「一个项目内部」更广的事实就不往上猜。',
+  'S3：原文看不出改变了什么、只是一次性事件 → S3=0。',
+  'S4：原文没有「首次 / 破纪录 / 多年未见」的事实 → S4=0（日常）。',
+  'S5：原文没写事件发生时间 → 按题面 published_at 算（见上面 S5 两条），时间完全算不出来才留空。',
+  '只有真的读不到新闻内容、整条判不了时，才把读不到的那一项留空，并在 `|` 后写明读不到什么（例如 `S1= | 读不到正文`）；不要把「没读到」写成 0。'
+]
+
+/** 回答格式：7 行、每行一个键值；S1–S5 每行后面跟一句依据（`|` 之后）。 */
 export const IMPACT_GRADE_ANSWER_FORMAT = [
   'S1=0-3 | 一句依据',
   'S2=0-3 | 一句依据',
@@ -188,7 +208,7 @@ export const IMPACT_GRADE_ANSWER_FORMAT = [
 /**
  * 拼量级那一问的 system 消息（用户 2026-12-15 改清单式）。
  *
- * 顺序：答题格式 → 四个小项判据 → 该类参考（有才拼）→ 两个独立字段 → 硬话。
+ * 顺序：答题格式 → 五个小项判据 → 缺事实怎么给 0 → 该类参考（有才拼）→ 两个独立字段 → 硬话。
  * `eventKind` 缺席或该类空着时只给通用判据——**不报错、不猜类**。
  */
 export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined): string {
@@ -197,7 +217,8 @@ export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined
     ...IMPACT_GRADE_ANSWER_FORMAT,
     '',
     '【五个小项，各 0–3 的整数；S1–S5 后面 `|` 之后写一句依据（原文里有什么支撑这个分）】',
-    ...NEWS_MAGNITUDE_GENERAL_ANCHORS
+    ...NEWS_MAGNITUDE_GENERAL_ANCHORS,
+    ...NEWS_MAGNITUDE_MISSING_FACT_GUIDANCE
   ]
   const anchor = eventKind === undefined ? undefined : NEWS_MAGNITUDE_CLASS_ANCHORS[eventKind]
   if (anchor !== undefined) {
@@ -219,7 +240,7 @@ export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined
     '【两个独立字段，不参与上面的小项、也不许换算进任何一项】',
     'systemic：这条新闻的主体是不是系统节点——央行/主权机构、头部交易所、主流稳定币发行方、BTC/ETH 本身、大型上市公司。只判主体，不判影响。',
     'sensitivity：市场会不会因此重新估值。高＝会改仓位或定价；中＝会讨论但不改仓；低＝与市场基本无关。',
-    '五个小项各判各的整数，互不推导。判不出哪一项就把等号后留空（例如 S2= ），不要编一个数。'
+    '五个小项各判各的整数，互不推导。原文没有对应事实就按 0 档给（例如没写金额给 S1=0），不要留空，不要编一个数；只有真的读不到新闻内容、整条判不了时才留空并写明读不到什么。'
   )
   return lines.join('\n')
 }
