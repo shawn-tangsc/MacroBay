@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 /**
- * 退役旧分析表的核心（S5 一次性脚本复用；`scripts/retire-legacy-analysis-tables.mts` 只是它的 CLI）。
+ * 退役旧分析表的核心（S5 一次性脚本复用；`capabilities/data-sources/tools/retire-legacy-analysis-tables.mts` 只是它的 CLI）。
  *
  * 顺序就是安全顺序，别在调用处调换：
  * `wal_checkpoint(truncate)` → 整库备份 → 五张表逐张 `count(*)` → 按依赖顺序 `DROP` →

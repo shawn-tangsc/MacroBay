@@ -155,3 +155,4 @@ export { frequencyReadoutView, readSourceCadence, type FrequencyNext, type Frequ
 export type { CollectionPolicyLabels, CollectionPolicyNotConfigurable } from './application/configView/collectionPolicyLabels'
 export type * from './contracts/sourcesUiPorts'
 export type { SourceCatalogReader, SourceItemReader } from './application/sourceRegistryPorts'
+export { RETIRED_ANALYSIS_TABLES, retireLegacyAnalysisTables, type LegacyRetirementReport } from './store/legacyTableRetirement'
