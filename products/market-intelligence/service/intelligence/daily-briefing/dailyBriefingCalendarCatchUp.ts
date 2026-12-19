@@ -2,13 +2,14 @@ import {
   isMarketCalendarFreshness,
   isMarketCalendarRefreshNowResult,
   type MarketCalendarCollectionFreshness,
-  type MarketCalendarFreshness,
-  type MarketCalendarWriteFailureView
+  type MarketCalendarFreshness
 } from '@capabilities/event-watch/browser'
 import { calendarFeedRegistry } from '@capabilities/event-watch/browser'
 import { sourceJobIds } from '../application/sourceJobRegistration'
 import { BRIEFING_CALENDAR_STALE_AFTER_MS } from './dailyBriefingMacroEmptyReason'
 import { isCurrentWriteFailure } from '@capabilities/event-watch'
+import type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from '@capabilities/briefing'
+export type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from '@capabilities/briefing'
 
 /**
  * The calendar catch-up a run performs before it judges freshness (acceptance `A0.8`, plan B).
@@ -66,42 +67,7 @@ export function briefingCalendarCatchUpSourceIds(registeredDefinitionIds: Readon
     .map(feed => feed.feedId)
 }
 
-export type BriefingCalendarCatchUp = Readonly<{
-  /**
-   * `unknown` is the fourth kind of "we do not know": the command was accepted but answered with a
-   * shape the contract does not name (today's queue-triggered catch-up answers `completed`, which is
-   * the old synchronous verdict). It is **not** a failed collection — nothing failed, we simply did
-   * not learn the outcome — so the reader must not be told "the collection failed". The freshness
-   * reading taken after the trigger is what decides the sentence.
-   */
-  state: 'skipped' | 'no-registered-jobs' | 'collected' | 'unchanged' | 'failed' | 'timeout' | 'unknown'
-  /** Only meaningful on `timeout`: how long we actually waited. */
-  timeoutMs?: number
-  /**
-   * Only on `skipped`: 为什么没补。`already-caught-up-this-period` = 本期内已经补过一次（策略跳过，
-   * 不是失败）；`write-failed` = 采到了但写不进库，再采一次也不会写进去（写入侧的问题）。
-   */
-  reasonCode?: 'already-caught-up-this-period' | 'write-failed'
-  failureCode?: string
-}>
 
-/**
- * What the run learned about the calendar, in the shape the reason codes are decided from.
- *
- * `not-wired` and `unavailable` are deliberately distinct here even though both reach the reader as
- * "not readable": one is a build-time wiring gap that a test constructs on purpose, the other is a
- * run-time failure. Collapsing them would hide the first forever.
- */
-export type BriefingCalendarFreshnessReading = Readonly<{
-  state: 'available' | 'unavailable' | 'not-wired' | 'source-disabled'
-  lastCollectedAt?: string
-  /** The latest attempt across the feeds, whatever its verdict; `lastAttemptFailed` pairs with it. */
-  lastAttemptAt?: string
-  lastAttemptFailed?: boolean
-  /** 写入侧的最近一次失败；契约里的可选键，缺席 = 没失败（或缺席即老数据）。 */
-  writeFailure?: MarketCalendarWriteFailureView
-  catchUp?: BriefingCalendarCatchUp
-}>
 
 export type BriefingCalendarCatchUpDeps = Readonly<{
   /** The read-only freshness port. Absent means this build never wired the calendar runtime. */

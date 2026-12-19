@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BriefingGenerationTrace, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import type { BriefingGenerationTrace, DailyBriefingDocument } from '../contracts/dailyBriefing'
 
 /**
  * 自动发布时**把导读交给通知层**。

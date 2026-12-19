@@ -36,3 +36,11 @@ export {
   dailyBriefingAiSettingsPolicy,
   normalizeDailyBriefingAiSettings
 } from './schema/dailyBriefingAiSettings'
+
+/* 日报两语总文案与共享发布时刻词。 */
+export { dailyBriefingText } from './i18n/dailyBriefingText'
+export { releaseTimeWords } from './i18n/releaseTimeWords'
+
+export * from './contracts/briefingIdentity'
+export { briefingNotificationCopy } from './i18n/briefingNotificationCopy'
+export type { BriefingCalendarCatchUp, BriefingCalendarFreshnessReading } from './contracts/briefingCalendarFreshness'
