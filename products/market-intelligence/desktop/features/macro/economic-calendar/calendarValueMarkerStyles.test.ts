@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  * **它是样式表文本棘轮**：`vitest` 不处理 CSS，断言计算值只会是假绿；行为证据是上面那份定稿本身
  * （界面设计逐条给的），真机观感归用户。
  */
-const css = readFileSync(new URL('./economicCalendar.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readFileSync(new URL('../../../../../../capabilities/event-watch/ui/economic-calendar/economicCalendar.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const rule = (selector: string): string => {
   const match = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} \\{([^}]*)\\}`, 'u').exec(css)
   expect(match, `${selector} 没有样式规则`).not.toBeNull()

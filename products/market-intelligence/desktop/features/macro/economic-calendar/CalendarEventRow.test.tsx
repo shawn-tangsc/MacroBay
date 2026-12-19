@@ -23,7 +23,7 @@ const MOUNT_TIMEOUT_MS = 20_000
 // runs alone. The fix belongs here, not in the global limit: that five-second signal is what
 // catches a real slowdown. Raise it per file, with the reason written down.
 it('declares uniform six-row day geometry through feature-local layout tokens', () => {
-  const css = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
   for (const rule of ['--mi-calendar-day-height: 200px', '--mi-calendar-row-height: 22px', '--mi-calendar-title-size: 12px',
     '--mi-calendar-time-size: 11px', '--mi-calendar-time-width: 40px', '--mi-calendar-date-size: 13px', '--mi-calendar-day-padding: 8px']) expect(css).toContain(rule)
   expect(css).toMatch(/\.mi-economic-calendar__day\s*\{[^}]*height: var\(--mi-calendar-day-height\)/)
@@ -33,7 +33,7 @@ it('declares uniform six-row day geometry through feature-local layout tokens', 
 it('centers the day number inside the current-day marker on both axes', () => {
   // The marker is a fixed 22px square while its number is 13px, so the line box has to be centered
   // rather than left to sit at the top of the square: the date read as if it were drifting upwards.
-  const css = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
   const marker = /\.mi-economic-calendar__date\[aria-current='date'\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
   expect(marker).toContain('place-items: center')
   expect(marker).toContain('width: var(--mi-calendar-row-height)')
@@ -109,7 +109,7 @@ it('shows the provider country before the title, and never a country for an offi
     expect(title.textContent).toBe('9月未季调消费者物价指数(年率)')
     expect(row.getAttribute('aria-label')).toContain('美国')
     // 三列：时间固定 | 国家固定 | 标题弹性。第二列是固定值，标题的起始 x 才是结构上相等的。
-    const css = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
     expect(css).toMatch(/\.mi-economic-calendar__event\s*\{[^}]*grid-template-columns: var\(--mi-calendar-time-width\) var\(--mi-calendar-country-width\) minmax\(0, 1fr\)/)
     expect(css).toMatch(/--mi-calendar-country-width:\s*\d+px/)
     // 国家这一格自己不设宽度（宽度由列给），只负责「不撑开、超长省略」。
@@ -205,7 +205,7 @@ it('never lets an overdue cell read as "no data": storage-limited and not-yet-pu
       expect(copy.eventStatus['storage-limited']).not.toMatch(/^\s*$/)
     }
     // And the new state is painted from a token, never a literal colour on the row.
-    const css = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
     expect(css).toMatch(/\[data-event-status='storage-limited'\]\s*\{[^}]*var\(--mi-calendar-status-limited\)/)
     expect(css).toMatch(/--mi-calendar-status-limited:/)
   } finally { await act(async () => root.unmount()) }
@@ -252,7 +252,7 @@ it('marks a high-importance row before its name, on the calendar cell and the da
     expect(host.querySelector('button')?.getAttribute('aria-label')).toContain(`${english.details.importance} ${english.importance.high}`)
 
     // Painted from the workspace's own token, never a literal colour on the row.
-    const css = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
     expect(css).toMatch(/\.mi-economic-calendar__event-marker\s*\{[^}]*var\(--/)
     expect(css).not.toMatch(/\.mi-economic-calendar__event-marker\s*\{[^}]*#[0-9a-f]{3,8}/i)
   } finally { await act(async () => root.unmount()) }
@@ -291,7 +291,7 @@ it('leads every row with a glyph for its kind, on the calendar cell and the day 
     expect(host.querySelector('button')?.getAttribute('aria-label')).toContain(english.market.kinds['central-bank-activity'])
 
     // Painted from the workspace's own tokens, never a literal colour on the row.
-    const css = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
     expect(css).toMatch(/\.mi-economic-calendar__event-kind\s*\{[^}]*var\(--/)
     expect(css).not.toMatch(/\.mi-economic-calendar__event-kind\s*\{[^}]*#[0-9a-f]{3,8}/i)
   } finally { await act(async () => root.unmount()) }

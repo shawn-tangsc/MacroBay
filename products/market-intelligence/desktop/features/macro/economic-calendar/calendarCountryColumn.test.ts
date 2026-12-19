@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest'
  *
  * 所以地板是 52：再窄就会把「不知道是哪国」画成「未知…」，而这一格是这条信息唯一的位置。
  */
-const css = readFileSync(new URL('./economicCalendar.css', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../../../../../../capabilities/event-watch/ui/economic-calendar/economicCalendar.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 
 describe('the country column', () => {
@@ -29,7 +29,7 @@ describe('the country column', () => {
   it('only exists where a day list reads events, never inside a month cell', () => {
     // 「月历格不显示国家」不是靠一条 `display: none` 实现的，而是**月历格根本不渲染这个行组件**：
     // 唯一的渲染点是当日事件列表。谁把它接进月格，这条会红（那时国家列会立刻吃掉标题宽度）。
-    const dir = new URL('.', import.meta.url).pathname
+    const dir = new URL('../../../../../../capabilities/event-watch/ui/economic-calendar/', import.meta.url).pathname
     const importers = readdirSync(dir)
       .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'))
       .filter((name) => /from '\.\/CalendarEventRow'|from "\.\/CalendarEventRow"/u.test(readFileSync(join(dir, name), 'utf8')))

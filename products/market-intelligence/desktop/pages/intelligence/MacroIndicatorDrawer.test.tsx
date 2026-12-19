@@ -1155,7 +1155,7 @@ describe('key-indicator drawer', () => {
    * 去掉 `margin-left:auto`（计数紧贴标题）或给标题 `flex:1` 吃掉计数，这两条就会红。
    */
   it('keeps the count pinned right and lets the title be the one that truncates', () => {
-    const styles = readFileSync('products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css', 'utf8')
+    const styles = readFileSync('capabilities/event-watch/ui/economic-calendar/economicCalendar.css', 'utf8')
     const head = styles.slice(styles.indexOf('.mi-calendar-day-list__head > h2'))
     const titleRule = head.slice(0, head.indexOf('}'))
     const countRuleStart = head.indexOf('.mi-calendar-day-list__head > [data-day-summary]')

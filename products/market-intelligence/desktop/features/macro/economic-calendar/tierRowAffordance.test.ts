@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
  * 但它断的是「**同一个值**」而不是「某个写死的字符串」——事件行的 hover 换了色，这里就红，
  * 不会留下一份看起来对、实际已经漂了的第二套反馈。
  */
-const css = readFileSync(new URL('./economicCalendar.css', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../../../../../../capabilities/event-watch/ui/economic-calendar/economicCalendar.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//gu, '')
 
 const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/gu)].map((match) => ({

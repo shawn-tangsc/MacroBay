@@ -9,7 +9,7 @@ import { productText } from '../../../shared/i18n/productText'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { MarketValueRows, valueInputError } from './MarketValueRows'
 
-const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css'), 'utf8')
+const styles = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/economic-calendar/economicCalendar.css'), 'utf8')
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
 const scoped = (node: React.ReactElement): React.ReactElement => <ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider>
 

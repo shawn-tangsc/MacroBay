@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest'
  */
 const drawerCss = readFileSync(new URL('../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
-const calendarCss = readFileSync(new URL('../../features/macro/economic-calendar/economicCalendar.css', import.meta.url), 'utf8')
+const calendarCss = readFileSync(new URL('../../../../../capabilities/event-watch/ui/economic-calendar/economicCalendar.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 
 const rules = (css: string): readonly Readonly<{ selector: string; body: string }>[] =>

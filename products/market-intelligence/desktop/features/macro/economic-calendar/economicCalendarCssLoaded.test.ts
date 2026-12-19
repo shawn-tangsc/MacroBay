@@ -15,8 +15,9 @@ import { describe, expect, it } from 'vitest'
  */
 /* 本文件在 `products/market-intelligence/desktop/features/macro/economic-calendar/`：上四层是产品根。 */
 const PRODUCT = new URL('../../../../', import.meta.url).pathname
-const CSS = 'features/macro/economic-calendar/economicCalendar.css'
-const FOLDER = join(PRODUCT, 'desktop/features/macro/economic-calendar')
+const CAPABILITY = join(PRODUCT, '../../capabilities/event-watch')
+const CSS = 'capabilities/event-watch/ui/economic-calendar/economicCalendar.css'
+const FOLDER = join(CAPABILITY, 'ui/economic-calendar')
 
 function productionFiles(dir: string): string[] {
   const out: string[] = []
@@ -39,14 +40,14 @@ function importsStylesheet(source: string, target: string): boolean {
 
 describe('the calendar stylesheet keeps a production load point', () => {
   it('is imported by at least one production file (reading it in a test does not count)', () => {
-    const importers = productionFiles(join(PRODUCT, 'desktop'))
+    const importers = productionFiles(join(CAPABILITY, 'ui'))
       .filter((file) => importsStylesheet(readFileSync(file, 'utf8'), 'economicCalendar.css'))
       .map((file) => relative(PRODUCT, file))
     expect(importers, `没有任何生产文件 import ${CSS}——行会丢样式（用户 2026-11-15 的截图）`).not.toEqual([])
   })
 
   it('is loaded from the folder that renders those rows, not from an unrelated page', () => {
-    const importers = productionFiles(join(PRODUCT, 'desktop'))
+    const importers = productionFiles(join(CAPABILITY, 'ui'))
       .filter((file) => importsStylesheet(readFileSync(file, 'utf8'), 'economicCalendar.css'))
     const inFolder = importers.filter((file) => file.startsWith(FOLDER))
     expect(inFolder.length, '这份样式表必须在渲染行的那几个文件里挂，挂到别处等于没挂').toBeGreaterThan(0)

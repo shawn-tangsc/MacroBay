@@ -6,8 +6,10 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
+import { MarketCalendarInspector } from './MarketCalendarEvents'
+import { MarketCalendarSourceStatus, calendarSourceStatusFragments } from './MarketCalendarSourceStatus'
 
-const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css'), 'utf8')
+const styles = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/economic-calendar/economicCalendar.css'), 'utf8')
 
 /** 显示时区由窗口级 provider 提供；测试固定 UTC，断言才与宿主时区无关。 */
 const scoped = (node: React.ReactElement): React.ReactElement => <ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider>
@@ -17,7 +19,6 @@ const scoped = (node: React.ReactElement): React.ReactElement => <ShellTimeZoneP
  * 红证：去掉 `MarketCalendarEvents` 里那一行 → 本用例红。
  */
 it('shows the merged source title as its own detail row', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const statement = { eventKey: '00000000-0000-4000-8000-000000000002', title: '政策声明', countryCode: 'US',
@@ -34,7 +35,6 @@ it('shows the merged source title as its own detail row', async () => {
   } finally { await act(async () => root.unmount()) }
 })
 it('renders provider-only economic values and unknown country without numerical fields for other events', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const event = { eventKey: '00000000-0000-4000-8000-000000000001', title: 'Derived market event', countryCode: null,
@@ -61,7 +61,6 @@ it('renders provider-only economic values and unknown country without numerical 
   } finally { await act(async () => root.unmount()) }
   })
 it('states the market surprise in the inspector, and prints no number when there is none to compare', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const base = { eventKey: '00000000-0000-4000-8000-000000000009', title: 'Surprise event', countryCode: 'US',
@@ -92,7 +91,6 @@ it('states the market surprise in the inspector, and prints no number when there
   } finally { await act(async () => root.unmount()) }
 })
 it('prefers safe countryName, then code, then the localized unknown fallback', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const base = { eventKey: '00000000-0000-4000-8000-000000000002', title: 'Country event', eventType: 'financial-event' as const,
@@ -118,7 +116,6 @@ it('prefers safe countryName, then code, then the localized unknown fallback', a
 })
 
 it('shows the calendar times in the reader zone instead of a fixed Beijing offset', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const event = { eventKey: '00000000-0000-4000-8000-000000000003', title: 'Zoned event', countryCode: null,
@@ -137,7 +134,6 @@ it('shows the calendar times in the reader zone instead of a fixed Beijing offse
 })
 
 it('renders safe failed and empty endpoint feedback in English without claiming live data', async () => {
-  const { MarketCalendarSourceStatus } = await import('./MarketCalendarSourceStatus')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['en-US'].pages.intelligence.portal.calendar
   const time = '2026-09-14T00:00:00.000Z'
@@ -157,7 +153,6 @@ it('renders safe failed and empty endpoint feedback in English without claiming 
 })
 
 it('shows a refused automatic collection with its verdict and retained time in the body, origin in the info lines', async () => {
-  const { MarketCalendarSourceStatus, calendarSourceStatusFragments } = await import('./MarketCalendarSourceStatus')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['en-US'].pages.intelligence.portal.calendar
   const observedAt = '2026-10-14T02:45:00.000Z'
@@ -208,7 +203,6 @@ it('gives the surprise row a coloured badge instead of plain value text', () => 
  * 渲染层只负责「没有就不编」。
  */
 it('says 未提供 for an event whose source gave no importance, never 中', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const event = { eventKey: '00000000-0000-4000-8000-0000000000aa', title: 'Empire State manufacturing survey', countryCode: 'US',
@@ -229,7 +223,6 @@ it('says 未提供 for an event whose source gave no importance, never 中', asy
 it('lists every schedule of a period that was released more than once', async () => {
   // 合并之后同一期可能发过多次（GDP 二读 11-25 / 三读 12-23）：只写合并后那一个，读者会把二读当初值。
   // 序号与时间都是事实；这里不写「初值/终值」——那是推断。
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const event = { eventKey: '00000000-0000-4000-8000-000000000002', title: 'GDP 年化', countryCode: 'US',
     eventType: 'economic-indicator' as const, importance: 'high' as const, scheduledAt: '2026-11-25T13:30:00.000Z',
@@ -264,7 +257,6 @@ it('lists every schedule of a period that was released more than once', async ()
  * 后两种都是「没有」，但来路不同；混成一句，读者分不清是源没给还是本来没有。
  */
 it('names the indicators covered, and keeps the two ways of covering none apart', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const base = { eventKey: '00000000-0000-4000-8000-0000000000c1', title: 'CPI', countryCode: 'US',
@@ -306,7 +298,6 @@ it('names the indicators covered, and keeps the two ways of covering none apart'
  * 天然很旧，按它判会把每一个历史月份都写成「已停止出数」。批次回答的是另一个问题。
  */
 it('says a source stopped producing, with the time of its last successful batch', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const event = { eventKey: '00000000-0000-4000-8000-0000000000f1', title: 'Empire State manufacturing survey',
@@ -333,7 +324,6 @@ it('says a source stopped producing, with the time of its last successful batch'
  * 名字由服务端从层级表给，这里只验**渲染**：缺这一段整行不画，不出现空标签。
  */
 it('shows the indicator level for a child and for a parent, and no row when there is none', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const base = { eventKey: '00000000-0000-4000-8000-000000000021', title: '费城联储制造业装船指数', countryCode: 'US',
@@ -466,7 +456,6 @@ it('drops the surprise sentence when the sources disagree on consensus', async (
  * 数据来自码表，与映射规则表「官网页」同一份、同一个解析函数。
  */
 it('shows the official site for the row, and keeps 待核 apart from 没有指标码', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const base = { eventKey: '00000000-0000-4000-8000-0000000000c2', title: 'CPI', countryCode: 'US',
