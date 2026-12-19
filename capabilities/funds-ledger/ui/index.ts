@@ -27,5 +27,6 @@ export * from './capitalTables'
 export * from './capitalUnavailable'
 export * from './useCapitalConditions'
 export * from './useCapitalLeadReadings'
+export * from './read/intelligenceCapitalConditionsClient'
 /** 设置面（`settings/`）：组件经渲染层公开入口转出，设置中心按 manifest.settings 懒加载。 */
 export { CapitalSourceSettings, type CapitalSourceSettingsProps } from '../settings/CapitalSourceSettings'

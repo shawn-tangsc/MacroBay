@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { FUNDS_LEDGER_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
 import { intelligenceCapitalConditionsClient } from './intelligenceCapitalConditionsClient'
 
 const asOf = '2026-08-18T12:00:00.000Z'
@@ -27,7 +27,7 @@ describe('intelligenceCapitalConditionsClient', () => {
     vi.stubGlobal('window', { platform: { products: { invoke } } })
 
     await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual(result)
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, { asOf })
+    expect(invoke).toHaveBeenCalledWith('market-intelligence', FUNDS_LEDGER_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, { asOf })
   })
 
   /**
