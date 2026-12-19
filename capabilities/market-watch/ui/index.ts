@@ -62,3 +62,7 @@ export {
 } from './marketStateDetailPercent'
 export * from './zodiacHallDetailMarketState'
 export * from './crossAssetTraceability'
+export * from './read/crossAssetObservationClient'
+export * from './read/dashboardFeedStatusClient'
+export * from './read/macroMarketSnapshotClient'
+export * from './read/marketDivergenceClient'

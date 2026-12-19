@@ -1,25 +1,32 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createDashboardFeedStatusClient } from './dashboardFeedStatusClient'
 
 const source = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
 
+function clientWith(impl: () => Promise<unknown>) {
+  vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(impl) } } })
+  return createDashboardFeedStatusClient()
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
 describe('dashboardFeedStatusClient 的诊断码', () => {
   it('IPC 抛错 → reason ipc-failed（只给诊断，不当状态词）', async () => {
-    const client = createDashboardFeedStatusClient(async () => { throw new Error('no-handler') })
+    const client = clientWith(async () => { throw new Error('no-handler') })
     expect(await client.query()).toEqual({ state: 'unavailable', reason: 'ipc-failed' })
   })
 
   it('返回形状过不了解析 → reason parse-failed', async () => {
-    const client = createDashboardFeedStatusClient(async () => ({ state: 'available', sources: 'nope' }))
+    const client = clientWith(async () => ({ state: 'available', sources: 'nope' }))
     expect(await client.query()).toEqual({ state: 'unavailable', reason: 'parse-failed' })
   })
 
   it('主进程标出的 notes-unreadable 原样带出来', async () => {
-    const client = createDashboardFeedStatusClient(async () => ({ state: 'unavailable', reason: 'notes-unreadable' }))
+    const client = clientWith(async () => ({ state: 'unavailable', reason: 'notes-unreadable' }))
     expect(await client.query()).toEqual({ state: 'unavailable', reason: 'notes-unreadable' })
   })
 

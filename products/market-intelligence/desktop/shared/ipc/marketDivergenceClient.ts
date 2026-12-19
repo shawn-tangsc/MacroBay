@@ -1,31 +1,8 @@
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import {
-  divergenceUnavailable,
-  isCanonicalDivergenceTime,
-  isMarketDivergenceResult,
-  type MarketDivergenceResult
-} from '@capabilities/market-watch/browser'
-
 /**
- * The renderer's only door to the cross-panel reading.
- *
- * Validated by the same contract function the IPC handler uses, so a shape one side accepts
- * cannot become a blank card on the other.
+ * 产品旧路径转发壳（A4 `market-watch`）：读 client 已迁入
+ * `capabilities/market-watch/ui/read/marketDivergenceClient.ts`；到期随旧路径清理批删除。
  */
-export const marketDivergenceClient = {
-  async query(input: Readonly<{ asOf: string }>): Promise<MarketDivergenceResult> {
-    try {
-      if (!isCanonicalDivergenceTime(input.asOf)) return divergenceUnavailable()
-      const value = await window.platform?.products?.invoke(
-        'market-intelligence',
-        INTELLIGENCE_PUBLIC_QUERY_METHODS.queryMarketDivergence,
-        { asOf: input.asOf }
-      )
-      return isMarketDivergenceResult(value, input.asOf) ? value : divergenceUnavailable('bad-answer')
-    } catch {
-      return divergenceUnavailable()
-    }
-  }
-}
-
-export type MarketDivergenceClient = typeof marketDivergenceClient
+export {
+  marketDivergenceClient,
+  type MarketDivergenceClient
+} from '@capabilities/market-watch/ui'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { MARKET_WATCH_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
 import { marketDivergenceClient } from './marketDivergenceClient'
 
 const asOf = '2026-10-30T12:00:00.000Z'
@@ -30,7 +30,7 @@ describe('divergence renderer client', () => {
   it('calls the one IPC method and returns the answered DTO', async () => {
     const products = bridge(available)
     await expect(marketDivergenceClient.query({ asOf })).resolves.toEqual(available)
-    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryMarketDivergence, { asOf })
+    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', MARKET_WATCH_PUBLIC_QUERY_METHODS.queryMarketDivergence, { asOf })
   })
 
   it('passes an empty answer through with its withheld list', async () => {
