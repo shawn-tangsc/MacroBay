@@ -1,19 +1,22 @@
 import type {
-  AnalysisDomain, MarketAnalysisContextAvailable, SnapshotTrigger
+  AnalysisDomain, AnalysisRun, MarketAnalysisContextAvailable, SnapshotTrigger
 } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import type { AnalysisRun } from '@capabilities/briefing/browser'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from './analysisWebEvidence'
 import { triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
-import { freezeAsOfForTriggeredItem } from './analysisFreezeAsOf'
-import { buildAnalysisSnapshotHash, buildEvidenceFingerprint } from './analysisHash'
 import { logMarketAnalysisContextDiagnostic } from './analysisContextDiagnostic'
+import {
+  prepareSnapshot,
+  type SnapshotPreparationSteps
+} from '@platform/ai/analysis-run/run/snapshotPreparation'
+
+type PipelineItem = ReturnType<IntelligencePipeline['listItems']>[number]
 
 /**
  * 这次运行（或「如果现在点一下」）会把什么冻进快照，以及它的两个指纹。
@@ -77,77 +80,62 @@ export async function prepareMarketAnalysisSnapshot(
     triggeredEventKeys?: ReadonlySet<string>
   }>
 ): Promise<PreparedMarketAnalysisSnapshot | Readonly<{ state: 'unavailable'; errorCode: string }>> {
-  const previousSnapshot = deps.repository.listSnapshots(input.eventGroupId).at(-1)
-  // 这一批条目只读一次：冻结 asOf 要用触发那条的可见时刻，触发事实也要它俩，两处读一次就够。
-  const items = input.triggeredItemId !== undefined && deps.readItem
-    ? (() => {
-        const read = deps.readItem.read(input.triggeredItemId)
+  const steps: SnapshotPreparationSteps<MarketAnalysisContextAvailable, SnapshotTrigger, PipelineItem> = {
+    listSnapshots: eventGroupId => deps.repository.listSnapshots(eventGroupId),
+    readItems: ({ triggeredItemId }): readonly PipelineItem[] => {
+      if (triggeredItemId !== undefined && deps.readItem) {
+        const read = deps.readItem.read(triggeredItemId)
         return read.state === 'not-found' ? [] : [read.item]
-      })()
-    : deps.pipeline.listItems()
-  /**
-   * 冻结用的 asOf：带触发条目时不许早于那条新闻自己的可见时刻（2026-12-07 那两条 permanent——
-   * 信号的 asOf 来自判定，比条目落库还早，`visibleAt <= asOf` 结构上必然不过）。
-   * 判据在 `freezeAsOfForTriggeredItem` 一处。这个值同时给快照、给判定读取——两处必须是同一个
-   * 时刻，否则「这次分析读到哪一刻的世界」会自己跟自己对不上。
-   */
-  const asOf = freezeAsOfForTriggeredItem(input.asOf, items.find(item => item.itemId === input.triggeredItemId))
-  const built = await callContext(deps, { ...input, asOf })
-  if (built.state !== 'available') return built
-  logMarketAnalysisContextDiagnostic(built)
-  const group = deps.repository.getEventGroup(input.eventGroupId)
-  if (!group) return { state: 'unavailable', errorCode: 'analysis-event-group-not-found' }
-  const enriched = await appendAnalysisEventEvidence(built, group, deps.publicQueryService,
-    () => deps.pipeline.listRevisions())
-  const runHistory = deps.repository.listRuns()
-  const sentimentSince = newsSentimentSince(runHistory as readonly AnalysisRun[], previousSnapshot?.asOf)
-  const withSentiment = await appendAnalysisNewsSentiment(enriched, deps.publicQueryService,
-    deps.newsSentimentQuery, { timeZone: deps.timeZone(), asOf, ...(sentimentSince ? { since: sentimentSince } : {}) },
-    () => deps.pipeline.listRevisions())
-  const triggered = await triggeredNewsForFreeze(withSentiment, {
-    triggeredItemId: input.triggeredItemId,
-    // 触发的这一条从持久化读口取；其余条目只有自动那条链会用到（它自己有输入）。
-    items,
-    verdict: input.triggeredItemId ? deps.latestNewsSentiment?.(input.triggeredItemId, asOf) : undefined,
-    query: deps.publicQueryService,
-    listRevisions: () => deps.pipeline.listRevisions()
-  })
-  const context = triggered.context
-  // 联网取证只在**有事件身份**时发起（发布方 + 指标名），失败不影响这一条分析。
-  const web = deps.webEvidence === undefined
-    ? undefined
-    : await collectWebEvidence({
-      query: webEvidenceQueryOf(context.facts as readonly { metric: string; value: unknown; subject?: string }[]),
-      lookup: deps.webEvidence.lookup,
-      asOf: context.asOf,
-      now: deps.webEvidence.now,
-      ...(deps.webEvidence.timeoutMs === undefined ? {} : { timeoutMs: deps.webEvidence.timeoutMs })
-    })
-  const context2 = withWebEvidence(context, web)
-  return {
-    context: context2,
-    ...(triggered.trigger ? { trigger: triggered.trigger } : {}),
-    snapshotHash: buildAnalysisSnapshotHash({
-      profileId: context2.profileId, asOf: context2.asOf, dataCutoff: context2.dataCutoff,
-      facts: context2.facts, missingDomains: context2.missingDomains, caveats: context2.caveats, evidenceRefs: context2.evidenceRefs
+      }
+      return deps.pipeline.listItems()
+    },
+    buildContext: async ({ eventGroupId, asOf, triggeredEventKeys }) => {
+      const context = await buildMarketAnalysisContext(
+        { eventGroupId, asOf },
+        deps.publicQueryService,
+        { triggeredEventKeys }
+      )
+      return context.state === 'available' ? context : { state: 'unavailable', errorCode: context.errorCode }
+    },
+    logContext: context => logMarketAnalysisContextDiagnostic(context),
+    validateContext: context => deps.repository.getEventGroup(context.eventGroupId) === undefined
+      ? { state: 'unavailable', errorCode: 'analysis-event-group-not-found' }
+      : undefined,
+    enrichEventEvidence: async (context) => {
+      const group = deps.repository.getEventGroup(context.eventGroupId)
+      return group === undefined
+        ? context
+        : appendAnalysisEventEvidence(context, group, deps.publicQueryService,
+          () => deps.pipeline.listRevisions())
+    },
+    enrichNewsSentiment: async (context, { previousAsOf, asOf }) => {
+      const runHistory = deps.repository.listRuns()
+      const sentimentSince = newsSentimentSince(runHistory as readonly AnalysisRun[], previousAsOf)
+      return appendAnalysisNewsSentiment(context, deps.publicQueryService,
+        deps.newsSentimentQuery, { timeZone: deps.timeZone(), asOf, ...(sentimentSince ? { since: sentimentSince } : {}) },
+        () => deps.pipeline.listRevisions())
+    },
+    enrichTriggeredNews: async (context, { triggeredItemId, asOf, items }) => triggeredNewsForFreeze(context, {
+      triggeredItemId,
+      // 触发的这一条从持久化读口取；其余条目只有自动那条链会用到（它自己有输入）。
+      items,
+      verdict: triggeredItemId ? deps.latestNewsSentiment?.(triggeredItemId, asOf) : undefined,
+      query: deps.publicQueryService,
+      listRevisions: () => deps.pipeline.listRevisions()
     }),
-    evidenceFingerprint: buildEvidenceFingerprint({ facts: context2.facts, evidenceRefs: context2.evidenceRefs }),
-    evidenceScope: {
-      asOf: context2.asOf, dataCutoff: context2.dataCutoff,
-      factCount: context2.facts.length, evidenceRefCount: context2.evidenceRefs.length,
-      domains: [...new Set(context2.facts.map(fact => fact.domain))].sort()
+    enrichWebEvidence: async (context) => {
+      // 联网取证只在**有事件身份**时发起（发布方 + 指标名），失败不影响这一条分析。
+      const web = deps.webEvidence === undefined
+        ? undefined
+        : await collectWebEvidence({
+          query: webEvidenceQueryOf(context.facts as readonly { metric: string; value: unknown; subject?: string }[]),
+          lookup: deps.webEvidence.lookup,
+          asOf: context.asOf,
+          now: deps.webEvidence.now,
+          ...(deps.webEvidence.timeoutMs === undefined ? {} : { timeoutMs: deps.webEvidence.timeoutMs })
+        })
+      return withWebEvidence(context, web)
     }
   }
-}
-
-async function callContext(
-  deps: PreparationDependencies,
-  input: Readonly<{ eventGroupId: string; asOf: string; triggeredEventKeys?: ReadonlySet<string> }>
-): Promise<MarketAnalysisContextAvailable | Readonly<{ state: 'unavailable'; errorCode: string }>> {
-  const context = await buildMarketAnalysisContext(
-    { eventGroupId: input.eventGroupId, asOf: input.asOf },
-    deps.publicQueryService,
-    { triggeredEventKeys: input.triggeredEventKeys ?? new Set() }
-  )
-  return context.state === 'available' ? context : { state: 'unavailable', errorCode: context.errorCode }
+  return prepareSnapshot(steps, input)
 }
