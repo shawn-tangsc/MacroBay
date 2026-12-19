@@ -6,6 +6,9 @@
  *  3. 把平台详情里的 `rowDetail` 还原成产品渲染层认的 `marketStateDetail`（新闻分析那一块仍由 store 的包装补）。
  *
  * 行为与搬迁前逐项相同：读的仍是同一张表、同一批字段，只是耦合点从 import 变成了端口。
+ *
+ * 归属（P3，2026-12-20 定）：留产品装配面。判据：只装配产品名册/详情投影/跨库正文解析口，
+ * 读口实现与建表在平台，这里没有 `mi_work_log` 建表或写入 SQL。
  */
 import { createWorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import { registerWorkLogDetailProjection } from '@platform/agent-hall/contracts/detailProjection'

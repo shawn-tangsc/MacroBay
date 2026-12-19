@@ -38,7 +38,12 @@ import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './wor
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 
 /**
- * 十二生肖殿的工作日志表：建表 + **唯一写者** `appendWorkLog`（设计 §2、§5、§7）。
+ * 殿工作日志的产品装配壳：**建表与唯一写者实现都在 `@platform/agent-hall`**，
+ * 这里只把产品名册策略、叫醒口、详情读口与写点接到平台公共 API（设计 §2、§5、§7）。
+ *
+ * 归属（P3，2026-12-20 定）：留产品装配面。判据：本文件无 `mi_work_log` 建表或
+ * `insert into` SQL，只调平台 `ensureWorkLogSchema` / `insertWorkLogRow` / `recordWork`；
+ * 写记录的唯一入口仍是这里的 `appendWorkLog`（内部转平台写者）。
  *
  * 这张表只做两件事，做别的都会把它变成第二个真相：
  * 1. **记事实**：一行 = 一次状态变化。同一次工作从排队到终态追加多行（`work_key` 相同、
