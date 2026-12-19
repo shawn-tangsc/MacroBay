@@ -1,5 +1,5 @@
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import { repairMessagesFrom } from '@platform/ai/analysis-run/prompt/repair'
+import { repairMessageForDefect, type DefectRepairPolicy } from '@platform/ai/analysis-run/prompt/defectRepair'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 /**
@@ -81,34 +81,22 @@ const repairInstructions: Readonly<Record<string, string>> = Object.freeze({
   'missing-trigger-focus': '上一次结论没有回答触发它的那条变化：请在 supportingEvidence / marketReaction / directions 里引用那条变化的证据，并在 conclusion.change 或 conclusion.causalChain 里写出该事实的名字（照输入里的写法，不要改写）。不要换一个更好写的话题。'
 })
 
-function repairInstruction(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string; detail?: string }>): string {
-  const rule = defect.rule ?? ''
-  // **点名到具体那一条**：没有这一句，模型三轮回合都只看到同一句通用提示，没有可改的信息
-  // （用户 2026-12-06：明明能多轮交互，却救不回来）。
-  // `detail` 与 `repairHint` 都是「哪一处」：市场线给 repairHint，新闻线（`newsValidation` 的
-  // `failMissing(rule, detail)`）给 detail。只读一个的话，新闻线的修复轮永远说不出具体是哪条
-  // 句柄、哪个原串——那正是「有轮次、没信息」的形状。
-  const where = defect.repairHint ?? defect.detail
-  const specific = where === undefined ? '' : `具体是这一处：${where}。`
-  if (rule.startsWith('shape:top-level')) return `${repairInstructions['shape:top-level']!}${specific}`
-  if (defect.errorCode === MARKET_ANALYSIS_ERROR_CODES.invalidJson) return `${repairInstructions['invalid-json']!}${specific}`
-  return `${repairInstructions[rule] ?? '上一次输出未通过校验。'}${specific}`
-}
-
 /**
- * 顶层分区与 `conclusion` 是**平级**的——这条必须每一次都说，包括修复轮。
- *
- * 事故（2026-11-28 19:03 那次运行）：模型把十个分区塞进了 `conclusion` 内部，顶层只剩
- * `conclusion` 与 `divergences`，整份被拒；修复轮一次说对了（第二次平级）、第三次又塞回去，
- * 于是一次运行三次调用全部作废。示例是平级的、形状句也点了顶层键，但**没有一句明说「不许放进
- * conclusion」**——模型自己补了一个看起来更整齐的结构。
+ * The rejection -> repair-message mapping lives in the platform runner; this module owns the
+ * product wording table and the product error codes.
  */
 export const TOP_LEVEL_SIBLING_RULE = '顶层分区 knownFacts、transmissionHypotheses、marketReaction、supportingEvidence、counterEvidence、scenarios、directions、nextCatalysts、dataCaveats、evidenceRefs（以及可选的 divergences）与 conclusion **平级**：一个都不许放进 conclusion 对象内部，conclusion 只能有它自己那 8 个键。'
 
+const productDefectRepairPolicy: DefectRepairPolicy = {
+  instructions: repairInstructions,
+  fallbackInstruction: '上一次输出未通过校验。',
+  rulePrefixInstructionKey: 'shape:top-level',
+  errorCodeMatch: MARKET_ANALYSIS_ERROR_CODES.invalidJson,
+  errorCodeInstructionKey: 'invalid-json',
+  leadingRule: TOP_LEVEL_SIBLING_RULE,
+  closingInstruction: '请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。'
+}
+
 export function repairMessage(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string; detail?: string }>, previous?: unknown): StructuredModelMessage[] {
-  return repairMessagesFrom({
-    previous,
-    // 每次修复都先重申顶层形状（不只在「上一次是形状错」时才说）：这条被漏掉一次，整份输出就作废一次。
-    instruction: `${TOP_LEVEL_SIBLING_RULE}${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。`
-  })
+  return repairMessageForDefect(defect, productDefectRepairPolicy, previous)
 }

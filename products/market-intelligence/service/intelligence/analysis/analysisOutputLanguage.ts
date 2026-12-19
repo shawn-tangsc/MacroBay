@@ -1,6 +1,11 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { analysisProseDirective as platformAnalysisProseDirective } from '@platform/ai/analysis-run/prompt/outputLanguage'
 
 import { marketAnalysisValidationPolicy } from './analysisConstants'
+
+const visibleBodyFields = 'conclusion 的 summary、change、causalChain、conditions、macro、evidenceStrength、dataGaps'
+const additionalBodyFields = 'knownFacts / transmissionHypotheses / marketReaction / supportingEvidence / counterEvidence / nextCatalysts 的 statement、scenarios.baseCase、directions.rationale、dataCaveats'
+const enumRule = 'direction、horizon、confidence、status 等枚举值必须保持契约给定的 key，不得翻译或改写。'
 
 /**
  * 分析正文的输出语言。
@@ -10,13 +15,13 @@ import { marketAnalysisValidationPolicy } from './analysisConstants'
  * `Intl.DisplayNames` 解析——增加新语言时不需要新增文案表，传进来的 BCP-47 tag 就是全部输入。
  */
 export function analysisProseDirective(language: AppLanguage): string {
-  return [
-    `输出语言：${displayLanguageName(language)}（${language}）。`,
-    '所有用户可见正文都必须使用该语言书写：conclusion 的 summary、change、causalChain、conditions、macro、evidenceStrength、dataGaps，',
-    '以及 knownFacts / transmissionHypotheses / marketReaction / supportingEvidence / counterEvidence / nextCatalysts 的 statement、scenarios.baseCase、directions.rationale、dataCaveats。',
-    'direction、horizon、confidence、status 等枚举值必须保持契约给定的 key，不得翻译或改写。',
-    analysisNumberFormatRule(language)
-  ].join('')
+  return platformAnalysisProseDirective({
+    language,
+    fields: visibleBodyFields,
+    additionalFields: additionalBodyFields,
+    enumRule,
+    numberFormatRule: analysisNumberFormatRule(language)
+  })
 }
 
 /**
@@ -30,16 +35,6 @@ export function analysisNumberFormatRule(language: AppLanguage): string {
     return '数值与单位必须用中文写法：美元金额写成「4.48 亿美元」「-6.36 亿美元」，不得出现 $ 或 B/M/K 等英文单位后缀。'
   }
   return '数值与单位必须用英文写法：美元金额写成「$4.48B」「-$6.36B」（B=十亿、M=百万、K=千），不得出现「亿」「万」「美元」等中文单位，也不要写 MUSD/BUSD 这类容易与资产代码混淆的后缀。'
-}
-
-function displayLanguageName(language: string): string {
-  try {
-    // The base subtag keeps the name readable for regional variants ("英语" rather than "美国英语"),
-    // while the full tag still appears next to it so the model knows the exact locale.
-    return new Intl.DisplayNames(['zh-CN'], { type: 'language' }).of(language.split('-')[0]!) ?? language
-  } catch {
-    return language
-  }
 }
 
 /**
