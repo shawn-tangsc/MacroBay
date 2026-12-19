@@ -28,3 +28,6 @@ export { readBtcWindowReturn, type BtcDayClose } from './volatility/btcCloseRead
 export {
   sentimentText, resolveSentimentText, type SentimentTextLanguage, type SentimentTextTables
 } from './i18n/tables'
+
+/* 恐惧贪婪档位配置（纯数据，不依赖产品编排）。 */
+export * from './analysis/fearGreedProfile'
