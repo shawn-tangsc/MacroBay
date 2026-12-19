@@ -10,7 +10,8 @@
  * 校验不过给**一次**重写机会（与现有可修复码一致），仍不过就 `fact-only`，不无限重，也不拿上一次顶这次。
  */
 import type { MacroIndicatorDeviationFact } from '@capabilities/event-watch'
-import { containsUnsafeOutput, type UnsafeOutputPolicy } from '@platform/ai/analysis-run'
+import { marketAnalysisUnsafeOutputPolicy } from '@capabilities/intelligence'
+import { containsUnsafeOutput } from '@platform/ai/analysis-run'
 import {
   validateMetricDeviationAnalysis,
   type MetricDeviationAnalysis,
@@ -26,16 +27,6 @@ import {
   type MetricDeviationAnalysisRow,
   type MetricDeviationAnalysisStore
 } from './metricDeviationStore'
-
-/** 与产品 `analysisConstants` 的 `marketAnalysisUnsafeOutputPolicy` 同值（待该策略下沉共享层后改共用）。 */
-const METRIC_DEVIATION_UNSAFE_OUTPUT_POLICY: UnsafeOutputPolicy = Object.freeze({
-  redactionToken: '[已移除]',
-  prohibitedPatterns: [
-    /(?:https?:\/\/|www\.)/iu,
-    /(?:^|\s)(?:\/?[\w.-]+\/){2,}[\w.-]+/u,
-    /\b(?:api[_\-\s]*key|authorization|bearer|token|secret|password|provider[_\-\s]*(?:body|error))\b/iu
-  ]
-})
 
 export type MetricDeviationInvokeRequest = Readonly<{
   taskId: string
@@ -99,7 +90,7 @@ export function createMetricDeviationAnalysisService(deps: MetricDeviationGenera
 
     const parsed = parseJson(text)
     if (parsed === undefined) return { ok: false, reason: 'shape-invalid', detail: 'shape:malformed-json' }
-    if (containsUnsafeOutput(parsed, METRIC_DEVIATION_UNSAFE_OUTPUT_POLICY)) return { ok: false, reason: 'unsafe-content' }
+    if (containsUnsafeOutput(parsed, marketAnalysisUnsafeOutputPolicy)) return { ok: false, reason: 'unsafe-content' }
     const validation = validateMetricDeviationAnalysis(parsed, {
       actual: fact.actual,
       consensus: fact.consensus,
