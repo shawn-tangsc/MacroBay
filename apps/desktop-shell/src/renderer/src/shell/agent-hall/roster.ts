@@ -90,6 +90,8 @@ export function policyOf(roster: HallRoster): ReturnType<typeof createWorkLogAct
 
 export type HallActor = Readonly<{
   actorKey: string
+  /** 所属能力 id（surfaces 按能力挂，按 lead 头像触发）。 */
+  capabilityId: string
   title: string
   /** 干支名那一段（`title.split(' · ')[0]`）。 */
   shortTitle: string
@@ -108,6 +110,7 @@ export function hallLeadActors(roster: HallRoster, declarations: HallDeclaration
       const title = entry.title[language] ?? entry.title['zh-CN'] ?? entry.agentId
       return Object.freeze({
         actorKey: entry.agentId,
+        capabilityId: entry.capabilityId,
         title,
         shortTitle: (title.split(' · ')[0] ?? title).trim(),
         ...(entry.color === undefined ? {} : { color: entry.color }),

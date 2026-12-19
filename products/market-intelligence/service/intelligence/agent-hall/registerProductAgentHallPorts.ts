@@ -7,6 +7,8 @@ import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/co
 import { currentHallRecordVerdictPort, registerHallRecordVerdictPort } from '@platform/agent-hall/contracts/verdict'
 import { currentAgentHallCopyPort, registerAgentHallCopyPort } from '@platform/agent-hall/contracts/copy'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
+import { registerCapabilitySurfacesPort } from '@platform/agent-hall/contracts/capabilitySurfaces'
+import { currentHallSurfacesPort } from '@platform/agent-hall/contracts/surfaces'
 import { ensureProductActorDirectory } from './actorDirectory'
 
 import { currentPostRunSourceReader } from '@capabilities/we-media'
@@ -19,6 +21,8 @@ export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
   ensureProductActorDirectory()
+  // C7-1：能力注册表的 surfaces 声明装配成殿的入口端口（缺 component/title 的由适配器跳过）。
+  if (currentHallSurfacesPort() === undefined) registerCapabilitySurfacesPort()
   // 显示与写校验共用能力注册表构建的同一份名册；产品旧表已由 C8 删除。
   if (currentAgentRoster() === undefined) registerAgentRoster(capabilityRegistryAgentRoster)
   if (currentAgentHallCopyPort() === undefined) {

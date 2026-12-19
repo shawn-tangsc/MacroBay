@@ -12,9 +12,11 @@ import { useState, type ReactElement } from 'react'
 
 import { STATE_VIEW_ACTION_KEYS, StateView, resolveStateViewText } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
+import { ContextMenu, type MenuItem } from '@platform/ui/components/menu'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogActivity'
 import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
+import { hallSurfaceEntryOf, type HallSurfaceDeclaration } from '@platform/agent-hall/contracts/surfaces'
 import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 
 import type { AgentHallFeedState } from './agentHallFeed'
@@ -57,6 +59,8 @@ export type AgentHallProps = Readonly<{
   hasMore?: boolean
   loadingEarlier?: boolean
   onOpen: (workKey: string) => void
+  /** C7-1：头像入口 open/choose 选中的 surface；C7-2 由容器接上实际抽屉渲染。 */
+  onOpenSurface?: (surface: HallSurfaceDeclaration) => void
   /** 小弟 → 所属主代理人；主代理人与固定角色返回 undefined（退回原键）。 */
   leadOf: (actorKey: string) => string | undefined
 }>
@@ -69,6 +73,10 @@ export function AgentHall(props: AgentHallProps): ReactElement {
   /** 归并到主代理人：小弟写的行在所属 lead 那一格；卡片仍拿原始 item（行内真实执行者）。 */
   const ownerOf = (actorKey: string): string => leadOf(actorKey) ?? actorKey
   const [selectedActor, setSelectedActor] = useState<string | null>(null)
+  const [surfaceMenu, setSurfaceMenu] = useState<Readonly<{
+    anchor: { x: number; y: number }
+    surfaces: readonly HallSurfaceDeclaration[]
+  }> | null>(null)
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return globalThis.localStorage?.getItem(COLLAPSED_KEY) === '1'
@@ -114,6 +122,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
   const set = (text: string, params?: Record<string, string | number>): string => fillHallParams(text, params)
 
   return (
+    <>
     <section className="agent-hall" aria-label={copy.title} data-agent-hall="root">
       <header className="agent-hall__header">
         <h1 className="agent-hall__title">{copy.title}</h1>
@@ -125,6 +134,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
           {actors.map((actor) => {
             const working = actor.running > 0
             const avatar = agentAvatarUrlOf(actor.actorKey)
+            const surfaceEntry = hallSurfaceEntryOf(actor.capabilityId)
             return (
               <button
                 key={actor.actorKey}
@@ -132,8 +142,20 @@ export function AgentHall(props: AgentHallProps): ReactElement {
                 className={`agent-hall__actor${selectedActor === actor.actorKey ? ' agent-hall__actor--selected' : ''}`}
                 data-actor={actor.actorKey}
                 data-enabled={actor.enabled ? 'true' : 'false'}
+                data-surface-state={surfaceEntry.state}
                 aria-pressed={selectedActor === actor.actorKey}
-                onClick={() => setSelectedActor((previous) => (previous === actor.actorKey ? null : actor.actorKey))}
+                onClick={(event) => {
+                  setSelectedActor((previous) => (previous === actor.actorKey ? null : actor.actorKey))
+                  if (surfaceEntry.state === 'open') {
+                    setSurfaceMenu(null)
+                    props.onOpenSurface?.(surfaceEntry.surface)
+                  } else if (surfaceEntry.state === 'choose') {
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    setSurfaceMenu({ anchor: { x: rect.left, y: rect.bottom }, surfaces: surfaceEntry.surfaces })
+                  } else {
+                    setSurfaceMenu(null)
+                  }
+                }}
               >
                 <span
                   className="agent-hall__actor-avatar"
@@ -315,5 +337,29 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         </button>
       ) : null}
     </section>
+      <ContextMenu
+        open={surfaceMenu !== null}
+        anchor={surfaceMenu?.anchor ?? null}
+        items={(surfaceMenu?.surfaces ?? []).map((surface): MenuItem => ({
+          key: surface.id,
+          labelKey: `surface:${surface.id}`
+        }))}
+        onSelect={(key) => {
+          const chosen = surfaceMenu?.surfaces.find((surface) => surface.id === key)
+          setSurfaceMenu(null)
+          if (chosen !== undefined) props.onOpenSurface?.(chosen)
+        }}
+        onClose={() => setSurfaceMenu(null)}
+        ariaLabelKey="surfaceMenu"
+        resolveText={(key) => {
+          if (key === 'surfaceMenu') return copy.surfaceMenu
+          if (key.startsWith('surface:')) {
+            const surface = surfaceMenu?.surfaces.find((item) => item.id === key.slice('surface:'.length))
+            if (surface !== undefined) return surface.title[language] ?? surface.title['zh-CN']
+          }
+          return resolveHallKey(copy, key, resolveText)
+        }}
+      />
+    </>
   )
 }

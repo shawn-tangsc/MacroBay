@@ -13,6 +13,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
+import type { HallSurfaceDeclaration } from '@platform/agent-hall/contracts/surfaces'
 
 import { createAgentHallClient, createAgentHallFeedPorts, type AgentHallClient } from './agentHallClient'
 import { useAgentHallFeed } from './useAgentHallFeed'
@@ -36,6 +37,8 @@ export type AgentHallContainerProps = Readonly<{
   detailOf?: (workKey: string) => Promise<WorkLogDetail>
   timeOf?: (iso: string) => string
   dayOf?: (iso: string) => string
+  /** C7-1：surface 选中后的回调；C7-2 由容器接上实际抽屉渲染。 */
+  onOpenSurface?: (surface: HallSurfaceDeclaration) => void
 }>
 
 function useResolvedLanguage(): AppLanguage {
@@ -269,6 +272,7 @@ function HallBody(input: Readonly<{
         hasMore={input.feed.hasMore}
         loadingEarlier={input.feed.loadingOlder}
         onOpen={onOpen}
+        onOpenSurface={input.props.onOpenSurface}
         leadOf={leadOf}
         />
         {/* 滚到底的哨兵：零高度、不上屏、不给读屏念；进视口就加载下一批。 */}

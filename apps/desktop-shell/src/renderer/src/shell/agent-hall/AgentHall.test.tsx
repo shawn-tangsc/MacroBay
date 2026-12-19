@@ -16,6 +16,7 @@ import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogA
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
 import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
 import { registerHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
+import { registerHallSurfacesPort, resetHallSurfacesPortForTests, type HallSurfaceDeclaration } from '@platform/agent-hall/contracts/surfaces'
 
 import { platformText } from '../../i18n/platformText'
 
@@ -33,6 +34,7 @@ afterEach(async () => {
   document.body.innerHTML = ''
   resetHallDetailContentsForTest()
   resetAgentAvatarUrlsForTests()
+  resetHallSurfacesPortForTests()
 })
 
 const T = '2026-12-17T10:00:00.000Z'
@@ -121,6 +123,62 @@ describe('壳层殿空态：隐藏固定角色说明', () => {
     const el = await mount(createElement(AgentHall, hallProps([], null, { hiddenFixedRoleCount: 0 })))
     expect(el.querySelector('.agent-hall__fixed-role-note')).toBeNull()
     expect(el.querySelector('.state-view')).not.toBeNull()
+  })
+})
+
+describe('C7-1 点头像按 surfaces 选择', () => {
+  const surface = (id: string, zh: string, extra: Partial<HallSurfaceDeclaration> = {}): HallSurfaceDeclaration => ({
+    id,
+    kind: 'drawer',
+    title: { 'zh-CN': zh, 'en-US': zh },
+    component: { module: './ui/Entry', export: 'Entry' },
+    ...extra
+  })
+
+  it('single/primary surface: click calls onOpenSurface with that surface', async () => {
+    const opened: HallSurfaceDeclaration[] = []
+    const entry = surface('cockpit', '合约驾驶舱', { primary: true })
+    registerHallSurfacesPort({ surfacesOf: (capabilityId) => (capabilityId === 'cap-a' ? [entry] : []) })
+    const el = await mount(createElement(AgentHall, {
+      ...hallProps([]),
+      onOpenSurface: (surface) => { opened.push(surface) }
+    }))
+    const button = el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement
+    expect(button.getAttribute('data-surface-state')).toBe('open')
+    button.click()
+    expect(opened).toEqual([entry])
+  })
+
+  it('multiple surfaces without primary: opens the platform menu and selecting calls onOpenSurface', async () => {
+    const opened: HallSurfaceDeclaration[] = []
+    const first = surface('first', '利率路径')
+    const second = surface('second', '宏观指标')
+    registerHallSurfacesPort({ surfacesOf: (capabilityId) => (capabilityId === 'cap-a' ? [first, second] : []) })
+    const el = await mount(createElement(AgentHall, {
+      ...hallProps([]),
+      onOpenSurface: (surface) => { opened.push(surface) }
+    }))
+    const button = el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement
+    expect(button.getAttribute('data-surface-state')).toBe('choose')
+    await act(async () => { button.click() })
+    const items = [...document.querySelectorAll<HTMLElement>('[data-context-menu] [role="menuitem"]')]
+    expect(items.map((item) => item.textContent)).toEqual(['利率路径', '宏观指标'])
+    await act(async () => { items[1]!.click() })
+    expect(opened).toEqual([second])
+    expect(document.querySelector('[data-context-menu]')).toBeNull()
+  })
+
+  it('no port or no declared surface: detail-only, no menu/open callback and no error', async () => {
+    const opened: HallSurfaceDeclaration[] = []
+    const el = await mount(createElement(AgentHall, {
+      ...hallProps([]),
+      onOpenSurface: (surface) => { opened.push(surface) }
+    }))
+    const button = el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement
+    expect(button.getAttribute('data-surface-state')).toBe('detail-only')
+    button.click()
+    expect(opened).toEqual([])
+    expect(document.querySelector('[data-context-menu]')).toBeNull()
   })
 })
 

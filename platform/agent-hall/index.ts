@@ -105,6 +105,11 @@ export {
   type HallSurfacesPort
 } from './contracts/surfaces'
 export {
+  capabilitySurfacesPortFromRegistry,
+  registerCapabilitySurfacesPort,
+  type CapabilitySurfacesRegistryEntry
+} from './contracts/capabilitySurfaces'
+export {
   AGENT_HALL_COPY_MAX_REQUESTS,
   currentAgentHallCopyPort,
   parseAgentHallCopyInput,
