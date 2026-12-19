@@ -201,9 +201,10 @@
 `intelligence` 条目携带 manifest v4（含两条 `settings`）。生成物归注册表线，本线改 manifest 后只在
 工作区跑 `pnpm generate:capabilities` 核对 diff，不手改、不夹带别线。
 
-## `ui/` —— 渲染层（`ui/index.ts` + `ui/news-sentiment/` 27 个生产/资源文件 + 9 个用例）
+## `ui/` —— 渲染层（`ui/index.ts` + `ui/news-sentiment/` + `ui/zodiacHall/`，33 个生产/资源文件 + 9 个用例）
 
 - 入口：`ui/index.ts` 是唯一跨根渲染入口；`ui/news-sentiment/index.ts` 是包内小桶（被 `ui/index.ts` 转出）。
+- 殿详情域（桌面残留搬迁）：`ui/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx`（申猴 · 新闻分析详情九块，纯吃 `data`/`text`，样式同目录 `newsAnalysisDetail.css`）、`NewsAnalysisDetailSlot.tsx`（只吃窄结构 `NewsAnalysisDetailSlotDetail`，投影→界面数据与折叠本地态；不 import 产品）、`NewsAnalysisScoringBlock.tsx`（评分组成折叠）、`ui/zodiacHall/tokenCount.ts`（用量 token 计数读法）。经 `ui/index.ts` 转出，产品旧路径为薄转发壳（CSS `@import`），页面装配暂留产品。
 - 组件：`NewsSentimentFeature.tsx`（卡片 + 抽屉 + 模型设置的主组件，读取只经 `useNewsSentiment`）、
   `NewsSentimentCard.tsx`（看板卡，首屏与「加载更多」步长 30）、`NewsSentimentDrawer.tsx`（全量抽屉，
   含右键菜单与解释/巡榜入口）、`NewsSentimentDrawerFilters.tsx` / `NewsSentimentDrawerList.tsx` /
