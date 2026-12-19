@@ -6,9 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { ExpectationChart, type ExpectationChartText, type ExpectationPoint } from './ExpectationChart'
-import { expectationChartCopy } from './expectationChartCopy'
-import { B, T0 } from './expectationChartGeometry'
+import { ExpectationChart, expectationChartCopy, type ExpectationChartText, type ExpectationPoint } from '@capabilities/macro-research/ui'
+import { B, T0 } from '@capabilities/macro-research/ui'
 
 /**
  * 期望图的「读图说明」三件事（界面设计 2026-12-10 复签）：

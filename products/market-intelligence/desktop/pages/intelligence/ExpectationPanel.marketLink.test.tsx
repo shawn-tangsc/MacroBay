@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { ExpectationPanel } from './ExpectationPanel'
+import { ExpectationPanel } from '@capabilities/macro-research/ui'
 import { productText } from '../../shared/i18n/productText'
 import type { PolicyPathReading } from '@capabilities/macro-research'
 

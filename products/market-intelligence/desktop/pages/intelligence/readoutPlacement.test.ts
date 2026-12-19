@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   containsPoint, pickReadoutWidth, placeReadout, READOUT_MARGIN, READOUT_OFFSET,
   READOUT_TIP_MIN_WIDTH, READOUT_TIP_WIDTH, type ReadoutRect
-} from './readoutPlacement'
+} from '@capabilities/macro-research/ui'
 
 const stage = { width: 480, height: 240 }
 const tip = { width: 168, height: 152 }

@@ -6,9 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { ExpectationChart, type ExpectationChartText, type ExpectationPoint } from './ExpectationChart'
-import { B, T0 } from './expectationChartGeometry'
-import { ExpectationPanel } from './ExpectationPanel'
+import { ExpectationChart, ExpectationPanel, type ExpectationChartText, type ExpectationPoint } from '@capabilities/macro-research/ui'
+import { B, T0 } from '@capabilities/macro-research/ui'
 import type { PolicyPathCardText } from '@capabilities/macro-research/ui'
 
 /**

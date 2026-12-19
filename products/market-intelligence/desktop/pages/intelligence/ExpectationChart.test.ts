@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { readFileSync } from 'node:fs'
 
-import { binExpectationPoints, formatTick, EXPECTATION_BIN_PX, EXPECTATION_PLOT_INSET } from './ExpectationChart'
+import { binExpectationPoints, formatTick, EXPECTATION_BIN_PX, EXPECTATION_PLOT_INSET } from '@capabilities/macro-research/ui'
 
 const values = { 'no-change': 0.2, 'hike-25': 0.7, 'hike-50-plus': 0.05, 'cut-25': 0.03, 'cut-50-plus': 0.02 }
 const point = (minute: number, bp: number) => ({ at: new Date(Date.UTC(2026, 9, 30, 0, minute)).toISOString(), bp, values })

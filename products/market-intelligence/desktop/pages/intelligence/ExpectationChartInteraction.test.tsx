@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { estimateEventLabelWidth, ExpectationChart, fitEventLabel, type ExpectationChartText, type ExpectationPoint } from './ExpectationChart'
+import { estimateEventLabelWidth, ExpectationChart, fitEventLabel, type ExpectationChartText, type ExpectationPoint } from '@capabilities/macro-research/ui'
 
 /**
  * 读数面板：鼠标跟着走、键盘左右移点、Esc 收起。
