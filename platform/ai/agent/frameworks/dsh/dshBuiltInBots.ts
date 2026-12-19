@@ -40,7 +40,10 @@
 
 import { DSH_PROBE_PREFIX } from './dshMenu.ts'
 import { DSH_PRESETS } from './dshPresets.ts'
-import { CHIEF_NAME, CHANNEL_BOT_NAME } from './dshDsBotRoster.ts'
+// 名字的唯一来源是 `platformRoleNames`。不要改从 `dshDsBotRoster` 取：那条链
+// `dshDsBotRoster → dshDsBotRosterRun → dshBuiltInBots → dshDsBotRoster` 在模块初始化时
+// 循环，生成器与测试加载时 `CHIEF_NAME` 会是 undefined。
+import { CHIEF_NAME, CHANNEL_BOT_NAME } from '../../roles/platformRoleNames.ts'
 
 /** ds-bot 自己建的主 Bot 的默认名（`ds-bot/index.js`：`mainName: config.mainName ?? 'Chief'`）。 */
 const DS_BOT_MAIN_BOT_NAME = 'Chief'
