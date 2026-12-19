@@ -28,8 +28,7 @@ import { repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
 import { resolveModelForRunGate } from './analysisRunModelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
-import { beginAgentTask } from '@platform/agent-hall/ai/agentTaskHandle'
-import { registerAnalysisRunTaskHandle } from './analysisRunTaskHandles'
+import { claimAnalysisRun, runAnalysisLifecycle } from '@platform/ai/analysis-run/run/lifecycle'
 import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'
 import { logRulesNotApplicable, persistRunWithDiagnostics } from './analysisRunDiagnostics'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
@@ -50,7 +49,6 @@ import { analysisContentRules, appendContentNotesToDataGaps } from './analysisCo
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
-import { inAuthorConversationLane } from './analysisAuthorConversationLane'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
@@ -74,22 +72,24 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
   }
 
   async function run(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }): Promise<AnalysisOrchestratorResult> {
-    const runRecord = deps.repository.getRun(input.analysisRunId)
-    if (!runRecord) return { status: 'failed', errorCode: 'analysis-run-not-available' }
-    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
-    return inAuthorConversationLane(authorInvocation, runRecord.id, (laneHeld) => runClaimed(input, runRecord, authorInvocation, laneHeld))
+    return runAnalysisLifecycle(input, {
+      getRun: (id) => deps.repository.getRun(id),
+      authorFor: (runRecord) => deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord),
+      runClaimed: (nextInput, runRecord, authorInvocation, laneHeld) => runClaimed(nextInput, runRecord, authorInvocation, laneHeld),
+      missingRunResult: () => ({ status: 'failed', errorCode: 'analysis-run-not-available' })
+    })
   }
 
   async function runClaimed(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }, runRecord: AnalysisRun, authorInvocation: Pick<StructuredModelInvocationService, 'invoke'> | undefined, laneHeld: boolean): Promise<AnalysisOrchestratorResult> {
     const startedAt = deps.now()
-    const claimed = deps.repository.claimRun(runRecord.id, startedAt, () => {
-      const row = deps.repository.runLogRowFor?.(runRecord.id, 'running')
-      if (row === undefined) return
-      const handle = beginAgentTask({ actorId: row.actorKey, workKey: row.workKey, titleKey: row.titleKey, goal: '', ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }), ...(row.moduleId === null ? {} : { moduleId: row.moduleId }), detailRef: row.detailRef, occurredAt: startedAt, ...(row.payload === undefined ? {} : { payload: row.payload }) })
-      registerAnalysisRunTaskHandle(runRecord.id, handle)
+    const claimed = claimAnalysisRun({
+      run: runRecord,
+      startedAt,
+      claimRun: deps.repository.claimRun,
+      ...(deps.repository.runLogRowFor === undefined ? {} : { runLogRowFor: deps.repository.runLogRowFor }),
+      onBeginActivity: beginRunActivity
     })
     if (!claimed) return { status: 'failed', errorCode: 'analysis-run-not-available' }
-    beginRunActivity(runRecord)
     if (input.signal?.aborted) return cancel(runRecord.id)
     const signal = input.signal ?? new AbortController().signal
     // 启动引导探到网络通之前排队的运行在这里等。门已结算时立即返回，所以这段只覆盖启动窗口：

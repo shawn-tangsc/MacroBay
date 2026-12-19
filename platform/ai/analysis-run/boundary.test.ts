@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -76,5 +77,29 @@ describe('A0 通用契约边界', () => {
     expect(invalidationText('旧文本')).toBe('旧文本')
     expect(isAnalysisFiniteNumber(-0)).toBe(true)
     expect(isAnalysisFiniteNumber(Number.NaN)).toBe(false)
+  })
+})
+
+describe('A0-3 过渡态到期断言（A9 删干净）', () => {
+  it('README 写明过渡态与 A9 删除判据', () => {
+    const readme = readFileSync(join(REPO_ROOT, RUNNER_ROOT, 'README.md'), 'utf8')
+    expect(readme).toContain('过渡态')
+    expect(readme).toContain('A9')
+    expect(readme).toContain('analysis/')
+  })
+
+  it('产品 analysis/ 文件数不增长（当前过渡预算 179，A9 必须为 0）', () => {
+    const dir = join(REPO_ROOT, 'products/market-intelligence/service/intelligence/analysis')
+    const files = readdirSync(dir).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+    expect(files.length).toBeLessThanOrEqual(179)
+  })
+
+  it('产品适配器已接平台运行外壳（runAnalysisLifecycle + claimAnalysisRun）', () => {
+    const adapter = readFileSync(
+      join(REPO_ROOT, 'products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts'),
+      'utf8'
+    )
+    expect(adapter).toContain('runAnalysisLifecycle')
+    expect(adapter).toContain('claimAnalysisRun')
   })
 })
