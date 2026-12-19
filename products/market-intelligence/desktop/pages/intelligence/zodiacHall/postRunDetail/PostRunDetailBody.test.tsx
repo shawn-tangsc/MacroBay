@@ -12,13 +12,12 @@ import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 import type { PostRunSource } from '@capabilities/we-media/ui'
 import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall'
 import { resolveProductTextKey } from '../../../../shared/i18n/productTextKey'
-import { buildPostRunDetail, PostRunDetailBody, postRunDemoState } from '@capabilities/we-media/ui'
+import { buildPostRunDetail, PostRunDetailBody } from '@capabilities/we-media/ui'
 
 /**
  * 发稿单抽屉内容的判据（2026-12-12）：
  * - 数据：真读口→正文/投递/开工前 7 项；读不到→「未记录」但其余照画；
- * - 版式：正文在最上、状态条一行、时间线 ≤6 行、四组默认收起、失败态多第五组；
- * - 演示：顶上一行「演示数据」，四态可切。
+ * - 版式：正文在最上、状态条一行、时间线 ≤6 行、四组默认收起、失败态多第五组。
  */
 /**
  * 为什么这条用例留在产品侧（2026-12-18 W5 搬家时定）：它要用**真实产品文案表**
@@ -44,9 +43,9 @@ const item = (status: WorkLogListItem['status']): WorkLogListItem => ({
   detailRef: {}
 } as unknown as WorkLogListItem)
 
-const detailOf = (status: WorkLogListItem['status']): WorkLogDetail => ({
+const detailOf = (status: WorkLogListItem['status'], summary?: string): WorkLogDetail => ({
   workKey: 'askbot:run-1',
-  items: [item(status)],
+  items: [{ ...item(status), detailRef: summary === undefined ? {} : { summary } }],
   bodyState: 'ok'
 })
 
@@ -176,7 +175,7 @@ describe('发稿单抽屉内容：数据', () => {
 
 describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', () => {
   it('全空单：只说一句「数据未上报」，不出现「未记录」与任何组头', () => {
-    const el = renderBody({ detail: detailOf('succeeded'), source: null, demo: null, resolveText: t })
+    const el = renderBody({ detail: detailOf('succeeded'), source: null, resolveText: t })
     const all = el.textContent ?? ''
     expect(all).toContain('数据未上报')
     expect(all).not.toContain('未记录')
@@ -192,7 +191,7 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
       ...source,
       traces: { material: { title: '渣打宕机', source: 'Reuters' }, question: '钱会往哪跑？' }
     } as unknown as PostRunSource
-    const el = renderBody({ detail: detailOf('succeeded'), source: partial, demo: null, resolveText: t })
+    const el = renderBody({ detail: detailOf('succeeded'), source: partial, resolveText: t })
     const all = el.textContent ?? ''
     expect(all).toContain('素材')
     expect(all).toContain('问题')
@@ -212,7 +211,7 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
       ...source,
       traces: {}
     } as unknown as PostRunSource
-    const el = renderBody({ detail: detailOf('succeeded'), source: onlyDeliver, demo: null, resolveText: t })
+    const el = renderBody({ detail: detailOf('succeeded'), source: onlyDeliver, resolveText: t })
     const all = el.textContent ?? ''
     // 分组框本身始终显示（用户 2026-12-12）；组内空则一行「暂无记录」。
     expect(all).toContain('开工前')
@@ -225,10 +224,13 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
 })
 
 describe('发稿单抽屉内容：版式', () => {
-  it('演示态：屏幕上不显示任何演示提示，也不重复头像＋名字（2026-12-12 用户）', () => {
-    const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
-    expect(el.textContent ?? '').not.toContain('演示数据')
-    expect(el.querySelectorAll('.post-run__demo-pick').length).toBe(0)
+  it('真实数据版式：不重复头像＋名字，发布禁用、复制只有一颗，时间线最多 6 行，四组默认收起', () => {
+    const chat = Array.from({ length: 8 }, (_, index) => ({
+      at: Date.UTC(2026, 11, 12, 6, index),
+      lines: [`巳蛇 · 第${index + 1}步`]
+    }))
+    const withChat = { ...source, traces: { ...source.traces, groupChat: chat } } as unknown as PostRunSource
+    const el = renderBody({ detail: detailOf('succeeded'), source: withChat, resolveText: t })
     expect(el.querySelector('.post-run__byline-name')).toBeNull()
     expect(el.querySelector('.post-run__avatar')).toBeNull()
     const publish = el.querySelector<HTMLButtonElement>('.post-run__publish')
@@ -254,7 +256,7 @@ describe('发稿单抽屉内容：版式', () => {
   })
 
   it('失败态多第五组「失败四件」', () => {
-    const el = renderBody({ detail: detailOf('failed'), resolveText: t, demo: 'fail' })
+    const el = renderBody({ detail: detailOf('failed', '审稿不过：③ 那一段的依据不在读数里'), source: null, resolveText: t })
     expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿未成')
     const all = el.textContent ?? ''
     expect(all).toContain('失败四件')
@@ -262,18 +264,8 @@ describe('发稿单抽屉内容：版式', () => {
   })
 
   it('进行中：发布按钮仍是禁用态（动作没接），屏上没有「已发送」', () => {
-    const el = renderBody({ detail: detailOf('running'), resolveText: t, demo: 'run' })
+    const el = renderBody({ detail: detailOf('running'), source, resolveText: t })
     expect(el.querySelector<HTMLButtonElement>('.post-run__publish')?.disabled).toBe(true)
     expect(el.textContent ?? '').not.toContain('已发送')
-  })
-})
-
-describe('演示开关：默认看真数据（2026-12-12 用户）', () => {
-  it('没给开关就是真数据；给了 state 才进演示态；real 显式关掉', () => {
-    expect(postRunDemoState('', null)).toBeNull()
-    expect(postRunDemoState('?state=ok', null)).toBe('ok')
-    expect(postRunDemoState('?state=fail', null)).toBe('fail')
-    expect(postRunDemoState('?state=real', null)).toBeNull()
-    expect(postRunDemoState('?state=whatever', null)).toBeNull()
   })
 })

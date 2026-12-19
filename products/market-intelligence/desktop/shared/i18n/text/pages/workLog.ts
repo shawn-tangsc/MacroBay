@@ -194,7 +194,6 @@ export const workLogText = {
       postRun: {
         title: '发稿详情',
         no: '单号',
-        demo: '演示数据',
         statusPhone: '手机',
         outcome: { ok: '成稿成功', fail: '成稿未成', run: '进行中', partial: '部分完成', refused: '本次不写' },
         send: { sent: '已发出', failed: '发送失败', unconfirmed: '无回执', nochannel: '无可用频道', none: '未投递' },
@@ -499,7 +498,6 @@ export const workLogText = {
       postRun: {
         title: 'Post run',
         no: 'Order',
-        demo: 'Demo data',
         statusPhone: 'Phone',
         outcome: { ok: 'Draft ready', fail: 'Draft failed', run: 'Running', partial: 'Partly done', refused: 'Not written this time' },
         send: { sent: 'Sent', failed: 'Send failed', unconfirmed: 'No receipt', nochannel: 'No channel', none: 'Not sent' },

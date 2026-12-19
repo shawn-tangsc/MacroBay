@@ -15,17 +15,6 @@
   --post-lh-body: 1.62;
 }
 
-/* 演示数据标注（用户 2026-12-12 要的那一行）：只在开发构建里出现。 */
-.post-run__demo {
-  display: inline-block;
-  margin: 0 0 8px;
-  padding: 2px 6px;
-  border: 1px dashed var(--border);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: var(--post-fs-meta);
-}
-
 /* ---- 帖子块：12px 0，底部一条细线 ---- */
 .post-run__post {
   display: block;

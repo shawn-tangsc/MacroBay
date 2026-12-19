@@ -12,8 +12,6 @@ const BASE = 'pages.intelligence.portal.dashboard.workLog.hall.postRun'
 export const POST_RUN_TEXT = Object.freeze({
   title: `${BASE}.title`,
   no: `${BASE}.no`,
-  /** 演示数据标注：用户明确要的那一行，不算擅自加元素。 */
-  demo: `${BASE}.demo`,
   statusPhone: `${BASE}.statusPhone`,
   outcome: Object.freeze<Record<'ok' | 'fail' | 'run' | 'partial' | 'refused', string>>({
     ok: `${BASE}.outcome.ok`,

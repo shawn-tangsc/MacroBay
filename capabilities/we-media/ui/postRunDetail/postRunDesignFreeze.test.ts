@@ -16,6 +16,9 @@ import { describe, expect, it } from 'vitest'
  * 不是因为永远不会改，而是改之前必须先说服用户，然后连同这个哈希一起改。
  *
  * ## 变更记录（每次换哈希都在这里留一行，写清谁批的、为什么）
+ * - 2026-12-19 · 用户定（原话「演示/示例相关代码全部删除」）· 删掉发稿单抽屉的「演示数据」功能：
+ *   `PostRunDetailBody.tsx` 去掉 `demo` props/分支与 `data-demo` 属性（真实数据路径不变），
+ *   `postRunDetail.css` 删掉只服务 demo 的 `.post-run__demo` 规则（其他样式未动）。
  * - 2026-12-18 · 用户同意（原话「怎么不搬？」）＋ 界面设计复签见群记录 · 两个详情页搬进
  *   `capabilities/we-media/ui/`：改的是 3 行 import（`WorkLogDetail` 取 `@platform/agent-hall`、`shortOrderId`
  *   取平台同名实现、契约改相对路径）＋ 1 行读口（`createWorkLogClient()` → `currentPostDetailClient()`）
@@ -26,8 +29,8 @@ import { describe, expect, it } from 'vitest'
  *   两条真实路径下 0 可见变化（`postRunDetail.css` 未动，哈希不变）。
  */
 const PINNED: Readonly<Record<string, string>> = Object.freeze({
-  'PostRunDetailBody.tsx': '8783b9943edde0eb961d50da941b7e69766cdd468b4bb7365b46c208d9789110',
-  'postRunDetail.css': 'ccee22bf0a2c4ed2a82d35756f41ddc253019da971decc900f7522ca9e5ec121'
+  'PostRunDetailBody.tsx': '2e30a984d79672a1761b212f5fa5e9411c1725f905674ee1e34f9af7c993d70f',
+  'postRunDetail.css': '4529bd2a893a1f1ce375089729cbdce7945f2e6df486a8692844589958ef1279'
 })
 
 const fileOf = (name: string): string => join(__dirname, name)

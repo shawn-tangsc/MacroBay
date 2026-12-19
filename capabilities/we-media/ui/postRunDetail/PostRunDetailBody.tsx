@@ -13,7 +13,6 @@ import { currentPostDetailClient } from '../postDetailClient'
 import { PostRunCopyButton } from './PostRunCopy'
 import { buildPostRunDetail, type PostRunDetail, type PostRunOutcome } from './postRunDetailModel'
 import { POST_RUN_TEXT } from './postRunDetailText'
-import { demoPostRunDetail, postRunDemoState, type PostRunDemoState } from './postRunDemo'
 import { Row, SubRow } from './postRunRows'
 
 /**
@@ -21,15 +20,12 @@ import { Row, SubRow } from './postRunRows'
  * 这里只画这一单的内容——正文、状态条、时间线、四个分组、两种「未记录」。
  *
  * 数据自己取（不在殿的容器里加状态）：`askbot:<requestKey>` 才读帖子库，读不到与没有分开画。
- * 演示数据只在开发构建里（开关决定）；屏幕上**不显示任何演示提示**（用户 2026-12-12），生产里一个字节都不会出现。
  */
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 
 export type PostRunBodyProps = Readonly<{
   detail: WorkLogDetail
   resolveText: Resolve
-  /** 演示态（测试与开发评审用）；不传就按开发开关判断。 */
-  demo?: PostRunDemoState | null
   /**
    * 直接喂一份帖子记录（测试/嵌入方）；不传就按 requestKey 自己读。
    * 传 `null` ＝帖库没有这一单（和「读不到」是两回事）。
@@ -54,8 +50,6 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
   }, [timeZone])
 
   const requestKey = props.detail.workKey.startsWith('askbot:') ? props.detail.workKey.slice('askbot:'.length) : null
-  const envDemo = props.demo === undefined ? postRunDemoState(globalThis.location?.search, globalThis.localStorage) : props.demo
-  const [demo] = useState<PostRunDemoState | null>(envDemo)
   const injected = props.source !== undefined
   const [source, setSource] = useState<PostRunSource | null>(props.source ?? null)
   const [sourceState, setSourceState] = useState<SourceState>(injected
@@ -64,7 +58,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
-    if (injected || requestKey === null || demo !== null) return undefined
+    if (injected || requestKey === null) return undefined
     let alive = true
     setSourceState('loading')
     Promise.resolve().then(() => currentPostDetailClient().postRunSource(requestKey))
@@ -75,11 +69,9 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
       })
       .catch(() => { if (alive) { setSource(null); setSourceState('unavailable') } })
     return () => { alive = false }
-  }, [requestKey, demo, reload, injected])
+  }, [requestKey, reload, injected])
 
-  const detail: PostRunDetail = demo === null
-    ? buildPostRunDetail(props.detail, source)
-    : demoPostRunDetail(demo)
+  const detail: PostRunDetail = buildPostRunDetail(props.detail, source)
   const tone = OUTCOME_TONE[detail.outcome]
   const channel = detail.deliver.channel
   const at = detail.deliver.at
@@ -100,7 +92,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
   const anyGroup = prepAny || productsAny || collabAny || deliverAny || failAny
 
   return (
-    <div className="post-run" data-demo={demo === null ? 'false' : 'true'}>
+    <div className="post-run">
 
       {/* 读不到 = 整块错误态＋重试（不是逐字段画「未记录」：那是「确实没有」的语言）。 */}
       {sourceState === 'unavailable' ? (

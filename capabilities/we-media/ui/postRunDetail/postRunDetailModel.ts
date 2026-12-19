@@ -83,7 +83,7 @@ export type PostRunDetail = Readonly<{
     args: Value<string>
     mood: Value<string>
     identity: Value<string>
-    /** 动笔前三样分析（用户 2026-12-15）：发稿单这页不画，但模型与演示数据要跟着契约长。 */
+    /** 动笔前三样分析（用户 2026-12-15）：发稿单这页不画，但模型要跟着契约长。 */
     pain: Value<string>
     itch: Value<string>
     payoff: Value<string>

@@ -128,7 +128,6 @@
 | `ui/postRunDetail/postRunDetailText.ts` | 详情页文案表（`POST_RUN_TEXT`、`RECEIPT_ITEMS`） |
 | `ui/postRunDetail/postRunRows.tsx`、`PostRunCopy.tsx` | 详情页的行与文案零件 |
 | `ui/postRunDetail/postRunDetail.css` | 两页共用的唯一一份 `post-run__` 样式表；哈希钉在 `postRunDesignFreeze.test.ts` |
-| `ui/postRunDetail/postRunDemo.ts` | 详情页演示状态与样例数据 |
 | `ui/postRunDetail/registerSnakeHallDetail.tsx` | 殿详情注册：按 workKey 前缀把 `askbot:` 分派到老发稿单、`postgen:` 分派到生成帖子，否则回落殿默认 |
 | `ui/postGenerationDetail/PostGenerationDetailContent.tsx` | 「生成帖子」（`postgen:`）的殿详情页：正文 → 状态条 → 过程 → 开工前 → 产物 → 群与协作 → 发布 → 失败四件 |
 | `ui/postGenerationDetail/postGenerationDetailParts.tsx`、`postGenerationStatus.ts` | 生成帖子详情的分区零件与状态上色 |
