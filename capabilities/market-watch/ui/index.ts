@@ -50,3 +50,15 @@ export * from './divergenceView'
 export { QuotesSourceSettings, type QuotesSourceSettingsProps } from '../settings/QuotesSourceSettings'
 /* 两语码表与解析 hook：产品挂载处与包内面板共用这一份，产品表不再保留副本。 */
 export * from '../i18n'
+
+/* 桌面残留清单 6 个 market-watch 域 UI：背离模型/hook、市场状态详情块与其百分数口径。 */
+export { formatLeg, projectDashboardDivergence } from './dashboardDivergenceModel'
+export * from './useDashboardDivergence'
+export {
+  levelText as marketStateDetailLevelText,
+  percentInText,
+  percentShort,
+  percentSigned
+} from './marketStateDetailPercent'
+export * from './zodiacHallDetailMarketState'
+export * from './crossAssetTraceability'

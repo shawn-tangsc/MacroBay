@@ -1,12 +1,11 @@
-// @vitest-environment happy-dom
 import { expect, it } from 'vitest'
 
 import { marketIntelligenceTraceabilityPolicy } from '../../../../contracts/provenanceContracts'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import {FRED_MACRO_ADAPTER_CONFIG } from '../../../../service/intelligence/application/macroSourceCatalogMetadata'
 import * as serviceSide from '../../../../service/intelligence/provenance/traceabilityCatalog'
-import * as rendererSide from './crossAssetTraceability'
-import { buildUstRows, changeSet } from '../ust-curve/ustCurveModel'
+import * as rendererSide from '@capabilities/market-watch/ui'
+import { buildUstRows, changeSet } from '@capabilities/macro-research/browser'
 
 /**
  * 两张口径目录合起来是否真的覆盖了"读者能看到的数"（设计 144 §4.1 的实现期修正 I1）。
