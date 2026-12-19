@@ -4,7 +4,7 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import type { ReactElement } from 'react'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
-import { newsInterpretationTemplateText } from '../../../../../contracts/newsInterpretationTemplateText'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import type { NewsAnalysisDetail } from '../../../../../service/intelligence/store/newsAnalysisDetail'
 import { NewsAnalysisDetailContent, type NewsAnalysisDetailData, type NewsAnalysisDetailText } from './NewsAnalysisDetailContent'
 

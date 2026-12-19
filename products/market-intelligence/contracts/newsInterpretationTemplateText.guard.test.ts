@@ -17,8 +17,9 @@ import { productText } from '../desktop/shared/i18n/productText'
  *
  * 排除 `*.test.ts`：用例里出现这些字是断言内容，不是第二份定义。
  */
-/** 只扫 `products/`（我们的生产代码都在这里；仓库根会扫进 node_modules）。 */
-const ROOT = new URL('../../', import.meta.url).pathname
+/** 扫描 `products/` 与 `capabilities/`（模板文本已随能力包走；仓库根会扫进 node_modules）。 */
+const ROOT = new URL('../../../', import.meta.url).pathname
+const SCANNED_ROOTS = ['products', 'capabilities'] as const
 
 function productionFiles(directory: string): string[] {
   const out: string[] = []
@@ -43,7 +44,8 @@ function stripComments(source: string): string {
 
 function countOccurrences(needle: string): readonly string[] {
   const quoted = new RegExp(`['"\`]${needle}['"\`]`)
-  return productionFiles(ROOT)
+  return SCANNED_ROOTS
+    .flatMap(root => productionFiles(join(ROOT, root)))
     .filter(path => quoted.test(stripComments(readFileSync(path, 'utf8'))))
     .map(path => path.slice(ROOT.length).replace(/^\//, ''))
     .sort()
@@ -52,7 +54,7 @@ function countOccurrences(needle: string): readonly string[] {
 describe('舆情解读文案：字面量只许一处', () => {
   it('keeps the fixed first lines as a single definition', () => {
     expect(newsInterpretationTemplateText.receivedLine['zh-CN']).toBe('刚刚收到消息')
-    const contractsCopy = 'market-intelligence/contracts/newsInterpretationTemplateText.ts'
+    const contractsCopy = 'capabilities/intelligence/contracts/newsInterpretationTemplateText.ts'
     for (const sentence of ['刚刚收到消息', 'Just received']) {
       expect(countOccurrences(sentence), sentence).toEqual([contractsCopy])
     }

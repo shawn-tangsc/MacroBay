@@ -57,6 +57,8 @@ const MACRO_RESEARCH_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/macro-resea
 const BRIEFING_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/briefing/browser(?:\\.ts)?$`, 'u')
 /** sentiment 的浏览器安全纯契约入口（2026-12-19）：渲染层只从这里取纯值。 */
 const SENTIMENT_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/sentiment/browser(?:\\.ts)?$`, 'u')
+/** intelligence 的浏览器安全纯值入口（2026-12-20）：渲染层/主进程共用文本从这里取。 */
+const INTELLIGENCE_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/intelligence/browser(?:\\.ts)?$`, 'u')
 /** 能力包的纯数据声明入口：产品只从这里取身份行等纯数据，不得引实现（manifest 只 import agents/roles 数据）。 */
 const CAPABILITY_MANIFEST_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+/capability\\.manifest(?:\\.ts)?$`, 'u')
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
@@ -148,6 +150,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
         || MACRO_RESEARCH_BROWSER_ENTRY.test(target)
         || BRIEFING_BROWSER_ENTRY.test(target)
         || SENTIMENT_BROWSER_ENTRY.test(target)
+        || INTELLIGENCE_BROWSER_ENTRY.test(target)
         || CAPABILITY_MANIFEST_ENTRY.test(target)
       ) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)
@@ -758,6 +761,19 @@ describe('the boundary rules themselves go red', () => {
     ])
     expect(offenders).toEqual([
       'products/market-intelligence/contracts/bad.ts:1 deep-imports @capabilities/we-media/contracts/thing（跨根只能走 index.ts）'
+    ])
+  })
+
+  it('allows the intelligence browser pure entry but flags deeper contract imports (G3)', () => {
+    const offenders = deepCapabilityImportViolations([
+      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/intelligence/browser') },
+      {
+        path: 'products/market-intelligence/desktop/page2.tsx',
+        source: fromSpecifier('@capabilities/intelligence/contracts/newsInterpretationTemplateText')
+      }
+    ])
+    expect(offenders).toEqual([
+      'products/market-intelligence/desktop/page2.tsx:1 deep-imports @capabilities/intelligence/contracts/newsInterpretationTemplateText（跨根只能走 index.ts）'
     ])
   })
 

@@ -15,7 +15,7 @@ import { triggerSentenceCopy } from '../../../contracts/analysisTriggerSentenceC
 import { miText } from './text/mi'
 import { registeredEventNames } from '@capabilities/event-watch/browser'
 import { dailyBriefingText } from '@capabilities/briefing/browser'
-import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import { analysisNewsInterpretationResultText } from './text/pages/analysisNewsInterpretationResult'
 import { releaseTimeWords } from '@capabilities/briefing/browser'
 import { macroCalendarText } from './text/settings/macroCalendar'
