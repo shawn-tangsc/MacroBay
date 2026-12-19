@@ -14,6 +14,11 @@ export * from './analysis/fearGreedProfile'
 export * from './analysis/fearGreedWork'
 export * from './analysis/fearGreedWorkLogContent'
 export * from './analysis/fearGreedWorkLogContentOfRun'
+export * from './public-query/fearGreedDailyPoints'
+export * from './public-query/fearGreedSnapshotQuery'
+export * from './public-query/sentimentOptionsCardPolicy'
+export * from './public-query/sentimentOptionsCardQuery'
+export * from './ipc/sentimentOptionsCardSanitizer'
 export {
   wireOptionSkew, type OptionSkewWiring, type OptionSkewWiringDeps
 } from './jobs/optionSkewWiring'
