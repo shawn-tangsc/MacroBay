@@ -1,5 +1,5 @@
 /**
- * 时钟卡「计算值」对照脚本（子鼠 · 市场状态的看板卡时钟部分）。
+ * 时钟卡「计算值」对照脚本（丑牛 · 事件观察台的时钟卡）。
  *
  * 用途：把原型的实际计算样式与实现的算一遍，逐项三元组对比——不是看截图。
  * 量法：无头 Chrome 打开两个页面，页面内脚本对同一批元素取 `getComputedStyle`，
@@ -10,7 +10,7 @@
  * 「数据项」，不参与样式判等，但要逐条打印出来核对。
  *
  * 用法（任意目录）：
- *   pnpm exec tsx capabilities/market-watch/tools/clock-card-compare.mts [原型 HTML 路径]
+ *   pnpm exec tsx capabilities/event-watch/tools/clock-card-compare.mts [原型 HTML 路径]
  * 没给原型路径时读仓库内 `docs-private/05-desktop/ui-audit/prototypes/FINAL-时钟卡-实现依据.html`。
  * `MACROBAY_CHROME_PATH` 可指定 Chrome 可执行文件（默认 macOS 安装路径）。
  * 临时页写在操作系统临时目录，不读也不写任何用户数据目录。
@@ -21,7 +21,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const REPO_ROOT = resolve(PACKAGE_ROOT, '../..')
 const CHROME = process.env.MACROBAY_CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 const PROTO = process.argv[2] ?? join(REPO_ROOT, 'docs-private/05-desktop/ui-audit/prototypes/FINAL-时钟卡-实现依据.html')
@@ -103,7 +104,7 @@ function implementationPage(model: Readonly<{ withIcon: boolean }>): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${pathToFileURL(join(REPO_ROOT, 'platform/ui/tokens/tokens.css')).href}">
 <link rel="stylesheet" href="${pathToFileURL(join(REPO_ROOT, 'apps/desktop-shell/src/renderer/src/styles.css')).href}">
-<link rel="stylesheet" href="${pathToFileURL(join(REPO_ROOT, 'capabilities/event-watch/ui/clock/clockCard.css')).href}">
+<link rel="stylesheet" href="${pathToFileURL(join(PACKAGE_ROOT, 'ui/clock/clockCard.css')).href}">
 <style>html,body{margin:0;background:var(--bg);color:var(--text);font:400 var(--font-body)/1.5 -apple-system,"PingFang SC",sans-serif}body{padding:20px;display:grid;justify-items:center}</style>
 </head><body>
 <section class="mi-clock">
