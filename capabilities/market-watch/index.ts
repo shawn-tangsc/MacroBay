@@ -20,5 +20,6 @@ export {
   normalizeCoingeckoUpdatedAt,
   parseCoingeckoGlobalPayload
 } from '../data-sources/adapters/metricParsers/coingeckoMarketParser'
+export * from './macro-market/marketQuoteSeries'
 export { classifyMarketStructureMetric } from '@capabilities/intelligence'
 export { evaluateMarketStructureRules } from '@capabilities/intelligence'

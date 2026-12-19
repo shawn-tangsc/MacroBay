@@ -1,19 +1,13 @@
 /**
- * 宏观市场存储里的两族序列：分钟级行情（bar）与日频官方收盘。
+ * 宏观序列半（macro-research）的日频官方收盘登记：rates / daily / treasury 三族。
  *
- * 名字一律用**品种**，不用供应商：`dxy-real` / `xau-usd` 本来就是这个规矩，而把供应商写进标识符
- * 会在换源时被迫改名，等于让同一条事实背上两个名字。来源记在记录自己的 `sourceId` 上。
+ * 分钟级行情 bar 那一族已拆到 `capabilities/market-watch/macro-market/marketQuoteSeries.ts`
+ * （`dxy-synthetic` / `xau-usd` / `usd-cnh` / `usdt-usd` / `dxy-real`），不在本文件。
  *
- * 两族的区别不是精度，是**保留期**：bar 按 `barRetentionPolicy` 折叠、超期删除；日频收盘是官方
- * 发布的一天一个点，整段历史就是它的价值，剪掉等于删数据。所以这张表放在存储旁边，由存储自己
- * 决定哪一族不剪，而不是让每个调用点各自记得传一个豁免名单。
+ * 名字一律用**品种**，不用供应商；来源记在记录自己的 `sourceId` 上。日频收盘与 bar 的区别不是
+ * 精度，是**保留期**：bar 按 `barRetentionPolicy` 折叠、超期删除；日频收盘整段历史都是它的价值，
+ * 剪掉等于删数据。
  */
-export const macroMarketBarSeries = Object.freeze({
-  dollarIndex: 'dxy-synthetic', gold: 'xau-usd', offshoreYuan: 'usd-cnh', stablecoinPeg: 'usdt-usd',
-  /** The licensed ICE index, written to this same store by the RealMarketAPI collector. */
-  dollarIndexReal: 'dxy-real'
-} as const)
-
 export type MacroRateSeriesKind = 'nominal' | 'real' | 'inflation'
 
 export type MacroRateSeriesRow = Readonly<{
@@ -131,8 +125,6 @@ export const macroMarketTreasurySeriesUnits: Readonly<Record<string, string>> = 
 export const macroMarketDailySeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketDailySeries))
 
 export const macroMarketTreasurySeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketTreasurySeries))
-
-export const macroMarketBarSeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketBarSeries))
 
 export const macroMarketRatesSeriesIds: readonly string[] = Object.freeze(
   macroRateSeriesRegistry.map((entry) => entry.series)

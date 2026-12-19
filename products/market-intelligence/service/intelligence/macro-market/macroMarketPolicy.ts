@@ -17,7 +17,7 @@
  *    with room for the extra series at half the cadence.
  */
 import { macroMarketBackfillBars } from './macroMarketReturns'
-import {macroMarketBarSeries } from './macroMarketSeries'
+import { macroMarketBarSeries } from '@capabilities/market-watch'
 
 /** The requested bar interval, named once so the backfill size below can be derived from it. */
 const macroMarketIntervalMs = 15 * 60 * 1_000
