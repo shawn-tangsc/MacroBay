@@ -14,7 +14,7 @@ import type { WorkLogStore } from './workLogStore'
 import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
 import { runContentOf } from './workLogRunContent'
 import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
-import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
+import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
 import {
   hasWorkLogRow, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,

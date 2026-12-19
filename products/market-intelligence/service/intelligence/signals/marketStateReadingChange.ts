@@ -1,8 +1,8 @@
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
-import { crossAssetReadingScenarios } from '../cross-asset/crossAssetReading'
-import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
-import { sharpMoveTickBucketStart } from './marketStateSharpMove'
-import { decideRegimeConfirmation } from './marketStateRegimeConfirmation'
+import { crossAssetReadingScenarios } from '@capabilities/market-watch/browser'
+import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
+import { sharpMoveTickBucketStart } from '@capabilities/market-watch/browser'
+import { decideRegimeConfirmation } from '@capabilities/market-watch/browser'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
@@ -183,7 +183,7 @@ export function readingChangeUnavailableSignals(asOf: string): readonly ModuleSi
  * 用存下的「变化前档」重新算一次，`observedAt` 与去重键都落在确认拍上，轻通知与重分析拿到的是同一个 id。
  */
 export type ReadingChangeConfirmation = Readonly<{
-  store: import('../store/marketStateRegimeEventStore').MarketStateRegimeEventStore
+  store: import('@capabilities/market-watch').MarketStateRegimeEventStore
   tickGapMs: number
   maxPendingTicks: number
   /**

@@ -28,7 +28,7 @@ import type { CapitalConditionsPlatformFetch } from './capital-conditions/capita
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
 import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
-import { dailyMacroTriggerPolicy, isScheduledSlotTriggerKey } from './analysis/analysisSchedulePolicy'
+import { dailyMacroTriggerPolicy, isScheduledSlotTriggerKey } from '@capabilities/market-watch/browser'
 import { access } from 'node:fs/promises'
 
 /** The module now requires its platform hooks on the first call; the mocked net.fetch stands in. */

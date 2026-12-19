@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { queryMarketDivergenceAsync, type DivergenceLegReader } from './marketDivergenceQuery'
+import { queryMarketDivergenceAsync, type DivergenceLegReader } from '@capabilities/market-watch'
 import { divergenceReplay, type DivergenceReplayRecord, type ReplayReading } from './marketDivergenceReplay.fixture'
 
 /**

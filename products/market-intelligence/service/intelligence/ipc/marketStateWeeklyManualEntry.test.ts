@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { analysisManualEntryWiring } from './marketAnalysisIpc'
-import { marketStateWeeklyTriggerKey } from '../jobs/marketStateWeeklyRegimeJob'
+import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 import { sessionProfileIdForRun } from '../analysis/analysisSessionProfiles'
 
 /**

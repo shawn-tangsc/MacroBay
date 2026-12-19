@@ -1,6 +1,6 @@
-import type { CrossAssetReading } from '../cross-asset/crossAssetReading'
+import type { CrossAssetReading } from '@capabilities/market-watch/browser'
 import type { ModuleSignalQuery } from './moduleSignalQuery'
-import { sharpMoveTickBucketStart } from './marketStateSharpMove'
+import { sharpMoveTickBucketStart } from '@capabilities/market-watch/browser'
 import { createReadingChangeSignalsQuery, type ReadingChangeConfirmation, type ReadingLanded, type ReadingState } from './marketStateReadingChange'
 
 /**

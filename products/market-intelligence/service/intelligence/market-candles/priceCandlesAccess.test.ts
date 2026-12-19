@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { handleGetPriceCandles } from '../agent-capabilities/readPriceCandlesHandler'
-import { createPriceCandlesAccess } from './priceCandlesAccess'
+import { createPriceCandlesAccess } from '@capabilities/market-watch'
 
 /**
  * 端到端：**生产链路真的走到**「按需取一段 K 线」这一条，而不是判据自己成立。

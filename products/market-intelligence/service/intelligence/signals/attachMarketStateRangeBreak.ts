@@ -1,8 +1,8 @@
-import type { SharpMoveIndexSource, SharpMoveLeg } from './marketStateSharpMove'
+import type { SharpMoveIndexSource, SharpMoveLeg } from '@capabilities/market-watch/browser'
 import { createRangeBreakSignalsQuery } from './marketStateRangeBreak'
 import { createRangeBreakTickReader, type RangeBreakTickReaderDeps } from './marketStateRangeBreakReader'
 import type { ModuleSignalQuery } from './moduleSignalQuery'
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
+import type { ClosedBar } from '@capabilities/market-watch'
 
 /**
  * 区间突破这条腿的挂载：两个数据入口 → 一次日桶聚合 + 这一拍的收盘 → 信号。

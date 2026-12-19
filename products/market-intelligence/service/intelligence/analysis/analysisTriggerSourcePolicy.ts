@@ -1,7 +1,7 @@
 import type { AnalysisPhase } from '@capabilities/briefing/browser'
 import { moduleSignalPolicy, signalModuleIdOfTriggerKey, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
-import { dailyMacroTriggerPolicy, isDailyMacroTriggerKey } from './analysisSchedulePolicy'
+import { dailyMacroTriggerPolicy, isDailyMacroTriggerKey } from '@capabilities/market-watch/browser'
 
 /**
  * Which caller asked for this analysis, and what that means for the significance gate.

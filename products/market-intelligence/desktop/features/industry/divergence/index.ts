@@ -1,2 +1,2 @@
-export { DivergencePanel } from './DivergencePanel'
-export type { DivergencePanelText } from './divergenceText'
+export { DivergencePanel } from '@capabilities/market-watch/ui'
+export type { DivergencePanelText } from '@capabilities/market-watch/ui'

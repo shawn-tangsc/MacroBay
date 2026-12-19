@@ -13,7 +13,7 @@ import {
   CalendarTextProvider, MarketCalendarCard as CapabilityMarketCalendarCard
 } from '@capabilities/event-watch/ui'
 import { formatReadableAnalysisValue, readableAnalysisName } from '@capabilities/briefing/browser'
-import { crossAssetSignedValue } from '../../features/industry/cross-asset/crossAssetFormat'
+import { crossAssetSignedValue } from '@capabilities/market-watch/ui'
 import { holidayDayStatusCopy } from '@capabilities/event-watch/ui'
 import { calendarDayStatusSlot } from '@capabilities/event-watch/ui'
 import type { CalendarCardRow } from '@capabilities/event-watch/ui'

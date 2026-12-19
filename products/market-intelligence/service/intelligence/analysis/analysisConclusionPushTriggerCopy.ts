@@ -9,7 +9,7 @@
  * 否则读者在推送里看到的名字和详情里不一样。守卫 `analysisConclusionPushTriggerCopy.test.ts`
  * 逐条比对，缺一个或写错一个字都红——这份表只是**搬运**，不是第二份命名权。
  */
-import { marketStateRuleNames } from '../signals/marketStateRuleNames'
+import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { triggerReadingNameOf } from './analysisTriggerBrief'
 
 export type AnalysisPushLanguage = 'zh-CN' | 'en-US'

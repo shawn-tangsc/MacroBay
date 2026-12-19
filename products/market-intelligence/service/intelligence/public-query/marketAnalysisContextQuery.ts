@@ -14,7 +14,7 @@ import {
   type MarketAnalysisContextResult
 } from '@capabilities/briefing/browser'
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { crossAssetCaveatsOf } from './crossAssetDomainCaveats'
 import { readCrossAssetSnapshots, writeCrossAssetDiagnostic } from './crossAssetDiagnostics'
 import { safeProject } from './domainObservationMerge'

@@ -10,7 +10,7 @@ import {
   type CrossAssetRange,
   type CrossAssetSnapshot
 } from '@capabilities/market-watch/browser'
-import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { fact } from './marketAnalysisContextProjection'
 

@@ -15,7 +15,7 @@ import { runSelfReview, type SelfReviewRecord } from './analysisSelfReview'
 import { fearGreedLegsOf } from './analysisFearGreedWork'
 import { manualRatesBriefHeader, manualRatesBriefLines } from './analysisManualRatesBrief'
 import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
-import { marketStateRuleNames } from '../signals/marketStateRuleNames'
+import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { readableAnalysisName } from '@capabilities/briefing/browser'
 
 /**

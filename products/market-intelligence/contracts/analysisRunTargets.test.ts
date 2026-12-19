@@ -11,7 +11,7 @@ import {
 } from './analysisRunTargets'
 import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
 import { sessionProfileIdForRun, sessionProfileIdOf } from '../service/intelligence/analysis/analysisSessionProfiles'
-import { marketStateWeeklyTriggerKey } from '../service/intelligence/jobs/marketStateWeeklyRegimeJob'
+import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 
 /**
  * 「立即分析」的链路下拉（用户 2026-12-07 09:5x；2026-12-13 加子鼠周档）：点立即分析要能选跑哪一档。

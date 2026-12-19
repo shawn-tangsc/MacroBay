@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
+import type { ClosedBar } from '@capabilities/market-watch'
 import {
   createMarketStateTickReader,
   readMarketStateTick,
   toMarketStateTickReading,
   type MarketStateTickReadDeps
 } from './marketStateTickReading'
-import { evaluateSharpMove, type SharpMoveLeg, type SharpMoveLegResult } from './marketStateSharpMove'
+import { evaluateSharpMove, type SharpMoveLeg, type SharpMoveLegResult } from '@capabilities/market-watch/browser'
 import { sharpMoveSignals } from './marketStateSignals'
 
 /**

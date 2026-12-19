@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { analysisFailureDetailCodes } from '../../service/intelligence/analysis/analysisFailureDetail'
 import { analysisValidationRules } from '../../service/intelligence/analysis/analysisValidationRules'
 import { analysisModelVocabulary } from '../../service/intelligence/analysis/analysisModelVocabulary'
-import { marketStateRuleNames } from '../../service/intelligence/signals/marketStateRuleNames'
+import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 
 /**

@@ -1,8 +1,8 @@
-import type { SharpMoveIndexSource, SharpMoveLeg } from './marketStateSharpMove'
+import type { SharpMoveIndexSource, SharpMoveLeg } from '@capabilities/market-watch/browser'
 import { createMarketStateSharpMoveSignalQuery } from './marketStateSignals'
 import { createMarketStateTickReader, type MarketStateTickReaderDeps } from './marketStateTickReading'
 import type { ModuleSignalQuery } from './moduleSignalQuery'
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
+import type { ClosedBar } from '@capabilities/market-watch'
 
 /**
  * 市场状态（急动）这条腿的挂载：三个数据入口 → 一拍读数 → 信号。

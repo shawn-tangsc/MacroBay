@@ -10,7 +10,7 @@
  * （`nextWeeklyRegimeDueAt`）已经是全仓唯一实现，改时区/夏令时都只改那一处。
  */
 import { nextWeeklyRegimeDueAt } from '../analysis/weeklyRegimeDueAt'
-import { marketStateWeeklyTriggerKey } from './marketStateWeeklyRegimeJob'
+import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 
 export type WeeklyCatchUpDecision =
   | Readonly<{ action: 'enqueue'; triggerKey: string; weekDueAt: string; reason: 'startup-catch-up' }>

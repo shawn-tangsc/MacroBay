@@ -2,10 +2,10 @@ import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
 import type { TraceabilityEntry, TraceabilityFamilyId } from '../../../contracts/provenanceContracts'
 import {
   analyzeCrossAssetHistory, crossAssetAnalyticsPolicy, crossAssetFlatBand, crossAssetObservationPolicy
-} from '../cross-asset/crossAssetAnalytics'
-import { crossAssetMacroCurvePolicy, crossAssetMacroCurves } from '../cross-asset/crossAssetMacroCurves'
-import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
-import { crossAssetLegDirection, crossAssetReadingPolicy, resolveCrossAssetReading } from '../cross-asset/crossAssetReading'
+} from '@capabilities/market-watch/browser'
+import { crossAssetMacroCurvePolicy, crossAssetMacroCurves } from '@capabilities/market-watch/browser'
+import { crossAssetPolicy } from '@capabilities/market-watch/browser'
+import { crossAssetLegDirection, crossAssetReadingPolicy, resolveCrossAssetReading } from '@capabilities/market-watch/browser'
 import { barRetentionPolicy } from '@capabilities/data-sources'
 
 /**

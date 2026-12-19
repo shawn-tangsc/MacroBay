@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, type AgentFact } from '@capabilities/briefing/browser'
 import type { MacroMarketSnapshotReading } from '@capabilities/market-watch/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
+import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import {
   MACRO_MARKET_FACT_METRICS,
   MACRO_MARKET_READ_CAVEAT,

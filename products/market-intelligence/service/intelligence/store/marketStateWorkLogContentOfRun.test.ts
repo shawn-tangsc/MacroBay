@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { marketStateWorkLogContentOfRun } from './marketStateWorkLogContentOfRun'
+import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 

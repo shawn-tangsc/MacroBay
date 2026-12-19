@@ -1,7 +1,7 @@
 import type { AgentFact } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID } from '@capabilities/briefing/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
-import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
+import { macroMarketPolicy } from '@capabilities/market-watch'
 
 /**
  * 三个**固定大小的块**抢在「谁最新谁留下」之前：政策路径、日频利率、美元与黄金。

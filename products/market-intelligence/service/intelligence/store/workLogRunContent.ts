@@ -5,7 +5,7 @@ import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun } from './workLogNewsContent'
-import { marketStateWorkLogContentOfRun } from './marketStateWorkLogContentOfRun'
+import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
 
 /**

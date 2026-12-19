@@ -1,7 +1,7 @@
 import type { ProductIpcRegistrar } from '../../../../../platform/desktop/ipc/productIpcRegistry'
-import type { createCrossAssetRuntime } from './crossAssetRuntime'
-import type { createCrossAssetSnapshotQuery } from './crossAssetSnapshotQuery'
-import type { createCrossAssetSourceConfiguration } from './crossAssetSourceConfiguration'
+import type { createCrossAssetRuntime } from '@capabilities/market-watch'
+import type { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browser'
+import type { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
 import { crossAssetMethods, parseCrossAssetInput, parseCrossAssetSnapshot, parseCrossAssetCommandResult } from '@capabilities/market-watch/browser'
 
 export function registerCrossAssetIpc(register: ProductIpcRegistrar, deps: {

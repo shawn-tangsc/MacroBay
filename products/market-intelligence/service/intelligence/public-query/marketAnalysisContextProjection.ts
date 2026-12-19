@@ -39,7 +39,7 @@ import type {
 } from '@capabilities/event-watch'
 import type { AgentEvidenceRef } from '@capabilities/briefing/browser'
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 import { hashSafeEvidenceIdentity } from './marketAnalysisContextSupport'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 // 公开面照旧从这里出去：跨资产投影搬了家，调用方不必改。

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createCrossAssetSourceConfiguration } from './crossAssetSourceConfiguration'
-import { crossAssetPolicy } from './crossAssetPolicy'
+import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
+import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import {getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceServices'
 

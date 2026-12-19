@@ -6,10 +6,10 @@ import {
   macroMarketSnapshotPublicPolicy,
   type MacroMarketSnapshotReading
 } from '@capabilities/market-watch/browser'
-import { goldLivePolicy } from '../macro-market/goldLivePolicy'
-import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
-import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
-import type { MacroMarketWindow } from '../macro-market/macroMarketReturns'
+import { goldLivePolicy } from '@capabilities/market-watch/browser'
+import { macroMarketPolicy } from '@capabilities/market-watch'
+import type { MacroMarketSnapshot } from '@capabilities/market-watch'
+import type { MacroMarketWindow } from '@capabilities/market-watch'
 import {
   mergeDomainObservation,
   observation,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { decideWeeklyCatchUp } from './weeklyRegimeCatchUp'
-import { marketStateWeeklyTriggerKey } from './marketStateWeeklyRegimeJob'
+import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 
 /**
  * 周档补跑（Chief 2026-12-14）：周一 08:00（读者时区）那一刻程序没在跑，这一周就会凭空少一份判断。

@@ -6,7 +6,7 @@
  */
 import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
 import type { CellEnabledIo } from './dashboardCellEnabled'
-import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
+import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
 import type { DashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
 import type { MacroMarketSnapshotClient } from '../../shared/ipc/macroMarketSnapshotClient'

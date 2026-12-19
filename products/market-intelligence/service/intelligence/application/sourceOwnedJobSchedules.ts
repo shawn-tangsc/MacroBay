@@ -1,8 +1,8 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import { crossAssetIndexJobDefinitions } from '../cross-asset/crossAssetIndexJob'
-import { macroMarketJobDefinitions } from '../macro-market/macroMarketJob'
-import { realMarketApiDxyJobDefinitions } from '../macro-market/realMarketApiDxyJob'
+import { crossAssetIndexJobDefinitions } from '@capabilities/market-watch'
+import { macroMarketJobDefinitions } from '@capabilities/market-watch'
+import { realMarketApiDxyJobDefinitions } from '@capabilities/market-watch'
 
 /**
  * 产品自有作业（不是通用适配器采集）按源归属的排期定义。

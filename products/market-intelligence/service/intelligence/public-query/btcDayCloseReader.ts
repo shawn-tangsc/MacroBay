@@ -1,4 +1,4 @@
-import { closeAtUtcDay, type UtcDayCloseDeps } from '../cross-asset/closesAtUtcDay'
+import { closeAtUtcDay, type UtcDayCloseDeps } from '@capabilities/market-watch'
 
 /**
  * 「某一天（UTC）的 BTC 收盘」注入给情绪卡的适配器（用户/Chief 2026-12-13）。

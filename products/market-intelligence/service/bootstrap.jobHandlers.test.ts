@@ -13,8 +13,8 @@ import type { JobRuntime } from '@platform/jobs'
 import { createEventBusRuntime } from '@platform/message-bus'
 
 import { registerServices } from './bootstrap'
-import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from './intelligence/cross-asset/crossAssetIndexJob'
-import { crossAssetPolicy } from './intelligence/cross-asset/crossAssetPolicy'
+import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '@capabilities/market-watch'
+import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { resetIntelligenceModuleForTests } from './intelligence/intelligenceModule'
 
 /**

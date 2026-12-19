@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 
 import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
 import { marketIntelligenceTraceabilityPolicy } from '../../../contracts/provenanceContracts'
-import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
-import { crossAssetReadingPolicy } from '../cross-asset/crossAssetReading'
+import { crossAssetObservationPolicy } from '@capabilities/market-watch/browser'
+import { crossAssetReadingPolicy } from '@capabilities/market-watch/browser'
 import {
   isTraceabilityFamilyOwnedHere,
   resolveTraceability,

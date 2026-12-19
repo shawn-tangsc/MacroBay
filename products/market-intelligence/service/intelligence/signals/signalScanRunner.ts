@@ -2,10 +2,10 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
-import type { MarketStateLegState } from '../store/marketStateLegStatusStore'
-import { judgeMarketStateLegRecovery, type MarketStateLegAvailability, type MarketStateLegRead } from './marketStateLegRecovery'
+import type { MarketStateLegState } from '@capabilities/market-watch'
+import { judgeMarketStateLegRecovery, type MarketStateLegAvailability, type MarketStateLegRead } from '@capabilities/market-watch/browser'
 import { produceMarketStateNotifications } from './marketStateNotifiers'
-import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
+import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from '@capabilities/market-watch/browser'
 import { planSignalScan } from './signalScan'
 
 /**

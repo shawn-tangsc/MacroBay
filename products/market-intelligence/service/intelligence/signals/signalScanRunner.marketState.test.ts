@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { judgeSpy } = vi.hoisted(() => ({ judgeSpy: vi.fn() }))
 
 // 判据本体替身：**只为数调用次数**，判定逻辑仍走真的那一份（不复制阈值）。
-vi.mock('./marketStateLegRecovery', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./marketStateLegRecovery')>()
+vi.mock('@capabilities/market-watch/browser', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capabilities/market-watch/browser')>()
   return {
     ...actual,
     judgeMarketStateLegRecovery: (tick: Parameters<typeof actual.judgeMarketStateLegRecovery>[0]) => {

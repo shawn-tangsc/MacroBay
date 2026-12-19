@@ -1,5 +1,5 @@
 import { createCrossAssetObservationClient } from '../../../shared/ipc/crossAssetObservationClient'
-import { useCrossAssetObservation } from '../cross-asset/useCrossAssetObservation'
+import { useCrossAssetObservation } from '@capabilities/market-watch/ui'
 
 /**
  * 没有客户端时的占位：`enabled: false` 之下 hook 一次都不会调用它。

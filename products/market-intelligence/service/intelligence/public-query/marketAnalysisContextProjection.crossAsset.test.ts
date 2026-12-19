@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
-import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 import { projectCrossAsset, type MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 
 const asOf = '2026-10-13T15:50:00.000Z'

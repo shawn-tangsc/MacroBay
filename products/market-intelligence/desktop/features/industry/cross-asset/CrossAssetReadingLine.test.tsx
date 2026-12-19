@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 
 import type { CrossAssetReading } from '@capabilities/market-watch/browser'
 import { productText } from '../../../shared/i18n/productText'
-import { CrossAssetReadingLine } from './CrossAssetReadingLine'
+import { CrossAssetReadingLine } from '@capabilities/market-watch/ui'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**

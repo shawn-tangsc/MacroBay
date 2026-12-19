@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
-import { isDailyMacroDue } from '../analysis/analysisSchedulePolicy'
+import { isDailyMacroDue } from '@capabilities/market-watch/browser'
 
 /**
  * 每日兜底的那一跳（用户 2026-12-08：「宁可每天一条，也不要两天静默」）。

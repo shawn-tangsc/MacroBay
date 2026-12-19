@@ -9,7 +9,7 @@ import {
   workLogSummaryOf as summaryOf
 } from '@platform/agent-hall/read/workLogFacts'
 
-import { marketStateRuleNames } from '../signals/marketStateRuleNames'
+import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 
 export { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE }
 

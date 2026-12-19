@@ -27,7 +27,7 @@ import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePubl
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { crossAssetMethods } from '@capabilities/market-watch/browser'
-import * as crossAssetStorage from './intelligence/cross-asset/crossAssetStore'
+import * as crossAssetStorage from '@capabilities/market-watch'
 
 /**
  * 这个文件的每个用例都要一整套端口。`getTimeZone` 是**必填**的（排程与日界都据它），

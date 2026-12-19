@@ -2,8 +2,8 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { agentRoles } from '../../../contracts/agentRoles'
-import type { MarketStateLegChange, MarketStateLegRecoveryJudgment } from './marketStateLegRecovery'
-import type { SharpMoveLeg } from './marketStateSharpMove'
+import type { MarketStateLegChange, MarketStateLegRecoveryJudgment } from '@capabilities/market-watch/browser'
+import type { SharpMoveLeg } from '@capabilities/market-watch/browser'
 
 /**
  * 市场状态通知的生产者：**接在已有判据的产出口**，不新造第二条判定路径。

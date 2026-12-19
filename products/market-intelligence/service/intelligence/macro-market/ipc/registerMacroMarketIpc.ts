@@ -11,8 +11,8 @@ import {
   isDashboardFeedStatusQuery,
   parseDashboardFeedStatus
 } from '@capabilities/market-watch/browser'
-import type { DashboardFeedStatusQuery } from '../dashboardFeedStatusQuery'
-import type { MacroMarketSnapshot } from '../macroMarketSnapshotQuery'
+import type { DashboardFeedStatusQuery } from '@capabilities/market-watch/browser'
+import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { WorkLogStore } from '../../store/workLogStore'
 import { wireInterpretationBodyReader } from '../../store/workLogInterpretationBody'
 import { wireAnalysisBodyReader } from '../../store/workLogAnalysisBody'
@@ -55,7 +55,7 @@ export function registerMacroMarketIpc(
     /** 分析库读口（`getSummaryForRun` + `getRun`）：殿详情展开「这次分析写了什么」。 */
     analysisReader?: AnalysisBodyReader
     /** 日频读数（信用利差 / 逆回购 / 日元）：资金面卡「外部资金条件」那一块读它。 */
-    macroSeriesStore?: Pick<import('../../macro-market/macroMarketStore').MacroMarketStore, 'recent'> }> = {}
+    macroSeriesStore?: Pick<import('@capabilities/market-watch').MacroMarketStore, 'recent'> }> = {}
 ): void {
   register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
     try {

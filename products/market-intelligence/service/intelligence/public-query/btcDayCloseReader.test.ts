@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { UtcDayCloseDeps } from '../cross-asset/closesAtUtcDay'
+import type { UtcDayCloseDeps } from '@capabilities/market-watch'
 import { createBtcDayCloseReader } from './btcDayCloseReader'
 
 /**

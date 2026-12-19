@@ -31,7 +31,7 @@ import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
 import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'
 import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
 import { detailTriggerNow } from './analysisDetailTrigger'
-import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
+import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from './selectedCalendarEvent'
 import './marketAnalysisWorkspace.css'
 /**

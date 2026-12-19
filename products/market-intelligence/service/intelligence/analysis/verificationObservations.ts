@@ -1,5 +1,5 @@
 import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { crossAssetAnalysisWindowPolicy, type CrossAssetPriceHorizon } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetAnalysisWindowPolicy, type CrossAssetPriceHorizon } from '@capabilities/market-watch/browser'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { PredictionVerificationObservation } from './predictionVerificationService'
 

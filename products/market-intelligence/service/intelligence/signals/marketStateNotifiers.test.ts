@@ -4,7 +4,7 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { marketIntelligenceAgents } from '../../../contracts/productAgents'
-import type { MarketStateLegChange } from './marketStateLegRecovery'
+import type { MarketStateLegChange } from '@capabilities/market-watch/browser'
 import {
   buildLegStatusRequest,
   legStatusNotifications,

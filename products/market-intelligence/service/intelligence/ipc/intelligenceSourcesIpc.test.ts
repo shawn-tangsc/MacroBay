@@ -12,11 +12,11 @@ import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createDefaultProfileForDefinition, createIntelligenceSourcesService } from '../application/intelligenceSourcesService'
 import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../application/sourceRuntimeOrchestrator'
-import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'
+import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { resolveRuntimeConfig } from '../application/sourceServices'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import { realMarketApiPriceResponse } from '../macro-market/realMarketApiResponseFixtures'
+import { realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 describe('enabling a source needs its credential first', () => {

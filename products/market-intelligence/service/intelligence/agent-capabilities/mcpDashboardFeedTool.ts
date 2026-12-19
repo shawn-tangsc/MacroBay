@@ -1,6 +1,6 @@
 import type { McpServerTool } from '@platform/mcp/server'
 
-import type { DashboardFeedStatusQuery } from '../macro-market/dashboardFeedStatusQuery'
+import type { DashboardFeedStatusQuery } from '@capabilities/market-watch/browser'
 
 /**
  * 样板工具：`get_dashboard_feed_status`（来源状态 / 缺口）。

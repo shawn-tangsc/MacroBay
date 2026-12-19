@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
-import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from './marketDivergenceQuery'
+import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
 
 const asOf = '2026-10-30T12:00:00.000Z'
 const at = (hoursAgo: number) => new Date(Date.parse(asOf) - hoursAgo * 3_600_000).toISOString()

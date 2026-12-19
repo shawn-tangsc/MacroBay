@@ -1,7 +1,7 @@
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
-import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
-import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
-import { sharpMoveLegs, sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
+import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
+import { crossAssetObservationPolicy } from '@capabilities/market-watch/browser'
+import { sharpMoveLegs, sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from '@capabilities/market-watch/browser'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**

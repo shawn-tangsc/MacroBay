@@ -50,7 +50,7 @@ import {
 } from './readHandlers'
 import { handleGetAgentRoster } from './readRosterHandler'
 import { handleGetPriceCandles } from './readPriceCandlesHandler'
-import { createPriceCandlesAccess, type PriceCandlesAccess } from '../market-candles/priceCandlesAccess'
+import { createPriceCandlesAccess, type PriceCandlesAccess } from '@capabilities/market-watch'
 import { handleGetPolicyPath } from './readPolicyPathHandler'
 import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 import {

@@ -11,7 +11,7 @@ import {
   isPermanentRefusal,
   notifySourceRefusal,
   SOURCE_REFUSAL_SOURCE_NAME
-} from './sourceRefusalNotifier'
+} from '@capabilities/market-watch'
 
 const notice = Object.freeze({ sourceId: 'realmarketapi-market', symbols: Object.freeze(['DXY']) })
 const occurredAt = '2026-11-16T11:20:00.000Z'

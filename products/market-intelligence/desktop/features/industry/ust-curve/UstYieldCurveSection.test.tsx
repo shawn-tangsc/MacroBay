@@ -8,7 +8,7 @@ import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/bro
 import type { MacroRatesReading, MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { UstYieldCurveSection } from './UstYieldCurveSection'
-import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '../cross-asset/useMacroRatesSnapshot'
+import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
 
 const series = macroRatesSnapshotPublicPolicy.series
 const copy = (key: string): string => resolveProductTextKey('zh-CN', key)

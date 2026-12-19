@@ -9,7 +9,7 @@ import type {
   RefreshFedFomcDecisionResult,
   SyncBlsScheduleAndValuesResult
 } from '@capabilities/event-watch/browser'
-import type { CrossAssetLeaseState } from '../cross-asset/crossAssetLeaseStore'
+import type { CrossAssetLeaseState } from '@capabilities/market-watch'
 
 export type MacroCalendarReleaseTimeValue = Readonly<{
   scheduledAt: string

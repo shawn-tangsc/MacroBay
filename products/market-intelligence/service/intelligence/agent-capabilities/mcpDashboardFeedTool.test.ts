@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createMcpHttpServer, type McpHttpServerHandle } from '@platform/mcp/server'
 
-import { createDashboardFeedStatusQuery } from '../macro-market/dashboardFeedStatusQuery'
+import { createDashboardFeedStatusQuery } from '@capabilities/market-watch/browser'
 import { createDashboardFeedStatusMcpTool } from './mcpDashboardFeedTool'
 import { toMcpReadTools } from './mcpReadTools'
 import type { IntelligenceAgentCapability } from './capabilityTypes'

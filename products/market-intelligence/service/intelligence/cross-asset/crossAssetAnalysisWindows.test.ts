@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { predictionVerificationPolicy } from '../analysis/predictionVerificationService'
-import { crossAssetAnalysisRanges, crossAssetAnalysisWindowPolicy } from './crossAssetAnalysisWindows'
+import { crossAssetAnalysisRanges, crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 
 describe('cross-asset analysis windows', () => {
   it('reads exactly the price horizons the verifier can check', () => {

@@ -22,7 +22,7 @@ import type { AnalysisBody } from '../analysis/analysisBodyRead'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
-import { marketStateDetailOf } from './marketStateDetailFacts'
+import { marketStateDetailOf } from '@capabilities/market-watch'
 
 export type {
   WorkLogCompletenessActor,
@@ -52,7 +52,7 @@ export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetenti
  */
 export type WorkLogDetail = PlatformWorkLogDetail &
   Readonly<{
-    marketStateDetail?: import('./marketStateDetailFacts').MarketStateDetail
+    marketStateDetail?: import('@capabilities/market-watch').MarketStateDetail
     newsAnalysisDetail?: import('./newsAnalysisDetail').NewsAnalysisDetail
   }>
 

@@ -1,6 +1,6 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
+import { macroMarketPolicy } from '@capabilities/market-watch'
 import {
   fredRatesConnectionProbePolicy,
   isSafeFredRatesApiKey,

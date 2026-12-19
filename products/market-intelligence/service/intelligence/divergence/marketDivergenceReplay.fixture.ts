@@ -1,4 +1,4 @@
-import type { DivergenceSentimentLeg } from './marketDivergenceQuery'
+import type { DivergenceSentimentLeg } from '@capabilities/market-watch'
 
 /**
  * One recorded afternoon of the six divergence legs, replayed so the card's refusals are counted

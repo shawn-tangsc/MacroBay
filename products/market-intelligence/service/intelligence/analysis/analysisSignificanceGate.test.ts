@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from './analysisSignificanceGate'
 import type { MacroRoute } from '../public-query/macroRouteQuery'
-import { dailyMacroTriggerPolicy } from './analysisSchedulePolicy'
+import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 import { analysisSignificancePolicy } from './analysisSignificancePolicy'
 import { automaticTriggerKeyRules } from './analysisTriggerSourcePolicy'
 

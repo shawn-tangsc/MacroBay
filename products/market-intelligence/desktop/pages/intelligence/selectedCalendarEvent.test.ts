@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { chartEventSelection, chartEventSelectionPolicy, openEventDetailThenRecord } from './selectedCalendarEvent'
-import type { CrossAssetEventLine, CrossAssetEventLineEvent } from '../../features/industry/cross-asset/crossAssetEventLines'
+import type { CrossAssetEventLine, CrossAssetEventLineEvent } from '@capabilities/market-watch/ui'
 
 /**
  * What the page records when the reader clicks a line on the chart.

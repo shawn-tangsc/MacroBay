@@ -7,7 +7,7 @@ import type {
 
 /** 诊断标记的格式化仍从这里导出：既有调用方与用例不用改 import。 */
 export { formatMarketAnalysisContextDiagnostic } from '../analysis/analysisContextDiagnostic'
-import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { regimeVerificationObservationOf } from '../analysis/regimeVerificationObservation'
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '../analysis/verificationObservations'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'

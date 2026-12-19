@@ -8,9 +8,9 @@ import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/brow
 import {
 } from '../../ipc/registerWorkLogIpc'
 import { createWorkLogStore } from '../../store/workLogStore'
-import { goldLivePolicy } from '../goldLivePolicy'
-import { createMacroMarketSnapshotQuery } from '../macroMarketSnapshotQuery'
-import type { MacroMarketStore } from '../macroMarketStore'
+import { goldLivePolicy } from '@capabilities/market-watch/browser'
+import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
+import type { MacroMarketStore } from '@capabilities/market-watch'
 import { registerMacroMarketIpc } from './registerMacroMarketIpc'
 
 const now = Date.parse('2026-09-14T12:00:00.000Z')

@@ -16,9 +16,9 @@ import {
   sourceOwnedJobDefinitions,
   sourceOwnedJobSourceId
 } from './sourceOwnedJobSchedules'
-import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'
-import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '../macro-market/realMarketApiDxyJob'
-import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '../cross-asset/crossAssetIndexJob'
+import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
+import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
+import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '@capabilities/market-watch'
 
 const TWELVE_DATA_KEY = '0123456789abcdef0123456789abcdef'
 const REAL_MARKET_API_KEY = 'ab12'.repeat(16)

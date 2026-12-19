@@ -2,8 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createReadingChangeSignalsQuery, type ReadingChangeTick } from './marketStateReadingChange'
-import { createMarketStateRegimeEventStore } from '../store/marketStateRegimeEventStore'
-import { marketStateRegimeEventPolicy } from '../store/marketStateRegimeEventStore'
+import { createMarketStateRegimeEventStore } from '@capabilities/market-watch'
+import { marketStateRegimeEventPolicy } from '@capabilities/market-watch'
 
 /**
  * 确认拍接进扫描（Chief 2026-12-12 / 方案 184 §2.2）。

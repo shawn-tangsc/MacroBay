@@ -6,7 +6,7 @@ import { analysisConclusionPushEligible } from './analysisConclusionPush'
 import { createAnalysisRunService } from './analysisRunService'
 import { createAnalysisSignificanceGate } from './analysisSignificanceGate'
 import { analysisSignificancePolicy } from './analysisSignificancePolicy'
-import { dailyMacroTriggerPolicy } from './analysisSchedulePolicy'
+import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 import { marketAnalysisLedgerRowForRun } from '../jobs/marketAnalysisLedgerLink'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 

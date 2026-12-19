@@ -1,7 +1,7 @@
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
-import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
-import { crossAssetIndexSymbol } from '../cross-asset/crossAssetIndexSource'
-import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
+import type { ClosedBar } from '@capabilities/market-watch'
+import { crossAssetPolicy } from '@capabilities/market-watch/browser'
+import { crossAssetIndexSymbol } from '@capabilities/market-watch/browser'
+import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
 import { usEquityHoliday } from '@capabilities/event-watch/browser'
 import {
   rangeBreakCalendarOf,
@@ -10,7 +10,7 @@ import {
   type RangeBreakLegInput,
   type RangeBreakTickReading
 } from './marketStateRangeBreak'
-import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
+import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from '@capabilities/market-watch/browser'
 
 /**
  * 区间突破的读取口：从 5 分钟存量聚合出「过去三个完整日」的盘中高低。

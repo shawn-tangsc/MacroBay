@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
-import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
-import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
+import type { ClosedBar } from '@capabilities/market-watch'
+import { crossAssetPolicy } from '@capabilities/market-watch/browser'
+import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
 import { attachMarketStateSignals } from './attachMarketStateSignals'
 
 /**

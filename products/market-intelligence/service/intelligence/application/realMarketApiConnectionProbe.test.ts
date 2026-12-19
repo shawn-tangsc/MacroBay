@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
-import { realMarketApiPriceResponse } from '../macro-market/realMarketApiResponseFixtures'
+import { realMarketApiPolicy } from '@capabilities/market-watch'
+import { realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 import {
   isSafeRealMarketApiKey, probeRealMarketApiConnection, realMarketApiConnectionProbePolicy, realMarketApiProbeUrl
 } from './realMarketApiConnectionProbe'

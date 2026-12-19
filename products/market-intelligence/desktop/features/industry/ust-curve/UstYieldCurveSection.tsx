@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 
 import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
 import { UstYieldCurveCard } from './UstYieldCurveCard'
-import { logDashboardReadTrace } from '../../../shared/ipc/dashboardReadTrace'
+import { logDashboardReadTrace } from '@capabilities/market-watch/ui'
 
 /**
  * 市场状态区里「国债收益率」这一段的装配：把页面手上的三样事实（快照、这三格读没读完、这一格有没有被读者打开）

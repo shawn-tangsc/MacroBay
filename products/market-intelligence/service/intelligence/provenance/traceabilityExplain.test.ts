@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { crossAssetAnalyticsPolicy, crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
+import { crossAssetAnalyticsPolicy, crossAssetObservationPolicy } from '@capabilities/market-watch/browser'
 import { barRetentionPolicy } from '@capabilities/data-sources'
 import { explainFigure } from './traceabilityExplain'
 

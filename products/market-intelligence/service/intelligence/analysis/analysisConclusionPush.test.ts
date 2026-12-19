@@ -19,7 +19,7 @@ import { productText } from '../../../desktop/shared/i18n/productText'
 import { analysisPosterBadgeKeyFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../../desktop/pages/intelligence/analysisPosterBadges'
 import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 import { significanceBypassTriggerKeys } from './analysisSignificanceGate'
-import { dailyMacroTriggerPolicy } from './analysisSchedulePolicy'
+import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 
 /**
  * N12 判定层的三条判据（`02` 通知表）：**同向不推手机**、**配额上限**、**去重键不随 runId 变**。

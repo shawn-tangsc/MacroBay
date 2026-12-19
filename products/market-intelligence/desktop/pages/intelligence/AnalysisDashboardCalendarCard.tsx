@@ -2,7 +2,7 @@ import type { productText } from '../../shared/i18n/productText'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
 import { formatReadableAnalysisValue, readableAnalysisName } from '@capabilities/briefing/browser'
-import { crossAssetSignedValue } from '../../features/industry/cross-asset/crossAssetFormat'
+import { crossAssetSignedValue } from '@capabilities/market-watch/ui'
 import {
   CalendarTextProvider, MarketCalendarCard, type CalendarCardFormat,
   type CalendarCardReactionReader, useCalendarCardData

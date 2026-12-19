@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { CrossAssetStatusId } from '../../features/industry/cross-asset/crossAssetStatusRegistry'
+import type { CrossAssetStatusId } from '@capabilities/market-watch/ui'
 import { DASHBOARD_SOURCE_MODULES, cellIdOf } from '../../settings/intelligence-sources/dashboardSourceModules'
 import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
 

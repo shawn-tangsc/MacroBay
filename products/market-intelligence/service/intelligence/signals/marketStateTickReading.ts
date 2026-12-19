@@ -1,10 +1,10 @@
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
-import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
-import { crossAssetIndexSymbol } from '../cross-asset/crossAssetIndexSource'
-import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
-import type { MarketStateLegRead } from './marketStateLegRecovery'
+import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
+import type { ClosedBar } from '@capabilities/market-watch'
+import { crossAssetPolicy } from '@capabilities/market-watch/browser'
+import { crossAssetIndexSymbol } from '@capabilities/market-watch/browser'
+import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from '@capabilities/market-watch/browser'
+import type { MarketStateLegRead } from '@capabilities/market-watch/browser'
 import type { MarketStateTickReading } from './marketStateSignals'
 
 /**

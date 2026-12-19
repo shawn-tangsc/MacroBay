@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
+import type { ClosedBar } from '@capabilities/market-watch'
 import {
   createRangeBreakTickReader,
   type RangeBreakTickReaderDeps

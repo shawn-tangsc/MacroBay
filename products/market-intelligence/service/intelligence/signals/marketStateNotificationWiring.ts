@@ -3,8 +3,8 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { parseCrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { DatabaseSync } from 'node:sqlite'
-import { createMarketStateLegStatusStore } from '../store/marketStateLegStatusStore'
-import { sharpMoveLegs } from './marketStateSharpMove'
+import { createMarketStateLegStatusStore } from '@capabilities/market-watch'
+import { sharpMoveLegs } from '@capabilities/market-watch/browser'
 import type { MarketStateNotificationDependencies } from './signalScanRunner'
 
 /**

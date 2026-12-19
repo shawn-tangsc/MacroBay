@@ -1,4 +1,4 @@
-import type { PriceCandlesResult } from '../market-candles/priceCandlesService'
+import type { PriceCandlesResult } from '@capabilities/market-watch'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 
 /**

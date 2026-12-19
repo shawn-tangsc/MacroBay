@@ -1,6 +1,6 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
+import { realMarketApiPolicy } from '@capabilities/market-watch'
 import type { CredentialProbeFailureCode, CredentialProbeOutcome } from './credentialedProviderProbes'
 
 /**

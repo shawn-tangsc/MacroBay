@@ -4,7 +4,7 @@ import { derivativesText } from '@capabilities/derivatives'
 import { marketStateSharpMoveRuleIds } from './marketStateSignals'
 import { rangeBreakRuleIds } from './marketStateRangeBreak'
 import { readingChangeRuleIds } from './marketStateReadingChange'
-import { marketStateRuleFamilyPhrases, marketStateRuleNames } from './marketStateRuleNames'
+import { marketStateRuleFamilyPhrases, marketStateRuleNames } from '@capabilities/market-watch/browser'
 
 const languages = ['zh-CN', 'en-US'] as const
 

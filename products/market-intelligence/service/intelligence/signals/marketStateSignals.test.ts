@@ -7,7 +7,7 @@ import {
   sharpMoveSignals,
   type MarketStateTickReading
 } from './marketStateSignals'
-import type { SharpMoveLeg, SharpMoveLegInput } from './marketStateSharpMove'
+import type { SharpMoveLeg, SharpMoveLegInput } from '@capabilities/market-watch/browser'
 
 /**
  * 急动这条腿的信号产出（§3 第 1 行）。

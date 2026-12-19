@@ -8,11 +8,11 @@ import type {
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../application/sourceServices'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
-import { createMacroMarketRuntime, type MacroMarketRuntime } from './macroMarketRuntime'
-import { createMacroMarketSnapshotQuery } from './macroMarketSnapshotQuery'
-import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from './realMarketApiDxyJob'
-import { realMarketApiPolicy } from './realMarketApiPolicy'
-import { realMarketApiCandleResponse, realMarketApiPriceResponse } from './realMarketApiResponseFixtures'
+import { createMacroMarketRuntime, type MacroMarketRuntime } from '@capabilities/market-watch'
+import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
+import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
+import { realMarketApiPolicy } from '@capabilities/market-watch'
+import { realMarketApiCandleResponse, realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })

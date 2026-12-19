@@ -1,4 +1,4 @@
-import { marketStateRuleNames } from '../../../service/intelligence/signals/marketStateRuleNames'
+import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
 import type { TriggerNoteNames } from './AnalysisConclusionSessionNarrative'
 

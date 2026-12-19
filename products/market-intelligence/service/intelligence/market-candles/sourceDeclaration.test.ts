@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {allSources } from '../application/providerRegistry'
-import { marketCandlesProviders } from './marketCandlesProviderPolicy'
+import { marketCandlesProviders } from '@capabilities/market-watch'
 
 /**
  * 「可按需取区间历史」这条能力的登记对账。

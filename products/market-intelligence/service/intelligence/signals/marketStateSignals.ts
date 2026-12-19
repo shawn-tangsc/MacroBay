@@ -1,5 +1,5 @@
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
-import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
+import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
 import {
   evaluateSharpMove,
   sharpMoveLegs,
@@ -7,8 +7,8 @@ import {
   type SharpMoveIndexSource,
   type SharpMoveLeg,
   type SharpMoveLegInput
-} from './marketStateSharpMove'
-import type { MarketStateLegRead } from './marketStateLegRecovery'
+} from '@capabilities/market-watch/browser'
+import type { MarketStateLegRead } from '@capabilities/market-watch/browser'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**

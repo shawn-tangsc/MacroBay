@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCrossAssetSnapshotQuery } from '../cross-asset/crossAssetSnapshotQuery'
+import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browser'
 import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import { createRawRecordStore } from '@capabilities/data-sources'

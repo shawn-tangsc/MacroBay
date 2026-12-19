@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { isDailyMacroDue } from '../analysis/analysisSchedulePolicy'
+import { isDailyMacroDue } from '@capabilities/market-watch/browser'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
