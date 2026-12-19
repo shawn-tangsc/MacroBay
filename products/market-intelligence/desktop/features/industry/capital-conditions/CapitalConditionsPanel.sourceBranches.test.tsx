@@ -8,6 +8,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { cellOffLabel } from '../../../pages/intelligence/dashboardCellOff'
 import { decideCellRead } from '../../../pages/intelligence/dashboardCellEnabled'
 import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from '@capabilities/funds-ledger/ui'
@@ -32,8 +33,8 @@ const actionButtonCount = (markup: string): number =>
   [...markup.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)]
     .filter((match) => (match[1] ?? '').replace(/<[^>]*>/g, '').trim() !== '').length
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = productText['zh-CN'].pages.intelligence.portal.data
+const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
 
 type CellOff = NonNullable<DashboardCapitalCellAvailability['stablecoin']>
 const openSources = (): void => undefined

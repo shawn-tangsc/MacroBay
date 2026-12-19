@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { sentimentText } from '@capabilities/sentiment/browser'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 import { CHART_HEIGHT } from '@capabilities/sentiment/ui'
@@ -1321,7 +1322,7 @@ describe('host wiring: cells switched off and sources judged', () => {
     // 但卡片现在这一支只画横杠+一颗「启用数据」，**不打印**这个 label —— 让屏幕说出源名要改资金面的卡
     // （`CapitalConditionsPanel`，资金情绪线），已报 Chief 协调。这里钉宿主这一半：动作在、不加载。
     expect(capitalCard.querySelectorAll('button').length).toBeGreaterThan(0)
-    expect(capitalCard.textContent).not.toContain(dashboardText.capitalConditions.waiting)
+    expect(capitalCard.textContent).not.toContain(fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions.waiting)
 
     const cellOff = await renderCells({ 'capital:etf': false }, {
       dashboardFeedStatusClient: { query: async () => ({ state: 'available' as const, sources: [

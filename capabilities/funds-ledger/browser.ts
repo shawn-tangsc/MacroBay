@@ -78,3 +78,14 @@ export * from './analysis/capitalQuestions'
 export * from './analysis/capitalProfile'
 export * from './analysis/capitalQuietProfile'
 export * from './analysis/analysisVocabulary'
+
+/* 资金卡两语文案表（纯查表，无 React）：组件经 `ui/index.ts` 的 `useFundsLedgerText*` 取；
+   产品侧测试/非渲染消费者只从这里取表，不许深引包内文件。 */
+export {
+  fundsLedgerCapitalConditionsText,
+  fundsLedgerText,
+  fundsLedgerTextKeys,
+  resolveFundsLedgerText,
+  type FundsLedgerCardText,
+  type FundsLedgerTextLanguage
+} from './i18n/tables'

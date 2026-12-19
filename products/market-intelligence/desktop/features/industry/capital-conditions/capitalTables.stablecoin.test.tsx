@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
-import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { EtfTable, StablecoinTable, type AvailableState } from '@capabilities/funds-ledger/ui'
 
 /**
@@ -16,7 +16,7 @@ import { EtfTable, StablecoinTable, type AvailableState } from '@capabilities/fu
  *      范围句换到图与表共用的那行口径说明里，由 `CapitalConditionsPanel` 那一侧钉「仍可见」；
  * - ⑦ 稳定币行与 BTC/ETH 行同一天时，两个「截至」是同一个日期；整张卡不许出现「今天 / 此刻」。
  */
-const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const zhText = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
 
 const series = (windows: readonly (1 | 7 | 30)[], asOfDay = '2026-11-24') => ({
   totalUsd: '$243.1B',

@@ -35,7 +35,7 @@ export function useProductFundsLedgerChrome(): FundsLedgerUiChrome {
     signalAnalysisSentence: (view) =>
       signalAnalysisBadgeSentence(toSignalAnalysisBadge(view), signalAnalysisCopyLookup(resolveAnyText)),
     renderSignalDetail: (props) => createElement(SignalDetail, { ...props, resolveText: resolveAnyText }),
-    renderSignalReadIssue: ({ failureCode, resolveText: resolve }) =>
-      createElement(SignalReadIssue, { failureCode, resolveText: resolve })
+    renderSignalReadIssue: ({ failureCode }) =>
+      createElement(SignalReadIssue, { failureCode, resolveText: resolveAnyText })
   }), [resolveText, resolveAnyText])
 }

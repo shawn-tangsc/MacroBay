@@ -2,14 +2,12 @@ import { createElement, type ReactNode } from 'react'
 
 import {
   CapitalConditionsPanel,
-  FundsLedgerTextProvider,
   FundsLedgerUiChromeProvider,
   useCapitalConditions,
   type CapitalConditionsPanelProps,
   type FundsLedgerCapitalConditionsClient
 } from '@capabilities/funds-ledger/ui'
 
-import { useProductOrSentimentTextKey } from '../../../shared/i18n/useProductOrSentimentTextKey'
 import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
 import { useProductFundsLedgerChrome } from './useProductFundsLedgerChrome'
 
@@ -22,7 +20,8 @@ export type CapitalConditionsCardHostProps = Readonly<Omit<CapitalConditionsPane
 }>
 
 /**
- * 产品挂载处：资金卡的读数与文案/槽位装配都在这一处；能力包不持有产品文案表、IPC 客户端与槽位组件。
+ * 产品挂载处：资金卡的读数与产品专有槽位装配都在这一处；文案表已随包（`../i18n`），
+ * 缺 provider 时由包内默认表按读者语言解析，产品不再注入 capital 文案。
  */
 export function CapitalConditionsCardHost(props: CapitalConditionsCardHostProps): ReactNode {
   const { client, now, reloadKey, revision, disabled, ...panelProps } = props
@@ -34,13 +33,9 @@ export function CapitalConditionsCardHost(props: CapitalConditionsCardHostProps)
     revision,
     disabled
   })
-  const resolveText = useProductOrSentimentTextKey()
   const chrome = useProductFundsLedgerChrome()
-  return createElement(FundsLedgerTextProvider, {
-    resolveText,
-    children: createElement(FundsLedgerUiChromeProvider, {
-      chrome,
-      children: createElement(CapitalConditionsPanel, { ...panelProps, state })
-    })
+  return createElement(FundsLedgerUiChromeProvider, {
+    chrome,
+    children: createElement(CapitalConditionsPanel, { ...panelProps, state })
   })
 }

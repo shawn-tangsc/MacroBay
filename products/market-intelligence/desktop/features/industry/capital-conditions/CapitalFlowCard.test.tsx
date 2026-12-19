@@ -7,13 +7,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import type { FlowChartRow } from '@capabilities/funds-ledger/ui'
 
-const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const zhText = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
 
 const row = (tradingDate: string, funds: number, btc = 0, eth = 0): FlowChartRow => ({ tradingDate, funds, btc, eth })
 

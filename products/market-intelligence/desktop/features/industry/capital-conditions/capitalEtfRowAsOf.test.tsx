@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 
 const dates = ['2026-08-24', '2026-08-25', '2026-08-26', '2026-08-27', '2026-08-28']
@@ -39,7 +39,7 @@ const state = {
 }
 
 function render(locale: 'zh-CN' | 'en-US'): string {
-  const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+  const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: locale,
     children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
@@ -56,7 +56,7 @@ function etfRows(markup: string): readonly string[] {
 
 describe('the ETF row names its as-of day under the row label', () => {
   it.each(['zh-CN', 'en-US'] as const)('renders the last trading day of that row in %s', (locale) => {
-    const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const expected = text.rowAsOf.replace('{day}', '08-28')
     const rendered = etfRows(render(locale))
     expect(rendered).toHaveLength(2)

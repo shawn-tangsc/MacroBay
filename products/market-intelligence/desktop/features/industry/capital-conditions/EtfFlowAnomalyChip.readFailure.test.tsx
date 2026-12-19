@@ -6,7 +6,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { EtfFlowAnomalyChip, type EtfSignalText } from '@capabilities/funds-ledger/ui'
 
 /**
@@ -15,7 +15,7 @@ import { EtfFlowAnomalyChip, type EtfSignalText } from '@capabilities/funds-ledg
  * 这一块不测卡片本身，只测牌子这个组件：它决定读者看到的那一句和那个按钮。卡片测试里那份
  * 夹具还有别的历史偏移，混在一起会把这条判据淹掉。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions as unknown as EtfSignalText
+const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions as unknown as EtfSignalText
 function render(chip: Parameters<typeof EtfFlowAnomalyChip>[0]['chip']): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',

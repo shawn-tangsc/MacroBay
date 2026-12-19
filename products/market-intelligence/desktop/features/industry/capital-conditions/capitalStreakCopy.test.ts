@@ -1,7 +1,7 @@
 import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
+import { resolveFundsLedgerText } from '@capabilities/funds-ledger/browser'
 
 /**
  * 「连续 净流出 · 7 日」在读者眼里是「最近 7 个日历日都有数」，而它数的是**交易日**。
@@ -10,9 +10,9 @@ import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
  */
 describe('the streak column counts trading days, and says so', () => {
   it('names the unit in both languages', () => {
-    expect(resolveProductTextKey('zh-CN', 'pages.intelligence.portal.dashboard.capitalConditions.streakDays')).toContain('个交易日')
-    expect(resolveProductTextKey('zh-CN', 'pages.intelligence.portal.dashboard.capitalConditions.streakDaySingle')).toContain('个交易日')
-    expect(resolveProductTextKey('en-US', 'pages.intelligence.portal.dashboard.capitalConditions.streakDays')).toContain('trading days')
-    expect(resolveProductTextKey('en-US', 'pages.intelligence.portal.dashboard.capitalConditions.streakDaySingle')).toContain('trading day')
+    expect(resolveFundsLedgerText('zh-CN', 'pages.intelligence.portal.dashboard.capitalConditions.streakDays')).toContain('个交易日')
+    expect(resolveFundsLedgerText('zh-CN', 'pages.intelligence.portal.dashboard.capitalConditions.streakDaySingle')).toContain('个交易日')
+    expect(resolveFundsLedgerText('en-US', 'pages.intelligence.portal.dashboard.capitalConditions.streakDays')).toContain('trading days')
+    expect(resolveFundsLedgerText('en-US', 'pages.intelligence.portal.dashboard.capitalConditions.streakDaySingle')).toContain('trading day')
   })
 })

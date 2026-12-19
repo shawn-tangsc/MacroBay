@@ -9,6 +9,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
@@ -18,8 +19,8 @@ import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger
  * 旧形状只有一个 `{ state: 'unavailable' }`，5 种失败都画成「读取失败 + 重试」；其中「形状/版本不符」
  * 点一百次也不会好——给一个必然再失败的按钮，比没有按钮更坏。下面两条钉住这条界线。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = productText['zh-CN'].pages.intelligence.portal.data
+const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
 const retryLabel = resolveStateViewText('zh-CN', 'ui.state.action.retry')
 const restartLabel = resolveStateViewText('zh-CN', 'ui.state.action.restart-app')
 

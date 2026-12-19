@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { resolveStateViewText } from '@platform/ui/components/state/stateViewText'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import type { DashboardEtfCumulativeWindow } from '@capabilities/funds-ledger/ui'
@@ -16,7 +16,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 /** 展示时区由窗口级 provider 提供；测试固定 UTC，断言才与宿主时区无关。 */
 /** Every host can retry; tests that do not care about the action still need a reachable one. */
-const englishCapitalConditions = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+const englishCapitalConditions = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
 
 /** The app always has a language in context; the harness has to supply the one the fixture is written in. */
 const ScopedCapitalConditionsPanel = (props: Omit<Parameters<typeof CapitalConditionsPanel>[0], 'onRefresh'> & { onRefresh?: () => void }): React.ReactElement =>
@@ -77,7 +77,7 @@ afterEach(async () => {
 
 describe('CapitalConditionsPanel', () => {
   it.each(['zh-CN', 'en-US'] as const)('renders %s stock and ETF tables without a panel title', (locale) => {
-    const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const state = fullState()
     state.currentUsd = '$254.9B'
     state.stablecoinSeries = { ...state.stablecoinSeries!, totalUsd: '$254.9B' }
@@ -136,7 +136,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('stacks the stablecoin table above the ETF table beside the chart', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() }))
 
     expect(markup.indexOf('mi-capital-conditions__header')).toBeLessThan(markup.indexOf('mi-capital-conditions__stable-table'))
@@ -147,7 +147,7 @@ describe('CapitalConditionsPanel', () => {
 
   it('renders the consecutive direction and day count on two lines in the streak column', () => {
     // 两行是用户 2026-11-20 定的：英文 `Outflow · 3 trading days` 挤到相邻列上。
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: streakState() }))
     const body = etfTableBody(markup)
 
@@ -159,7 +159,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it.each(['zh-CN', 'en-US'] as const)('writes the %s shortfall inside the incomplete cell, not in the column header', (locale) => {
-    const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: degradedState() }))
     const twentyHeader = markup.match(new RegExp(`<th scope="col">${format(text.windowDays, { days: 20 })}.*?</th>`))?.[0] ?? ''
     const fiveHeader = markup.match(new RegExp(`<th scope="col">${format(text.windowDays, { days: 5 })}.*?</th>`))?.[0] ?? ''
@@ -175,7 +175,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it.each(['zh-CN', 'en-US'] as const)('shows the %s ETF table as unavailable without inventing numbers', (locale) => {
-    const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const state = { ...fullState(), etfReading: unreadableReading() }
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state }))
     const body = etfTableBody(markup)
@@ -196,7 +196,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('renders one shared zero-axis chart with exactly three series per day', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, {
       text,
       state: {
@@ -223,7 +223,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('defaults the shared chart to the latest seven complete days without a window control', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() }))
     // Two controls in the title row: the info bubble and the daily-data trigger. No window switcher.
     expect(markup).toContain('aria-haspopup="dialog"')
@@ -238,7 +238,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('uses the latest seven days and all three series to share the maximum axis magnitude', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     // The seven-day cut happens in the projection; the panel renders what it is handed.
     const rows = Array.from({ length: 7 }, (_, index) => ({
       tradingDate: `2026-08-${String(index + 2).padStart(2, '0')}`,
@@ -255,7 +255,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('scales a short flow history from only its actual rows', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const rows = [
       { tradingDate: '2026-08-17', funds: 3_000_000, btc: -4_000_000, eth: 5_000_000 },
       { tradingDate: '2026-08-18', funds: -12_000_000, btc: 2_000_000, eth: 0 }
@@ -269,7 +269,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('renders a single safe zero axis and zero-height bars when all visible flows are zero', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const rows = [
       { tradingDate: '2026-08-17', funds: 0, btc: 0, eth: 0 },
       { tradingDate: '2026-08-18', funds: 0, btc: 0, eth: 0 }
@@ -294,7 +294,7 @@ describe('CapitalConditionsPanel', () => {
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
 
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() })))
     const day = container.querySelector<HTMLElement>('[data-trading-date="2026-08-24"]')!
@@ -314,7 +314,7 @@ describe('CapitalConditionsPanel', () => {
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
 
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() })))
     const chart = container.querySelector<HTMLElement>('.mi-capital-conditions__chart')!
@@ -346,7 +346,7 @@ describe('CapitalConditionsPanel', () => {
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
 
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, {
       text,
@@ -358,7 +358,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it.each(['zh-CN', 'en-US'] as const)('does not fabricate an observation time for the %s non-available states', (locale) => {
-    const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
     for (const state of [{ state: 'loading' as const }, { state: 'empty' as const }, { state: 'unavailable' as const, reason: 'query-failed' as const }]) {
       const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state }))
       expect(markup).not.toContain(text.observedAt)
@@ -367,7 +367,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('renders the empty state through the platform StateView, with the card sentence in its reason slot', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'empty' } }))
     expect(markup).toContain('data-state="empty"')
     expect(markup).toContain('data-size="md"')
@@ -380,14 +380,14 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('tells a failed read apart from an empty one, without tearing the tables down', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'unavailable', reason: 'query-failed' } }))
     const empty = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'empty' } }))
 
     // "Could not read" is an error, never an empty: a panel that says "nothing here" when the
     // query failed tells the reader the opposite of what happened.
     // 而且「读不到」不把表拆掉：表头与行名留着、数据格空着，一句状态 + 一颗动作在表头下面那一行。
-    expect(markup).toContain(productText['en-US'].pages.intelligence.portal.data.temporarilyUnavailable)
+    expect(markup).toContain(fundsLedgerText['en-US'].pages.intelligence.portal.data.temporarilyUnavailable)
     expect(markup).toContain('data-status-row="unavailable"')
     expect(markup).toContain('mi-capital-conditions__stable-table')
     expect(empty).toContain('state-view--empty')
@@ -397,7 +397,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('shows \u201cinsufficient data\u201d as a statement, not a control, and draws no number', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, {
       text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } }
     }))
@@ -428,7 +428,7 @@ describe('CapitalConditionsPanel', () => {
   ] as const)('explains an insufficient chip with the sentence for %s', async (reason, key) => {
     // 三条来路的动作不同（等数据补齐 / 等基线 / 去查来源），所以每一条都要有自己那句；
     // 全落到一句总述上，读者就只能自己猜是哪一种。
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -446,7 +446,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('explains the insufficient chip through one info button, not a tooltip', async () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -505,7 +505,7 @@ describe('CapitalConditionsPanel', () => {
     expect(ruleBody('.mi-capital-conditions__flow-title h3')).toMatch(/text-overflow:\s*ellipsis/)
     expect(ruleBody('.mi-capital-conditions__daily-button')).toMatch(/margin-left:\s*auto/)
 
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -556,7 +556,7 @@ describe('CapitalConditionsPanel', () => {
     // 刻度自己的上外边距 4 是唯一允许的间距；底下再挂 margin 就是新的空带。
     expect(ruleBody('.mi-capital-conditions__chart-ticks')).toMatch(/margin:\s*4px 0 0/)
 
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -572,7 +572,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('draws no chip at all while the rule had nothing to say', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() }))
     expect(markup).not.toContain('mi-capital-conditions__signal')
   })
@@ -597,7 +597,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   async function renderAlert() {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -607,7 +607,7 @@ describe('CapitalConditionsPanel', () => {
 
   // 判据一：常驻区里搜不到那段说明的任何一句 —— 连折叠标题也不许留。
   it('keeps the explanation out of the resident card entirely', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: alertState() }))
 
     expect(markup).not.toContain(text.signalDetailNote)
@@ -669,7 +669,7 @@ describe('CapitalConditionsPanel', () => {
   it('shows the analysis sentence and its row label after the analysis keys moved into the capability', async () => {
     // T1 后分析句的键住在 derivatives 包内码表（`signalAnalysis.label` / `signalAnalysis.states.*`）；
     // 挂载处必须能从包内解析出来，否则「这次分析」整组不显示、读者看不到分析到哪一步。
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -745,7 +745,7 @@ describe('CapitalConditionsPanel', () => {
   // 判据四：没有信号就没有可解释的读数 —— 牌子不渲染，也就没有弹层入口。
   it('offers no dialog when there is nothing to explain', async () => {
     for (const etfSignal of [{ state: 'insufficient' as const, reason: 'window-not-consecutive' as const }, { state: 'hidden' as const }]) {
-      const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+      const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
       const container = document.createElement('div')
       document.body.append(container)
       root = createRoot(container)
@@ -795,7 +795,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('keeps the initial loading state inside the table structure and free of diagnostic data', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'loading' } }))
     // 在等不再是一块整卡占位：卡框、两张表的表头都在，缺的那块各说一句「正在读取…」。
     expect(markup).toContain(text.waiting)
@@ -809,7 +809,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('gives the failed card a reachable retry instead of a dead end', async () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const onRefresh = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -823,7 +823,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('keeps one retry for the whole card, in the title row, when the ETF half cannot read', async () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const onRefresh = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -840,7 +840,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it.each(['zh-CN', 'en-US'] as const)('gives %s readers exactly one action on the read-failure state', async (locale) => {
-    const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const onRefresh = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -850,7 +850,7 @@ describe('CapitalConditionsPanel', () => {
     // 状态行里恰一颗动作，文字取产品那句「再试一次」（用户 2026-11-11 定的三句之一）；
     // 同一张卡里不许再出现第二颗做同一件事的按钮。
     const actions = actionButtons(container)
-      .filter((button) => button.textContent === productText[locale].pages.intelligence.portal.data.retry)
+      .filter((button) => button.textContent === fundsLedgerText[locale].pages.intelligence.portal.data.retry)
     expect(actions).toHaveLength(1)
     await act(async () => actions[0]!.click())
     expect(onRefresh).toHaveBeenCalledOnce()
@@ -858,7 +858,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('marks the kept readings as previous ones instead of presenting them as fresh', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const state = { ...fullState(), stale: true as const }
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state, onRefresh: () => undefined }))
 
@@ -868,13 +868,13 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('does not claim staleness on a fresh read', () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: fullState(), onRefresh: () => undefined }))
     expect(markup).not.toContain(text.staleRead)
   })
 
   it('reports a failed re-collection as a notice, with no second button for the same action', async () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -889,7 +889,7 @@ describe('CapitalConditionsPanel', () => {
     // 不许有第二颗**做同一件事**的按钮；表头那颗 ⓘ 是说明，不在这个判据里。
     const actions = actionButtons(container)
     expect(actions).toHaveLength(1)
-    expect(actions[0]!.textContent).toBe(productText['en-US'].pages.intelligence.portal.data.retry)
+    expect(actions[0]!.textContent).toBe(fundsLedgerText['en-US'].pages.intelligence.portal.data.retry)
 
     // 加载态**不给动作**（界面设计 2026-11-12）：读者在等的时候按刷新只会叠加并发请求；
     // 失败会自己落进终态（hook 的两跳退避之后），那时才由结构里那颗刷新承担重试。
@@ -899,7 +899,7 @@ describe('CapitalConditionsPanel', () => {
   })
 
   it('the empty state shows no action at all, and never a self-drawn refresh', async () => {
-    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const text = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)

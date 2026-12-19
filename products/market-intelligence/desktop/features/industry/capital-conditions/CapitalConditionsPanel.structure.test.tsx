@@ -8,6 +8,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from '@capabilities/funds-ledger/ui'
 import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
@@ -19,8 +20,8 @@ import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger
  * 判据全是 DOM 结构，不断言像素（本仓没有排版引擎，也不许各线自起应用量）：
  * 有数据态与空态渲染的是同一套骨架容器，谁把其中一张表换回状态面，这几条就红。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = productText['zh-CN'].pages.intelligence.portal.data
+const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
 
 const available: DashboardCapitalConditionsState = {
   state: 'available',

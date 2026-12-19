@@ -9,6 +9,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
 import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capabilities/funds-ledger/ui'
 
@@ -19,8 +20,8 @@ import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capab
  * 2. 快照（本地行）先落屏，信号那一路晚到/失败都不许把行撤走；失败才落「暂时读不到 + 再试一次」。
  */
 const asOf = '2026-08-18T08:00:00.000Z'
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = productText['zh-CN'].pages.intelligence.portal.data
+const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
 
 type Deferred<T> = Readonly<{ promise: Promise<T>; resolve: (value: T) => void; reject: (error: unknown) => void }>
 

@@ -440,7 +440,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         {/* 资金面卡逐格标「没配置 / 没启用」（`ef952ba`），宿主只把两格的状态传进去，
             不用「两格都能读」决定画不画卡——那正是用户骂的整卡隐藏。 */}
         <CapitalConditionsCardHost client={capitalConditionsClient} disabled={!anyReadable(['capital', 'stablecoin'], ['capital', 'etf'])}
-          now={now} reloadKey={capitalReloadKey} revision={dataRevision} text={text.capitalConditions}
+          now={now} reloadKey={capitalReloadKey} revision={dataRevision}
           onRefresh={() => void refreshCapitalConditions()} refreshing={capitalRefreshing} refreshFailed={capitalRefreshFailed}
           cellAvailability={capitalCellAvailability} {...(capitalLeadGroups === undefined ? {} : { leadGroups: capitalLeadGroups })} />
       </div>

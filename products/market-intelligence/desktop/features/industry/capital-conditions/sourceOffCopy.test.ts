@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
+import { resolveFundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CellSourceWord, format } from '@capabilities/funds-ledger/ui'
 
 /**
@@ -33,7 +33,7 @@ const CALL_SITES = [
 
 describe('「这一格没启用」的句子', () => {
   it.each(['zh-CN', 'en-US'] as const)('在 %s 里带 {source} 占位', (locale) => {
-    const template = resolveProductTextKey(locale, KEY)
+    const template = resolveFundsLedgerText(locale, KEY)
     expect(template).toContain('{source}')
     // 占位前面必须有那句「没启用」：只剩一个括号的话，读者读不出发生了什么。
     expect(template.replace('{source}', '').trim().length).toBeGreaterThan(1)
@@ -43,7 +43,7 @@ describe('「这一格没启用」的句子', () => {
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: locale,
       children: createElement(ProductFundsLedgerUiProvider, { children: createElement(CellSourceWord, { availability: { sourceLabel: SOURCE_LABEL, onOpenSources: () => undefined } }) })}))
-    expect(markup).toContain(format(resolveProductTextKey(locale, KEY), { source: SOURCE_LABEL }))
+    expect(markup).toContain(format(resolveFundsLedgerText(locale, KEY), { source: SOURCE_LABEL }))
   })
 
   it.each(CALL_SITES)('%s 不再把括号与源名手拼在句子后面', (file) => {

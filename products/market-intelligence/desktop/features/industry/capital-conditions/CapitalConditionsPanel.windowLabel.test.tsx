@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
+import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 
@@ -19,9 +19,9 @@ import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger
  * 连续 7 天，也不保证每格都有数；不写括号、不写星号、不写「缺数」——那些解释进 ⓘ，进正文就是
  * 把一句说明塞进标题。
  */
-const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const en = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
-const ui = productText['zh-CN'].pages.intelligence.portal
+const zh = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
+const en = fundsLedgerText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+const ui = fundsLedgerText['zh-CN'].pages.intelligence.portal
 
 const available: DashboardCapitalConditionsState = {
   state: 'available',
@@ -51,7 +51,7 @@ function markup(state: DashboardCapitalConditionsState, language: 'zh-CN' | 'en-
     children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, {
-        text: productText[language].pages.intelligence.portal.dashboard.capitalConditions,
+        text: fundsLedgerText[language].pages.intelligence.portal.dashboard.capitalConditions,
         state,
         onRefresh: () => undefined
       })
