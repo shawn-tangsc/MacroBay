@@ -27,7 +27,7 @@ export const briefingAgentRoles: readonly CapabilityAgentRoleRow[] = Object.free
     moduleNameEn: "Daily briefing",
     description: "读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。",
     skillIds: ["daily-briefing-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_daily_pulse", "get_latest_conclusion", "query_macro_calendar", "get_intelligence_timeline", "get_source_health"],
+    tools: ["get_daily_pulse", "get_latest_conclusion", "query_macro_calendar", "get_intelligence_timeline", "get_source_health"],
     order: "0400"
   })
 ])

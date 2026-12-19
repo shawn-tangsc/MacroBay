@@ -13,7 +13,7 @@ import {
  * 钉四件：名单来自角色声明（不另编）；写工具一个都不进（守卫）；指令说清「不是给的数就去查」；
  * 审计能给出调用次数与失败数，且工具失败不影响出稿（这里只记账）。
  */
-const monkeyTools = agentRoles.find(role => role.zodiacKey === 'news-sentiment')!.toolIds
+const monkeyTools = agentRoles.find(role => role.zodiacKey === 'news-sentiment')!.tools
 
 describe('只读工具白名单', () => {
   it('takes the list from the role declaration instead of inventing a second one', () => {

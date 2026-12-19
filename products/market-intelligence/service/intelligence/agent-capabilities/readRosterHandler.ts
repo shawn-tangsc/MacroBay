@@ -14,7 +14,7 @@ import { allAgentRoles, type AgentRole } from '../../../contracts/agentRoleCatal
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 
-/** DSH 内置工具（不是产品 MCP 能力）：与 `toolIds` 分开列，出网与否看这一列。 */
+/** DSH 内置工具（不是产品 MCP 能力）：与 `tools` 分开列，出网与否看这一列。 */
 const BUILTIN_LABELS = {
   web_fetch: {
     'zh-CN': '出网取页（web_fetch）',
@@ -58,7 +58,7 @@ function entryOf(
   missing: string[]
 ): RosterAgentEntry {
   const data: RosterToolEntry[] = []
-  for (const tool of role.toolIds) {
+  for (const tool of role.tools) {
     const label = labels.get(tool)
     // 目录里没有就不编标签：把工具名记进 caveats，让「清单少了谁」是可见的事实。
     if (label === undefined) {

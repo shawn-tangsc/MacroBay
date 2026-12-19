@@ -25,8 +25,8 @@ import { agentPersona as tradingDeskAgentPersona } from '../capabilities/trading
 import { agentPersona as weMediaAgentPersona } from '../capabilities/we-media/agents/persona'
 import { sharedSkills } from '../capabilities/shared-skills/index'
 import { zodiacPresetPersona } from '../capabilities/shared-contracts/zodiacPresetPersona'
-import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
 import { agentAvatarAssets } from './dshRoleAvatarAssets.mts'
+import { dshReadCapabilities } from './dshReadCapabilities.generated.mts'
 
 const PERSONA_BY_ID = new Map([
   briefingAgentPersona,
@@ -129,28 +129,11 @@ const roles = agents.map(({ agent }) => {
 })
 
 /**
- * 只读能力的一份**旁路可读**副本（2026-12-11「数据常识」）：
- * 每个 bot 的 instructions 里要写「有什么数据、怎么取」，而平台不许 import 产品代码，
- * 所以清单从能力目录在这里渲染一次。**只搬事实**（id / 标题 / 必填参数 / 顶层返回字段），
- * 不在平台上手抄第二份；归属（谁最清楚）也不写死，运行时按角色表 tools 反查。
- * C4-2 暂留产品能力目录（待 handler 迁包后改读注册表；脚本已不再读产品角色表）。
+ * 只读能力的一份**旁路可读**副本（2026-12-11「数据常识」）：数据由
+ * `generate-agent-capability-reference` 从产品能力目录渲染到
+ * `scripts/dshReadCapabilities.generated.mts`；本脚本只读生成物，不 import products/**。
  */
-const propertyKeys = (schema: unknown): string[] => {
-  const properties = (schema as { properties?: Record<string, unknown> } | undefined)?.properties
-  return properties === undefined ? [] : Object.keys(properties)
-}
-const requiredKeys = (schema: unknown): string[] => {
-  const required = (schema as { required?: unknown } | undefined)?.required
-  return Array.isArray(required) ? required.filter((value): value is string => typeof value === 'string') : []
-}
-const capabilities = intelligenceAgentCapabilities
-  .filter((capability) => capability.kind === 'read')
-  .map((capability) => ({
-    id: capability.id,
-    title: capability.title,
-    required: requiredKeys(capability.inputSchema),
-    outputs: propertyKeys(capability.outputSchema)
-  }))
+const capabilities = dshReadCapabilities
 
 const outDir = join(process.cwd(), 'build')
 mkdirSync(outDir, { recursive: true })

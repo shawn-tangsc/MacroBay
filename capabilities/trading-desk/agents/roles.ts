@@ -31,7 +31,7 @@ export const tradingDeskAgentRoles: readonly CapabilityAgentRoleRow[] = Object.f
     enabled: false,
     description: "做量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、在历史上扣完成本去验、算预测市场的价差；不下单、不承诺收益。",
     skillIds: ["market-trading-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_cross_asset_snapshot", "get_market_analysis_context", "get_daily_pulse", "get_latest_conclusion", "query_impact_timeline", "query_macro_calendar", "query_news_sentiment", "get_macro_market_snapshot", "get_source_health"],
+    tools: ["get_cross_asset_snapshot", "get_market_analysis_context", "get_daily_pulse", "get_latest_conclusion", "query_impact_timeline", "query_macro_calendar", "query_news_sentiment", "get_macro_market_snapshot", "get_source_health"],
     order: "1200"
   })
 ])

@@ -27,7 +27,7 @@ export const fundsLedgerAgentRoles: readonly CapabilityAgentRoleRow[] = Object.f
     moduleNameEn: "Funds ledger",
     description: "看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。",
     skillIds: ["funds-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_capital_conditions_snapshot", "get_daily_pulse", "get_market_analysis_context", "get_source_health", "get_evidence_excerpt"],
+    tools: ["get_capital_conditions_snapshot", "get_daily_pulse", "get_market_analysis_context", "get_source_health", "get_evidence_excerpt"],
     order: "0800"
   })
 ])

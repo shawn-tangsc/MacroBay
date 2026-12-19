@@ -14,5 +14,6 @@ describe('generate-dsh-roles source', () => {
     expect(source).not.toContain('agentRoleCatalog')
     expect(source).not.toContain('contracts/agentRoles')
     expect(source).not.toContain('contracts/agentAvatarAssets')
+    expect(source).not.toMatch(/from\s+['"][^'"]*products\//u)
   })
 })

@@ -18,7 +18,7 @@ export type WeMediaRoleRow = Readonly<{
   color: string
   order: string
   skillIds: readonly string[]
-  toolIds: readonly string[]
+  tools: readonly string[]
   personaLine?: string
   builtinTools?: readonly ('web_fetch' | 'web_search')[]
   beastAge?: number
@@ -39,7 +39,7 @@ export const weMediaLeadRole: WeMediaRoleRow = Object.freeze(
     description: '编辑部主任：定观点、挑版面、定身份、审稿、拍板；判的是「这条对它的目标读者有没有价值、能不能成热帖」，'
       + '不是某个固定领域；具体句子交给写手，不代笔。',
     skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1'],
-    toolIds: [
+    tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot',
       'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment',
       'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline',
@@ -61,7 +61,7 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     agentId: 'publish-writer-bailin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '白鳞 · 选题',
     description: '一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。',
     skillIds: ['publish-angle-skill-v1', 'plain-speech-skill-v1'],
-    toolIds: [
+    tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item',
       'get_market_analysis_context', 'get_source_health'
     ],
@@ -74,7 +74,7 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     agentId: 'publish-writer-qinglin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '青鳞 · 快讯',
     description: '快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。',
     skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1'],
-    toolIds: [
+    tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'query_news_sentiment',
       'get_news_sentiment_item', 'get_source_health'
     ],
@@ -87,7 +87,7 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     agentId: 'publish-writer-molin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 观点评论',
     description: '观点评论写法：站在读者的位置，把此刻的代价与时间压力说穿；机制只用来解释后果；不写报告分节。',
     skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1'],
-    toolIds: [
+    tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'query_macro_calendar',
       'query_impact_timeline', 'get_source_health'
     ],
@@ -100,7 +100,7 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     agentId: 'publish-writer-jinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '金鳞 · 盘口',
     description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
     skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1'],
-    toolIds: [
+    tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_open_interest_history',
       'get_funding_rate_history', 'get_daily_pulse', 'get_source_health'
     ],
@@ -113,7 +113,7 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     agentId: 'publish-writer-yinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '银鳞 · 深评',
     description: '深评写法：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段，末尾给一个能核对的失效条件；失效条件只许落在我们真有的读数上。',
     skillIds: ['publish-deep-review-skill-v1', 'plain-speech-skill-v1'],
-    toolIds: [
+    tools: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'get_cross_asset_snapshot',
       'get_funding_rate_history', 'get_open_interest_history', 'query_macro_calendar', 'query_impact_timeline', 'get_source_health'
     ],
@@ -130,7 +130,7 @@ export const weMediaDeputyRoles: readonly WeMediaRoleRow[] = Object.freeze([
     agentId: 'publish-material-canglin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '苍鳞 · 素材',
     description: '梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。',
     skillIds: ['publish-material-skill-v1', 'capability-map-skill-v1', 'plain-speech-skill-v1'],
-    toolIds: [
+    tools: [
       'get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot',
       'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar',
       'get_policy_path', 'get_source_health'

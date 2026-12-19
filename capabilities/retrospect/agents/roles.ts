@@ -31,7 +31,7 @@ export const retrospectAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     enabled: false,
     description: "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。",
     skillIds: ["daily-review-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "query_macro_calendar", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
+    tools: ["get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "query_macro_calendar", "get_daily_pulse", "get_evidence_excerpt", "get_source_health"],
     order: "0700"
   })
 ])

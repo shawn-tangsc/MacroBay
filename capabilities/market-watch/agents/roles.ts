@@ -27,7 +27,7 @@ export const marketWatchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.f
     moduleNameEn: "Market watch",
     description: "看 BTC/ETH 与跨资产的相对强弱和当下状态；读数带出处与时点，判不出就说不判。",
     skillIds: ["market-state-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_market_analysis_context", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "get_market_divergence", "get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_evidence_excerpt", "get_source_health"],
+    tools: ["get_market_analysis_context", "get_cross_asset_snapshot", "get_macro_market_snapshot", "get_macro_rates_snapshot", "get_market_divergence", "get_latest_conclusion", "get_intelligence_timeline", "query_impact_timeline", "query_related_events", "get_evidence_excerpt", "get_source_health"],
     order: "0100"
   })
 ])

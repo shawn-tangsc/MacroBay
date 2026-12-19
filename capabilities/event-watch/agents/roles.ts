@@ -27,7 +27,7 @@ export const eventWatchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     moduleNameEn: "Event desk",
     description: "读日历上每场发布的名字、时刻与剩余时间；发布到点后，用自己那份 skill 讲这一场的偏离与含义。",
     skillIds: ["calendar-broadcast-skill-v1", "ox-macro-event-analysis-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["query_macro_calendar", "get_calendar_state", "get_source_health", "get_macro_rates_snapshot", "get_policy_path", "get_macro_market_snapshot", "get_market_analysis_context", "explain_figure"],
+    tools: ["query_macro_calendar", "get_calendar_state", "get_source_health", "get_macro_rates_snapshot", "get_policy_path", "get_macro_market_snapshot", "get_market_analysis_context", "explain_figure"],
     order: "0200"
   }),
   Object.freeze({
@@ -40,7 +40,7 @@ export const eventWatchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     title: "铁角 · 取证",
     description: "只读取证：读原文、抓原链接、检索标题；产出四态 found / not-found / no-public-page / no-means，不写库、不猜。",
     skillIds: ["calendar-evidence-scout-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_source_health", "query_macro_calendar", "get_evidence_excerpt", "query_impact_timeline"],
+    tools: ["get_source_health", "query_macro_calendar", "get_evidence_excerpt", "query_impact_timeline"],
     order: "0801",
     personaLine: "你只做取证：读原文、抓原链接、按标题检索；每条给四态之一（found / not-found / no-public-page / no-means），不写库、不猜。",
     ownerAgentId: "zodiac-ox",
@@ -59,7 +59,7 @@ export const eventWatchAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fr
     title: "弯角 · 校验",
     description: "按四项校验取证的结论（期次 / 测度 / 片段逐字含数 / URL 可解析且 https），只判 pass / reject / insufficient，不写库。",
     skillIds: ["calendar-release-value-lookup-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_evidence_excerpt", "get_macro_market_snapshot", "get_source_health"],
+    tools: ["get_evidence_excerpt", "get_macro_market_snapshot", "get_source_health"],
     order: "0802",
     personaLine: "你只做校验：按四项（期次 / 测度 / 片段逐字含数 / URL 可解析且 https）判 pass / reject / insufficient，不写库。",
     ownerAgentId: "zodiac-ox",

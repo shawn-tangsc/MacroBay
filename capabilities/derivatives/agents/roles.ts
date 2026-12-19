@@ -27,7 +27,7 @@ export const derivativesAgentRoles: readonly CapabilityAgentRoleRow[] = Object.f
     moduleNameEn: "Contract desk",
     description: "看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。",
     skillIds: ["positioning-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_open_interest_history", "get_funding_rate_history", "get_daily_pulse", "get_market_analysis_context", "get_source_health"],
+    tools: ["get_open_interest_history", "get_funding_rate_history", "get_daily_pulse", "get_market_analysis_context", "get_source_health"],
     order: "1100",
     avatar: "assets/avatars/zodiac-dog.jpg"
   })

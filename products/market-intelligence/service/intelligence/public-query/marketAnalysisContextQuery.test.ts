@@ -425,17 +425,10 @@ describe('market analysis data-access matrix', () => {
       skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
       workflowIds: ['market-analysis-auto-run-v1']
     })
-    expect(agents.get('macro-event-analyst')).toMatchObject({
-      toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'search_release_value'],
-      skillIds: ['macro-event-analysis-skill-v1', 'calendar-release-value-lookup-skill-v1'], workflowIds: []
-    })
-    expect(agents.get('news-sentiment-analyst')).toMatchObject({
-      toolIds: ['get_market_analysis_context', 'explain_figure'],
-      skillIds: ['news-sentiment-analysis-skill-v1'], workflowIds: []
-    })
-    expect(agents.get('daily-brief-editor')).toMatchObject({
-      toolIds: [], skillIds: ['daily-brief-editor-skill-v1'], workflowIds: []
-    })
+    // C3b-2：4 条退役/残留声明已从产品 manifest 撤掉，只留产品级 crypto-market-analyst。
+    for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor', 'calendar-evidence-scout']) {
+      expect(agents.has(retired), retired).toBe(false)
+    }
     // 智能体的 `toolIds` 指的是**能力目录**（32 条），不是 manifest.tools（那 6 条是 DSH 工具）。
     const declaredTools = new Set<string>(intelligenceAgentCapabilities.map(capability => capability.id))
     const declaredSkills = new Set<string>(marketIntelligenceProductManifest.skills.map(skill => skill.id))

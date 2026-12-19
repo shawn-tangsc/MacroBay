@@ -22,7 +22,7 @@ export const MACRO_ANALYSIS_ALLOWED_TOOLS = Object.freeze([
 /**
  * 舆情（申猴）那档：**只读工具 + 内置 `web_fetch`**。
  *
- * 名单不在这里另编——角色声明里的 `toolIds` 过滤掉写工具（用户 2026-12-09），
+ * 名单不在这里另编——角色声明里的 `tools` 过滤掉写工具（用户 2026-12-09），
  * 再补一个 DSH 内置的网页读取（用户同日：「webfetch 这个不是基础工具吗？」——
  * 只来了一条标题、没有正文时，它用内置工具去读原文，不另造第二个出入口）。
  *
@@ -34,7 +34,7 @@ export function newsSentimentAllowedToolsOfRole(): readonly string[] {
   const role = agentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')
   // 名字取自平台那份内置工具名常量，不另写字符串（改名时编译期就断）。
   const webTools = webSearchToolNames.filter(name => name === 'web_fetch' || name === 'web_search')
-  return Object.freeze([...newsVerificationToolNames(role?.toolIds ?? []), ...webTools])
+  return Object.freeze([...newsVerificationToolNames(role?.tools ?? []), ...webTools])
 }
 
 /** 这一档该给哪些工具：只有宏观那档给联网，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */

@@ -22,7 +22,7 @@ import {
 
 export type PlatformRoleId = 'chief' | 'channel-bot'
 
-/** 固定角色的身份色名（色值只在壳层 actorColors.ts 一处；这里只给名字）。 */
+/** 固定角色的身份色名（色值只在 `identityColors.ts` 一处；这里只给名字）。 */
 export type PlatformRoleColor = 'aqua' | 'bronze'
 
 export type PlatformRole = Readonly<{

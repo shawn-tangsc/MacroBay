@@ -2,7 +2,7 @@
  * 能力包角色行 → 平台能力注册表 `CapabilityAgentDeclaration` 的唯一投影（C4-1）。
  *
  * 角色行是包内完整元数据（`agents/roles.ts`）；manifest 的 `agents[]` 是给平台注册表/壳/DSH
- * 生成读的声明投影：同一份数据，不手抄第二份。`tools` 显式来自行的 `toolIds`，不从 entrypoints 派生。
+ * 生成读的声明投影：同一份数据，不手抄第二份。`tools` 显式来自行的 `tools`，不从 entrypoints 派生。
  */
 import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
 import type { CapabilityAgentRoleRow } from './agentRoleRow'
@@ -28,7 +28,7 @@ export function agentDeclarationFromRole(
     ...(options.persona === undefined ? {} : { persona: options.persona }),
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     skills: Object.freeze(row.skillIds.map(skillDirOf)),
-    tools: Object.freeze([...row.toolIds]),
+    tools: Object.freeze([...row.tools]),
     description: row.description,
     ...(row.personaLine === undefined ? {} : { personaLine: row.personaLine }),
     ...(row.category === undefined ? {} : { category: row.category }),

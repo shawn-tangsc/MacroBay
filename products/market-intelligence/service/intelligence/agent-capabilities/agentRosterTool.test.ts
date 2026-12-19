@@ -8,7 +8,7 @@ import { handleGetAgentRoster } from './readRosterHandler'
 
 /**
  * 名册三条守卫（Chief 2026-12-11）：
- * ① 返回里每个角色的数据清单**等于**角色表 `toolIds` 的集合（不许手抄、不许漏）；
+ * ① 返回里每个角色的数据清单**等于**角色表 `tools` 的集合（不许手抄、不许漏）；
  * ② 返回里不许出现 unknown 一类的占位词，缺就字段缺席；
  * ③ 它是一个**只读**能力，且 MCP 只读层真的会把它映射出去（否则就是「目录里有、会话里没有」的假能力）。
  */
@@ -38,16 +38,16 @@ async function roster(agentId?: string): Promise<{
 }
 
 describe('get_agent_roster', () => {
-  it('每个角色的数据清单等于角色表 toolIds 的集合，一个不多一个不少', async () => {
+  it('每个角色的数据清单等于角色表 tools 的集合，一个不多一个不少', async () => {
     const { agents, caveats } = await roster()
     expect(caveats.filter((entry) => entry.startsWith('tool-not-in-catalog:'))).toEqual([])
     expect(agents).toHaveLength(allAgentRoles.length)
     for (const role of allAgentRoles) {
       const entry = agents.find((candidate) => candidate.agentId === role.agentId)
       expect(entry, role.agentId).toBeDefined()
-      // 清单 = 只读 MCP 工具（toolIds）+ 内置出网工具（builtinTools），两列各来自角色表，
+      // 清单 = 只读 MCP 工具（tools）+ 内置出网工具（builtinTools），两列各来自角色表，
       // 不手抄第二份：少写一个工具或自己加一个词，这里都红。
-      const expected = [...role.toolIds, ...(role.builtinTools ?? [])].sort()
+      const expected = [...role.tools, ...(role.builtinTools ?? [])].sort()
       expect(entry!.data.map((item) => item.tool).sort(), role.agentId).toEqual(expected)
       for (const item of entry!.data) expect(item.label.trim().length, `${role.agentId}:${item.tool}`).toBeGreaterThan(0)
     }

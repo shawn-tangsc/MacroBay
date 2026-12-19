@@ -26,7 +26,7 @@ export type CapabilityAgentRoleRow = Readonly<{
   enabled?: boolean
   /** 挂给这个角色的技能（带 `-skill-vN` 的注册 id）。 */
   skillIds: readonly string[]
-  toolIds: readonly string[]
+  tools: readonly string[]
   /** 侧栏排序键（字符串，保持旧表口径）。 */
   order: string
   personaLine?: string

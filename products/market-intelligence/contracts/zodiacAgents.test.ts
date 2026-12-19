@@ -21,7 +21,7 @@ import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/capabil
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。
  *
  * 五条反向（改回即红）：不是 12 行；生肖或 emoji 重复；emoji 与徽记表不是同一枚；
- * 某个 skillId 没有 SKILL.md；toolIds 里出现写工具。
+ * 某个 skillId 没有 SKILL.md；tools 里出现写工具。
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 const SHARED_SKILLS_DIR = join(import.meta.dirname, '../../../capabilities/shared-skills')
@@ -134,12 +134,12 @@ describe('十二生肖智能体', () => {
         // 每一本都要真的注册过：挂了个不存在的技能同样红。
         expect(registeredSkills.has(skillId), `${role.agentId} 挂的 ${skillId} 没在 agentSkills.ts 注册`).toBe(true)
       }
-      expect(role.toolIds.length).toBeGreaterThan(0)
-      for (const toolId of role.toolIds) expect(kinds.get(toolId), `${role.agentId} 的 ${toolId}`).toBe('read')
+      expect(role.tools.length).toBeGreaterThan(0)
+      for (const toolId of role.tools) expect(kinds.get(toolId), `${role.agentId} 的 ${toolId}`).toBe('read')
     }
     // 一条兜底：能力目录里所有非 read 的 id 一个都不许出现在任何一行。
     const writeIds = new Set([...kinds].filter(([, kind]) => kind !== 'read').map(([id]) => id))
-    for (const role of agentRoles) for (const toolId of role.toolIds) expect(writeIds.has(toolId)).toBe(false)
+    for (const role of agentRoles) for (const toolId of role.tools) expect(writeIds.has(toolId)).toBe(false)
   })
 
   it('母本挂到写手与审稿手里：巳蛇与四写手都注册了 publish-playbook-skill-v1', () => {
@@ -732,7 +732,7 @@ describe('十二生肖智能体', () => {
       expect(agentRoles.some((entry) => entry.agentId === role.agentId)).toBe(false)
       // 工具全 read：与发帖角色同一条守卫。
       const kinds = new Map(intelligenceAgentCapabilities.map((entry) => [entry.id as string, entry.kind as string]))
-      for (const toolId of role.toolIds) expect(kinds.get(toolId), `${role.agentId}/${toolId}`).toBe('read')
+      for (const toolId of role.tools) expect(kinds.get(toolId), `${role.agentId}/${toolId}`).toBe('read')
     }
     // 深评那一只单独一本：体裁不同就不共用写法。
     expect(writerRoles.find((role) => role.agentId === 'publish-writer-yinlin')!.skillIds
@@ -784,7 +784,7 @@ describe('十二生肖智能体', () => {
       expect(preset!.skillDir).toBe(role.skillIds[0]!.replace(/-skill-v\d+$/u, ''))
       expect(preset!.skillDirs).toEqual(role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')))
       // 取数工具也必须跟着这张表：旁路 bot 靠这段文字知道「自己能用工具读数据」。
-      expect(preset!.tools).toEqual([...role.toolIds])
+      expect(preset!.tools).toEqual([...role.tools])
       // 小弟（seedOnStartup: false）在预置里、但**不建常驻 bot**，所以不进名单；
       // 反过来 2026-12-11：名单里出现小弟才是红（它们派单时按 id 现建现用）。
       if (role.seedOnStartup === false) {

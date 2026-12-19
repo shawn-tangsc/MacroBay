@@ -2,7 +2,7 @@
  * 申猴可以**自己查**的工具（用户 2026-12-09：「申猴要自己调用工具去查验核实数据」）。
  *
  * 三条约束：
- * 1. 名单**不在这里另编**——从角色声明（`agentRoles` 的 `toolIds`）取，角色增删自动跟随；
+ * 1. 名单**不在这里另编**——从角色声明（`agentRoles` 的 `tools`）取，角色增删自动跟随；
  * 2. **只读**：写工具（配置、增删改、提交）一律不进白名单。判据不是名单，是动词词根——
  *    名单来自角色，这条守卫防的是「以后有人往角色里塞一个写工具」；
  * 3. 工具失败不阻塞：查不到照样出稿，只把「这次没核实到」记录下来。
@@ -14,13 +14,13 @@
 const WRITE_TOOL_PATTERN = /(?:^|_)(?:set|update|upsert|delete|remove|create|add|save|submit|approve|cancel|run|configure|toggle)(?:_|$)/u
 
 /** 只读工具名过滤：把角色里声明的写工具剔掉（并留给守卫用例报告）。 */
-export function newsVerificationToolNames(toolIds: readonly string[]): readonly string[] {
-  return toolIds.filter(toolId => !WRITE_TOOL_PATTERN.test(toolId))
+export function newsVerificationToolNames(tools: readonly string[]): readonly string[] {
+  return tools.filter(toolId => !WRITE_TOOL_PATTERN.test(toolId))
 }
 
 /** 角色声明里被剔掉的写工具（守卫用例断言它为空）。 */
-export function newsVerificationWriteToolsOf(toolIds: readonly string[]): readonly string[] {
-  return toolIds.filter(toolId => WRITE_TOOL_PATTERN.test(toolId))
+export function newsVerificationWriteToolsOf(tools: readonly string[]): readonly string[] {
+  return tools.filter(toolId => WRITE_TOOL_PATTERN.test(toolId))
 }
 
 /** 给模型的一句指令：**不是我们给的数就去查**，查不到就如实说没有。 */

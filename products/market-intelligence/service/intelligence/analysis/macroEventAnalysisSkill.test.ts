@@ -92,7 +92,7 @@ describe('辰龙 skill v2 的取数与边界', () => {
       expect(READ_TOOL_IDS.has(name), `skill 里点了不存在的工具：${name}`).toBe(true)
     }
     const role = agentRoleOf('zodiac-dragon')
-    expect([...new Set(named)].sort()).toEqual([...role.toolIds].sort())
+    expect([...new Set(named)].sort()).toEqual([...role.tools].sort())
   })
 
   /**

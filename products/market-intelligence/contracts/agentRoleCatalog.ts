@@ -75,7 +75,7 @@ export const RESERVED_ZODIAC_KEYS: Readonly<Record<string, readonly [string, str
 
 /**
  * 整表版本（用户 2026-12-05：能力会随版本升级，老安装要对齐）。
- * 任何一次改动 `instructions`、`skillIds`、`toolIds`、标题或顺序，都要 +1。
+ * 任何一次改动 `instructions`、`skillIds`、`tools`、标题或顺序，都要 +1。
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
@@ -84,7 +84,7 @@ export const AGENT_ROLE_SEED_VERSION = 40
 /** 表内容摘要：`agentId` 之外所有会影响读者所见能力的列都进摘要（顺序也算）。 */
 export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles): string {
   const material = [`copy:${AGENT_ROLE_COPY_REVISION}`, ...roles
-    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, role.personaLine ?? '', ...role.toolIds, ...(role.builtinTools ?? [])].join('\u0001'))]
+    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, role.personaLine ?? '', ...role.tools, ...(role.builtinTools ?? [])].join('\u0001'))]
     .join('\u0002')
   let hash = 0x811c9dc5
   for (let index = 0; index < material.length; index += 1) {

@@ -27,7 +27,7 @@ export const macroResearchAgentRoles: readonly CapabilityAgentRoleRow[] = Object
     moduleNameEn: "Macro research",
     description: "按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。",
     skillIds: ["macro-event-analysis-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_macro_market_snapshot", "get_macro_rates_snapshot", "get_policy_path", "explain_figure", "query_macro_calendar", "get_market_analysis_context"],
+    tools: ["get_macro_market_snapshot", "get_macro_rates_snapshot", "get_policy_path", "explain_figure", "query_macro_calendar", "get_market_analysis_context"],
     order: "0500"
   })
 ])

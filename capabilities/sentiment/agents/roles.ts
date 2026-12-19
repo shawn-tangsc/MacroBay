@@ -30,7 +30,7 @@ export const sentimentAgentRoles: readonly CapabilityAgentRoleRow[] = Object.fre
     moduleNameEn: "Sentiment exchange",
     description: "看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。",
     skillIds: ["fear-greed-skill-v1", "plain-speech-skill-v1"],
-    toolIds: ["get_fear_greed_snapshot", "get_sentiment_options_card", "get_daily_pulse", "get_latest_conclusion", "get_evidence_excerpt"],
+    tools: ["get_fear_greed_snapshot", "get_sentiment_options_card", "get_daily_pulse", "get_latest_conclusion", "get_evidence_excerpt"],
     order: "0300"
   })
 ])
