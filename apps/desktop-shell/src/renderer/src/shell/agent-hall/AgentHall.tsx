@@ -146,7 +146,6 @@ export function AgentHall(props: AgentHallProps): ReactElement {
                 data-surface-state={surfaceEntry.state}
                 aria-pressed={selectedActor === actor.actorKey}
                 onClick={(event) => {
-                  setSelectedActor((previous) => (previous === actor.actorKey ? null : actor.actorKey))
                   if (surfaceEntry.state === 'open') {
                     setSurfaceMenu(null)
                     props.onOpenSurface?.(surfaceEntry.surface, event.currentTarget)
@@ -159,6 +158,8 @@ export function AgentHall(props: AgentHallProps): ReactElement {
                     })
                   } else {
                     setSurfaceMenu(null)
+                    // detail-only 保持旧行为：点一下切换筛选；open/choose 只开入口，不改变列表。
+                    setSelectedActor((previous) => (previous === actor.actorKey ? null : actor.actorKey))
                   }
                 }}
               >
