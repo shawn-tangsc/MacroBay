@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { sessionOpenRowContent } from './workLogLateRows'
+import { sessionOpenRowContent } from './sessionOpenRowContent'
 
 /**
  * 只回答「这一跑有没有摘要行」的库替身：场次与排队时刻都不查库，这一支只喂摘要。

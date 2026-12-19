@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isSessionOpenTrigger, SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
+import { isSessionOpenTrigger, SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLog'
 
 describe('盘口那一行的摘要：只搬这一跑的四段正文', () => {
   it('前两段就是摘要的两行，原样搬、不裁句', () => {

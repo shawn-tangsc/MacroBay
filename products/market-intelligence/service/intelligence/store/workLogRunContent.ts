@@ -6,8 +6,7 @@ import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun } from './workLogNewsContent'
 import { marketStateWorkLogContentOfRun } from './marketStateWorkLogContentOfRun'
-import { isSessionOpenTrigger } from './sessionOpenWorkLogContent'
-import { sessionOpenRowContent } from './workLogLateRows'
+import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
 
 /**
  * 「运行那一行写什么内容」的**唯一拼法**（从 `workLogWritePoints` 抽出来，Chief 2026-12-12）。

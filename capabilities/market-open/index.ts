@@ -48,3 +48,12 @@ export {
   createSessionSlotChecks,
   type SessionSlotCheckSources
 } from './jobs/sessionSlotChecks'
+
+/* ④ 记录内容：盘口成功行的 payload、摘要缺口句、酉鸡的记录结构声明。 */
+export { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './records/sessionOpenWorkLog'
+export {
+  sessionOpenRowContent,
+  type SessionOpenRowRun,
+  type SessionOpenRowContent
+} from './records/sessionOpenRowContent'
+export { roosterActorDeclaration } from './records/roosterRecord'

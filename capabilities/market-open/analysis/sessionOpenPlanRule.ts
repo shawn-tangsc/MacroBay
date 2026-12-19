@@ -4,10 +4,10 @@
  * 结构化字段，不靠句子或词表判断：`sessionPlan.avoid` 与 `.suggested` 都非空才算交代了。
  * 独立成文件只是体积原因（校验器已到 500 行硬线）。
  */
-const SESSION_OPEN_TRIGGER_KEYS = new Set(['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open'])
+import { isScheduledSlotTriggerKey } from '@capabilities/shared-contracts'
 
-export function isSessionOpenTrigger(triggerKey: string | undefined): boolean {
-  return triggerKey !== undefined && SESSION_OPEN_TRIGGER_KEYS.has(triggerKey)
+export function isSessionOpenTrigger(triggerKey: string | null | undefined): boolean {
+  return typeof triggerKey === 'string' && isScheduledSlotTriggerKey(triggerKey)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,3 +1,5 @@
+import { isScheduledSlotTriggerKey } from '@capabilities/shared-contracts'
+
 /**
  * 殿上「酉鸡 · 定时盘口」那一行的内容（Chief 2026-12-11）：对象 + 摘要。
  *
@@ -9,18 +11,15 @@
  * 2. **不裁句、不改写**：模型写了什么就搬什么，两句就是两行（殿上那格本来就两行截断）；
  * 3. 两段都没有就写一句点名窗口的缺口，不拿「运行状态」冒充盘口读数，也不编。
  *
- * 摘要的字数与窗口口径在 skill 里（`agents/skills/session-open/SKILL.md`），代码只搬事实，
+ * 摘要的字数与窗口口径在 skill 里（`capabilities/market-open/skills/session-open/SKILL.md`），代码只搬事实，
  * 不按措辞判对错。
  */
 
 /** 两段正文都没读到时的缺口句：点名窗口（8 小时）与「这是缺口、不是市场没事」。 */
 export const SESSION_OPEN_SUMMARY_MISSING = '这一盘的 8 小时读数与判断这次没有读到；本次只留运行记录。'
 
-/** 盘口的三个触发键：只有这三条算「这一盘」。 */
-const SESSION_OPEN_TRIGGER_KEYS: readonly string[] = ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open']
-
 export function isSessionOpenTrigger(triggerKey: string | null | undefined): boolean {
-  return typeof triggerKey === 'string' && SESSION_OPEN_TRIGGER_KEYS.includes(triggerKey)
+  return typeof triggerKey === 'string' && isScheduledSlotTriggerKey(triggerKey)
 }
 
 /** 一行的文本：不是非空字符串就当没有（模型偶尔给 null / 空白）。 */
