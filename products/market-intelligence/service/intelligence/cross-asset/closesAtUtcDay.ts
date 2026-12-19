@@ -1,4 +1,5 @@
 import { barRetentionPolicy } from '@capabilities/data-sources'
+import { utcDayStartMs } from '@platform/time/utcDay'
 import { crossAssetPolicy } from './crossAssetPolicy'
 
 /**
@@ -41,12 +42,7 @@ export type UtcDayCloseDeps = Readonly<{
 
 const DAY_MS = 86_400_000
 
-/** `YYYY-MM-DD`（UTC 日界）→ 该日 00:00Z 的毫秒；格式不对返回 `undefined`。 */
-export function utcDayStartMs(day: string): number | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return undefined
-  const ms = Date.parse(`${day}T00:00:00.000Z`)
-  return Number.isFinite(ms) && new Date(ms).toISOString().startsWith(day) ? ms : undefined
-}
+export { utcDayStartMs } from '@platform/time/utcDay'
 
 /**
  * 取某一天（UTC）的收盘。
