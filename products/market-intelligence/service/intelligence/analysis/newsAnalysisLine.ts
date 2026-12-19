@@ -233,7 +233,7 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // 正文（标题、来源、五段、作废条件）只在 `newsConclusionCopy` 算一次：验收时拿真数据
     // 跑的就是同一个函数，不是另写一份演示。
     const pushBodyOf = (language: 'zh-CN' | 'en-US'): string => newsPushBodyOf({
-      snapshot: deps.snapshot, body, language, timeZone: deps.timeZone ?? 'UTC'
+      snapshot: deps.snapshot, body, language, timeZone: deps.timeZone ?? 'UTC', catalog: productSourceCatalogReader
     })
     const noticeBody = { 'zh-CN': pushBodyOf('zh-CN'), 'en-US': pushBodyOf('en-US') } as const
     try {

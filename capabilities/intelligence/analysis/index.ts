@@ -1,0 +1,214 @@
+/**
+ * intelligence 分析目录（analysis/）的公开符号转出桶：只做再导出，根 index 只转出它。
+ * 放在这里避免根入口超过 500 行门禁。
+ */
+
+/* ── 新闻分析（analysis/，A8 第一批） ───────────────────── */
+export { latestNewsSentimentForFreeze, newsSentimentForAttempt } from './analysisAttemptVerdict'
+export {
+  analysisItemSeverityPolicy,
+  decideItemTriggerSeverity,
+  isNewsSeveritySource,
+  readLatestNewsSentiment,
+  resolveItemTriggerSeverity,
+  type ItemSeverityDecision,
+  type ItemSeverityInput,
+  type ItemTriggerSeverity,
+  type NewsSentimentVerdict,
+  type SeverityItem
+} from './analysisItemSeverity'
+export { ensureBodyOf, type NewsBodyEnrichment } from './analysisNewsBodyEnsure'
+export { newsPushGateOf, type NewsPushGateDecision } from './analysisNewsPushGate'
+export { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
+export {
+  newsRoundsFailureCodeOf,
+  newsRoundsInvocationWithIo,
+  type NewsRoundIoRecorder
+} from './analysisNewsRoundsIo'
+export {
+  resolveAnalysisTriggerNews,
+  type AnalysisNewsIdentity,
+  type AnalysisTriggerNews,
+  type AnalysisTriggerNewsResolution
+} from './analysisTriggerNews'
+export {
+  decideNewsEventStaleness,
+  newsEventDateInTextOf,
+  newsEventStaleSentenceOf,
+  newsEventStalenessMaxAgeMs,
+  newsEventStalenessPolicy,
+  type NewsEventStalenessDecision
+} from './newsEventStaleness'
+export {
+  logNewsFactSummaryFallback,
+  newsFactSummaryContext,
+  newsFactSummaryPolicy,
+  usableNewsFactSummary,
+  type NewsFactSummary,
+  type NewsFactSummaryInput
+} from './newsFactSummary'
+export { newsInterpretationMaterialRowsOf } from './newsInterpretationMaterialRows'
+export {
+  logNewsToolAudit,
+  newsToolAuditOf,
+  newsVerificationInstruction,
+  newsVerificationToolNames,
+  newsVerificationWriteToolsOf,
+  type NewsToolAudit,
+  type NewsToolCallRecord
+} from './newsInterpretationTools'
+export {
+  logThinNewsPromptSlice,
+  newsPromptMessageSize,
+  newsPromptSlicePolicy,
+  selectNewsPromptFacts,
+  selectNewsRelevantReadings,
+  type NewsPromptSlice,
+  type NewsPromptSliceInput
+} from './newsPromptSlice'
+export { newsObservedAtText } from './newsTimeText'
+export {
+  resolveAnalysisNewsAnchor,
+  type AnalysisNewsAnchorResolution
+} from './analysisNewsAnchor'
+export {
+  newsSentimentTriggerFactVerdict,
+  type NewsSentimentTriggerFactVerdict
+} from './newsSentimentTriggerFactValidation'
+export { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
+export { newsReadingLabelOf } from './newsReadingLabel'
+export {
+  NEWS_READING_BASELINE_MAX_GAP_MS,
+  newsNoBaselineNoticeOf,
+  newsReadingBaselineLineOf,
+  newsReadingBaselinesHaveComparison,
+  newsReadingBaselinesOf,
+  newsReadingGapTextOf,
+  type NewsReadingBaseline,
+  type NewsReadingHistoryLookup,
+  type NewsReadingHistoryPoint
+} from './newsReadingBaseline'
+export {
+  checkNewsReadings,
+  readingFactKeyOf,
+  readingFactsOf,
+  type NewsReadingCheckInput,
+  type NewsReadingCheckResult,
+  type NewsReadingCheckUnitKind,
+  type NewsReadingCheckVerdict,
+  type NewsReadingClaim,
+  type ReadingCheckFact
+} from './newsReadingCheck'
+export { createNewsReadingHistoryLookup } from './newsReadingHistoryStore'
+export { readingValueText } from './newsReadingValueText'
+export {
+  analysisFactValueGroupByMetric,
+  analysisModelVocabulary,
+  analysisVocabularyRequiredIds,
+  readableFactValueName
+} from './analysisModelVocabulary'
+export {
+  isMarketReactionFact,
+  marketAnalysisUnsafeOutputPolicy,
+  marketAnalysisValidationPolicy,
+  marketReactionEvidencePolicy,
+  marketReactionFactCoverageIncomplete
+} from './analysisConstants'
+export {
+  appendAnalysisEventEvidence,
+  type EvidenceExcerptQuery
+} from './analysisEventEvidence'
+export {
+  analysisNewsSentimentPolicy,
+  appendAnalysisNewsSentiment,
+  composeFactValue,
+  newsSentimentSince,
+  resolveNewsSentimentWindow,
+  sentimentSubject,
+  type AnalysisNewsSentimentQuery,
+  type AppendNewsSentimentInput,
+  type ComposableSentimentItem,
+  type NewsSentimentWindowResolution
+} from './analysisNewsSentimentEvidence'
+export {
+  analysisTriggeredNewsPolicy,
+  appendTriggeredNewsFact,
+  triggeredNewsForFreeze,
+  type TriggeredNewsMissingReason,
+  type TriggeredNewsOutcome
+} from './analysisTriggeredNewsFact'
+export {
+  newsAnalysisUsageSql,
+  summarizeNewsAnalysisUsage,
+  type NewsUsageDay,
+  type NewsUsageIoRow,
+  type NewsUsageRun
+} from './newsAnalysisUsage'
+export {
+  buildNewsIdentityLine,
+  newsIdentityStamp,
+  newsSourceLabelOf,
+  type NewsIdentityLineInput
+} from './analysisNewsIdentityLine'
+export {
+  NEWS_EXCERPT_LIMIT,
+  applyNewsIdentityFallback,
+  checkNewsIdentity,
+  identityRuleForCheck,
+  newsIdentityRejectionOf,
+  newsIdentityRuleOf,
+  settleNewsIdentity,
+  withIdentityInParagraphs,
+  withNewsIdentityLine
+} from './analysisNewsIdentityRule'
+export {
+  interpretationAdmission,
+  type InterpretationAdmissionDeps,
+  type InterpretationAdmissionReason,
+  type InterpretationAdmissionResult
+} from './analysisNewsInterpretationAdmission'
+export {
+  cleanNewsSourceName,
+  newsEventTimeText,
+  newsInterpretationReceivedLine,
+  newsInterpretationSectionOrder,
+  newsInterpretationSectionTitles,
+  newsInterpretationShapeRule,
+  newsPublicationTextOf,
+  newsSourceDisplayName,
+  normalizePercentText,
+  renderNewsInterpretationText,
+  stripJudgementLead,
+  stripMarkdownLinks,
+  type NewsInterpretationSectionKey,
+  type NewsInterpretationTextInput
+} from './newsInterpretationTemplate'
+export {
+  assembleNewsInterpretation,
+  audienceNeedsFollowUp,
+  firstSentenceOf,
+  newsAudienceFollowUpQuestion,
+  newsCombinedQuestion,
+  newsReadingOptions,
+  newsReadingsProseOf,
+  newsRoundQuestions,
+  parseAudienceAnswer,
+  parseDeepReviewAnswer,
+  parseInvalidationAnswer,
+  parseReadingAnswers,
+  splitAnswerSections,
+  stripReadingLetters,
+  type NewsReadingJudgement,
+  type NewsReadingOption,
+  type NewsReadingParseResult,
+  type NewsRoundQuestions
+} from './newsInterpretationRounds'
+export { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
+export {
+  magnitudeOfWeightedScoreAnswer,
+  missingWeightedScoreItems,
+  newsWeightedScoreQuestion,
+  weightedScoreRetryQuestion,
+  WEIGHTED_SCORE_ITEMS,
+  type WeightedScoreItem
+} from './newsWeightedScore'

@@ -7,6 +7,7 @@ import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 import { parseDeepReviewAnswer } from './newsInterpretationRounds'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 推送正文（读者唯一看得见的东西）逐条钉死（用户 2026-12-13 截图后改）：
@@ -63,7 +64,7 @@ const body = {
 } as unknown as NewsInterpretationBody
 
 const render = (overrides?: Partial<NewsInterpretationBody>) =>
-  newsPushBodyOf({ snapshot, body: { ...body, ...(overrides ?? {}) } as NewsInterpretationBody, language: 'zh-CN', timeZone: 'Asia/Shanghai' })
+  newsPushBodyOf({ snapshot, body: { ...body, ...(overrides ?? {}) } as NewsInterpretationBody, language: 'zh-CN', timeZone: 'Asia/Shanghai', catalog: productSourceCatalogReader })
 
 describe('推送正文：标题', () => {
   it('takes the Chinese title even when the trigger fact carries the English one', () => {
@@ -178,7 +179,7 @@ describe('推送正文：出处 · 发布', () => {
       facts: snapshot.facts.map(fact => ({ ...fact, sourceId: undefined })),
       evidenceRefs: [{ evidenceRefId: 'item-binance-square-news:398378396128826' }]
     } as unknown as EvidenceSnapshot
-    const text = newsPushBodyOf({ snapshot: noMeta, body, language: 'zh-CN', timeZone: 'Asia/Shanghai' })
+    const text = newsPushBodyOf({ snapshot: noMeta, body, language: 'zh-CN', timeZone: 'Asia/Shanghai', catalog: productSourceCatalogReader })
     expect(text).not.toContain('出处')
     expect(text).not.toContain('未知时间')
   })
