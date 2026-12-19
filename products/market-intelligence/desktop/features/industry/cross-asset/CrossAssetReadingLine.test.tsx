@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import type { CrossAssetReading } from '../../../../contracts/crossAssetObservationContracts'
 import { productText } from '../../../shared/i18n/productText'
 import { CrossAssetReadingLine } from './CrossAssetReadingLine'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * 图下那条判读脚注（设计 142 §6，读者选 B1）。
@@ -14,7 +15,7 @@ import { CrossAssetReadingLine } from './CrossAssetReadingLine'
  * 这里钉三件读者会依赖的事：五句话说得出口、**ρ 只在 24H 出现**（它在别的窗口就是把两个周期混进一句话）、
  * 以及判不出来时**说清是哪条腿**而不是硬判。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 const reading = (overrides: Partial<CrossAssetReading> = {}): CrossAssetReading => ({
   state: 'judged', window: '24h', scenario: 'risk-off',
   legs: [

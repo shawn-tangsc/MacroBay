@@ -3,9 +3,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 import { SignalDetail } from './SignalDetail'
 import { derivativesText, resolveDerivativesText } from '@capabilities/derivatives/ui'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 const zh = derivativesText['zh-CN'].positioning
 const resolvePackageKey = (key: string): string => resolveDerivativesText('zh-CN', key)
@@ -42,7 +42,7 @@ describe('the shared chip detail', () => {
         { labelKey: 'pages.intelligence.portal.dashboard.divergence.legs.open-interest', rows: [{ labelKey: 'pages.intelligence.portal.dashboard.divergence.chipFreshLabel', value: '在新鲜期内' }] }
       ]
     }))
-    expect(markup).toContain(productText['zh-CN'].pages.intelligence.portal.dashboard.divergence.legs['open-interest'])
+    expect(markup).toContain(marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.divergence.legs['open-interest'])
     expect(markup.match(/在新鲜期内/g)).toHaveLength(2)
   })
 

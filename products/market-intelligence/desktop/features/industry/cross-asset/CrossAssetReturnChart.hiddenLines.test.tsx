@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { productText } from '../../../shared/i18n/productText'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 import {
   chartLinesHiddenBy,
   CrossAssetReturnChart,
@@ -12,7 +12,7 @@ import {
 } from './CrossAssetReturnChart'
 
 const text = {
-  ...productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset,
+  ...marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset,
   // 面板在调用点补上宏观两条线的名字（真实调用点同样如此）。
   macroAssets: { dxy: '美元', gold: '黄金' }
 }

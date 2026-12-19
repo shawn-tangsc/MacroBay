@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
-import { productText } from '../../../shared/i18n/productText'
 import { parseMacroMarketSnapshot } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * The two macro rows against the payload the running main process really sends.
@@ -22,7 +22,7 @@ import { parseMacroMarketSnapshot } from '../../../../contracts/macro/macroMarke
  * fresh. That is the regression these fixtures pin — the payload below is the real one, verbatim from
  * `macro-market.sqlite` on 2026-10-14T15:24Z, including the `4h` key the running main process emits.
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 
 const asOf = '2026-10-14T15:24:10.637Z'
 const atMs = (iso: string): number => Date.parse(iso)

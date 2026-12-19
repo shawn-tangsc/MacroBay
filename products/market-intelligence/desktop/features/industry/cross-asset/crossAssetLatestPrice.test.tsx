@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 import type { CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 import { AssetStatusRow } from './crossAssetStatusRows'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * 「最新」格只印实时报价（用户 2026-12-12 要求撤回回落标注）。
@@ -12,7 +12,7 @@ import { AssetStatusRow } from './crossAssetStatusRows'
  * 标注撑出列外压住了 15 分钟那一列（用户截图），已整段撤回。这条用例钉住撤回后的行为：
  * 报价缺席就是 `—`，而且格子不许再带回落那套属性——谁把它加回来（无论带不带标注），这条就红。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 
 function snapshotOf(input: Readonly<{ quoteState: 'missing' | 'live'; quotePrice?: string }>): CrossAssetSnapshot {
   const returns = { '5m': { state: 'available' as const, value: 0.05 }, '15m': { state: 'available' as const, value: 0.21 },

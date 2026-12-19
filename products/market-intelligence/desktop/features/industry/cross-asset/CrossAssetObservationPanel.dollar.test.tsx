@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
-import { productText } from '../../../shared/i18n/productText'
 import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * The dollar row's label is the whole point of these tests: a level this product computed wears
@@ -15,7 +15,7 @@ import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/mac
  * 读者 2026-10-17 的实况也在这里（「这个美元这里怎么还有合成字样」）：周末 FX 收盘，真实那条的最后一根
  * 是周五，而合成那条早就停了。行必须继续显示**真实**那条（只是旧），不能换成另一件东西还挂个标签。
  */
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 const asOf = '2026-09-14T12:00:00.000Z'
 const asOfMs = Date.parse(asOf)
 const Scoped = (props: Parameters<typeof CrossAssetObservationPanel>[0]): React.ReactElement =>

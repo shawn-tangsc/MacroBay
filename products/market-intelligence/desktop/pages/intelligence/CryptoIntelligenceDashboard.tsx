@@ -10,8 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
-import { CockpitCardSlot } from '@capabilities/derivatives/ui'
-import { CockpitDrawer } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, CockpitDrawer } from '@capabilities/derivatives/ui'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '@capabilities/derivatives/ui'
 import { useDashboardDivergence } from './useDashboardDivergence'
@@ -76,7 +75,7 @@ import { cellOffFor } from './dashboardCellOff'
 import { firstDisabledQuotesCellKey, quoteRowPresentation, quotesRowLabelCell } from './dashboardQuotesRows'
 import { useDataChangeRevision } from './useDataChangeRevision'
 import { DashboardSettingsDrawer } from './DashboardSettingsDrawer'
-import type { CryptoDashboardText } from './cryptoDashboardText'
+import { dashboardCrossAssetText, type CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
 
 type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEnabled?: boolean; onOpenBriefing?: (edition?: Readonly<{ editionDate: string; periodId: string }>) => void; client: Pick<MacroEconomicCalendarClient, 'queryMonth'>; fundingRateClient: { query: (input: { asOf: string }) => Promise<unknown> }; openInterestClient: { query: (input: { asOf: string; window: OpenInterestWindow }) => Promise<OpenInterestHistoryResult> }; divergenceClient?: { query: (input: { asOf: string }) => Promise<MarketDivergenceResult> }; capitalConditionsClient?: Pick<IntelligenceCapitalConditionsClient, 'querySnapshot'>; leadReadingsClient?: IntelligenceMacroSeriesReadingsClient; sentimentOptionsClient?: Pick<IntelligenceSentimentOptionsCardClient, 'query'>; now: () => Date; onConfigureSources: () => void
@@ -311,8 +310,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   // because the panel keys its calendar read off `eventTitles`: a fresh object every render would
   // make it re-query the calendar on every render of this dashboard.
   const crossAssetText = useMemo(
-    () => ({ ...text.crossAsset, ...(calendarEventTitles ? { eventTitles: calendarEventTitles } : {}) }),
-    [text.crossAsset, calendarEventTitles]
+    () => ({ ...dashboardCrossAssetText(locale), ...(calendarEventTitles ? { eventTitles: calendarEventTitles } : {}) }),
+    [locale, calendarEventTitles]
   )
   const refreshCapitalConditions = async (): Promise<void> => {
     // A host without a collection layer still has a real retry: re-reading the stored snapshot.

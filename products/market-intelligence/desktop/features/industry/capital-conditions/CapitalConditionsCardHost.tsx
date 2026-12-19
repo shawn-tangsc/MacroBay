@@ -9,7 +9,7 @@ import {
   type FundsLedgerCapitalConditionsClient
 } from '@capabilities/funds-ledger/ui'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { useProductOrSentimentTextKey } from '../../../shared/i18n/useProductOrSentimentTextKey'
 import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
 import { useProductFundsLedgerChrome } from './useProductFundsLedgerChrome'
 
@@ -34,7 +34,7 @@ export function CapitalConditionsCardHost(props: CapitalConditionsCardHostProps)
     revision,
     disabled
   })
-  const resolveText = useProductTextKey()
+  const resolveText = useProductOrSentimentTextKey()
   const chrome = useProductFundsLedgerChrome()
   return createElement(FundsLedgerTextProvider, {
     resolveText,

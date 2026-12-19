@@ -11,8 +11,8 @@ import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewT
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { divergencePolicy } from '../../../../contracts/marketDivergence'
-import { productText } from '../../../shared/i18n/productText'
 import { DivergencePanel } from './DivergencePanel'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * 时区 provider 的 `children` 是**必填 prop**，不是 `createElement` 的第三个参数：
@@ -21,10 +21,10 @@ import { DivergencePanel } from './DivergencePanel'
 const scoped = (child: ReactElement): ReactElement =>
   createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: child })
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.divergence
+const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.divergence
 const render = (state: Parameters<typeof DivergencePanel>[0]['state'], locale: 'zh-CN' | 'en-US' = 'zh-CN') =>
   renderToStaticMarkup(scoped(createElement(DivergencePanel, {
-    state, onRetry: () => undefined, text: productText[locale].pages.intelligence.portal.dashboard.divergence
+    state, onRetry: () => undefined, text: marketWatchText[locale].pages.intelligence.portal.dashboard.divergence
   })))
 
 const row = {
@@ -421,7 +421,7 @@ describe('divergence panel · the states around the line', () => {
   })
 
   it('renders the summary in the reader language', () => {
-    const english = productText['en-US'].pages.intelligence.portal.dashboard.divergence
+    const english = marketWatchText['en-US'].pages.intelligence.portal.dashboard.divergence
     const markup = render(answer([row]), 'en-US')
     expect(markup).toContain(english.summary.divergence)
     expect(markup).not.toContain(text.summary.divergence)

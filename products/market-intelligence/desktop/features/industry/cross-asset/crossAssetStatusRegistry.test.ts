@@ -1,13 +1,13 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { productText } from '../../../shared/i18n/productText'
 import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import {
   crossAssetMacroReading, crossAssetMacroSeriesIds, crossAssetStatusRows, plannedCrossAssetStatusIds, resolveCrossAssetStatusRows
 } from './crossAssetStatusRegistry'
 import { LoadingStatusRow } from './crossAssetStatusRows'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 const reading = (seriesId: string, extra: Partial<MacroMarketSnapshotReading> = {}): MacroMarketSnapshotReading =>
   ({ seriesId, level: 101.42, atMs: 1, returns: { '15m': 0.1 }, ...extra })
@@ -60,7 +60,7 @@ describe('cross-asset status rows', () => {
   })
 
   it('renders the unsettled row as a waiting cell, never as the 未接入 sentence', () => {
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const markup = renderToStaticMarkup(createElement(LoadingStatusRow, { id: 'dxy', text }))
     expect(markup).not.toContain(text.notConnected)
     expect(markup).toContain(text.loading)

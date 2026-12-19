@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
 import { sentimentText } from '@capabilities/sentiment/browser'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 import { CHART_HEIGHT } from '@capabilities/sentiment/ui'
 import { fearGreedDialGeometry } from '@capabilities/sentiment/ui'
 import { dialNeedleRotationDeg } from '@platform/ui/dial/scale'
@@ -40,11 +41,14 @@ const CryptoIntelligenceDashboard = (props: Parameters<typeof RawCryptoIntellige
 function dashboardCopyWithSentiment(locale: 'zh-CN' | 'en-US') {
   const product = productText[locale].pages.intelligence.portal.dashboard
   const sentiment = sentimentText[locale].pages.intelligence.portal.dashboard
+  const marketWatch = marketWatchText[locale].pages.intelligence.portal.dashboard
   return {
     ...product,
     fearGreed: sentiment.fearGreed,
     sentiment: sentiment.sentiment,
-    defensivePremium: sentiment.defensivePremium
+    defensivePremium: sentiment.defensivePremium,
+    crossAsset: marketWatch.crossAsset,
+    divergence: marketWatch.divergence
   }
 }
 

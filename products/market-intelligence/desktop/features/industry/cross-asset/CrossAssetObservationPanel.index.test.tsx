@@ -5,11 +5,11 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
-import { productText } from '../../../shared/i18n/productText'
 import { createCrossAssetSnapshotQuery } from '../../../../service/intelligence/cross-asset/crossAssetSnapshotQuery'
 import type { CrossAssetIndexFeedState, CrossAssetLiveState } from '../../../../service/intelligence/cross-asset/crossAssetIndexSource'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * What the Nasdaq 100 row shows in each of its four states, read from the rendered table.
@@ -43,7 +43,7 @@ const bothLegs = (nowMs: number) => ({
   BTCUSDT: cryptoBars('BTCUSDT', nowMs), ETHUSDT: cryptoBars('ETHUSDT', nowMs)
 })
 
-const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 const ScopedPanel = (props: Parameters<typeof CrossAssetObservationPanel>[0]): React.ReactElement =>
   createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CrossAssetObservationPanel, props) }) })
 

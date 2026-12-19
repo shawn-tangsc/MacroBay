@@ -12,6 +12,7 @@ import { createCrossAssetSnapshotQuery } from '../../../../service/intelligence/
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { resolveStateViewText, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * 每个用例之后都把时钟还回去。
@@ -54,7 +55,7 @@ describe('cross-asset observation workspace', () => {
   it('prints the inputs it does not have as missing, with no figure anywhere in those rows', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const now = Date.parse('2026-09-14T12:00:00.000Z')
     const snapshot = createCrossAssetSnapshotQuery({ now: () => now, store: { revision: 0, queryAt: () => [] },
       live: () => ({ state: 'limited', quotes: { index: { state: 'stale', price: '712.30', tradedAtMs: now, receivedAtMs: now }, btc: { state: 'missing' }, eth: { state: 'missing' } } }) }).query({ range: '24h' })
@@ -92,7 +93,7 @@ describe('cross-asset observation workspace', () => {
     // 时才该存在；两条都实时时它不该留在 DOM 里。
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const now = Date.now()
     const client = {
       acquire: async () => ({ state: 'active', leaseId: 'lease', expiresAt: now + 30_000 }),
@@ -116,7 +117,7 @@ describe('cross-asset observation workspace', () => {
     // `planned`（未接入），读完再变「已接入」。未结算就是加载态，不许先给一个结论。
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
     try {
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
@@ -136,7 +137,7 @@ describe('cross-asset observation workspace', () => {
   it('shows the collected dollar and gold readings, labelling the computed dollar index', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const asOf = '2026-09-14T12:00:00.000Z'
     const macro = { state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
       { seriesId: 'dxy-synthetic', level: 101.42, atMs: Date.parse(asOf), returns: { '15m': 0.12, '1h': 0.34, '24h': 0.78, '7d': 0.56 }, synthetic: true },
@@ -186,7 +187,7 @@ describe('cross-asset observation workspace', () => {
   it('links all five asset row names to their source pages, and nothing else', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const asOf = '2026-09-14T12:00:00.000Z'
     const macro = { state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
       { seriesId: 'dxy-synthetic', level: 101.42, atMs: Date.parse(asOf), returns: { '15m': 0.12, '1h': 0.34, '24h': 0.78, '7d': 0.56 }, synthetic: true },
@@ -231,7 +232,7 @@ describe('cross-asset observation workspace', () => {
   ])('keeps both macro rows unconnected and figureless when the snapshot is %s', async (_label, macro) => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
     try {
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
@@ -251,7 +252,7 @@ describe('cross-asset observation workspace', () => {
   it('says the interface and main process differ, and keeps a retry because `unreadable` requires one', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const relaunch = vi.fn(async () => undefined)
     ;(window as unknown as { platform: { app: { relaunch: () => Promise<unknown> } } }).platform = { app: { relaunch } }
     const client = {
@@ -284,7 +285,7 @@ describe('cross-asset observation workspace', () => {
   it('keeps both macro rows unconnected and figureless when no macro snapshot is supplied at all', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
     try {
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel, { client: client as never, text })))
@@ -299,7 +300,7 @@ describe('cross-asset observation workspace', () => {
   it('preserves the admitted display precision and exposes source and each asset status', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const now = Date.parse('2026-09-14T12:00:00.000Z')
     // The licensed index leg has no history in this fixture, so the row is answered by the tokenised
     // proxy — which is the only leg that carries a live trade, and the one this test reads.
@@ -364,7 +365,7 @@ describe('cross-asset observation workspace', () => {
   it.each(['zh-CN', 'en-US'] as const)('has no duplicate configuration summary or entry while preserving the observation workspace in %s', async language => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText[language].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText[language].pages.intelligence.portal.dashboard.crossAsset
     const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }),
       release: vi.fn(), getSourceConfiguration: async () => ({ state: 'configured', enabled: false }) }
     vi.useFakeTimers()
@@ -403,7 +404,7 @@ describe('cross-asset observation workspace', () => {
   it('shows the gold live price with its badge, and no badge at all when there is no live tick', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const asOf = '2026-09-14T12:00:00.000Z'
     const atMs = Date.parse(asOf)
     const macro = (live?: unknown) => ({
@@ -461,7 +462,7 @@ describe('cross-asset observation workspace', () => {
     const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
     try {
       for (const language of ['zh-CN', 'en-US'] as const) {
-        const text = productText[language].pages.intelligence.portal.dashboard.crossAsset
+        const text = marketWatchText[language].pages.intelligence.portal.dashboard.crossAsset
         const macro = {
           state: 'available', asOf, source: { enabled: true, hasCredential: true }, caveats: [],
           readings: [{ seriesId: 'xau-usd', level: 3412.55, atMs, returns: {}, live: { state: 'live' as const, price: '3413.90', atMs } }]
@@ -580,7 +581,7 @@ describe('cross-asset observation workspace', () => {
     // panel's CSS; it is styled by the panel's own paragraph rhythm, which stays put.)
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
     try {
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel, { client: client as never, text })))
@@ -588,11 +589,11 @@ describe('cross-asset observation workspace', () => {
       // 只断言"没有那个 data 属性"是不够的（评审 be5e5e55 的 ⑧：不带属性地把它加回来就能绕过）。
       // 读法那两行的文案不含占位符，所以直接断言"它的句子不在渲染结果里"。
       for (const locale of ['zh-CN', 'en-US'] as const) {
-        const withheld = productText[locale].pages.intelligence.portal.dashboard.crossAsset
+        const withheld = marketWatchText[locale].pages.intelligence.portal.dashboard.crossAsset
         expect(host.textContent, locale).not.toContain(withheld.readingEvent)
       }
       for (const locale of ['zh-CN', 'en-US'] as const) {
-        const copy = productText[locale].pages.intelligence.portal.dashboard.crossAsset
+        const copy = marketWatchText[locale].pages.intelligence.portal.dashboard.crossAsset
         expect(copy.readingMarket.length).toBeGreaterThan(0)
         expect(copy.readingEvent.length).toBeGreaterThan(0)
       }
@@ -602,7 +603,7 @@ describe('cross-asset observation workspace', () => {
     // The field is optional on the wire by design: a main process from before design 142 must still render
     // the panel — without the footnote — rather than failing the whole block closed.
     const now = Date.parse('2026-09-14T12:00:00.000Z')
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const base = createCrossAssetSnapshotQuery({ now: () => now, store: { revision: 0, queryAt: () => [] },
       live: () => ({ state: 'limited', quotes: { index: { state: 'stale', price: '712.30', tradedAtMs: now, receivedAtMs: now }, btc: { state: 'missing' }, eth: { state: 'missing' } } }) }).query({ range: '24h' })
     const withReading = { ...base, reading: {
@@ -640,7 +641,7 @@ describe('cross-asset observation workspace', () => {
 
   it('offers every window the contract declares', async () => {
     const now = Date.parse('2026-09-14T12:00:00.000Z')
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
     const asked: string[] = []
@@ -664,7 +665,7 @@ describe('cross-asset observation workspace', () => {
 })
 
 describe('首次进入的状态顺序', () => {
-  const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+  const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 
   /** 可控的租约/查询：让「读取还没回来」变成一个能断言的时刻，而不是靠肉眼看有没有闪。 */
   function deferredClient(): {
@@ -729,7 +730,7 @@ describe('首次进入的状态顺序', () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
     try {
-      const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+      const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel, { client: client as never, text })))
       for (let tick = 0; tick < 4; tick += 1) await act(async () => { await Promise.resolve() })
       expect(host.querySelector('[data-cross-asset-stale]')).toBeNull()
@@ -753,7 +754,7 @@ describe('首次进入的状态顺序', () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
     try {
-      const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+      const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel, { client: client as never, text })))
       await act(async () => { await vi.advanceTimersByTimeAsync(40_000) })
       // 结构留着：表头六列都在，五行行位都在，状态句在表头下第一行。
@@ -773,7 +774,7 @@ describe('首次进入的状态顺序', () => {
     // 版本对不上只说明这一条路不通：美元与黄金照常读数，整张卡不是全不通 → 黄，不是红。
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const asOf = '2026-09-14T12:00:00.000Z'
     const macro = {
       state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
@@ -810,7 +811,7 @@ describe('首次进入的状态顺序', () => {
     // 同样的跨资产失败，只是宏观这一路也没有有效答复：五行都拿不到数才是红。
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
-    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const text = marketWatchText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
     const client = { acquire: async () => ({ state: 'active', leaseId: 'lamp-lease', expiresAt: Date.now() + 30_000 }), query: async () => ({ state: 'unavailable', cause: 'contract' }), release: vi.fn(async () => ({ state: 'released' })) }
     try {
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,

@@ -6,7 +6,7 @@ import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary
 } from '@capabilities/event-watch/browser'
-import { productText } from '../../../shared/i18n/productText'
+import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * 名字带的族表与服务侧那张发布组表**必须一致**。
@@ -61,7 +61,7 @@ describe('crossAssetEventFamilies 与服务侧发布组表一致', () => {
 
   it('has a family name in both locales for every family', () => {
     for (const locale of ['zh-CN', 'en-US'] as const) {
-      const names = productText[locale].pages.intelligence.portal.dashboard.crossAsset.eventFamily
+      const names = marketWatchText[locale].pages.intelligence.portal.dashboard.crossAsset.eventFamily
       for (const family of crossAssetEventFamilies) {
         const name = (names as Record<string, string>)[family.group]
         expect(name, `${locale} / ${family.group}`).toBeTruthy()

@@ -48,3 +48,5 @@ export * from './DashboardCellState'
 export * from './dashboardReadTrace'
 export * from './divergenceView'
 export { QuotesSourceSettings, type QuotesSourceSettingsProps } from '../settings/QuotesSourceSettings'
+/* 两语码表与解析 hook：产品挂载处与包内面板共用这一份，产品表不再保留副本。 */
+export * from '../i18n'

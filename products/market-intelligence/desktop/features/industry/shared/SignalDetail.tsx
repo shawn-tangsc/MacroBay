@@ -5,7 +5,7 @@ import {
   type SignalDetailRow
 } from '@platform/ui/components/signal-detail'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { useProductOrSentimentTextKey } from '../../../shared/i18n/useProductOrSentimentTextKey'
 
 export { useSignalDetail }
 export type { SignalDetailGroup, SignalDetailRow }
@@ -29,6 +29,6 @@ export function SignalDetail({ resolveText, ...props }: Readonly<{
   /** 可选覆盖：键属于哪个键空间由调用方决定；不给就按产品词表解析。 */
   resolveText?: (key: string) => string
 }>): React.ReactElement {
-  const productResolve = useProductTextKey()
+  const productResolve = useProductOrSentimentTextKey()
   return <PlatformSignalDetail {...props} resolveText={resolveText ?? productResolve} />
 }
