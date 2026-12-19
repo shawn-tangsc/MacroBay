@@ -11,7 +11,7 @@
     `futures-crowding/`（多空比 / 足迹 / 清算地图）、`open-interest/`、`funding-rate/`；
   - **数据与契约**：`contracts/`（合约域契约、常量、纯函数、按需读方法 id、身份/作业 id、
     情绪五档注入端口）、`store/`（四个域存储与 SQLite 表）、`cockpit/`（驾驶舱服务侧）、
-    `model/`（页面与驾驶舱共用的纯展示模型）；
+    `model/`（页面与驾驶舱共用的纯展示模型）、`analysis/`（持仓分析档位与两条信号 producer）；
   - **渲染面**：`ui/`（驾驶舱卡面 `CockpitCard`、抽屉 `CockpitDrawer` 与分段/表盘/热图/爆仓柱、
     永续持仓面板 `PositioningPanel`、图表、读数 hooks 与按需读客户端）、`settings/`（S4 的源项配置面）；
   - **文案与身份**：`i18n/` 两语码表与 `useDerivativesText()`、`agents/roles.ts`（戌狗单 lead）、
@@ -19,8 +19,8 @@
   - **声明**：`capability.manifest.ts`（sources / settings / agents / cards / surfaces / texts）。
 - **不管**：
   - 产品壳与挂载：`CryptoIntelligenceDashboard` 的看板位置与布局、格级启停、页面级配置抽屉/设置入口、
-    页面级读数 hook 的调用（`useDashboardOpenInterest` / `useDashboardFundingRateHistory` 等）；产品级
-    分析编排（`analysisSessionProfiles.positioning.ts`、`analysisRun`、发布/推送/结论/时间轴）；
+    页面级读数 hook 的调用（`useDashboardOpenInterest` / `useDashboardFundingRateHistory` 等）；通用
+    分析运行器（`@platform/ai/analysis-run`）与产品级结论发布/时间线展示；
   - 站点级数据源：`binance` / `0xrouter` 的站点目录、凭据、限额、连接测试、健康、运行记录与来源树/站点详情
     都在 `capabilities/data-sources/`；本包**不得反向被 data-sources import**（G11），本包也不得 import 产品；
   - 平台：jobs 运行时、存储底座、模型调用、通知、留痕机制、平台设置；共享 7 文件由殿开发统一写；
@@ -37,7 +37,7 @@
 | 入口 | 现状 | 说明 |
 |---|---|---|
 | `index.ts` | **有**，唯一运行时公开入口（主进程/服务） | 按域转出契约、三域采集/读口/存储、驾驶舱服务侧、文案码表与 manifest；不导出 `.tsx`/CSS，**不得被包内文件 import**；渲染层不能取它（会拖进 `node:sqlite`/`node:crypto`） |
-| `browser.ts` | **有**，浏览器安全纯值入口 | 只转出 `contracts/openInterestHistory`、`contracts/openInterestPositioning` 两个纯契约；渲染层可达的产品契约壳只从这里取（避免 `node:crypto`/`node:fs` 进渲染包；G15 守卫保证闭包无 node/react/antd 且不引自己的 `index.ts`） |
+| `browser.ts` | **有**，浏览器安全纯值入口 | 转出纯契约（`openInterestHistory`、`openInterestPositioning`、`fundingSignFlip`、`positioningStorageStandard`）与 `analysis/positioningProfile`；渲染层可达的产品契约壳只从这里取（避免 `node:crypto`/`node:fs` 进渲染包；G15 守卫保证闭包无 node/react/antd 且不引自己的 `index.ts`） |
 | `ui/index.ts`（`@capabilities/derivatives/ui`） | **有**，唯一渲染层公开入口 | 转出驾驶舱与永续持仓组件、模型、hooks、契约、i18n、`settings/` 的公开组件；主进程不得 import（G12） |
 | `settings/` | **有**（S4） | 源项设置界面；公开组件经 `ui/index.ts` 转出，不新增第三个别名；产品旧业务设置分支已按 S9 撤出，产品侧设置抽屉切换到 `settings-hub` 属 S10（不在本包） |
 | `agents/roles.ts` | **有** | 戌狗（`zodiac-dog`，lead，合约赌坊 / Contract desk，teal，order 1100，avatar `assets/avatars/zodiac-dog.jpg`，技能 `positioning`）纯数据声明；无小弟 |
@@ -58,10 +58,12 @@
 - `index.ts` —— 运行时入口（见上表）。主要转出：`parseBinanceFundingRatePayload`；`derivativesText` /
   `resolveDerivativesText` 等；contracts 全套；`futures-crowding` / `open-interest` / `funding-rate` 的
   client / refresh / read；`store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` /
-  `createCockpitExtrasQuery`；manifest 与戌狗声明。
-- `browser.ts` —— 浏览器安全入口，只暴露两个 open-interest 纯契约（见上表）。
+  `createCockpitExtrasQuery`；`analysis/` 的 `positioningProfile` 与两条信号 producer；manifest 与戌狗声明。
+- `browser.ts` —— 浏览器安全入口，暴露纯契约与 `analysis/positioningProfile`（见上表）。
 - `ui/index.ts` —— 渲染层入口，转出 `ui/cockpit/`、`ui/positioning/`、`ui/read/`、`ui/analysis/`、
   `ui/shared/`、`model/`、contracts、i18n 与 `settings/DerivativesSourcesSettings`。
+- `analysis/` —— A5 持仓分析：档位 `positioningProfile` 与持仓/费率两条信号 producer；经 `index.ts`
+  运行时入口与 `browser.ts`（仅 profile）转出。
 - `entry.test.ts` —— 入口守卫：运行时入口不碰 `.tsx`/CSS/react/antd、不转出 `./ui`；`ui/index.ts` 传递依赖
   无 node-only；包内文件不绕回自己的 ui 入口。
 - `expiryRegister.test.ts` —— 到期棘轮：G11-4 残留清零、`fearGreedSnapshotPolicy` 0 命中、sentiment ↔
@@ -156,6 +158,23 @@
 
 同目录测试：`dashboardOpenInterestModel.test.ts`、`dashboardFundingRateHistoryModel.test.ts`、
 `dashboardPositioningSourceState.test.ts`。
+
+### `analysis/` —— 持仓分析档位与信号 producer（A5）
+
+| 文件 | 管什么 / 导出 | 备注 |
+|---|---|---|
+| `positioningProfile.ts` | 永续持仓（戌狗）分析档位：六问题面与 `POSITIONING_METRICS` 白名单、四段 narrative、`plan`/`chip`/`summaryFrom`；导出 `positioningProfile` | 原产品 `analysisSessionProfiles.positioning.ts` 迁入（`084a5e634`）；只依赖 `@capabilities/shared-contracts`；产品旧路径留转发壳，到期 A9 删产品 `analysis/` |
+| `openInterestSignals.ts` | 持仓强平代理信号 producer：`openInterestSignalRule`、`openInterestShortSignalRule`、`openInterestSignalsFromHistory`；把持仓 DTO 的 liquidation hints 映射成 `ModuleSignal<'open-interest'>`（阈值只读 `liquidationHintPolicy`） | A5 第二笔迁入；import 只留 `@capabilities/shared-contracts` + 包内 `contracts/openInterestHistory` / `openInterestPositioning`；产品旧路径 `signals/openInterestSignals.ts` 为转发壳 |
+| `fundingSignFlipSignals.ts` | 费率符号反转信号 producer：`fundingSignFlipRule`、`fundingSignFlipSignalsFromHistory`；沿用 `contracts/fundingSignFlip` 的 `resolveFundingSignFlip` 判定，组装成 `ModuleSignal<'funding-rate'>` | A5 第二笔迁入；`FundingRateHistoryResult` 从包内 `contracts/fundingRateHistoryContracts` 取；产品旧路径 `signals/fundingSignFlipSignals.ts` 为转发壳 |
+| `positioningProfile.test.ts`、`openInterestSignalsFromHistory.test.ts`、`fundingSignFlipSignals.test.ts` | 包内纯模型守卫：profile 配置不变式、持仓/费率信号映射与信号词汇 | 后两个由产品纯模型用例随迁（原产品 `signals/*Signals*.test.ts`）；依赖产品装配的 notifier / moduleSignalQuery 集成用例仍留产品经旧壳跑 |
+
+**留产品、不进包的配套文件与到期**：
+
+| 产品文件 | 为什么还在产品 | 到期条件 |
+|---|---|---|
+| `service/intelligence/signals/openInterestSignalNotifier.ts` | 持仓信号通知出站：拼通知句子与提交、读取产品侧 `analysisSourceAgent`、`notificationEventKeys`、共享 `signalNotificationCopy` / `signalNotificationSentence`；依赖通用信号/通知机制尚未下沉 | 平台通用信号/通知机制下沉并暴露公共入口后，随该批迁入；当前保留 |
+| `service/intelligence/signals/fundingSignFlipNotifier.ts` | 费率符号反转通知出站：同上（另需 `analysisSourceAgent` 与 `notificationEventKeys`） | 同上 |
+| 产品旧路径转发壳：`analysis/analysisSessionProfiles.positioning.ts`、`signals/openInterestSignals.ts`、`signals/fundingSignFlipSignals.ts` | 旧引用零改过渡；`analysisSessionProfiles.ts` 已改从 `@capabilities/derivatives/browser` 取 profile，notifier/moduleSignalQuery 经旧壳取信号 | **A9** 收口删产品 `service/intelligence/analysis/` 与 signals 旧壳时一并删除 |
 
 ### `sources/` —— G11-4 源项解析器与夹具
 
@@ -300,11 +319,13 @@
 - **产品壳与挂载**：`desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx`、`DashboardSettingsDrawer.tsx`、
   `ConfigSettingsDrawer`（旧设置抽屉，S10 才删）、`DashboardSourcesPanel.tsx`；看板排序/格级启停/页面级
   路由与文案 Provider 仍属产品。到期：永久（产品壳职责；S10 只换成 `settings-hub`）。
-- **产品级分析编排**：`service/intelligence/analysis/analysisSessionProfiles.positioning.ts`（注册进
-  `SESSION_PROFILES`）、`analysisSessionDialogue*`、`analysisOrchestrator`、`analysisModelPrompt`、
-  `analysisOutputValidator`、`triggerStatusProjection`、`signalAnalysisState.ts` / `signalAnalysisRead.ts`
-  与产品 `contracts/signalAnalysisBadge.ts` 的映射仍在产品；本包只提供 `ui/analysis` 句子层与 `model/` 投影。
-  到期：产品分析编排留产品（设计 §4.1 / §11.6），只把读口与纯形状留在包内。
+- **通用分析运行器与产品展示**：通用运行机制在 `platform/ai/analysis-run/`（A0）；产品侧
+  `service/intelligence/analysis/analysisSessionProfiles.ts` 只做档位聚合（positioning 档从
+  `@capabilities/derivatives/browser` 取）、`analysisSessionDialogue*` / `analysisOrchestrator` 过渡适配、
+  `analysisModelPrompt` / `analysisOutputValidator` / `triggerStatusProjection` 与时间线、详情、
+  结论展示、`signalAnalysisState.ts` / `signalAnalysisRead.ts` 仍留产品；产品旧路径
+  `analysisSessionProfiles.positioning.ts` 现在是转发壳。到期：A9 收口删产品 `analysis/` 残留，
+  只留展示/读投影与能力公开触发入口。
 - **角色名册与技能注册已归本包**：`agents/roles.ts` 的 `zodiac-dog` 行、
   `skills/positioning/SKILL.md` 的技能本体、`contracts/workLogActorDeclaration.ts` 的戌狗记录声明
   都在本包；产品写点只调平台写口，`derivativesPackageManifest.test.ts` 钉住漂移。
@@ -321,14 +342,17 @@
     能力注册表接线后回收。
 - **产品读口与信号（公共读口的消费者）**：`service/intelligence/public-query/{fundingRateHistoryQuery,
   openInterestHistoryQuery,fundingDomainContext,marketAnalysisContextProjection,publicQueryService}.ts`、
-  `service/intelligence/signals/{openInterestSignals,openInterestSignalNotifier,fundingSignFlipSignals,
-  fundingSignFlipNotifier}.ts`、`desktop/shared/ipc/{intelligenceFundingRateHistoryClient,
+  `service/intelligence/signals/{openInterestSignalNotifier,fundingSignFlipNotifier,moduleSignalQuery}.ts`
+  （两个 notifier 与通用查询装配留产品；前两条信号 producer 本体与纯模型用例已进本包 `analysis/`，
+  旧 `signals/openInterestSignals.ts` / `fundingSignFlipSignals.ts` 为转发壳）、
+  `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,
   intelligenceOpenInterestClient}.ts`、`desktop/pages/intelligence/{useDashboardOpenInterest,
   useDashboardFundingRateHistory}.ts`、`desktop/features/industry/positioning/index.ts`（转发）。
-  这些是产品分析编排/看板的读口接线与校验客户端，留产品；到期随产品页/编排的 C 阶段一起收口，
-  包内只提供纯契约与模型。
+  这些是产品看板/通知的读口接线与校验客户端，留产品；到期随产品页与通用信号/通知机制收口，
+  包内只提供纯契约、档位与信号 producer。
 - **产品侧回归用例**：`desktop/features/industry/cockpit/*.test.*`（25 个）与
-  `desktop/features/industry/positioning/*.test.*`（18 个），以及
+  `desktop/features/industry/positioning/*.test.*`（18 个）、`service/intelligence/signals/{openInterestSignalNotifier,
+  fundingSignFlipNotifier,moduleSignalQuery}.test.ts`、`analysis/analysisSessionProfilesPositioning.test.ts`，以及
   `contracts/derivativesPackageManifest.test.ts`、`contracts/derivativesSettingsEquivalence.test.tsx`。
   它们测产品挂载/旧屏等价，留在产品侧；搬可见面时不得删。
 - **`useCockpitQuote.ts`**（`desktop/features/industry/cockpit/`）：产品侧剩余报价接线，卡面/抽屉组件在包内
