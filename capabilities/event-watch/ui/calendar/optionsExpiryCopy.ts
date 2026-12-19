@@ -15,6 +15,14 @@ export const optionsExpiryCopyBase = 'pages.intelligence.portal.calendar.options
  */
 export const optionsExpiryEventKey = 'evt.options-expiry'
 
+/**
+ * 这条事件是不是期权到期那一行（判据只此一处）：事件码等于 `optionsExpiryEventKey`。
+ * 产品页与抽屉都问这里，不在调用处各写一遍比较。
+ */
+export function isOptionsExpiryEvent(event: Readonly<{ eventNameKey?: string }>): boolean {
+  return event.eventNameKey === optionsExpiryEventKey
+}
+
 export const optionsExpiryStateWordKey = Object.freeze({
   'not-collected': 'notConnected',
   unreadable: 'temporarilyUnreadable',

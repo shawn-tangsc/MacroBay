@@ -1,5 +1,8 @@
 import type { MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
-import { optionsExpiryDayCopy, optionsExpiryEventKey } from './optionsExpiryDayCopy'
+import { isOptionsExpiryEvent } from '@capabilities/event-watch/ui'
+import { optionsExpiryDayCopy } from './optionsExpiryDayCopy'
+
+export { isOptionsExpiryEvent }
 
 /**
  * 这一天的期权到期条目（R46 §5/§6）：**只读月页那一次读的结果**，不另查一次。
@@ -23,10 +26,6 @@ type DayExpiryEvent = Readonly<{ eventKey?: string; eventNameKey?: string; sched
  *
  * 详情那一块现在挂在它自己的事件行上，所以调用方要拿它的身份去认行——不再按「第几条」猜。
  */
-export function isOptionsExpiryEvent(event: Readonly<{ eventNameKey?: string }>): boolean {
-  return event.eventNameKey === optionsExpiryEventKey
-}
-
 export function optionsExpiryEventForDay<T extends DayExpiryEvent>(dayEvents: readonly T[]): T | undefined {
   return dayEvents.find(isOptionsExpiryEvent)
 }
@@ -60,4 +59,3 @@ export function optionsExpiryCopyForDay(
     ?? (selectedDay === undefined ? undefined : optionsExpiry?.find((candidate) => candidate.day === selectedDay))
   return entry === undefined ? undefined : optionsExpiryDayCopy(entry, resolveKey, formatInstant)
 }
-
