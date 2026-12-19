@@ -4,10 +4,8 @@
  * 单独放一处只为一件事：`CryptoIntelligenceDashboard.tsx` 已经顶到文件体积上限，而这一块是
  * 纯声明、没有任何运行时依赖——搬家不改行为，改的人也不用在 480 行里翻自己的那一行。
  */
-import type { BusinessFocus } from '@capabilities/data-sources/ui'
-import type { ConfigDrawerMenu } from '../../settings/config-drawer/drawerPreviewRows'
+import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
 import type { CellEnabledIo } from './dashboardCellEnabled'
-import type { SourceFilter } from '@capabilities/data-sources/ui'
 import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
 import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
 import type { DashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
@@ -30,23 +28,9 @@ export type CalendarDashboardInjectedProps = { collectCapitalConditionsSources?:
    * 不传 = 全都启用：看板在设置那条链路接上之前行为一字不变。
    */
   cellEnabledIo?: CellEnabledIo
-  /**
-   * 页面层请求打开配置抽屉的那一屏（日报页、日历、门户的入口在别的视图里，够不到这个抽屉）。
-   *
-   * 只转达意图：`openSettingsRequest` 每变一次就按 `initialSettingsMenu` 打开一次；
-   * 抽屉本身仍住在这一层——四个面板的 hook 都在这里，不为了入口把它搬家。
-   */
-  initialSettingsMenu?: ConfigDrawerMenu
-  /** 「来源与采集」那一屏挂载时的初值过滤器；不传就是看板默认（只作初值，不进受控状态）。 */
-  initialSourceId?: string
-  /** 「采集与数据 › 舆情」右边入口卡 → 抽屉的「内容处理」屏（页面层实现跳转）。 */
-  onOpenProcessingSettings?: () => void
-  /** 「采集与数据」里点源名/整行：切到「数据源」屏并定位这个源（页面层实现菜单切换）。 */
-  /** 「采集与数据」那一屏的屏内定位（只作初值）：业务 / 模块卡 / 格。 */
-  initialBusinessPosition?: BusinessFocus
-  /** 三屏的屏内分区（只作初值）：菜单 + 那一块。只交给对得上的那一屏。 */
-  initialDrawerSection?: Readonly<{ menu: ConfigDrawerMenu; section: string }>
-  initialSourceFilter?: SourceFilter
+  /** 页面层请求打开 settings-hub 的入口（`sources` / `runLog` / `module:<capabilityId>`）。 */
+  initialSettingsEntry?: SettingsHubEntryId
+  /** 每次页面层请求打开都递增；计数一变就打开一次（布尔表达不了「已经开着又点了一次」）。 */
   openSettingsRequest?: number
   /** 本层开的模态抽屉（设置 / 关键指标 / 政策详情）开着没有，报给布局：圆钮 z 比它们高，不报就是第二层入口。 */
   onModalLayerChange?: (open: boolean) => void

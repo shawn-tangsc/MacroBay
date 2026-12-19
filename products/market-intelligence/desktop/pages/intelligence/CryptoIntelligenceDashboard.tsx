@@ -1,10 +1,6 @@
 import { Button } from 'antd'
 
 import type { BusinessFocus } from '@capabilities/data-sources/ui'
-import type { ConfigDrawerMenu } from '../../settings/config-drawer/drawerPreviewRows'
-import type { SourceFilter } from '@capabilities/data-sources/ui'
-import { DailyBriefingSettingsPanel, type BriefingScreenState } from '@capabilities/briefing/ui'
-import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Info } from 'lucide-react'
@@ -74,7 +70,7 @@ import { useMacroIndicatorFacts } from './useMacroIndicatorFacts'
 import { cellOffFor } from './dashboardCellOff'
 import { firstDisabledQuotesCellKey, quoteRowPresentation, quotesRowLabelCell } from './dashboardQuotesRows'
 import { useDataChangeRevision } from './useDataChangeRevision'
-import { DashboardSettingsDrawer } from './DashboardSettingsDrawer'
+import { SettingsHubMount } from './SettingsHubMount'
 import { dashboardCrossAssetText, type CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
 
@@ -93,7 +89,7 @@ type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEn
   /** 「接下来要看的」那块（layout 用同一次 cardData 构造后注入），透传给抽屉。 */
   calendarBlock?: React.ReactNode }
 
-export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, initialSettingsMenu, initialSourceFilter, initialBusinessPosition, initialDrawerSection, openSettingsRequest, cellEnabledIo, onOpenProcessingSettings, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
+export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, initialSettingsEntry, openSettingsRequest, cellEnabledIo, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
   const resolveProductKey = useProductTextKey()
   const formatTime = useShellTimeFormat()
   // 格级启用：先算出「哪些格读、哪些格不读」，再决定要不要调各 client（关掉的格一次请求都不发）。
@@ -206,13 +202,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
     lastOpenRequest.current = openSettingsRequest
     setSettingsDrawerOpen(true)
   }, [openSettingsRequest])
-  // 「AI 分析」那一屏：屏自己读、自己存，把「有没有改动 / 保存中 / 失败句 / 保存动作」报上来；
-  // 底部那条保存栏由抽屉壳给（壳只认这四样，不读数据）。
-  // 有底部保存栏的屏都按同一份契约上报（脏 / 保存中 / 失败句 / 保存动作）。同一时刻只有一屏挂载，
-  // 所以两者写同一份宿主状态：切屏时离开的那一屏先报 dirty=false，进入的那一屏再报自己。
-  const [drawerScreen, setDrawerScreen] = useState<BriefingScreenState>({ dirty: false, saving: false, save: () => undefined })
-  // 来源屏的草稿（多半是凭据框）：只参与**关闭确认**，不喂保存栏——凭据不该被一次「保存」代劳。
-  const [sourcesDraftDirty, setSourcesDraftDirty] = useState(false)
   // 抽屉关窗前的检查：只有日报那一屏报脏（分析屏的「取消」已经能放弃改动，先不接）。
   const positioningState = useDashboardOpenInterest({
     client: openInterestClient,
@@ -362,18 +351,12 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         </div>
       </header>
 
-      {/* 设置抽屉：外壳、两层边界、丢弃确认都在 `DashboardSettingsDrawer` 里（2026-11-16 抽出）。 */}
-      <DashboardSettingsDrawer
+      {/* 设置抽屉：壳与各模块设置面都在 `@capabilities/settings-hub/ui`，产品只保留挂载位。 */}
+      <SettingsHubMount
         open={settingsDrawerOpen}
         requestKey={openSettingsRequest ?? 0}
-        initialMenu={initialSettingsMenu}
-        {...(initialDrawerSection === undefined ? {} : { initialDrawerSection })}
-        initialSourceFilter={initialSourceFilter}
-        sourcesDraftDirty={sourcesDraftDirty}
-        screen={drawerScreen}
-        onScreenState={setDrawerScreen}
-        onClose={() => setSettingsDrawerOpen(false)}
-        onDraftChange={setSourcesDraftDirty} />
+        {...(initialSettingsEntry === undefined ? {} : { initialEntry: initialSettingsEntry })}
+        onClose={() => setSettingsDrawerOpen(false)} />
 
       {/* 左栏顶部一排两块（用户 2026-11-15）：钟表 336 固定 + 利率数学期望占满剩余。
           间距只有 8，这一排不带左右内距；AI 结论已搬到右栏（下面那个 portal）。 */}

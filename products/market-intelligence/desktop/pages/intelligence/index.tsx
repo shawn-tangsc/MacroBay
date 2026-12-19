@@ -18,15 +18,13 @@ import { marketIntelligenceAgents } from './agentPortalModel'
 import { cellEnabledClient } from '../../shared/ipc/cellEnabledClient'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { DailyBriefingPage } from './DailyBriefingPage'
-import { DRAWER_MENUS, type ConfigDrawerMenu } from '../../settings/config-drawer/drawerPreviewRows'
-import { businessFocusFromRequest, drawerSectionFromRequest, menuFromSettingsDrawer, normalizeConfigDrawerRequest, sourcesDataRequestFor, type OpenConfigDrawerRequest } from './configDrawerRequest'
-import type { BusinessFocus } from '@capabilities/data-sources/ui'
+import { settingsHubEntryFromShellNavigation } from './settingsHubEntry'
+import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
 import { DailyBriefingGeneratedBanner } from './DailyBriefingGeneratedBanner'
 import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
 import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
-import type { SourceFilter } from '@capabilities/data-sources/ui'
 import { readMonthOnce } from '@capabilities/event-watch/ui'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
@@ -92,53 +90,22 @@ function IntelligencePageBody(): React.ReactElement {
   const sampleText = text.sampleMode
   const sampleNow = sample.now
   const { activation, sourceCounts, retry: retryActivation } = useCryptoActivation()
-  /**
-   * 配置抽屉的「请求打开」：入口在别的视图里（日报页 / 日历 / 门户），抽屉自己住在看板那一层。
-   * 所以这里只 bump 一个**递增计数**——布尔表达不了「已经开着又点了一次」，而连点入口很常见。
-   */
-  const [configDrawerRequest, setConfigDrawerRequest] = useState(0)
-  const [configDrawerMenu, setConfigDrawerMenu] = useState<ConfigDrawerMenu>('sources')
-  /** 屏内定位（只随请求生效一次；读者自己点别的菜单/源后不再回拽）。 */
-  const [configDrawerSourceId, setConfigDrawerSourceId] = useState<string | undefined>(undefined)
-  /**
-   * 「采集与数据」那屏的屏内定位（业务 / 模块卡 / 格）。
-   *
-   * 为什么单独一个状态：它描述的是**另一屏**里落到哪一项。原先只有「过滤器」这一个口头，
-   * 于是日历/舆情的入口把 `'calendar'` 当筛选传下来，而抽屉那屏根本不看筛选——四个入口全停在
-   * 「看板」第一屏。定位归 `focus`，单开一个口，跟 `configDrawerSourceId` 同一条规矩：只随请求生效一次。
-   */
-  const [configDrawerBusinessFocus, setConfigDrawerBusinessFocus] = useState<BusinessFocus>()
-  /** 三屏的屏内分区（`focus.<menu>.section`）：只作初值，跟上面两条同一个规矩。 */
-  const [configDrawerSection, setConfigDrawerSection] = useState<Readonly<{ menu: ConfigDrawerMenu; section: string }>>()
-  /**
-   * 「来源与采集」这一屏挂载时的初值过滤器（只作初值，之后的筛选由那一屏自己管）。
-   * 第二步才会由门户/看板传值；现在恒为 `undefined`，所以读者看到的仍是看板默认。
-   */
-  const [initialSourceFilter, setInitialSourceFilter] = useState<SourceFilter>()
-  const openConfigDrawer = (input: ConfigDrawerMenu | OpenConfigDrawerRequest, filter?: SourceFilter): void => {
-    const request = normalizeConfigDrawerRequest(input)
-    const menu = request.menu
-    setConfigDrawerSourceId(menu === 'sources' && request.focus?.menu === 'sources' ? request.focus.sourceId : undefined)
-    setConfigDrawerBusinessFocus(businessFocusFromRequest(request))
-    setConfigDrawerSection(drawerSectionFromRequest(request))
-    setConfigDrawerMenu(menu)
-    setInitialSourceFilter(filter)
-    setConfigDrawerRequest((value) => value + 1)
+  /** 设置中心（settings-hub）的打开请求：入口在别的视图里，抽屉挂在看板这一层。 */
+  const [settingsHubRequest, setSettingsHubRequest] = useState(0)
+  const [settingsHubEntry, setSettingsHubEntry] = useState<SettingsHubEntryId>('sources')
+  const openSettingsHub = (entry: SettingsHubEntryId = 'sources'): void => {
+    setSettingsHubEntry(entry)
+    setSettingsHubRequest((value) => value + 1)
     setActiveView('dashboard')
   }
 
-  /**
-   * 壳层的「去设置」跳转：`AppShellNavigateDetail.settingsDrawer` 带 `{ productId, menuId }`。
-   *
-   * 只认自己的产品，且 `menuId` 必须是登记表里的七屏之一——不认识就**什么都不做**
-   * （不猜、不落默认屏：那会让读者点了 A 却停在 B）。
-   */
+  /** 壳层的「去设置」跳转：只认自己的产品与已知落点，映射到 settings-hub 的入口。 */
   useEffect(() => {
     const handler = (event: Event): void => {
       const detail = (event as CustomEvent<{ settingsDrawer?: { productId?: string; menuId?: string } }>).detail
-      const menu = menuFromSettingsDrawer(detail?.settingsDrawer)
-      if (menu === undefined) return
-      openConfigDrawer(menu)
+      const entry = settingsHubEntryFromShellNavigation(detail?.settingsDrawer)
+      if (entry === undefined) return
+      openSettingsHub(entry)
     }
     window.addEventListener('app-shell:navigate', handler)
     return () => window.removeEventListener('app-shell:navigate', handler)
@@ -161,7 +128,7 @@ function IntelligencePageBody(): React.ReactElement {
   }
   /** 门户/看板「配置来源」：**新抽屉**，预设看板筛选（旧看板抽屉入口一并收口）。 */
   const openCryptoSources = (): void => {
-    openConfigDrawer(sourcesDataRequestFor())
+    openSettingsHub('sources')
   }
   const toggleSample = async (): Promise<void> => {
     if (sample.state.active) {
@@ -226,7 +193,7 @@ function IntelligencePageBody(): React.ReactElement {
       {sample.state.active && activeView === 'dashboard' ? (
         <SampleModeBanner
           busy={sample.busy}
-          onConnect={() => { void sample.exit().then(() => openConfigDrawer(sourcesDataRequestFor())) }}
+          onConnect={() => { void sample.exit().then(() => openSettingsHub('sources')) }}
           onExit={() => { void sample.exit() }}
           scenarioNow={sample.state.scenarioNow}
           text={sampleText.banner as SampleModeBannerText}
@@ -240,9 +207,9 @@ function IntelligencePageBody(): React.ReactElement {
           text={text.dashboard.dailyBriefing}
           eventTitles={text.analysisWorkspace.readableNames.eventName}
           onBack={() => setActiveView('dashboard')}
-          onConfigureSources={() => openConfigDrawer(sourcesDataRequestFor())}
+          onConfigureSources={() => openSettingsHub('sources')}
           onConfigureWebSearch={openWebSearchSettings}
-          onOpenSettings={() => openConfigDrawer('briefing')}
+          onOpenSettings={() => openSettingsHub('module:briefing')}
         />
         </ErrorBoundary>
       ) : activeView === 'dashboard' ? (
@@ -250,8 +217,7 @@ function IntelligencePageBody(): React.ReactElement {
         <MarketAnalysisDashboardLayout
           onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           key={sample.sessionKey}
-          onOpenAnalysisSettings={() => openConfigDrawer({ menu: 'analysis' })}
-          onOpenSettings={(focus) => openConfigDrawer(sourcesDataRequestFor(focus))}
+          onOpenSettings={() => openSettingsHub('module:intelligence')}
           onOpenCalendar={openCalendar}
           text={text}
           locale={language}
@@ -297,17 +263,10 @@ function IntelligencePageBody(): React.ReactElement {
           macroRatesClient={macroRatesClient}
           dashboardFeedStatusClient={dashboardFeedStatusClient}
           now={sampleNow}
-          onConfigureSources={() => openConfigDrawer(sourcesDataRequestFor())}
-          onManageSource={(focus) => openConfigDrawer(sourcesDataRequestFor(focus))}
-          initialSettingsMenu={configDrawerMenu}
-          {...(configDrawerSourceId === undefined ? {} : { initialSourceId: configDrawerSourceId })}
-          {...(configDrawerBusinessFocus === undefined ? {} : { initialBusinessPosition: configDrawerBusinessFocus })}
-          {...(configDrawerSection === undefined ? {} : { initialDrawerSection: configDrawerSection })}
-          initialSourceFilter={initialSourceFilter}
-          openSettingsRequest={configDrawerRequest}
-          /* 「采集与数据」里点源名/红行：切到「数据源」屏，定位到那个源（滚动/描边/焦点归详情）。 */
-          /* 舆情卡右边的入口卡 → 抽屉「内容处理」屏（菜单 7 项不变，同一条 openConfigDrawer 路）。 */
-          onOpenProcessingSettings={() => openConfigDrawer({ menu: 'processing' })}
+          onConfigureSources={() => openSettingsHub('sources')}
+          onManageSource={() => openSettingsHub('sources')}
+          initialSettingsEntry={settingsHubEntry}
+          openSettingsRequest={settingsHubRequest}
           openIndicatorDrawerRequest={calendarDrawerRequest}
           /* 时钟卡上面的「近 30 天仓位变化期」走这一份月读：**必须在这里交给它**，
              少这一行，卡里那条读口就是 undefined，环上的小方点与 ⓘ 清单永远为空

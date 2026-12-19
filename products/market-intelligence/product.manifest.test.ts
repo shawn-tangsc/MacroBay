@@ -55,12 +55,11 @@ describe('market-intelligence product manifest', () => {
     expect(serviceMethods).toEqual(expect.arrayContaining(preservedMethods))
   })
 
-  it('keeps the intelligence source settings contract, now carried by our own drawer', () => {
-    // 用户 2026-11-11：平台设置侧不再显示产品配置——三条贡献全撤，改由产品抽屉承载。
+  it('does not declare a product settings drawer; settings live in capabilities/settings-hub', () => {
+    // 用户 2026-12-19：设置抽屉归能力层 capabilities/settings-hub，产品只留打开/挂载入口；
+    // 旧产品 7 屏菜单声明已删除，平台设置贡献保持空。
     expect(marketIntelligenceProductManifest.shellContributions?.settingsSections).toEqual([])
-    // 抽屉只声明菜单 id（壳层据此决定「去设置」出不出现）；菜单集由抽屉守卫对齐。
-    expect(marketIntelligenceProductManifest.shellContributions?.settingsDrawer?.map((menu) => menu.id))
-      .toEqual(['sources', 'sourcesData', 'processing', 'analysis', 'briefing', 'notifications', 'runLog'])
+    expect(marketIntelligenceProductManifest.shellContributions).not.toHaveProperty('settingsDrawer')
 
     const sourceMethods = [
       'intelligenceSources.listDefinitions',
@@ -114,12 +113,25 @@ describe('market-intelligence product manifest', () => {
     // 列表顺序跟着页面 import 顺序，`toEqual` 因此能同时钉住「谁进了白名单」和「有没有别人混进来」。
     // `intelligenceMacroSeriesReadingsClient` 只有一个只读 `query`：按序列键与窗口读 FRED 日频收盘
     // （信用利差 / 美元供给），读口自带 available / unavailable + 理由码，渲染层不补 0、不插值。
-    const approvedClients = ['../../shared/ipc/intelligenceMacroSeriesReadingsClient', '../../shared/ipc/cellEnabledClient', '../../shared/ipc/crossAssetObservationClient', '../../shared/ipc/dashboardFeedStatusClient', '../../shared/ipc/macroMarketSnapshotClient', '../../shared/ipc/macroRatesSnapshotClient', '../../shared/ipc/marketDivergenceClient']
+    const approvedClients = [
+      '../../shared/ipc/intelligenceCapitalConditionsClient',
+      '../../shared/ipc/intelligenceSourcesClient',
+      '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
+      '../../shared/ipc/cellEnabledClient',
+      '../../shared/ipc/crossAssetObservationClient',
+      '../../shared/ipc/dashboardFeedStatusClient',
+      '../../shared/ipc/macroMarketSnapshotClient',
+      '../../shared/ipc/macroRatesSnapshotClient',
+      '../../shared/ipc/marketDivergenceClient'
+    ]
 
     expect(page).toContain('AgentPortal')
     const imports = [...page.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1])
     expect(imports.filter(path => /ipc\//.test(path))).toEqual(approvedClients)
-    const withoutApprovedClients = page.split('\n').filter(line => !approvedClients.some(client => line.includes(client))).join('\n')
+    const approvedNames = approvedClients.map((client) => client.split('/').pop() ?? client)
+    const withoutApprovedClients = page.split('\n')
+      .filter(line => !approvedClients.some((client, index) => line.includes(client) || line.includes(approvedNames[index]!)))
+      .join('\n')
     expect(withoutApprovedClients).not.toMatch(/intelligenceSourcesClient|window\.platform|service\/|\/service|ipc\/|node:|\bfetch\(|axios|WebSocket|require\s*\(/)
     expect(portalSources).not.toMatch(/intelligenceSourcesClient|window\.platform|service\/|\/service|ipc\/|\bfetch\(|axios|WebSocket/)
   })

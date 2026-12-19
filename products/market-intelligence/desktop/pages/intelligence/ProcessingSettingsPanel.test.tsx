@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 
 import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
-import { newsSentimentSettingsText } from '@capabilities/intelligence/ui'
+import { newsSentimentSettingsText, ProcessingSettingsPanel } from '@capabilities/intelligence/ui'
 import { productText } from '../../shared/i18n/productText'
 
 const { getSettings, saveSettings, translationState } = vi.hoisted(() => ({
@@ -30,8 +30,6 @@ vi.mock('@platform/desktop/ipc/invokeRegisteredMethod', () => ({
 vi.mock('../../settings/intelligence-sources/useIntelligenceTranslationSettings', () => ({
   useIntelligenceTranslationSettings: () => translationState.current
 }))
-
-import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
 
 const settingsCopy = newsSentimentSettingsText['zh-CN']
 const COPY = 'pages.intelligence.portal.dashboard.configDrawer'

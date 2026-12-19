@@ -107,29 +107,19 @@ function cssBlock(source: string, marker: string): string {
   return ''
 }
 
-describe('the old source drawer has no entry left', () => {
-  it('sends every entry to the new drawer, through the one request builder', () => {
-    // 入口都指向 `openConfigDrawer`，而「采集与数据」那几处的位置由 `sourcesDataRequestFor` 拼：
-    // 六处（门户配置来源、样例「连数据」、日报页配置来源、看板行尾管理来源、日历设置、舆情设置）
-    // 各自知道要落哪一项，但**请求形状只有一处**——`focus.menu` 漏了会被归一化当成不匹配丢掉定位，
-    // 那种错在真机上只表现为「点了停在第一屏」。
-    expect(page).not.toContain('setSourceDrawerOpen(true)')
-    expect(page).not.toContain("openConfigDrawer('sourcesData', 'dashboard')")
-    expect(page).not.toContain("openConfigDrawer('sourcesData', 'calendar')")
-    expect(page.match(/sourcesDataRequestFor\(/g)?.length ?? 0).toBeGreaterThanOrEqual(5)
-    /* 旧日历页整页删掉（2026-11-15），它那一颗「配置日历」跟着没了：日历现在只剩抽屉，
-       抽屉的配置入口不传业务位置。这条原来断言页面里写着 `business: 'calendar'`，改成了
-       「这处已经不存在」——留着它就会逼下一个人为一句过时的断言把页面加回来。 */
-    expect(page).not.toContain("sourcesDataRequestFor({ business: 'calendar' })")
-    // 位置来自调用方时原样转交（舆情 / 行尾「管理这个来源」）。
-    expect(page.match(/sourcesDataRequestFor\(focus\)/g)?.length ?? 0).toBe(2)
-  })
-
-  it('no longer references the old drawer at all', () => {
-    // 旧抽屉已经整块删掉（`24a0b4f`）：页面里连渲染语句都不该再有。这条从「恰好剩一处渲染」
-    // 改成「0 处」——旧判据是删除完成前的过渡态，现在收紧。
-    expect(page).not.toContain('DashboardPanelDrawer')
-    expect(page).not.toContain('setSourceDrawerOpen')
+describe('settings hub entries', () => {
+  it('routes every product entry into settings-hub entries', () => {
+    // S10：旧配置抽屉已删；页面只把入口映射到 settings-hub 的通用/模块入口。
+    expect(page).toContain('openSettingsHub')
+    expect(page.match(/openSettingsHub\('sources'\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
+    expect(page).toContain("openSettingsHub('module:briefing')")
+    expect(page).toContain("openSettingsHub('module:intelligence')")
+    expect(page).not.toContain('openConfigDrawer')
+    expect(page).not.toContain('sourcesDataRequestFor')
+    expect(page).not.toContain('DashboardSettingsDrawer')
+    expect(page).not.toContain('ConfigSettingsDrawer')
+    expect(dashboard).toContain('SettingsHubMount')
+    expect(dashboard).not.toContain('DashboardSettingsDrawer')
   })
 })
 

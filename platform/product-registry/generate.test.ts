@@ -31,9 +31,8 @@ describe('product registry generator', () => {
       .map((entry) => entry.id)
     expect(intelligenceSettingsIds).toEqual([])
 
-    // 抽屉只声明菜单 id；壳层据此出「去设置」，产品页据此开抽屉。
-    const drawer = registry.settingsDrawers.find((entry) => entry.productId === 'market-intelligence')
-    expect(drawer?.menus).toEqual(['sources', 'sourcesData', 'processing', 'analysis', 'briefing', 'notifications', 'runLog'])
+    // 用户 2026-12-19：设置抽屉归能力层 settings-hub，产品不再声明 settingsDrawer。
+    expect(registry.settingsDrawers.find((entry) => entry.productId === 'market-intelligence')).toBeUndefined()
   })
 
   it('rejects manifest ids that do not match the product directory', () => {

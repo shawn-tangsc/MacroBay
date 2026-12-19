@@ -76,22 +76,10 @@ export const marketIntelligenceProductManifest = {
     windowEntries: [
       { id: 'briefing-poster', module: './desktop/pages/briefing-poster' }
     ],
-    /* 平台设置侧不再放本产品的配置：全部改由产品自己的配置抽屉承载（用户 2026-11-11）。
-       平台侧渲染逻辑没变，仍按注册数据驱动；这里撤的是「贡献」，不是能力。 */
+    /* 平台设置侧不再放本产品的配置（用户 2026-11-11）。设置抽屉壳已归
+       capabilities/settings-hub（用户 2026-12-19），产品不再声明任何 settingsDrawer 菜单；
+       settingsSections 保持空，平台仍按注册数据驱动。 */
     settingsSections: [] as readonly ProductSettingsSectionContribution[],
-    /* 产品自己的配置抽屉有几屏（架构师 2026-11-11 签）：**只放 id、不放标题**，
-       壳层据此决定「去设置」入口出不出现。菜单集必须与抽屉实际菜单一致，
-       由 `desktop/settings/config-drawer/settingsDrawerDeclaration.test.tsx` 守着——
-       守卫从抽屉自己的 `DRAWER_MENUS` 取集合，不在这里再抄一份。 */
-    settingsDrawer: [
-      { id: 'sources' },
-      { id: 'sourcesData' },
-      { id: 'processing' },
-      { id: 'analysis' },
-      { id: 'briefing' },
-      { id: 'notifications' },
-      { id: 'runLog' }
-    ]
   },
   routes: [],
   navigation: [],
