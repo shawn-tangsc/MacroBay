@@ -58,7 +58,8 @@ import type { MacroRatesSnapshotClient } from '../../shared/ipc/macroRatesSnapsh
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import { PolicyPathDrawer } from './PolicyPathDrawer'
+import { PolicyPathDrawer, PolicyPathTextProvider } from './PolicyPathDrawer'
+import { policyPathClient } from '../../shared/ipc/policyPathClient'
 import { usePolicyDrawerOverlay } from './usePolicyDrawerOverlay'
 import { createPortal } from 'react-dom'
 
@@ -277,7 +278,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   const policyProbability = decide('policy-path', 'probability')
   const policyFed = decide('policy-path', 'fed')
   const policyCellsRead = policyProbability.kind === 'read' && policyFed.kind === 'read'
-  const policyPathRead = usePolicyPathReading(readsReady && policyCellsRead, dataRevision)
+  const policyPathRead = usePolicyPathReading(policyPathClient, readsReady && policyCellsRead, dataRevision)
   const policyPath = policyPathRead.result
   // 三张简化卡的读数走自己的只读接口（按指标身份取最新已发布）；抽屉只管渲染，不再取第二遍。
   const cardFactsRead = useMacroIndicatorFacts(readsReady, dataRevision)
@@ -433,7 +434,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         const conclusionMount = <div ref={conclusionSlot} data-dashboard-conclusion-slot />
         return policySlot ? createPortal(conclusionMount, policySlot) : conclusionMount
       })() : null}
-      {policyDrawer.open && policyPath?.state === 'available' ? <PolicyPathDrawer reading={policyPath.reading} text={text.policyPath} onClose={policyDrawer.close} returnFocusTo={policyDrawer.trigger} /> : null}
+      {policyDrawer.open && policyPath?.state === 'available' ? <PolicyPathTextProvider resolveText={resolveProductKey}><PolicyPathDrawer reading={policyPath.reading} text={text.policyPath} onClose={policyDrawer.close} returnFocusTo={policyDrawer.trigger} /></PolicyPathTextProvider> : null}
       {/* 关键指标抽屉：曲线与政策卡读同一份真实读数；三张简化卡读装配层的事实。右侧滑出，与左侧分析详情不是同一层。 */}
       {<MacroIndicatorDrawer open={indicatorDrawerOpen} locale={locale} policyText={text.policyPath}
         {...(calendarBlock === undefined ? {} : { calendarBlock })}

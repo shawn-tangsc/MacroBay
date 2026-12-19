@@ -26,7 +26,7 @@ import { useCalendarDrawerPosition } from './useCalendarDrawerPosition'
 import { useDrawerPlotMeasure } from './useDrawerPlotMeasure'
 import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
 import { mergeCalendarDaySources } from '../../features/macro/economic-calendar/unmappedCalendarMerge'
-import { PolicyPathCard, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
+import { PolicyPathCard, PolicyPathTextProvider, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
 import { policyPathMonth } from './policyPathMonth'
 import { comparisonTextOf, expectationChartText, useExpectationSeries } from './useExpectationSeries'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
@@ -373,9 +373,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           {/* 政策利率卡：设计照现有那张「利率路径」卡，数据用宿主已读到的那一份；
               读不到时画既有「读不到」形态，不编数。右边这块占位壳保持 300 宽、随行拉齐。 */}
           <div className="mk-policy-slot" ref={attachHero}>
-            {policyReading
+            <PolicyPathTextProvider resolveText={useProductTextKey()}>{policyReading
               ? <PolicyPathCard reading={policyReading} text={policyText} month={policyMonth} {...(onOpenPolicyDetail ? { onOpen: onOpenPolicyDetail } : {})} />
-              : <PolicyPathUnavailable state="unreadable" text={policyText} onRetry={onRetryPolicy} />}
+              : <PolicyPathUnavailable state="unreadable" text={policyText} onRetry={onRetryPolicy} />}</PolicyPathTextProvider>
           </div>
         </div>
 

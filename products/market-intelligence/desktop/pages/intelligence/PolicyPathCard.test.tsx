@@ -9,7 +9,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import type { PolicyPathSettlement } from '../../../contracts/policyPath'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
-import { PolicyPathCard, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
+import { PolicyPathCard, PolicyPathTextProvider, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { policyPathDay } from './policyPathMonth'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
@@ -41,7 +42,11 @@ const render = async (candidate: PolicyPathReading, cardText: PolicyPathCardText
   root = createRoot(host)
   await act(async () => root!.render(createElement(ShellLanguageProvider, {
     language,
-    children: createElement(PolicyPathCard, { reading: candidate, text: cardText, month: '12' })
+    children: createElement(PolicyPathTextProvider, {
+      resolveText: (key: string, params?: Readonly<Record<string, string | number>>) =>
+        resolveProductTextKey(language, key, params),
+      children: createElement(PolicyPathCard, { reading: candidate, text: cardText, month: '12' })
+    })
   })))
   return host
 }
@@ -61,8 +66,12 @@ it.each([
   root = createRoot(host)
   await act(async () => root!.render(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(PolicyPathUnavailable, {
-      text, state, onConfigure: () => { configured += 1 }, onRetry: () => { retried += 1 }
+    children: createElement(PolicyPathTextProvider, {
+      resolveText: (key: string, params?: Readonly<Record<string, string | number>>) =>
+        resolveProductTextKey('zh-CN', key, params),
+      children: createElement(PolicyPathUnavailable, {
+        text, state, onConfigure: () => { configured += 1 }, onRetry: () => { retried += 1 }
+      })
     })
   })))
   // 卡还在：标题仍在，且遮罩盖的是数据区、不盖标题。
@@ -93,7 +102,7 @@ it.each([
 it('veils through the shared veil group, with no local scrim rule of its own', () => {
   // 用例只查 CSS：类是共享表里的那一份，图上不再出现由上面三态用例各断言一次（查渲染结果，
   // 不查源码文本——注释里提到它不代表用它）。自画的那层遮罩规则也一并撤掉。
-  const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/policyPathCard.css', 'utf8')
+  const styles = readFileSync('capabilities/macro-research/ui/policy-path/policyPathCard.css', 'utf8')
   expect(styles).not.toContain('mi-source-card')
   expect(styles).not.toContain('mi-policy-card__scrim')
 })
@@ -121,7 +130,7 @@ it('keeps the freshness word and the venue in one group, so the footer cannot sp
  * `decidedMeetingDate.slice(5)` 三处手拼日期，还有一个「先切 19 位再交给格式化」的写法。
  */
 it('builds no date string of its own', () => {
-  const card = readFileSync('products/market-intelligence/desktop/pages/intelligence/PolicyPathCard.tsx', 'utf8')
+  const card = readFileSync('capabilities/macro-research/ui/policy-path/PolicyPathCard.tsx', 'utf8')
   expect(card).not.toMatch(/\.slice\(\s*5\b/u)
   expect(card).not.toMatch(/replace\('T', ' '\)/u)
 })
@@ -277,7 +286,10 @@ describe('policy path card shapes', () => {
     host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(PolicyPathCard, {
+    await act(async () => root!.render(createElement(PolicyPathTextProvider, {
+      resolveText: (key: string, params?: Readonly<Record<string, string | number>>) =>
+        resolveProductTextKey('zh-CN', key, params),
+      children: createElement(PolicyPathCard, {
       reading: {
         ...reading,
         meetingDate: '2027-01-27',
@@ -289,7 +301,7 @@ describe('policy path card shapes', () => {
       text,
       month: '1',
       onOpen: () => { opened += 1 }
-    })))
+    }) })))
 
     expect(host.querySelector('.mi-policy-card')?.getAttribute('data-phase')).toBe('verdict')
     expect(host.textContent).toContain('66.0%')
@@ -398,7 +410,11 @@ describe('the card tail action is inline text, not a link button', () => {
       language: 'zh-CN',
       children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
-        children: createElement(PolicyPathCard, { reading: reading as never, text, month: '12 月', onOpen })
+        children: createElement(PolicyPathTextProvider, {
+          resolveText: (key: string, params?: Readonly<Record<string, string | number>>) =>
+            resolveProductTextKey('zh-CN', key, params),
+          children: createElement(PolicyPathCard, { reading: reading as never, text, month: '12 月', onOpen })
+        })
       })
     })))
     const action = container.querySelector<HTMLButtonElement>('.mi-policy-card__open')!
@@ -428,7 +444,9 @@ describe('detail entry', () => {
     const onOpen = vi.fn()
     await act(async () => {
       root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
-        <PolicyPathCard reading={reading} text={text} month="12 月" onOpen={onOpen} />
+        <PolicyPathTextProvider resolveText={(key, params) => resolveProductTextKey('zh-CN', key, params)}>
+          <PolicyPathCard reading={reading} text={text} month="12 月" onOpen={onOpen} />
+        </PolicyPathTextProvider>
       </ShellTimeZoneProvider></ShellLanguageProvider>)
     })
     const detail = Array.from(host.querySelectorAll('button')).find(button => (button.textContent ?? '').includes('详情'))!

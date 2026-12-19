@@ -8,7 +8,8 @@ import { productText } from '../../shared/i18n/productText'
 import type { PolicyPathSettlement } from '../../../contracts/policyPath'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import { policyPathDay } from './policyPathMonth'
-import { PolicyPathDrawer } from './PolicyPathDrawer'
+import { PolicyPathDrawer, PolicyPathTextProvider } from './PolicyPathDrawer'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
 
@@ -52,7 +53,10 @@ const render = async (candidate: PolicyPathReading) => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(PolicyPathDrawer, { reading: candidate, text, onClose: () => {} })))
+  await act(async () => root!.render(createElement(PolicyPathTextProvider, {
+    resolveText: (key: string, params?: Readonly<Record<string, string | number>>) => resolveProductTextKey('zh-CN', key, params),
+    children: createElement(PolicyPathDrawer, { reading: candidate, text, onClose: () => {} })
+  })))
   // 渲染容器挂在 body 上，查询根用 body：壳换成侧抽屉或平台弹窗时，这套查询都不用改。
   return document.body
 }
@@ -99,7 +103,7 @@ describe('policy path drawer stacking', () => {
 
 /** 红线第 4 条：抽屉里同样不许自己切日期、也不许把 ISO 切成 19 位再显示。 */
 it('builds no date or clock string of its own', () => {
-  const drawer = readFileSync('products/market-intelligence/desktop/pages/intelligence/PolicyPathDrawer.tsx', 'utf8')
+  const drawer = readFileSync('capabilities/macro-research/ui/policy-path/PolicyPathDrawer.tsx', 'utf8')
   expect(drawer).not.toMatch(/\.slice\(\s*5\b/u)
   expect(drawer).not.toMatch(/\.slice\(\s*0,\s*19\s*\)/u)
   expect(drawer).not.toMatch(/replace\('T', ' '\)/u)

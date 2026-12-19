@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  * 3. 正文里没有低于 meta 档（11px）的字号——9.5 / 10 / 10.5 那一批正是这次收掉的档外值。
  */
 const directory = join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence')
-const drawerCss = readFileSync(join(directory, 'policyPathDrawer.css'), 'utf8')
+const drawerCss = readFileSync(join(process.cwd(), 'capabilities/macro-research/ui/policy-path/policyPathDrawer.css'), 'utf8')
 const workspaceCss = readFileSync(join(directory, 'marketAnalysisWorkspace.css'), 'utf8')
 
 function ruleBody(css: string, selector: string): string[] {
