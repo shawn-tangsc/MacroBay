@@ -267,7 +267,8 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
   `capital:stablecoin` / `capital:etf` / `capital:etf-fallback`，源名与旧屏逐字一致。复用
   `@capabilities/data-sources/ui` 的 `cellRow` 与频率行，保证行 DOM/类名/属性与旧屏同一套。props：
   `onState?`（设置中心保存栏上报位，本体立即写、无脏状态）、`onOpenSourceConfig?`（源未开启时整行跳转的
-  宿主回调；不提供时 `cellRow` 本身仍会给出按钮语义，见「已知待接」）。
+  宿主回调；settings-hub 已按 `6e3a057e6` 传入，点击切到通用「数据源」入口并定位到该源；缺回调时
+  `cellRow` 只作纯展示，不再给出 `role=button`/`tabIndex`）。
 - `capitalSourceSettingsModel.ts`：三格的唯一模型——`FUNDS_LEDGER_CAPITAL_MODULE`（`cellKey`/`sourceId`/
   `labelKey`/`fallback`/`fact`）、`fundsLedgerCapitalCellId`、`fundsLedgerCapitalCellGroups`（按去掉
   `-fallback` 的格键归组）、`fundsLedgerCapitalCellEnabled`（缺键主格开、备用关）、
@@ -366,12 +367,6 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
   渲染层与装配照旧读 `marketPulsePolicy.etfStaleAfterMs`（取值路径不变）。因此 C8 判据「删掉整包产品照常
   启动」对本包**暂不成立**（briefing 与产品链仍挂在本包 `browser` 上）。**到期条件**：C8 前把阈值收进平台
   契约，或产品留一份、包内注入。
-- **设置面待接（settings-hub 回调）**：S10 已把 `SettingsHubDrawer` 经
-  `products/market-intelligence/desktop/pages/intelligence/SettingsHubMount.tsx` 挂进
-  `CryptoIntelligenceDashboard`；但 `capabilities/settings-hub/ui/SettingsHubDrawer.tsx` 渲染模块设置时只传
-  `onState`，没传 `onOpenSourceConfig`。源被关掉时 `capabilities/data-sources/ui/cellRow.tsx` 只看 `sourceOff` 就给
-  `role=button` / `tabIndex=0`，回调 `undefined` 时点击无动作（假控件）。已请殿开发在十二生肖殿接线。**到期
-  条件**：settings-hub 把 `onOpenSourceConfig`（或到通用「数据源」入口的导航）传给模块设置面。
 - **`etfFlowStaleAfterMs` 的读取路径**：包内 `ui/capitalEtfReading.ts` 从本包 `browser` 取阈值；
   渲染层不再读产品 `marketPulsePolicy`（产品只做转出）。任何新 UI 文件请从 `browser` 取，不要再写 96h 或
   反向 import 产品。
