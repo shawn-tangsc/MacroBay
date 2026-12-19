@@ -68,8 +68,9 @@
 | `newsArrivalSentences.ts` | 舆情到达桌面通知的成品句式：两语模板 `newsArrivalTemplates`（标题 `{来源名} · {条目标题}`、正文只写发布时间、方向不外显）、`renderNewsArrival`、`readerTimeLabel`、`NEWS_ARRIVAL_HEADLINE_LIMIT`（60）。产品 `notifications.ts` 从包根取模板（Node 侧，不碰 CSS）。 |
 | `newsBudgetLimits.ts`（+ `.test.ts`） | 新闻批量（扫描/一批信号成员数）的唯一样本上限 `newsBudgetLimits()`；按轮次挡的评分/富化额度已退役，这里不留配额。 |
 | `newsMaterialFields.ts` | 「一条新闻拆出来的素材」字段闭集 `newsMaterialFields` / `newsMaterialFieldOf` / `NewsMaterialRow` / `NewsMaterialSource`（`scoring` / `interpretation`）：一行一个字段，多值一行一个值。 |
-| `newsQualityCriteria.ts` | 一条解读算不算合格的判据 `newsQualityCriteria(language)`（新闻线/热点线共用，只给模型的要求，不含可在代码里拦的句式）。 |
-| `newsScoringLanguage.ts` | 本能力支持打分的语言联合 `NewsScoringLanguage` 与 `NEWS_SCORING_LANGUAGES`（`zh-CN` / `en-US`），与平台 `supportedLanguages` 反漂移；能力包不 import `@platform/settings`（G14）。 |
+| `newsLanguage.ts` | 本能力支持的解读/评分语言联合 `NewsLanguage` 与 `NEWS_LANGUAGES`（`zh-CN` / `en-US`，架构师 2026-12-20 裁定统一为一个概念一个名字）；与平台 `supportedLanguages` 由产品装配处 `toNewsLanguage` 穷尽映射反漂移，能力包不 import `@platform/settings`（G14）。 |
+| `newsQualityCriteria.ts` | 一条解读算不算合格的判据 `newsQualityCriteria(language)`（新闻线/热点线共用，只给模型的要求，不含可在代码里拦的句式）；`NewsQualityLanguage` 为 `NewsLanguage` 的兼容别名。 |
+| `newsScoringLanguage.ts` | `NewsScoringLanguage` / `NEWS_SCORING_LANGUAGES` 兼容别名，真值定义在 `newsLanguage.ts`。 |
 | `newsSentimentPorts.ts` | 能力注入端口形状：`SourceInjectionPort`、`SourceCoveragePort`、`PipelineReadPort`、`SignalLedgerPort`、`AnalysisRunPort`、`SignalRequestPort`、`NewsSentimentIdentity`、`NotificationEventPort`；缺失一律 fail-closed。 |
 | `newsSentimentStorage.ts` | 舆情库打不开的三种原因 `NEWS_SENTIMENT_STORAGE_REASONS`（`version-newer` / `corrupt-quarantined` / `unavailable`）与消息分类 `newsSentimentStorageReasonOfMessage`；服务层与渲染层共用。 |
 | `newsSentimentUiContracts.ts` | 舆情可见面随包形状与客户端读口：8 个视图形状（`NewsSentimentItemView`、`NewsSentimentView`、`NewsSentimentItemDetail`、`NewsSentimentUnavailableView`、`NewsInterpretationReadResult`、`NewsInterpretationLastRun`、`NewsInterpretationEvidenceScope`、`NewsInterpretationReadView`）、`NewsSentimentClientPort`（7 方法）、`NewsInterpretationPort`（`read`/`request`/`readSummary`）、能力自持的 `NewsInterpretationRequestView`（9 个状态，码字段为 `string`）、`NewsInterpretationCopy` 与 `NewsInterpretationSectionProps`。**边界**：`NewsInterpretationRequestResult`、`NotReadyCode`、`FailedCode`、`InsufficientReason` 与入参校验留产品（IPC 写端点与主进程语义）。 |
@@ -250,17 +251,23 @@
   `analysisConclusionText` → `run/conclusionText.ts`、`analysisToolBudget` → `run/toolBudget.ts`、
   `analysisReferenceHandles` → `prompt/referenceHandles.ts`；产品旧路径为指向平台具体模块的转发壳
   （避免渲染层经平台根入口拉入 `node:crypto`）。平台入口统一转出，守卫见 `platform/ai/analysis-run/boundary.test.ts`。
-- **S 组两件的暂存**：`analysisModelVocabulary` 与 `analysisConstants` 按 §4.1.1 记为 S（shared-contracts），
-  但直接上移会因它们 import `@capabilities/briefing/browser` / `@capabilities/sentiment/browser` 形成
-  `shared-contracts ↔ 能力` 的运行时循环（实测 `readerEnteredActual` 读取 undefined）；先随 intelligence 包，
-  待架构师定最终归属（拆分领域词表或先上移其依赖常量）。
-- **尚未迁的 14 个**：依赖仍留产品侧的 P/S 组文件（`analysisProbabilityCitation`、
-  `analysisRunFailureDisplay`、
-  `analysisSnapshotPreparation`、`analysisInterpretationKind`、`analysisLineRegistry`、`analysisSourceAgent`、
-  `analysisModelRepair`、`analysisRecordBuilders`、`analysisOutputLanguage` 等）、
-  产品源目录/服务（`application/sourceCatalog`、`sourceServices`、`sourceRegistryPorts`）、
-  `jobs/analysisRunEnqueue`、产品契约 `marketAnalysisIpcContracts` / `newsInterpretationTemplateText`，
-  以及若干 `newsInterpretation*`/`newsAnalysis*` 文件。等这些依赖按平台/共享/能力批次落位后继续接。
+  架构师 2026-12-20 裁定：`validation/rules.ts` 的规则码表整体留平台（是输出契约诊断码，不是领域内核），
+  `newsSentimentTriggerFactVerdict` 等判定逻辑留各自能力。
+- **S 组两件的暂存（架构师 2026-12-20 裁定）**：
+  - `analysisModelVocabulary` **不回 shared-contracts**（会与 briefing / event-watch / sentiment 的运行时值成环），
+    允许暂放本包。**到期条件**：产品侧还依赖它的 `analysisSessionDialogueExecution`、`readCalendarHandlers`
+    迁入归属能力时，词表按领域拆——公共类型与纯函数进 `shared-contracts`，各领域词条归各能力，
+    提示词装配处合并，`shared-contracts` 不留总词表副本（申猴牵头、跨能力段由对应能力线提供、Chief 排）。
+  - `analysisConstants` 最终归 `shared-contracts`；前置先把 `MARKET_ANALYSIS_CONTRACT_POLICY`（连同导出类型）
+    移到 `platform/ai/analysis-run/contracts/`、briefing 侧原位再导出，再迁 `analysisConstants`。
+    在此之前暂放本包，**其他能力不得从 `@capabilities/intelligence` 取它**（目前消费者都是产品文件）。
+- **尚未迁的 14 个**：`analysisProbabilityCitation`、`analysisModelRepair`、`analysisOutputLanguage`、
+  `analysisInterpretationKind`、`analysisSourceAgent`、`analysisRecordBuilders`、`jobs/analysisRunEnqueue` 的机制
+  已由平台线下沉到 `platform/ai/analysis-run/`，但产品侧仍有带领域策略/文案的适配件，需改用平台入口或把
+  领域片段收回能力后再搬；另仍依赖产品 `application/sourceCatalog`、`sourceServices`/`sourceRegistryPorts`、
+  `public-query/publicQueryService`、`analysisSnapshotPreparation`、`analysisRunFailureDisplay`、
+  `analysisLineRegistry`、`analysisConclusionPush`、产品契约 `marketAnalysisIpcContracts` 与
+  `newsInterpretationTemplateText`。
 
 ## `tools/` —— 可重跑运维脚本（1 个 .mts，不进产品运行时）
 
