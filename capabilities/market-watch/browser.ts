@@ -48,3 +48,6 @@ export * from './signals/marketStateLegRecovery'
 export * from './signals/marketStateRegimeConfirmation'
 export * from './signals/marketStateRegimeClosedLegs'
 export * from './store/marketStateStepNames'
+
+/* A4 信号 producer 中渲染层可达的纯模块（`readingScenarioIds` 用在结论详情与触发说明）。 */
+export * from './signals/marketStateReadingChange'

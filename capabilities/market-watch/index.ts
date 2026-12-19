@@ -117,6 +117,16 @@ export * from './analysis/verificationObservations'
 export * from './analysis/marketStateWeeklyRegimeTrigger'
 export * from './analysis/weeklyRegimeCatchUp'
 
+/* A4 信号 producer（市场状态）：急动/区间突破/读数翻面/读取口与挂载。 */
+export * from './signals/marketStateSignals'
+export * from './signals/marketStateRangeBreak'
+export * from './signals/marketStateRangeBreakReader'
+export * from './signals/marketStateReadingChange'
+export * from './signals/marketStateTickReading'
+export * from './signals/attachMarketStateRangeBreak'
+export * from './signals/attachMarketStateReadingChange'
+export * from './signals/attachMarketStateSignals'
+
 export { marketWatchAgentRoles } from './agents/roles'
 
 export { marketWatchActorDeclaration } from './contracts/workLogActorDeclaration'
