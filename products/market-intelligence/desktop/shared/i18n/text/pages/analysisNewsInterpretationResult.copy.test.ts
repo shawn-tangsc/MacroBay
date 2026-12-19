@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisNewsInterpretationResultText } from './analysisNewsInterpretationResult'
+import { analysisNewsInterpretationResultText } from '@capabilities/intelligence/browser'
 
 const sentences = (table: unknown): string[] => {
   const out: string[] = []

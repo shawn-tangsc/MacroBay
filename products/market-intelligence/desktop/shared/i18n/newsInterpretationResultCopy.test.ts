@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from './productText'
-import { newsInterpretationResultCopy, newsInterpretationResultCopyKeys } from './newsInterpretationResultCopy'
+import { newsInterpretationResultCopy, newsInterpretationResultCopyKeys } from '@capabilities/intelligence/browser'
 
 const resolve = (key: string, locale: 'zh-CN' | 'en-US'): unknown =>
   key.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), productText[locale])

@@ -7,3 +7,4 @@
 export * from './contracts/newsInterpretationTemplateText'
 export * from './analysis/analysisVocabulary'
 export * from './contracts/newsInterpretationRequestContracts'
+export * from './i18n'

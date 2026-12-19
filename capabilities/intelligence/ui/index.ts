@@ -74,3 +74,18 @@ export {
   type NewsAnalysisDetailSlotDetail
 } from './zodiacHall/newsAnalysisDetail/NewsAnalysisDetailSlot'
 export { formatTokenCount } from './zodiacHall/tokenCount'
+export { NEWS_INTERPRETATION_IPC_METHODS, NEWS_SENTIMENT_IPC_METHODS } from '../contracts/newsIpcMethods'
+export {
+  newsInterpretationClient,
+  readInterpretationSummary,
+  requestNewsInterpretation,
+  type NewsInterpretationClient,
+  type NewsInterpretationRequestClientView,
+  type NewsInterpretationRequestViewFitsPort
+} from './read/newsInterpretationClient'
+export {
+  NewsSentimentClientError,
+  createNewsSentimentClient,
+  newsSentimentClient,
+  type NewsSentimentClient
+} from './read/newsSentimentClient'

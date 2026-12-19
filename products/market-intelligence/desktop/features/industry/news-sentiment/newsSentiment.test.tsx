@@ -20,9 +20,9 @@ import {
 import { productText } from '../../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
-import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import { newsInterpretationClient, readInterpretationSummary, requestNewsInterpretation } from '../../../shared/ipc/newsInterpretationClient'
-import { newsInterpretationResultCopy } from '../../../shared/i18n/newsInterpretationResultCopy'
+import type { NewsSentimentClient } from '@capabilities/intelligence/ui'
+import { newsInterpretationClient, readInterpretationSummary, requestNewsInterpretation } from '@capabilities/intelligence/ui'
+import { newsInterpretationResultCopy } from '@capabilities/intelligence/browser'
 import { AiInterpretationSection } from '../../shared/AiInterpretationSection'
 
 const text = productText['zh-CN'].pages.intelligence.portal.newsSentiment
