@@ -1,8 +1,6 @@
-import { analysisNumberFormatRule, analysisProseDirective } from '@capabilities/intelligence'
+export { analysisNumberFormatRule, analysisProseDirective } from '@platform/ai/analysis-run/prompt/outputLanguage'
 
 import { marketAnalysisValidationPolicy } from './analysisConstants'
-
-export { analysisNumberFormatRule, analysisProseDirective }
 
 /**
  * 提示词里的字段结构示例。
