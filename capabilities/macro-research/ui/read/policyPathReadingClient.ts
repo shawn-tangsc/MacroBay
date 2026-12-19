@@ -6,7 +6,7 @@ import {
 import { POLICY_PATH_IPC_METHODS } from '../../contracts/policyPathIpc'
 import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
 import type { PolicyPathReading } from '../../policy-path/policyPathQueryService'
-import type { PolicyPathReadResult } from './usePolicyPathReading'
+import type { PolicyPathReadResult } from '../policy-path/usePolicyPathReading'
 
 export const policyPathReadingClient = {
   async read(asOf: string): Promise<PolicyPathReadResult> {

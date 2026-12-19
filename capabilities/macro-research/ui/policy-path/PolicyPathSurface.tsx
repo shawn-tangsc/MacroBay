@@ -12,7 +12,7 @@ import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { policyPathText } from '../../i18n/policyPathText'
 import { PolicyPathDrawer } from './PolicyPathDrawer'
 import { PolicyPathTextProvider } from './PolicyPathTextContext'
-import { policyPathReadingClient } from './policyPathReadingClient'
+import { policyPathReadingClient } from '../read/policyPathReadingClient'
 import { usePolicyPathReading } from './usePolicyPathReading'
 
 export type PolicyPathSurfaceProps = Readonly<{

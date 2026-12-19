@@ -30,6 +30,8 @@ export * from './contracts/macroRatesFactMetrics'
 export * from './contracts/analysisTrigger'
 export * from './contracts/analysisPolicyPathMetrics'
 export * from './contracts/dragonWork'
+export * from './contracts/coreIndicatorSourcePrefsIpc'
+export * from './contracts/manualMacroIpc'
 /** 纯数据模型（无 React/antd）：主进程与渲染层的国债收益率行/曲线计算共用同一份。 */
 export * from './ui/ust-curve/ustCurveModel'
 export * from './ui/ust-curve/ustRowLinks'
