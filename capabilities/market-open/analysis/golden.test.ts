@@ -10,6 +10,7 @@ import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import { sessionOpenRowContent } from '../records/sessionOpenRowContent'
 import {
   MARKET_OPEN_OUTPUT_CONTRACT,
+  MARKET_OPEN_PROMPT_SYSTEM_RULES,
   buildSessionOpenPrompt,
 } from './sessionOpenBase'
 import { analysisSessionPromptRules } from './sessionOpenContext'
@@ -133,7 +134,13 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(spec.promptVersion).toBe('09-session-open@1')
     expect(spec.skillVersion).toBe('session-open-skill-v1')
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.systemRules).toEqual([analysisSessionPromptRules])
+    expect(spec.systemRules).toEqual([...MARKET_OPEN_PROMPT_SYSTEM_RULES, analysisSessionPromptRules])
+    const oldSystemLines = messagesFixture[0]!.content.split('\n')
+    const ruleLineIndexes = (spec.systemRules ?? []).map(rule => oldSystemLines.indexOf(rule))
+    expect(ruleLineIndexes).toHaveLength(6)
+    expect(ruleLineIndexes.every(index => index >= 0)).toBe(true)
+    expect(new Set(ruleLineIndexes).size).toBe(6)
+    expect([...ruleLineIndexes].sort((left, right) => left - right)).toEqual(ruleLineIndexes)
     expect(spec.readableNames?.term?.['asia']?.['zh-CN']).toBe('亚洲盘')
     expect(spec.outputContract).toBe(MARKET_OPEN_OUTPUT_CONTRACT)
     expect(spec.outputContract).toContain('领域扩展')

@@ -34,6 +34,20 @@ const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, Anal
     Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
   ))
 
+/**
+ * 旧产品 system 中带领域名的规则原文（从切前 `messages.json` 逐行照抄，保持原拼接顺序）。
+ *
+ * 平台 `buildLegacySystemRules` 按旧位置把这些原文拼回；能力不改写、不删词，
+ * 也不把通用规则复制进来。`analysisSessionPromptRules` 仅在开盘触发时追加在最后。
+ */
+export const MARKET_OPEN_PROMPT_SYSTEM_RULES = Object.freeze([
+  '**权衡的形状是引用**：只要你在论证里用到舆情（说它支持或相反），就必须带上那条事实的 factRef／evidenceRef 句柄（例如 f22、e2）；只写「舆情偏空」「情绪偏谨慎」而点不到具体哪一条，不算权衡，整份输出会被拒绝。',
+  '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
+  'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
+  '输入里 metric 为「持仓与费率组合态」的事实，是按固定阈值给出的档位，不是因果判断：引用它时必须同时给出「持仓名义额」与「资金费率」两个数，不得只写档位名称，也不得把它当作结论的原因。持仓数据只代表 Binance USDT-M 永续单一交易所，禁止写成「全网」「全市场」；持仓下降 + 费率回落才是去杠杆，持仓上升 + 费率转负才是空头拥挤，两者不得混用。',
+  '分析顺序必须是：先判断宏观经济日历事件及其实际值、前值、市场预期值的缺口，再判断外部市场反应，然后判断 BTC/ETH 反应，最后结合资金面、情绪、资金费率。conclusion.summary 必须先给出明确判断并写清机制，不得只罗列数据或把字段名当作结论。conclusion.direction 只能取这五个 key：bullish、bearish、range、undecided、mixed；界面会按读者语言取标签，正文里不要再写任何方向标记或段落标签。'
+] as const)
+
 export const marketOpenReadableNames: AnalysisReadableNames = Object.freeze({
   term: localizedZh(marketOpenAnalysisVocabulary.term),
   caveat: localizedZh(marketOpenAnalysisVocabulary.caveat)
@@ -123,7 +137,10 @@ export async function buildSessionOpenPrompt(input: AnalysisRunContext): Promise
     promptVersion: MARKET_OPEN_PROMPT_VERSION,
     skillVersion: MARKET_OPEN_SKILL_VERSION,
     outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
-    systemRules: Object.freeze(brief === null ? [] : [analysisSessionPromptRules]),
+    systemRules: Object.freeze([
+      ...MARKET_OPEN_PROMPT_SYSTEM_RULES,
+      ...(brief === null ? [] : [analysisSessionPromptRules])
+    ]),
     sections: Object.freeze(sections),
     outputContract: MARKET_OPEN_OUTPUT_CONTRACT,
     readableNames: marketOpenReadableNames

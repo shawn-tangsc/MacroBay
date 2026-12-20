@@ -5,6 +5,7 @@ import { analysisProfileTexts } from '@capabilities/briefing/browser'
 
 import {
   MARKET_OPEN_OUTPUT_CONTRACT,
+  MARKET_OPEN_PROMPT_SYSTEM_RULES,
   buildSessionOpenPrompt,
   matchSessionOpenTrigger
 } from './sessionOpenBase'
@@ -51,7 +52,7 @@ describe('market-open base 钩子：触发认领与提示词', () => {
     expect(spec.promptVersion).toBe('09-session-open@1')
     expect(spec.skillVersion).toBe('session-open-skill-v1')
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.systemRules).toContain(analysisSessionPromptRules)
+    expect(spec.systemRules).toEqual([...MARKET_OPEN_PROMPT_SYSTEM_RULES, analysisSessionPromptRules])
     expect(spec.outputContract).toBe(MARKET_OPEN_OUTPUT_CONTRACT)
     expect(spec.outputContract).toContain('领域扩展')
     expect(spec.outputContract).not.toContain('"knownFacts"')
@@ -77,6 +78,7 @@ describe('market-open base 钩子：触发认领与提示词', () => {
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(sections.questions).toContain('How did the last 8 hours go?')
     expect(sections).not.toHaveProperty('session')
+    expect(spec.systemRules).toEqual(MARKET_OPEN_PROMPT_SYSTEM_RULES)
     expect(spec.systemRules).not.toContain(analysisSessionPromptRules)
   })
 })
