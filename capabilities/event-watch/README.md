@@ -230,6 +230,12 @@
   `index`：产品 `buildAnalysisMessages`、`validateAnalysisModelOutput`、`frozenEvidenceForRun`、
   `marketAnalysisLine.persist`、结论 notifier、`runLogRowFor` 与 `recordDragonHallEntry` 落盘）、
   `golden.test.ts`（钉住快照哈希、`buildPrompt` 形状、四段旧规则逐字/原序、`validateOutput` 逐项与落库/推送/work record 基线）、
+  `calendarHooksDriverGolden.test.ts`（S2 切前独立对拍：经平台 `createHooksAnalysisRunDriver` 与
+  `goldenConformance` 助手，messages 逐字节、validateOutput 四例逐项、snapshot 字段/哈希与
+  records 的 workRecord 全等；committed/push 属产品 `marketAnalysisLine.persist` 全链路、按 G2 能力层不 import 产品，
+  其切前基线由 `golden.test.ts` 钉住）、
+  `__fixtures__/eventWatchGoldenVocabulary.json`（切前装配注入的合并词表输入夹具，由产品装配落盘；
+  本包按 G7 不能 import 其它能力词表片段，期望值仍只来自 `golden/`）、
   `baseRuntime.test.ts`（运行期断言：base 方法经 `AnalysisHookRegistry` 合并注册后，触发认领、
   提示词、快照与输出校验均从能力 base 走通）。
 
