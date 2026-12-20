@@ -9,7 +9,7 @@
  */
 
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAnalysisDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { eventWatchSourceEntries } from './sources/entries'
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
@@ -48,15 +48,20 @@ export type EventWatchCapabilityManifest = Readonly<{
   internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
   jobs: readonly Readonly<{ id: string }>[]
   notifications?: CapabilityNotificationsDeclaration
+  analysis?: CapabilityAnalysisDeclaration
 }>
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
   id: 'event-watch',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
   dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
   notifications: Object.freeze({ events: eventWatchNotificationEvents }),
+  /** 分析钩子槽位贡献（`analysis/hooks.ts`）；第 2 类各批次按能力填入槽位。 */
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'eventWatchAnalysisHookContributions' })
+  }),
   sources: eventWatchSourceEntries,
   jobs: Object.freeze([Object.freeze({ id: CALENDAR_RELEASE_ANALYSIS_JOB })]),
   settings: Object.freeze([

@@ -201,7 +201,10 @@
 - 日历线分析相关口径：`calendarProfile.ts` / `calendarQuestions.ts`（日历解读档位与题面）、
   `macroReleaseTriggerFacts.ts`（发布解读触发事实）、`marketAnalysisCalendarUpdateTrigger.ts`
   （日历更新→分析触发策略）、`analysisVocabulary.ts`（本包分析词表片段）、
-  `analysisTimelineBroadcast.ts`（日历播报时间轴行：已发布/复盘尝试两把读口的映射与读取，旧路径为转发壳）。
+  `analysisTimelineBroadcast.ts`（日历播报时间轴行：已发布/复盘尝试两把读口的映射与读取，旧路径为转发壳）、
+  `hooks.ts`（能力分析钩子槽位贡献：`triggerKeys` / `readableNames` / `caveats` / `contextMetrics` /
+  `contentChecks` / `profiles` / `dialogue` / `agentRole`，manifest 的 `analysis.hooks` 指向它，根入口转出数组；
+  `selfReview` 暂无日历专属实现，生成物由 Agent 框架统一落）。
 
 ### `store/`
 

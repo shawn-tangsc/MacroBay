@@ -492,3 +492,4 @@ export {
   type CalendarBroadcastTriggerMode,
   type RendererBroadcastEntry
 } from './analysis/analysisTimelineBroadcast'
+export { eventWatchAnalysisHookContributions } from './analysis/hooks'
