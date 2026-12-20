@@ -65,3 +65,16 @@ export { type OfficialSourceOverride, type OfficialSourceOverrideStore, type Off
 export { type CredentialFreeCalendarProvider, credentialFreeCalendarProviders, macroCalendarProviderAutoEnrollmentPolicy, isCredentialFreeCalendarProvider, autoEnrollCalendarProviders } from './macroCalendarProviderAutoEnrollment'
 export { type MacroCalendarProviderRuntime, createMacroCalendarProviderRuntime } from './macroCalendarProviderRuntime'
 export { isRecord, hasOnly, hasRequired, isExact, isProviderId, isNonNegativeSafeInteger, isCanonicalOptional, isEmpty, isProviderInput, isSaveProviderInput, providerUnavailable, providerUnavailableAction, dashboardConnectionUnavailable, safeProviderPage, safeProviderSchedule, safeProvider, safeProviderAction, safeDashboardConnection, safeBlsEmploymentRefresh, isRefreshInput, safeFedFomcRefresh, safeBlsEmploymentSchedule, safeManualPreview, safeManualImport, isReleaseTimeInput, isClearReleaseTimeInput, isClearManualValueInput, isSetManualValueInput } from './macroCalendarResultGuards'
+
+// 日历域第四批实现（2026-12-20）
+export { type ConsensusProvenance, type ConsensusBucket, type ConsensusCandidate, type ConsensusCheck, requiredFieldsByProvenance, checkConsensusCandidate, weightedMedianFromBuckets } from './marketConsensusFromBuckets'
+export { type PolymarketConsensusReading, type PolymarketFetchText, polymarketPeriodToken, polymarketSlugFor, readPolymarketConsensus, parseBucketBounds, polymarketConsensusPolicy } from './polymarketConsensus'
+export { calendarReleaseRunOutcome } from './calendarReleaseRunOutcome'
+export { type EvidenceGroupAskBot, type EvidenceGroupRequest, CALENDAR_EVIDENCE_GROUP_PREFIX, calendarEvidenceGroupPolicy, evidenceGroupMembers, evidenceGroupTitleOf, EVIDENCE_GROUP_NOTICE_MAX_CHARS, evidenceGroupNoticeOf, evidenceGroupNameOf, requestEvidenceGroup, evidenceGroupMemberTitles } from './calendarEvidenceGroup'
+export { writeOptionsExpiryMonthSchedule, readOptionsExpiryMonthSchedule } from './options-expiry/optionsExpiryMonthScheduleStore'
+export { writeOptionsExpirySnapshots, readLatestOptionsExpirySnapshots, purgeOptionsExpirySnapshots } from './options-expiry/optionsExpirySnapshotStore'
+export { type MonthFallbackLogGate, monthFallbackLogIntervalMs, createMonthFallbackLogGate } from './ipc/monthFallbackLogGate'
+export { type MarketCalendarLinkEvidence, type MarketCalendarEvidenceObserver, marketCalendarPublicPagingPolicy, marketCalendarProviderId, marketCalendarLegacyProviderId, marketCalendarSourceName, createMarketCalendarPublicQueryService } from './0xrouter-calendar/marketCalendarPublicQueryService'
+export { type CalendarRefreshFailureCode, type CalendarRefreshFailureNotice, CALENDAR_REFRESH_NO_CODE_VARIANT, MARKET_CALENDAR_REFRESH_SOURCE_LABEL, calendarRefreshVariant, readerCalendarDay, buildCalendarRefreshFailureRequest, notifyCalendarRefreshFailed } from './0xrouter-calendar/marketCalendarRefreshNotifier'
+export { composeStoredManualCalendar } from './0xrouter-calendar/storedCalendarComposition'
+export { CalendarEndpointRefreshOutcomePolicy, createZeroXRouterCalendarManualRuntime, createStoredManualCalendar } from './0xrouter-calendar/zeroXRouterCalendarManualRuntime'

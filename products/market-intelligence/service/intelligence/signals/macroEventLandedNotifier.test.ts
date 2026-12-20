@@ -233,6 +233,7 @@ describe('macro event landed notifier', () => {
       }
     }
     walk(new URL('../macro-calendar/', import.meta.url))
+    walk(new URL('../../../../../capabilities/event-watch/macro-calendar/', import.meta.url))
     walk(new URL('./', import.meta.url))
     // One implementation, one call site: a second caller is how one release ends up announced twice.
     expect(callers).toHaveLength(1)
