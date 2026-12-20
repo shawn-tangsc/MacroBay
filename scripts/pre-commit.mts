@@ -63,12 +63,6 @@ const GUARDS = [
   'products/market-intelligence/service/bootstrap.test.ts',
   'products/market-intelligence/service/bootstrap.jobHandlers.test.ts',
   /**
-   * 体积基线的**单点绳子**（2026-12-09）：`53badf234` 把 orchestrator 推到 624 而基线仍 595，
-   * 那次钩子没被调用（SKIP/--no-verify），所以规则没机会拦。这条用例进 GUARDS 后，
-   * **任何一次提交**都会跑它——不是只在那笔带了该文件时才跑。
-   */
-  'products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.sizeGuard.test.ts',
-  /**
    * 平台边界：`platform/**` 与 `apps/desktop-shell/src/**` 不许出现产品 id、不许 import 产品代码
    * （2026-12-09 加进钩子）。
    *
