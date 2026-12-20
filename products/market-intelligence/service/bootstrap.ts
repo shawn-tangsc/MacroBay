@@ -52,7 +52,7 @@ import { readBriefingTimeline } from '@capabilities/briefing'
 import { createCalendarBroadcastReader } from '@capabilities/event-watch'
 import { registerDailyBriefingIpc } from '@capabilities/briefing'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
-import { mountSignalAnalysisReader } from './intelligence/signals/mountSignalAnalysisReader'
+import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
 import { registerIntelligenceAgentToolHandlers } from './intelligence/agent-capabilities/handlerRegistry'
 import type {
   CrossAssetOps,
