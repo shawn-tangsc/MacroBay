@@ -1,6 +1,6 @@
 import { createElement, useMemo } from 'react'
 
-import type { FundsLedgerUiChrome } from '@capabilities/funds-ledger/ui'
+import { useFundsLedgerText, type FundsLedgerUiChrome } from '@capabilities/funds-ledger/ui'
 
 import { toSignalAnalysisBadge } from '@capabilities/shared-contracts'
 import {
@@ -18,16 +18,19 @@ import { SignalReadIssue } from '../shared/SignalReadIssue'
  */
 export function useProductFundsLedgerChrome(): FundsLedgerUiChrome {
   const resolveText = useProductTextKey()
+  const resolveFundsLedgerText = useFundsLedgerText()
   const { resolve: resolveDerivativesText } = useDerivativesText()
   /**
-   * 产品表在前、衍生品包内表回落：T1 后分析句的键（`signalAnalysis.*` / `triggerStatus.*` /
-   * `failureReasons.*`）住在能力包码表，产品的 `useProductTextKey` 对它们命中 0、返回空串。
-   * 资金卡的分析句与信号详情里的「分析到哪一步」行都要能从包内表读出来；其余键仍走产品表。
+   * 三层表：产品表在前、资金包内表其次、衍生品包内表最后。
+   * - 资金包的键（`capitalConditions.signalDetailGroup*` / `…Rule` / `…Window` / `…Cumulative` /
+   *   `…Coverage` / `…TradingDay` / `…ObservedAt`、`signalDetailDialogTitle`）随卡搬进 `funds-ledger/i18n`；
+   * - 衍生品的键（`signalAnalysis.*` / `triggerStatus.*` / `failureReasons.*`）住在 derivatives 包；
+   * - 其余产品键仍走产品表。
    */
   const resolveAnyText = useMemo(
     () => (key: string, params?: Readonly<Record<string, string | number>>) =>
-      resolveText(key, params) || resolveDerivativesText(key, params),
-    [resolveText, resolveDerivativesText]
+      resolveText(key, params) || resolveFundsLedgerText(key, params) || resolveDerivativesText(key, params),
+    [resolveText, resolveFundsLedgerText, resolveDerivativesText]
   )
   return useMemo<FundsLedgerUiChrome>(() => ({
     renderZodiacMark: () => createElement(IdentityBadge, { ...cardZodiacIdentityFor({ moduleId: 'capital' }, resolveText), glyphOnly: true }),
