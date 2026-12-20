@@ -12,7 +12,7 @@ import { runCapitalConditionsSourceNow } from '../../features/industry/capital-c
 import { AgentPortal } from './AgentPortal'
 import { useCryptoActivation } from './useCryptoActivation'
 import { marketIntelligenceAgents } from './agentPortalModel'
-import { cellEnabledClient } from '../../shared/ipc/cellEnabledClient'
+import { cellEnabledClient } from '@capabilities/data-sources/ui'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { DailyBriefingPage } from '@capabilities/briefing/ui'
 import { settingsHubEntryFromShellNavigation } from './settingsHubEntry'

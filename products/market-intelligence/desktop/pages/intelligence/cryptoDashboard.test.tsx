@@ -588,7 +588,6 @@ describe('crypto intelligence dashboard', () => {
      * 页面里出现的只是 `import type`。新注入一个客户端就要登记在这里，否则会被当成「页面自己连网」。
      */
     const injectedClientImports = [
-      '../../shared/ipc/cellEnabledClient',
       // 持仓 hook 的信号读口默认值：产品侧共享客户端，页面挂载处直接注入（旧壳已删）。
       '../../shared/ipc/moduleSignalClient',
     ]
