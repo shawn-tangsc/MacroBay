@@ -28,7 +28,7 @@ import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
 import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'
 import { getCellEnabledStore, registerCellEnabledIpc } from './registerCellEnabledIpc'
 import { getCoreIndicatorSourcePrefsStore, registerCoreIndicatorSourcePrefsIpc } from './registerCoreIndicatorSourcePrefsIpc'
-import { registerOxCalendarTaskIpc } from './registerOxCalendarTaskIpc'
+import { registerOxCalendarTaskIpc } from '@capabilities/event-watch'
 import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/browser'
 import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCalendarScheduleJobRuntime'
 

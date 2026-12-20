@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
-import { registerOxCalendarTaskIpc } from './registerOxCalendarTaskIpc'
+import { registerOxCalendarTaskIpc } from './oxCalendarTaskIpc'
 
 /**
  * 丑牛四个任务的手动入口（用户 2026-12-15 06:1x：殿上「立即分析」下拉的测试按钮）。
