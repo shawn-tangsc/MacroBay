@@ -15,6 +15,7 @@ import {
 } from '@capabilities/intelligence/ui'
 
 const DETAIL_CSS = join(__dirname, '../../../../../../../capabilities/intelligence/ui/zodiacHall/newsAnalysisDetail/newsAnalysisDetail.css')
+const DETAIL_SOURCE = join(__dirname, '../../../../../../../capabilities/intelligence/ui/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx')
 
 /**
  * 详情页 v2 判据（用户 2026-12-13，原型 v2）：
@@ -314,14 +315,14 @@ describe('分隔符走文案（英文界面不许出现全角标点）', () => {
 
 describe('内容页不许出现的内部名字（守卫）', () => {
   it('组件源码里没有 runId / 版本号 / 失败码 / 重试计数', () => {
-    const source = readFileSync(join(__dirname, 'NewsAnalysisDetailContent.tsx'), 'utf8')
+    const source = readFileSync(DETAIL_SOURCE, 'utf8')
     for (const forbidden of ['runId', 'eventGroupId', 'itemId', 'storyKey', 'prompt_version', 'policy_version', 'skill_version', 'failure_code', 'retry']) {
       expect(source, `内容组件不许出现 ${forbidden}`).not.toContain(forbidden)
     }
   })
 
   it('内容组件不 import 任何入口壳', () => {
-    const source = readFileSync(join(__dirname, 'NewsAnalysisDetailContent.tsx'), 'utf8')
+    const source = readFileSync(DETAIL_SOURCE, 'utf8')
     for (const name of ['TaskDetailDrawer', './ZodiacHall', 'zodiacHallDetailRegistry', 'zodiacHallDetailDefaults', 'ZodiacHallContainer']) {
       expect(source, `内容组件不许 import ${name}`).not.toContain(name)
     }

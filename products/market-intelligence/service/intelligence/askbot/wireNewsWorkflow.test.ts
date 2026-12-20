@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMonkeyNewsWorkStore } from '../monkey-work/monkeyNewsWorkStore'
+import { createMonkeyNewsWorkStore, parseLabelled } from '@capabilities/intelligence'
 import { wireNewsWorkflow, itemIdOf } from './wireNewsWorkflow'
-import { parseLabelled } from './newsWorkflow'
 
 /**
  * 申猴新闻链的装配（Chief 2026-12-11 派）：注册 `news` + 每单写一行 `monkey_news_work`。

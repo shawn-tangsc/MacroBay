@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatTokenCount } from './tokenCount'
+import { formatTokenCount } from '@capabilities/intelligence/ui'
 
 describe('formatTokenCount：按 1000 进位', () => {
   it('千以下写整数，千、百万、十亿逐级进位', () => {

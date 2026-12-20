@@ -21,7 +21,7 @@ import {
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { MarketAnalysisTimelineReadFailure } from '../../shared/ipc/marketAnalysisTimelineReadFailure'
 import { listFailedRuns } from '../../shared/ipc/marketAnalysisFailedRunClient'
-import { requestNewsInterpretation, type NewsInterpretationRequestView } from '../../shared/ipc/newsInterpretationClient'
+import { requestNewsInterpretation, type NewsInterpretationRequestClientView as NewsInterpretationRequestView } from '@capabilities/intelligence/ui'
 
 export type AnalysisSelectionState = 'none' | 'loading' | 'ready' | 'unavailable'
 // 两个请求态类型住在请求状态机那一侧；这里再导出，既有调用点不用改 import。

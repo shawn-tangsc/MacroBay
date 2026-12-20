@@ -3,7 +3,7 @@ import type { AnalysisTimelineRefreshPolicy } from './analysisTimelineRefreshPol
 import type {
   MarketAnalysisAttempt, MarketAnalysisTimelineClient, MarketAnalysisTimelineEntry
 } from '../../shared/ipc/marketAnalysisTimelineClient'
-import type { NewsInterpretationRequestView } from '../../shared/ipc/newsInterpretationClient'
+import type { NewsInterpretationRequestClientView as NewsInterpretationRequestView } from '@capabilities/intelligence/ui'
 import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
 import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 
