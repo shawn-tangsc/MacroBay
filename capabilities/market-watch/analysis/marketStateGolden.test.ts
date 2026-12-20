@@ -58,8 +58,11 @@ type PreValidation = Readonly<{
 type Comparison = Readonly<{
   cases: Readonly<Record<string, Readonly<{
     userPayloadByteEqual: boolean
-    removedSystemLines: readonly string[]
-    addedSystemLines: readonly string[]
+    capabilityRuleLines: readonly string[]
+    capabilityRuleLineIndices: readonly number[]
+    capabilitySectionLineCount: number
+    remainingPlatformLineCount: number
+    remainingPlatformLines: readonly string[]
   }>>>
 }>
 
@@ -122,7 +125,7 @@ describe('market-watch S2 golden：buildPrompt 收口与 messages 对拍', () =>
     expect(spec.systemRules?.some(rule => rule.includes('共享硬规则'))).toBe(false)
   })
 
-  it.each(input.cases.map(c => [c.id, c] as const))('%s：user 载荷逐字节相等，system 差异与对照表逐行相等', async (_id, c) => {
+  it.each(input.cases.map(c => [c.id, c] as const))('%s：user 载荷逐字节相等，能力交的旧领域规则逐字有序、平台剩余行已列清', async (_id, c) => {
     const pre = preMessages[c.id]!
     const post = await buildPostMessages(c)
     expect(post).toHaveLength(2)
@@ -131,19 +134,31 @@ describe('market-watch S2 golden：buildPrompt 收口与 messages 对拍', () =>
     // 1) user 载荷：切前/切后逐字节相等。
     expect(String(post[1]!.content)).toBe(pre[1]!.content)
     expect(comparison.cases[c.id]?.userPayloadByteEqual).toBe(true)
-    // 2) system：切前/切后行级差异与显式对照表一致（待架构师签，不静默改 golden）。
-    const preLines = pre[0]!.content.split('\n')
-    const postLines = String(post[0]!.content).split('\n')
-    const preSet = new Set(preLines)
-    const postSet = new Set(postLines)
-    expect(preLines.filter(line => !postSet.has(line))).toEqual(comparison.cases[c.id]?.removedSystemLines)
-    expect(postLines.filter(line => !preSet.has(line))).toEqual(comparison.cases[c.id]?.addedSystemLines)
-    // 3) 切后 system 确实带上能力自己的题面、切片与领域规则。
+    // 2) 能力 systemRules：与切前 system 里对应旧行逐字相等、顺序一致（§4.1.15 原文照搬、不改写、不删词）。
     const spec = await buildMarketStatePrompt(promptContext(c))
-    const system = String(post[0]!.content)
-    for (const section of spec.sections) expect(system).toContain(section.text)
-    for (const rule of spec.systemRules ?? []) expect(system).toContain(rule)
-    expect(system).toContain('字段结构如下')
+    const rules = spec.systemRules ?? []
+    const preLines = pre[0]!.content.split('\n')
+    expect(rules).toEqual(comparison.cases[c.id]?.capabilityRuleLines)
+    const ruleSet = new Set(rules)
+    const ruleLineIndices = preLines.map((line, index) => ruleSet.has(line) ? index : -1).filter(index => index >= 0)
+    expect(ruleLineIndices).toEqual(comparison.cases[c.id]?.capabilityRuleLineIndices)
+    expect(ruleLineIndices.length).toBe(rules.length)
+    // 3) 平台侧剩余行：切前 system 里不由能力规则/sections 提供的非空行，逐行列出以便平台侧补齐。
+    const sectionLines = new Set(spec.sections.flatMap(section => section.text.split('\n')))
+    const remaining = preLines.filter(line => line.trim() !== '' && !ruleSet.has(line) && !sectionLines.has(line))
+    expect(remaining.length).toBe(comparison.cases[c.id]?.remainingPlatformLineCount)
+    expect(remaining).toEqual(comparison.cases[c.id]?.remainingPlatformLines)
+  })
+
+  it('旧领域规则原文：三条带领域名的规则已补进 systemRules（原文照搬、位置与切前一致）', async () => {
+    const rules = MARKET_STATE_PROMPT_SYSTEM_RULES
+    expect(rules.some(rule => rule.startsWith('**权衡的形状是引用**'))).toBe(true)
+    expect(rules.some(rule => rule.startsWith('nextCatalysts 每条若指向'))).toBe(true)
+    expect(rules.some(rule => rule.startsWith('分析顺序必须是'))).toBe(true)
+    for (const c of input.cases) {
+      const spec = await buildMarketStatePrompt(promptContext(c))
+      expect(spec.systemRules).toEqual(rules)
+    }
   })
 })
 

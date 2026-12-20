@@ -194,9 +194,12 @@ describe('market-watch analysis hook contribution exemplar', () => {
     expect(extension).not.toHaveProperty('conclusion')
     expect(extension).not.toHaveProperty('knownFacts')
     expect(extension).not.toHaveProperty('evidenceRefs')
-    // 领域规则只含市场状态自己的判据（共振顺序、价格反应准入与覆盖率、背离），
-    // 共享规则/共享骨架由平台渲染层补齐。
-    expect(intraday?.systemRules).toContain('只用本次冻结证据里的读数判断市场状态：先证共振，再判性质，同步才往下判，落到观察点；判不出就写明缺哪条腿、样本不够还是过期，不补数、不猜方向。')
+    // 领域规则是切前 prompt 里带领域名的旧规则原文（权衡引用、价格反应准入与覆盖率、日历事件键、
+    // 背离、分析顺序）；共享规则/共享骨架由平台渲染层补齐。
+    expect(intraday?.systemRules).toHaveLength(9)
+    expect(intraday?.systemRules?.some(rule => rule.startsWith('**权衡的形状是引用**'))).toBe(true)
+    expect(intraday?.systemRules?.some(rule => rule.startsWith('nextCatalysts 每条若指向'))).toBe(true)
+    expect(intraday?.systemRules?.some(rule => rule.startsWith('分析顺序必须是'))).toBe(true)
     expect(intraday?.systemRules?.some(rule => rule.includes('marketReactionEligible'))).toBe(true)
     expect(intraday?.systemRules?.some(rule => rule.includes('divergences'))).toBe(true)
 
