@@ -91,6 +91,93 @@ describe('platform prompt renderer', () => {
     expect(domainWordViolations(source)).toEqual([])
     expect(domainWordViolations(`${source}\nconst bad = 'BTC'`)).toEqual(['BTC'])
   })
+
+  it('renders the news identity skeleton from output section + systemRules and the injected news payload', () => {
+    const schema = '{"what":{"actor":"<谁>"}}'
+    const newsSpec: AnalysisPromptSpec = {
+      profileId: 'news',
+      promptVersion: 'v1',
+      outputSchemaVersion: 1,
+      systemRules: ['新闻规则一。', '', '新闻规则二。'],
+      sections: [
+        { id: 'guide', text: '导读。' },
+        { id: 'output', text: `字段结构如下（字符串说明是类型说明，不能原样复制）：\n${schema}` }
+      ]
+    }
+    const newsSnapshot: EvidenceSnapshot = {
+      ...snapshot,
+      facts: [
+        {
+          factId: 'trigger-fact', domain: 'sentiment', subject: 'BTC', metric: 'news-sentiment',
+          value: 'bearish · 原文', unit: null, sourceId: 'news-source', sourceLabel: 'news-source',
+          observedAt: '2026-10-05T23:59:00.000Z', asOf, freshness: 'fresh', comparability: 'not-comparable',
+          evidenceRefId: 'news-ev'
+        },
+        {
+          factId: 'market-fact', domain: 'funding', subject: 'BTC', metric: 'funding-rate-percent',
+          value: 0.01, unit: 'percent', sourceId: 'market-source', sourceLabel: 'market-source',
+          observedAt: '2026-10-05T23:40:00.000Z', asOf, freshness: 'fresh', comparability: 'comparable',
+          evidenceRefId: 'market-ev'
+        }
+      ],
+      trigger: { source: 'news-source', itemId: 'item-1', factId: 'trigger-fact', evidenceRefId: 'news-ev' }
+    }
+    const messages = buildAnalysisMessages({
+      spec: newsSpec,
+      snapshot: newsSnapshot,
+      language: 'zh-CN',
+      vocabulary,
+      callbacks,
+      news: {
+        facts: newsSnapshot.facts,
+        isMarketFact: fact => fact.domain === 'funding',
+        isCalendarFact: () => false,
+        observedAtText: fact => `text:${fact.observedAt}`
+      }
+    })
+    const lines = String(messages[0]!.content).split('\n')
+    expect(lines[0]).toContain('新闻解读器')
+    expect(lines[0]).not.toContain('数字货币市场分析器')
+    expect(lines[1]).toContain('输出语言：中文（zh-CN）。')
+    expect(lines.slice(2, 4)).toEqual(['字段结构如下（字符串说明是类型说明，不能原样复制）：', schema])
+    expect(lines.slice(4)).toEqual(['新闻规则一。', '', '新闻规则二。'])
+    const system = String(messages[0]!.content)
+    expect(system).not.toContain('共享硬规则')
+    expect(system).not.toContain('{"conclusion"')
+    expect(system).not.toContain('导读。')
+
+    const payload = JSON.parse(String(messages[1]!.content)) as Record<string, unknown>
+    expect(Object.keys(payload)).toEqual([
+      'news', 'facts', 'marketFactRefs', 'calendarFactRefs', 'missingDomains', 'caveats', 'asOf', 'dataCutoff'
+    ])
+    expect(payload.news).toEqual({
+      evidenceRef: 'news-ev',
+      subject: 'BTC',
+      fact: 'bearish · 原文',
+      observedAtText: 'text:2026-10-05T23:59:00.000Z'
+    })
+    expect(payload.facts).toEqual([
+      {
+        factRef: 'f2', evidenceRef: 'news-ev', domain: 'sentiment', subject: 'BTC', metric: 'news-sentiment',
+        value: 'bearish · 原文', unit: null, observedAtText: 'text:2026-10-05T23:59:00.000Z'
+      },
+      {
+        factRef: 'f1', evidenceRef: 'market-ev', domain: 'funding', subject: 'BTC', metric: 'funding-rate-percent',
+        value: '+0.01%', unit: 'percent', observedAtText: 'text:2026-10-05T23:40:00.000Z'
+      }
+    ])
+    expect(payload.marketFactRefs).toEqual(['f1'])
+    expect(payload.calendarFactRefs).toEqual([])
+  })
+
+  it('refuses the news skeleton without injected payload material (fail-closed)', () => {
+    const newsSpec: AnalysisPromptSpec = {
+      profileId: 'news', promptVersion: 'v1', outputSchemaVersion: 1, sections: [{ id: 'output', text: '字段结构如下（字符串说明是类型说明，不能原样复制）：\n{}' }]
+    }
+    expect(() => buildAnalysisMessages({
+      spec: newsSpec, snapshot, language: 'zh-CN', vocabulary, callbacks
+    })).toThrow('analysis-news-prompt-input-missing')
+  })
 })
 
 const DOMAIN_WORD_PATTERN = /BTC|ETH|持仓|费率|背离|政策|舆情|日历/gu

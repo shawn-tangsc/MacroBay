@@ -34,7 +34,7 @@ const hooks: AnalysisCapabilityHooks = {
     ? { capabilityId: 'demo', analysisKind: 'market', analysisId: 'demo' }
     : undefined,
   buildPrompt: async () => ({
-    profileId: 'profile-1', promptVersion: 'v1', outputSchemaVersion: 1,
+    profileId: 'profile-1', promptVersion: 'v1', outputSchemaVersion: 3,
     sections: [{ id: 'profile', text: '题面。' }]
   }),
   buildSnapshot: async () => snapshot,
