@@ -18,7 +18,7 @@ import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolic
 import { signalRevisionPolicy } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSignalRunRetryPolicy'
 import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
-import { signalWakeCooldownPolicy } from '../analysis/signalWakeCooldown'
+import { signalWakeCooldownPolicy } from '@platform/ai/analysis-run/run/signalWakeCooldownPolicy'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { queuedSignalEvidence, type SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'

@@ -32,7 +32,7 @@ import type { AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai
 import type { AnalysisValidationVerdict } from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'
-import { logRulesNotApplicable } from './analysisRunDiagnostics'
+import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
 import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'

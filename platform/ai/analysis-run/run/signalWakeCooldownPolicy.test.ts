@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { decideSignalWake, signalWakeCooldownPolicy } from './signalWakeCooldown'
+import { decideSignalWake, signalWakeCooldownPolicy } from './signalWakeCooldownPolicy'
 
 /**
  * 唤起去重窗（用户 2026-12-10 方案 3 的第二层）：主判据是市场状态的状态机，

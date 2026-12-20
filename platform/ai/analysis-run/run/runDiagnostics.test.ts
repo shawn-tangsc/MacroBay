@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { analysisDiagnosticLog, resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
-import { persistRunWithDiagnostics } from './analysisRunDiagnostics'
+import { persistRunWithDiagnostics } from './runDiagnostics'
 
 /**
  * 存盘失败的**取证**（用户 2026-12-11：12 次分析全 `analysis-storage-failed`，日志里一条异常都没有）。
