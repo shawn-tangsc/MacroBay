@@ -6,10 +6,10 @@ import type { MarketIntelligencePublicQueryService } from '../public-query/publi
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { appendAnalysisEventEvidence } from './analysisEventEvidence'
-import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
+import { appendAnalysisEventEvidence } from '@capabilities/intelligence'
+import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from '@capabilities/intelligence'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from '@platform/ai/analysis-run/evidence/webEvidence'
-import { triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
+import { triggeredNewsForFreeze } from '@capabilities/intelligence'
 import { logMarketAnalysisContextDiagnostic } from './analysisContextDiagnostic'
 import {
   prepareSnapshot,

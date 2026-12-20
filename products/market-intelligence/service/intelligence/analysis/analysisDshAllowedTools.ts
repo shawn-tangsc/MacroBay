@@ -1,7 +1,7 @@
 import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platformWebTools'
 import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { newsVerificationToolNames } from './newsInterpretationTools'
+import { newsVerificationToolNames } from '@capabilities/intelligence'
 
 /**
  * 哪条分析档可以联网（Chief 2026-12-07 拍板：走仓内端口契约，不去配仓外 bot profile）。

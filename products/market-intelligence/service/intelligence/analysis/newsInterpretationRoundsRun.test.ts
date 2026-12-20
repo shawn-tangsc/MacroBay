@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { newsRoundQuestions } from './newsInterpretationRounds'
+import { newsRoundQuestions } from '@capabilities/intelligence'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { newsBrevityRules, runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
-import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
+import { newsAudienceFollowUpQuestion } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**

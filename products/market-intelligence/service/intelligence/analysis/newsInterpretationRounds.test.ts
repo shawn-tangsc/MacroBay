@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
   parseInvalidationAnswer, parseReadingAnswers, stripReadingLetters
-} from './newsInterpretationRounds'
+} from '@capabilities/intelligence'
 import { newsAudiencePolicy, resolveNewsAudienceText } from '@capabilities/briefing/browser'
 
 /**

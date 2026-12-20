@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { newsPushGateOf } from './analysisNewsPushGate'
+import { newsPushGateOf } from '@capabilities/intelligence'
 
 /**
  * 判读推送门槛（用户 2026-12-13：一条新闻最多一条推送，唯一路径是申猴判读）。
@@ -33,7 +33,7 @@ describe('newsPushGateOf', () => {
   })
 
   it('阈值不在这个文件里另写一份', () => {
-    const source = readFileSync(join(__dirname, 'analysisNewsPushGate.ts'), 'utf8')
+    const source = readFileSync(join(__dirname, '../../../../../capabilities/intelligence/analysis/analysisNewsPushGate.ts'), 'utf8')
     expect(source).not.toMatch(/>=\s*[379]\b/u)
     expect(source).not.toMatch(/===?\s*'high'/u)
   })
@@ -41,7 +41,7 @@ describe('newsPushGateOf', () => {
 
 describe('判读推送的去重键（用户 2026-12-13：统一 eventGroupId）', () => {
   it('新闻线的推送桶是事件组，不是 storyKey、不是 runId', () => {
-    const source = readFileSync(join(__dirname, 'newsAnalysisLine.ts'), 'utf8')
+    const source = readFileSync(join(__dirname, '../../../../../capabilities/intelligence/analysis/newsAnalysisLine.ts'), 'utf8')
     expect(source).toContain('bucket: run.eventGroupId')
     expect(source).not.toMatch(/bucket:\s*(?:storyKey|run\.id)/u)
   })

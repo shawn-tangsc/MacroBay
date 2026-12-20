@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from './analysisHash'
-import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
+import { createNewsInterpretationReader } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { createAnalysisRunService } from './analysisRunService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'

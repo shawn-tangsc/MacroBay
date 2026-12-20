@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { createAnalysisOrchestrator } from './analysisOrchestrator'
-import { isCalendarFact } from './analysisNewsReadingPredicate'
-import { selectNewsPromptFacts } from './newsPromptSlice'
-import { newsInterpretationRules, validateNewsInterpretation } from './newsValidation'
+import { isCalendarFact } from '@capabilities/intelligence'
+import { selectNewsPromptFacts } from '@capabilities/intelligence'
+import { newsInterpretationRules, validateNewsInterpretation } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

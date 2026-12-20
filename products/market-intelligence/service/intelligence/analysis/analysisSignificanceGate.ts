@@ -8,7 +8,7 @@ import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
 import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
 import { analysisRunLineOf, isGateEligible, isWeeklyRegimeTriggerKey } from './analysisTriggerSourcePolicy'
 import { isDailyMacroTriggerKey } from '@capabilities/market-watch/browser'
-import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'
+import { projectPreviousBaseline, type PreviousSignificanceBaseline } from '@capabilities/macro-research'
 import type { SignificanceBaseline, SignificanceSignal } from './significanceChangeMatcher'
 
 /**

@@ -2,16 +2,16 @@ import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 import { capitalProfile, capitalQuietProfile } from '@capabilities/funds-ledger/browser'
 import { sessionOpenProfile } from '@capabilities/market-open'
-import { calendarEventProfile } from './analysisSessionProfiles.calendar'
-import { ustRatesProfile } from './analysisSessionProfiles.ustRates'
-import { marketStateProfile } from './analysisSessionProfiles.marketState'
-import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
-import { fearGreedProfile } from './analysisSessionProfiles.fearGreed'
+import { calendarEventProfile } from '@capabilities/event-watch/browser'
+import { ustRatesProfile } from '@capabilities/macro-research'
+import { marketStateProfile } from '@capabilities/market-watch'
+import { marketStateWeeklyProfile } from '@capabilities/market-watch'
+import { fearGreedProfile } from '@capabilities/sentiment/browser'
 import { positioningProfile } from '@capabilities/derivatives/browser'
 
 // 一档一个文件（2026-12-09 拆分）：主文件只做聚合与导出，各档归各自的文件改。
 export { sessionOpenProfile, calendarEventProfile, ustRatesProfile, marketStateProfile, marketStateWeeklyProfile, capitalProfile, fearGreedProfile, positioningProfile }
-export { CALENDAR_QUESTION_FAMILIES } from './analysisSessionProfiles.calendar'
+export { CALENDAR_QUESTION_FAMILIES } from '@capabilities/event-watch/browser'
 
 /**
  * 多轮问答按档位**参数化**（用户 2026-12-06 23:0x）：酉鸡（盘口）、辰龙（发布解读）、

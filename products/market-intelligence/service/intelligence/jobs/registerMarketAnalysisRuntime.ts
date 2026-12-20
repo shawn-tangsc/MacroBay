@@ -8,8 +8,8 @@ import type {
 /** 诊断标记的格式化仍从这里导出：既有调用方与用例不用改 import。 */
 export { formatMarketAnalysisContextDiagnostic } from '../analysis/analysisContextDiagnostic'
 import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
-import { regimeVerificationObservationOf } from '../analysis/regimeVerificationObservation'
-import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '../analysis/verificationObservations'
+import { regimeVerificationObservationOf } from '@capabilities/market-watch'
+import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '@capabilities/market-watch'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
@@ -33,13 +33,13 @@ import { registerCalendarReleaseAnalysisScanFromRuntime } from '../macro-calenda
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
 import { calendarReleaseRunOutcome } from '../macro-calendar/calendarReleaseRunOutcome'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
-import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '../analysis/analysisAttemptVerdict'
+import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '@capabilities/intelligence'
 import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPreparation'
 import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
 import { createNewsInterpretationGroupEnsurer } from './newsInterpretationGroupEnsurer'
-import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
+import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
 import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationWiring'
-import { ensureBodyOf, type NewsBodyEnrichment } from '../analysis/analysisNewsBodyEnsure'
+import { ensureBodyOf, type NewsBodyEnrichment } from '@capabilities/intelligence'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
@@ -56,8 +56,8 @@ import type { AnalysisKind } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
-import { createPredictionVerificationService } from '../analysis/predictionVerificationService'
-import type { PredictionVerificationObservation } from '../analysis/predictionVerificationService'
+import { createPredictionVerificationService } from '@capabilities/market-watch'
+import type { PredictionVerificationObservation } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
@@ -67,14 +67,14 @@ import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { join } from 'node:path'
 import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
 import { createNewsDeepReviewStoreOrUndefined } from '../store/newsDeepReviewStore'
-import { createNewsReadingHistoryLookup } from '../analysis/newsReadingHistoryStore'
+import { createNewsReadingHistoryLookup } from '@capabilities/intelligence'
 import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabilities/intelligence'
 import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from './analysisNewsPushMagnitudeWiring'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
-export { buildMarketAnalysisVerificationObservations } from '../analysis/verificationObservations'
+export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
 
 export type MarketAnalysisRuntime = Readonly<{
   repository: MarketAnalysisRepository
@@ -120,7 +120,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 读者当前语言；分析正文按它在提交时决定用哪种语言书写。 */
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 重点舆情读取器；缺省时该域记 `news-sentiment-unavailable`，不把「没有舆情」当「没有新闻」。 */
-  newsSentimentQuery?: import('../analysis/analysisNewsSentimentEvidence').AnalysisNewsSentimentQuery
+  newsSentimentQuery?: import('@capabilities/intelligence').AnalysisNewsSentimentQuery
   /** 触发判定用的单条情绪判定读取器（见 `analysisItemSeverity`）；缺省时严重度停在 medium，不冒充重要。 */
   latestNewsSentiment?: (itemId: string, asOf: string) => import('@capabilities/intelligence').NewsSentimentRecord | undefined
   /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */

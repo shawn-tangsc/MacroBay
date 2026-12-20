@@ -5,7 +5,7 @@ import {
   cleanNewsSourceName, newsPublicationTextOf, stripJudgementLead, stripMarkdownLinks,
   newsEventTimeText, newsInterpretationReceivedLine, newsInterpretationSectionOrder,
   newsInterpretationSectionTitles, newsInterpretationShapeRule, renderNewsInterpretationText
-} from './newsInterpretationTemplate'
+} from '@capabilities/intelligence'
 
 /**
  * 舆情解读的最终标准文案（用户 2026-12-07）：

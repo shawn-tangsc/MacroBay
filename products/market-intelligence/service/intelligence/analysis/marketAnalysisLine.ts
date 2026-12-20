@@ -8,8 +8,8 @@ import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisMo
 import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import { buildAnalysisSummary, buildPredictionRecords, buildPublishedTimeline } from './analysisRecordBuilders'
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
-import { weeklyRegimePredictionOf } from './weeklyRegimePrediction'
-import { nextWeeklyRegimeDueAt } from './weeklyRegimeDueAt'
+import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
+import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
 import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
 
 /**

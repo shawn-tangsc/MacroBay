@@ -5,7 +5,7 @@ import { analysisDshAllowedToolsFor, newsSentimentAllowedToolsOfRole } from './a
 import {
   logNewsToolAudit, newsToolAuditOf, newsVerificationInstruction, newsVerificationToolNames,
   newsVerificationWriteToolsOf
-} from './newsInterpretationTools'
+} from '@capabilities/intelligence'
 
 /**
  * 申猴自己查（用户 2026-12-09）：只读工具白名单、核实指令、工具审计三件。

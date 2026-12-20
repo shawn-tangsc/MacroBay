@@ -3,7 +3,7 @@ import type { AnalysisChange } from '../analysis/eventGroupService'
 import { hashMarketAnalysisJson } from '../analysis/analysisHash'
 import {
   decideItemTriggerSeverity, isNewsSeveritySource, readLatestNewsSentiment
-} from '../analysis/analysisItemSeverity'
+} from '@capabilities/intelligence'
 import { readString, resolveItemDomain, safeJson } from './analysisRuntimePayload'
 import type { PersistedNewsItemRead, PersistedNewsItemReader } from '../store/persistedNewsItemReader'
 

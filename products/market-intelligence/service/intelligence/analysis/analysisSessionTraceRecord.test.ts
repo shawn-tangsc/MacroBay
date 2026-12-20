@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { marketStateProfile } from './analysisSessionProfiles'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
+import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
 import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
 import { runSessionOpenDialogueForRun } from './analysisSessionDialogueExecution'
-import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
+import { marketStateWeeklyProfile } from '@capabilities/market-watch'
 
 /**
  * 子鼠详情页要的两块：逐问痕迹与判读状态（用户 2026-12-15：「这里实现然后注册上去」）。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { nextWeeklyRegimeDueAt, weeklyRegimeHorizonMs } from './weeklyRegimeDueAt'
+import { nextWeeklyRegimeDueAt, weeklyRegimeHorizonMs } from '@capabilities/market-watch'
 import { predictionErrorClassOf, isCodeFillableErrorClass } from './predictionErrorClass'
 import { codeFillablePredictionErrorClasses, predictionErrorClasses } from '@capabilities/briefing/browser'
 

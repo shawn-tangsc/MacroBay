@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createZodiacHall, createZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
-import { recordDragonHallEntry } from './analysisDragonHallEntry'
+import { recordDragonHallEntry } from '@capabilities/macro-research'
 
 /**
  * 殿写入（2026-12-09）：只写指针、重做按约定、写失败不拖垮分析。

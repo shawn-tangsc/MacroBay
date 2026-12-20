@@ -4,7 +4,7 @@ import {
   createInMemoryMetricDeviationAnalysisStorage,
   createMetricDeviationAnalysisStore,
   metricDeviationAnalysisKey
-} from './metricDeviationAnalysisStore'
+} from '@capabilities/macro-research'
 
 const row = {
   metricKey: 'US.CORE_PCE.SA.YOY',

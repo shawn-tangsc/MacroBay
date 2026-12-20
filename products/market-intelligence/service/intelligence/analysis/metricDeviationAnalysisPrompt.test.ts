@@ -4,7 +4,7 @@ import {
   buildMetricDeviationAnalysisInput,
   buildMetricDeviationAnalysisPrompt,
   metricDeviationAnalysisInputKeys
-} from './metricDeviationAnalysisPrompt'
+} from '@capabilities/macro-research'
 
 const fact = {
   period: '2026-10',

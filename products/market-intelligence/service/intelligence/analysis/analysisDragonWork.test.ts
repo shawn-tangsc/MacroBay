@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { dragonGapCodes, dragonPricingOf, dragonSurpriseOf, dragonWorkOf, isDragonGapCode } from './analysisDragonWork'
-import { calendarEventProfile } from './analysisSessionProfiles.calendar'
+import { dragonGapCodes, dragonPricingOf, dragonSurpriseOf, dragonWorkOf, isDragonGapCode } from '@capabilities/macro-research'
+import { calendarEventProfile } from '@capabilities/event-watch/browser'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 
 /**

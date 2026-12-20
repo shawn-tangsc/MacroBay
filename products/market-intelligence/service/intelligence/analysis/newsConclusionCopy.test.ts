@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
-import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
-import { parseDeepReviewAnswer } from './newsInterpretationRounds'
+import { newsPushBodyOf, newsTitleOf } from '@capabilities/intelligence'
+import { parseDeepReviewAnswer } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

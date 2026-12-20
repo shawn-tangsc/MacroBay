@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MacroIndicatorDeviationFact } from '../macro-calendar/macroIndicatorDeviationFact'
-import { createMetricDeviationAnalysisService } from './metricDeviationAnalysisService'
+import { createMetricDeviationAnalysisService } from '@capabilities/macro-research'
 import {
   createInMemoryMetricDeviationAnalysisStorage,
   createMetricDeviationAnalysisStore
-} from './metricDeviationAnalysisStore'
+} from '@capabilities/macro-research'
 
 const fact: MacroIndicatorDeviationFact = {
   metricKey: 'US.CORE_PCE.SA.YOY' as MacroIndicatorDeviationFact['metricKey'],

@@ -6,9 +6,9 @@ import { createAnalysisOrchestrator, marketAnalysisInvocationPolicy } from './an
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from '@platform/ai/analysis-run/run/upstreamRetry'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
-import { buildNewsIdentityLine } from './analysisNewsIdentityLine'
+import { buildNewsIdentityLine } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { newsIdentityRejectionOf } from './analysisNewsIdentityRule'
+import { newsIdentityRejectionOf } from '@capabilities/intelligence'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
-import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
+import { marketStateWeeklyProfile } from '@capabilities/market-watch'
+import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
 
 /**
  * 「判不出」时那两行怎么写（用户 2026-12-14 真机：建议与避免**一字不差**地写着

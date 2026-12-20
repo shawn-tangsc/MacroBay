@@ -2,12 +2,12 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
-import { newsObservedAtText } from './newsTimeText'
-import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSummary } from './newsFactSummary'
+import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from '@capabilities/intelligence'
+import { newsObservedAtText } from '@capabilities/intelligence'
+import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSummary } from '@capabilities/intelligence'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { newsQualityCriteria } from '@capabilities/intelligence'
-import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
+import { newsInterpretationShapeRule } from '@capabilities/intelligence'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { predictionVerificationPolicy } from '../analysis/predictionVerificationService'
+import { predictionVerificationPolicy } from '@capabilities/market-watch'
 import { crossAssetAnalysisRanges, crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 
 describe('cross-asset analysis windows', () => {

@@ -19,9 +19,9 @@ import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import { analysisInvocationPolicy as marketAnalysisInvocationPolicy, mapInvocationError } from '@platform/ai/analysis-run/run/invocationPolicy'
 import type { AnalysisLinePersistDeps } from './analysisLineRegistry'
 import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
-import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from '@capabilities/intelligence'
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
-import { withFearGreedWork } from './analysisFearGreedWork'
+import { withFearGreedWork } from '@capabilities/sentiment'
 import { resolveAnalysisRunFailureDetail } from '@platform/ai/analysis-run/run/failureDetail'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from '@platform/ai/analysis-run/run/upstreamRetry'
@@ -33,7 +33,7 @@ import { slotInstantAtOrBefore } from '@capabilities/market-open'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
-import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
+import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
@@ -106,7 +106,7 @@ export type AnalysisOrchestratorDeps = Readonly<{
    * 舆情档那条新闻的身份（标题/来源/发布时间）。读不到返回 `undefined`——那时提示词不写身份，
    * 校验也不拿它当判据；**不许编一个身份**。
    */
-  readTriggeredNews?: (itemId: string) => import('./analysisTriggerNews').AnalysisTriggerNews | undefined
+  readTriggeredNews?: (itemId: string) => import('@capabilities/intelligence').AnalysisTriggerNews | undefined
   /**
    * 上一期的历史库读口（用户 2026-12-14 批）：**运行时建一次**、随 deps 传给判读链，判读链自己不开库。
    * 缺省＝只在当次快照里找同期观测（老行为，退回去也不报错）。

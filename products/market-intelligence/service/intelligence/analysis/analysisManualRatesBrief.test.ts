@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { manualRatesBriefHeader, manualRatesBriefLines } from './analysisManualRatesBrief'
+import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/macro-research'
 
 /**
  * 手动宏观解读的「当前读数与门槛」对照（Chief 2026-12-07 拍板）。

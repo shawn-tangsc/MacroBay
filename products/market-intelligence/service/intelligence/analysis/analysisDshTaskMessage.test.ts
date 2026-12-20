@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
-import { validateNewsInterpretation } from './newsValidation'
+import { validateNewsInterpretation } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'

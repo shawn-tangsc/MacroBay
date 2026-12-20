@@ -4,7 +4,7 @@ import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
-import { newsInterpretationRules, toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
+import { newsInterpretationRules, toSummaryParagraphs, validateNewsInterpretation } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { projectPreviousBaseline } from './previousSignificanceBaseline'
+import { projectPreviousBaseline } from '@capabilities/macro-research'
 
 const asOf = '2026-10-09T00:00:00.000Z'
 

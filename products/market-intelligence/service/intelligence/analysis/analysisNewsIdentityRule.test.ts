@@ -4,8 +4,8 @@ import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import {
   NEWS_EXCERPT_LIMIT, applyNewsIdentityFallback, checkNewsIdentity, identityRuleForCheck, newsIdentityRejectionOf,
   newsIdentityRuleOf as baseNewsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine
-} from './analysisNewsIdentityRule'
-import { buildNewsIdentityLine as baseBuildNewsIdentityLine, newsSourceLabelOf as baseNewsSourceLabelOf } from './analysisNewsIdentityLine'
+} from '@capabilities/intelligence'
+import { buildNewsIdentityLine as baseBuildNewsIdentityLine, newsSourceLabelOf as baseNewsSourceLabelOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 const catalog = productSourceCatalogReader

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { AnalysisSummary, EvidenceSnapshot, EventGroup, Prediction, PredictionVerification } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
-import { createPredictionVerificationService } from '../analysis/predictionVerificationService'
-import { weeklyRegimePredictionOf } from '../analysis/weeklyRegimePrediction'
-import { nextWeeklyRegimeDueAt } from '../analysis/weeklyRegimeDueAt'
+import { createPredictionVerificationService } from '@capabilities/market-watch'
+import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
+import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

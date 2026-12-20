@@ -4,7 +4,7 @@ import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
 import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
-import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from './analysisDragonWork'
+import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
 import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'

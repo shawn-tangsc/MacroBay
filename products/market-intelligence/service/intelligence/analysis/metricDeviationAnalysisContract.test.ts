@@ -5,7 +5,7 @@ import {
   metricDeviationAnalysisShape,
   metricDeviationFailureReasons,
   validateMetricDeviationAnalysis
-} from './metricDeviationAnalysisContract'
+} from '@capabilities/macro-research'
 
 const fact = {
   actual: '3.3%',

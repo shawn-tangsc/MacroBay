@@ -21,8 +21,8 @@ import { containsUnsafeOutput, formatUnsafeOutputRedaction, isPlainRecord, redac
 export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
 export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
 import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
-import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
-import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
+import { marketStateTriggerLegVerdict } from '@capabilities/market-watch'
+import { newsSentimentTriggerFactVerdict } from '@capabilities/intelligence'
 import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
@@ -42,7 +42,7 @@ import {
   divergenceDefectOf,
   isAnalysisDivergenceBlock,
   type AnalysisDivergenceStance
-} from './analysisDivergenceConsistency'
+} from '@capabilities/market-watch'
 
 export type FrozenAnalysisEvidence = Readonly<{
   facts: readonly Pick<AgentFact, 'factId' | 'evidenceRefId' | 'metric' | 'domain' | 'subject' | 'comparability' | 'freshness' | 'value' | 'observedAt'>[]

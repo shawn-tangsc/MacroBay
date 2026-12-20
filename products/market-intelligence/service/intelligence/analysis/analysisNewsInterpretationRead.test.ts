@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, AnalysisSummary, EventGroup } from '@capabilities/briefing/browser'
-import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
+import { createNewsInterpretationReader } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

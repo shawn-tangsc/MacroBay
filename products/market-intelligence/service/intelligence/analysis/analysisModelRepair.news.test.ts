@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import { newsInterpretationRules } from './newsValidation'
+import { newsInterpretationRules } from '@capabilities/intelligence'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 
 /**

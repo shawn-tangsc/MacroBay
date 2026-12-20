@@ -5,7 +5,7 @@ import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabili
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
 import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
-import type { AnalysisTriggerNewsResolution } from './analysisTriggerNews'
+import type { AnalysisTriggerNewsResolution } from '@capabilities/intelligence'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'

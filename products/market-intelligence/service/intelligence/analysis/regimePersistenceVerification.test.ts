@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createPredictionVerificationService } from './predictionVerificationService'
+import { createPredictionVerificationService } from '@capabilities/market-watch'
 
 /**
  * 第四个谓词族 `regime_persisted(<档位>)`（技术方案 186 §4）：到期那一刻，档位还是不是这一档。

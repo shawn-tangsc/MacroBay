@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
-import { createNewsInterpretationEndpoints } from './analysisNewsInterpretationRequest'
+import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from './analysisHash'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'

@@ -12,7 +12,7 @@ import type {
   AnalysisLineValidationResult as PlatformAnalysisLineValidationResult
 } from '@platform/ai/analysis-run/line/contracts'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
-import type { AnalysisTriggerNews } from './analysisTriggerNews'
+import type { AnalysisTriggerNews } from '@capabilities/intelligence'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'

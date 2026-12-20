@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
-import { marketStateProfile } from './analysisSessionProfiles.marketState'
-import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
+import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
+import { marketStateProfile } from '@capabilities/market-watch'
+import { marketStateWeeklyProfile } from '@capabilities/market-watch'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 
 /**

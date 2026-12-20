@@ -4,8 +4,8 @@ import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
-import { newsPromptSlicePolicy, selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
-import { validateNewsInterpretation } from './newsValidation'
+import { newsPromptSlicePolicy, selectNewsPromptFacts, selectNewsRelevantReadings } from '@capabilities/intelligence'
+import { validateNewsInterpretation } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

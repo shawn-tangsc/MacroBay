@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import {
   newsFactSummaryContext, newsFactSummaryPolicy, usableNewsFactSummary
-} from './newsFactSummary'
+} from '@capabilities/intelligence'
 
 /**
  * 事实段（本机小模型抽取）在解读链路上的三条判据（用户 2026-12-09 分工）：
