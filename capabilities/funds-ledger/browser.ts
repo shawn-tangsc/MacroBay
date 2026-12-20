@@ -95,3 +95,4 @@ export {
   type FundsLedgerCardText,
   type FundsLedgerTextLanguage
 } from './i18n/tables'
+export { capitalFlowNotificationCopy } from './i18n/capitalFlowNotificationCopy'

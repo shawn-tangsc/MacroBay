@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence/browser'
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { projectCapital } from './marketAnalysisContextProjection'
+import { projectCapital } from '@capabilities/funds-ledger'
 
 const asOf = '2026-10-30T12:00:00.000Z'
 const at = (hoursAgo: number) => new Date(Date.parse(asOf) - hoursAgo * 3_600_000).toISOString()

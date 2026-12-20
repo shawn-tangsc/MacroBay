@@ -2,7 +2,6 @@ import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hoo
 import type { AgentEvidenceRef, AgentFact, EvidenceSnapshot, SourceHealthFlag } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import {
-  fact,
   observation,
   safeProject,
   safeQuery,
@@ -16,8 +15,8 @@ import {
   readCrossAssetSnapshots
 } from '@capabilities/market-watch'
 import type { CrossAssetRange, CrossAssetSnapshot, MarketDivergenceResult } from '@capabilities/market-watch/browser'
-import { computeEtfCumulativeFlow } from '../contracts/etfFlows'
 import type { CapitalConditionsSnapshotResult } from '../contracts/capitalConditionsQueryTypes'
+import { projectCapital } from '../public-query/capitalFactProjection'
 
 /**
  * 资金面（未羊）的分析快照装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
@@ -72,21 +71,12 @@ const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
 const CAPITAL_CAVEATS = Object.freeze({
   queryUnavailable: 'query-unavailable',
   queryEmpty: 'query-empty',
-  etfUnavailable: 'etf-unavailable',
   sourceHealthUnavailable: 'source-health-unavailable'
 })
 
 /** 与产品矩阵同序：missingDomains 按这个顺序给，facts 排序也按这个域序。 */
 const PANEL_DOMAINS: readonly AnalysisDomain[] = Object.freeze(['macro', 'capital', 'sentiment', 'funding', 'cross-asset'])
 const FACT_DOMAIN_ORDER: readonly AnalysisDomain[] = Object.freeze(['macro', 'cross-asset', 'capital', 'sentiment', 'funding'])
-
-const ETF_ROWS_PER_ASSET = 5
-const ETF_CUMULATIVE_WINDOWS = Object.freeze([3, 5, 20] as const)
-
-const divergenceAnchorSource: Readonly<Record<string, string>> = {
-  'liquidity-leverage': 'defillama-stablecoins',
-  'flows-price': '0xrouter'
-}
 
 type RuntimeObservations = Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
 
@@ -129,79 +119,6 @@ function attachQueryEvidence(facts: AgentFact<AnalysisDomain>[], evidenceRefs: M
   }
 }
 
-/** 与产品同一套背离事实投影：每对背离一条事实，落在它归属的域里。 */
-function pushDivergenceFacts(
-  domain: AnalysisDomain,
-  divergence: MarketDivergenceResult | undefined,
-  asOf: string,
-  facts: AgentFact<AnalysisDomain>[],
-  pairs: readonly string[]
-): number {
-  if (!divergence || divergence.state !== 'available') return 0
-  if (divergence.escalated) {
-    facts.push(fact(domain, 'divergence', 'divergence-escalation', divergence.rows.length, null,
-      'market-divergence', divergence.asOf, asOf, 'comparable', 'escalation', { identityFromEventOnly: true }))
-  }
-  let count = 0
-  for (const row of divergence.rows) {
-    if (!pairs.includes(row.pairId)) continue
-    const oldest = row.legs.reduce<string>((instant, leg) => (leg.observedAt < instant ? leg.observedAt : instant), row.legs[0]!.observedAt)
-    facts.push(fact(domain, 'divergence', `divergence-${row.pairId}`, row.direction, null,
-      divergenceAnchorSource[row.pairId] ?? 'market-divergence', oldest, asOf, 'comparable', row.pairId, { identityFromEventOnly: true }))
-    count += 1
-  }
-  return count + (divergence.escalated ? 1 : 0)
-}
-
-function projectCapitalFacts(
-  result: CapitalConditionsSnapshotResult | undefined,
-  divergence: MarketDivergenceResult | undefined,
-  asOf: string,
-  facts: AgentFact<AnalysisDomain>[],
-  caveats: Set<string>,
-  observations: RuntimeObservations
-): void {
-  if (!result || result.state === 'unavailable') {
-    observations.capital = observation('unavailable', 'unavailable', 0, 0, [CAPITAL_CAVEATS.queryUnavailable])
-    return
-  }
-  if (result.state === 'empty') {
-    observations.capital = observation('empty', 'missing', 0, 0, [CAPITAL_CAVEATS.queryEmpty])
-    return
-  }
-  const core = result.coreStablecoins
-  const rows: ReadonlyArray<readonly [string, string, number, string]> = [
-    ['stablecoins', 'current-usd', core.currentUsd, 'USD'],
-    ...([['1d', core.change1dUsd], ['7d', core.change7dUsd], ['30d', core.change30dUsd]] as const)
-      .flatMap(([window, value]) => value === undefined ? [] : [['stablecoins', `change-${window}-usd`, value, 'USD'] as const])]
-  for (const [subject, metric, value, unit] of rows) {
-    facts.push(fact('capital', subject, metric, value, unit, 'defillama-stablecoins', core.observedAt, asOf, 'comparable'))
-  }
-  let etfFactCount = 0
-  if (result.etf.state === 'available') {
-    for (const asset of [result.etf.btc, result.etf.eth]) {
-      for (const row of asset.rows.slice(-ETF_ROWS_PER_ASSET)) {
-        facts.push(fact('capital', asset.asset, 'etf-net-flow-usd', row.netFlowUsd, 'USD',
-          result.etf.sourceId, row.observedAt, asOf, 'comparable', row.tradingDate))
-        etfFactCount += 1
-      }
-      const windows = computeEtfCumulativeFlow(asset.rows, ETF_CUMULATIVE_WINDOWS)
-      const newest = asset.rows.at(-1)
-      if (windows === undefined || newest === undefined) continue
-      for (const window of windows) {
-        if (!window.complete) continue
-        facts.push(fact('capital', asset.asset, `etf-net-flow-${window.windowDays}d-usd`, window.netFlowUsd, 'USD',
-          result.etf.sourceId, newest.observedAt, asOf, 'comparable', `${window.windowDays}d`))
-        etfFactCount += 1
-      }
-    }
-  }
-  const caveat = result.etf.state === 'unavailable' ? CAPITAL_CAVEATS.etfUnavailable : undefined
-  if (caveat !== undefined) caveats.add(caveat)
-  const divergenceFactCount = pushDivergenceFacts('capital', divergence, asOf, facts, ['liquidity-leverage', 'flows-price'])
-  observations.capital = observation('available', 'fresh', rows.length + etfFactCount + divergenceFactCount, 0, caveat === undefined ? [] : [caveat])
-}
-
 function sortFacts(facts: readonly AgentFact<AnalysisDomain>[]): readonly AgentFact<AnalysisDomain>[] {
   return [...facts].sort((left, right) =>
     FACT_DOMAIN_ORDER.indexOf(left.domain) - FACT_DOMAIN_ORDER.indexOf(right.domain)
@@ -226,7 +143,7 @@ export async function buildCapitalSnapshot(input: AnalysisRunContext): Promise<E
     : await safeQuery(() => reads.queryMarketDivergence!({ asOf }))
   const capital = await safeQuery(() => reads.queryCapitalConditionsSnapshot({ asOf }))
   safeProject(
-    () => projectCapitalFacts(capital, divergence, asOf, facts, caveats, observations),
+    () => projectCapital(capital, divergence, asOf, facts, caveats, observations),
     observations, 'capital', CAPITAL_CAVEATS.queryUnavailable
   )
 

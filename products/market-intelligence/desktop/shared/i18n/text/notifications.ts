@@ -4,6 +4,7 @@ import { indicatorNames } from '@capabilities/event-watch/browser'
 import { calendarNotificationCopy, macroEventNotificationSentences } from '@capabilities/event-watch/browser'
 import {
   etfFlowNotificationSentences,
+  capitalFlowNotificationCopy,
   type EtfFlowNotificationVariant
 } from '@capabilities/funds-ledger/browser'
 import {
@@ -126,6 +127,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     ...marketStateNotificationCopy['zh-CN'],
     // 日历通知事件文案归能力 i18n（`capabilities/event-watch/i18n/calendarNotificationCopy.ts`）。
     ...calendarNotificationCopy['zh-CN'],
+    // 资金面读数变化两条通知的句子归能力 i18n（`capabilities/funds-ledger/i18n/capitalFlowNotificationCopy.ts`）。
+    ...capitalFlowNotificationCopy['zh-CN'],
 
     // 与源头拼成品**共用同一份字符串**（`contracts/macroEventNotificationSentences.ts`）；
     // 这几条只服务已落库的旧记录——新记录存的是成品，平台不再读这张表。
@@ -201,13 +204,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.timezoneInvalid)]: '设置里的时区读不出来。',
 
     // R42：资金面读数变了。成品句由源头拼（改数那条要同时给旧值与新值），这里是回退句。
-    [TITLE(IDS.capitalFlowEtfUpdated)]: 'ETF 资金流 · {asset}',
-    [notificationEventVariantKey(IDS.capitalFlowEtfUpdated, 'arrived')]: '{day} {direction} {amount}',
-    [notificationEventVariantKey(IDS.capitalFlowEtfUpdated, 'revised')]: '{day} 从 {previousDirection} {previousAmount} 改为 {direction} {amount}',
-    [REASON(IDS.capitalFlowEtfUpdated)]: 'ETF 资金流的读数变了：新的一天，或你已经看过的那一天被修订。',
-    [TITLE(IDS.capitalFlowStablecoinUpdated)]: '稳定币总供给更新',
-    [BODY(IDS.capitalFlowStablecoinUpdated)]: '总供给 {amount}，一日{direction} {change}',
-    [REASON(IDS.capitalFlowStablecoinUpdated)]: '稳定币总供给的读数变了；同一天只提醒一次。'
   }),
   'en-US': Object.freeze({
     [TITLE(IDS.briefingFailed)]: 'The daily briefing did not generate',
@@ -247,6 +243,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 市场状态两条通知的句子归能力包 i18n。
     ...marketStateNotificationCopy['en-US'],
     ...calendarNotificationCopy['en-US'],
+    ...capitalFlowNotificationCopy['en-US'],
 
 
     [TITLE(IDS.macroEventLanded)]: en.macro.title,
@@ -312,14 +309,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.timezoneInvalid)]: 'Set a valid time zone in settings and the briefing will generate automatically again.',
     [REASON(IDS.timezoneInvalid)]: 'The configured time zone cannot be read.',
 
-    // R42: the capital readings changed. The source composes the finished sentence (a revision must
-    // carry both the old and the new number); these lines are the fallback.
-    [TITLE(IDS.capitalFlowEtfUpdated)]: 'ETF flows · {asset}',
-    [notificationEventVariantKey(IDS.capitalFlowEtfUpdated, 'arrived')]: '{day} {direction} {amount}',
-    [notificationEventVariantKey(IDS.capitalFlowEtfUpdated, 'revised')]: '{day} changed from {previousDirection} {previousAmount} to {direction} {amount}',
-    [REASON(IDS.capitalFlowEtfUpdated)]: 'The ETF flow reading changed: a new day, or a day you had already seen was revised.',
-    [TITLE(IDS.capitalFlowStablecoinUpdated)]: 'Stablecoin supply updated',
-    [BODY(IDS.capitalFlowStablecoinUpdated)]: 'Total supply {amount}, one-day {direction} {change}',
-    [REASON(IDS.capitalFlowStablecoinUpdated)]: 'The stablecoin total supply changed; at most one notice a day.'
+    // R42: the capital readings changed. The source composes the finished sentence; this is the fallback.
   })
 })

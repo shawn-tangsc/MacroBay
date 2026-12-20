@@ -190,6 +190,21 @@ export {
   handleGetCapitalConditionsSnapshot,
   setCapitalConditionsToolReader
 } from './tools/dashboardFactTools'
+export {
+  analysisEtfCumulativeWindows,
+  analysisRowsPerAsset,
+  projectCapital
+} from './public-query/capitalFactProjection'
+export {
+  readStablecoinRefreshState,
+  stablecoinRefreshLogMessage
+} from './capital-conditions/stablecoinRefreshLog'
+export { capitalFlowNotificationCopy } from './i18n/capitalFlowNotificationCopy'
+export {
+  registerCapitalConditionsQueryIpc,
+  type CapitalConditionsIpcDiagnostic,
+  type CapitalConditionsIpcQueryService
+} from './ipc/capitalConditionsQueryIpc'
 
 export {
   createCryptoEtfFlowClient,

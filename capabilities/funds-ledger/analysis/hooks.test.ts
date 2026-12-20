@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks } from '@platform/ai/analysis-run/contracts/hooks'
+import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import {
   createAnalysisHookRegistry,
   mergeAnalysisHookSlots,
@@ -8,6 +8,7 @@ import {
 } from '@platform/ai/analysis-run/run/hookRegistry'
 
 import { fundsLedgerCapabilityManifest } from '../capability.manifest'
+import { configureFundsLedgerRuntime } from './capitalSnapshot'
 import { fundsLedgerAnalysisHookContributions } from './hooks'
 
 /**
@@ -41,6 +42,8 @@ const baseHook = (): AnalysisCapabilityHooks => ({
 
 /** 收窄 literals 之前先按契约类型取，槽位都是可选的（含本笔未声明的那些）。 */
 const contribution: AnalysisCapabilityHookContribution = fundsLedgerAnalysisHookContributions[0]!
+
+afterEach(() => configureFundsLedgerRuntime(undefined))
 
 describe('funds-ledger analysis hook contribution', () => {
   it('在 manifest 里声明 hooks 模块与导出名，贡献身份是 funds-ledger / market / capital', () => {
@@ -141,5 +144,54 @@ describe('funds-ledger analysis hook contribution', () => {
     expect(slots.contentChecks).toBeUndefined()
     expect(slots.selfReview).toBeUndefined()
     expect(slots.decideRun).toBeUndefined()
+  })
+
+  it('运行期：base 四方法经合并进 AnalysisHookRegistry，身份/认领/snapshot/validate 都由能力实现接管', async () => {
+    const registry = createAnalysisHookRegistry()
+    const fallback = baseHook()
+    const mergedBase: AnalysisCapabilityHooks = { ...fallback, ...selectAnalysisCapabilityHookBase(fallback, contribution) }
+    registry.register(mergeAnalysisHookSlots(mergedBase, contribution))
+    const registered = registry.definitions()
+    expect(registered).toHaveLength(1)
+    expect(registered[0]).toMatchObject({
+      capabilityId: 'funds-ledger',
+      analysisKind: 'market',
+      analysisId: 'capital'
+    })
+
+    expect(registry.resolve({ triggerKey: 'signal.capital.stablecoin-flow-7d', moduleId: 'capital' })?.match)
+      .toMatchObject({ capabilityId: 'funds-ledger', analysisKind: 'market', analysisId: 'capital', profileId: 'capital' })
+    expect(registry.resolve({ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })).toBeUndefined()
+
+    const hooks = registered[0]!
+    const context: AnalysisRunContext = {
+      run: {
+        id: 'mi-ar-1', eventGroupId: 'mi-eg-1', triggerKey: 'signal.capital.stablecoin-flow-7d',
+        moduleId: 'capital', analysisKind: 'market', queuedAt: '2026-12-20T00:00:00.000Z'
+      } as never,
+      now: '2026-12-20T00:00:00.000Z',
+      timeZone: 'Asia/Shanghai'
+    }
+
+    await expect(hooks.buildSnapshot(context)).rejects.toThrow('analysis-read-runtime-unconfigured')
+    configureFundsLedgerRuntime({
+      now: () => context.now,
+      idFactory: () => 'mi-es-runtime-1',
+      schemaVersion: 3,
+      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+      reads: {
+        queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' }),
+        queryCrossAssetSnapshot: async () => undefined
+      }
+    })
+    const snapshot = await hooks.buildSnapshot(context)
+    expect(snapshot).toMatchObject({ id: 'mi-es-runtime-1', eventGroupId: 'mi-eg-1', profileId: 'crypto-market-analysis-v1' })
+    expect(snapshot.facts).toEqual([])
+    expect(snapshot.missingDomains).toContain('capital')
+
+    await expect(hooks.validateOutput({ ...context, snapshot, output: {} })).resolves.toMatchObject({
+      ok: false,
+      errorCode: 'analysis-invalid-output-schema'
+    })
   })
 })

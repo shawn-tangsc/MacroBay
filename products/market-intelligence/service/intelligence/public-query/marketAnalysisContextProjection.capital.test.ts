@@ -6,7 +6,7 @@ import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { isUsEquityTradingDay } from '@capabilities/event-watch'
 import { etfFlowPolicy } from '@capabilities/funds-ledger/browser'
-import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from './marketAnalysisContextProjection'
+import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from '@capabilities/funds-ledger'
 
 const asOf = '2026-10-30T12:00:00.000Z'
 const at = (hoursAgo: number) => new Date(Date.parse(asOf) - hoursAgo * 3_600_000).toISOString()

@@ -1,4 +1,3 @@
-import { computeEtfCumulativeFlow } from '@capabilities/funds-ledger/browser'
 import { fact } from '@capabilities/shared-contracts'
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 
@@ -17,10 +16,7 @@ import {
   type MarketAnalysisDomainAccess,
   type MarketAnalysisQueryState,
 } from '@capabilities/briefing/browser'
-import type {
-  AgentSafeEvidenceRef,
-  CapitalConditionsSnapshotResult
-} from '@capabilities/intelligence/browser'
+import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { assessMarketCalendarSurprise } from '@capabilities/event-watch/browser'
 import { calendarFactMetricNames } from '@capabilities/event-watch/browser'
@@ -71,87 +67,6 @@ export function isContextInput(value: unknown): value is MarketAnalysisContextIn
 export function normalizeContextMaxFacts(value: number | undefined): number | undefined {
   if (value === undefined) return MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionItems
   return Number.isSafeInteger(value) && value > 0 ? Math.min(value, MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionItems) : undefined
-}
-
-/**
- * How many daily ETF flow rows one asset contributes to the analysis snapshot.
- *
- * The long window is carried by the cumulative facts (the 5- and 20-trading-day totals); the daily
- * rows only carry the recent rhythm, which is why five is enough and why the number is not tied to
- * how many rows the panel draws. A panel view change must not silently rewrite what the model reads,
- * so the two numbers are given two names: the snapshot query keeps its own row cap.
- *
- * The rows arrive in ascending `tradingDate` order (the ETF window validates that), so the newest
- * five are the tail. Re-sorting here would be a second implementation of an ordering the window
- * already guarantees.
- */
-export const analysisRowsPerAsset = 5
-
-/**
- * 分析快照要的累计窗口：3 日看突变（ETF 这条腿的加速度），5 日 / 20 日看趋势。
- *
- * **故意不与面板共用** `etfFlowPolicy.cumulativeWindows`（`[5, 20]`）。面板多一格是读者可见变化，
- * 要走产品与界面点头；模型多一条事实不是。两个数字各取一个名字，理由同 `analysisRowsPerAsset`：
- * 「面板怎么画」不许悄悄改写「模型读到什么」。
- *
- * 三个窗口都走契约层同一条求和（`computeEtfCumulativeFlow`）：尾部必须连续美股交易日，凑不齐就
- * `complete: false`，这里不发这条事实——短窗顶长窗是另一个数穿了同一个名字。
- */
-export const analysisEtfCumulativeWindows = Object.freeze([3, 5, 20] as const)
-
-function projectEtfDailyFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Readonly<{ tradingDate: string; netFlowUsd: number; observedAt: string }>[] }, sourceId: string, asOf: string, facts: AgentFact[]): number {
-  const rows = asset.rows.slice(-analysisRowsPerAsset)
-  for (const row of rows) facts.push(fact('capital', asset.asset, 'etf-net-flow-usd', row.netFlowUsd, 'USD', sourceId, row.observedAt, asOf, 'comparable', row.tradingDate))
-  return rows.length
-}
-
-/**
- * The cumulative windows are what carry the long view now that the daily rows are capped: a model
- * cannot total twenty daily rows it was never handed.
- *
- * Only a complete window becomes a fact. A five-day total summed over two days is a different
- * number wearing the same name, so it is not published at all — absence is the honest answer, and
- * the model is not asked to notice that `coveredDays` fell short.
- */
-function projectEtfCumulativeFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Readonly<{ tradingDate: string; netFlowUsd: number; observedAt: string }>[] }, sourceId: string, asOf: string, facts: AgentFact[]): number {
-  const windows = computeEtfCumulativeFlow(asset.rows, analysisEtfCumulativeWindows)
-  const newest = asset.rows.at(-1)
-  if (!windows || !newest) return 0
-  let projected = 0
-  for (const window of windows) {
-    if (!window.complete) continue
-    facts.push(fact('capital', asset.asset, `etf-net-flow-${window.windowDays}d-usd`, window.netFlowUsd, 'USD', sourceId, newest.observedAt, asOf, 'comparable', `${window.windowDays}d`))
-    projected += 1
-  }
-  return projected
-}
-
-export function projectCapital(result: CapitalConditionsSnapshotResult | undefined, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], caveats: Set<string>, observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>): void {
-  if (!result || result.state === 'unavailable') {
-    observations.capital = observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable])
-    return
-  }
-  if (result.state === 'empty') {
-    observations.capital = observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
-    return
-  }
-  // 窗口不足的字段缺席 → 不产生这条事实，Analyst 看到的是「没有」，不是 0。
-  const core = result.coreStablecoins
-  const rows: ReadonlyArray<readonly [string, string, number, string]> = [
-    ['stablecoins', 'current-usd', core.currentUsd, 'USD'],
-    ...([['1d', core.change1dUsd], ['7d', core.change7dUsd], ['30d', core.change30dUsd]] as const)
-      .flatMap(([window, value]) => value === undefined ? [] : [['stablecoins', `change-${window}-usd`, value, 'USD'] as const])]
-  for (const [subject, metric, value, unit] of rows) facts.push(fact('capital', subject, metric, value, unit, 'defillama-stablecoins', result.coreStablecoins.observedAt, asOf, 'comparable'))
-  const etfFactCount = result.etf.state === 'available'
-    ? projectEtfDailyFlows(result.etf.btc, result.etf.sourceId, asOf, facts) + projectEtfDailyFlows(result.etf.eth, result.etf.sourceId, asOf, facts)
-      + projectEtfCumulativeFlows(result.etf.btc, result.etf.sourceId, asOf, facts) + projectEtfCumulativeFlows(result.etf.eth, result.etf.sourceId, asOf, facts)
-    : 0
-  const caveat = result.etf.state === 'unavailable' ? 'etf-unavailable' : undefined
-  if (caveat) caveats.add(caveat)
-  // A divergence is a combination of legs that are already facts. It enters the domain of its
-  // slowest leg, so the card and the model look the same sentence up in the same place.
-  const divergenceFactCount = pushDivergenceFacts('capital', divergence, asOf, facts, ['liquidity-leverage', 'flows-price'])
-  observations.capital = observation('available', 'fresh', rows.length + etfFactCount + divergenceFactCount, 0, caveat ? [caveat] : [])
 }
 
 /**

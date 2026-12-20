@@ -37,11 +37,11 @@ import {
   isContextInput,
   normalizeContextMaxFacts,
   observation,
-  projectCapital,
   projectCrossAsset,
   projectMacroCalendar,
   type MarketAnalysisDomainObservation
 } from './marketAnalysisContextProjection'
+import { projectCapital } from '@capabilities/funds-ledger'
 import { projectSentiment, readSentimentLegs } from './sentimentFactProjection'
 
 export {
