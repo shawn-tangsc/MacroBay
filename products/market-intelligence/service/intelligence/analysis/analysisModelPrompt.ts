@@ -1,17 +1,18 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { analysisPromptMessages } from '@platform/ai/analysis-run/prompt/messages'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID, type AgentFact, type EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { readableAnalysisFactValue, readableAnalysisName } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID, type EvidenceSnapshot } from '@capabilities/briefing/browser'
+import { readableAnalysisName } from '@capabilities/briefing/browser'
 import { isMarketReactionFact, marketAnalysisValidationPolicy, marketReactionFactCoverageIncomplete } from './analysisConstants'
-import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
+import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
-import { describeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
+import { buildAnalysisModelPromptPayload } from '@platform/ai/analysis-run/prompt/modelPayload'
+import { renderAnalysisProfileSection } from '@platform/ai/analysis-run/prompt/profileSection'
 import { analysisSessionPromptRules, type AnalysisSessionBrief } from '@capabilities/market-open'
 import { renderSharedRulesBlock } from '@platform/ai/analysis-run/prompt/sharedRules'
 
@@ -71,7 +72,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
      * 原来它在共享规则之后：整份提示词五到八万字节，骨架占大头，导读只有末尾一小段——模型自然
      * 照骨架把通用事实反复陈述。位置就是权重：先读这一节，再读通用规则。
      */
-    ...(extras.profile === undefined ? [] : [renderProfileSection(extras.profile)]),
+    ...(extras.profile === undefined ? [] : [renderAnalysisProfileSection(extras.profile)]),
     renderSharedRulesBlock(),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
     JSON.stringify(analysisPromptSchemaExample(marketAnalysisValidationPolicy)),
@@ -209,146 +210,56 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     // adding the rules there would invite the model to invent one.
     ...(session ? [analysisSessionPromptRules] : [])
     ].join('\n'),
-    user: JSON.stringify({ schemaVersion: snapshot.schemaVersion, profileId: snapshot.profileId,
-    asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, facts: modelFacts(snapshot.facts ?? [], references, language),
-    // A sparse snapshot must still produce a prompt: this boundary used to pass a missing
-    // collection straight through to JSON.stringify, and throwing here would fail the run.
-    missingDomains: (snapshot.missingDomains ?? []).map(domain => readableAnalysisName(analysisModelVocabulary, 'domain', domain)),
-    caveats: (snapshot.caveats ?? []).map(caveat => readableAnalysisName(analysisModelVocabulary, 'caveat', caveat)),
-    // Handles and the reader-facing fields only: the stored encodings stay on this side.
-    evidenceRefs: (snapshot.evidenceRefs ?? []).map(ref => ({
-      evidenceRef: references.evidenceHandleById.get(ref.evidenceRefId) ?? ref.evidenceRefId,
-      sourceLabel: ref.sourceLabel, occurredAt: ref.occurredAt, publishedAt: ref.publishedAt
-    })),
-    // 这里不再有「可进价格反应」的句柄清单：准入的答案写在每条事实自己的 `marketReactionEligible`
-    // 标记上（同一判据逐条算）。两份呈现迟早会漂，而且模型拿句柄去对清单正是 16:13 挑错的原因。
-    // The trigger, named with the handles the model actually receives. The rule used to describe it
-    // as `triggered-news:<itemId>` — an identifier that never appears in the payload (facts carry
-    // `f##` aliases), so the one fact the answer had to be about was the one it could not find.
-    // `fact` is the value in full: the 72-character reading projection cuts the headline mid-word
-    // and drops the source excerpt, which are the only input to "what is this news".
-    ...(extras.trigger ? { trigger: {
-      factRef: references.factHandleById.get(extras.trigger.factId) ?? null,
-      evidenceRef: extras.trigger.evidenceRefId ? references.evidenceHandleById.get(extras.trigger.evidenceRefId) ?? null : null,
-      ...(extras.trigger.subject ? { subject: readableAnalysisName(analysisModelVocabulary, 'subject', extras.trigger.subject) } : {}),
-      fact: extras.trigger.fact
-    } } : {}),
-    // The frozen (or predecessor-derived) movement since the previous snapshot.
-    // `no-change` is a first-class value so the model can state it instead of guessing.
-    change: changeSummary(snapshot, language),
-    // Which open this run serves, and what is typical of it — a prior to test, not a conclusion.
-    ...(session ? { session: {
-      open: `${session.brief.label}开盘（本机 ${session.brief.localTime}）`,
-      openInstant: session.openInstant,
-      analyzedAt: snapshot.asOf,
-      // Stated plainly, because a catch-up analyses the present while claiming an open.
-      delayed: Date.parse(snapshot.asOf) - Date.parse(session.openInstant) > 0,
-      typical: {
-        liquidity: session.brief.liquidity,
-        volatility: session.brief.typicalVolatility,
-        dominantDrivers: [...session.brief.dominantDrivers],
-        tradingStyle: session.brief.typicalTradingStyle,
-        checkpoints: [...session.brief.checkpoints]
-      }
-    } } : {}),
-    // Why this run happened at all, in the model's own language; absent for recovery runs.
-    ...(significanceSignals.length > 0 ? { triggers: describeSignificanceSignals(significanceSignals) } : {}) })
+    user: JSON.stringify(buildAnalysisModelPromptPayload({
+      snapshot,
+      language,
+      vocabulary: analysisModelVocabulary,
+      references,
+      isMarketReactionFact,
+      marketReactionFactCoverageIncomplete,
+      calendarEventKeyOfEvidenceRef,
+      // 这里不再有「可进价格反应」的句柄清单：准入的答案写在每条事实自己的 `marketReactionEligible`
+      // 标记上（同一判据逐条算）。两份呈现迟早会漂，而且模型拿句柄去对清单正是 16:13 挑错的原因。
+      // The trigger, named with the handles the model actually receives. The rule used to describe it
+      // as `triggered-news:<itemId>` — an identifier that never appears in the payload (facts carry
+      // `f##` aliases), so the one fact the answer had to be about was the one it could not find.
+      // `fact` is the value in full: the 72-character reading projection cuts the headline mid-word
+      // and drops the source excerpt, which are the only input to "what is this news".
+      ...(extras.trigger ? { beforeChange: { trigger: {
+        factRef: references.factHandleById.get(extras.trigger.factId) ?? null,
+        evidenceRef: extras.trigger.evidenceRefId ? references.evidenceHandleById.get(extras.trigger.evidenceRefId) ?? null : null,
+        ...(extras.trigger.subject ? { subject: readableAnalysisName(analysisModelVocabulary, 'subject', extras.trigger.subject) } : {}),
+        fact: extras.trigger.fact
+      } } } : {}),
+      ...(session === undefined && significanceSignals.length === 0 ? {} : { afterChange: {
+        // Which open this run serves, and what is typical of it — a prior to test, not a conclusion.
+        ...(session ? { session: {
+          open: `${session.brief.label}开盘（本机 ${session.brief.localTime}）`,
+          openInstant: session.openInstant,
+          analyzedAt: snapshot.asOf,
+          // Stated plainly, because a catch-up analyses the present while claiming an open.
+          delayed: Date.parse(snapshot.asOf) - Date.parse(session.openInstant) > 0,
+          typical: {
+            liquidity: session.brief.liquidity,
+            volatility: session.brief.typicalVolatility,
+            dominantDrivers: [...session.brief.dominantDrivers],
+            tradingStyle: session.brief.typicalTradingStyle,
+            checkpoints: [...session.brief.checkpoints]
+          }
+        } } : {}),
+        // Why this run happened at all, in the model's own language; absent for recovery runs.
+        ...(significanceSignals.length > 0 ? { triggers: describeSignificanceSignals(significanceSignals) } : {})
+      } }),
+    }))
   })
 }
 
 /**
- * Facts as the model reads them, plus the handles it quotes back.
- *
- * Every registered identifier is named, every value is scaled to readable units, and the two
- * machine references the model must echo are replaced by the short handles this module's caller
- * resolves (`analysisReferenceHandles`). The stored encodings are long and near-identical — asking
- * the model to transcribe them is what rejected whole analyses as `unknown-reference`.
+ * 日历事实把事件键带出来：`nextCatalysts.calendarEventKey` 要求逐字相等，模型只有看得到才抄得对。
+ * 键从证据引用里取（`macro-calendar:<sourceId>:<eventKey>`），不新增字段、也不让模型自己拼。
  */
-function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, language: AppLanguage): readonly Record<string, unknown>[] {
-  return facts.map(fact => {
-    // 日历事实把事件键带出来：`nextCatalysts.calendarEventKey` 要求逐字相等，模型只有看得到才抄得对。
-    // 键从证据引用里取（`macro-calendar:<sourceId>:<eventKey>`），不新增字段、也不让模型自己拼。
-    const calendarEventKey = fact.evidenceRefId?.startsWith('macro-calendar:') === true
-      ? eventKeyOfEvidenceRef(fact.evidenceRefId)
-      : null
-    return {
-      factRef: map.factHandleById.get(fact.factId) ?? fact.factId,
-      domain: readableAnalysisName(analysisModelVocabulary, 'domain', fact.domain),
-      ...(fact.subject ? { subject: readableAnalysisName(analysisModelVocabulary, 'subject', fact.subject) } : {}),
-      metric: readableAnalysisName(analysisModelVocabulary, 'metric', fact.metric),
-      value: readableAnalysisFactValue(analysisModelVocabulary, fact.metric, fact.value, fact.unit, language),
-      observedAt: fact.observedAt,
-      asOf: fact.asOf,
-      freshness: fact.freshness,
-      // 缺席就不给这个字段：给 `undefined` 会让提示词里出现一个空档，模型会当成 0。
-      ...(fact.confidence === undefined ? {} : { confidence: fact.confidence }),
-      comparability: readableAnalysisName(analysisModelVocabulary, 'comparability', fact.comparability),
-      /**
-       * 这条事实能不能进 `marketReaction`，逐条标出来，判据就是校验器用的那一个
-       * （`isMarketReactionFact`），不另写一套。
-       *
-       * 以前规则只说「只能取自 marketReactionFactRefs」，模型得拿句柄去那份清单里比对；它挑的
-       * 恰恰是被排除的三条价格事实（不可比），整份被 `ineligible-market-reaction` 拒掉。标记跟着
-       * 事实自己走，它不用再比清单——渲染期标注，快照与哈希一行不动。
-       */
-      marketReactionEligible: isMarketReactionFact(fact),
-      /**
-       * 可引用、但**窗口覆盖率不足**：引用它时必须一并说明「这个窗口的数据有缺口、读数可能失真」。
-       * 准入只看「是不是价格读数 + 新鲜度」，可比性降级成这条限定（2026-11-30 拆开两问）。
-       */
-      ...(isMarketReactionFact(fact) && marketReactionFactCoverageIncomplete(fact) ? { marketReactionCoverageIncomplete: true } : {}),
-      evidenceRef: fact.evidenceRefId ? map.evidenceHandleById.get(fact.evidenceRefId) ?? fact.evidenceRefId : null,
-      ...(calendarEventKey === null ? {} : { calendarEventKey })
-    }
-  })
-}
-
-function changeSummary(snapshot: EvidenceSnapshot, language: AppLanguage): string {
-  if (!snapshot.change) return 'unavailable'
-  return describeSnapshotChange(snapshot.change, analysisModelVocabulary, language)
-}
-
-/**
- * 本次导读那一段。**只放这一节**：别的来源的 profile 一个字都不许混进来。
- *
- * fail-closed 的边界在这里收窄过：路由返回 undefined（来源未知）根本不调用它；能走到这里的
- * 只有「路由给了档」。正文为空＝编译期常量缺了这一份，属于装配错误——抛，不退回骨架。
- */
-function renderProfileSection(profile: Readonly<{ id: string; text: string }>): string {
-  const id = profile.id.trim()
-  const text = profile.text.trim()
-  if (id.length === 0 || text.length === 0) throw new Error('analysis-profile-text-missing')
-  return `本次导读（${id}）：以下这一节是本次触发来源**自己的写法**，与其它来源的导读无关，不要混用。\n`
-    + '正文按这一节的「必答问题」组织顺序与详略，不要退回成通用的行情综述；'
-    + '第一句先说本次的**触发物**（宏观：哪个指标、实际值多少；舆情：哪条新闻；市场状态：哪条腿动了、读数多少），'
-    + '不要一开口就谈资金面。\n'
-    + text
-    /**
-     * 首句长度（2026-12-01 用户「怎么还有...？？？」的根因）：
-     *
-     * 推送正文取到第一个句号为止。模型把整段用「；」串成一句时，那一句就 300 多字，界面上必然被
-     * 兜底截断、尾巴挂「…」。抬高上限只是把问题往后推（40→90→120→300 已经抬了三次），
-     * 所以约束落在**怎么写**上：首句必须短、必须是一句完整的话。
-     */
-    + '\n**第一句要短**：中文 ≤60 字、英文 ≤30 词，必须是一句完整的话、以句号结束；'
-    + '只讲「我发现了什么、为什么现在值得说」，不塞读数清单。'
-    + '读数、传导、判断、动作**各起新句**——不许用「；」把整段连成一句，手机上看就是一大坨。'
-    + '\n写法：第一句是你**刚发现了什么**（触发物 + 为什么现在值得说），不是「数据显示」「综合来看」；'
-    + '接着必须落到**对读者意味着什么**（方向、仓位含义、该盯什么）；'
-    + '最后给出**什么时候算我错**（失效条件写进结构化的 invalidation，不要在正文里含糊）。'
-    + '用第一人称、口语、有紧迫感，句子长短不齐；但每个数字仍要有出处，不确定就点名哪一步不确定。'
-    // 用户 2026-11-30：读者是交易员——分析完必须说「这对我的交易有什么影响」。
-    /**
-     * 这一层是**陈述局势**，不是给读者派活（2026-12-01 用户截图：「去你用的交易所翻一下…回来说一句
-     * 哪一批减得更多」）。旧写法是「各该怎么做」「什么读数一出现就该动」——「动作」这个字眼把句子
-     * 推成第二人称命令，缺口一来就顺理成章变成「你去查」。
-     *
-     * 要求没变（仍要写持仓含义、该盯的读数、失效条件、最可能错在哪），变的只是**谁来做**：
-     * 写这套判断对各类持仓意味着什么，不写让读者去执行或去取数的句子。
-     */
-    + '读者是交易员，所以「对我意味着什么」要再落一层**对交易的影响**——这一层写的是局势，不是给读者的命令：'
-    + '① 持仓含义——持多头、持空头、空仓各自面对的是什么（不追／减半／分批／等确认再进描述的是这种处境，不给目标价、不预测点位）；'
-    + '② 该盯的读数——什么价位或读数一出现，这套判断就要重新评估（只引用快照里已有的区间上下沿、费率、持仓变化），以及什么时候**不动**；'
-    + '③ 失效条件——什么价位或读数出现就算这套判断错了，写进结构化 invalidation；'
-    + '④ 最可能错在哪一步，点名，不许写「注意风险」这种空话。'
+function calendarEventKeyOfEvidenceRef(evidenceRefId: string | null): string | null {
+  return evidenceRefId?.startsWith('macro-calendar:') === true
+    ? eventKeyOfEvidenceRef(evidenceRefId)
+    : null
 }
