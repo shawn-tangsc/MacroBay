@@ -5,9 +5,12 @@ import type { ProductAgentToolHandlerContext, ProductAgentToolHandlerRegistratio
 
 import { registerIntelligenceProductTools } from './registerIntelligenceProductTools'
 import { MARKET_INTELLIGENCE_QUERY_TYPES } from '../../../contracts/intelligenceQueryContracts'
-import { provenanceMethods } from '../../../contracts/provenanceContracts'
+import { provenanceMethods } from '@platform/ai/analysis-run/contracts/provenanceContracts'
 import { provenanceExplainTool } from '../../../tools/provenance-explain'
-import { traceabilityFamiliesOwnedHere } from '../provenance/traceabilityCatalog'
+import { traceabilityFamiliesOwnedHere } from '@platform/ai/analysis-run/provenance/traceabilityCatalog'
+import { registerTraceabilityOwners } from '../../wiring/traceabilityOwners'
+
+registerTraceabilityOwners()
 
 const mockPublicQueryService = {
   querySentimentSnapshot: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sentimentSnapshot })),

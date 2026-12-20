@@ -1,5 +1,5 @@
-import { marketIntelligenceTraceabilityPolicy } from '../../../contracts/provenanceContracts'
-import { provenanceMethods } from '../../../contracts/provenanceContracts'
+import { traceabilityPolicy } from '../contracts/provenanceContracts'
+import { provenanceMethods } from '../contracts/provenanceContracts'
 import { traceabilityCatalog, traceabilityFamiliesOwnedHere } from './traceabilityCatalog'
 
 /**
@@ -15,6 +15,8 @@ import { traceabilityCatalog, traceabilityFamiliesOwnedHere } from './traceabili
  *    模型"以为没有这一族"，于是编一个。
  * 2. **别侧的族也要写进来**。契约声明了但不归这一侧的（日频行的 bp 取整在渲染侧），索引要明说"不在这一侧"，
  *    否则模型会替它编一条来源——这正是设计 144 §5.7 那条规则。
+ *
+ * 2026-12-20 B1：下沉平台。
  */
 export type ProvenanceIndex = Readonly<{
   version: string
@@ -24,9 +26,9 @@ export type ProvenanceIndex = Readonly<{
 }>
 
 export function buildProvenanceIndex(): ProvenanceIndex {
-  const declared = marketIntelligenceTraceabilityPolicy.families as readonly string[]
+  const declared = traceabilityPolicy.families as readonly string[]
   return Object.freeze({
-    version: 'marketIntelligenceProvenanceIndex.v1',
+    version: 'provenanceIndex.v1',
     method: provenanceMethods.explainFigure,
     families: Object.freeze(traceabilityCatalog.map(entry => Object.freeze({
       id: entry.id, label: entry.label, nameKey: entry.nameKey,

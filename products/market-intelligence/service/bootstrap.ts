@@ -99,7 +99,8 @@ import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intell
 import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
-import { registerProvenanceIpc } from './intelligence/provenance/registerProvenanceIpc'
+import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
+import { registerTraceabilityOwners } from './wiring/traceabilityOwners'
 import {
   createMacroRatesSnapshotQuery,
   setMacroRatesSnapshotToolReader,
@@ -166,6 +167,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   }
   blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: deps.platformFetch }))
   const register: ProductIpcRegistrar = deps.register
+  // 口径溯源的服务侧 owner 装配：策略值/函数引用由能力提供，平台机制只拿 id（B1）。
+  registerTraceabilityOwners()
   // A product-owned job arms its own schedule from the switch; the module only forwards the event.
   const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
@@ -541,8 +544,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     macroMarket: intelligenceModule.macroMarket.store,
     listMetricEvents: () => intelligenceModule.pipeline.listMetricEvents()
   })
-  // 口径查询：只读、无依赖（内核是纯函数），agent 侧按需问"这个数从哪来"用。
-  registerProvenanceIpc(register)
+  // 口径查询：只读；策略值由能力 owner 注入（见 registerTraceabilityOwners），agent 侧按需问"这个数从哪来"用。
+  registerProvenanceIpc(register, 'market-intelligence')
   // The analysis reads the same two snapshots the panel reads, through the public query service rather
   // than through the IPC handlers: one producer, one shape, and no second read path that could drift
   // from the table the reader is looking at.

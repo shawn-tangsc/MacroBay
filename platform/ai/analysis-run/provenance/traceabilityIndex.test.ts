@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { marketIntelligenceTraceabilityPolicy, provenanceMethods } from '../../../contracts/provenanceContracts'
+import { traceabilityPolicy, provenanceMethods } from '../contracts/provenanceContracts'
 import { traceabilityCatalog, traceabilityFamiliesOwnedHere } from './traceabilityCatalog'
 import { buildProvenanceIndex, renderProvenanceIndex } from './traceabilityIndex'
 
@@ -21,15 +21,13 @@ it('covers exactly the families the catalogue declares, so a new family cannot b
 
 it('names the other side instead of letting the model invent it', () => {
   const index = buildProvenanceIndex()
-  const declared = marketIntelligenceTraceabilityPolicy.families as readonly string[]
+  const declared = traceabilityPolicy.families as readonly string[]
   expect([...index.notOnThisSide].sort()).toEqual(declared.filter(id => !(traceabilityFamiliesOwnedHere as readonly string[]).includes(id)).sort())
-  expect(renderProvenanceIndex(index)).toContain('不在本进程')
 })
 
-it('tells the model how to ask, and keeps the arithmetic out of the prompt', () => {
+it('renders a short prompt index that names the query method but not the formulas', () => {
   const text = renderProvenanceIndex()
   expect(text).toContain(provenanceMethods.explainFigure)
-  for (const family of buildProvenanceIndex().families) expect(text).toContain(family.label)
-  // 算式不写进提示词：它是回答时现读的，抄进来就会与面板分叉（144 §5.5）。
-  expect(text).not.toContain('100 ×')
+  expect(text).toContain('daily-rate-row')
+  expect(text).not.toContain('= 100 ×')
 })

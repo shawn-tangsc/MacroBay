@@ -4,12 +4,13 @@
  * 形状放契约、内容按 owner 分处：算式里引用到的策略常量与函数各自在自己的进程里（服务侧的策略常量、
  * 渲染侧的取整函数），谁也不 import 对方——跨进程 import 是这条要求最容易踩坏的边界。
  *
- * `marketIntelligenceTraceabilityPolicy.families` 是**读者能看到的族**的完整清单：两张目录（服务侧、
+ * `traceabilityPolicy.families` 是**读者能看到的族**的完整清单：两张目录（服务侧、
  * 渲染侧）由测试断言**互不重叠且合起来等于它**，所以新增一族必须先登记在这里。
+ * 2026-12-20 B1 下沉平台（服务侧与渲染侧共用形状）。
  */
 export type TraceabilityFamilyId = 'cross-market-reading' | 'daily-rate-row' | 'chart-sampling'
 
-export const marketIntelligenceTraceabilityPolicy = Object.freeze({
+export const traceabilityPolicy = Object.freeze({
   /** 读者能看到的数的族。目录只能覆盖它，测试会断言两边合起来正好等于它。 */
   families: Object.freeze(['cross-market-reading', 'daily-rate-row', 'chart-sampling'] as const)
 })

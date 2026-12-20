@@ -3,10 +3,10 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import { isProvenanceExplainQuery, parseProvenanceExplanation, type ProvenanceExplanation } from '../../../contracts/provenanceContracts'
+import { isProvenanceExplainQuery, parseProvenanceExplanation, type ProvenanceExplanation } from '@platform/ai/analysis-run/contracts/provenanceContracts'
 import { provenanceExplainTool } from '../../../tools/provenance-explain'
-import { explainFigure } from '../provenance/traceabilityExplain'
-import { buildProvenanceIndex, renderProvenanceIndex } from '../provenance/traceabilityIndex'
+import { explainFigure } from '@platform/ai/analysis-run/provenance/traceabilityExplain'
+import { buildProvenanceIndex, renderProvenanceIndex } from '@platform/ai/analysis-run/provenance/traceabilityIndex'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
 import type {
   EvidenceExcerptQueryInput,

@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest'
 
-import { marketIntelligenceTraceabilityPolicy } from '../../../../contracts/provenanceContracts'
+import { traceabilityPolicy } from '@platform/ai/analysis-run/contracts/provenanceContracts'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import {FRED_MACRO_ADAPTER_CONFIG } from '../../../../service/intelligence/application/macroSourceCatalogMetadata'
-import * as serviceSide from '../../../../service/intelligence/provenance/traceabilityCatalog'
+import * as serviceSide from '@platform/ai/analysis-run/provenance/traceabilityCatalog'
+import { registerTraceabilityOwners } from '../../../../service/wiring/traceabilityOwners'
 import * as rendererSide from '@capabilities/market-watch/ui'
 import { buildUstRows, changeSet } from '@capabilities/macro-research/browser'
 
@@ -13,12 +14,14 @@ import { buildUstRows, changeSet } from '@capabilities/macro-research/browser'
  * 这一条只能在这里断言：渲染侧的测试可以 import 服务侧（既有做法，面板测试也这样取真实查询），
  * 反过来不行——服务侧 import 渲染代码就是跨进程。
  */
+registerTraceabilityOwners()
+
 const both = [serviceSide, rendererSide]
 
 it('splits the reader-visible families between the two catalogs without overlap', () => {
   const serviceFamilies = [...serviceSide.traceabilityFamiliesOwnedHere]
   const rendererFamilies = [...rendererSide.traceabilityFamiliesOwnedHere]
-  const declared = [...marketIntelligenceTraceabilityPolicy.families]
+  const declared = [...traceabilityPolicy.families]
   // 互不重叠：同一族两边都写，就会出现两种口径。
   expect(serviceFamilies.filter(id => rendererFamilies.includes(id))).toEqual([])
   // 合起来正好等于契约清单：新增一族只登记一处会在这里红。
@@ -30,8 +33,9 @@ it('splits the reader-visible families between the two catalogs without overlap'
 
 it('resolves every reference in both catalogs, and only names functions that exist', () => {
   // 两侧的条目类型不同（渲染侧不填服务侧独有的 `label`），所以各跑一遍；逐条断言完全相同。
+  const serviceFunctions = serviceSide.currentTraceabilityOwners().functionRefs
   for (const entry of serviceSide.traceabilityCatalog) {
-    assertCatalogEntry(entry, serviceSide.resolveTraceabilityPolicyRefs(entry), serviceSide.traceabilityFunctionRefs)
+    assertCatalogEntry(entry, serviceSide.resolveTraceabilityPolicyRefs(entry), serviceFunctions)
   }
   for (const entry of rendererSide.traceabilityCatalog) {
     assertCatalogEntry(entry, rendererSide.resolveTraceabilityPolicyRefs(entry), rendererSide.traceabilityFunctionRefs)

@@ -1,25 +1,11 @@
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { buildUstRows, changeSet } from '@capabilities/macro-research/browser'
+import type { TraceabilityEntry, TraceabilityFamilyId } from '@platform/ai/analysis-run/contracts/provenanceContracts'
 
 /**
- * 数值口径的公共形状（原产品 `contracts/provenanceContracts`）：该契约按 §4.1.5 仍待下沉平台，
- * 渲染侧目录先用同一份形状；下沉后改为从平台公共入口引入，不另起口径。
+ * 数值口径的公共形状（平台 `@platform/ai/analysis-run/contracts/provenanceContracts`）：
+ * 服务侧与渲染侧共用同一份形状；渲染侧目录只补自己这一半，不另起口径。
  */
-export type TraceabilityFamilyId = 'cross-market-reading' | 'daily-rate-row' | 'chart-sampling'
-
-export type TraceabilityEntry = Readonly<{
-  id: TraceabilityFamilyId
-  nameKey: string
-  label: string
-  source: Readonly<{ route: string; providerIds: readonly string[]; seriesIds: readonly string[] }>
-  cadence: Readonly<{ kind: 'bar'; intervalMsRef: string }> | Readonly<{ kind: 'release'; releaseCadence: string }>
-  instant: Readonly<{ rule: 'bar-end' | 'release-day' | 'provider-observed' }>
-  formula: Readonly<{ id: string; expression: string; policyRefs: readonly string[]; functionRefs: readonly string[] }>
-  substitutions: readonly string[]
-  degradations: readonly string[]
-  caveatIds: readonly string[]
-}>
-
 /**
  * 口径目录（设计 144）的**渲染侧一半**：`daily-rate-row` 这一族。
  *

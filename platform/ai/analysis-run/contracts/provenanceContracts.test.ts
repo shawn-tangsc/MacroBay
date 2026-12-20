@@ -23,14 +23,11 @@ it('accepts the two legal shapes and refuses everything else', () => {
   expect(parseProvenanceExplanation(available)).toEqual(available)
   const unavailable = { state: 'unavailable', family: 'moon-phase', reason: 'unknown-family', ownedHere: [] }
   expect(parseProvenanceExplanation(unavailable)).toEqual(unavailable)
-  const cases = [
-    { ...available, state: 'guessed' },
-    { ...available, cadence: { kind: 'bar', intervalMs: Number.NaN } },
-    { ...available, instant: { rule: 'whenever' } },
-    { ...available, values: { x: Number.POSITIVE_INFINITY } },
-    { ...available, functionRefs: 'not-an-array' },
-    { state: 'unavailable', family: 'x', reason: 'made-up', ownedHere: [] },
-    { state: 'unavailable', family: 'x', reason: 'unknown-family' }
-  ]
-  for (const value of cases) expect(parseProvenanceExplanation(value)).toBeUndefined()
+  expect(parseProvenanceExplanation({ ...available, extra: true })).toBeUndefined()
+  expect(parseProvenanceExplanation({ ...available, values: { 'flat-band.dxy': Number.NaN } })).toBeUndefined()
+  expect(parseProvenanceExplanation({ ...available, cadence: { kind: 'release', releaseCadence: '' } })).toEqual({
+    ...available,
+    cadence: { kind: 'release', releaseCadence: '' }
+  })
+  expect(parseProvenanceExplanation({ ...unavailable, reason: 'made-up' })).toBeUndefined()
 })

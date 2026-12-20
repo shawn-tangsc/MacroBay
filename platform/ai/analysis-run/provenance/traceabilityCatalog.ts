@@ -1,27 +1,18 @@
-import { crossAssetContractPolicy } from '@capabilities/market-watch/browser'
-import type { TraceabilityEntry, TraceabilityFamilyId } from '../../../contracts/provenanceContracts'
-import {
-  analyzeCrossAssetHistory, crossAssetAnalyticsPolicy, crossAssetFlatBand, crossAssetObservationPolicy
-} from '@capabilities/market-watch/browser'
-import { crossAssetMacroCurvePolicy, crossAssetMacroCurves } from '@capabilities/market-watch/browser'
-import { crossAssetPolicy } from '@capabilities/market-watch/browser'
-import { crossAssetLegDirection, crossAssetReadingPolicy, resolveCrossAssetReading } from '@capabilities/market-watch/browser'
-import { barRetentionPolicy } from '@capabilities/data-sources'
+import type { TraceabilityEntry, TraceabilityFamilyId } from '../contracts/provenanceContracts'
 
 /**
  * 口径目录（设计 144）：每个"读者能看到的数"是从哪来、什么时候的、怎么算的。
  *
- * 这条要求来自读者 2026-10-15 的原话：用户直接问 agent 来源时，agent 要能原原本本说清**前因后果、数据来源、
- * 计算公式**。而 agent 能读到的只有分析上下文那一份 fact 集——产品自己的口径却分散在服务策略、快照字段与
- * 渲染文案三处。本文件是那座桥的**服务侧一半**：纯数据，没有 UI、没有流程。
+ * 2026-12-20 B1：下沉平台
+ * `platform/ai/analysis-run/provenance/`。**平台不 import 能力/产品**：条目的策略值与函数引用
+ * 改由产品装配经 `configureTraceabilityOwners` 注入（同一份平台机制，不把业务策略写进平台）。
  *
  * 三条不可违反的写法：
- *
- * 1. **按 owner 分处**（设计 144 §4.1 的实现期修正 I1）：服务侧不能 import 渲染代码，所以两侧各有一张目录，
- *    合起来等于契约里 `marketIntelligenceTraceabilityPolicy.families` 那一份读者可见族的清单。
- * 2. **数字与阈值只引用策略常量**：条目的 `policyRefs` 是 id，取值由下面的 `traceabilityPolicyRefs` 在**回答时**
- *    从各自 owner 读出——策略改了，回答跟着改，不存在第二套口径。
- * 3. **算式里的函数按名字引用**，并且那名字必须真实存在：改名而没改目录会红。
+ * 1. **按 owner 分处**：服务侧不能 import 渲染代码，两侧各有一张目录，合起来等于契约里
+ *    `traceabilityPolicy.families` 那一份读者可见族的清单。
+ * 2. **数字与阈值只引用策略常量**：条目的 `policyRefs` 是 id，取值由注入的 owner 在**回答时**读出，
+ *    策略改了回答跟着改，不存在第二套口径。
+ * 3. **算式里的函数按名字引用**，并且那名字必须真实存在：由装配注入 `functionRefs` 后测试对账。
  */
 export type PolicyRefId =
   | 'flat-band.dxy' | 'flat-band.gold' | 'flat-band.index' | 'flat-band.btc'
@@ -29,33 +20,37 @@ export type PolicyRefId =
   | 'reading.window' | 'correlation.interval' | 'correlation.minimumPairs' | 'correlation.expectedPairs'
   | 'retention.hot-ms' | 'retention.cold-ms'
   | 'chart.stride-7d' | 'macro.carry-ms' | 'macro.anchor-lookback-ms'
-  | 'macro.carry-ms' | 'macro.anchor-lookback-ms' | 'bar.interval-ms'
+  | 'bar.interval-ms'
 
-/** 每个引用 id 的**取值方式**：函数而不是常量，所以在回答的那一刻读的是 owner 的当前值。 */
-export const traceabilityPolicyRefs: Readonly<Record<PolicyRefId, () => number | string>> = Object.freeze({
-  'flat-band.dxy': () => crossAssetObservationPolicy.flatPercent.dxy,
-  'flat-band.gold': () => crossAssetObservationPolicy.flatPercent.gold,
-  'flat-band.index': () => crossAssetObservationPolicy.flatPercent.index,
-  'flat-band.btc': () => crossAssetObservationPolicy.flatPercent.btc,
-  // 窗口缩放：1h 档位放大到 24h 用的倍数（√24）。判读只用 24H，所以这里就是那一个数。
-  'band.window-scale-24h': () => crossAssetFlatBand('index', '24h') / crossAssetObservationPolicy.flatPercent.index,
-  'reading.window': () => crossAssetReadingPolicy.window,
-  'correlation.interval': () => crossAssetPolicy.interval,
-  'correlation.minimumPairs': () => crossAssetContractPolicy.minimumPairs,
-  'correlation.expectedPairs': () => crossAssetContractPolicy.expectedPairs,
-  'retention.hot-ms': () => barRetentionPolicy.hotMs,
-  'retention.cold-ms': () => barRetentionPolicy.coldMs,
-  'chart.stride-7d': () => crossAssetAnalyticsPolicy.curveStride['7d'],
-  'macro.carry-ms': () => crossAssetMacroCurvePolicy.maxCarryMs,
-  'macro.anchor-lookback-ms': () => crossAssetMacroCurvePolicy.anchorLookbackMs,
-  // 5 分钟网格的 owner 是契约（线协议校验用的同一个数）；`crossAssetPolicy` 里的那个路径不是它的形状。
-  'bar.interval-ms': () => crossAssetContractPolicy.intervalMs
-})
+/**
+ * 策略取值与函数引用的 owner 端口：平台只认 ref id，真正的值由产品装配从各能力策略注入。
+ * 回答时现读（不是目录里抄的快照）。未配置就显式报错；IPC 层会按 unavailable 回，不编值。
+ */
+export type TraceabilityOwners = Readonly<{
+  policyRefs: Readonly<Record<PolicyRefId, () => number | string>>
+  functionRefs: Readonly<Record<string, unknown>>
+}>
 
-/** 算式里引用到的函数名，必须真实存在。 */
-export const traceabilityFunctionRefs: Readonly<Record<string, unknown>> = Object.freeze({
-  crossAssetLegDirection, resolveCrossAssetReading, analyzeCrossAssetHistory, crossAssetMacroCurves
-})
+let owners: TraceabilityOwners | undefined
+
+export function configureTraceabilityOwners(next: TraceabilityOwners): void {
+  owners = Object.freeze({ ...next })
+}
+
+export function resetTraceabilityOwnersForTests(): void {
+  owners = undefined
+}
+
+export function currentTraceabilityOwners(): TraceabilityOwners {
+  if (owners === undefined) throw new Error('traceability-owners-unconfigured')
+  return owners
+}
+
+export function traceabilityPolicyRefOf(ref: PolicyRefId): number | string {
+  const read = currentTraceabilityOwners().policyRefs[ref]
+  if (typeof read !== 'function') throw new Error(`traceability-policy-ref-unconfigured:${ref}`)
+  return read()
+}
 
 /**
  * 这一侧负责的族。渲染侧负责它自己算的那些（日频行的 bp 取整）；两边合起来必须等于契约里的族清单，
@@ -130,5 +125,5 @@ export function isTraceabilityFamilyOwnedHere(id: string): boolean {
 
 /** 回答时现读每个引用：返回的就是 owner 此刻的值，不是目录里抄下来的快照。 */
 export function resolveTraceabilityPolicyRefs(entry: TraceabilityEntry): Readonly<Record<string, number | string>> {
-  return Object.fromEntries(entry.formula.policyRefs.map(ref => [ref, traceabilityPolicyRefs[ref as PolicyRefId]()]))
+  return Object.fromEntries(entry.formula.policyRefs.map(ref => [ref, traceabilityPolicyRefOf(ref as PolicyRefId)]))
 }
