@@ -17,7 +17,7 @@ import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { signalRevisionPolicy } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSignalRunRetryPolicy'
-import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
+import { interpretationKindForGroup } from '@platform/ai/analysis-run/run/interpretationKind'
 import { signalWakeCooldownPolicy } from '@platform/ai/analysis-run/run/signalWakeCooldownPolicy'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { queuedSignalEvidence, type SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
@@ -97,7 +97,11 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     isStateMachineWakeTriggerKey: triggerKey => triggerKey.startsWith('signal.market-state.range-break-'),
     phaseOf: phaseForSignalTriggerKey,
     interpretationKindOf: (group, moduleId) =>
-      interpretationKindForGroup(group, deps.repository, { moduleId }),
+      interpretationKindForGroup(group, { moduleId }, {
+        newsModuleId: 'news-sentiment',
+        newsGroupTypes: ['sentiment'],
+        hasTriggerSnapshot: eventGroupId => deps.repository.listSnapshots(eventGroupId).some(snapshot => snapshot.trigger !== undefined)
+      }),
     itemIdOfStoryKey,
     reviewWindowMs: eventGroupPolicy.reviewWindowMs,
     signalRevisionPolicy,

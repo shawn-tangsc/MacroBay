@@ -37,7 +37,15 @@ import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
-import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
+import type { AnalysisOrchestratorRepository as PlatformAnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
+
+export type AnalysisOrchestratorRepository = PlatformAnalysisOrchestratorRepository<
+  AnalysisRun,
+  EvidenceSnapshot,
+  AnalysisSummary,
+  Prediction,
+  TimelineEntry
+>
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'

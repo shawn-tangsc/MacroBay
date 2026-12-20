@@ -6,12 +6,12 @@ import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInter
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '../analysis/analysisTimelineBroadcast'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
-import { createAnalysisFailedRunReader } from '../analysis/analysisFailedRunRead'
+import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/failedRunRead'
 import { macroCalendarEventContextReaders, type MacroCalendarEventContextQuerySources } from '../public-query/macroCalendarEventContextReaders'
 import { macroCalendarEventContextFromReads } from '../public-query/macroCalendarEventContextAdapter'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { readAnalysisRunRawOutput } from '../analysis/analysisRunRawOutput'
+import { readAnalysisRunRawOutput } from '@platform/ai/analysis-run/store/rawOutput'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 
 const PRODUCT_ID = 'market-intelligence'
@@ -91,7 +91,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
     updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
   } = {}): void {
-  const failedRuns = createAnalysisFailedRunReader(repository)
+  const failedRuns = createAnalysisFailedRunReader(repository, { errorCodes: MARKET_ANALYSIS_ERROR_CODES })
   const service = createAnalysisTimelineService({
     repository,
     timeZone: sessions.timeZone ?? (() => 'UTC')

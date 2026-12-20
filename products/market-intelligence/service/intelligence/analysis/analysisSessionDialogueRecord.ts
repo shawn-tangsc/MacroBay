@@ -9,7 +9,16 @@ import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, 
 import { readRunTriggerEvidence } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
 import { parseSignalEvidence, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { decideSignalRevision } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
-import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
+import type { AnalysisOrchestratorRepository as PlatformAnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
+import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
+
+type AnalysisOrchestratorRepository = PlatformAnalysisOrchestratorRepository<
+  AnalysisRun,
+  EvidenceSnapshot,
+  AnalysisSummary,
+  Prediction,
+  TimelineEntry
+>
 import { signalBasisOfKey } from './triggerStatusProjection'
 
 /**

@@ -1,6 +1,4 @@
-import type { AnalysisRun } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { AnalysisRun } from '../contracts/analysisRun'
 
 /**
  * 「失败页」的读口（服务侧）。
@@ -36,9 +34,21 @@ export type FailedRunPage = Readonly<{
   nextCursor: string | null
 }>
 
-const KNOWN_FAILURE_CODES: ReadonlySet<string> = new Set<string>(Object.values(MARKET_ANALYSIS_ERROR_CODES))
+/** 失败运行分页的仓储端口：由调用方注入，平台不 import 产品存储。 */
+export type FailedRunRepository = Readonly<{
+  listFailedRuns: (input: Readonly<{ cursor?: string | null; limit?: number }>) => Readonly<{
+    items: readonly AnalysisRun[]
+    nextCursor: string | null
+  }>
+}>
 
-export function failedRunTimelineEntry(run: AnalysisRun): FailedRunTimelineEntry {
+/** 失败码闭集由调用方注入：未知码统一收敛为 `errorCodes.providerError`。 */
+export type FailedRunReadPolicy = Readonly<{
+  errorCodes: Readonly<Record<string, string>> & Readonly<{ providerError: string }>
+}>
+
+export function failedRunTimelineEntry(run: AnalysisRun, policy: FailedRunReadPolicy): FailedRunTimelineEntry {
+  const knownFailureCodes = new Set<string>(Object.values(policy.errorCodes))
   return {
     // `run:` 前缀与时间轴里「补出来的未发布行」同一身份，避免与已发布时间轴 id 撞。
     id: `run:${run.id}`,
@@ -56,17 +66,18 @@ export function failedRunTimelineEntry(run: AnalysisRun): FailedRunTimelineEntry
     runKey: run.id,
     failureCode: run.failureCode === null
       ? null
-      : KNOWN_FAILURE_CODES.has(run.failureCode) ? run.failureCode : MARKET_ANALYSIS_ERROR_CODES.providerError
+      : knownFailureCodes.has(run.failureCode) ? run.failureCode : policy.errorCodes.providerError
   }
 }
 
 export function createAnalysisFailedRunReader(
-  repository: Pick<MarketAnalysisRepository, 'listFailedRuns'>
+  repository: FailedRunRepository,
+  policy: FailedRunReadPolicy
 ): Readonly<{ list: (input: Readonly<{ cursor?: string | null; limit?: number }>) => FailedRunPage }> {
   return {
     list(input) {
       const page = repository.listFailedRuns(input)
-      return { schemaVersion: 1, items: page.items.map(failedRunTimelineEntry), nextCursor: page.nextCursor }
+      return { schemaVersion: 1, items: page.items.map(run => failedRunTimelineEntry(run, policy)), nextCursor: page.nextCursor }
     }
   }
 }

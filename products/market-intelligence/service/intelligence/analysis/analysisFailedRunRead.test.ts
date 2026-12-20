@@ -1,10 +1,14 @@
 import { expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from './analysisRunService'
-import { createAnalysisFailedRunReader } from './analysisFailedRunRead'
+import { createAnalysisFailedRunReader as createAnalysisFailedRunReaderWithPolicy } from '@platform/ai/analysis-run/store/failedRunRead'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+
+const createAnalysisFailedRunReader = (repository: Parameters<typeof createAnalysisFailedRunReaderWithPolicy>[0]) =>
+  createAnalysisFailedRunReaderWithPolicy(repository, { errorCodes: MARKET_ANALYSIS_ERROR_CODES })
 
 const asOf = '2026-11-18T06:00:00.000Z'
 const later = '2026-11-18T06:20:00.000Z'

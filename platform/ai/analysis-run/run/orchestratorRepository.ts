@@ -1,28 +1,29 @@
-import type { AnalysisIoStore } from '@platform/ai/analysis-run/store/ioStore'
-import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
+import type { AnalysisIoStore } from '../store/ioStore'
+import type { AnalysisRun } from '../contracts/analysisRun'
+import type { EvidenceSnapshot } from '../contracts/analysisEvidence'
+import type { AnalysisSummary, Prediction, TimelineEntry } from '../contracts/analysisOutput'
 
-/**
- * 编排器向存储要什么——一份依赖形状，单独一处。
- *
- * 它与运行收尾那个模块各自声明自己需要的那几条：叫人只拿用得到的（`RunTerminationDeps` 只要三条），
- * 而不是把几十字段的仓库整体塞过去。两份形状窄宽不同是故意的，不是重复定义。
- *
- * 可选的那几条各自写着「缺席时怎样」：缺席在窄测试替身里是常态，实现必须按缺省走，不能当报错。
- */
-export type AnalysisOrchestratorRepository = Readonly<{
-  getRun: (id: string) => AnalysisRun | undefined
+/** 领域类型收窄由调用方按能力/产品契约传入；平台默认用通用信封形状。 */
+export type AnalysisOrchestratorRepository<
+  TRun extends AnalysisRun = AnalysisRun,
+  TSnapshot extends EvidenceSnapshot = EvidenceSnapshot,
+  TSummary extends AnalysisSummary = AnalysisSummary,
+  TPrediction extends Prediction = Prediction,
+  TTimeline extends TimelineEntry = TimelineEntry
+> = Readonly<{
+  getRun: (id: string) => TRun | undefined
   /** 每次模型调用一行的原文存档：提示词在调用之前落盘，回答在回来后回填。 */
   analysisIo?: AnalysisIoStore
   /** The recent runs, for the failure-notice decision. Absent in narrow test doubles. */
-  listRuns?: () => readonly AnalysisRun[]
+  listRuns?: () => readonly TRun[]
   /** 断流重试的当日额度与占用；缺席时（窄测试替身）就不重试。 */
   retry?: Readonly<{
     usedOn: (triggerKey: string, nowIso: string) => string | null
     claim: (runId: string, nowIso: string) => boolean
     record: (runId: string, result: 'succeeded' | 'failed' | 'cancelled') => void
   }>
-  getSnapshot?: (id: string) => EvidenceSnapshot | undefined
-  listSnapshots?: (eventGroupId: string) => readonly EvidenceSnapshot[]
+  getSnapshot?: (id: string) => TSnapshot | undefined
+  listSnapshots?: (eventGroupId: string) => readonly TSnapshot[]
   getEventGroup: (id: string) => { id: string; currentSummaryId: string | null } | undefined
   getSummary?: (id: string) => { version: number } | undefined
   /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
@@ -61,7 +62,7 @@ export type AnalysisOrchestratorRepository = Readonly<{
   }> | undefined
   updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
   commitSuccessfulAnalysis: (input: {
-    runId: string; summary: AnalysisSummary; predictions: readonly Prediction[]; timeline?: TimelineEntry; recordGroupPointer?: boolean
+    runId: string; summary: TSummary; predictions: readonly TPrediction[]; timeline?: TTimeline; recordGroupPointer?: boolean
   }) => void
   /** 新闻线算记录版本用；市场线走组指针。 */
   latestSummaryVersion?: (eventGroupId: string) => number

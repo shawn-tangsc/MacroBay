@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { interpretationKindForGroup } from './analysisInterpretationKind'
+import { interpretationKindForGroup as platformInterpretationKindForGroup } from '@platform/ai/analysis-run/run/interpretationKind'
 
 /**
  * 一个事件组的手动/信号解读属于哪条线（2026-12-20 真库事故：fear-greed correction 单
@@ -10,6 +10,17 @@ import { interpretationKindForGroup } from './analysisInterpretationKind'
  * 信号组归哪条线看写它的模块，不能只看 groupType。
  */
 const repository = { listSnapshots: () => [] }
+
+const interpretationKindForGroup = (
+  group: Parameters<typeof platformInterpretationKindForGroup>[0],
+  repo: typeof repository,
+  input?: Parameters<typeof platformInterpretationKindForGroup>[1]
+) =>
+  platformInterpretationKindForGroup(group, input, {
+    newsModuleId: 'news-sentiment',
+    newsGroupTypes: ['sentiment'],
+    hasTriggerSnapshot: eventGroupId => repo.listSnapshots().some((snapshot: { trigger?: unknown }) => snapshot.trigger !== undefined)
+  })
 
 describe('interpretationKindForGroup：模块信号组按模块分线', () => {
   it('fear-greed 的 correction 组是 market 线，不是 news', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisIoRow } from '@platform/ai/analysis-run/store/ioStore'
-import { readAnalysisRunRawOutput } from './analysisRunRawOutput'
+import { readAnalysisRunRawOutput } from './rawOutput'
 
 /**
  * 「看模型原始输出」的读口（用户 2026-11-30）。
