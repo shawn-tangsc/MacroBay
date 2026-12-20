@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
-import {
-  diffSignificance, eventKeyOfEvidenceRef, semanticKeyOf, type SignificanceBaseline
-} from './significanceChangeMatcher'
+import { semanticKeyOf } from '@capabilities/shared-contracts'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
+import { diffSignificance, type SignificanceBaseline } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 
 const previousAsOf = '2026-10-09T00:00:00.000Z'
 

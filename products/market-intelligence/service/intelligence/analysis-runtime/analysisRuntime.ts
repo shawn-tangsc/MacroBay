@@ -22,7 +22,7 @@ import type { AnalysisSessionInput } from './analysisSessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages } from '@capabilities/market-open'
-import type { SignificanceSignal } from './significanceChangeMatcher'
+import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import {
   frozenEvidenceForRun,
   type FrozenRunEvidence

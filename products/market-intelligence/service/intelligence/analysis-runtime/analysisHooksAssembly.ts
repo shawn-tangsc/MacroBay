@@ -55,7 +55,7 @@ import {
 import type { AnalysisLineValidationResult } from '../analysis-runtime/analysisLines'
 import type { AnalysisSessionInput } from '../analysis-runtime/analysisSessionInput'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import type { SignificanceSignal } from './significanceChangeMatcher'
+import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 
 type SwitchedIdentity = Readonly<{ capabilityId: string; analysisId: string }>

@@ -15,7 +15,7 @@ import { CALENDAR_EVENT_REMINDER_JOB_ID } from '@capabilities/event-watch/browse
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { OPTION_SKEW_COLLECT_JOB_ID } from '@capabilities/sentiment'
-import { MARKET_HISTORY_RETENTION_JOB_ID } from '../retention/marketHistoryRetentionJob'
+import { MARKET_HISTORY_RETENTION_JOB_ID } from '@capabilities/data-sources'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB, INTELLIGENCE_DATA_SOURCE_JOB_IDS, INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB } from '@capabilities/data-sources'
 import { DAILY_BRIEFING_JOB } from '@capabilities/briefing'
 
