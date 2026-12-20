@@ -1,8 +1,17 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type {
   AnalysisSelfReviewContext,
+  AnalysisSelfReviewInvokeText,
   AnalysisSelfReviewOutcome
 } from '@platform/ai/analysis-run/contracts/hooks'
+import {
+  applySelfReviewToNarrative,
+  invokeSelfReviewText,
+  parseSelfReviewReply,
+  type AnalysisSelfReviewIssue,
+  type AnalysisSelfReviewReply,
+  type AnalysisSelfReviewVerdict
+} from '@platform/ai/analysis-run/validation/selfReview'
 
 import type { FearGreedLeg } from '../contracts/fearGreedWorkRecord'
 import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
@@ -20,16 +29,9 @@ import { fearGreedLegsOf } from './fearGreedWork'
  *
  * 解析失败、调用失败同样落 `unresolved`（写清原因），不影响发布。
  */
-export type SelfReviewVerdict = 'pass' | 'fixed' | 'unresolved'
+export type SelfReviewVerdict = AnalysisSelfReviewVerdict
 
-export type SelfReviewIssue = Readonly<{
-  /** 哪一段：`previous` / `judgement` / `expectation` / `plan`。 */
-  where: string
-  /** 什么问题（一句话）。 */
-  what: string
-  /** `fixed` 时给出的改后整段；没有就只算「抓到一条」。 */
-  corrected?: string
-}>
+export type SelfReviewIssue = AnalysisSelfReviewIssue
 
 export type SelfReviewRecord = Readonly<{
   verdict: SelfReviewVerdict
@@ -44,8 +46,6 @@ export type SelfReviewResult = Readonly<{
   /** 原始审出问题（槽位输出用；不影响 record 的既定形状）。 */
   issues?: readonly SelfReviewIssue[]
 }>
-
-const SECTION_KEYS = ['previous', 'judgement', 'expectation', 'plan'] as const
 
 /** 自审那一问的提示词：**只给事实**，让它自己比对，不预先告诉它「哪里错了」。 */
 export function buildSelfReviewMessages(input: Readonly<{
@@ -89,34 +89,8 @@ export function buildSelfReviewMessages(input: Readonly<{
 }
 
 /** 宽松解析：不是 JSON、字段不对、认不出 → 一律 `unresolved`（照样发布，只是带一句原因）。 */
-export function parseSelfReview(text: string): Readonly<{ verdict: SelfReviewVerdict; issues: readonly SelfReviewIssue[]; notes?: string }> {
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  if (start === -1 || end <= start) return { verdict: 'unresolved', issues: [], notes: '自审没有返回可解析的结论' }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text.slice(start, end + 1))
-  } catch {
-    return { verdict: 'unresolved', issues: [], notes: '自审返回的不是合法 JSON' }
-  }
-  if (typeof parsed !== 'object' || parsed === null) return { verdict: 'unresolved', issues: [], notes: '自审返回的不是对象' }
-  const record = parsed as Record<string, unknown>
-  const verdict = record.verdict === 'pass' || record.verdict === 'fixed' || record.verdict === 'unresolved'
-    ? record.verdict
-    : 'unresolved'
-  const issues = Array.isArray(record.issues)
-    ? record.issues.flatMap(item => {
-        if (typeof item !== 'object' || item === null) return []
-        const issue = item as Record<string, unknown>
-        const where = typeof issue.where === 'string' ? issue.where : ''
-        const what = typeof issue.what === 'string' ? issue.what : ''
-        const corrected = typeof issue.corrected === 'string' && issue.corrected.trim() !== '' ? issue.corrected : undefined
-        if (where === '' && what === '') return []
-        return [{ where, what, ...(corrected === undefined ? {} : { corrected }) }]
-      })
-    : []
-  const notes = typeof record.notes === 'string' && record.notes.trim() !== '' ? record.notes.trim() : undefined
-  return { verdict, issues, ...(notes === undefined ? {} : { notes }) }
+export function parseSelfReview(text: string): AnalysisSelfReviewReply {
+  return parseSelfReviewReply(text)
 }
 
 /**
@@ -125,47 +99,31 @@ export function parseSelfReview(text: string): Readonly<{ verdict: SelfReviewVer
  */
 export function applySelfReview(
   narrative: SelfReviewResult['narrative'],
-  review: Readonly<{ verdict: SelfReviewVerdict; issues: readonly SelfReviewIssue[]; notes?: string }>
+  review: AnalysisSelfReviewReply
 ): SelfReviewResult {
-  const corrected = new Map<string, string>()
-  for (const issue of review.issues) {
-    if (issue.corrected === undefined) continue
-    const key = SECTION_KEYS.find(candidate => candidate === issue.where.trim())
-    if (key !== undefined) corrected.set(key, issue.corrected.trim())
-  }
-  const next = {
-    ...narrative,
-    ...Object.fromEntries([...corrected.entries()])
-  } as SelfReviewResult['narrative']
-  const verdict: SelfReviewVerdict = review.verdict === 'fixed' && corrected.size > 0
-    ? 'fixed'
-    : review.verdict === 'pass' && corrected.size === 0 ? 'pass' : 'unresolved'
-  const noted = verdict === 'unresolved'
-    ? { ...next, expectation: `${next.expectation}\n\n未通过自检：${review.notes ?? '自审指出了问题，但这次没能给出可用的改正'}` }
-    : next
+  const applied = applySelfReviewToNarrative(narrative, review, {
+    sectionKeys: ['previous', 'judgement', 'expectation', 'plan'],
+    unresolvedSection: 'expectation',
+    unresolvedPrefix: '\n\n未通过自检：',
+    defaultReason: '自审指出了问题，但这次没能给出可用的改正'
+  })
   return {
-    narrative: noted,
+    narrative: applied.narrative,
     record: {
-      verdict,
-      issueCount: review.issues.length,
-      correctedCount: corrected.size,
-      ...(review.notes === undefined ? {} : { notes: review.notes })
+      verdict: applied.verdict,
+      issueCount: applied.issueCount,
+      correctedCount: applied.correctedCount,
+      ...(applied.notes === undefined ? {} : { notes: applied.notes })
     }
   }
 }
 
-export type SelfReviewInvokeText = (
-  request: Readonly<{
-    taskId: string
-    messages: readonly StructuredModelMessage[]
-    timeoutMs?: number
-    abortSignal?: AbortSignal
-  }>
-) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
+/** 兼容旧导入：自审调用面类型现在与平台契约同一份（`AnalysisSelfReviewInvokeText`）。 */
+export type SelfReviewInvokeText = AnalysisSelfReviewInvokeText
 
 /** 跑一次自审（多一次模型调用，配额仍按一条运行算）。调用面缺了就不跑，返回 undefined。 */
 export async function runSelfReview(input: Readonly<{
-  invokeText?: SelfReviewInvokeText
+  invokeText?: AnalysisSelfReviewInvokeText
   taskId: string
   narrative: SelfReviewResult['narrative']
   legs: readonly FearGreedLeg[]
@@ -173,24 +131,20 @@ export async function runSelfReview(input: Readonly<{
   abortSignal?: AbortSignal
 }>): Promise<SelfReviewResult | undefined> {
   if (input.invokeText === undefined) return undefined
-  const answer = await input.invokeText({
+  const review = await invokeSelfReviewText({
+    invokeText: input.invokeText,
     taskId: input.taskId,
     messages: buildSelfReviewMessages({ narrative: input.narrative, legs: input.legs, language: input.language }),
     ...(input.abortSignal === undefined ? {} : { abortSignal: input.abortSignal })
-  }).catch(() => ({ ok: false as const, errorCode: 'threw' }))
-  const review = answer.ok
-    ? parseSelfReview(answer.text)
-    : { verdict: 'unresolved' as const, issues: [], notes: `自审没有完成（${answer.errorCode}）` }
+  })
+  if (review === undefined) return undefined
   return { ...applySelfReview(input.narrative, review), issues: review.issues }
 }
 
 /**
- * 能力分析钩子的自审槽位上下文：当前平台契约还没有模型调用字段；平台把调用面挂进来时
- * 本槽位执行完整自审，没有调用面时按原 `runSelfReview` 行为返回 undefined（不阻断发布）。
+ * 兼容旧导入：平台 `AnalysisSelfReviewContext` 已带可选 `invokeText`，不再需要补交集。
  */
-export type FearGreedSelfReviewContext = AnalysisSelfReviewContext & Readonly<{
-  invokeText?: SelfReviewInvokeText
-}>
+export type FearGreedSelfReviewContext = AnalysisSelfReviewContext
 
 function narrativeOf(value: unknown): SelfReviewResult['narrative'] | undefined {
   if (value === null || typeof value !== 'object') return undefined
@@ -222,11 +176,11 @@ function narrativeOf(value: unknown): SelfReviewResult['narrative'] | undefined 
  * 恐惧贪婪档的分析钩子 selfReview 槽位。
  *
  * 不改写发布闸门：只返回 pass/fixed/unresolved；`fixed` 把改后四段放进 `output`，
- * `unresolved` 的正文仍带「未通过自检」按原样可发布。当前平台契约没有模型调用字段，
- * 没有调用面时返回 undefined（与产品旧 `runSelfReview` 的调用面缺失行为一致）。
+ * `unresolved` 的正文仍带「未通过自检」按原样可发布。平台 `AnalysisSelfReviewContext`
+ * 现在带有可选 `invokeText`；没有调用面时返回 undefined（不阻断发布）。
  */
 export async function fearGreedSelfReview(
-  input: FearGreedSelfReviewContext
+  input: AnalysisSelfReviewContext
 ): Promise<AnalysisSelfReviewOutcome | undefined> {
   if (input.invokeText === undefined) return undefined
   const narrative = narrativeOf(input.validated) ?? narrativeOf(input.output)

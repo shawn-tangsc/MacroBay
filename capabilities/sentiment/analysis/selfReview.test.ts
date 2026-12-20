@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun } from '@platform/ai/analysis-run'
+import type { AnalysisSelfReviewContext, AnalysisSelfReviewInvokeText } from '@platform/ai/analysis-run/contracts/hooks'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import type { FearGreedLeg } from '../contracts/fearGreedWorkRecord'
-import type { FearGreedSelfReviewContext, SelfReviewInvokeText } from './selfReview'
 import {
   applySelfReview,
   buildSelfReviewMessages,
   fearGreedSelfReview,
-  parseSelfReview
+  parseSelfReview,
+  runSelfReview
 } from './selfReview'
 
 const narrative = {
@@ -86,7 +87,7 @@ const snapshot: EvidenceSnapshot = {
   policyVersion: 'v1'
 }
 
-const context = (overrides: Partial<FearGreedSelfReviewContext> = {}): FearGreedSelfReviewContext => ({
+const context = (overrides: Partial<AnalysisSelfReviewContext> = {}): AnalysisSelfReviewContext => ({
   run,
   now: '2026-01-01T00:00:00.000Z',
   timeZone: 'UTC',
@@ -108,31 +109,64 @@ describe('寅虎自审领域实现', () => {
     expect(content).toContain('previous')
     const english = buildSelfReviewMessages({ narrative, legs, language: 'en-US' })
     expect(english[0]!.content).toContain('six readings')
+    // 六路读数的原值与正文都必须在提示词里，模型才有得对照。
+    const withValue = buildSelfReviewMessages({
+      narrative,
+      legs: [
+        { leg: 'stablecoin', state: 'available', direction: 'up', directionMetric: 'change-1d-usd', value: 790432584 },
+        { leg: 'news', state: 'missing', direction: null }
+      ],
+      language: 'zh-CN'
+    })[0]!.content
+    expect(withValue).toContain('stablecoin: state=available, 符号=up')
+    expect(withValue).toContain('原值=790432584')
+    expect(withValue).toContain('news: state=missing')
+    expect(withValue).toContain(narrative.judgement)
   })
 
   it('parseSelfReview 对不可解析/不认识的结论一律落 unresolved，不猜 pass', () => {
-    expect(parseSelfReview('我看不出问题')).toMatchObject({ verdict: 'unresolved' })
+    expect(parseSelfReview('我看不出问题')).toMatchObject({ verdict: 'unresolved', issues: [] })
     expect(parseSelfReview('{"verdict":"什么"}').verdict).toBe('unresolved')
+    // JSON 包在文字里也要认出来，且条目不丢。
     expect(parseSelfReview('审过：{"verdict":"fixed","issues":[{"where":"previous","what":"数字错","corrected":"改成 6 分"}]}'))
-      .toMatchObject({ verdict: 'fixed', issues: [{ where: 'previous', what: '数字错', corrected: '改成 6 分' }] })
+      .toEqual({ verdict: 'fixed', issues: [{ where: 'previous', what: '数字错', corrected: '改成 6 分' }] })
   })
 
   it('applySelfReview 三种结局都不拦发布：pass 原样 / fixed 替换 / unresolved 照发带注', () => {
-    expect(applySelfReview(narrative, { verdict: 'pass', issues: [] }).record.verdict).toBe('pass')
+    const passed = applySelfReview(narrative, { verdict: 'pass', issues: [] })
+    expect(passed.record).toEqual({ verdict: 'pass', issueCount: 0, correctedCount: 0 })
+    expect(passed.narrative).toEqual(narrative)
     const fixed = applySelfReview(narrative, {
       verdict: 'fixed',
       issues: [{ where: 'judgement', what: '符号说反了', corrected: '稳定币一天 +7.9 亿美元，是净流入。' }]
     })
-    expect(fixed.record).toMatchObject({ verdict: 'fixed', correctedCount: 1 })
+    expect(fixed.record).toMatchObject({ verdict: 'fixed', issueCount: 1, correctedCount: 1 })
     expect(fixed.narrative.judgement).toBe('稳定币一天 +7.9 亿美元，是净流入。')
+    expect(fixed.narrative.previous).toBe(narrative.previous)
     const unresolved = applySelfReview(narrative, {
       verdict: 'unresolved',
       issues: [{ where: 'judgement', what: '读数对不上' }],
       notes: '读数本身冲突'
     })
-    expect(unresolved.record.verdict).toBe('unresolved')
+    expect(unresolved.record).toMatchObject({ verdict: 'unresolved', issueCount: 1, correctedCount: 0 })
     expect(unresolved.narrative.expectation).toContain('仍按出清判断。')
     expect(unresolved.narrative.expectation).toContain('未通过自检：读数本身冲突')
+  })
+
+  it('声称 fixed 却一条改后正文都没给 → unresolved，绝不静默当 pass', () => {
+    const result = applySelfReview(narrative, { verdict: 'fixed', issues: [{ where: 'judgement', what: '有问题' }] })
+    expect(result.record.verdict).toBe('unresolved')
+    expect(result.narrative.expectation).toContain('未通过自检：')
+  })
+
+  it('runSelfReview 没有调用面返回 undefined；调用失败落 unresolved 且正文仍可发布', async () => {
+    await expect(runSelfReview({ taskId: 'mi-ar-1', narrative, legs: [], language: 'zh-CN' })).resolves.toBeUndefined()
+    const failed = await runSelfReview({
+      taskId: 'mi-ar-1', narrative, legs: [], language: 'zh-CN',
+      invokeText: vi.fn(async () => ({ ok: false as const, errorCode: 'timeout' }))
+    })
+    expect(failed?.record.verdict).toBe('unresolved')
+    expect(failed?.narrative.expectation).toContain('未通过自检：自审没有完成（timeout）')
   })
 
   it('没有模型调用面时槽位返回 undefined（不阻断发布，也不假装自审过）', async () => {
@@ -140,7 +174,7 @@ describe('寅虎自审领域实现', () => {
   })
 
   it('有调用面时跑六路自审并返回 fixed 与改后正文', async () => {
-    const invokeText = vi.fn<SelfReviewInvokeText>(async () => ({
+    const invokeText = vi.fn<AnalysisSelfReviewInvokeText>(async () => ({
       ok: true as const,
       text: '{"verdict":"fixed","issues":[{"where":"judgement","what":"符号说反了","corrected":"稳定币一天 +7.9 亿美元，是净流入。"}]}'
     }))
@@ -154,18 +188,18 @@ describe('寅虎自审领域实现', () => {
   })
 
   it('调用失败/回答不可解析时落 unresolved 且仍给可发布正文', async () => {
-    const failing: SelfReviewInvokeText = async () => ({ ok: false as const, errorCode: 'timeout' })
+    const failing: AnalysisSelfReviewInvokeText = async () => ({ ok: false as const, errorCode: 'timeout' })
     const failed = await fearGreedSelfReview(context({ invokeText: failing }))
     expect(failed).toMatchObject({ verdict: 'unresolved' })
     expect(String((failed?.output as typeof narrative | undefined)?.expectation)).toContain('未通过自检：自审没有完成（timeout）')
 
-    const garbage: SelfReviewInvokeText = async () => ({ ok: true as const, text: '我看不出问题' })
+    const garbage: AnalysisSelfReviewInvokeText = async () => ({ ok: true as const, text: '我看不出问题' })
     const unresolved = await fearGreedSelfReview(context({ invokeText: garbage }))
     expect(unresolved).toMatchObject({ verdict: 'unresolved' })
   })
 
   it('没有四段正文时不自审（不猜输出形状）', async () => {
-    const invokeText = vi.fn<SelfReviewInvokeText>()
+    const invokeText = vi.fn<AnalysisSelfReviewInvokeText>()
     await expect(fearGreedSelfReview(context({
       invokeText,
       output: { completely: 'different-shape' },

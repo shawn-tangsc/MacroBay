@@ -15,10 +15,10 @@ import type { AnalysisCapabilityHookContribution } from '@platform/ai/analysis-r
 import { capitalQuietProfile, decideCapitalQuietDay } from '@capabilities/funds-ledger/browser'
 import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/macro-research'
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
+import type { SelfReviewRecord } from '@capabilities/sentiment'
 
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
 import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
-import type { SelfReviewRecord } from './analysisSelfReview'
 
 export { dialogueFailureCodeOf, dialogueFailureDetailCodeOf }
 
@@ -107,7 +107,7 @@ function selfReviewHookOf(profileId: string): SessionDialogueSelfReviewHook | un
     if (slots.selfReview === undefined) continue
     const declared = slots.dialogue?.profiles.includes(profileId) === true
       || (slots.profiles ?? []).some(profile => profile.id === profileId)
-    if (declared) return slots.selfReview as unknown as SessionDialogueSelfReviewHook
+    if (declared) return slots.selfReview
   }
   return undefined
 }

@@ -1,127 +1,15 @@
-import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-
-import type { FearGreedLeg } from '@capabilities/briefing/browser'
-import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
-import {
-  applySelfReviewToNarrative,
-  invokeSelfReviewText,
-  parseSelfReviewReply,
-  type AnalysisSelfReviewInvokeText,
-  type AnalysisSelfReviewIssue,
-  type AnalysisSelfReviewReply,
-  type AnalysisSelfReviewVerdict
-} from '@platform/ai/analysis-run/validation/selfReview'
-
 /**
- * 寅虎的自审回合（用户 2026-12-09）：写完四段之后，把「自己写的」和「本次六路读数」放在一起再问一次。
- *
- * **它不是校验门**：只有 pass / fixed / unresolved 三种结局，没有一种是「不发布」。
- * 领域题面（六路读数 + 四段）仍由本文件提供；调用、解析与把结果落回正文的骨架在平台
- * `validation/selfReview`。能力侧的自审槽位实现见 `@capabilities/sentiment` 的 `selfReview`。
+ * 产品侧薄转发壳（到期 C8 删旧）：寅虎自审的领域实现与调用契约已迁入
+ * `@capabilities/sentiment`（公开入口）；这里只保留旧导入路径，不再有自己的实现。
  */
-export type SelfReviewVerdict = AnalysisSelfReviewVerdict
-export type SelfReviewIssue = AnalysisSelfReviewIssue
-
-export type SelfReviewRecord = Readonly<{
-  verdict: SelfReviewVerdict
-  issueCount: number
-  correctedCount: number
-  notes?: string
-}>
-
-export type SelfReviewResult = Readonly<{
-  narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
-  record: SelfReviewRecord
-}>
-
-/** 自审那一问的提示词：**只给事实**，让它自己比对，不预先告诉它「哪里错了」。 */
-export function buildSelfReviewMessages(input: Readonly<{
-  narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string }>
-  legs: readonly FearGreedLeg[]
-  language: 'zh-CN' | 'en-US'
-}>): readonly StructuredModelMessage[] {
-  const legLines = input.legs.map(leg => `- ${leg.leg}: state=${leg.state}`
-    + (leg.direction === null || leg.direction === undefined ? '' : `, 符号=${leg.direction}`)
-    + (leg.directionMetric === undefined ? '' : `（来自 ${leg.directionMetric}）`)
-    + (leg.value === undefined ? '' : `, 原值=${leg.value}`)
-    + (leg.reasonCode === undefined ? '' : `, reason=${leg.reasonCode}`))
-  const ask = input.language === 'zh-CN'
-    ? [
-        '下面是你刚写完的分析（四段）和本次快照里的六路读数。请**对着读数审自己写的这四段**，只回答三件事：',
-        '① 每一处数字、符号与方向，是否与给出的读数一致（正号＝流入／走高，负号＝流出／走低）；',
-        '② 前后方向与结论是否自相矛盾（例如前一段说某一路偏弱，后一段又把它列进「偏强」）；',
-        '③ 有没有句子在给出的读数里找不到依据，或把两条腿的数串用（例如把 BTC 的 ETF 数说成 ETH 的）。',
-        '',
-        '只输出一个 JSON 对象，不要别的文字：',
-        '{"verdict":"pass|fixed|unresolved","issues":[{"where":"previous|judgement|expectation|plan","what":"一句话说清错在哪","corrected":"改后的**整段**文字（只在 fixed 时给）"}],"notes":"一句话说明（可省略）"}',
-        '- 没有问题就 `verdict: "pass"`、`issues: []`；',
-        '- 有问题且你能改，就 `verdict: "fixed"`，每条 issue 给出那一段的改后整段；',
-        '- 有问题但你改不了（读数本身对不上/缺），就 `verdict: "unresolved"`，并用 `notes` 一句话说清原因。'
-      ].join('\n')
-    : [
-        'Below are the four sections you just wrote and the six readings from this snapshot. Audit your own text against the readings, and answer only three things:',
-        '(1) does every number, sign and direction match the readings given (plus = inflow / higher, minus = outflow / lower);',
-        '(2) do the sections contradict each other (e.g. one calls a leg weak and a later list counts it as strong);',
-        '(3) does any sentence have no basis in the readings, or mix one leg’s numbers into another (e.g. BTC ETF figures called ETH’s).',
-        '',
-        'Reply with one JSON object only:',
-        '{"verdict":"pass|fixed|unresolved","issues":[{"where":"previous|judgement|expectation|plan","what":"what is wrong","corrected":"the corrected full section (fixed only)"}],"notes":"one-line note (optional)"}',
-        '- No problems: `verdict: "pass"`, `issues: []`;',
-        '- Problems you can fix: `verdict: "fixed"`, and each issue carries that section’s corrected full text;',
-        '- Problems you cannot fix (readings themselves disagree or are missing): `verdict: "unresolved"` with a one-line `notes`.'
-      ].join('\n')
-  return [
-    { role: 'user', content: `${ask}\n\n## 本次六路读数\n${legLines.join('\n')}\n\n## 你写的四段\n- previous: ${input.narrative.previous}\n- judgement: ${input.narrative.judgement}\n- expectation: ${input.narrative.expectation}\n- plan: ${input.narrative.plan}` }
-  ]
-}
-
-/** 宽松解析：不是 JSON、字段不对、认不出 → 一律 `unresolved`（照样发布，只是带一句原因）。 */
-export function parseSelfReview(text: string): AnalysisSelfReviewReply {
-  return parseSelfReviewReply(text)
-}
-
-/**
- * 把自审结果落到正文上：`fixed` 用改后句子替换那一段；`unresolved` 在**结论段末尾**加一句
- * 「未通过自检：…」；`pass` 原样。**三种都返回可发布的正文。**
- */
-export function applySelfReview(
-  narrative: SelfReviewResult['narrative'],
-  review: AnalysisSelfReviewReply
-): SelfReviewResult {
-  const applied = applySelfReviewToNarrative(narrative, review, {
-    sectionKeys: ['previous', 'judgement', 'expectation', 'plan'],
-    unresolvedSection: 'expectation',
-    unresolvedPrefix: '\n\n未通过自检：',
-    defaultReason: '自审指出了问题，但这次没能给出可用的改正'
-  })
-  return {
-    narrative: applied.narrative,
-    record: {
-      verdict: applied.verdict,
-      issueCount: applied.issueCount,
-      correctedCount: applied.correctedCount,
-      ...(applied.notes === undefined ? {} : { notes: applied.notes })
-    }
-  }
-}
-
-export type SelfReviewInvokeText = AnalysisSelfReviewInvokeText
-
-/** 跑一次自审（多一次模型调用，配额仍按一条运行算）。调用面缺了就不跑，返回 undefined。 */
-export async function runSelfReview(input: Readonly<{
-  invokeText?: SelfReviewInvokeText
-  taskId: string
-  narrative: SelfReviewResult['narrative']
-  legs: readonly FearGreedLeg[]
-  language: 'zh-CN' | 'en-US'
-  abortSignal?: AbortSignal
-}>): Promise<SelfReviewResult | undefined> {
-  if (input.invokeText === undefined) return undefined
-  const review = await invokeSelfReviewText({
-    invokeText: input.invokeText,
-    taskId: input.taskId,
-    messages: buildSelfReviewMessages({ narrative: input.narrative, legs: input.legs, language: input.language }),
-    ...(input.abortSignal === undefined ? {} : { abortSignal: input.abortSignal })
-  })
-  return review === undefined ? undefined : applySelfReview(input.narrative, review)
-}
+export {
+  applySelfReview,
+  buildSelfReviewMessages,
+  parseSelfReview,
+  runSelfReview,
+  type SelfReviewInvokeText,
+  type SelfReviewIssue,
+  type SelfReviewRecord,
+  type SelfReviewResult,
+  type SelfReviewVerdict
+} from '@capabilities/sentiment'
