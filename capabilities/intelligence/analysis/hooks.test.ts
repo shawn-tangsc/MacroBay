@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   AnalysisCapabilityHooks,
   AnalysisCapabilityHookSlots,
+  AnalysisDecisionContext,
   AnalysisRunContext,
   AnalysisValidateContext
 } from '@platform/ai/analysis-run/contracts/hooks'
@@ -15,8 +16,15 @@ import {
   INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY,
   INTELLIGENCE_NEWS_PROFILE_ID,
   INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX,
-  intelligenceAnalysisHookContributions
+  decideNewsSentimentRun,
+  intelligenceAnalysisHookContributions,
+  type NewsSentimentDecisionContext
 } from './hooks'
+import {
+  newsSentimentEscalationTriggerKey,
+  newsSentimentTriggerKey,
+  newsSentimentTriggerPolicy
+} from '../news-sentiment/newsSentimentTriggerPolicy'
 
 const baseHook = (): AnalysisCapabilityHooks => ({
   capabilityId: 'intelligence',
@@ -189,5 +197,63 @@ describe('intelligence analysis hook contribution', () => {
       output: { what: {}, reading: {}, outlook: {}, gaps: [] }
     }))).toEqual([])
     expect(slots.selfReview).toBeUndefined()
+  })
+
+  it('decideRun 调本包新闻闸：通过 proceed、不过闸返原因码、装配缺失 fail-closed', () => {
+    const now = '2026-12-20T12:00:00.000Z'
+    const enabledAt = '2026-12-19T00:00:00.000Z'
+    const freshPublishedAt = new Date(Date.parse(now) - 10 * 60_000).toISOString()
+    const stalePublishedAt = new Date(Date.parse(now) - newsSentimentTriggerPolicy.freshnessWindowMs - 60_000).toISOString()
+    const record = (publishedAt: string, engine: 'model' | 'rules' = 'model') => ({
+      engine, storyKey: 'story-1', publishedAt, itemId: 'item-1'
+    })
+    const decision = (input: Readonly<{
+      triggerKey?: string
+      newsSentiment?: ReturnType<typeof record> | 'missing'
+      escalation?: Readonly<{ itemId: string; publishedAt?: string; createdAt: string }>
+      newsEnabledAt?: string
+    }>) => decideNewsSentimentRun({
+      run: { id: 'run-1', triggerKey: input.triggerKey ?? newsSentimentTriggerKey, moduleId: 'news-sentiment' },
+      now,
+      timeZone: 'UTC',
+      match: { capabilityId: 'intelligence', analysisKind: 'news', analysisId: 'news-sentiment' },
+      ...(input.newsSentiment === undefined ? {} : { newsSentiment: input.newsSentiment }),
+      ...(input.escalation === undefined ? {} : { escalation: input.escalation }),
+      ...(input.newsEnabledAt === undefined ? { newsEnabledAt: enabledAt } : { newsEnabledAt: input.newsEnabledAt })
+    } as unknown as NewsSentimentDecisionContext)
+
+    expect(decision({ newsSentiment: record(freshPublishedAt) })).toEqual({ kind: 'proceed' })
+    expect(decision({ newsSentiment: record(stalePublishedAt) }))
+      .toEqual({ kind: 'skip', reasonCode: 'sentiment-stale' })
+    expect(decision({ newsSentiment: record(freshPublishedAt, 'rules') }))
+      .toEqual({ kind: 'skip', reasonCode: 'sentiment-rules-engine' })
+    expect(decision({ newsSentiment: 'missing' }))
+      .toEqual({ kind: 'skip', reasonCode: 'sentiment-no-judgment' })
+    expect(() => decision({})).toThrow('analysis-news-sentiment-unavailable')
+
+    const escalation = (publishedAt: string, createdAt = now) => ({
+      itemId: 'item-1', publishedAt, createdAt
+    })
+    expect(decision({
+      triggerKey: newsSentimentEscalationTriggerKey,
+      escalation: escalation(freshPublishedAt)
+    })).toEqual({ kind: 'proceed' })
+    expect(decision({
+      triggerKey: newsSentimentEscalationTriggerKey,
+      escalation: escalation(stalePublishedAt)
+    })).toEqual({ kind: 'skip', reasonCode: 'sentiment-stale' })
+    expect(() => decision({ triggerKey: newsSentimentEscalationTriggerKey }))
+      .toThrow('analysis-news-escalation-unavailable')
+
+    // 手动按条解读不走模块闸，原样放行。
+    expect(decision({ triggerKey: INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY })).toEqual({ kind: 'proceed' })
+  })
+
+  it('decideRun 挂到槽位上就是同一份判据', () => {
+    const slots: AnalysisCapabilityHookSlots = intelligenceAnalysisHookContributions[0]!.slots
+    expect(slots.decideRun).toBe(decideNewsSentimentRun)
+    expect(slots.decideRun?.({
+      run: { triggerKey: INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY }
+    } as unknown as AnalysisDecisionContext)).toEqual({ kind: 'proceed' })
   })
 })

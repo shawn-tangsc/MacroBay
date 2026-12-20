@@ -3,8 +3,10 @@ import type {
   AnalysisContentCheckResult,
   AnalysisContextCaveat,
   AnalysisContextMetric,
+  AnalysisDecisionContext,
   AnalysisReadableName,
   AnalysisReadableNames,
+  AnalysisRunDecision,
   AnalysisValidateContext
 } from '@platform/ai/analysis-run/contracts/hooks'
 import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
@@ -16,19 +18,26 @@ import {
   NEWS_ANALYSIS_SKILL_VERSION
 } from './newsAnalysisLine'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
+import {
+  decideNewsSentimentEscalation,
+  decideNewsSentimentTrigger,
+  newsSentimentEscalationTriggerKey,
+  type NewsSentimentEscalationRow,
+  type NewsSentimentTriggerInput
+} from '../news-sentiment/newsSentimentTriggerPolicy'
 
 /**
  * intelligence（申猴 · 情报黑市）的能力分析钩子贡献（第 2 类，身份 intelligence / news / news-sentiment）。
  *
  * 本文件只交付槽位：触发键声明、可读名词表、上下文缺口与读数指标、新闻领域内容校验、
- * 新闻档位与多轮对话档位、署名角色。完整基础钩子（matchTrigger/buildPrompt/buildSnapshot/
- * validateOutput）由后续平台接入批次补齐后，装配处用 `mergeAnalysisHookSlots` 把同身份的
- * 槽位并入基础钩子。
+ * 新闻模块闸（`decideRun`）、新闻档位与多轮对话档位、署名角色。完整基础钩子（matchTrigger/
+ * buildPrompt/buildSnapshot/validateOutput）由后续平台接入批次补齐后，装配处用
+ * `mergeAnalysisHookSlots` 把同身份的槽位并入基础钩子。
  *
  * 故意留空的槽位：
- * - `selfReview`：产品 `analysisSelfReview` 是寅虎（恐惧贪婪）六路 legs + 四段的自审，不是
- *   新闻领域；新闻侧没有独立自审回合，不造空规则。
- * - `decideRun` / 自定义 `triggerOrigin`：本批只交 `triggerKeys` 声明，触发门闸仍走现有链路。
+ * - `selfReview`：复核产品 `analysisSelfReview` 后确认它只有寅虎（恐惧贪婪）六路 legs + 四段的
+ *   自审，没有新闻领域部分；新闻侧没有独立自审回合，不造空规则。
+ * - 自定义 `triggerOrigin`：触发键前缀已由 `triggerKeys` 声明，不再另写自定义分类。
  * - 对话引擎的 `dialogue.start` / `answer`：新闻多轮题面与回答解析在 `newsInterpretationRounds`
  *   / `newsInterpretationRoundsRun`，引擎接口定稿前不自定义返回形状。
  */
@@ -62,6 +71,61 @@ const intelligenceContextMetrics: readonly AnalysisContextMetric[] = Object.free
     factIds: Object.freeze([code])
   }))
 )
+
+/**
+ * 新闻模块闸的附加输入（产品 `analysisModuleGates` 的 `newsSentiment` / `escalation` /
+ * `newsEnabledAt`）。`AnalysisDecisionContext` 目前只有 run/now/match，这三格以可选结构扩展传入；
+ * 全部可选，因此 `decideNewsSentimentRun` 仍可直接挂到 `decideRun` 槽位，缺省时按产品原码 fail-closed。
+ */
+export type NewsSentimentDecisionInputs = Readonly<{
+  newsSentiment?: NewsSentimentTriggerInput | 'missing'
+  escalation?: NewsSentimentEscalationRow
+  newsEnabledAt?: string
+  /** 这次尝试的判定时刻；缺省用 run 上下文的 `now`（与产品 gate 的 asOf 同源）。 */
+  newsAsOf?: string
+}>
+
+export type NewsSentimentDecisionContext = AnalysisDecisionContext & NewsSentimentDecisionInputs
+
+/**
+ * 重点舆情模块闸（原产品 `analysisModuleGates['news-sentiment']`）：只调本包策略，
+ * 阈值/原因码不在这里复制。
+ *
+ * - 升级链（`newsSentimentEscalationTriggerKey`）：判升级行的时新与冷启动；没有升级行是装配错，
+ *   直接抛出 `analysis-news-escalation-unavailable`（不许静默放掉一条升级）；
+ * - 新闻判定链：库里查不到判定（`'missing'`）记 `sentiment-no-judgment`；没有判定输入是装配错，
+ *   抛 `analysis-news-sentiment-unavailable`；
+ * - 其余触发键（如手动 `news.manual`）不走这道模块闸，原样放行。
+ */
+export function decideNewsSentimentRun(input: NewsSentimentDecisionContext): AnalysisRunDecision {
+  const triggerKey = input.run.triggerKey
+  const asOf = input.newsAsOf ?? input.now
+  if (triggerKey === newsSentimentEscalationTriggerKey) {
+    if (input.escalation === undefined) throw new Error('analysis-news-escalation-unavailable')
+    const verdict = decideNewsSentimentEscalation({
+      row: input.escalation,
+      asOf,
+      enabledAt: input.newsEnabledAt
+    })
+    return verdict.decision === 'queued'
+      ? Object.freeze({ kind: 'proceed' as const })
+      : Object.freeze({ kind: 'skip' as const, reasonCode: verdict.reasonCode })
+  }
+  // 只有新闻信号键走这道模块闸；手动按条解读（`news.manual`）等其它键原样放行。
+  if (!triggerKey.startsWith(INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX)) return Object.freeze({ kind: 'proceed' as const })
+  if (input.newsSentiment === 'missing') {
+    return Object.freeze({ kind: 'skip' as const, reasonCode: 'sentiment-no-judgment' })
+  }
+  if (input.newsSentiment === undefined) throw new Error('analysis-news-sentiment-unavailable')
+  const verdict = decideNewsSentimentTrigger({
+    record: input.newsSentiment,
+    asOf,
+    enabledAt: input.newsEnabledAt
+  })
+  return verdict.decision === 'queued'
+    ? Object.freeze({ kind: 'proceed' as const })
+    : Object.freeze({ kind: 'skip' as const, reasonCode: verdict.reasonCode })
+}
 
 /** 市场输出形状的窄读法：只取新闻领域内容判据要读的论证区数组。 */
 type NewsCheckOutput = Readonly<{
@@ -157,6 +221,7 @@ export const intelligenceAnalysisHookContributions = Object.freeze([
       caveats: () => intelligenceContextCaveats,
       contextMetrics: () => intelligenceContextMetrics,
       contentChecks: intelligenceContentChecks,
+      decideRun: decideNewsSentimentRun,
       profiles: Object.freeze([
         Object.freeze({
           id: INTELLIGENCE_NEWS_PROFILE_ID,
