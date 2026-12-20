@@ -165,7 +165,17 @@ export async function validateNewsSentimentOutput(input: AnalysisValidateContext
     proseLanguage: language
   })
   if (result.ok) {
-    return Object.freeze({ ok: true, output: result.value, redactions: result.redactions })
+    return Object.freeze({
+      ok: true,
+      output: result.value,
+      redactions: result.redactions,
+      // 新闻领域内容判据自 2026-12-09 起就不拦稿（`unchecked` 记录、正文照发），首轮已是
+      // 终态；平台约定的第二次校验（`settleContent: true`）把这份注记作为 `contentNotes`
+      // 带出，首轮不带（平台契约：第一次校验不应返回 contentNotes）。
+      ...(input.settleContent === true && result.unchecked.length > 0
+        ? { contentNotes: result.unchecked }
+        : {})
+    })
   }
   return Object.freeze({
     ok: false,

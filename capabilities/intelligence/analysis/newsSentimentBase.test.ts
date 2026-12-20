@@ -145,6 +145,22 @@ describe('intelligence base：输出领域校验', () => {
     expect(verdict.rule).toBe('news-shape:top-level')
   })
 
+  it('settleContent 透传：首轮不带 contentNotes，第二次校验把 unchecked 作为 contentNotes 带出', async () => {
+    const withMismatch = body()
+    ;(withMismatch.what as Record<string, unknown>).action = ''
+    const first = await validateNewsSentimentOutput({ ...validateContext(withMismatch), settleContent: false })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    expect(first.contentNotes).toBeUndefined()
+
+    const settled = await validateNewsSentimentOutput({ ...validateContext(withMismatch), settleContent: true })
+    expect(settled.ok).toBe(true)
+    if (!settled.ok) return
+    expect(settled.contentNotes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ rule: 'news-what-missing' })
+    ]))
+  })
+
   it('hooks 贡献的 base 四个方法齐（§4.1.14 C）', async () => {
     const base = intelligenceAnalysisHookContributions[0]?.base
     expect(base).toMatchObject({})
