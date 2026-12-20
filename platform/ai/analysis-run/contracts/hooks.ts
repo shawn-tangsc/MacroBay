@@ -230,6 +230,9 @@ export type AnalysisCapabilityHookBase<TOutput = unknown> = Readonly<{
   buildWorkRecord?(input: AnalysisWorkRecordContext<TOutput>): AnalysisWorkRecordHook | undefined
 }>
 
+/** 第 3 批可分步交付：只给已实现的基础方法，其余由产品过渡基础钩子补齐。 */
+export type AnalysisCapabilityPartialHookBase<TOutput = unknown> = Partial<AnalysisCapabilityHookBase<TOutput>>
+
 export type AnalysisCapabilityHooks<TOutput = unknown> = AnalysisCapabilityHookSlots<TOutput> & AnalysisCapabilityHookBase<TOutput> & Readonly<{
   capabilityId: string
   analysisKind: string
@@ -251,7 +254,7 @@ export type AnalysisCapabilityHookContribution<TOutput = unknown> = Readonly<{
    * 第 3 批：能力提供基础钩子（matchTrigger/buildPrompt/buildSnapshot/validateOutput，
    * 以及可选 buildConclusion/buildWorkRecord）。给了它就替代产品过渡基础钩子；未给时由产品装配兜底。
    */
-  base?: AnalysisCapabilityHookBase<TOutput>
+  base?: AnalysisCapabilityPartialHookBase<TOutput>
 }>
 
 /** 能力 `analysis/hooks.ts` 导出数组的统一形状。 */

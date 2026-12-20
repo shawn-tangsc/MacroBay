@@ -35,4 +35,4 @@ A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/
 - `validateOutput(input)`：返回 `AnalysisValidationVerdict`（结构/领域校验与证据引用规则）；不判发布闸门。
 - 可选 `buildConclusion(input)`（`AnalysisConclusionHook`，含 `notification`、`triggerOriginCategory`）与 `buildWorkRecord(input)`（`AnalysisWorkRecordHook`），只产内容，发送/写库走平台公共 API。
 
-装配规则：产品编排器按 canonical 身份建基础钩子，若同身份贡献提供 `base` 就以它替换产品过渡基础钩子，再用 `mergeAnalysisHookSlots` 合并槽位；未提供 `base` 的身份继续走产品过渡基础钩子。所有 `base` 方法仍不得 import 产品代码（能力内只走本包与 `@platform` 公开入口）。
+装配规则：产品编排器按 canonical 身份建基础钩子，若同身份贡献提供 `base`（可只提供已实现的部分方法），`selectAnalysisCapabilityHookBase` 按方法覆盖产品过渡基础钩子、未实现的方法由兜底补齐；随后用 `mergeAnalysisHookSlots` 合并槽位。这样能力可以分步交付 `matchTrigger`/`buildPrompt`/`buildSnapshot`/`validateOutput`。所有 `base` 方法仍不得 import 产品代码（能力内只走本包与 `@platform` 公开入口）。

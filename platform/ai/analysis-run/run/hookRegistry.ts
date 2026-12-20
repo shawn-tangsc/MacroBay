@@ -8,12 +8,16 @@ import type {
   AnalysisTriggerInput
 } from '../contracts/hooks'
 
-/** 第 3 批：能力贡献带 base 时替换产品过渡基础钩子；未带时由调用方兜底。 */
+/**
+ * 第 3 批：能力贡献的 base 按方法覆盖产品过渡基础钩子；未实现的方法由兜底补齐。
+ * 这样能力可以分步交付 matchTrigger/buildPrompt/buildSnapshot/validateOutput。
+ */
 export function selectAnalysisCapabilityHookBase<TOutput>(
   fallback: AnalysisCapabilityHookBase<TOutput>,
   contribution: AnalysisCapabilityHookContribution<TOutput> | undefined
 ): AnalysisCapabilityHookBase<TOutput> {
-  return contribution?.base ?? fallback
+  if (contribution?.base === undefined) return fallback
+  return { ...fallback, ...contribution.base }
 }
 
 export class AnalysisHookAmbiguousError extends Error {

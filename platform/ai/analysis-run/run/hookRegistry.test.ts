@@ -126,10 +126,9 @@ describe('AnalysisHookRegistry', () => {
     })).toThrow(/analysis-hook-contribution-mismatch/u)
   })
 
-  it('第 3 批 base：能力提供 base 时替换产品过渡基础钩子，未提供时用兜底', async () => {
+  it('第 3 批 base：能力按方法覆盖产品过渡基础钩子，未提供的部分用兜底', async () => {
     const fallback = hooksOf('base', 'manual.base')
     const base = {
-      ...fallback,
       buildPrompt: async () => ({ promptVersion: 'capability-base-v1', outputSchemaVersion: 3 as const, sections: [] })
     }
     expect(selectAnalysisCapabilityHookBase(fallback, undefined)).toBe(fallback)
@@ -140,7 +139,8 @@ describe('AnalysisHookRegistry', () => {
       slots: {},
       base
     })
-    expect(selected).toBe(base)
+    expect(selected.matchTrigger).toBe(fallback.matchTrigger)
+    expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
     expect((await selected.buildPrompt({
       run: {
         id: 'run-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'g', snapshotId: 's',
