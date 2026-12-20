@@ -7,10 +7,29 @@ import {
   isFreshAt,
   type BriefingCalendarCatchUpDeps
 } from '@capabilities/briefing'
-import { sourceJobIds } from '../application/sourceJobRegistration'
+import { sourceJobIds as sourceJobIdsOf, type JobAwareSource, type SourceJobOwnership } from '@capabilities/data-sources'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { calendarFeedRegistry } from '@capabilities/event-watch'
 import { getMacroCalendarEvidenceSourceDescriptor } from '@capabilities/event-watch'
+
+/** 测试夹具：与产品装配同一组源→作业定义映射（测试不 import 产品）。 */
+const sourceJobOwnership: SourceJobOwnership = {
+  owned: {
+    'deribit-options': ['market-intelligence.collect-option-skew'],
+    'macro-calendar-narwhal-holidays': ['market-intelligence.refreshNarwhalHolidays.automatic']
+  },
+  additional: {
+    'macro-calendar-0xrouter-economic-data': ['market-intelligence.refreshMarketCalendar.automatic.economic-data'],
+    'macro-calendar-0xrouter-financial-events': ['market-intelligence.refreshMarketCalendar.automatic.financial-events'],
+    'macro-calendar-0xrouter-central-bank-activities': ['market-intelligence.refreshMarketCalendar.automatic.central-bank-activities'],
+    'macro-calendar-narwhal-economic-data': [
+      'market-intelligence.refreshNarwhalCalendarTick.automatic',
+      'market-intelligence.refreshNarwhalCalendarSweep.automatic'
+    ],
+    'macro-calendar-bls': ['market-intelligence.syncBlsScheduleAndValues.automatic']
+  }
+}
+const sourceJobIds = (source: JobAwareSource): readonly string[] => sourceJobIdsOf(source, sourceJobOwnership)
 
 const briefingCalendarCatchUpSourceIds = (registeredDefinitionIds: ReadonlySet<string>): readonly string[] =>
   capabilitySourceIds(registeredDefinitionIds, sourceJobIds)

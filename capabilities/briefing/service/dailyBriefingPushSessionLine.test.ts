@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { DailyBriefingDocument } from '@capabilities/briefing/browser'
-import { dailyBriefingToMarkdown } from '@capabilities/briefing/browser'
+import { dailyBriefingText, dailyBriefingToMarkdown } from '@capabilities/briefing/browser'
 import { briefingSessionLine } from '@capabilities/briefing/browser'
-import { productText } from '../../../desktop/shared/i18n/productText'
 import { buildBriefingNoticeRequest } from '@capabilities/briefing'
 
 /**
@@ -17,7 +16,7 @@ import { buildBriefingNoticeRequest } from '@capabilities/briefing'
  * 这里就红。
  */
 
-const labels = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
+const labels = dailyBriefingText['zh-CN']
 
 const NOW = '2026-11-27T23:30:00.000Z'
 const DATE = '2026-11-27'

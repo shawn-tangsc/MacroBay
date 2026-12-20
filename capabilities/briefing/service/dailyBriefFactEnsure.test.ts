@@ -11,7 +11,11 @@ import {
   declaredSourceIdsForFact,
   type DailyBriefCoreFactMetric
 } from '@capabilities/briefing'
-import { allSources } from '../application/providerRegistry'
+import { configureSourceRegistry, createConfiguredProviderRegistry } from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const allSources = () => createConfiguredProviderRegistry().allSources()
 
 const declaredSourceIds = (factId: Parameters<typeof declaredSourceIdsForFact>[1]) =>
   declaredSourceIdsForFact(allSources(), factId)

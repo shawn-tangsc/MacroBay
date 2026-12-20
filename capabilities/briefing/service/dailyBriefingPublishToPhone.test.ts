@@ -11,8 +11,17 @@ import type { NotificationRuntimeSettings } from '@platform/notifications/contra
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { briefingTimeLabel, notifyDailyBriefing } from '@capabilities/briefing'
+import { briefingNotificationEvents } from '../notifications/events'
+
+/** 测试夹具：与产品签署表同值的简报事件批准（产品签署表在 `notificationApprovals.signedTable.test.ts` 另钉）。 */
+const briefingNotificationApproval = {
+  'market-intelligence.briefing.failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'market-intelligence.briefing.ready': { approvedDisruptionLevels: ['center', 'channel', 'desktop'], approvedBypassQuietHours: false },
+  'market-intelligence.timezone.invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  'market-intelligence.analysis.failed': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false }
+} as const
 import { briefingPushEditionId, publishBriefingToPhone } from '@capabilities/briefing'
 
 /**
@@ -68,7 +77,7 @@ function runtimeWithPush(options: { channels?: 'one' | 'none' } = {}) {
       // 产品事件（日报已生成）的批准值：各读各的。
       sources: [
         { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-        { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
+        { productId: 'market-intelligence', events: briefingNotificationEvents, approval: briefingNotificationApproval }
       ]
     }),
     diagnostics: () => undefined,

@@ -3,8 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { analysisConclusionPushBadges } from '../notifications/analysisConclusionPush'
-import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from '@capabilities/briefing'
+import { BRIEFING_BADGE as badge, readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from '@capabilities/briefing'
 import { buildBriefingNoticeRequest } from '@capabilities/briefing'
 
 /**
@@ -16,7 +15,6 @@ import { buildBriefingNoticeRequest } from '@capabilities/briefing'
  * 3. 日报这一侧**不许自己写 emoji / 干支**——写第二份就是两个真源。
  */
 const moment = { date: '2026-12-03', time: '08:30', locale: 'zh-CN' as const }
-const badge = analysisConclusionPushBadges.dailyBriefing
 
 describe('日报已生成：标题带徽记', () => {
   it('中文：emoji 最前、干支名、空格分隔、名字是「每日简报」', () => {

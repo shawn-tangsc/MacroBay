@@ -5,10 +5,19 @@ import type { NotificationRuntimeSettings } from '@platform/notifications/contra
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { notificationEventBodyKey } from '@platform/notifications/contracts/platformNotificationEvents'
-import { buildBriefingNoticeRequest, monthDay, notifyDailyBriefing } from '@capabilities/briefing'
-import { notificationAuthorOf } from '../../../productNotifications'
+import { BRIEFING_RABBIT_AGENT_ID, briefingAgentRoles, briefingNotificationCopy, buildBriefingNoticeRequest, monthDay, notifyDailyBriefing } from '@capabilities/briefing'
+import { briefingNotificationEvents } from '../notifications/events'
+
+/** 测试夹具：与产品签署表同值的简报事件批准（产品签署表在 `notificationApprovals.signedTable.test.ts` 另钉）。 */
+const briefingNotificationApproval = {
+  'market-intelligence.briefing.failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'market-intelligence.briefing.ready': { approvedDisruptionLevels: ['center', 'channel', 'desktop'], approvedBypassQuietHours: false },
+  'market-intelligence.timezone.invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  'market-intelligence.analysis.failed': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false }
+} as const
+const expectedAuthor = briefingAgentRoles.find((role) => role.zodiacKey === 'dailyBriefing')?.agentId
 
 const NOW = '2026-11-03T00:30:00.000Z'
 const DATE = '2026-11-03'
@@ -43,7 +52,7 @@ function createRuntime(subscriptions: Record<string, unknown> = {}) {
       // 断的是产品的批准值 → 读产品自己的签署文件（平台侧只给自己的）。
       sources: [
         { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-        { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
+        { productId: 'market-intelligence', events: briefingNotificationEvents, approval: briefingNotificationApproval }
       ]
     }),
     diagnostics: () => undefined,
@@ -58,7 +67,7 @@ describe('daily briefing notifier', () => {
   it('declares the completion notice the reader asked back, keyed by edition, and allowed on the desktop', () => {
     // 声明在表里才是可提交的前提；键带日期、期号与语言——同一天两期各一条。
     // 版本号或生成时刻仍不许混进去，否则同一版次重新生成会被当成新事件重推。
-    const ready = marketIntelligenceProductNotifications.events.find((event) => event.id === READY_EVENT_ID)
+    const ready = briefingNotificationEvents.find((event) => event.id === READY_EVENT_ID)
     expect(ready).toMatchObject({
       dedupeKeyTemplate: 'briefing-ready:{date}:{periodId}:{locale}',
       dedupeUnit: 'occurrence',
@@ -67,7 +76,7 @@ describe('daily briefing notifier', () => {
     })
 
     const catalog = createNotificationEventCatalog({
-      sources: [{ productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }]
+      sources: [{ productId: 'market-intelligence', events: briefingNotificationEvents, approval: briefingNotificationApproval }]
     })
     expect(catalog.has(READY_EVENT_ID)).toBe(true)
     expect(catalog.get(READY_EVENT_ID)?.approvedDisruptionLevels).toContain('center')
@@ -203,8 +212,8 @@ describe('daily briefing notifier', () => {
       { kind: 'failed', variant, date: DATE, periodId: 'default' }, NOW))
 
     // 2026-12-10：旧 `daily-brief-editor` 已退役，改署产出这条内容的角色——卯兔。
-    const expected = notificationAuthorOf('dailyBriefing')
-    expect(expected).toBeDefined()
+    const expected = expectedAuthor
+    expect(expected).toBe(BRIEFING_RABBIT_AGENT_ID)
     expect(ready.sourceAgentId).toBe(expected)
     for (const request of failures) expect(request.sourceAgentId).toBe(expected)
     expect(ready.sourceAgentId).not.toMatch(/[^\x00-\x7F]/u)
@@ -215,7 +224,7 @@ describe('daily briefing notifier', () => {
     await notifyDailyBriefing((request) => runtime.submit(request), {
       kind: 'ready', date: DATE, periodId: 'default', editionId: `${DATE}:zh-CN:default`, locale: 'zh-CN'
     }, NOW)
-    expect(records()[0]?.sourceAgentId).toBe(notificationAuthorOf('dailyBriefing'))
+    expect(records()[0]?.sourceAgentId).toBe(expectedAuthor)
   })
 
   it('不带 sourceAgentId 的提交照常被接受：缺这个字段不是失败（老调用方不受影响）', async () => {
@@ -307,11 +316,10 @@ describe('the completion notice names the edition date, never "today"', () => {
     expect(monthDay('not-a-date')).toBe('not-a-date')
   })
 
-  it('says the same for both interface languages: a date, not "today"', async () => {
-    const { marketIntelligenceNotificationCopy } = await import('../../../desktop/shared/i18n/text/notifications')
+  it('says the same for both interface languages: a date, not "today"', () => {
     const key = notificationEventBodyKey(READY_EVENT_ID)
-    const zh = marketIntelligenceNotificationCopy['zh-CN'][key]
-    const en = marketIntelligenceNotificationCopy['en-US'][key]
+    const zh = briefingNotificationCopy['zh-CN'][key]
+    const en = briefingNotificationCopy['en-US'][key]
     expect(zh).toContain('{date}')
     expect(zh).not.toContain('今天')
     expect(en).toContain('{date}')
@@ -376,7 +384,7 @@ describe('the completion notice carries the edition’s own lede', () => {
       catalog: createNotificationEventCatalog({
         sources: [
           { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-          { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
+          { productId: 'market-intelligence', events: briefingNotificationEvents, approval: briefingNotificationApproval }
         ]
       }),
       diagnostics: () => undefined,

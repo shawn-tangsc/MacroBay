@@ -167,21 +167,23 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 ## 仍留产品侧与到期条件
 
-- 产品 `service/intelligence/daily-briefing/` 现行 **0 个非测试文件**：16 个服务实现与 2 个 IPC handler 全部在能力包；
+- 产品 `service/intelligence/daily-briefing/` 目录已空（**0 个文件**）：16 个服务实现、2 个 IPC handler 与全部测试都在能力包；
   最后 3 个端口适配壳（`dailyBriefingSource`、`dailyBriefFactEnsure`、`dailyBriefingReadingSources`）也已删除，
   产品侧端口绑定移入产品装配：`service/intelligence/intelligenceModule.ts`（源注册表/源作业/源目录与静默判定注入 `createDailyBriefingSource`、`createDailyBriefFactEnsure`）、
   `service/intelligence/agent-capabilities/readHandlers.ts`（`dailyBriefingEnabledFromProfiles` 注入源声明）、对应产品测试自行注入。
   产品侧端口实现（`application/providerRegistry`、`application/sourceJobRegistration`、`application/sourceCatalog`、
   `application/sourceIssueNotifier`、`store/workLogWritePoints`、`public-query/publicQueryService`、`store/marketAnalysisRepository`、
   `news-sentiment/newsSentimentQuery`）随各自归属批次迁走或留平台。
-- 配套测试：`capabilities/briefing/service/` 有 9 个（`dailyBriefFactEnsureCache`、`dailyBriefingMacroBackfill`、`dailyBriefingMacroValueLookup`、
-  `dailyBriefingMacroWebSource`、`dailyBriefingRenderLocalize`，以及从产品迁来的
-  `dailyBriefFactEnsureStartup`、`dailyBriefingCadence`、`dailyBriefingDocumentIdentity`、`dailyBriefingUnmappedObservationBoundary`）；
-  另有 `registerDailyBriefingIpc`、`registerDailyBriefingPeriodIpc` 在 `ipc/`，`registerDailyBriefingJob`、`dailyBriefingSchedules.runtime` 在 `jobs/`
-  （改引本包 `DAILY_BRIEFING_JOB`），`dailyBriefBackfill` 在 `read/`。其余 14 个仍留产品，因依赖尚未迁完的产品模块
-  （`application/providerRegistry`、`sourceCatalog`、`sourceIssueNotifier`、`sourceJobRegistration`、`intelligencePipeline`、
-  `public-query/publicQueryService`、`macro-calendar/marketCalendarFreshnessFromJobs`、`productNotifications`、`productText`、
-  `notifications/analysisConclusionPush`），到期随对应批次迁/删。
+- 配套测试全部归能力包：`capabilities/briefing/service/` 含 `dailyBriefFactEnsureCache`、`dailyBriefingMacroBackfill`、
+  `dailyBriefingMacroValueLookup`、`dailyBriefingMacroWebSource`、`dailyBriefingRenderLocalize`、`dailyBriefFactEnsure`、
+  `dailyBriefingAsOfData`、`dailyBriefingCalendarCatchUp`、`dailyBriefingSource`、`dailyBriefingSourceIssues`、`dailyBriefingDocument`、
+  `dailyBriefingNewsItem`、`dailyBriefingService`、`dailyBriefMarketReading`、`dailyBriefingCatchUpFailureReachable`、`dailyBriefingNotifier`、
+  `dailyBriefingPublishToPhone`、`dailyBriefingPushSessionLine`、`dailyBriefingReadyTitleBadge`、`dailyBriefFactEnsureStartup`、
+  `dailyBriefingCadence`、`dailyBriefingDocumentIdentity`、`dailyBriefingUnmappedObservationBoundary` 等；另有
+  `registerDailyBriefingIpc`、`registerDailyBriefingPeriodIpc` 在 `ipc/`，`registerDailyBriefingJob`、`dailyBriefingSchedules.runtime` 在 `jobs/`
+  （改引本包 `DAILY_BRIEFING_JOB`），`dailyBriefBackfill` 在 `read/`。原依赖产品装配的测试改引
+  `@capabilities/data-sources`（源注册表/源目录/源静默判定/`sourceJobIds`）、本包通知事件与文案表、`BRIEFING_BADGE`；
+  产品签署表仍由 `products/market-intelligence/contracts/notificationApprovals.signedTable.test.ts` 钉住。
 - 产品 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接引用 `@capabilities/briefing` 的注册入口（到期随 C4/B4 收口）。
 - 产品分析时间线与海报窗展示（判据：纯产品展示/挂载，不判定、不取数、不触发）：`desktop/pages/intelligence/hallBriefingRow.ts`
   （时间轴行徽记/激活）、`hallBriefingMerge.ts`（日报栏并入时间轴）与其测试、`desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`

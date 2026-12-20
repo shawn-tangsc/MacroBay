@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { RuntimeStateRecord } from '@platform/jobs'
 import { readNewsSourceIssues as capabilityRead, type BriefingSourceIssuePolicy } from '@capabilities/briefing'
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import { decideSourceIssue, silenceWindowFor } from '../application/sourceIssueNotifier'
+import { configureSourceRegistry, createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import { decideSourceIssue, silenceWindowFor } from '@capabilities/data-sources'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const catalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => catalog.get(sourceId)
 
 const policy: BriefingSourceIssuePolicy = {
   sourceDefinitionOf: (sourceId) => {

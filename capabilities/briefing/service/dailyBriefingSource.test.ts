@@ -3,10 +3,39 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AnalysisSummary } from '@capabilities/briefing/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { buildDailyBriefingDocument, createDailyBriefingSource, declaredSourceIdsForFact, type DailyBriefingSourceDeps } from '@capabilities/briefing'
-import { allSources } from '../application/providerRegistry'
-import { sourceJobIds } from '../application/sourceJobRegistration'
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import { decideSourceIssue, silenceWindowFor } from '../application/sourceIssueNotifier'
+import { configureSourceRegistry, createConfiguredProviderRegistry, createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import {
+  decideSourceIssue,
+  silenceWindowFor,
+  sourceJobIds as sourceJobIdsOf,
+  type JobAwareSource,
+  type SourceJobOwnership
+} from '@capabilities/data-sources'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const allSources = () => createConfiguredProviderRegistry().allSources()
+const sourceCatalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => sourceCatalog.get(sourceId)
+
+/** 测试夹具：与产品装配同一组源→作业定义映射（测试不 import 产品）。 */
+const sourceJobOwnership: SourceJobOwnership = {
+  owned: {
+    'deribit-options': ['market-intelligence.collect-option-skew'],
+    'macro-calendar-narwhal-holidays': ['market-intelligence.refreshNarwhalHolidays.automatic']
+  },
+  additional: {
+    'macro-calendar-0xrouter-economic-data': ['market-intelligence.refreshMarketCalendar.automatic.economic-data'],
+    'macro-calendar-0xrouter-financial-events': ['market-intelligence.refreshMarketCalendar.automatic.financial-events'],
+    'macro-calendar-0xrouter-central-bank-activities': ['market-intelligence.refreshMarketCalendar.automatic.central-bank-activities'],
+    'macro-calendar-narwhal-economic-data': [
+      'market-intelligence.refreshNarwhalCalendarTick.automatic',
+      'market-intelligence.refreshNarwhalCalendarSweep.automatic'
+    ],
+    'macro-calendar-bls': ['market-intelligence.syncBlsScheduleAndValues.automatic']
+  }
+}
+const sourceJobIds = (source: JobAwareSource): readonly string[] => sourceJobIdsOf(source, sourceJobOwnership)
 
 
 /** Tests keep calling one packet builder; the source itself now reads facts once, then renders. */
