@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import { readFearGreedDailyPoints } from '@capabilities/sentiment'
+import { readFearGreedDailyPoints, type FearGreedPipeline } from './fearGreedDailyPoints'
+
+type MetricIntelligenceEvent = {
+  metricEventId: string; itemId?: string; sourceId: string; metricKey: string; metricName?: string; metricKind?: string
+  actual?: unknown; releaseTime?: string; comparisonBasis?: string; surpriseDirection?: string; metricVersion?: string
+  [key: string]: unknown
+}
+
+type IntelligenceItem = {
+  itemId?: string; primaryRawRecordId?: string; canonicalDedupeKey?: string; sourceId?: string; eventType?: string
+  title?: string; sourceCategory?: string; sourceTrust?: string; detectedAt?: string; timelineStatus?: string
+  normalizerVersion?: string; [key: string]: unknown
+}
 
 const asOf = '2026-08-06T12:00:00.000Z'
 
@@ -94,11 +103,11 @@ describe('readFearGreedDailyPoints', () => {
   })
 })
 
-function pipeline(input: { metrics?: MetricIntelligenceEvent[]; items?: IntelligenceItem[] }): IntelligencePipeline {
+function pipeline(input: { metrics?: MetricIntelligenceEvent[]; items?: IntelligenceItem[] }): FearGreedPipeline {
   return {
     listMetricEvents: () => input.metrics ?? [],
     listItems: () => input.items ?? []
-  } as IntelligencePipeline
+  }
 }
 
 function metric(overrides: Partial<MetricIntelligenceEvent> = {}): MetricIntelligenceEvent {
