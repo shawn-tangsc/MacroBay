@@ -14,7 +14,7 @@ import {
 import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import { briefingWriteDecision, type WorkLogBriefingContent } from '@capabilities/briefing'
-import { runContentOf } from './workLogRunContent'
+import { runContentOf } from '@platform/agent-hall/contracts/workLogRunContent'
 import { workLogObjectOf, workLogSummaryOf } from '@capabilities/market-watch'
 import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
