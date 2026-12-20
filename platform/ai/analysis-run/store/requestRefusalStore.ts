@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { withWorkLogTransaction } from './workLogWritePoints'
+import { withWorkRecordTransaction as withWorkLogTransaction } from '@platform/agent-hall/store/workLogHelpers'
 
 /**
  * 请求被拒的留痕（用户 2026-12-07）：**独立一张表**，不是运行行。

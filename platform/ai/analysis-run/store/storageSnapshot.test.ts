@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 
 import { describe, expect, it } from 'vitest'
 
-import { createMarketAnalysisStorageSnapshot } from './marketAnalysisStorageSnapshot'
+import { createMarketAnalysisStorageSnapshot } from './storageSnapshot'
 
 describe('marketAnalysisStorageSnapshot', () => {
   it('writes compressed immutable content and verifies its hash on read', async () => {

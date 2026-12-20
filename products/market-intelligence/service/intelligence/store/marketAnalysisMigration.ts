@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { ensureRunColumns } from './marketAnalysisColumns'
+import { ensureRunColumns } from '@platform/ai/analysis-run/store/columns'
 import { migrateAnalysisIo } from './marketAnalysisIoStore'
 import { createWorkLogSchema } from './workLogStore'
 
