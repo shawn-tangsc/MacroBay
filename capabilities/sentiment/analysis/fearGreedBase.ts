@@ -8,7 +8,6 @@ import type {
   AnalysisValidateContext,
   AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import {
   analysisProfileTexts,
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
@@ -19,6 +18,7 @@ import {
 } from '@capabilities/briefing/browser'
 import {
   analysisOutputValidationPolicy,
+  MARKET_ANALYSIS_CONTRACT_POLICY,
   marketAnalysisUnsafeOutputPolicy,
   mergeAnalysisModelVocabulary
 } from '@capabilities/shared-contracts'
@@ -42,6 +42,26 @@ export const FEAR_GREED_SKILL_VERSION = 'fear-greed-skill-v1'
 
 /** 恐贪与偏斜的信号共用 `signal.fear-greed.` 一个模块前缀（同一模块、同一 rule 前缀）。 */
 export const FEAR_GREED_SIGNAL_TRIGGER_PREFIX = 'signal.fear-greed.'
+
+/**
+ * 恐贪与偏斜的领域规则（§4.1.15 ①：共享骨架/共享规则归平台，领域判据退回能力 `systemRules`）。
+ * 口径来自 `03-fear-greed.md` 的「这条线不许写什么」：指数与偏斜是两半，不相加、不互相印证；
+ * 指数点位不是价格方向；读不到的那一路具名写缺口，不补数、不猜方向。
+ */
+export const FEAR_GREED_PROMPT_RULES = '只用本次冻结证据里的读数判断恐惧与贪婪与期权偏斜：先看指数与档位，再逐路核对六路证据是否一致，最后落到观察点；指数与偏斜是两回事，不相加、不互相印证；不把指数点位当价格方向；缺哪一路就写明是哪一路、什么原因，不补数、不猜方向。'
+
+export const FEAR_GREED_PROMPT_SYSTEM_RULES: readonly string[] = Object.freeze([
+  FEAR_GREED_PROMPT_RULES
+])
+
+/**
+ * 领域输出契约扩展（§4.1.15）：平台 `prompt/buildPrompt` 负责通用字段骨架/共享规则，
+ * 能力只交恐惧贪婪与期权偏斜特有的约束，不再整份复制 `analysisPromptSchemaExample`。
+ */
+export const FEAR_GREED_OUTPUT_CONTRACT = [
+  '领域扩展（恐惧与贪婪）：沿用平台通用顶层字段，不新增字段。指数与期权偏斜是两路独立证据，不相加、不互相印证；指数点位不是价格方向；缺哪一路写进 `conclusion.dataGaps` 并说明它如何影响置信度，不补数、不猜方向。',
+  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。'
+].join('\n')
 
 type VocabularyFragment = Readonly<Record<string, string>>
 
@@ -124,21 +144,26 @@ function guideSection(): string {
   return text
 }
 
-/** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与输出契约都来自本包与 briefing 公开入口。 */
+/**
+ * 本能力 base.buildPrompt：只交 profile 文本/profileId/版本、sections、领域 systemRules、
+ * readableNames 与 outputSchemaVersion；共享骨架、共享规则与完整输出契约由平台渲染层补齐，
+ * 这里只给 `outputContract` 的领域扩展（§4.1.15 ①）。
+ */
 export async function buildFearGreedPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   return Object.freeze({
     profileId: fearGreedProfile.id,
     promptVersion: FEAR_GREED_PROMPT_VERSION,
     skillVersion: FEAR_GREED_SKILL_VERSION,
-    outputSchemaVersion: 3,
+    outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
+    systemRules: FEAR_GREED_PROMPT_SYSTEM_RULES,
     sections: Object.freeze([
       Object.freeze({ id: 'guide', text: guideSection() }),
       Object.freeze({ id: 'profile', text: profileSection() }),
       Object.freeze({ id: 'questions', text: questionsSection(language) }),
       Object.freeze({ id: 'slices', text: slicesSection(language) })
     ]),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: FEAR_GREED_OUTPUT_CONTRACT,
     readableNames: sentimentReadableNames
   })
 }

@@ -1,0 +1,15 @@
+{
+  "generatedFrom": "products/market-intelligence pre-switch real run (marketAnalysisLine buildMessages/validate/persist + conclusion notifier + recordDragonHallEntry)",
+  "generatedAt": "2026-11-28T06:02:00.000Z",
+  "runId": "mi-ar-golden-fear-greed-1",
+  "snapshotHash": "cae0c2ae9e0f0bd4063a36e51c798a7860fe263c146ec04ffdb3676e5b8c0229",
+  "snapshotHashRecomputed": "cae0c2ae9e0f0bd4063a36e51c798a7860fe263c146ec04ffdb3676e5b8c0229",
+  "files": [
+    "snapshot.json",
+    "run.json",
+    "messages.json",
+    "messages.comparison.json",
+    "validateOutput.json",
+    "records.json"
+  ]
+}

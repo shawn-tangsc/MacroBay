@@ -5,6 +5,9 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 
 import {
   buildFearGreedPrompt,
+  FEAR_GREED_OUTPUT_CONTRACT,
+  FEAR_GREED_PROMPT_RULES,
+  FEAR_GREED_PROMPT_SYSTEM_RULES,
   FEAR_GREED_PROMPT_VERSION,
   FEAR_GREED_SKILL_VERSION,
   matchFearGreedTrigger,
@@ -56,7 +59,13 @@ describe('sentiment base buildPrompt', () => {
     expect(spec.promptVersion).toBe(FEAR_GREED_PROMPT_VERSION)
     expect(spec.skillVersion).toBe(FEAR_GREED_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.outputContract).toContain('"conclusion"')
+    expect(spec.systemRules).toEqual(FEAR_GREED_PROMPT_SYSTEM_RULES)
+    expect(spec.systemRules).toContain(FEAR_GREED_PROMPT_RULES)
+    expect(spec.outputContract).toBe(FEAR_GREED_OUTPUT_CONTRACT)
+    expect(spec.outputContract).toContain('领域扩展')
+    expect(spec.outputContract).not.toContain('"knownFacts"')
+    expect(spec.outputContract).not.toContain('"conclusion"')
+    expect(spec.outputContract).not.toContain('"sessionPlan"')
     expect(spec.readableNames?.metric?.['fear-greed-index']?.['zh-CN']).toBe('恐惧与贪婪指数')
 
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))

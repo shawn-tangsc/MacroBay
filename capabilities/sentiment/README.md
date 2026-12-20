@@ -122,7 +122,13 @@
 - `fearGreedSignal.ts`：从合并卡读数生成 `ModuleSignal<'fear-greed'>`；信号形状、去重键、窗口与时间判据全部从
   `@capabilities/shared-contracts` 引，不走产品 `moduleSignal`。
 - `fearGreedBase.ts` + `fearGreedBase.test.ts`：第 3 批 base 钩子的 `matchTrigger`（本模块信号 / 带本模块
-  moduleId 的触发）、`buildPrompt`（导读/档位/题面/切片四段）与 `validateOutput`（平台校验骨架 + 情绪领域规则）。
+  moduleId 的触发）、`buildPrompt`（§4.1.15 收口：导读/档位/题面/切片四段、profile 与版本、
+  `outputSchemaVersion`、领域 `systemRules`、`readableNames`，`outputContract` 只交领域扩展）
+  与 `validateOutput`（平台校验骨架 + 情绪领域规则）。
+- `golden.test.ts` + `__fixtures__/golden/`：S2 切前实跑夹具（产品 `marketAnalysisLine` 的
+  buildMessages / validate / persist、结论 notifier、`recordDragonHallEntry` 与
+  `fearGreedWorkLogContentOfRun`，非手写）；用例钉住 messages 的 user 载荷逐字节与 system
+  行级对照表、`validateOutput` 逐项结果、`buildSnapshot` 字段/哈希与落库/推送/work record 基线。
 - `fearGreedSnapshot.ts` + `fearGreedSnapshot.test.ts`：§4.1.14 裁定 C 的 `buildFearGreedSnapshot`；经
   `configureSentimentRuntime(ports)` 注入一次运行时读口（本能力指数/偏斜、`market-watch` 跨资产、
   `derivatives` 资金费率、`funds-ledger` 资金面与可选来源健康），未配置抛

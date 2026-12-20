@@ -1,0 +1,313 @@
+{
+  "cases": [
+    {
+      "name": "valid",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": true,
+        "value": {
+          "conclusion": {
+            "direction": "bearish",
+            "summary": "恐惧与贪婪指数处于恐惧档，情绪读数偏弱。",
+            "change": "恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。",
+            "causalChain": "情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。",
+            "conditions": [
+              "恐惧与贪婪指数继续停留在恐惧档。"
+            ],
+            "macro": null,
+            "evidenceStrength": "偏弱的证据来自情绪指数与稳定币变化。",
+            "dataGaps": [
+              "跨资产与资金费率读数缺失，影响置信度。"
+            ]
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z",
+              "statement": "恐惧与贪婪指数 29，处于恐惧档。",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [
+            {
+              "statement": "情绪偏弱可能压制风险资产。",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "marketReaction": [],
+          "supportingEvidence": [
+            {
+              "statement": "稳定币 1 日变化 -10 美元。",
+              "evidenceRefId": "query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [
+            {
+              "asset": "BTC",
+              "horizon": "0-15m",
+              "baseCase": "情绪偏弱，价格可能承压。",
+              "conditions": [
+                "情绪指数继续停留在恐惧档。"
+              ],
+              "invalidation": {
+                "kind": "instant",
+                "at": "2026-11-28T06:00:00.000Z",
+                "statement": "若情绪指数回到中性带，则判断失效。"
+              },
+              "status": "pending"
+            }
+          ],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bearish",
+              "rationale": "恐惧与贪婪指数处于恐惧档。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "range",
+              "rationale": "中期缺少跨资产读数。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长期证据不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "nextCatalysts": [
+            {
+              "statement": "关注下一次恐惧与贪婪指数发布。",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "dataCaveats": [
+            "跨资产与资金费率读数缺失，置信度受限。"
+          ],
+          "evidenceRefs": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12",
+            "query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1"
+          ],
+          "sessionPlan": {
+            "avoid": "在情绪偏弱时追高。",
+            "suggested": "等情绪回到中性带再确认。"
+          }
+        },
+        "redactions": []
+      }
+    },
+    {
+      "name": "invalid-json",
+      "raw": "{\"conclusion\":",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-json"
+      }
+    },
+    {
+      "name": "shape:missing-conclusion",
+      "raw": "{\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-output-schema",
+        "rule": "shape:top-level:missing-conclusion"
+      }
+    },
+    {
+      "name": "shape:sessionPlan",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"只写一半\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-invalid-output-schema",
+        "rule": "shape:sessionPlan"
+      }
+    },
+    {
+      "name": "content:prose-percentage-not-in-snapshot",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数 12.34% 处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "rule": "prose-number-citation",
+        "detail": "prose-number-not-in-snapshot"
+      }
+    },
+    {
+      "name": "content:unknown-reference",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-unknown\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "rule": "unknown-reference"
+      }
+    },
+    {
+      "name": "content:markup",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数<b>处于恐惧档</b>。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "rule": "analysis-markup-in-body"
+      }
+    },
+    {
+      "name": "content:evidence-mismatch",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数处于恐惧档，情绪读数偏弱。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "rule": "fact-evidence-mismatch",
+        "repairHint": "knownFacts 里 f16「恐惧与贪婪指数 29，处于恐惧档。」应引用 e4，实际引用了 e14"
+      }
+    },
+    {
+      "name": "content:internal-code",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"部分读数缺失（fear-greed-query-unavailable）。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": false,
+        "errorCode": "analysis-missing-evidence",
+        "rule": "analysis-internal-code-in-body"
+      }
+    },
+    {
+      "name": "content:unsafe-url",
+      "raw": "{\"conclusion\":{\"direction\":\"bearish\",\"summary\":\"恐惧与贪婪指数处于恐惧档，参考 https://example.com/chart 。\",\"change\":\"恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。\",\"causalChain\":\"情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。\",\"conditions\":[\"恐惧与贪婪指数继续停留在恐惧档。\"],\"macro\":null,\"evidenceStrength\":\"偏弱的证据来自情绪指数与稳定币变化。\",\"dataGaps\":[\"跨资产与资金费率读数缺失，影响置信度。\"]},\"knownFacts\":[{\"factId\":\"mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z\",\"statement\":\"恐惧与贪婪指数 29，处于恐惧档。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"transmissionHypotheses\":[{\"statement\":\"情绪偏弱可能压制风险资产。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"marketReaction\":[],\"supportingEvidence\":[{\"statement\":\"稳定币 1 日变化 -10 美元。\",\"evidenceRefId\":\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"}],\"counterEvidence\":[],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"情绪偏弱，价格可能承压。\",\"conditions\":[\"情绪指数继续停留在恐惧档。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-11-28T06:00:00.000Z\",\"statement\":\"若情绪指数回到中性带，则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"bearish\",\"rationale\":\"恐惧与贪婪指数处于恐惧档。\",\"confidence\":\"medium\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期缺少跨资产读数。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"nextCatalysts\":[{\"statement\":\"关注下一次恐惧与贪婪指数发布。\",\"evidenceRefIds\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\"]}],\"dataCaveats\":[\"跨资产与资金费率读数缺失，置信度受限。\"],\"evidenceRefs\":[\"query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12\",\"query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1\"],\"sessionPlan\":{\"avoid\":\"在情绪偏弱时追高。\",\"suggested\":\"等情绪回到中性带再确认。\"}}",
+      "verdict": {
+        "ok": true,
+        "value": {
+          "conclusion": {
+            "direction": "bearish",
+            "summary": "恐惧与贪婪指数处于恐惧档，参考 [已移除]example.com/chart 。",
+            "change": "恐惧与贪婪指数 29，稳定币 1 日变化 -10 美元。",
+            "causalChain": "情绪读数走低 → 风险偏好受压 → 对 BTC 偏空 → 若指数继续留在恐惧档则维持判断。",
+            "conditions": [
+              "恐惧与贪婪指数继续停留在恐惧档。"
+            ],
+            "macro": null,
+            "evidenceStrength": "偏弱的证据来自情绪指数与稳定币变化。",
+            "dataGaps": [
+              "跨资产与资金费率读数缺失，影响置信度。"
+            ]
+          },
+          "knownFacts": [
+            {
+              "factId": "mi-fact-sentiment-market-fear-greed-index-2026-11-27T00-00-00-000Z",
+              "statement": "恐惧与贪婪指数 29，处于恐惧档。",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "transmissionHypotheses": [
+            {
+              "statement": "情绪偏弱可能压制风险资产。",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "marketReaction": [],
+          "supportingEvidence": [
+            {
+              "statement": "稳定币 1 日变化 -10 美元。",
+              "evidenceRefId": "query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1"
+            }
+          ],
+          "counterEvidence": [],
+          "scenarios": [
+            {
+              "asset": "BTC",
+              "horizon": "0-15m",
+              "baseCase": "情绪偏弱，价格可能承压。",
+              "conditions": [
+                "情绪指数继续停留在恐惧档。"
+              ],
+              "invalidation": {
+                "kind": "instant",
+                "at": "2026-11-28T06:00:00.000Z",
+                "statement": "若情绪指数回到中性带，则判断失效。"
+              },
+              "status": "pending"
+            }
+          ],
+          "directions": [
+            {
+              "horizon": "short",
+              "direction": "bearish",
+              "rationale": "恐惧与贪婪指数处于恐惧档。",
+              "confidence": "medium",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            },
+            {
+              "horizon": "medium",
+              "direction": "range",
+              "rationale": "中期缺少跨资产读数。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            },
+            {
+              "horizon": "long",
+              "direction": "range",
+              "rationale": "长期证据不足。",
+              "confidence": "low",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "nextCatalysts": [
+            {
+              "statement": "关注下一次恐惧与贪婪指数发布。",
+              "evidenceRefIds": [
+                "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12"
+              ]
+            }
+          ],
+          "dataCaveats": [
+            "跨资产与资金费率读数缺失，置信度受限。"
+          ],
+          "evidenceRefs": [
+            "query:alternative-fear-greed:sentiment:market:fear-greed-index:2026-11-27T00:00:00.000Z:12",
+            "query:defillama-stablecoins:capital:stablecoins:change-1d-usd:2026-11-28T06:00:00.000Z:1"
+          ],
+          "sessionPlan": {
+            "avoid": "在情绪偏弱时追高。",
+            "suggested": "等情绪回到中性带再确认。"
+          }
+        },
+        "redactions": [
+          {
+            "path": ".conclusion.summary",
+            "pattern": "(?:https?:\\/\\/|www\\.)"
+          }
+        ]
+      }
+    }
+  ],
+  "repairableRejections": [
+    "analysis-invalid-json",
+    "analysis-invalid-output-schema",
+    "analysis-missing-evidence"
+  ]
+}
