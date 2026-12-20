@@ -7,9 +7,30 @@ import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
-import { createIntelligenceWorkspaceQueries } from './intelligenceWorkspaceQueries'
-import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from '@capabilities/intelligence'
-import type { WorkspaceMatchContext } from './intelligenceWorkspaceQueries'
+import {
+  createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries,
+  createEmptyWatchlistScope,
+  EMPTY_EXPOSURE_SNAPSHOT,
+  buildMonitoringScope,
+  type WorkspaceMatchContext
+} from '@capabilities/intelligence'
+import { buildSourceCoverage } from './intelligenceSourceCoverage'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
+
+const productSourceCatalog = {
+  list: listIntelligenceSourceDefinitions,
+  get: getIntelligenceSourceDefinition
+}
+
+function createIntelligenceWorkspaceQueries(
+  deps: Omit<Parameters<typeof createCapabilityWorkspaceQueries>[0], 'sourceCatalog' | 'buildSourceCoverage'>
+) {
+  return createCapabilityWorkspaceQueries({
+    ...deps,
+    sourceCatalog: productSourceCatalog,
+    buildSourceCoverage: (input) => buildSourceCoverage(input)
+  })
+}
 
 describe('intelligence real data loop', () => {
   it('replays fear and greed fixture through impacts and workspace status', async () => {

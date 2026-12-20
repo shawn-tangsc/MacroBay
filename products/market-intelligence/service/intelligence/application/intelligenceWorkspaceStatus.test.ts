@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildLayerDesk, buildWorkspaceStatus, resolveFearGreedBucket } from './intelligenceWorkspaceStatus'
+import {
+  buildLayerDesk as buildCapabilityLayerDesk,
+  buildWorkspaceStatus as buildCapabilityWorkspaceStatus,
+  resolveFearGreedBucket
+} from '@capabilities/intelligence'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
 import { createDefaultSourceProfile } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
-import type { IntelligenceSentimentAggregateRow } from './intelligenceWorkspaceQueries'
+import type { IntelligenceSentimentAggregateRow } from '@capabilities/intelligence'
+
+const productSourceCatalog = {
+  list: listIntelligenceSourceDefinitions,
+  get: getIntelligenceSourceDefinition
+}
+
+function buildWorkspaceStatus(input: Omit<Parameters<typeof buildCapabilityWorkspaceStatus>[0], 'sourceCatalog'>) {
+  return buildCapabilityWorkspaceStatus({ ...input, sourceCatalog: productSourceCatalog })
+}
+
+function buildLayerDesk(input: Omit<Parameters<typeof buildCapabilityLayerDesk>[0], 'sourceCatalog'>) {
+  return buildCapabilityLayerDesk({ ...input, sourceCatalog: productSourceCatalog })
+}
 
 describe('intelligenceWorkspaceStatus', () => {
   it('maps fear-greed score buckets', () => {
