@@ -82,7 +82,7 @@ describe('G8 capability registry consistency guard', () => {
     ).toBe(analysisHooksSwitchesContent)
     expect(actualAnalysisHooksSwitches).toContain('capabilityAnalysisHooksSwitches')
     expect(actualAnalysisHooksSwitches).toContain('derivatives')
-    expect(actualAnalysisHooksSwitches).toContain('open-interest')
+    expect(actualAnalysisHooksSwitches).toContain('derivativesAnalysisHooksSwitch')
     const sourceRegistryPath = join(process.cwd(), CAPABILITY_SOURCE_REGISTRY_PATH)
     expect(existsSync(sourceRegistryPath), '缺少生成的 sourceRegistry.ts').toBe(true)
     const actualSourceRegistry = readFileSync(sourceRegistryPath, 'utf8')
