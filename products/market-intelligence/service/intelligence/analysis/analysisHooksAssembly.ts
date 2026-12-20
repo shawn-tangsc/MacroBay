@@ -176,7 +176,8 @@ export function validationResultForLine(verdict: AnalysisValidationVerdict<unkno
       redactions: verdict.redactions ?? [],
       ...(verdict.notApplicable === undefined
         ? {}
-        : { notApplicable: verdict.notApplicable as readonly AnalysisRuleNotApplicable[] })
+        : { notApplicable: verdict.notApplicable as readonly AnalysisRuleNotApplicable[] }),
+      ...(verdict.contentNotes === undefined ? {} : { contentNotes: verdict.contentNotes })
     }
   }
   return {

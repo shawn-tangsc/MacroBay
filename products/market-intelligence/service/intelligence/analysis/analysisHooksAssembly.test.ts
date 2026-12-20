@@ -146,6 +146,13 @@ describe('S2 assembly adapters', () => {
     expect(shaped).toEqual({
       ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:top-level:missing-conclusion'
     })
+
+    const noted = validationResultForLine({
+      ok: true, output: { x: 1 }, contentNotes: [{ rule: 'divergence-contradiction' }]
+    })
+    expect(noted).toEqual({
+      ok: true, value: { x: 1 }, redactions: [], contentNotes: [{ rule: 'divergence-contradiction' }]
+    })
   })
 
   it('createProductHooksRunDriver routes only switched identities and keeps product fallbacks for the rest', async () => {
