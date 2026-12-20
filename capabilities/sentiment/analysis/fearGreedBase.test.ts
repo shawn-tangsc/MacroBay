@@ -192,4 +192,19 @@ describe('sentiment base validateOutput', () => {
       detail: 'prose-number-not-in-snapshot'
     })
   })
+
+  it('第二次校验 settleContent 透传：内容规则记 contentNotes、照常接受', async () => {
+    const output = validOutput()
+    output.directions[0]!.rationale = '短期资金费率 12.34% 仍在高位，方向偏空。'
+    const result = await validateFearGreedOutput({
+      ...contextOf(),
+      snapshot: snapshot(),
+      output,
+      settleContent: true
+    } as AnalysisValidateContext)
+    expect(result).toMatchObject({
+      ok: true,
+      contentNotes: [{ rule: 'prose-number-citation' }]
+    })
+  })
 })
