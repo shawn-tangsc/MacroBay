@@ -1,5 +1,5 @@
-import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
-installLegacyCalendarPorts()
+import { installCapabilityCalendarPorts } from '../../application/calendarTestPorts'
+installCapabilityCalendarPorts()
 import { describe, expect, it, vi } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'

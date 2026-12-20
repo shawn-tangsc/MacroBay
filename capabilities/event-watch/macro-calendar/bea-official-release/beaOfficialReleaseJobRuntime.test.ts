@@ -1,5 +1,5 @@
-import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
-installLegacyCalendarPorts()
+import { installCapabilityCalendarPorts } from '../../application/calendarTestPorts'
+installCapabilityCalendarPorts()
 import { describe, expect, it, vi } from 'vitest'
 
 import { jobTitleText, type JobDefinition, type JobHandler, type JobRunRecord } from '@platform/jobs'

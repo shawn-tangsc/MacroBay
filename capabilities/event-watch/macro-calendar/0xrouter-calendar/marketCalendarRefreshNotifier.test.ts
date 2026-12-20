@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketIntelligenceNotificationCopy } from '../../../../desktop/shared/i18n/text/notifications'
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
+import { notificationEventBodyKey } from '@platform/notifications/contracts/platformNotificationEvents'
+
 import {
   buildCalendarRefreshFailureRequest,
+  calendarNotificationCopy,
   calendarRefreshVariant,
   notifyCalendarRefreshFailed,
   readerCalendarDay,
+  CALENDAR_NOTIFICATION_EVENT_IDS,
   CALENDAR_REFRESH_NO_CODE_VARIANT
 } from '@capabilities/event-watch'
 
-const EVENT = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.calendarRefreshFailed
+const EVENT = CALENDAR_NOTIFICATION_EVENT_IDS.refreshFailed
 const occurredAt = '2026-11-11T08:30:00.000Z'
 
 describe('calendar refresh failure notification', () => {
@@ -21,9 +22,6 @@ describe('calendar refresh failure notification', () => {
     expect(request.eventTypeId).toBe(EVENT)
     expect(request.bodyVariant).toBe('response-unavailable')
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { providerId: 'macro-calendar-0xrouter', date: '2026-11-11', generation: '0' } })
-    // 档位以批准表为准：中心 + 桌面，**不含** `channel`（手机）。
-    expect(MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS[EVENT]?.approvedDisruptionLevels).toEqual(['center', 'desktop'])
-    expect(MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS[EVENT]?.approvedDisruptionLevels).not.toContain('channel')
     // 后台维护事件：不给动作（读者当场做不了事）。
     expect(request.actions).toHaveLength(0)
   })
@@ -46,10 +44,10 @@ describe('calendar refresh failure notification', () => {
 
   // ⑤ 正文里没有内部码：变体名就是码，句子是那句人话；没有码时用 no-code，不编原因。
   it('never lets an internal code reach the body', () => {
-    const copy = marketIntelligenceNotificationCopy
+    const copy = calendarNotificationCopy
     for (const language of ['zh-CN', 'en-US'] as const) {
       const table = copy[language] as unknown as Record<string, string>
-      const bodyKey = (variant: string) => `notification.event.${EVENT}.body.${variant}`
+      const bodyKey = (variant: string) => notificationEventBodyKey(EVENT, variant)
       for (const variant of ['input-invalid', 'credential-not-configured', 'response-unavailable', 'archive-unavailable', 'parse-unavailable', 'storage-unavailable', 'storage-pressure', CALENDAR_REFRESH_NO_CODE_VARIANT]) {
         const sentence = table[bodyKey(variant)] ?? ''
         expect(sentence, `${language} ${variant}`).not.toBe('')

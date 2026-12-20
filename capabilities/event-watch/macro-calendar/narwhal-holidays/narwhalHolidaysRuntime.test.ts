@@ -1,5 +1,5 @@
-import { installLegacyCalendarPorts } from '../../application/calendarPortBindings'
-installLegacyCalendarPorts()
+import { installCapabilityCalendarPorts } from '../../application/calendarTestPorts'
+installCapabilityCalendarPorts()
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
@@ -16,7 +16,7 @@ import {
 } from '@capabilities/event-watch'
 
 const fixture = (name: string): unknown => JSON.parse(
-  readFileSync(new URL(`../../../../../../capabilities/event-watch/macro-calendar/narwhal-holidays/fixtures/${name}`, import.meta.url), 'utf8')
+  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
 )
 
 function harness(options: Readonly<{
