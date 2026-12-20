@@ -9,7 +9,7 @@ import type { ProductServiceDisposerRegistrar } from '@platform/product-registry
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-import { createEvidenceTaskRecorder } from './intelligence/store/calendarEvidenceTaskRecord'
+import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'

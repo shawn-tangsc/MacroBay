@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createEvidenceTaskRecorder } from './calendarEvidenceTaskRecord'
+import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'

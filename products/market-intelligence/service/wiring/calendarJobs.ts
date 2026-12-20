@@ -7,7 +7,7 @@ import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRun
   from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
-import { createEvidenceTaskRecorder } from '../intelligence/store/calendarEvidenceTaskRecord'
+import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { createWebBackfillAnalystFromLookup }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillLookup'
 import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/calendarValueFilledJudge'

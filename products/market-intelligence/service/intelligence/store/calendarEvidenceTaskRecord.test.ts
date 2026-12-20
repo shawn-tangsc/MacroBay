@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from './workLogStore'
-import { createEvidenceTaskRecorder } from './calendarEvidenceTaskRecord'
+import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 
 /**
  * **任务链**（Chief 2026-12-12）：`calendar-evidence:<requestKey>`，一行一个阶段变化，
