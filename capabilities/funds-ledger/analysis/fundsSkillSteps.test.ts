@@ -12,7 +12,7 @@ import { capitalProfile, capitalQuietProfile } from '@capabilities/funds-ledger/
  * 同一套问题。skill 改了、题面没跟，这一条先红；反过来也一样。
  */
 const FUNDS_SKILL = readFileSync(
-  join(import.meta.dirname, '../../../../..', 'capabilities', 'funds-ledger', 'skills', 'funds', 'SKILL.md'), 'utf8'
+  join(import.meta.dirname, '..', 'skills', 'funds', 'SKILL.md'), 'utf8'
 )
 
 const question = (profile: typeof capitalProfile | typeof capitalQuietProfile, id: string) =>
