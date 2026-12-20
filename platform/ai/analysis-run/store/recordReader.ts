@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AnalysisRun, AnalysisSummary, ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import { analysisKindOf, type AnalysisKind } from '@capabilities/briefing/browser'
-import { fromRun, type StoredRow } from '@platform/ai/analysis-run/store/records'
-import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
-import { createAnalysisFailedRunRepository } from '@platform/ai/analysis-run/store/failedRunRepository'
+import type { AnalysisRun } from '../contracts/analysisRun'
+import type { AnalysisSummary } from '../contracts/analysisOutput'
+import { analysisKindOf, type AnalysisKind } from '../contracts/analysisKinds'
+import type { StoredRow } from './records'
+import { createAnalysisFailedRunRepository } from './failedRunRepository'
 
 /**
  * 读侧唯一的类别过滤入口（R39 §5）。
@@ -18,15 +18,15 @@ import { createAnalysisFailedRunRepository } from '@platform/ai/analysis-run/sto
  *
  * 返回对象自带 `analysisKind`，但界面不得再判——每个面只调自己那一个函数。
  */
-export type AnalysisRecord = Readonly<{
-  run: AnalysisRun
+export type AnalysisRecord<TRun = AnalysisRun, TSummary = AnalysisSummary> = Readonly<{
+  run: TRun
   /** 这次运行产出的正文；跑失败或没产出时为 undefined。 */
-  summary: AnalysisSummary | undefined
+  summary: TSummary | undefined
 }>
 
-export type AnalysisRecordReader = Readonly<{
-  kindOf: (recordOrRow: Readonly<{ analysisKind?: unknown; analysis_kind?: unknown }> | null | undefined) => AnalysisKind
-  listRuns: (input: Readonly<{ analysisKind: AnalysisKind; eventGroupId?: string; since?: string; limit?: number }>) => readonly AnalysisRun[]
+export type AnalysisRecordReader<TRun = AnalysisRun, TSummary = AnalysisSummary, TKind extends string = AnalysisKind> = Readonly<{
+  kindOf: (recordOrRow: Readonly<{ analysisKind?: unknown; analysis_kind?: unknown }> | null | undefined) => TKind
+  listRuns: (input: Readonly<{ analysisKind: TKind; eventGroupId?: string; since?: string; limit?: number }>) => readonly TRun[]
   /**
    * 失败运行分页（读者要「失败页能看到所有失败」）。
    *
@@ -34,10 +34,10 @@ export type AnalysisRecordReader = Readonly<{
    * `mi_analysis_runs` 的 `(queued_at, id)`；混用会出现两种游标语义。这里的游标编码最后一行、
    * 无状态、可重放（同一游标重复调用返回同一页）。
    */
-  listFailedRuns: (input: Readonly<{ analysisKind: AnalysisKind; cursor?: string | null; limit?: number }>) => Readonly<{ items: readonly AnalysisRun[]; nextCursor: string | null }>
-  getRecordForRun: (input: Readonly<{ analysisKind: AnalysisKind; runId: string }>) => AnalysisRecord | undefined
-  latestForItem: (input: Readonly<{ analysisKind: AnalysisKind; itemId: string }>) => AnalysisRecord | undefined
-  latestAttempt: (input: Readonly<{ analysisKind: AnalysisKind }>) => AnalysisRun | undefined
+  listFailedRuns: (input: Readonly<{ analysisKind: TKind; cursor?: string | null; limit?: number }>) => Readonly<{ items: readonly TRun[]; nextCursor: string | null }>
+  getRecordForRun: (input: Readonly<{ analysisKind: TKind; runId: string }>) => AnalysisRecord<TRun, TSummary> | undefined
+  latestForItem: (input: Readonly<{ analysisKind: TKind; itemId: string }>) => AnalysisRecord<TRun, TSummary> | undefined
+  latestAttempt: (input: Readonly<{ analysisKind: TKind }>) => TRun | undefined
 }>
 
 /**
@@ -47,33 +47,45 @@ export type AnalysisRecordReader = Readonly<{
  * fact, and `null` only means "written before the column existed" — which the market line owned for
  * every row of that era. A non-market kind never matches a null row.
  */
-function kindWhere(table: string, analysisKind: AnalysisKind): readonly [string, readonly string[]] {
+function kindWhere<TKind extends string>(table: string, analysisKind: TKind): readonly [string, readonly string[]] {
   return [
     `(${table}.analysis_kind = ? or (${table}.analysis_kind is null and ? = 'market'))`,
     [analysisKind, analysisKind]
   ]
 }
 
-function summaryFromRow(row: StoredRow): AnalysisSummary {
-  const payload = JSON.parse(String(row.payload_json)) as AnalysisSummary
+function summaryFromRow<TKind extends string>(row: StoredRow): AnalysisSummary<TKind> {
+  const payload = JSON.parse(String(row.payload_json)) as AnalysisSummary<TKind>
   // 列是存储事实；归档记录只有载荷里的字段，退回它；两者都没有才是旧的 market 行。
-  return { ...payload, analysisKind: analysisKindOf({ ...payload, analysis_kind: row.analysis_kind }) }
+  return { ...payload, analysisKind: analysisKindOf({ ...payload, analysis_kind: row.analysis_kind }) as TKind }
 }
 
-export function createAnalysisRecordReader(database: DatabaseSync): AnalysisRecordReader {
-  const fromStoredRun = (row: StoredRow): AnalysisRun => fromRun<AnalysisKind, ModuleSignalModuleId>(row)
+export function createAnalysisRecordReader<
+  TRun extends Readonly<{ id: string; queuedAt: string }>,
+  TKind extends string = AnalysisKind,
+  TSummary = AnalysisSummary<TKind>
+>(
+  database: DatabaseSync,
+  options: Readonly<{
+    pageItems: number
+    fromRun: (row: StoredRow) => TRun
+    fromSummary?: (row: StoredRow) => TSummary
+  }>
+): AnalysisRecordReader<TRun, TSummary, TKind> {
+  const fromStoredRun = options.fromRun
+  const fromStoredSummary = options.fromSummary ?? ((row: StoredRow) => summaryFromRow<TKind>(row) as TSummary)
   // 失败运行分页的实现抽在 `marketAnalysisFailedRunRepository`；类别谓词仍只在这里定义，
   // 作为函数传进去——全仓只有这一处写 `analysis_kind` 过滤。
-  const failedRuns = createAnalysisFailedRunRepository(database, kindWhere, marketAnalysisTimelineLimits.pageItems, fromStoredRun)
-  function recordForRun(runId: string): AnalysisRecord | undefined {
+  const failedRuns = createAnalysisFailedRunRepository<TRun, TKind>(database, kindWhere<TKind>, options.pageItems, fromStoredRun)
+  function recordForRun(runId: string): AnalysisRecord<TRun, TSummary> | undefined {
     const runRow = database.prepare('select * from mi_analysis_runs where id = ?').get(runId) as StoredRow | undefined
     if (!runRow) return undefined
     const summaryRow = database.prepare('select * from mi_analysis_summaries where analysis_run_id = ?').get(runId) as StoredRow | undefined
-    return { run: fromStoredRun(runRow), summary: summaryRow ? summaryFromRow(summaryRow) : undefined }
+    return { run: fromStoredRun(runRow), summary: summaryRow ? fromStoredSummary(summaryRow) : undefined }
   }
 
   return {
-    kindOf: analysisKindOf,
+    kindOf: analysisKindOf as (recordOrRow: Readonly<{ analysisKind?: unknown; analysis_kind?: unknown }> | null | undefined) => TKind,
 
     listRuns(input) {
       const [kindClause, kindParameters] = kindWhere('mi_analysis_runs', input.analysisKind)

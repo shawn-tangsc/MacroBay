@@ -2,7 +2,11 @@ import type { MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlit
 import { createAnalysisIoStore } from '@platform/ai/analysis-run/store/ioStore'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createAnalysisRetryStore } from '@platform/ai/analysis-run/store/retry'
-import { createAnalysisRecordReader } from './analysisRecordReader'
+import type { AnalysisKind, AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
+import type { AnalysisRecordReader } from '@platform/ai/analysis-run/store/recordReader'
+import { createAnalysisRecordReader } from '@platform/ai/analysis-run/store/recordReader'
+import { fromRun } from '@platform/ai/analysis-run/store/records'
+import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import { createWorkLogStore } from './workLogStore'
 
 /**
@@ -21,7 +25,7 @@ import { createWorkLogStore } from './workLogStore'
 export type MarketAnalysisRepositoryStores = Readonly<{
   analysisIo: ReturnType<typeof createAnalysisIoStore>
   retry: ReturnType<typeof createAnalysisRetryStore>
-  records: ReturnType<typeof createAnalysisRecordReader>
+  records: AnalysisRecordReader<AnalysisRun, AnalysisSummary, AnalysisKind>
   workLog: ReturnType<typeof createWorkLogStore>
 }>
 
@@ -44,7 +48,10 @@ export function assembleMarketAnalysisStores(
   // the record, so a crash between claim and call still spends the day's chance.
   const retry = createAnalysisRetryStore(sqlite.database)
   // R39：全仓唯一的类别过滤入口。读侧在这里按 `analysis_kind` 分线，其它地方不许再写类别谓词。
-  const records = createAnalysisRecordReader(sqlite.database)
+  const records = createAnalysisRecordReader<AnalysisRun, AnalysisKind, AnalysisSummary>(sqlite.database, {
+    pageItems: marketAnalysisTimelineLimits.pageItems,
+    fromRun: (row) => fromRun<AnalysisKind, Exclude<AnalysisRun['moduleId'], null | undefined>>(row) as AnalysisRun
+  })
   // 十二生肖殿：新表由它自己建（与未羊明细表同一类），这里只把唯一写者接起来。
   // S1 只建表与写口；W1–W6 的接线在 S2，读口与实时在 S3。
   const workLog = createWorkLogStore(sqlite.database, {

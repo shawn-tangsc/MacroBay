@@ -2,13 +2,13 @@ import { roleKeyOfDshBotId } from '@platform/ai/agent/capabilities/runtime'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
+import type { AnalysisKind, AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
 import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
 import type { AnalysisTriggerNewsResolution } from '@capabilities/intelligence'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import type { AnalysisRecordReader } from '../store/analysisRecordReader'
+import type { AnalysisRecordReader } from '@platform/ai/analysis-run/store/recordReader'
 import { predictionView, type PredictionView } from '@platform/ai/analysis-run/run/predictionView'
 import { triggerSubjectLabel } from '@platform/ai/analysis-run/run/timelineSubject'
 import {getSource } from '../application/providerRegistry'
@@ -37,7 +37,7 @@ export type Repository = Readonly<{
    * 走读侧 reader（R39 §5.3）：它在这里过滤 `analysisKind:'market'`，新闻解读的运行绝不
    * 出现在市场时间轴上。绕开它直接读 run 表，就是那条已知泄漏点。
    */
-  records?: Pick<AnalysisRecordReader, 'listRuns'>
+  records?: Pick<AnalysisRecordReader<AnalysisRun, AnalysisSummary, AnalysisKind>, 'listRuns'>
 }>
 
 /**
