@@ -1,7 +1,8 @@
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
+import { buildCapabilityAgentToolCapabilities } from '@platform/ai/product-tools/capabilityToolCapabilities'
+import type { CapabilityDomain, IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 /**
  * 能力工具（方案 A）在产品侧的统一目录视图：只读元数据来自生成物，不另写一份。
@@ -20,22 +21,16 @@ export type AllIntelligenceCapabilityId =
  * Keep the one non-query grouping here while the product's discovery view is still
  * served from the legacy catalog.
  */
-const capabilityToolDomains: Readonly<Record<string, IntelligenceAgentCapability['domain']>> = {
+const capabilityToolDomains: Readonly<Record<string, CapabilityDomain>> = {
   get_dashboard_feed_status: 'operations'
 }
 
-export const capabilityAgentToolCapabilities: readonly IntelligenceAgentCapability[] = capabilityTools.map((tool) => ({
-  id: tool.toolName,
-  domain: capabilityToolDomains[tool.toolName] ?? 'query',
-  kind: tool.metadata.readOnly ? 'read' : 'write',
-  title: tool.metadata.title ?? { 'zh-CN': tool.toolName, 'en-US': tool.toolName },
-  description: tool.metadata.description,
-  inputSchema: tool.metadata.inputSchema,
-  outputSchema: tool.metadata.outputSchema,
-  handlerId: `market-intelligence.${tool.metadata.handlerKey ?? tool.toolName}`,
-  timeoutMs: tool.metadata.timeoutMs ?? 5_000,
-  maxOutputBytes: tool.metadata.maxOutputBytes ?? 64 * 1024
-}))
+export const capabilityAgentToolCapabilities: readonly IntelligenceAgentCapability[] =
+  buildCapabilityAgentToolCapabilities({
+    productId: 'market-intelligence',
+    tools: capabilityTools,
+    domainOf: toolName => capabilityToolDomains[toolName]
+  })
 
 export const allIntelligenceAgentCapabilities: readonly IntelligenceAgentCapability[] = [
   ...intelligenceAgentCapabilities,
