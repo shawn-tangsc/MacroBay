@@ -7,7 +7,7 @@ import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
 import { analysisSignificancePolicy } from './analysisSignificancePolicy'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
-import { marketAnalysisLedgerRowForRun } from '../jobs/marketAnalysisLedgerLink'
+import { analysisLedgerRowForRun as marketAnalysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

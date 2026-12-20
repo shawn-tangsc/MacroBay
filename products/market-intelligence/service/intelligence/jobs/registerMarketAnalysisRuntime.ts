@@ -15,7 +15,7 @@ import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabili
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
 import { createAnalysisSlotTick, type SessionSlotInstant } from '@capabilities/market-open'
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
-import { queryMacroRoute } from '../public-query/macroRouteQuery'
+import { queryMacroRoute } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createEventGroupService } from '../analysis-runtime/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
@@ -36,7 +36,7 @@ import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqli
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '@capabilities/intelligence'
 import { prepareMarketAnalysisSnapshot } from '../analysis-runtime/analysisSnapshotPreparation'
 import { createRuntimeNewsItemReader } from '@capabilities/intelligence'
-import { createNewsInterpretationGroupEnsurer } from './newsInterpretationGroupEnsurer'
+import { createNewsInterpretationGroupEnsurer } from '@capabilities/intelligence'
 import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
 import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationWiring'
 import { ensureBodyOf, type NewsBodyEnrichment } from '@capabilities/intelligence'
@@ -63,7 +63,7 @@ import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
-import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
+import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { join } from 'node:path'
 import { createNewsDeepReviewRecorder } from '@capabilities/intelligence'
@@ -614,7 +614,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // leaving it null would make a row that does have a run look abandoned.
     // 这个运行要能从账本反查回「为什么跑」。两条来源：信号尝试自己那行（id 随载荷进来），
     // 或闸门刚为盘口/日历写的那行（运行当时还不存在，所以现在补链接）。
-    const ledgerRowToLink = marketAnalysisLedgerRowForRun({
+    const ledgerRowToLink = analysisLedgerRowForRun({
       ...(value.attemptLedgerId === undefined ? {} : { attemptLedgerId: value.attemptLedgerId }),
       decisionRowId: gate.decisionRowId
     })

@@ -5,7 +5,7 @@ import { projectPreviousBaseline } from '@capabilities/macro-research'
 import { projectTriggerStatus } from '@capabilities/market-open'
 import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { queryMacroRoute } from '../public-query/macroRouteQuery'
+import { queryMacroRoute } from '@capabilities/macro-research'
 import { phaseForNewTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 /** 账本行 → 阶段。原先由 `analysisTriggerHistory` 提供；条目触发删除后只剩这一处用法。 */
