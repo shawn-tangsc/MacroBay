@@ -278,4 +278,29 @@ describe('macro-research base 钩子：输出校验', () => {
       detailCode: 'conclusion-percentage-not-in-snapshot'
     })
   })
+
+  it('settleContent 为真时内容规则改记 contentNotes 并透传', async () => {
+    const probabilityFact = fact({
+      factId: 'mi-fact-policy-probability',
+      evidenceRefId: 'mi-ev-policy',
+      metric: 'policy-implied-probability',
+      domain: 'macro',
+      subject: 'hike-25',
+      value: 71,
+      observedAt: '2026-12-20T15:00:00.000Z',
+      asOf: '2026-12-20T15:00:00.000Z',
+      sourceId: 'policy-path-market',
+      sourceLabel: 'policy-path-market'
+    })
+    const output = validOutput()
+    ;(output.conclusion as Record<string, unknown>).macro = '政策与市场定价：目标区间维持。'
+    const verdict = await validateMacroResearchOutput({
+      ...validateContextOf(output, [fact(), probabilityFact]),
+      settleContent: true
+    })
+    expect(verdict).toMatchObject({ ok: true })
+    if (verdict.ok) {
+      expect(verdict.contentNotes).toEqual([{ rule: 'policy-probability-citation', detail: 'policy-probability-absent' }])
+    }
+  })
 })
