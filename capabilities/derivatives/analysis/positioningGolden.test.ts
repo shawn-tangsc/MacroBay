@@ -95,7 +95,16 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(spec.promptVersion).toBe('06-positioning@1')
     expect(spec.skillVersion).toBe('positioning-skill-v1')
     expect(spec.outputSchemaVersion).toBe(3)
+    // 旧领域规则 8 段逐字照搬切前 golden（旧 system 第 62/71/74/75/76/77/78/79 行），顺序不变；
+    // 不带领域词的共享规则与共享骨架不复制进能力 systemRules（仍归平台渲染层）。
+    const oldSystem = messagesFixture[0]!.content.split('\n')
+    const oldDomainRules = [62, 71, 74, 75, 76, 77, 78, 79].map(lineNumber => oldSystem[lineNumber - 1]!)
+    const positions = oldDomainRules.map(rule => (spec.systemRules ?? []).indexOf(rule))
+    expect(positions.every(position => position >= 0)).toBe(true)
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions)
+    expect(spec.systemRules).toHaveLength(oldDomainRules.length)
     expect(spec.systemRules?.join('\n')).toContain('持仓与费率组合态')
+    expect(spec.systemRules?.join('\n')).not.toContain('共享硬规则')
     expect(spec.readableNames?.metric?.['funding-rate-percent']?.['zh-CN']).toBe('资金费率')
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(Object.keys(sections).sort()).toEqual(['guide', 'profile', 'questions', 'slices'])
