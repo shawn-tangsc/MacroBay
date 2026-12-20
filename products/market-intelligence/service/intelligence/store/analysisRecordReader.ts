@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
+import type { AnalysisRun, AnalysisSummary, ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { analysisKindOf, type AnalysisKind } from '@capabilities/briefing/browser'
-import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
+import { fromRun, type StoredRow } from '@platform/ai/analysis-run/store/records'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import { createAnalysisFailedRunRepository } from '@platform/ai/analysis-run/store/failedRunRepository'
 
@@ -61,14 +61,15 @@ function summaryFromRow(row: StoredRow): AnalysisSummary {
 }
 
 export function createAnalysisRecordReader(database: DatabaseSync): AnalysisRecordReader {
+  const fromStoredRun = (row: StoredRow): AnalysisRun => fromRun<AnalysisKind, ModuleSignalModuleId>(row)
   // 失败运行分页的实现抽在 `marketAnalysisFailedRunRepository`；类别谓词仍只在这里定义，
   // 作为函数传进去——全仓只有这一处写 `analysis_kind` 过滤。
-  const failedRuns = createAnalysisFailedRunRepository(database, kindWhere, marketAnalysisTimelineLimits.pageItems, fromRun)
+  const failedRuns = createAnalysisFailedRunRepository(database, kindWhere, marketAnalysisTimelineLimits.pageItems, fromStoredRun)
   function recordForRun(runId: string): AnalysisRecord | undefined {
     const runRow = database.prepare('select * from mi_analysis_runs where id = ?').get(runId) as StoredRow | undefined
     if (!runRow) return undefined
     const summaryRow = database.prepare('select * from mi_analysis_summaries where analysis_run_id = ?').get(runId) as StoredRow | undefined
-    return { run: fromRun(runRow), summary: summaryRow ? summaryFromRow(summaryRow) : undefined }
+    return { run: fromStoredRun(runRow), summary: summaryRow ? summaryFromRow(summaryRow) : undefined }
   }
 
   return {
@@ -83,7 +84,7 @@ export function createAnalysisRecordReader(database: DatabaseSync): AnalysisReco
       const limit = input.limit !== undefined ? ' limit ?' : ''
       if (input.limit !== undefined) parameters.push(input.limit)
       const rows = database.prepare(`select * from mi_analysis_runs where ${filters.join(' and ')} order by queued_at desc, id desc${limit}`).all(...parameters) as StoredRow[]
-      return rows.map(fromRun)
+      return rows.map(fromStoredRun)
     },
 
     getRecordForRun(input) {
@@ -113,7 +114,7 @@ export function createAnalysisRecordReader(database: DatabaseSync): AnalysisReco
     latestAttempt(input) {
       const [kindClause, kindParameters] = kindWhere('mi_analysis_runs', input.analysisKind)
       const row = database.prepare(`select * from mi_analysis_runs where ${kindClause} order by queued_at desc, id desc limit 1`).get(...kindParameters) as StoredRow | undefined
-      return row ? fromRun(row) : undefined
+      return row ? fromStoredRun(row) : undefined
     }
   }
 }

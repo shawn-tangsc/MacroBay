@@ -1,10 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { signalEvidenceJson, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { mostSevereSkippedEvidence, parseSignalEvidence, signalEvidenceJson, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { signalTriggerRetryPolicy } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
-import { restateAsSkipped } from './marketAnalysisRepositoryRows'
 import { withWorkLogTransaction, type WorkLogWritePoints } from './workLogWritePoints'
 
 /**
@@ -17,6 +16,22 @@ import { withWorkLogTransaction, type WorkLogWritePoints } from './workLogWriteP
  * 每一处都包一笔事务：账本行与殿的日志行要么都成、要么都不成（设计 §5）。连接已经在事务里时
  * 直接加入，不另开。
  */
+/**
+ * One rewrite rule for a row that stops being a queued run.
+ *
+ * The decision picks the shape, so the batch is converted here and never left for the reader to
+ * discard. Corrupt bytes become `null` on purpose: keeping them would keep a row that claims a
+ * reading it cannot state.
+ */
+export function restateAsSkipped(stored: string | null): string | null {
+  const queued = parseSignalEvidence('queued', stored)
+  // `parseSignalEvidence` returns whichever shape its decision validates; the key check narrows it
+  // back for the conversion, because the parser's return type names both shapes.
+  if (queued && 'signalCount' in queued) return signalEvidenceJson('skipped', mostSevereSkippedEvidence(queued))
+  const skipped = parseSignalEvidence('skipped', stored)
+  return skipped && !('signalCount' in skipped) ? signalEvidenceJson('skipped', skipped) : null
+}
+
 type Row = Record<string, unknown>
 
 function decisionOf(value: string): 'queued' | 'skipped' | 'recorded' | undefined {

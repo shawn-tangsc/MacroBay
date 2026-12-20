@@ -10,7 +10,7 @@ import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
-import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
+import { fromRun, type StoredRow } from '@platform/ai/analysis-run/store/records'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 /**

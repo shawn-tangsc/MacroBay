@@ -10,7 +10,7 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
-import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
+import { fromRun, type StoredRow } from '@platform/ai/analysis-run/store/records'
 
 /**
  * 运行行上的 `trigger_event_key`（R44 宏观档的身份）：可空、只追加、不回填。

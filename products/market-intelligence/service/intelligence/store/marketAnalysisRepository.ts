@@ -14,7 +14,7 @@ import type {
   PredictionVerification,
   TimelineEntry
 } from '@capabilities/briefing/browser'
-import { PREDICTION_LEDGER_SHAPE_POLICY } from '@capabilities/briefing/browser'
+import { PREDICTION_LEDGER_SHAPE_POLICY, ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey } from '@capabilities/briefing/browser'
 import { recordRunAuthor as recordRunAuthorIn } from '@platform/ai/analysis-run/store/runAuthor'
 import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from '@platform/ai/analysis-run/store/pushRecord'
 import {
@@ -43,12 +43,12 @@ import type { AnalysisFailedRunPage } from '@platform/ai/analysis-run/store/fail
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
   fromEventGroup, fromLedger, fromRun, fromSnapshot, fromTimeline, requireSummaryAnalysisKind,
-  restateAsSkipped, stableMergeKey, validateArchiveMetadata, validateEventGroup, validateRun,
+  stableMergeKey, validateArchiveMetadata, validateEventGroup, validateRun,
   validateSnapshot, validateSummaryReferences, type MarketAnalysisArchiveMetadata, type StoredRow
-} from './marketAnalysisRepositoryRows'
+} from '@platform/ai/analysis-run/store/records'
 
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
-export type { MarketAnalysisArchiveMetadata } from './marketAnalysisRepositoryRows'
+export type { MarketAnalysisArchiveMetadata } from '@platform/ai/analysis-run/store/records'
 
 const MARKET_ANALYSIS_SCHEMA_VERSION = 7
 const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
@@ -149,13 +149,13 @@ function createRepository(
         values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) on conflict(id) do update set status=excluded.status, last_observed_at=excluded.last_observed_at, review_deadline_at=excluded.review_deadline_at, event_refs_json=excluded.event_refs_json, trigger_count=excluded.trigger_count, review_count=excluded.review_count, current_summary_id=excluded.current_summary_id, superseded_by_group_id=excluded.superseded_by_group_id, revision=excluded.revision, updated_at=excluded.updated_at`).run(
         value.id, value.schemaVersion, value.status, value.groupType, value.mergeKey, value.firstObservedAt, value.lastObservedAt, value.reviewDeadlineAt, json(value.eventRefs), value.triggerCount, value.reviewCount, value.currentSummaryId, value.supersededByGroupId, value.revision, value.createdAt, value.updatedAt)
     },
-    getEventGroup(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_event_groups where id = ?').get(id) as Row | undefined; return row ? fromEventGroup(row) : undefined },
-    listEventGroups() { return (sqlite.database.prepare('select * from mi_analysis_event_groups order by updated_at desc, id desc').all() as Row[]).map(fromEventGroup) },
+    getEventGroup(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_event_groups where id = ?').get(id) as Row | undefined; return row ? fromEventGroup<EventGroup['groupType']>(row) as EventGroup : undefined },
+    listEventGroups() { return (sqlite.database.prepare('select * from mi_analysis_event_groups order by updated_at desc, id desc').all() as Row[]).map((row) => fromEventGroup<EventGroup['groupType']>(row) as EventGroup) },
     findEventGroupByMergeKey(mergeKey: string) {
       const stableKey = stableMergeKey(mergeKey)
       const rows = sqlite.database.prepare("select * from mi_analysis_event_groups where status in ('open','monitoring') order by updated_at desc, revision desc").all() as Row[]
       const row = rows.find(candidate => stableMergeKey(String(candidate.merge_key)) === stableKey)
-      return row ? fromEventGroup(row) : undefined
+      return row ? fromEventGroup<EventGroup['groupType']>(row) as EventGroup : undefined
     },
     appendSnapshot(value: EvidenceSnapshot, archive?: MarketAnalysisArchiveMetadata) {
       validateSnapshot(value)
@@ -165,16 +165,16 @@ function createRepository(
         values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.eventGroupId, value.asOf, value.dataCutoff, value.snapshotHash, value.profileId, json(value.facts), json(value.missingDomains), json(value.caveats), json(value.evidenceRefs), json(value.sourceHealth), value.trigger ? json(value.trigger) : null, value.createdAt, value.policyVersion, archive?.archiveRef ?? null, archive?.archiveHash ?? null, archive?.archiveBytes ?? null, archive?.archiveSchemaVersion ?? null, archive?.archiveStatus ?? null)
     },
     listSnapshots(eventGroupId: string) {
-      return (sqlite.database.prepare('select * from mi_analysis_snapshots where event_group_id = ? order by rowid asc').all(eventGroupId) as Row[]).map(fromSnapshot)
+      return (sqlite.database.prepare('select * from mi_analysis_snapshots where event_group_id = ? order by rowid asc').all(eventGroupId) as Row[]).map((row) => fromSnapshot<NonNullable<EvidenceSnapshot['trigger']>['source']>(row) as unknown as EvidenceSnapshot)
     },
     getSnapshot(id: string) {
       const row = sqlite.database.prepare('select * from mi_analysis_snapshots where id = ?').get(id) as Row | undefined
-      return row ? fromSnapshot(row) : undefined
+      return row ? fromSnapshot<NonNullable<EvidenceSnapshot['trigger']>['source']>(row) as unknown as EvidenceSnapshot : undefined
     },
     enqueueRun(value: AnalysisRun) {
-      validateRun(value)
+      validateRun(value, { moduleIdOfTriggerKey: signalModuleIdOfTriggerKey, mismatchError: ANALYSIS_MODULE_ID_MISMATCH_ERROR })
       const existing = sqlite.database.prepare('select * from mi_analysis_runs where idempotency_key = ?').get(value.idempotencyKey) as Row | undefined
-      if (existing) return { created: false, run: fromRun(existing) }
+      if (existing) return { created: false, run: fromRun<AnalysisRun['analysisKind'], Exclude<AnalysisRun['moduleId'], null | undefined>>(existing) as AnalysisRun }
       const snapshot = sqlite.database.prepare('select event_group_id, snapshot_hash from mi_analysis_snapshots where id=?').get(value.snapshotId) as Row | undefined
       if (!exists(sqlite, 'mi_analysis_event_groups', value.eventGroupId) || !snapshot || snapshot.event_group_id !== value.eventGroupId || snapshot.snapshot_hash !== value.snapshotHash) throw new Error('analysis-reference-not-found')
       sqlite.database.prepare(`insert into mi_analysis_runs (id,schema_version,analysis_kind,module_id,trigger_event_key,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,retry_of_run_id,model_provider_id,model_id,policy_version,prompt_version,skill_version,output_schema_version,job_run_id,trace_id,failure_code,failure_detail_code,validation_mode,queued_at,started_at,completed_at)
@@ -183,8 +183,8 @@ function createRepository(
       // 否则同一个入队方第一次拿到缺席、重复入队拿到 null，两种「没有模块」在下游成了两个东西。
       return { created: true, run: { ...value, moduleId: value.moduleId ?? null, authorBotId: value.authorBotId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
     },
-    getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun(row) : undefined },
-    listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map(fromRun) },
+    getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun<AnalysisRun['analysisKind'], Exclude<AnalysisRun['moduleId'], null | undefined>>(row) as AnalysisRun : undefined },
+    listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map((row) => fromRun<AnalysisRun['analysisKind'], Exclude<AnalysisRun['moduleId'], null | undefined>>(row) as AnalysisRun) },
     /**
      * 失败运行分页。类别过滤仍在唯一的 reader 里（`records.listFailedRuns`），这里只暴露给
      * 服务层与 IPC；市场失败页只认市场线，新闻解读的失败留在新闻抽屉。
@@ -247,7 +247,7 @@ function createRepository(
       try {
         const runRow = database.prepare('select * from mi_analysis_runs where id = ?').get(value.runId) as Row | undefined
         if (!runRow || runRow.status !== 'running') throw new Error('analysis-run-not-running')
-        const run = fromRun(runRow)
+        const run = fromRun<AnalysisRun['analysisKind'], Exclude<AnalysisRun['moduleId'], null | undefined>>(runRow) as AnalysisRun
         const snapshotRow = database.prepare('select * from mi_analysis_snapshots where id = ?').get(run.snapshotId) as Row | undefined
         if (!snapshotRow || snapshotRow.snapshot_hash !== run.snapshotHash) throw new Error('analysis-snapshot-changed')
         if (value.summary.analysisRunId !== run.id || value.summary.eventGroupId !== run.eventGroupId) throw new Error('analysis-summary-reference-invalid')
@@ -314,7 +314,7 @@ function createRepository(
         limit + 1
       ]
       const rows = sqlite.database.prepare(`select * from mi_analysis_timeline ${where} order by occurred_at desc, id desc limit ?`).all(...parameters) as Row[]
-      const items = rows.slice(0, limit).map(fromTimeline)
+      const items = rows.slice(0, limit).map((row) => fromTimeline(row) as TimelineEntry)
       const hasMore = rows.length > limit
       const nextCursor = hasMore ? randomUUID() : null
       const last = items.at(-1)
@@ -342,7 +342,7 @@ function createRepository(
       const filters = [input.sinceIso ? 'evaluated_at >= ?' : '', input.untilIso ? 'evaluated_at <= ?' : ''].filter(Boolean)
       const parameters = [input.sinceIso, input.untilIso].filter((value): value is string => typeof value === 'string')
       const rows = sqlite.database.prepare(`select * from mi_analysis_prediction_ledger ${filters.length ? `where ${filters.join(' and ')}` : ''} order by evaluated_at asc, prediction_id asc`).all(...parameters) as Row[]
-      return rows.map(fromLedger)
+      return rows.map((row) => fromLedger(row) as PredictionLedgerEntry)
     },
     listDuePredictions(asOf: string) { return (sqlite.database.prepare("select payload_json from mi_analysis_predictions where status='pending' and verification_due_at <= ? order by verification_due_at asc, id asc").all(asOf) as Row[]).map(row => JSON.parse(String(row.payload_json)) as Prediction) },
     hasPredictionVerificationAt(predictionId: string, evaluatedAt: string) { return Boolean(sqlite.database.prepare('select 1 from mi_analysis_prediction_verifications where prediction_id=? and evaluated_at=?').get(predictionId, evaluatedAt)) },
@@ -362,7 +362,7 @@ function createRepository(
         throw error
       }
     },
-    getTimelineEntry(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_timeline where id=?').get(id) as Row | undefined; return row ? fromTimeline(row) : undefined },
+    getTimelineEntry(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_timeline where id=?').get(id) as Row | undefined; return row ? fromTimeline(row) as TimelineEntry : undefined },
     appendPredictionVerification(value: PredictionVerification) {
       if (!exists(sqlite, 'mi_analysis_predictions', value.predictionId)) throw new Error('analysis-prediction-not-found')
       sqlite.database.prepare(`insert into mi_analysis_prediction_verifications (id,prediction_id,status,evaluated_at,rule_version,evidence_refs_json,reason_code,reason,schema_version) values (?,?,?,?,?,?,?,?,?)`).run(value.id, value.predictionId, value.status, value.evaluatedAt, value.ruleVersion, json(value.evidenceRefs), value.reasonCode, value.reason, 1)
