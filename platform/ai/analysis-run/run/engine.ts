@@ -137,7 +137,7 @@ export type AnalysisRunDriver<
     context: TContext
     raw: string
     settleContent: boolean
-  }): TValidation
+  }): TValidation | Promise<TValidation>
   isRepairable(errorCode: string, context: TContext): boolean
   isContentRule(rule: string): boolean
   repairMessages(input: Readonly<{
@@ -349,7 +349,7 @@ export function createAnalysisRunEngine<
           messages = [...messages, ...driver.repairMessages({ failureCode: ANALYSIS_ERROR_CODES.invalidJson })]
           continue
         }
-        validated = driver.validateOutput({
+        validated = await driver.validateOutput({
           run: runRecord,
           frozen,
           context,
@@ -365,7 +365,7 @@ export function createAnalysisRunEngine<
         }
         if (!validated.ok && driver.isContentRule(String(validated.rule ?? '')) && contentAsked && !settleContent) {
           settleContent = true
-          validated = driver.validateOutput({
+          validated = await driver.validateOutput({
             run: runRecord,
             frozen,
             context,
