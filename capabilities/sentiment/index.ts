@@ -16,6 +16,13 @@ export * from './analysis/fearGreedWorkLogContent'
 export * from './analysis/fearGreedWorkLogContentOfRun'
 export * from './analysis/hooks'
 export * from './analysis/selfReview'
+export {
+  buildFearGreedSnapshot,
+  configureSentimentRuntime,
+  sentimentRuntimeConfigured,
+  type SentimentReadPorts,
+  type SentimentRuntimePorts
+} from './analysis/fearGreedSnapshot'
 export * from './public-query/fearGreedDailyPoints'
 export * from './public-query/fearGreedSnapshotQuery'
 export * from './public-query/sentimentOptionsCardPolicy'

@@ -90,4 +90,14 @@ describe('sentiment analysis hook contribution', () => {
     expect(contribution.slots.contentChecks).toBeUndefined()
     expect(contribution.slots.selfReview).toBeTypeOf('function')
   })
+
+  it('base 四项齐：matchTrigger/buildPrompt/buildSnapshot/validateOutput 都是函数', () => {
+    const contribution: AnalysisCapabilityHookContribution = sentimentAnalysisHookContributions[0]!
+    expect(contribution.base).toMatchObject({
+      matchTrigger: expect.any(Function),
+      buildPrompt: expect.any(Function),
+      buildSnapshot: expect.any(Function),
+      validateOutput: expect.any(Function)
+    })
+  })
 })

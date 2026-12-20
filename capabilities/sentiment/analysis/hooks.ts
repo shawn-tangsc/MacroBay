@@ -11,6 +11,7 @@ import {
   sentimentReadableNames,
   validateFearGreedOutput
 } from './fearGreedBase'
+import { buildFearGreedSnapshot } from './fearGreedSnapshot'
 import { fearGreedProfile } from './fearGreedProfile'
 import { fearGreedSelfReview } from './selfReview'
 
@@ -18,7 +19,8 @@ import { fearGreedSelfReview } from './selfReview'
  * sentiment（寅虎 · 恐惧贪婪）的能力分析钩子贡献。
  *
  * 槽位 + 第 3 批已实现的 base 钩子：`matchTrigger` / `buildPrompt` / `validateOutput`
- * 在 `./fearGreedBase`；`buildSnapshot` 按 §4.1.14 的 C 裁定单独一批补。装配处用
+ * 在 `./fearGreedBase`，`buildSnapshot` 在 `./fearGreedSnapshot`（§4.1.14 裁定 C 的运行时注入）。
+ * 装配处用
  * `mergeAnalysisHookSlots` 把同身份的槽位并入基础钩子。
  *
  * 故意留空的槽位：
@@ -76,6 +78,7 @@ export const sentimentAnalysisHookContributions = Object.freeze([
     base: Object.freeze({
       matchTrigger: matchFearGreedTrigger,
       buildPrompt: buildFearGreedPrompt,
+      buildSnapshot: buildFearGreedSnapshot,
       validateOutput: validateFearGreedOutput
     })
   })

@@ -70,8 +70,12 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
   id: 'sentiment',
   version: 4,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
-  /** 校验与读口经公开入口引 market-watch（价格反应判据、背离块与 24h/3d 收益）；briefing 仍按迁移期存量。 */
-  dependsOn: Object.freeze(['market-watch']),
+  /**
+   * 校验与 buildSnapshot 的读口经公开入口引依赖能力：
+   * market-watch（价格窗口/背离）、derivatives（资金费率与持仓）、funds-ledger（稳定币与 ETF 净流）。
+   * briefing 仍按迁移期存量。
+   */
+  dependsOn: Object.freeze(['market-watch', 'derivatives', 'funds-ledger']),
   agents: sentimentAgentDeclarations,
   sources: sentimentSourceEntries,
   settings: Object.freeze([
