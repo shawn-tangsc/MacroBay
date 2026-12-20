@@ -59,10 +59,13 @@ export type DerivativesSettingDeclaration = Readonly<{
 
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
   id: 'derivatives',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
-  /** 驾驶舱现价复用 market-watch 的跨资产行情公开读口（`useCockpitQuote` → `useCrossAssetObservation`）。 */
-  dependsOn: Object.freeze(['market-watch']),
+  /**
+   * 公开读口依赖：market-watch（驾驶舱现价 + 分析快照的跨资产/背离）、funds-ledger（资本域）、
+   * event-watch（宏观日历）。sentiment / macro-research 反向依赖本包，不在 dependsOn 里。
+   */
+  dependsOn: Object.freeze(['market-watch', 'funds-ledger', 'event-watch']),
   agents: derivativesAgentDeclarations,
   /** 分析钩子槽位贡献（`analysis/hooks.ts`）：持仓 / 费率两条。 */
   analysis: Object.freeze({

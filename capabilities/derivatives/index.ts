@@ -67,6 +67,15 @@ export * from './contracts/publicQueryMethods'
 export { positioningProfile } from './analysis/positioningProfile'
 export { derivativesAnalysisHookContributions } from './analysis/hooks'
 export {
+  buildPositioningSnapshot,
+  configureDerivativesRuntime,
+  derivativesRuntimeConfigured,
+  positioningSnapshotDomains,
+  positioningSnapshotReadCapabilities,
+  type DerivativesReadPorts,
+  type DerivativesRuntimePorts
+} from './analysis/positioningSnapshot'
+export {
   buildPositioningPrompt,
   matchPositioningTrigger,
   positioningTriggerMatcher,

@@ -14,14 +14,15 @@ import {
   validatePositioningOutput
 } from './positioningBase'
 import { positioningProfile } from './positioningProfile'
+import { buildPositioningSnapshot } from './positioningSnapshot'
 
 /**
  * derivatives 的能力分析钩子贡献（第 2 类契约，见 platform/ai/analysis-run/README.md）。
  *
  * 本文件交付槽位（触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色）与第 3 批
  * base 钩子的已实现部分：`matchTrigger` / `buildPrompt` / `validateOutput`（见
- * `positioningBase.ts`）。`buildSnapshot` 由产品过渡基座兜底（`selectAnalysisCapabilityHookBase`
- * 按方法合并），等本能力补上读口运行时与 dependsOn 后再交。
+ * `positioningBase.ts`）与 `buildSnapshot`（见 `positioningSnapshot.ts`，运行时经
+ * `configureDerivativesRuntime` 注入；未配置抛 `analysis-read-runtime-unconfigured`）。
  *
  * 拥挤度（多空比 / 足迹 / 清算地图）没有独立模块信号触发键：它的读数与缺口词随
  * `open-interest` / `funding-rate` 两条分析上下文进入（同在 `positioning` 档），不另造
@@ -93,6 +94,7 @@ export const derivativesAnalysisHookContributions = Object.freeze([
     base: Object.freeze({
       matchTrigger: positioningTriggerMatcher('open-interest'),
       buildPrompt: buildPositioningPrompt,
+      buildSnapshot: buildPositioningSnapshot,
       validateOutput: validatePositioningOutput
     })
   }),
@@ -104,6 +106,7 @@ export const derivativesAnalysisHookContributions = Object.freeze([
     base: Object.freeze({
       matchTrigger: positioningTriggerMatcher('funding-rate'),
       buildPrompt: buildPositioningPrompt,
+      buildSnapshot: buildPositioningSnapshot,
       validateOutput: validatePositioningOutput
     })
   })

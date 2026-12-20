@@ -46,8 +46,9 @@ import { positioningProfile } from './positioningProfile'
  *
  * `validateOutput` 接平台形状/引用/脱敏/百分数引用骨架；derivatives 专属领域内容判据
  * 目前为空（产品侧也没有 derivatives 专属 contentChecks），这里不造空规则、不写句式/词表闸。
- * `buildSnapshot` 按架构裁定 §4.1.14 ①（C）另批补：需要 `configureDerivativesRuntime`
- * 注入读口运行时，并在 manifest 补 dependsOn（funds-ledger/sentiment/event-watch）。
+ * `buildSnapshot` 按架构裁定 §4.1.14 ①（C）在 `positioningSnapshot.ts`：运行时由
+ * `configureDerivativesRuntime` 注入，读本能力与 dependsOn（market-watch/funds-ledger/event-watch）
+ * 的公开读口；sentiment/macro-research 是反向依赖，不进本快照的读口。
  */
 type PositioningAnalysisId = 'open-interest' | 'funding-rate'
 

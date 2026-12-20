@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
  * 四个判据（架构师 2026-12-19 裁定 / G11-4）：
  * 1. G11-4 已完成：`capabilities/data-sources` 里持仓解析器符号 0 命中；
  * 2. `fearGreedSnapshotPolicy` 在 derivatives 包内 0 命中（情绪五档只能走注入端口）；
- * 3. sentiment ↔ derivatives 双向 import 各 0 命中；
+ * 3. 依赖单向：derivatives 不 import sentiment；sentiment 对 derivatives 只经公开入口取；
  * 4. 产品侧转发壳已按 C8 删旧（0 存在）；README 的端口/到期登记齐。
  */
 const ROOT = join(import.meta.dirname, '../..')
@@ -57,17 +57,20 @@ describe('derivatives 临时件与到期登记', () => {
     expect(port).toContain('sentiment-bucket-policy-unregistered')
   })
 
-  it('sentiment ↔ derivatives 双向 import 各 0 命中', () => {
+  it('依赖单向：derivatives 不 import sentiment；sentiment 只经 derivatives 公开入口取', () => {
     const derivatives = productionFilesOf('capabilities/derivatives')
     const derivativesImportingSentiment = derivatives.filter((file) =>
       /(?:from\s+|import\s*\(\s*)['"]@capabilities\/sentiment/u.test(readFileSync(join(ROOT, file), 'utf8'))
     )
     expect(derivativesImportingSentiment).toEqual([])
     const sentiment = productionFilesOf('capabilities/sentiment')
-    const sentimentImportingDerivatives = sentiment.filter((file) =>
-      /(?:from\s+|import\s*\(\s*)['"]@capabilities\/derivatives/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    const deepImports = sentiment.flatMap((file) =>
+      [...readFileSync(join(ROOT, file), 'utf8').matchAll(/(?:from\s+|import\s*\(\s*)['"](@capabilities\/derivatives[^'"]*)['"]/gu)]
+        .map((match) => match[1]!)
+        .filter((specifier) => specifier !== '@capabilities/derivatives' && specifier !== '@capabilities/derivatives/browser')
+        .map((specifier) => `${file} -> ${specifier}`)
     )
-    expect(sentimentImportingDerivatives).toEqual([])
+    expect(deepImports).toEqual([])
   })
 
   it('产品侧 7 个转发壳已按 C8 删旧，全部不存在', () => {

@@ -52,8 +52,8 @@
 
 ### 关键文件
 
-- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 5`）：`id: 'derivatives'`；name
-  「合约赌坊 / Contract desk」；`dependsOn: ['market-watch']`（驾驶舱现价复用市场状态跨资产行情读口）；`analysis.hooks` 指 `./analysis/hooks.ts`；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
+- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 6`）：`id: 'derivatives'`；name
+  「合约赌坊 / Contract desk」；`dependsOn: ['market-watch', 'funds-ledger', 'event-watch']`（驾驶舱现价与分析快照的公开读口）；`analysis.hooks` 指 `./analysis/hooks.ts`；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
   `cards` 两条、`surfaces` 一条、`texts: ./i18n/index.ts`。声明内容每变一次 `version` 必须 +1，并重生成
   `capabilities/generated/capabilityRegistry.ts` 与 `capabilitySettingsLoaders.ts`。
 - `index.ts` —— 运行时入口（见上表）。主要转出：`parseBinanceFundingRatePayload`；`derivativesText` /
@@ -62,16 +62,17 @@
   `store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` / `createCockpitExtrasQuery`；
   `analysis/` 的 `positioningProfile`、两条信号 producer 与 `projectFundingDomain`；`ipc/` 的按需读 handler；
   `contracts/fundingDomainQueryService.ts` 的最小结构接口；`signals/` 的两条通知出站；
-  `analysis/hooks.ts` 的分析钩子贡献；manifest 与戌狗声明。
+  `analysis/hooks.ts` 的分析钩子贡献；`analysis/positioningSnapshot.ts` 的 `buildPositioningSnapshot` /
+  `configureDerivativesRuntime` 与运行时类型；manifest 与戌狗声明。
 - `browser.ts` —— 浏览器安全入口，暴露纯契约与 `analysis/positioningProfile`（见上表）。
 - `ui/index.ts` —— 渲染层入口，转出 `ui/cockpit/`、`ui/positioning/`、`ui/read/`、`ui/analysis/`、
   `ui/shared/`、`model/`、contracts、i18n 与 `settings/DerivativesSourcesSettings`。
 - `analysis/` —— A5 持仓分析：档位 `positioningProfile` 与持仓/费率两条信号 producer；经 `index.ts`
-  运行时入口与 `browser.ts`（仅 profile）转出。
+  运行时入口与 `browser.ts`（仅 profile）转出；第 3 批分析钩子与 buildSnapshot 运行时见该目录表。
 - `entry.test.ts` —— 入口守卫：运行时入口不碰 `.tsx`/CSS/react/antd、不转出 `./ui`；`ui/index.ts` 传递依赖
   无 node-only；包内文件不绕回自己的 ui 入口。
 - `expiryRegister.test.ts` —— 到期棘轮：G11-4 残留清零、`fearGreedSnapshotPolicy` 0 命中、sentiment ↔
-  derivatives 双向 0 import、产品转发壳已按 C8 删旧（0 存在）、README 端口/到期登记。
+  derivatives 依赖单向（derivatives 不 import sentiment，sentiment 只经公开入口取）、产品转发壳已按 C8 删旧（0 存在）、README 端口/到期登记。
 - `README.md` —— 本文件。
 
 ## 顶层目录逐项
@@ -175,8 +176,11 @@
 | `fundingSignFlipSignals.ts` | 费率符号反转信号 producer：`fundingSignFlipRule`、`fundingSignFlipSignalsFromHistory`；沿用 `contracts/fundingSignFlip` 的 `resolveFundingSignFlip` 判定，组装成 `ModuleSignal<'funding-rate'>` | A5 第二笔迁入；`FundingRateHistoryResult` 从包内 `contracts/fundingRateHistoryContracts` 取；产品旧路径 `signals/fundingSignFlipSignals.ts` 为转发壳 |
 | `fundingDomainProjection.ts` | `projectFunding`、`projectPositioning`、`projectFuturesCrowding`：资金费率 / 永续持仓 / 合约拥挤度 → 分析事实与域观察；metric 名、单位、缺口码与状态合成原样保留 | B1-derivatives-2 从产品上下文投影迁入（§4.2.1）；import 只走 shared-contracts、briefing 公开入口、平台类型与包内契约；产品文件不再保留这三块投影 |
 | `fundingDomainContext.ts` | `projectFundingDomain`：funding 域在分析上下文里的装配（两条读数一起取、投影一次、再叠拥挤度）；经 `index.ts` 导出，产品 `marketAnalysisContextQuery` 直接 import 并传入查询服务对象 | B1-derivatives-2 迁入；包内不出现 `products/`、`marketAnalysisContext*`、`publicQueryService`；产品旧 `fundingDomainContext.ts` 已删除 |
-| `hooks.ts` | `derivativesAnalysisHookContributions`：两条贡献（`analysisId: 'open-interest'` / `'funding-rate'`，`analysisKind: 'market'`），含触发前缀 `signal.open-interest.` / `signal.funding-rate.`（category `perpetualPosition` + moduleId）、`readableNames`（`analysisVocabulary`）、`caveats`/`contextMetrics`（合约读数与拥挤度缺口）、`profiles`（`positioning`）、`dialogue`、`agentRole`（戌狗 `zodiac-dog`） | 第 2 类钩子契约；`contentChecks`/`selfReview` 暂无 derivatives 专属规则，本批不声明（注释与用例注明） |
-| `positioningProfile.test.ts`、`openInterestSignalsFromHistory.test.ts`、`fundingSignFlipSignals.test.ts`、`openInterestFacts.test.ts`、`fundingDomainProjection.crowding.test.ts`、`fundingDomainContext.test.ts`、`hooks.test.ts` | 包内纯模型守卫：profile 配置不变式、持仓/费率信号映射、持仓事实/拥挤度投影逐值、funding 域装配与失败收敛、两条分析钩子贡献的身份/触发前缀/词表/缺口/档位/角色 | 信号用例由产品随迁；`openInterestFacts.test.ts` 的投影半与 `fundingDomainProjection.crowding.test.ts` 由产品上下文用例随迁；依赖产品提示词的 `openInterestFacts.prompt.test.ts` 留产品 |
+| `hooks.ts` | `derivativesAnalysisHookContributions`：两条贡献（`analysisId: 'open-interest'` / `'funding-rate'`，`analysisKind: 'market'`），含触发前缀 `signal.open-interest.` / `signal.funding-rate.`（category `perpetualPosition` + moduleId）、`readableNames`（`analysisVocabulary`）、`caveats`/`contextMetrics`（合约读数与拥挤度缺口）、`profiles`（`positioning`）、`dialogue`、`agentRole`（戌狗 `zodiac-dog`）；`base` 交齐 `matchTrigger` / `buildPrompt` / `buildSnapshot` / `validateOutput` | 第 2 类钩子契约；`contentChecks`/`selfReview` 暂无 derivatives 专属规则，本批不声明（注释与用例注明）；`buildSnapshot` 走 `positioningSnapshot.ts` |
+| `positioningBase.ts` | 第 3 批 base 钩子的 `matchTrigger` / `buildPrompt` / `validateOutput`：触发认领、档位/题面/切片提示词、平台校验骨架 | 不引产品；导读取 briefing 生成表，校验只接平台骨架 |
+| `positioningSnapshot.ts` | `buildPositioningSnapshot` 与 `configureDerivativesRuntime(ports)`：未配置抛 `analysis-read-runtime-unconfigured`；按裁定 C 从本能力与 dependsOn（market-watch / funds-ledger / event-watch）公开读口组装证据快照，`sentiment` / `macro-research` 反向依赖如实进 `missingDomains` | 运行时由产品/平台装配注入一次；golden 与产品同输入 `buildMarketAnalysisContext` 字段对拍（fixture 在 `analysis/__fixtures__/positioningSnapshot.golden.json`） |
+| `positioningSnapshotProjection.ts` | 快照域投影：宏观日历、资本（稳定币/ETF/背离）、查询证据补齐、事实排序与缺口码 | 产品现行投影的迁入口径；等对应能力公开投影后再改引 |
+| `positioningProfile.test.ts`、`openInterestSignalsFromHistory.test.ts`、`fundingSignFlipSignals.test.ts`、`openInterestFacts.test.ts`、`fundingDomainProjection.crowding.test.ts`、`fundingDomainContext.test.ts`、`hooks.test.ts`、`positioningBase.test.ts`、`positioningSnapshot.test.ts` | 包内守卫：profile 配置不变式、持仓/费率信号映射、持仓事实/拥挤度投影逐值、funding 域装配与失败收敛、分析钩子身份/槽位/base 方法、快照未配置错误与 golden 逐字段、排序与平台哈希 | 信号用例由产品随迁；`openInterestFacts.test.ts` 的投影半与 `fundingDomainProjection.crowding.test.ts` 由产品上下文用例随迁；依赖产品提示词的 `openInterestFacts.prompt.test.ts` 留产品 |
 
 **留产品、不进包的配套文件与到期**：
 

@@ -17,6 +17,7 @@ import {
   validatePositioningOutput
 } from './positioningBase'
 import { positioningProfile } from './positioningProfile'
+import { buildPositioningSnapshot } from './positioningSnapshot'
 
 const contextOf = (overrides: Readonly<Record<string, unknown>> = {}): AnalysisRunContext => ({
   run: {
@@ -72,18 +73,18 @@ describe('derivatives base 钩子：触发认领', () => {
     expect(matchPositioningTrigger('open-interest', { triggerKey: 'signal.market-state.sharp-move' })).toBeUndefined()
   })
 
-  it('contributions 各自挂上自己的 matchTrigger/buildPrompt/validateOutput，buildSnapshot 仍留产品兜底', () => {
+  it('contributions 各自挂齐 matchTrigger/buildPrompt/buildSnapshot/validateOutput', () => {
     const byId = Object.fromEntries(derivativesAnalysisHookContributions.map(item => [item.analysisId, item]))
     expect(byId['open-interest']!.base?.matchTrigger?.({ triggerKey: 'signal.open-interest.x' })).toMatchObject({ analysisId: 'open-interest' })
     expect(byId['funding-rate']!.base?.matchTrigger?.({ triggerKey: 'signal.funding-rate.x' })).toMatchObject({ analysisId: 'funding-rate' })
     for (const contribution of derivativesAnalysisHookContributions) {
       expect(contribution.base?.buildPrompt).toBe(buildPositioningPrompt)
+      expect(contribution.base?.buildSnapshot).toBe(buildPositioningSnapshot)
       expect(contribution.base?.validateOutput).toBe(validatePositioningOutput)
-      expect(Object.prototype.hasOwnProperty.call(contribution.base ?? {}, 'buildSnapshot')).toBe(false)
     }
   })
 
-  it('selectAnalysisCapabilityHookBase 只按方法覆盖，缺的方法仍走产品兜底', () => {
+  it('selectAnalysisCapabilityHookBase 只按方法覆盖，已交的 buildSnapshot 覆盖产品兜底', () => {
     const fallback: AnalysisCapabilityHookBase = {
       matchTrigger: () => undefined,
       buildPrompt: async () => ({ promptVersion: 'fallback', outputSchemaVersion: 3, sections: [] }),
@@ -95,7 +96,7 @@ describe('derivatives base 钩子：触发认领', () => {
     expect(selected.matchTrigger({ triggerKey: 'signal.open-interest.x' })).toMatchObject({ analysisId: 'open-interest' })
     expect(selected.buildPrompt).toBe(buildPositioningPrompt)
     expect(selected.validateOutput).toBe(validatePositioningOutput)
-    expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
+    expect(selected.buildSnapshot).toBe(buildPositioningSnapshot)
   })
 })
 
