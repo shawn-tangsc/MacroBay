@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
+import { assembleAnalysisCapabilityHooks, createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import { mergeDomainObservation, observation } from '@capabilities/shared-contracts'
+
+import { intelligenceAnalysisHookContributions } from './hooks'
 
 import {
   buildNewsSentimentSnapshot,
@@ -213,6 +216,22 @@ describe('buildNewsSentimentSnapshot（§4.1.14 C）', () => {
       caveats: snapshot.caveats,
       evidenceRefs: snapshot.evidenceRefs
     }))
+  })
+
+  it('经 AnalysisHookRegistry 解析的 hooks.buildSnapshot 与 golden 快照逐字段相等（S2 独立对拍）', async () => {
+    configureIntelligenceRuntime(runtime())
+    const registry = createAnalysisHookRegistry()
+    for (const hook of assembleAnalysisCapabilityHooks(intelligenceAnalysisHookContributions)) registry.register(hook)
+    const resolved = registry.resolve({
+      triggerKey: 'news.manual',
+      analysisKind: 'news',
+      moduleId: 'news-sentiment'
+    })
+    expect(resolved?.hooks.capabilityId).toBe('intelligence')
+    const snapshot = await resolved!.hooks.buildSnapshot(runContext())
+    expect(snapshot).toEqual(golden)
+    expect(snapshot.id).toBe(String(golden.id))
+    expect(snapshot.snapshotHash).toBe(String(golden.snapshotHash))
   })
 
   it('事件组不存在按 analysis-event-group-not-found 失败，不产出空快照', async () => {
