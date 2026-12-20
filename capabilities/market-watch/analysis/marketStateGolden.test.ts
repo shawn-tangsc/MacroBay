@@ -190,6 +190,21 @@ describe('market-watch S2 golden：validateOutput 逐项对拍', () => {
     }
   })
 
+  it('settleContent 透传到平台校验：第二次校验把内容规则记为 contentNotes 并保留结果', async () => {
+    const c = input.cases.find(item => item.id === 'market-state-intraday')!
+    const rawCase = input.rawOutputs.find(item => item.id === 'content:trigger-leg-missing')!
+    const post = await validateMarketStateOutput({
+      ...promptContext(c),
+      snapshot: c.snapshot,
+      output: JSON.parse(rawCase.raw),
+      settleContent: true
+    } as unknown as AnalysisValidateContext)
+    expect(post.ok).toBe(true)
+    if (post.ok) {
+      expect(post.contentNotes?.some(note => note.rule === 'analysis-market-state-without-trigger-leg')).toBe(true)
+    }
+  })
+
   it('领域判据覆盖背离与触发腿：intraday 缺腿拒绝、weekly 无腿不适用、旁证都通过', () => {
     const intraday = preValidate['market-state-intraday']!
     const weekly = preValidate['market-state-weekly']!
