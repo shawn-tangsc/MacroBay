@@ -12,7 +12,7 @@ import {
   NewsSentimentUiProvider,
   type NewsSentimentUiRuntime
 } from '@capabilities/intelligence/ui'
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
+import { resolveProductTextKey } from './newsSentimentCopyFixture'
 
 const runtime: NewsSentimentUiRuntime = {
   text: (key, params) => resolveProductTextKey('zh-CN', key, params),

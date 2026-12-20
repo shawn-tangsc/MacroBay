@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { OPEN_SENTIMENT_ACTION_KEY } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { newsArrivalTemplates } from '@capabilities/intelligence/ui'
-import { marketIntelligenceNotificationCopy } from '../../../shared/i18n/text/notifications'
-import { intelligenceNotificationText } from '../../../settings/intelligence-notification/text'
-import { productText } from '../../../shared/i18n/productText'
+import {
+  OPEN_SENTIMENT_ACTION_KEY,
+  intelligenceNotificationText,
+  marketIntelligenceNotificationCopy,
+  productText
+} from './newsSentimentCopyFixture'
 
 /**
  * 三档口径退役（用户 2026-12-13）：卡片/抽屉的强度小字不再翻成「低 / 中 / 高」，设置页也没有

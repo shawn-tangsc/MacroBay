@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { NewsSentimentSkipReason } from '@capabilities/intelligence'
 import { newsSentimentAutoAnalysisSentence } from '@capabilities/intelligence/ui'
-import { productText } from '../../../shared/i18n/productText'
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
+import { productText, resolveProductTextKey } from './newsSentimentCopyFixture'
 
 const zh = (key: string, params?: Readonly<Record<string, string | number>>): string => resolveProductTextKey('zh-CN', key, params)
 const en = (key: string, params?: Readonly<Record<string, string | number>>): string => resolveProductTextKey('en-US', key, params)

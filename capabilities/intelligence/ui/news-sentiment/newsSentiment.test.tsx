@@ -17,13 +17,11 @@ import {
   hasIconText,
   type NewsSentimentUiRuntime
 } from '@capabilities/intelligence/ui'
-import { productText } from '../../../shared/i18n/productText'
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { NewsSentimentClient } from '@capabilities/intelligence/ui'
 import { newsInterpretationClient, readInterpretationSummary, requestNewsInterpretation } from '@capabilities/intelligence/ui'
 import { newsInterpretationResultCopy } from '@capabilities/intelligence/browser'
-import { AiInterpretationSection } from '../../shared/AiInterpretationSection'
+import { AiInterpretationSection, productText, resolveProductTextKey } from './newsSentimentCopyFixture'
 
 const text = productText['zh-CN'].pages.intelligence.portal.newsSentiment
 
