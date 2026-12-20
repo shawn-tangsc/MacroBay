@@ -5,6 +5,7 @@ import {
   briefingActorDeclaration,
   briefingWorkKey,
   briefingWriteDecision,
+  briefingWorkRecordContent,
   buildBriefingWorkRecord
 } from '@capabilities/briefing'
 
@@ -32,6 +33,16 @@ describe('W4 briefing 能力侧 buildWorkRecord / 决策端口', () => {
     expect(record.titleParams).toBeUndefined()
     expect(record.payload).toBeUndefined()
     expect(record.workKey).toBe('briefing:2026-12-09:day')
+    expect(briefingWorkRecordContent(record)).toBeUndefined()
+  })
+
+  it('briefingWorkRecordContent：W4/W6 从记录取回写点 content，不丢掉任何一张表', () => {
+    const content = {
+      titleParams: { editionDate: '2026-12-11' },
+      payload: { summary: { newsItems: 4 } }
+    }
+    const record = buildBriefingWorkRecord({ key: '2026-12-11:zh-CN:default', occurredAt: '2026-12-11T00:30:00.000Z', content })
+    expect(briefingWorkRecordContent(record)).toEqual(content)
   })
 
   it('briefingWriteDecision：无行写、只有打卡补一条、有内容幂等跳过', () => {

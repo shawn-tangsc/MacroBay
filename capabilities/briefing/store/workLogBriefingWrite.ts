@@ -78,6 +78,18 @@ export function buildBriefingWorkRecord(input: Readonly<{
 }
 
 /**
+ * 记录 → 写点 content（W4 实时补记与 W6 启动补记共用）：
+ * 两张表都没有时返回 `undefined`，不编空对象。
+ */
+export function briefingWorkRecordContent(record: BriefingWorkRecord): WorkLogBriefingContent | undefined {
+  if (record.titleParams === undefined && record.payload === undefined) return undefined
+  return Object.freeze({
+    ...(record.titleParams === undefined ? {} : { titleParams: record.titleParams }),
+    ...(record.payload === undefined ? {} : { payload: record.payload })
+  })
+}
+
+/**
  * 这一条链该不该写（决策端口）：没有行 → `write`；有行但最近一行内容为空 → `repair`（补一条 revision）；
  * 有内容 → `skip`（幂等）。
  *

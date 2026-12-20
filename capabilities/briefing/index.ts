@@ -196,6 +196,7 @@ export {
   briefingWorkKey,
   briefingWriteDecision,
   buildBriefingWorkRecord,
+  briefingWorkRecordContent,
   runBackfill,
   type BriefingWorkRecord,
   type BriefingWorkRecordLatest,
