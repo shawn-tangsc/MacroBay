@@ -1,5 +1,6 @@
 import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
+import { MARKET_STATE_WEEKLY_REASON_CODE } from '../analysis/marketStateTriggerKeys'
 
 /**
  * 周档作业（用户 2026-12-13 拍板：周一 08:00、读者时区；方案 184 §1.1）。
@@ -23,7 +24,7 @@ export const marketStateWeeklyPolicy = Object.freeze({
   cronExpression: '0 8 * * 1',
   title: '市场状态 · 周档',
   /** 与需求稿一致：档名/正文由题面给，这里只声明「这次为什么跑」。 */
-  reasonCode: 'market-state-weekly',
+  reasonCode: MARKET_STATE_WEEKLY_REASON_CODE,
   moduleId: 'market-state' as const
 })
 

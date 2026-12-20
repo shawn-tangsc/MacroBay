@@ -9,3 +9,5 @@
  */
 export const MARKET_STATE_SIGNAL_TRIGGER_PREFIX = 'signal.market-state.'
 export const MARKET_STATE_WEEKLY_TRIGGER_PREFIX = 'market-state.weekly.'
+/** 周档触发原因码（与产品 `analysisSignificancePolicy.reasonCodes.weeklyRegime` 同值）。 */
+export const MARKET_STATE_WEEKLY_REASON_CODE = 'market-state-weekly'

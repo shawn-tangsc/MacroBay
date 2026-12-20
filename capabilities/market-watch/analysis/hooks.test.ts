@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisCapabilityHooks } from '@platform/ai/analysis-run/contracts/hooks'
+import type {
+  AnalysisCapabilityHooks,
+  AnalysisDecisionContext,
+  AnalysisSelfReviewContext,
+  AnalysisValidateContext
+} from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry, mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
-import { marketWatchAnalysisHookContributions } from './hooks'
+import {
+  decideMarketStateRun,
+  marketStateContentChecks,
+  marketStateSelfReview,
+  marketWatchAnalysisHookContributions
+} from './hooks'
 
 /**
  * market-watch 的分析钩子贡献 exemplar：
@@ -60,5 +70,84 @@ describe('market-watch analysis hook contribution exemplar', () => {
     expect(slots.profiles?.map(item => item.id)).toEqual(['market-state', 'market-state-weekly'])
     expect(slots.dialogue?.profiles).toEqual(['market-state', 'market-state-weekly'])
     expect(slots.agentRole?.()).toMatchObject({ agentId: 'zodiac-rat', roleKey: 'market-state' })
+  })
+
+  it('内容校验保留触发腿与背离两条领域判据，只报规则不判成败', () => {
+    const validate = (input: {
+      triggerKey?: string
+      moduleId?: string | null
+      facts?: readonly Record<string, unknown>[]
+      output?: Record<string, unknown>
+    }) => marketStateContentChecks({
+      run: { triggerKey: input.triggerKey ?? 'signal.market-state.sharp-move-btc', moduleId: input.moduleId ?? 'market-state' },
+      snapshot: { facts: input.facts ?? [] },
+      output: {
+        transmissionHypotheses: [],
+        marketReaction: [],
+        supportingEvidence: [],
+        counterEvidence: [],
+        directions: [],
+        nextCatalysts: [],
+        ...input.output
+      }
+    } as unknown as AnalysisValidateContext)
+
+    const btcFact = {
+      factId: 'mi-fact-btc', metric: 'price-return-15m', value: 0.4,
+      domain: 'cross-asset', subject: 'BTC', evidenceRefId: 'mi-ev-btc'
+    }
+
+    expect(validate({ facts: [btcFact] })).toEqual([{
+      rule: 'analysis-market-state-without-trigger-leg',
+      detail: 'trigger-leg:btc'
+    }])
+    expect(validate({
+      facts: [btcFact],
+      output: { supportingEvidence: [{ evidenceRefId: 'mi-ev-btc' }] }
+    })).toEqual([])
+    expect(validate({
+      facts: [btcFact],
+      triggerKey: 'signal.market-state.reading-flip'
+    })).toEqual([{
+      rule: 'analysis-market-state-without-trigger-leg',
+      notApplicable: [{ rule: 'analysis-market-state-without-trigger-leg', reasonCode: 'market-state-rule-has-no-leg' }]
+    }])
+    expect(validate({
+      facts: [{ factId: 'mi-fact-divergence', metric: 'divergence-narrative-price', value: 'bearish', domain: 'cross-asset', subject: 'narrative-price', evidenceRefId: null }],
+      output: { divergences: [{ pairId: 'narrative-price', stance: 'not-diverging' }] }
+    })).toContainEqual({ rule: 'divergence-contradiction' })
+    expect(validate({
+      facts: [],
+      output: { divergences: [{ pairId: 'not-a-pair', stance: 'diverging' }] }
+    })).toContainEqual({ rule: 'unknown-reference' })
+  })
+
+  it('声明市场状态上下文的读数指标与周档 decideRun 原因码', async () => {
+    const slots = marketWatchAnalysisHookContributions[0]!.slots
+    const metrics = await slots.contextMetrics?.()
+    const codes = metrics?.map(metric => metric.code) ?? []
+    expect(codes).toEqual(expect.arrayContaining([
+      'price-return-15m', 'dollar-index-return-24h', 'gold-price-usd-oz',
+      'relative-return-2h', 'divergence-flows-price'
+    ]))
+    expect(new Set(codes).size).toBe(codes.length)
+    expect(metrics?.find(metric => metric.code === 'price-return-15m')?.factIds).toEqual(['price-return-15m'])
+
+    const decision = (triggerKey: string) => decideMarketStateRun({
+      run: { triggerKey },
+      match: { capabilityId: 'market-watch', analysisKind: 'market', analysisId: 'market-state' }
+    } as unknown as AnalysisDecisionContext)
+    expect(decision('signal.market-state.sharp-move-btc')).toEqual({ kind: 'proceed' })
+    expect(decision('market-state.weekly.2026-W51')).toEqual({
+      kind: 'not-applicable', reasonCode: 'market-state-weekly'
+    })
+    expect(decision('manual.refresh')).toEqual({ kind: 'proceed' })
+  })
+
+  it('市场状态没有自审回合：槽位存在且返回 undefined（行为不变）', async () => {
+    const slots = marketWatchAnalysisHookContributions[0]!.slots
+    expect(slots.selfReview).toBeTypeOf('function')
+    expect(marketStateSelfReview({} as unknown as AnalysisSelfReviewContext)).toBeUndefined()
+    expect(await slots.selfReview?.({} as unknown as AnalysisSelfReviewContext)).toBeUndefined()
   })
 })
