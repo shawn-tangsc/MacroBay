@@ -32,8 +32,12 @@ import { marketStateDetailOf } from '@capabilities/market-watch'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import type { WorkLogStore } from '../store/workLogStore'
-import { resolveProductOrSentimentTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createHallRecordVerdictPort } from './hallVerdict'
+
+// 流水行文案的产品解析器在装配期注入（平台读口只认端口）。
+configureHallStreamTextResolvers({ productOrSentiment: resolveProductOrSentimentTextKey, product: resolveProductTextKey })
 
 type NewsJudgementLookup = (itemId: string) => NewsWorkLogJudgement | undefined
 
@@ -127,15 +131,15 @@ function registerProductWorkLogRunContent(): void {
 
 /** 触发键 → 生肖 → actorId 的产品映射：平台只认端口，不 import 角色表或分析契约。 */
 export function registerProductWorkLogActorResolver(): void {
-  const actorOfZodiacKey = (zodiacKey: string | undefined): string | undefined => {
+  const actorOfRoleKey = (zodiacKey: string | undefined): string | undefined => {
     if (zodiacKey === undefined) return undefined
     const role = agentRoles.find((candidate) => candidate.zodiacKey === zodiacKey)
     if (role === undefined) return undefined
     return role.agentId.startsWith('zodiac-') ? role.agentId : undefined
   }
   registerWorkLogActorResolver({
-    actorOfZodiacKey,
-    actorForTrigger: (triggerKey, moduleId) => actorOfZodiacKey(dshAnalysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
+    actorOfRoleKey,
+    actorForTrigger: (triggerKey, moduleId) => actorOfRoleKey(dshAnalysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
   })
 }
 

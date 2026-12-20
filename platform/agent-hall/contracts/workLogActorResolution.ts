@@ -2,10 +2,10 @@ import { capabilityWorkLogActorOf } from './capabilityWorkLogActors'
 
 /**
  * 「谁」与「哪一类的标题键」的推导机制（B3-3）：平台只认注册进来的端口，
- * 不认识具体产品角色表或触发键规则；触发键 → 生肖 → actorId 的映射由产品装配注入。
+ * 不认识具体产品角色表或触发键规则；触发键 → 角色 → actorId 的映射由产品装配注入。
  */
 export type WorkLogActorResolverPort = Readonly<{
-  actorOfZodiacKey: (zodiacKey: string | undefined) => string | undefined
+  actorOfRoleKey: (roleKey: string | undefined) => string | undefined
   actorForTrigger: (triggerKey: string, moduleId?: string | null) => string | undefined
 }>
 
@@ -15,12 +15,12 @@ export function registerWorkLogActorResolver(next: WorkLogActorResolverPort): vo
   resolver = Object.freeze({ ...next })
 }
 
-/** 生肖键 → 契约里的 agentId；未注册或解不出时返回 undefined，不回落。 */
-export function workLogActorOfZodiacKey(zodiacKey: string | undefined): string | undefined {
-  return resolver?.actorOfZodiacKey(zodiacKey)
+/** 角色键 → 契约里的 agentId；未注册或解不出时返回 undefined，不回落。 */
+export function workLogActorOfRoleKey(roleKey: string | undefined): string | undefined {
+  return resolver?.actorOfRoleKey(roleKey)
 }
 
-/** 一次运行归哪只生肖。解不出来就是解不出来，不回落。 */
+/** 一次运行归哪个角色。解不出来就是解不出来，不回落。 */
 export function workLogActorForTrigger(triggerKey: string, moduleId?: string | null): string | undefined {
   return resolver?.actorForTrigger(triggerKey, moduleId)
 }

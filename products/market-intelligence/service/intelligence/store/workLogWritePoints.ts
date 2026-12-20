@@ -24,7 +24,7 @@ import { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/wo
 import { writeInterpretationRow, writeWebBackfillRow } from '@capabilities/event-watch'
 
 /** 「谁」的推导与核对留在 `workLogActorResolution`：调用方还在按老路径取，这里只转出去。 */
-export { workLogActorForTrigger, workLogActorOfZodiacKey } from '@platform/agent-hall/contracts/workLogActorResolution'
+export { workLogActorForTrigger, workLogActorOfRoleKey as workLogActorOfZodiacKey } from '@platform/agent-hall/contracts/workLogActorResolution'
 
 /**
  * 归属（B3-3，2026-12-20 定）：产品暂留（写点编排）。判据：W1–W8 直接读写产品分析库表
