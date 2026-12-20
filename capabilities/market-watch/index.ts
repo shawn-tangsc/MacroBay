@@ -166,6 +166,12 @@ export {
   type CrossAssetWriteHandlerDeps
 } from './tools/crossAssetWriteHandlers'
 
+/* A4 public-query 域读口：跨资产快照诊断、域 caveat、事实投影与失败原因。 */
+export * from './public-query/crossAssetDiagnostics'
+export * from './public-query/crossAssetDomainCaveats'
+export * from './public-query/crossAssetFactProjection'
+export * from './public-query/crossAssetFailureReason'
+
 export {
   isSafeRealMarketApiKey,
   probeRealMarketApiConnection,
