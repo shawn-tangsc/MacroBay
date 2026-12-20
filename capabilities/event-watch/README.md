@@ -211,7 +211,9 @@
   反向依赖四域由 `projectOtherDomains` 端口注入，事件证据/新闻窗口走 intelligence 公开入口，
   含 `calendarContextProjection.ts` / `calendarSnapshotSupport.ts` 与产品同输入的 golden 快照）、
   `calendarValidate.ts` / `calendarContentChecks.ts`（base 的 `validateOutput` 与 `selfReview` 槽位：
-  平台 `validateAnalysisOutput` 骨架 + 日历发布/事件键规则）。
+  平台 `validateAnalysisOutput` 骨架 + 日历发布/事件键规则）、
+  `baseRuntime.test.ts`（运行期断言：base 四方法经 `AnalysisHookRegistry` 合并注册后，触发认领、
+  提示词、快照与输出校验均从能力 base 走通）。
 
 ### `store/`
 
