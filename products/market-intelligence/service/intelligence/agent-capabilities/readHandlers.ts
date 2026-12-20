@@ -1,6 +1,6 @@
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
-import { canonicalAsOfOf } from './readAsOfNormalization'
+import { canonicalAsOfOf } from '@platform/ai/product-tools/readAsOfTool'
 import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { CapabilityDomain } from '@platform/ai/product-tools/capabilityTypes'

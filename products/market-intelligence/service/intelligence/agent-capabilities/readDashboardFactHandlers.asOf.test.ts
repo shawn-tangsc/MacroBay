@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { handleGetCapitalConditionsSnapshot, setCapitalConditionsToolReader } from '@capabilities/funds-ledger'
 import { handleGetFundingRateHistory, setFundingRateHistoryToolReader } from '@capabilities/derivatives'
-import { canonicalAsOfOf } from './readAsOfNormalization'
+import { canonicalAsOfOf } from '@platform/ai/product-tools/readAsOfTool'
 
 afterEach(() => {
   setCapitalConditionsToolReader(undefined)
