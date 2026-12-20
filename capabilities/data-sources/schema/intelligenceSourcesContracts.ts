@@ -7,6 +7,8 @@ import type { CredentialProbeFailureCode } from './credentialProbeFailureCode'
 import type { IntelligencePipelineHealth, SourceStaleMeasurements } from '../application/pipelineHealth'
 import type { SourceStaleReason } from '../application/sourceStaleness'
 
+export { sanitizeSafeView } from '@platform/ai/product-tools/safeView'
+
 export type SafeIntelligenceSourceDefinition = Omit<IntelligenceSourceDefinition, 'requestGovernance'>
 
 export type SafeVisibleRequestBudget = Readonly<{ maxRequests: number; windowSeconds: number }>
@@ -210,30 +212,5 @@ export function toSafeHealthView(
   return {
     ...normalized,
     connectivityStatus: resolveConnectivityStatus(normalized, enabled)
-  }
-}
-
-export function sanitizeSafeView<T extends Record<string, unknown>>(value: T): T {
-  assertSafeValue(value)
-  return value
-}
-
-function assertSafeValue(value: unknown): void {
-  if (typeof value === 'string') {
-    if (/apiKey=|apiSecret=|authorization=|payloadBody/i.test(value)) {
-      throw new Error('Unsafe intelligence view contained secret-like content.')
-    }
-    return
-  }
-
-  if (Array.isArray(value)) {
-    value.forEach(assertSafeValue)
-    return
-  }
-
-  if (value && typeof value === 'object') {
-    for (const nested of Object.values(value)) {
-      assertSafeValue(nested)
-    }
   }
 }

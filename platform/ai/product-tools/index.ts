@@ -19,3 +19,26 @@ export type {
   ProductAgentToolPackagePermissionMode,
   ProductAgentToolsRuntimeSnapshot
 } from './productAgentToolSchemas'
+export {
+  ProductToolGuardError,
+  createGuardedHandler,
+  isGuardedHandlerValue,
+  type CapabilityDomain,
+  type CapabilityKind,
+  type GuardedHandler,
+  type IntelligenceAgentCapability,
+  type ProductToolGuardCode,
+  type ToolCallContext
+} from './capabilityTypes'
+export { validateCapabilityInput, type CapabilityActionRules, type CapabilityActionRule, type CapabilityInputValidation } from './strictInputGuard'
+export {
+  CREDENTIAL_KEY_NAMES,
+  STRIPPED_OUTPUT_KEY_NAMES,
+  containsCredentialValue,
+  isCredentialKeyName,
+  redactCredentialValue
+} from './sensitivePatterns'
+export { guardProductToolOutput } from './sensitiveDataGuard'
+export { sanitizeSafeView } from './safeView'
+export { wrapProductToolHandler, isGuardedHandler, type WrapProductToolHandlerOptions } from './wrapProductToolHandler'
+export { toMcpReadTools } from './mcpReadTools'
