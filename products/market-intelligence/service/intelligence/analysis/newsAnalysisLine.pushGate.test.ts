@@ -4,7 +4,16 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run/run/toolBudget'
-import { newsAnalysisLine } from './newsAnalysisLine'
+import { createNewsAnalysisLine } from '@capabilities/intelligence'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
+
+const newsAnalysisLine = createNewsAnalysisLine({
+  catalog: productSourceCatalogReader,
+  vocabulary: analysisModelVocabulary,
+  sourceAgentIdOfRun
+})
 
 /**
  * 判读推送的门槛读口：从编排器的 deps 一路透传到推送闸门（用户 2026-12-13）。

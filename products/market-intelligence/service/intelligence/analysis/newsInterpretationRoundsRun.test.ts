@@ -5,9 +5,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { newsRoundQuestions } from '@capabilities/intelligence'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { newsBrevityRules, runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
+import { newsBrevityRules, runNewsInterpretationRounds as capabilityRunNewsInterpretationRounds } from './newsInterpretationRoundsRun'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { newsAudienceFollowUpQuestion } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
+
+const runNewsInterpretationRounds = (input: Parameters<typeof capabilityRunNewsInterpretationRounds>[0]) =>
+  capabilityRunNewsInterpretationRounds({ ...input, vocabulary: input.vocabulary ?? analysisModelVocabulary })
 
 /**
  * 新闻解读四轮问答的执行器（用户 2026-12-09）：不再要 JSON，也不再因「不是 JSON」判失败。

@@ -1,7 +1,8 @@
-import {
+/** 产品旧路径转发壳（§4.1.11 第 3 类）：新闻读数基线已迁 `capabilities/intelligence/analysis/newsReadingBaseline.ts`，经 `@capabilities/intelligence` 转出；到期随旧路径清理批删除。 */
+export {
   NEWS_READING_BASELINE_MAX_GAP_MS,
   newsNoBaselineNoticeOf,
-  newsReadingBaselineLineOf as capabilityNewsReadingBaselineLineOf,
+  newsReadingBaselineLineOf,
   newsReadingBaselinesHaveComparison,
   newsReadingBaselinesOf,
   newsReadingGapTextOf,
@@ -9,23 +10,3 @@ import {
   type NewsReadingHistoryLookup,
   type NewsReadingHistoryPoint
 } from '@capabilities/intelligence'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-
-export {
-  NEWS_READING_BASELINE_MAX_GAP_MS,
-  newsNoBaselineNoticeOf,
-  newsReadingBaselinesHaveComparison,
-  newsReadingBaselinesOf,
-  newsReadingGapTextOf,
-  type NewsReadingBaseline,
-  type NewsReadingHistoryLookup,
-  type NewsReadingHistoryPoint
-}
-
-/** 产品装配侧注入完整词表；能力包只接收形状。 */
-export function newsReadingBaselineLineOf(
-  ...args: Parameters<typeof capabilityNewsReadingBaselineLineOf>
-): string {
-  const [baseline, language, formatValue, vocabulary] = args
-  return capabilityNewsReadingBaselineLineOf(baseline, language, formatValue, vocabulary ?? analysisModelVocabulary)
-}

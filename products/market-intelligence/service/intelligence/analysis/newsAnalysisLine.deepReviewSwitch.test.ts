@@ -3,9 +3,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { newsAnalysisLine } from './newsAnalysisLine'
-import { createNewsDeepReviewRecorder } from '@capabilities/intelligence'
+import { createNewsAnalysisLine, createNewsDeepReviewRecorder } from '@capabilities/intelligence'
 import { createNewsDeepReviewStore } from '@capabilities/intelligence'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
+
+const newsAnalysisLine = createNewsAnalysisLine({
+  catalog: productSourceCatalogReader,
+  vocabulary: analysisModelVocabulary,
+  sourceAgentIdOfRun
+})
 
 /**
  * 深评实质转出开关在**一次判读跑完**这一层的效果（用户 2026-12-13：

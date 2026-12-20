@@ -20,6 +20,7 @@ import { withFearGreedWork } from '@capabilities/sentiment'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import { lineFor, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLineRegistry'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun, type FrozenRunEvidence } from './analysisFrozenEvidence'
@@ -325,6 +326,7 @@ export function createAnalysisOrchestrator(
       const newsRounds = await newsRoundsWiringOf({
         run: runRecord,
         catalog: productSourceCatalogReader,
+        vocabulary: analysisModelVocabulary,
         holdsConversationLane: laneHeld,
         authorInvocation: newsRoundsInvocationWithIo(authorInvocation, {
           runId: runRecord.id,

@@ -1,7 +1,8 @@
-import {
+/** 产品旧路径转发壳（§4.1.11 第 3 类）：新闻读数核对已迁 `capabilities/intelligence/analysis/newsReadingCheck.ts`，经 `@capabilities/intelligence` 转出；到期随旧路径清理批删除。 */
+export {
   checkNewsReadings,
   readingFactKeyOf,
-  readingFactsOf as capabilityReadingFactsOf,
+  readingFactsOf,
   type NewsReadingCheckInput,
   type NewsReadingCheckResult,
   type NewsReadingCheckUnitKind,
@@ -9,21 +10,3 @@ import {
   type NewsReadingClaim,
   type ReadingCheckFact
 } from '@capabilities/intelligence'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-
-export {
-  checkNewsReadings,
-  readingFactKeyOf,
-  type NewsReadingCheckInput,
-  type NewsReadingCheckResult,
-  type NewsReadingCheckUnitKind,
-  type NewsReadingCheckVerdict,
-  type NewsReadingClaim,
-  type ReadingCheckFact
-}
-
-/** 产品装配侧注入完整词表；能力包只接收形状。 */
-export function readingFactsOf(...args: Parameters<typeof capabilityReadingFactsOf>): readonly ReadingCheckFact[] {
-  const [facts, vocabulary] = args
-  return capabilityReadingFactsOf(facts, vocabulary ?? analysisModelVocabulary)
-}
