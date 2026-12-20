@@ -1,28 +1,28 @@
 /*
- * 「AI 解读」小节（舆情详情与日历事件详情共用一份，R37）。
+ * 「AI 解读」小节（跨能力详情共用一份）。
  *
  * 档位照界面设计定稿：节标题 13/650、元信息 11/--line-meta/--muted、正文 12/1.6/--text；
  * 节与上一节间距 16，节内 gap 6。颜色只走 token。
  */
-.mi-ai-interpretation {
+.ai-interpretation {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
-.mi-ai-interpretation__head {
+.ai-interpretation__head {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
-.mi-ai-interpretation__title {
+.ai-interpretation__title {
   margin: 0;
   color: var(--text-strong);
   font-size: var(--font-body);
   font-weight: 650;
   line-height: var(--line-body);
 }
-.mi-ai-interpretation__meta {
+.ai-interpretation__meta {
   margin: 0;
   overflow: hidden;
   color: var(--muted);
@@ -33,20 +33,20 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.mi-ai-interpretation__body { display: grid; gap: 6px; }
-.mi-ai-interpretation__body p {
+.ai-interpretation__body { display: grid; gap: 6px; }
+.ai-interpretation__body p {
   margin: 0;
   color: var(--text);
   font-size: var(--font-body);
   line-height: 1.6;
 }
-.mi-ai-interpretation__pending {
+.ai-interpretation__pending {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.mi-ai-interpretation__failure {
+.ai-interpretation__failure {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -56,7 +56,7 @@
   font-size: var(--font-body);
   line-height: 1.6;
 }
-.mi-ai-interpretation__notice {
+.ai-interpretation__notice {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -66,17 +66,17 @@
   font-size: var(--font-body);
   line-height: 1.6;
 }
-.mi-ai-interpretation__notice-status {
+.ai-interpretation__notice-status {
   color: var(--text-strong);
   font-weight: 500;
 }
-.mi-ai-interpretation__audit {
+.ai-interpretation__audit {
   color: var(--muted);
   font-size: var(--font-meta);
   line-height: var(--line-meta);
 }
-.mi-ai-interpretation__audit summary { cursor: pointer; }
-.mi-ai-interpretation__audit dl { display: grid; gap: 2px; margin: 4px 0 0; }
-.mi-ai-interpretation__audit dl > div { display: flex; gap: 6px; }
-.mi-ai-interpretation__audit dt { flex: none; color: var(--muted-strong, var(--muted)); }
-.mi-ai-interpretation__audit dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ai-interpretation__audit summary { cursor: pointer; }
+.ai-interpretation__audit dl { display: grid; gap: 2px; margin: 4px 0 0; }
+.ai-interpretation__audit dl > div { display: flex; gap: 6px; }
+.ai-interpretation__audit dt { flex: none; color: var(--muted-strong, var(--muted)); }
+.ai-interpretation__audit dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

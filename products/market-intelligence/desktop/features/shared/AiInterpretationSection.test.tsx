@@ -93,7 +93,7 @@ describe('AiInterpretationSection', () => {
 
   it('failure announces itself through role=status as well', () => {
     const host = render({ state: 'failed', failure: { sentence: '这次没等到结果。', canRetry: false } })
-    expect(section(host)?.querySelector('.mi-ai-interpretation__failure')?.getAttribute('role')).toBe('status')
+    expect(section(host)?.querySelector('.ai-interpretation__failure')?.getAttribute('role')).toBe('status')
   })
 
   it('ready shows the meta line with the evidence count, the body, and the audit folded away', () => {

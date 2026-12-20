@@ -169,7 +169,7 @@
   font-size: var(--font-section); line-height: 1.48; color: var(--text);
 }
 .mi-news-drawer__symbols i, .mi-news-drawer__badges i { font-style: normal; border: 1px solid var(--border); border-radius: 2px; padding: 0 3px; font-size: var(--font-meta); margin-left: 3px; }
-.mi-news-drawer__detail > .mi-ai-interpretation { margin-top: 8px; }
+.mi-news-drawer__detail > .ai-interpretation { margin-top: 8px; }
 .mi-news-drawer__detail { border-left: 1px solid var(--border); padding-left: 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .mi-news-drawer__detail h3 { margin: 0; font-size: var(--font-card-title); line-height: 1.45; color: var(--text); }
 .mi-news-drawer__original { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
