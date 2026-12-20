@@ -131,6 +131,10 @@ export type NewsAnalysisLine = Readonly<{
  * 结论推送在 2026-12-01 接上（产品经理 B′、Chief 第 5 笔）：新闻线落库之后走**同一个**构造器与
  * 同一个 notifier，判据、去重键、档位与市场线一致；不新造判定路径、不重算阈值。
  */
+/** 新闻线提示词与技能版本：档位声明（`analysis/hooks.ts`）与运行行写同一份。 */
+export const NEWS_ANALYSIS_PROMPT_VERSION = 'news-analysis-v5'
+export const NEWS_ANALYSIS_SKILL_VERSION = 'news-analysis-v1'
+
 export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAnalysisLine {
   const { catalog, vocabulary, sourceAgentIdOfRun } = options
   return Object.freeze({
@@ -138,8 +142,8 @@ export function createNewsAnalysisLine(options: NewsAnalysisLineOptions): NewsAn
   // C 的提示词与输出契约都换了，版本跟着走；新闻契约的 schemaVersion 从 1 起，与市场的 3 不是一个序列。
   // v3（2026-12-07）：加「合格判据」（五个问题 + 三条一票否决 + 长度 + 说不出来也要说），
   // 新闻线与热点线共用一份文本；只改提示词，不改校验判据。
-  promptVersion: 'news-analysis-v5',
-  skillVersion: 'news-analysis-v1',
+  promptVersion: NEWS_ANALYSIS_PROMPT_VERSION,
+  skillVersion: NEWS_ANALYSIS_SKILL_VERSION,
   outputSchemaVersion: 1,
 
   buildMessages(snapshot, significanceSignals, session, context) {

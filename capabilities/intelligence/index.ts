@@ -263,6 +263,7 @@ export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentiment
 
 /* ── 新闻分析（analysis/，A8） ───────────────────────────── */
 export * from './analysis'
+export { intelligenceAnalysisHookContributions } from './analysis/hooks'
 
 /* ── 新闻情绪 UI 契约（视图形状与客户端端口） ────────────── */
 export type {

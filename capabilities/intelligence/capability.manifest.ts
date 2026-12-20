@@ -27,7 +27,11 @@
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import type {
+  CapabilityAnalysisDeclaration,
+  CapabilityEntrypointDeclaration,
+  CapabilityNotificationsDeclaration
+} from '@platform/capability-registry/types'
 import { intelligenceSourceEntries } from './sources/entries'
 import { intelligenceNotificationEvents } from './notifications/events'
 export { intelligenceNotificationEvents } from './notifications/events'
@@ -64,11 +68,13 @@ export type IntelligenceCapabilityManifest = Readonly<{
   cards: readonly Readonly<{ id: string; component: string }>[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
+  /** 能力分析钩子槽位贡献（第 2 类；`analysis/hooks.ts`）。 */
+  analysis?: CapabilityAnalysisDeclaration
 }>
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   id: 'intelligence',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze(['briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives']),
   sources: intelligenceSourceEntries,
@@ -87,6 +93,9 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   ]),
   agents: intelligenceAgentDeclarations,
   notifications: Object.freeze({ events: intelligenceNotificationEvents }),
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'intelligenceAnalysisHookContributions' })
+  }),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_square_hot_topics',
