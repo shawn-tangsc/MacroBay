@@ -6,7 +6,8 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 
 import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 import { notifyEtfFlowAnomalySignals } from './signals/etfFlowAnomalyNotifier'
-import { notifyManualAnalysisFailure } from './analysis/analysisManualFailureNotifier'
+import { notifyManualAnalysisFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
+import { manualFailureNotifierBindings } from './jobs/analysisReleaseNoticeWiring'
 import { notifySourceIssueForSource } from './application/sourceIssueNotifier'
 import { notifyDailyBriefing } from '@capabilities/briefing'
 
@@ -90,7 +91,7 @@ describe('S37④ the swallow sites return as before and every submission leaves 
   it('manual failure notice: resolves without throwing, one submit-failed line', async () => {
     const { runtime, entries } = brokenRuntime()
     await expect(
-      notifyManualAnalysisFailure((request) => runtime.submit(request), failedRun)
+      notifyManualAnalysisFailure((request) => runtime.submit(request), failedRun, manualFailureNotifierBindings)
     ).resolves.toBeUndefined()
     expect(entries.map((entry) => entry.code)).toEqual(['submit-failed'])
   })

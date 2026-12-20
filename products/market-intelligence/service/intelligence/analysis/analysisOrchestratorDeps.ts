@@ -23,7 +23,7 @@ import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, with
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { withFearGreedWork } from '@capabilities/sentiment'
 import { resolveAnalysisRunFailureDetail } from '@platform/ai/analysis-run/run/failureDetail'
-import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
+import type { AnalysisManualFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from '@platform/ai/analysis-run/run/upstreamRetry'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
@@ -36,7 +36,7 @@ import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRep
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
-import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
+import type { AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
 import type { AnalysisOrchestratorRepository as PlatformAnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 
 export type AnalysisOrchestratorRepository = PlatformAnalysisOrchestratorRepository<

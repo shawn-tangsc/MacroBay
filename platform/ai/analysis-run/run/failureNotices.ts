@@ -1,10 +1,13 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { renderPlatformEventCopy } from '@platform/notifications/producers/platformEventCopy'
 
-import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
-import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
 import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
-import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
+
+/** 产品通知绑定（三条平台分析事件 id 与生产者 job id）：由产品装配注入，平台不写死。 */
+export type AnalysisFailureNoticesBindings = Readonly<{
+  eventIds: Readonly<{ repeatedFailure: string; attemptAbandoned: string; recovered: string }>
+  producerId: string
+}>
 
 /**
  * 三档自动分析的提醒：连续失败、被放弃、恢复。
@@ -16,10 +19,6 @@ import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/c
  * 这一层只做判定和请求构造：输入是已经按时间排好的运行结果，输出是「该发哪一档」。它不读库、
  * 不判额度（额度由平台按 UTC 日算），也不落任何状态——那三件事各有各的主人。
  */
-
-export const ANALYSIS_REPEATED_FAILURE_EVENT_ID = ANALYSIS_NOTIFICATION_EVENT_IDS.repeatedFailure
-export const ANALYSIS_ATTEMPT_ABANDONED_EVENT_ID = ANALYSIS_NOTIFICATION_EVENT_IDS.attemptAbandoned
-export const ANALYSIS_RECOVERED_EVENT_ID = ANALYSIS_NOTIFICATION_EVENT_IDS.recovered
 
 export type AnalysisRunLine = 'event' | 'calendar' | 'scheduled' | 'news'
 /**
@@ -179,11 +178,15 @@ const ABANDON_COPY: Readonly<Record<AnalysisAbandonKind, Readonly<{ 'zh-CN': str
  * would produce a key its counter never sees.
  */
 /** One id per decision kind; the only place the three map to their events. */
-export const ANALYSIS_EVENT_ID_BY_KIND = Object.freeze({
-  'repeated-failure': ANALYSIS_NOTIFICATION_EVENT_IDS.repeatedFailure,
-  'attempt-abandoned': ANALYSIS_NOTIFICATION_EVENT_IDS.attemptAbandoned,
-  'recovered': ANALYSIS_NOTIFICATION_EVENT_IDS.recovered
-} as const)
+export function analysisEventIdByKind(
+  bindings: AnalysisFailureNoticesBindings
+): Readonly<Record<'repeated-failure' | 'attempt-abandoned' | 'recovered', string>> {
+  return {
+    'repeated-failure': bindings.eventIds.repeatedFailure,
+    'attempt-abandoned': bindings.eventIds.attemptAbandoned,
+    'recovered': bindings.eventIds.recovered
+  }
+}
 
 export function analysisFailureNoticeDedupeVars(
   decision: Exclude<AnalysisFailureNoticeDecision, { kind: 'none' }>,
@@ -207,13 +210,14 @@ export function analysisFailureNoticeDedupeVars(
  */
 export function buildAnalysisFailureNoticeRequest(
   decision: AnalysisFailureNoticeDecision,
-  occurredAt: string
+  occurredAt: string,
+  bindings: AnalysisFailureNoticesBindings
 ): NotificationSubmitRequest | undefined {
   if (decision.kind === 'none') return undefined
   const vars = analysisFailureNoticeDedupeVars(decision, occurredAt)
   // 封闭表查表，不是三元链：门禁要能在提交点认出「这条事件到底是谁在发」，三元挑出来的整
   // request 在它眼里是个不透明变量。表里每个值都是 id，整张表就算可解析。
-  const eventTypeId = ANALYSIS_EVENT_ID_BY_KIND[decision.kind]
+  const eventTypeId = analysisEventIdByKind(bindings)[decision.kind]
   // Per language, never one bag for both: a shared `{kind}` value puts a Chinese word inside an
   // English sentence. The abandoned body carries no count — the platform's shared sentence reports
   // "共 N 次", and printing a second number in the body contradicts it on the same screen.
@@ -241,7 +245,7 @@ export function buildAnalysisFailureNoticeRequest(
   // 把「少一个必填字段」压成了编译通过。**不许再把类型断言加回来**：让它编不过才是对的。
   return {
     eventTypeId,
-    producerId: RUN_MARKET_ANALYSIS_JOB,
+    producerId: bindings.producerId,
     actions: [],
     dedupeVars: { builder: 'template', vars },
     rendered,
@@ -258,19 +262,22 @@ export function buildAnalysisFailureNoticeRequest(
  * wiring a single call, and keeps `line` derived from `trigger_key` in one place instead of being
  * stored a second time. Newest first, because the decision walks the history in that direction.
  */
-export function analysisRunOutcomesOf(runs: readonly Readonly<{
-  id: string
-  triggerKey: string
-  status: string
-  failureCode: string | null
-  failureDetailCode?: string | null
-  queuedAt: string
-}>[]): readonly AnalysisRunOutcome[] {
+export function analysisRunOutcomesOf(
+  runs: readonly Readonly<{
+    id: string
+    triggerKey: string
+    status: string
+    failureCode: string | null
+    failureDetailCode?: string | null
+    queuedAt: string
+  }>[],
+  lineOf: (triggerKey: string) => AnalysisRunLine
+): readonly AnalysisRunOutcome[] {
   return [...runs]
     .sort((left, right) => right.queuedAt.localeCompare(left.queuedAt) || right.id.localeCompare(left.id))
     .map(run => ({
       id: run.id,
-      line: analysisRunLineOf(run.triggerKey),
+      line: lineOf(run.triggerKey),
       // 历史行不改写：按 `failure_code` 归类——旧的 failed + event-stale / 低于门槛不再算失败。
       status: analysisRunDisplayStatusOf({
         status: run.status as AnalysisRunOutcomeStatus,

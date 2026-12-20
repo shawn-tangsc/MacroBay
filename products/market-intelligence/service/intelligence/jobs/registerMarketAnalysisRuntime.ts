@@ -26,7 +26,7 @@ import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '.
 import type { AnalysisOrchestratorDeps } from '../analysis/analysisOrchestratorDeps'
 import { createAnalysisOrchestrator, createProductAnalysisHookRegistry } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
-import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
+import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
 import { listLatestSignalLedgerStates } from '../store/marketAnalysisSignalLedger'
 import { registerCalendarReleaseAnalysisScanFromRuntime } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
@@ -60,7 +60,7 @@ import { createPredictionVerificationService } from '@capabilities/market-watch'
 import type { PredictionVerificationObservation } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
-import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
+import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
 import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
@@ -665,7 +665,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
           runId: settled.id, eventGroupId: settled.eventGroupId, triggerKey: settled.triggerKey,
           failureCode, failureDetailCode: settled.failureDetailCode ?? null,
           occurredAt: settled.completedAt ?? now()
-        })
+        }, analysisFailureNoticeBindings)
       }
     }
   }

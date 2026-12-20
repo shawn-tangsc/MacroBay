@@ -1,10 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  buildManualAnalysisFailureRequest,
+  buildManualAnalysisFailureRequest as platformBuildManualAnalysisFailureRequest,
   manualAnalysisFailureReasonCopy,
-  notifyManualAnalysisFailure
-} from './analysisManualFailureNotifier'
+  notifyManualAnalysisFailure as platformNotifyManualAnalysisFailure
+} from '@platform/ai/analysis-run/run/manualFailureNotifier'
+import { manualFailureNotifierBindings } from '../jobs/analysisReleaseNoticeWiring'
+
+const buildManualAnalysisFailureRequest = (input: Parameters<typeof platformBuildManualAnalysisFailureRequest>[0]) =>
+  platformBuildManualAnalysisFailureRequest(input, manualFailureNotifierBindings)
+
+const notifyManualAnalysisFailure = (
+  submit: Parameters<typeof platformNotifyManualAnalysisFailure>[0],
+  input: Parameters<typeof platformNotifyManualAnalysisFailure>[1]
+) => platformNotifyManualAnalysisFailure(submit, input, manualFailureNotifierBindings)
 
 const failedRun = {
   runId: 'mi-ar-manual-1',

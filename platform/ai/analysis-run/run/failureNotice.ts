@@ -1,12 +1,20 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import {
-  ANALYSIS_CHECK_MODEL_ACTION_KEY, ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY,
-  ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY,
-  MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
-} from '@products/market-intelligence/catalogs/notificationEventKeys'
-import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
-import type { AnalysisKind } from '@capabilities/briefing/browser'
+import type { AnalysisKind } from '../contracts/analysisKinds'
+
+/** 产品通知绑定（事件 id、产品动作键、产品/页面 id、生产者 job id）：由产品装配注入，平台不写死。 */
+export type AnalysisFailureNoticeBindings = Readonly<{
+  eventTypeId: string
+  producerId: string
+  productId: string
+  timelinePageId: string
+  actionKeys: Readonly<{
+    retry: string
+    timeline: string
+    checkModel: string
+    checkModelSettings: string
+  }>
+}>
 
 /**
  * 分析没跑成时发一条应用内通知（用户 2026-11-17「失败了，怎么不报应用内通知出来」）。
@@ -115,16 +123,19 @@ export function shouldReportAutomaticFailure(input: Readonly<{
   return Number.isFinite(lastSuccessMs) && nowMs - lastSuccessMs >= analysisFailureNoticePolicy.silentAfterSuccessMs
 }
 
-function deeplinkForTimeline(eventGroupId: string) {
+function deeplinkForTimeline(eventGroupId: string, bindings: AnalysisFailureNoticeBindings) {
   return {
-    scope: 'product' as const, productId: 'market-intelligence', pageId: 'intelligence',
+    scope: 'product' as const, productId: bindings.productId, pageId: bindings.timelinePageId,
     entityType: 'analysis-event-group', entityId: eventGroupId
   }
 }
 
 const checkModelDeeplink = { scope: 'platform' as const, settingsSectionId: 'models' }
 
-export function buildAnalysisFailureRequest(input: AnalysisFailureNoticeInput): NotificationSubmitRequest {
+export function buildAnalysisFailureRequest(
+  input: AnalysisFailureNoticeInput,
+  bindings: AnalysisFailureNoticeBindings
+): NotificationSubmitRequest {
   const failureClass = classifyAnalysisFailure(input)
   // 成品句子在源头拼（与 `taskFailureNotifier` 同一姿态）：产品事件的文案不在平台表里，
   // 提交时把两种语言一次备好，读取端按读者当前语言挑——成品句和「存键」两种形状，平台都收。
@@ -162,21 +173,21 @@ export function buildAnalysisFailureRequest(input: AnalysisFailureNoticeInput): 
     : `${input.triggerKey}:${input.failureCode ?? 'unknown'}:${input.failureDetailCode ?? 'unknown'}:${automaticFailureBucket(input.occurredAt)}`
   const retryAction = {
     id: 'retry-analysis', kind: 'custom' as const,
-    labelRef: { scope: 'product' as const, productId: 'market-intelligence', key: ANALYSIS_RETRY_ACTION_KEY }
+    labelRef: { scope: 'product' as const, productId: bindings.productId, key: bindings.actionKeys.retry }
   }
   const timelineAction = {
-    id: 'view-timeline', kind: 'open' as const, deeplink: deeplinkForTimeline(input.eventGroupId),
-    labelRef: { scope: 'product' as const, productId: 'market-intelligence', key: ANALYSIS_TIMELINE_ACTION_KEY }
+    id: 'view-timeline', kind: 'open' as const, deeplink: deeplinkForTimeline(input.eventGroupId, bindings),
+    labelRef: { scope: 'product' as const, productId: bindings.productId, key: bindings.actionKeys.timeline }
   }
   const checkModelAction = {
     id: 'check-model', kind: 'open' as const, deeplink: checkModelDeeplink,
-    labelRef: { scope: 'product' as const, productId: 'market-intelligence', key: ANALYSIS_CHECK_MODEL_ACTION_KEY }
+    labelRef: { scope: 'product' as const, productId: bindings.productId, key: bindings.actionKeys.checkModel }
   }
   // 「检查模型设置」：供应商答了但拒绝 / 没选出模型时要去的地方。与「检查连接」分开，
   // 否则 401 和「没选模型」都会把读者送到网络设置上。
   const checkModelSettingsAction = {
     id: 'check-model-settings', kind: 'open' as const, deeplink: checkModelDeeplink,
-    labelRef: { scope: 'product' as const, productId: 'market-intelligence', key: ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY }
+    labelRef: { scope: 'product' as const, productId: bindings.productId, key: bindings.actionKeys.checkModelSettings }
   }
   const actions: NotificationSubmitRequest['actions'] = failureClass === 'connection'
     // 传输层证明连接断：读者要做的是查配置/网络。
@@ -202,8 +213,8 @@ export function buildAnalysisFailureRequest(input: AnalysisFailureNoticeInput): 
             ? [retryAction, timelineAction]
             : [timelineAction]
   return {
-    eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisFailed,
-    producerId: RUN_MARKET_ANALYSIS_JOB,
+    eventTypeId: bindings.eventTypeId,
+    producerId: bindings.producerId,
     dedupeVars: { builder: 'template', vars: { identity } },
     rendered,
     actions,
@@ -338,8 +349,9 @@ function failureReason(failureClass: AnalysisFailureClass): Readonly<{ 'zh-CN': 
 /** 提交失败一律吞掉：运行已经记成失败了，通知发不出去不该再制造第二个失败。 */
 export async function notifyAnalysisFailure(
   submit: ((request: NotificationSubmitRequest) => Promise<unknown>) | undefined,
-  input: AnalysisFailureNoticeInput
+  input: AnalysisFailureNoticeInput,
+  bindings: AnalysisFailureNoticeBindings
 ): Promise<void> {
   if (!submit) return
-  try { await submit(buildAnalysisFailureRequest(input)) } catch { /* 记录是事实，通知是加法 */ }
+  try { await submit(buildAnalysisFailureRequest(input, bindings)) } catch { /* 记录是事实，通知是加法 */ }
 }

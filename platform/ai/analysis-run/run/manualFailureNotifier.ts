@@ -1,9 +1,15 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { renderPlatformEventCopy } from '@platform/notifications/producers/platformEventCopy'
 
-import { ACKNOWLEDGE_ACTION_KEY, ANALYSIS_NOTIFICATION_EVENT_IDS, ANALYSIS_RETRY_ACTION_KEY } from '@products/market-intelligence/catalogs/notificationEventKeys'
-import type { AnalysisKind } from '@capabilities/briefing/browser'
-import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
+import type { AnalysisKind } from '../contracts/analysisKinds'
+
+/** 产品通知绑定（事件 id、产品动作键、产品 id、生产者 job id）：由产品装配注入，平台不写死。 */
+export type ManualFailureNotifierBindings = Readonly<{
+  eventTypeId: string
+  producerId: string
+  productId: string
+  actionKeys: Readonly<{ retry: string; acknowledge: string }>
+}>
 
 /**
  * 0′：a failure the reader asked for is always answered.
@@ -20,8 +26,6 @@ import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
  * (those can contain URLs and key fragments), and the code stays behind the deep link into the run
  * log rather than in the sentence.
  */
-export const ANALYSIS_MANUAL_FAILURE_EVENT_ID = ANALYSIS_NOTIFICATION_EVENT_IDS.manualFailed
-
 /**
  * The failure itself. It carries **no reader language**: both sentences are composed at submit
  * time, so a reader who switches language later still reads the sentence in the new language.
@@ -152,7 +156,10 @@ export function manualAnalysisFailureReasonCopy(input: Pick<AnalysisManualFailur
  * The dedupe key is the run id, not a day: two failed presses are two distinct attempts and both
  * deserve an answer. The platform expands the key from the declaration.
  */
-export function buildManualAnalysisFailureRequest(input: AnalysisManualFailure): NotificationSubmitRequest | undefined {
+export function buildManualAnalysisFailureRequest(
+  input: AnalysisManualFailure,
+  bindings: ManualFailureNotifierBindings
+): NotificationSubmitRequest | undefined {
   const reason = manualAnalysisFailureReasonCopy(input)
   // Both sentences are composed here, from the product's own cause table; the platform's copy
   // table only owns the sentence around them. Undefined means the copy is not there, and a
@@ -161,7 +168,7 @@ export function buildManualAnalysisFailureRequest(input: AnalysisManualFailure):
   // 正文才看得出被解读的是一条新闻，而不是一次市场分析。
   const news = input.analysisKind === 'news'
   const rendered = renderPlatformEventCopy({
-    eventTypeId: ANALYSIS_MANUAL_FAILURE_EVENT_ID,
+    eventTypeId: bindings.eventTypeId,
     paramsByLanguage: {
       'zh-CN': { reason: news ? `这是新闻解读，${reason['zh-CN']}` : reason['zh-CN'] },
       'en-US': { reason: news ? `this was a news reading, ${reason['en-US']}` : reason['en-US'] }
@@ -176,8 +183,8 @@ export function buildManualAnalysisFailureRequest(input: AnalysisManualFailure):
         id: 'retry-analysis',
         labelRef: Object.freeze({
           scope: 'product' as const,
-          productId: 'market-intelligence',
-          key: ANALYSIS_RETRY_ACTION_KEY
+          productId: bindings.productId,
+          key: bindings.actionKeys.retry
         }),
         kind: 'custom' as const
       }
@@ -185,14 +192,14 @@ export function buildManualAnalysisFailureRequest(input: AnalysisManualFailure):
         id: 'acknowledge',
         labelRef: Object.freeze({
           scope: 'product' as const,
-          productId: 'market-intelligence',
-          key: ACKNOWLEDGE_ACTION_KEY
+          productId: bindings.productId,
+          key: bindings.actionKeys.acknowledge
         }),
         kind: 'acknowledge' as const
       }
   return {
-    eventTypeId: ANALYSIS_MANUAL_FAILURE_EVENT_ID,
-    producerId: RUN_MARKET_ANALYSIS_JOB,
+    eventTypeId: bindings.eventTypeId,
+    producerId: bindings.producerId,
     dedupeVars: { builder: 'template', vars: { runId: input.runId } },
     rendered,
     actions: [action],
@@ -210,10 +217,11 @@ export type AnalysisNotificationSubmit = (request: NotificationSubmitRequest) =>
  */
 export async function notifyManualAnalysisFailure(
   submit: AnalysisNotificationSubmit | undefined,
-  input: AnalysisManualFailure
+  input: AnalysisManualFailure,
+  bindings: ManualFailureNotifierBindings
 ): Promise<void> {
   if (!submit) return
-  const request = buildManualAnalysisFailureRequest(input)
+  const request = buildManualAnalysisFailureRequest(input, bindings)
   if (request === undefined) return
   try {
     await submit(request)
@@ -230,8 +238,9 @@ export async function notifyManualAnalysisFailure(
  */
 export function createManualFailureNotice(deps: Readonly<{
   submitNotification?: AnalysisNotificationSubmit
+  bindings: ManualFailureNotifierBindings
 }>): (input: AnalysisManualFailure) => Promise<void> {
   return async (failure) => {
-    await notifyManualAnalysisFailure(deps.submitNotification, failure)
+    await notifyManualAnalysisFailure(deps.submitNotification, failure, deps.bindings)
   }
 }

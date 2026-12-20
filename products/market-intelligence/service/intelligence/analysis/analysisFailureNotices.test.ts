@@ -7,15 +7,25 @@ import { planNotificationSubmit } from '@platform/notifications/runtime/notifica
 
 import {
   analysisFailureNoticePolicy,
-  analysisRunOutcomesOf,
-  ANALYSIS_EVENT_ID_BY_KIND,
+  analysisRunOutcomesOf as platformAnalysisRunOutcomesOf,
+  analysisEventIdByKind,
   analysisFailureNoticeDedupeVars,
-  buildAnalysisFailureNoticeRequest,
+  buildAnalysisFailureNoticeRequest as platformBuildAnalysisFailureNoticeRequest,
   decideAnalysisFailureNotice,
   decideAttemptAbandoned,
   failureEpisodeRunId,
   type AnalysisRunOutcome
-} from './analysisFailureNotices'
+} from '@platform/ai/analysis-run/run/failureNotices'
+import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
+import { analysisFailureNoticesBindings } from '../jobs/analysisReleaseNoticeWiring'
+
+const analysisRunOutcomesOf = (runs: Parameters<typeof platformAnalysisRunOutcomesOf>[0]) =>
+  platformAnalysisRunOutcomesOf(runs, analysisRunLineOf)
+
+const buildAnalysisFailureNoticeRequest = (
+  decision: Parameters<typeof platformBuildAnalysisFailureNoticeRequest>[0],
+  occurredAt: string
+) => platformBuildAnalysisFailureNoticeRequest(decision, occurredAt, analysisFailureNoticesBindings)
 
 const at = (minutesAgo: number): string => new Date(Date.UTC(2026, 10, 6, 12, 0) - minutesAgo * 60_000).toISOString()
 
@@ -160,7 +170,7 @@ describe('the three failure notices', () => {
     expect(analysisFailureNoticeDedupeVars({ kind: 'attempt-abandoned', line: 'event', runId: 'r', abandon: 'release' }, at(0)))
       .toEqual({ kind: 'release', date: '2026-11-06' })
     // 三个 id 由封闭表解析：门禁要能在提交点认出谁在发。
-    expect(Object.values(ANALYSIS_EVENT_ID_BY_KIND)).toEqual([
+    expect(Object.values(analysisEventIdByKind(analysisFailureNoticesBindings))).toEqual([
       'platform.analysis.repeated-failure', 'platform.analysis.attempt-abandoned', 'platform.analysis.recovered'
     ])
     expect(analysisFailureNoticePolicy.recoverySuccessStreak).toBe(2)

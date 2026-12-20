@@ -2,13 +2,52 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 
 import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
 import { pushDiagnosticToAnalysisLog } from '@platform/ai/analysis-run/run/pushDiagnostics'
-import { createManualFailureNotice } from '../analysis/analysisManualFailureNotifier'
+import { createManualFailureNotice, type ManualFailureNotifierBindings } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 
-import type { AnalysisFailureNoticeDecision } from '../analysis/analysisFailureNotices'
-import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
-import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '../analysis/analysisFailureNotices'
+import type { AnalysisFailureNoticeDecision, AnalysisFailureNoticesBindings } from '@platform/ai/analysis-run/run/failureNotices'
+import type { AnalysisFailureNoticeBindings } from '@platform/ai/analysis-run/run/failureNotice'
+import {
+  ACKNOWLEDGE_ACTION_KEY, ANALYSIS_CHECK_MODEL_ACTION_KEY, ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY,
+  ANALYSIS_NOTIFICATION_EVENT_IDS, ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY,
+  MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
+import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
+
+/** 分析失败通知的产品绑定：事件 id、产品动作键、产品/页面 id 与生产者 job id 留在产品侧注入。 */
+export const analysisFailureNoticeBindings: AnalysisFailureNoticeBindings = Object.freeze({
+  eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisFailed,
+  producerId: RUN_MARKET_ANALYSIS_JOB,
+  productId: 'market-intelligence',
+  timelinePageId: 'intelligence',
+  actionKeys: Object.freeze({
+    retry: ANALYSIS_RETRY_ACTION_KEY,
+    timeline: ANALYSIS_TIMELINE_ACTION_KEY,
+    checkModel: ANALYSIS_CHECK_MODEL_ACTION_KEY,
+    checkModelSettings: ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY
+  })
+})
+
+export const analysisFailureNoticesBindings: AnalysisFailureNoticesBindings = Object.freeze({
+  eventIds: Object.freeze({
+    repeatedFailure: ANALYSIS_NOTIFICATION_EVENT_IDS.repeatedFailure,
+    attemptAbandoned: ANALYSIS_NOTIFICATION_EVENT_IDS.attemptAbandoned,
+    recovered: ANALYSIS_NOTIFICATION_EVENT_IDS.recovered
+  }),
+  producerId: RUN_MARKET_ANALYSIS_JOB
+})
+
+export const manualFailureNotifierBindings: ManualFailureNotifierBindings = Object.freeze({
+  eventTypeId: ANALYSIS_NOTIFICATION_EVENT_IDS.manualFailed,
+  producerId: RUN_MARKET_ANALYSIS_JOB,
+  productId: 'market-intelligence',
+  actionKeys: Object.freeze({
+    retry: ANALYSIS_RETRY_ACTION_KEY,
+    acknowledge: ACKNOWLEDGE_ACTION_KEY
+  })
+})
 
 /**
  * 「分析失败通知」这条链的另一半：**决策 → 一次提交**，以及"这次发布归到哪次运行"的覆盖查询。
@@ -24,7 +63,7 @@ export async function deliverAnalysisFailureNotice(input: Readonly<{
   submit?: (request: NotificationSubmitRequest) => Promise<unknown>
 }>): Promise<void> {
   try {
-    const request = buildAnalysisFailureNoticeRequest(input.decision, input.occurredAt)
+    const request = buildAnalysisFailureNoticeRequest(input.decision, input.occurredAt, analysisFailureNoticesBindings)
     if (request === undefined || input.submit === undefined) return
     // 事件 id 必须在提交点上显式出现：门禁只认字面量、常量表成员、简写属性与封闭表查表。
     // ① id 那一行要与赋值写在同一行（多行三元门禁解析不到）；② 值与 request 里的一致，只改写法。
@@ -79,7 +118,7 @@ export function createAnalysisNoticeDeps(input: Readonly<{
     ...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),
     // 推送留痕落 app.log（2026-12-08）：没登记产品日志时这一条自己退回 stdout，事实不丢。
     logPushDiagnostic: pushDiagnosticToAnalysisLog,
-    notifyManualFailure: createManualFailureNotice({ submitNotification: input.submitNotification }),
+    notifyManualFailure: createManualFailureNotice({ submitNotification: input.submitNotification, bindings: manualFailureNotifierBindings }),
     notifyAnalysisNotice: async ({ decision, occurredAt }: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) =>
       deliverAnalysisFailureNotice({ decision, occurredAt, ...(input.submitNotification ? { submit: input.submitNotification } : {}) }),
     // N12：只有信号唤起的那次会在成功写入后调它；没有提交入口时这一项不装——不发半句话。

@@ -4,7 +4,11 @@ import {
   ANALYSIS_CHECK_MODEL_ACTION_KEY, ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY,
   ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY
 } from '@products/market-intelligence/catalogs/notificationEventKeys'
-import { buildAnalysisFailureRequest, shouldReportAutomaticFailure } from './analysisFailureNotice'
+import { buildAnalysisFailureRequest as platformBuildAnalysisFailureRequest, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
+import { analysisFailureNoticeBindings } from '../jobs/analysisReleaseNoticeWiring'
+
+const buildAnalysisFailureRequest = (input: Parameters<typeof platformBuildAnalysisFailureRequest>[0]) =>
+  platformBuildAnalysisFailureRequest(input, analysisFailureNoticeBindings)
 
 const eventId = 'market-intelligence.analysis.failed'
 const base = {

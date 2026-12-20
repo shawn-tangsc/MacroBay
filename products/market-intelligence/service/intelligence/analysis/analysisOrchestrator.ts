@@ -35,7 +35,7 @@ import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRe
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
-import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
+import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
 import { dshAnalysisAuthorFor } from '@platform/ai/analysis-run/run/dshAuthors'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
@@ -164,7 +164,7 @@ export function createAnalysisOrchestrator(
       isGateExempt,
       runLineOf: (triggerKey) => analysisRunLineOf(triggerKey),
       decideNotice: ({ runs, line }) => decideAnalysisFailureNotice({
-        runs: analysisRunOutcomesOf(runs as readonly AnalysisRun[]),
+        runs: analysisRunOutcomesOf(runs as readonly AnalysisRun[], analysisRunLineOf),
         line: line as AnalysisRunLine
       }),
       cancelledCode: MARKET_ANALYSIS_ERROR_CODES.cancelled,

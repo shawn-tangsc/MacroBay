@@ -6,7 +6,13 @@ vi.mock('@platform/notifications/producers/platformEventCopy', () => ({
   renderPlatformEventCopy: () => undefined
 }))
 
-import { buildAnalysisFailureNoticeRequest } from './analysisFailureNotices'
+import { buildAnalysisFailureNoticeRequest as platformBuildAnalysisFailureNoticeRequest } from '@platform/ai/analysis-run/run/failureNotices'
+import { analysisFailureNoticesBindings } from '../jobs/analysisReleaseNoticeWiring'
+
+const buildAnalysisFailureNoticeRequest = (
+  decision: Parameters<typeof platformBuildAnalysisFailureNoticeRequest>[0],
+  occurredAt: string
+) => platformBuildAnalysisFailureNoticeRequest(decision, occurredAt, analysisFailureNoticesBindings)
 
 const at = '2026-11-06T12:00:00.000Z'
 

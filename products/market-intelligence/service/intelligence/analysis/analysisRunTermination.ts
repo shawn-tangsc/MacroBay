@@ -3,8 +3,8 @@ import {
   createRunTermination as createPlatformRunTermination,
   type AnalysisOrchestratorResult
 } from '@platform/ai/analysis-run/run/termination'
-import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
-import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
+import type { AnalysisManualFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
+import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
 
 export type { AnalysisOrchestratorResult }
@@ -31,7 +31,7 @@ export function createRunTermination(deps: RunTerminationDeps): Readonly<{
     isGateExempt,
     runLineOf: analysisRunLineOf,
     cancelledCode: MARKET_ANALYSIS_ERROR_CODES.cancelled,
-    decideNotice: ({ runs, line }) => decideAnalysisFailureNotice({ runs: analysisRunOutcomesOf(runs), line: line as AnalysisRunLine }),
+    decideNotice: ({ runs, line }) => decideAnalysisFailureNotice({ runs: analysisRunOutcomesOf(runs, analysisRunLineOf), line: line as AnalysisRunLine }),
     ...(deps.notifyManualFailure === undefined
       ? {}
       : {
