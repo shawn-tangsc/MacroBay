@@ -15,7 +15,7 @@ import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai
 import type { AnalysisTriggerNews } from './analysisTriggerNews'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
-import type { AnalysisContentNote } from './analysisContentNotes'
+import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from './analysisTriggerFocus'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './analysisConclusionNotifier'

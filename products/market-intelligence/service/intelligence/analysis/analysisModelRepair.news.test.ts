@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { newsInterpretationRules } from './newsValidation'
-import { repairMessage } from './analysisModelRepair'
+import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 
 /**
  * 新闻线的修复轮必须**点名缺陷**（用户 2026-12-07：今晚接完申猴）。

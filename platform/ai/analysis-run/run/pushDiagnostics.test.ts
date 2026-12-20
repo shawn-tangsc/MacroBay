@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
-import { pushDiagnosticToAnalysisLog, resetMissingSinkReportForTest } from './analysisPushDiagnostics'
+import { pushDiagnosticToAnalysisLog, resetMissingSinkReportForTest } from './pushDiagnostics'
 
 /**
  * 推送留痕落点（2026-12-08）：登记过产品日志就写 `app.log`，没登记退回 stdout。

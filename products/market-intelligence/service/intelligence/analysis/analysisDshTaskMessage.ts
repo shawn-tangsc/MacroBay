@@ -8,7 +8,7 @@ import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSumma
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { newsQualityCriteria } from '@capabilities/intelligence'
 import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
-import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
+import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 
 /**

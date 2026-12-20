@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { ANALYSIS_ERROR_CODES } from '@platform/ai/analysis-run/contracts/analysisErrorCodes'
 import { repairMessageForDefect, type DefectRepairPolicy } from '@platform/ai/analysis-run/prompt/defectRepair'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/repair'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
@@ -81,7 +81,7 @@ const productDefectRepairPolicy: DefectRepairPolicy = {
   instructions: repairInstructions,
   fallbackInstruction: '上一次输出未通过校验。',
   rulePrefixInstructionKey: 'shape:top-level',
-  errorCodeMatch: MARKET_ANALYSIS_ERROR_CODES.invalidJson,
+  errorCodeMatch: ANALYSIS_ERROR_CODES.invalidJson,
   errorCodeInstructionKey: 'invalid-json',
   leadingRule: TOP_LEVEL_SIBLING_RULE,
   closingInstruction: '请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。'

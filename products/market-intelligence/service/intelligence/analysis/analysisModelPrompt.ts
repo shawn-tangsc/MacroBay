@@ -7,7 +7,7 @@ import { isMarketReactionFact, marketAnalysisValidationPolicy, marketReactionFac
 import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
-import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
+import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'

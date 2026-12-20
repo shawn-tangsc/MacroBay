@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages } from './analysisModelPrompt'
-import { repairMessage, TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
+import { repairMessage, TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 
 /**
  * 顶层分区与 `conclusion` 平级（2026-11-28 那次整份失败的根因）。
