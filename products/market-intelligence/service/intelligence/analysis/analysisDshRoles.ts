@@ -15,6 +15,20 @@ import { isMacroResearchAnalysisTrigger } from '@capabilities/macro-research/bro
  */
 export type DshAnalysisRole = Readonly<{ zodiacKey: string; agentId: string; skillIds?: readonly string[] }>
 
+/**
+ * 已经切到生肖 bot 的档位（装配处照这张表逐个登记，守卫按 MODULE_ZODIAC 派生断言，不手抄第二份）。
+ */
+export const DSH_AUTHOR_ZODIAC_KEYS = Object.freeze([
+  'market-state',
+  'calendarBroadcast',
+  'fear-greed',
+  'macro-calendar',
+  'capital',
+  'news-sentiment',
+  'scheduledOpen',
+  'open-interest'
+] as const)
+
 const ROLE_BY_ZODIAC_KEY = new Map(agentRoles.map((role) => [role.zodiacKey, role]))
 
 function roleOf(zodiacKey: string): DshAnalysisRole | undefined {
