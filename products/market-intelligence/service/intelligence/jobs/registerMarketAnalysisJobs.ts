@@ -5,7 +5,7 @@ import {
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '@capabilities/market-open'
-import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
+import { freezeFailureReasonCodeOf } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
@@ -133,7 +133,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
         deps.abandonSignalAttempt?.({
           attemptLedgerId: payload.attemptLedgerId,
           // 临时 vs 确定分两类写（收口 A）：只有临时那类进可重试集合。
-          reasonCode: freezeFailureReasonCodeOf(error),
+          reasonCode: freezeFailureReasonCodeOf(error, 'MI_ANALYSIS_FREEZE_FAILURE_PERMANENT'),
           detail: error instanceof Error ? error.message : 'analysis-freeze-job-failed'
         })
       }

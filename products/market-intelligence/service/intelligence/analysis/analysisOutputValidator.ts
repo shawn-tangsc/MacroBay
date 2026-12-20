@@ -17,10 +17,17 @@ import {
 import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
 import { analysisValidationRules, type AnalysisValidationRule } from '@platform/ai/analysis-run/validation/rules'
 export { analysisValidationRules, type AnalysisValidationRule } from '@platform/ai/analysis-run/validation/rules'
-import { containsUnsafeOutput, formatUnsafeOutputRedaction, isPlainRecord, redactUnsafeOutput, utf8Length, type AnalysisOutputRedaction } from './analysisOutputRedaction'
-export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
-export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
-import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
+import { createUnsafeOutputGuards, isPlainRecord, utf8Length, type AnalysisOutputRedaction } from '@platform/ai/analysis-run/validation/outputRedaction'
+import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+
+const unsafeOutputGuards = createUnsafeOutputGuards({
+  ...marketAnalysisUnsafeOutputPolicy,
+  redactionMarker: 'MI_ANALYSIS_REDACTION'
+})
+
+export const formatUnsafeOutputRedaction = unsafeOutputGuards.formatUnsafeOutputRedaction
+export type { AnalysisOutputRedaction }
+import { missingTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { marketStateTriggerLegVerdict } from '@capabilities/market-watch'
 import { newsSentimentTriggerFactVerdict } from '@capabilities/intelligence'
 import { macroReleaseTriggerFactsVerdict } from '@capabilities/event-watch'
@@ -282,7 +289,7 @@ export function validateAnalysisModelOutput(
   // A prohibited pattern is removed in place and recorded rather than failing the
   // whole run. Rejecting everything made a usable conclusion disappear because the
   // model cited a URL, and it left no record of what triggered the rule.
-  const { value: safeValue, redactions } = redactUnsafeOutput(value)
+  const { value: safeValue, redactions } = unsafeOutputGuards.redactUnsafeOutput(value)
   value = safeValue
 
   // `hasExactKeys` already established the shape, so the record fields are safe to read.

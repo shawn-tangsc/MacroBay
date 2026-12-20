@@ -3,7 +3,7 @@ import type { AnalysisKind } from '@capabilities/briefing/browser'
 import type {
   AnalysisRun, AnalysisSummary, EvidenceSnapshot, NewsInterpretationParagraphs, Prediction, TimelineEntry
 } from '@capabilities/briefing/browser'
-import type { NewsMagnitude, NewsMaterialRow } from '@capabilities/intelligence'
+import { createNewsAnalysisLine, type NewsMagnitude, type NewsMaterialRow } from '@capabilities/intelligence'
 import { createAnalysisLineRegistry } from '@platform/ai/analysis-run/line/registry'
 import type {
   AnalysisLine as PlatformAnalysisLine,
@@ -16,11 +16,19 @@ import type { AnalysisTriggerNews } from '@capabilities/intelligence'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
-import type { TriggerFocus } from './analysisTriggerFocus'
+import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './analysisConclusionNotifier'
 import { marketAnalysisLine } from './marketAnalysisLine'
-import { newsAnalysisLine } from './newsAnalysisLine'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+
+const newsAnalysisLine = createNewsAnalysisLine({
+  catalog: productSourceCatalogReader,
+  vocabulary: analysisModelVocabulary,
+  sourceAgentIdOfRun
+})
 
 type AnalysisLineParagraphs = Readonly<{ summary: string; change: string; causalChain: string }>
 

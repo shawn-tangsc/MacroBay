@@ -6,9 +6,9 @@ import { newsSentimentTriggerFactVerdict } from '@capabilities/intelligence'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 import type { AnalysisValidationTrigger } from './analysisOutputValidator'
 import { divergenceDefectOf } from '@capabilities/market-watch'
-import { missingTriggerFocus } from './analysisTriggerFocus'
+import { missingTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { FrozenAnalysisEvidence, ValidatedAnalysisModelOutput } from './analysisOutputValidator'
-import type { TriggerFocus } from './analysisTriggerFocus'
+import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 
 /**
  * 内容类判据的**检查表**（2026-12-09 起它们只产生「问题」与「注记」，永不判失败）。

@@ -5,24 +5,18 @@ import {
   classifyFreezeFailureDetailed,
   freezeFailureReasonCodeOf,
   signalTriggerRetryPolicy
-} from './analysisFreezeReasonCodes'
+} from './reasonCodes'
 
 /**
- * 冻结失败分临时与永久（收口 A；2026-12-09 纠偏）。
+ * 冻结失败分临时与永久。
  *
- * 纠偏的起因：真库 16:02:21 那条 `signal-freeze-job-failed-permanent` 挂着一条强度 4 的新闻，
- * 理由是 `analysis-missing-evidence:…:verdict-missing`——那是**判定还没落地**，下一拍就可能好，
- * 却被说成「永远不分析」。旧实现的毛病有两个：一张永久正则把这类原因一起吞了；认不出的原因
- * **默认判永久**。
- *
- * 现在的判据：
- * - 永久只留**结构性**的三条：条目不在、摘录被判不可用、输入本身非法；
- * - 其余（含认不出的）一律**临时**——一次失败不等于这条故事的证据结构性缺失。
+ * 判据：
+ * - 永久只留结构性的三条：条目不在、摘录被判不可用、输入本身非法；
+ * - 其余（含认不出的）一律临时——一次失败不等于这条故事的证据结构性缺失。
  */
 describe('冻结失败分类', () => {
   it('临时：判定还没落地、摘录这一刻还看不见、超时、被杀、运行时不可用', () => {
     for (const message of [
-      // 线上那条：强度 4 的新闻被这条原因判成 permanent。
       'analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing',
       'analysis-missing-evidence:news-trigger-evidence-missing:excerpt-missing',
       'analysis-missing-evidence:news-trigger-evidence-missing:triggered-item-not-yet-visible',
@@ -35,7 +29,7 @@ describe('冻结失败分类', () => {
     }
   })
 
-  it('临时：认不出的原因也判临时（旧实现默认永久，正是这次的病根）', () => {
+  it('临时：认不出的原因也判临时', () => {
     expect(classifyFreezeFailure('something odd happened')).toBe('transient')
     expect(classifyFreezeFailureDetailed('something odd happened')).toMatchObject({ kind: 'transient', condition: 'unclassified-transient' })
   })
@@ -54,14 +48,15 @@ describe('冻结失败分类', () => {
     const original = console.log
     console.log = (line: unknown) => { logged.push(String(line)) }
     try {
-      expect(freezeFailureReasonCodeOf(new Error('analysis-missing-evidence:…:item-missing')))
+      const marker = 'TEST_FREEZE_FAILURE_PERMANENT'
+      expect(freezeFailureReasonCodeOf(new Error('analysis-missing-evidence:…:item-missing'), marker))
         .toBe('signal-freeze-job-failed-permanent')
-      expect(freezeFailureReasonCodeOf(new Error('timeout'))).toBe('signal-freeze-job-failed-transient')
+      expect(freezeFailureReasonCodeOf(new Error('timeout'), marker)).toBe('signal-freeze-job-failed-transient')
+      const permanentLines = logged.filter(line => line.includes(marker))
+      expect(permanentLines).toHaveLength(1)
+      // 日志里必须写清是哪一条把它判成永久。
+      expect(permanentLines[0]).toContain('evidence-item-missing')
     } finally { console.log = original }
-    const permanentLines = logged.filter(line => line.includes('MI_ANALYSIS_FREEZE_FAILURE_PERMANENT'))
-    expect(permanentLines).toHaveLength(1)
-    // 日志里必须写清是哪一条把它判成永久。
-    expect(permanentLines[0]).toContain('evidence-item-missing')
   })
 
   it('可重试集合只收临时那几种，永久码与历史混因码都不进', () => {

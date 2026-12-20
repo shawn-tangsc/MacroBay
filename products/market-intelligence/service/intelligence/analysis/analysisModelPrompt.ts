@@ -6,7 +6,7 @@ import { readableAnalysisFactValue, readableAnalysisName } from '@capabilities/b
 import { isMarketReactionFact, marketAnalysisValidationPolicy, marketReactionFactCoverageIncomplete } from './analysisConstants'
 import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
+import { analysisProseDirective, analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { describeSignificanceSignals } from './significanceSignalText'
@@ -74,7 +74,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     ...(extras.profile === undefined ? [] : [renderProfileSection(extras.profile)]),
     renderSharedRulesBlock(),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
-    JSON.stringify(analysisPromptSchemaExample()),
+    JSON.stringify(analysisPromptSchemaExample(marketAnalysisValidationPolicy)),
     TOP_LEVEL_SIBLING_RULE,
     /**
      * 2026-11-30 16:26 那次 `sentiment-not-weighed`：输出里出现六次「舆情」，却没有一条引用到具体

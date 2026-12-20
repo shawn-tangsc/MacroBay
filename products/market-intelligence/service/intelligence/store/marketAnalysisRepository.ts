@@ -24,13 +24,13 @@ import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
 import { legsFromPredictionPayload } from '@platform/ai/analysis-run/store/predictionPayloadLegs'
 import { canonicalizeAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
-import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
 import {
   retainMarketAnalysis, writeAnalysisMetaNote,
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
 } from './marketAnalysisRetention'
-import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from './marketAnalysisRunLinks'
+import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from '@platform/ai/analysis-run/store/runLinks'
 import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from '@platform/ai/analysis-run/store/runsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
@@ -57,8 +57,8 @@ const CURSOR_TTL_MS = 15 * 60 * 1000
 
 // 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
 // 这里保留同名再导出，调用方一个都不用改。
-import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
-export { classifyFreezeFailure, classifyFreezeFailureDetailed, signalFreezeFailureCodes, signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
+import { signalTriggerRetryPolicy } from '@platform/ai/analysis-run/freeze/reasonCodes'
+export { classifyFreezeFailure, classifyFreezeFailureDetailed, signalFreezeFailureCodes, signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '@platform/ai/analysis-run/freeze/reasonCodes'
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   owner: 'products/market-intelligence/service/intelligence/store',

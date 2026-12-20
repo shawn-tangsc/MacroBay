@@ -1,7 +1,7 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 
 import type { AnalysisRunModelRef, AnalysisRunService } from '../analysis/analysisRunService'
-import { freezeFailureReasonCodeOf, signalFreezeFailureCodes } from '../analysis/analysisFreezeReasonCodes'
+import { freezeFailureReasonCodeOf, signalFreezeFailureCodes } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 
 /**
@@ -116,7 +116,10 @@ function abandonQueuedAttemptsWithoutLiveJob(deps: Readonly<{
     // 写旧混因码会让临时失败被永久标记成不可重试——本次要修的问题的第二个入口。
     const jobRun = run as { failureCode?: unknown; lastError?: unknown; status?: unknown }
     // 与冻结作业那一侧同一处判定与日志（`freezeFailureReasonCodeOf`）：临时可重试、永久要能复核。
-    const reason = freezeFailureReasonCodeOf(jobRun.failureCode ?? jobRun.lastError ?? jobRun.status)
+    const reason = freezeFailureReasonCodeOf(
+      jobRun.failureCode ?? jobRun.lastError ?? jobRun.status,
+      'MI_ANALYSIS_FREEZE_FAILURE_PERMANENT'
+    )
     deps.ledger.skip(attemptLedgerId, reason === 'transient'
       ? signalFreezeFailureCodes.transient
       : signalFreezeFailureCodes.permanent)

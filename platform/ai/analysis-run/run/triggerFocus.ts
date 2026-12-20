@@ -1,5 +1,5 @@
-import type { AnalysisConclusion, SnapshotChange, SnapshotTrigger } from '@capabilities/briefing/browser'
-import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
+import type { AnalysisConclusion } from '../contracts/analysisOutput'
+import type { SnapshotChange, SnapshotTrigger } from '../contracts/analysisEvidence'
 
 /**
  * What counts as "answering the thing that triggered this run".
@@ -89,8 +89,14 @@ export function resolveTriggerFocus(snapshot: FocusSnapshot): TriggerFocus {
   return { mode: strict ? 'strict' : 'reference-only', triggers }
 }
 
+export type TriggerFocusOutput = Readonly<{
+  supportingEvidence: readonly Readonly<{ evidenceRefId: string }>[]
+  marketReaction: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
+  directions: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
+}>
+
 /** Evidence cited where the conclusion reasons, not where it lists what it knows. */
-function reasoningEvidenceIds(output: ValidatedAnalysisModelOutput): ReadonlySet<string> {
+function reasoningEvidenceIds(output: TriggerFocusOutput): ReadonlySet<string> {
   return new Set([
     ...output.supportingEvidence.map(claim => claim.evidenceRefId),
     ...output.marketReaction.flatMap(claim => claim.evidenceRefIds),
@@ -104,15 +110,9 @@ function reasoningEvidenceIds(output: ValidatedAnalysisModelOutput): ReadonlySet
  * Any single trigger satisfying both halves is enough; picking "the first" or "the most severe"
  * would give "who triggered this" two answers.
  */
-export function missingTriggerFocus(output: ValidatedAnalysisModelOutput, focus: TriggerFocus): boolean {
+export function missingTriggerFocus(output: TriggerFocusOutput, focus: TriggerFocus): boolean {
   if (focus.mode.startsWith('not-applicable')) return false
   const cited = reasoningEvidenceIds(output)
-  /**
-   * **只认证据引用，不认措辞**（用户 2026-12-10：凡是「因为 AI 写的内容」判断这一段用不用的，
-   * 要么删、要么改成回问，不许拦）。这里原来还要求正文里**逐字出现**触发主体的原串
-   * （`prose.includes(trigger.subject)`）——那是纯写法判定：换个同义词、拆成两句话说，同一件事
-   * 就被判成没回答。证据引用是闭集（模型编不出 ref），已经足够回答「有没有引用到触发的那条腿」。
-   */
   return !focus.triggers.some(trigger => cited.has(trigger.evidenceRefId))
 }
 

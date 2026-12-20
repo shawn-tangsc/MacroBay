@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { containsUnsafeOutput, redactUnsafeOutput } from './analysisOutputRedaction'
+import { createUnsafeOutputGuards } from '@platform/ai/analysis-run/validation/outputRedaction'
 import { validateAnalysisModelOutput } from './analysisOutputValidator'
 import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+
+const { containsUnsafeOutput, redactUnsafeOutput } = createUnsafeOutputGuards({
+  ...marketAnalysisUnsafeOutputPolicy,
+  redactionMarker: 'MI_ANALYSIS_REDACTION'
+})
 
 /**
  * A payload that satisfies every structural rule, so the only thing under test is

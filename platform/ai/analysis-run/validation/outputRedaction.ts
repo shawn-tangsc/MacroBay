@@ -63,3 +63,17 @@ export function formatUnsafeOutputRedaction(
   const fields = [...new Set(redactions.map(redaction => redaction.path))]
   return JSON.stringify({ marker, runId, count: redactions.length, fields })
 }
+
+export type UnsafeOutputGuardPolicy = UnsafeOutputPolicy & Readonly<{
+  redactionMarker: string
+}>
+
+/** 把策略与日志 marker 绑成一组读口；产品/能力只提供策略，遍历与留痕复用平台实现。 */
+export function createUnsafeOutputGuards(policy: UnsafeOutputGuardPolicy) {
+  return {
+    redactUnsafeOutput: (value: unknown) => redactUnsafeOutput(value, policy),
+    containsUnsafeOutput: (value: unknown) => containsUnsafeOutput(value, policy),
+    formatUnsafeOutputRedaction: (runId: string, redactions: readonly AnalysisOutputRedaction[]) =>
+      formatUnsafeOutputRedaction(runId, redactions, policy.redactionMarker)
+  }
+}

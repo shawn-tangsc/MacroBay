@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { missingTriggerFocus, resolveTriggerFocus } from './analysisTriggerFocus'
+import type { TriggerFocusOutput } from './triggerFocus'
+import { missingTriggerFocus, resolveTriggerFocus } from './triggerFocus'
 
 const frozen = [{ factId: 'fact-1', evidenceRefId: 'ev-1', subject: '希腊对加密收益征税' }]
 const change = (overrides: Record<string, unknown> = {}) => ({
@@ -14,7 +15,7 @@ const output = (overrides: {
   cited?: string[]
   change?: string
   causalChain?: string
-} = {}) => ({
+} = {}): TriggerFocusOutput & { conclusion: { change: string; causalChain: string } } => ({
   conclusion: {
     change: overrides.change ?? '希腊对加密收益征税的消息出现。',
     causalChain: overrides.causalChain ?? '征税 → 交易成本上升 → 风险资产承压。'
@@ -22,11 +23,9 @@ const output = (overrides: {
   supportingEvidence: (overrides.cited ?? ['ev-1']).map(evidenceRefId => ({ statement: 's', evidenceRefId })),
   marketReaction: [],
   directions: []
-}) as never
+})
 
 describe('trigger focus mode', () => {
-  // R37：新闻事实永远不进变化记录，所以新闻触发的首跑只能靠指针拿到焦点。没有这一档，规则在
-  // 最该管的那一次里从来不生效（运行时事故：validation_mode = not-applicable:no-change）。
   const newsFacts = [{ factId: 'triggered-news:item-1', evidenceRefId: 'news:item-1', subject: 'BTC' }]
   const pointer = { source: 'intelligence-item' as const, itemId: 'item-1', factId: 'triggered-news:item-1', evidenceRefId: 'news:item-1' }
 
@@ -100,8 +99,6 @@ describe('missing trigger focus', () => {
   })
 
   it('answers on the evidence citation alone, not on what the prose says (2026-12-10)', () => {
-    // 正文写「美元走弱」也好、写背景也好，都不再是判据：引用到触发那条证据就算回答。
-    // 「没引用」那一半由下面 reference-only 那条钉着。
     expect(missingTriggerFocus(output({ change: '美元走弱，资金费率回升。', causalChain: '风险偏好回升。' }), strict)).toBe(false)
   })
 

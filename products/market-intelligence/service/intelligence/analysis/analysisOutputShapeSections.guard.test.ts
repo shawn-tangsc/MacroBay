@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisOutputShapeSections } from '@capabilities/briefing/browser'
-import { analysisPromptSchemaExample } from './analysisOutputLanguage'
+import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
+import { marketAnalysisValidationPolicy } from './analysisConstants'
 
 /**
  * 读者看到的「这一块要求哪些键」必须与提示词给模型的那份示例逐字一致。
@@ -11,7 +12,7 @@ import { analysisPromptSchemaExample } from './analysisOutputLanguage'
  * 示例里也没有表外的键。
  */
 describe('段落键表与提示词示例对账', () => {
-  const example = analysisPromptSchemaExample() as Record<string, unknown>
+  const example = analysisPromptSchemaExample(marketAnalysisValidationPolicy) as Record<string, unknown>
 
   it.each(Object.entries(analysisOutputShapeSections))('%s', (section, requiredKeys) => {
     const value = example[section]

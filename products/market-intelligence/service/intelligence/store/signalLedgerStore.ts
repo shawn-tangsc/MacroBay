@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { signalEvidenceJson, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
-import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
+import { signalTriggerRetryPolicy } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
 import { restateAsSkipped } from './marketAnalysisRepositoryRows'
 import { withWorkLogTransaction, type WorkLogWritePoints } from './workLogWritePoints'
