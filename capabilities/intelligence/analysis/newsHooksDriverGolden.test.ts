@@ -66,7 +66,7 @@ function createDriver() {
         calendarEventKeyOfEvidenceRef: () => null
       }
     }),
-    validationResultOf: ({ verdict }) => verdict,
+    validationResultOf: ({ verdict }: Readonly<{ verdict: unknown }>) => verdict,
     isRepairable: () => false,
     isContentRule: () => false,
     repairMessages: () => [],
