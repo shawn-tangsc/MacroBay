@@ -56,6 +56,7 @@ export {
   type EtfFlowAnomalySentenceInput,
   type EtfFlowNotificationVariant
 } from './i18n/etfFlowNotificationSentences'
+export { createEtfFlowAnomalySignalQuery } from './signals/etfFlowAnomalySignalQuery'
 export {
   capitalConditionsDailyFlowPolicy,
   capitalConditionsSnapshotPolicy,

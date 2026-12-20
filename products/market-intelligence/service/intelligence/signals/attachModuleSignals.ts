@@ -14,9 +14,13 @@ import {
   type MacroRouteQuery,
   type PolicyPathContextRead
 } from '@capabilities/macro-research'
-import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
-import type { SignalTriggerLedgerState } from '@platform/ai/analysis-run/run/signalAnalysisState'
-import { attachModuleSignalDispatch } from '@platform/ai/analysis-run/run/attachModuleSignalDispatch'
+import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
+import {
+  attachModuleSignals as attachPlatformModuleSignals,
+  type SignalAnalysisReader
+} from '@platform/ai/analysis-run/run/attachModuleSignals'
+
+export type { SignalAnalysisReader }
 
 /**
  * The two readers behind `queryModuleSignals`, kept out of the public-query file.
@@ -24,6 +28,9 @@ import { attachModuleSignalDispatch } from '@platform/ai/analysis-run/run/attach
  * That file is a documented seam other lines read; it is also a file-size baseline that may only
  * shrink, and every leg that joins the list would otherwise add to it. The list itself stays here,
  * next to the legs it wires, so a new leg is an addition to this file and not to the seam.
+ *
+ * 装配与分发机制在 `@platform/ai/analysis-run/run/attachModuleSignals`；这里只负责一件事：
+ * 从各能力公开入口拼出本产品今天能回答的 producer 列表，注入平台。
  */
 export type ModuleSignalHost = {
   queryOpenInterestHistory: (input: Readonly<{ asOf: string; window: OpenInterestWindow }>) => Promise<OpenInterestHistoryResult>
@@ -55,34 +62,10 @@ export type ModuleSignalHost = {
  *
  * 整个屏幕**恒定两次查询**：账本一次、运行一次，不按行查。
  */
-export type SignalAnalysisReader = Readonly<{
-  rows: (changeHashes: readonly string[]) => readonly SignalTriggerLedgerState[]
-  runs: (runIds: readonly string[]) => Readonly<Record<string, { status: string; failureCode: string | null }>>
-  analysisOffByReader: () => boolean | Promise<boolean>
-}>
-
 export function attachModuleSignals(host: ModuleSignalHost & {
   addSignalAnalysisReader: (reader: SignalAnalysisReader) => void
   queryModuleSignalRead: (input: Readonly<{ asOf: string }>) => Promise<ModuleSignalAnalysisRead>
 }): void {
-  let analysisReader: SignalAnalysisReader | undefined
-  host.addSignalAnalysisReader = (reader) => { analysisReader = reader }
-  // A separate method, never a change to the old one: the callers switch together, later.
-  host.queryModuleSignalRead = async (queryInput) => {
-    const entries = await host.queryModuleSignals(queryInput)
-    // 没挂读口不是「读到了但没有状态」，而是这一版根本读不了状态：装配缺了（老进程、半更新）。
-    // 报 `contract-invalid`，句子说「这次没查到」——绝不说「下次刷新会再读」，那对装配缺失是不成立的承诺。
-    if (!analysisReader) return { state: 'unavailable', failureCode: 'contract-invalid' }
-    const changeHashes = [...new Set(entries.map(entry => entry.signal.dedupeKey))]
-    const rows = analysisReader.rows(changeHashes)
-    const runs = analysisReader.runs(rows.flatMap(row => row.analysisRunId ? [row.analysisRunId] : []))
-    return assembleSignalAnalysisRead({
-      signals: entries,
-      droppedInvalid: 0,
-      store: { listLatestSignalLedgerStates: () => rows, getRunsByIds: () => runs },
-      analysisOffByReader: await analysisReader.analysisOffByReader()
-    })
-  }
   // The legs that can answer a signal today, each an addition to this list rather than a second
   // read of its own: the ETF and stablecoin legs read the snapshot the capital-conditions card
   // already draws.
@@ -125,5 +108,5 @@ export function attachModuleSignals(host: ModuleSignalHost & {
       }
     })
   ]
-  attachModuleSignalDispatch(host, producers, isCanonicalSignalTime)
+  attachPlatformModuleSignals(host, { producers, isCanonicalAsOf: isCanonicalSignalTime })
 }

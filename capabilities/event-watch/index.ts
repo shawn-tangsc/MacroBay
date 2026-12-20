@@ -26,6 +26,7 @@ export { recognizePeriodicity, type SurprisePeriodicity } from './signals/macroE
 export {
   calendarSignalRule, calendarSurpriseSignals, calendarUnavailableSignals
 } from './signals/calendarSurpriseSignals'
+export { createCalendarSignalQuery } from './signals/calendarSurpriseSignalQuery'
 export { renderMacroEventSentence, type MacroEventSentenceInput } from './signals/macroEventSentence'
 export {
   MACRO_EVENT_LANDED_PRODUCER_ID, buildMacroEventLandedRequest, macroEventLandedPolicy,

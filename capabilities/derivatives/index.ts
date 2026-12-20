@@ -112,6 +112,8 @@ export {
   createFundingSignFlipNotifier,
   createSignalledFundingSignFlipRefresh
 } from './signals/fundingSignFlipNotifier'
+export { createOpenInterestSignalQuery } from './signals/openInterestSignalQuery'
+export { createFundingSignFlipSignalQuery } from './signals/fundingSignFlipSignalQuery'
 /* B1：按需读 helper handler（产品注册接线绑定 productId；包内不写产品名）。 */
 export * from './ipc/cockpitQueryIpc'
 export * from './ipc/futuresCrowdingQueryIpc'

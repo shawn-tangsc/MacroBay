@@ -4,6 +4,7 @@
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { moduleSignalPolicy, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { SignalEvidenceAdapter } from '@platform/ai/analysis-run/store/signalLedger'
+import { createSignalEvidenceAdapter } from '@platform/ai/analysis-run/store/signalEvidenceAdapter'
 import {
   isSignalWindow,
   moduleSignalEvidencePolicy as sharedEvidencePolicy,
@@ -64,20 +65,10 @@ export function parseSignalEvidence(decision: string, raw: string | null | undef
 
 export { isSignalWindow }
 
-/** 把共享证据形状映射为平台读口认的结构形状（product 闭集与上限只在本包装里注入）。 */
-export const moduleSignalEvidenceAdapter: SignalEvidenceAdapter = Object.freeze({
-  parse(decision, raw) {
-    const evidence = parseSignalEvidence(decision, raw)
-    if (evidence === null) return null
-    if ('signalCount' in evidence) {
-      return {
-        kind: 'queued',
-        signals: evidence.signals.map(entry => ({
-          ...(typeof entry.dedupeKey === 'string' && entry.dedupeKey.length > 0 ? { dedupeKey: entry.dedupeKey } : {}),
-          values: entry.values
-        }))
-      }
-    }
-    return { kind: 'skipped', ...(evidence.dedupeKeys === undefined ? {} : { dedupeKeys: evidence.dedupeKeys }) }
-  }
-})
+/**
+ * 把共享证据形状映射为平台读口认的结构形状（product 闭集与上限只在本包装里注入）。
+ * 形状归一机制在 `@platform/ai/analysis-run/store/signalEvidenceAdapter`，这里只注入本产品的解析口径。
+ */
+export const moduleSignalEvidenceAdapter: SignalEvidenceAdapter = createSignalEvidenceAdapter(
+  (decision, raw) => parseSignalEvidence(decision, raw)
+)
