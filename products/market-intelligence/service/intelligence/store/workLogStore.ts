@@ -29,6 +29,7 @@ import { currentWorkLogAppendedEmitter } from '@platform/agent-hall/runtime/work
 import { newsAnalysisDetailOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { triggerRuleNames } from '@capabilities/market-watch/browser'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
@@ -335,6 +336,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
       newsAnalysisDetail = newsAnalysisDetailOf(database, runId, {
         catalog: productSourceCatalogReader,
         vocabulary: analysisModelVocabulary,
+        triggerRuleNames,
         ...(latest.tokens === undefined ? {} : { tokens: latest.tokens }),
         judgementOf,
         ...(magnitudeOf === undefined ? {} : { magnitudeOf }),

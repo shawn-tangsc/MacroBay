@@ -2,7 +2,14 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { newsDetailExtractedOf, newsDetailTriggerOf } from './newsAnalysisDetailExtras'
+import { newsDetailExtractedOf, newsDetailTriggerOf as capabilityNewsDetailTriggerOf } from './newsAnalysisDetailExtras'
+
+const RULE_NAMES = {
+  'zh-CN': { rule: { 'strong-story': '强新闻' }, ruleUnnamed: '规则未记录' },
+  'en-US': { rule: { 'strong-story': 'Strong news story' }, ruleUnnamed: 'Rule not recorded' }
+} as const
+const newsDetailTriggerOf = (database: DatabaseSync, runId: string, language: 'zh-CN' | 'en-US') =>
+  capabilityNewsDetailTriggerOf(database, runId, language, RULE_NAMES)
 
 /**
  * 详情页那两块「从已有事实拼出来」的东西（用户 2026-12-13）。

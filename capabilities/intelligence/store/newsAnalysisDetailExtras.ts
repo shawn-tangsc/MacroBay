@@ -2,7 +2,6 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { parseSignalEvidence as sharedParseSignalEvidence } from '@capabilities/shared-contracts'
 import { moduleSignalPolicy, signalSeverityLabelOf } from '@capabilities/briefing/browser'
-import { triggerRuleNames } from '@capabilities/market-watch/browser'
 import { newsBudgetLimits } from '../contracts/newsBudgetLimits'
 import { newsEventKindLabelOf } from '../contracts/newsEventKindLabels'
 
@@ -12,6 +11,12 @@ const evidenceOptions = () => ({
 })
 const parseSignalEvidence = (decision: string, raw: string) =>
   sharedParseSignalEvidence(decision, raw, evidenceOptions())
+
+/** 触发规则名表的窄形状：由产品装配注入，能力包不依赖具体能力的规则名表。 */
+export type NewsTriggerRuleNames = Readonly<Record<'zh-CN' | 'en-US', Readonly<{
+  rule: Readonly<Record<string, string>>
+  ruleUnnamed: string
+}>>>
 
 /**
  * 申猴详情页要的两块「从库里已有事实拼出来的东西」（用户 2026-12-13，Chief 派）：
@@ -77,9 +82,13 @@ export function newsDetailExtractedOf(
 export type NewsDetailTrigger = Readonly<{ signal?: string; severity?: string; magnitude?: number }>
 
 /** 账本里那条规则名（查不到就是查不到，不回落「规则未记录」这种占位句）。 */
-function signalNameOf(ruleId: string | undefined, language: 'zh-CN' | 'en-US'): string | undefined {
+function signalNameOf(
+  ruleId: string | undefined,
+  language: 'zh-CN' | 'en-US',
+  ruleNames: NewsTriggerRuleNames
+): string | undefined {
   if (ruleId === undefined) return undefined
-  const names = triggerRuleNames[language]
+  const names = ruleNames[language]
   const name = (names.rule as Readonly<Record<string, string>>)[ruleId]
   return typeof name === 'string' && name.length > 0 ? name : undefined
 }
@@ -93,7 +102,8 @@ function signalNameOf(ruleId: string | undefined, language: 'zh-CN' | 'en-US'): 
 export function newsDetailTriggerOf(
   database: DatabaseSync,
   runId: string,
-  language: 'zh-CN' | 'en-US'
+  language: 'zh-CN' | 'en-US',
+  ruleNames: NewsTriggerRuleNames
 ): NewsDetailTrigger | undefined {
   if (runId === '') return undefined
   let raw: unknown
@@ -110,7 +120,7 @@ export function newsDetailTriggerOf(
   if (evidence === null || !('signals' in evidence)) return undefined
   const first = evidence.signals[0]
   if (first === undefined) return undefined
-  const signal = signalNameOf(typeof first.ruleId === 'string' ? first.ruleId : undefined, language)
+  const signal = signalNameOf(typeof first.ruleId === 'string' ? first.ruleId : undefined, language, ruleNames)
   const severity = signalSeverityLabelOf(typeof first.severity === 'string' ? first.severity : undefined, language)
   const magnitude = typeof first.values.magnitude === 'number' && Number.isFinite(first.values.magnitude) ? first.values.magnitude : undefined
   if (signal === undefined && severity === undefined && magnitude === undefined) return undefined

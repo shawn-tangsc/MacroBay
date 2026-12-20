@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { SourceCatalogReader } from '@capabilities/data-sources'
 import { emptyAnalysisModelVocabulary, type MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
-import { newsAnalysisDetailOf as capabilityNewsAnalysisDetailOf, triggerReasonTextOf } from './newsAnalysisDetail'
+import {
+  newsAnalysisDetailOf as capabilityNewsAnalysisDetailOf,
+  triggerReasonTextOf as capabilityTriggerReasonTextOf
+} from './newsAnalysisDetail'
 import type { NewsMaterials } from './newsMaterialStore'
 
 const catalog = { get: () => undefined, list: () => [] } as unknown as SourceCatalogReader
@@ -12,11 +15,17 @@ const vocabulary: MarketAnalysisReadableNames = {
   ...emptyAnalysisModelVocabulary,
   metric: { 'change-1d-usd': '稳定币' }
 }
+const RULE_NAMES = {
+  'zh-CN': { rule: { 'stablecoin-daily-arrival': '稳定币新数据日到货', 'strong-story': '强新闻' }, ruleUnnamed: '规则未记录' },
+  'en-US': { rule: { 'stablecoin-daily-arrival': 'Stablecoin data-day arrival', 'strong-story': 'Strong news story' }, ruleUnnamed: 'Rule not recorded' }
+} as const
+const triggerReasonTextOf = (triggerKey: string, language: 'zh-CN' | 'en-US') =>
+  capabilityTriggerReasonTextOf(triggerKey, language, RULE_NAMES)
 const newsAnalysisDetailOf = (
   database: DatabaseSync,
   runId: string,
-  options?: Omit<NonNullable<Parameters<typeof capabilityNewsAnalysisDetailOf>[2]>, 'catalog' | 'vocabulary'>
-) => capabilityNewsAnalysisDetailOf(database, runId, { ...(options ?? {}), catalog, vocabulary })
+  options?: Omit<NonNullable<Parameters<typeof capabilityNewsAnalysisDetailOf>[2]>, 'catalog' | 'vocabulary' | 'triggerRuleNames'>
+) => capabilityNewsAnalysisDetailOf(database, runId, { ...(options ?? {}), catalog, vocabulary, triggerRuleNames: RULE_NAMES })
 
 /**
  * 殿抽屉「申猴 · 新闻分析」的投影（用户 2026-12-12）。

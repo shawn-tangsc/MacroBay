@@ -6,12 +6,11 @@ import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '../contracts/ne
 import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
 import { analysisCallCountOf } from '@platform/agent-hall/read/workLogRunTokens'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
-import { triggerRuleNames } from '@capabilities/market-watch/browser'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { newsMarketLinesOf } from './newsMarketLineSource'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
 import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
-import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger } from './newsAnalysisDetailExtras'
+import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger, type NewsTriggerRuleNames } from './newsAnalysisDetailExtras'
 import type { NewsMaterials } from './newsMaterialStore'
 
 /**
@@ -114,9 +113,9 @@ const triggerModeCopy = Object.freeze({
   'en-US': Object.freeze({ schedule: 'Scheduled run', manual: 'Requested manually', unnamed: 'Routine system run' })
 } as const)
 
-export function triggerReasonTextOf(triggerKey: string, language: 'zh-CN' | 'en-US'): string {
+export function triggerReasonTextOf(triggerKey: string, language: 'zh-CN' | 'en-US', ruleNames: NewsTriggerRuleNames): string {
   const copy = triggerModeCopy[language]
-  const names = triggerRuleNames[language] as Readonly<{ rule: Readonly<Record<string, string>>; ruleUnnamed: string }>
+  const names = ruleNames[language]
   const parts = triggerKey.split('.').filter(part => part !== '')
   if (parts[0] === 'signal' && parts.length >= 3) {
     const ruleId = parts.slice(2).join('.')
@@ -207,6 +206,8 @@ export function newsAnalysisDetailOf(
     catalog: SourceCatalogReader
     /** 读数人话名用的合并词表：装配注入。 */
     vocabulary: MarketAnalysisReadableNames
+    /** 触发规则名表：装配注入（能力包不 import 其它能力的规则名表）。 */
+    triggerRuleNames: NewsTriggerRuleNames
     language?: 'zh-CN' | 'en-US'
     /** 读者时区：对象行那枚时刻按它格式化；缺省 UTC。 */
     timeZone?: string
@@ -352,7 +353,7 @@ export function newsAnalysisDetailOf(
   // —— 这条新闻拆出了什么（事件类翻人话 / 实体 / 引句）：来自判定读口带下来的同一行 ——
   const extracted = newsDetailExtractedOf(judgement, language)
   // —— 触发依据（信号 / 严重度 / 当时量级）：只读这一行自己的账本证据，不重算 ——
-  const trigger = newsDetailTriggerOf(database, runId, language)
+  const trigger = newsDetailTriggerOf(database, runId, language, options.triggerRuleNames)
   // —— 六问原文（一次调用一行；解压失败或没答复的那一问缺席）——
   const io = newsAnalysisIoQuestionsOf(database, runId)
   // —— 快照统计与对象行需要的来源/发布时刻/原文链接 ——
@@ -370,7 +371,7 @@ export function newsAnalysisDetailOf(
   // 调用次数只认真正的行数：0 行是「没记录」，不是「一次都没调」——不写 0。
   const recordedCalls = analysisCallCountOf(database, runId)
   const calls = recordedCalls !== undefined && recordedCalls > 0 ? recordedCalls : undefined
-  const triggerReason = triggerReasonTextOf(textOf(run.trigger_key) ?? '', language)
+  const triggerReason = triggerReasonTextOf(textOf(run.trigger_key) ?? '', language, options.triggerRuleNames)
 
   const missingDomains = snapshot?.missingDomains
   const meta = {
