@@ -9,7 +9,7 @@ import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceTranslationService } from './intelligenceTranslationService'
 import {computeTranslationSourceHash, createDefaultTranslationSettings, resolveTargetLocale } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
-import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '../jobs/intelligenceJobIds'
+import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 
 const sampleItem = (): IntelligenceItem => ({

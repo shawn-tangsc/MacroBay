@@ -6,7 +6,7 @@ import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
-import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
+import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '@capabilities/data-sources'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
 import { sourceCollectionActorOf, beginSourceCollectionStreamLine } from './sourceCollectionStreamLine'
 import { beginCalendarCollectionStreamLine, resetHallStreamLanguageForTests } from '@capabilities/event-watch'

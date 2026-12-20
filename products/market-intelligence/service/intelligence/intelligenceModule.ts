@@ -65,7 +65,7 @@ import {
 } from '@capabilities/briefing'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
-import { INTELLIGENCE_REPLAY_WINDOW_JOB } from './jobs/intelligenceJobIds'
+import { INTELLIGENCE_REPLAY_WINDOW_JOB } from '@capabilities/data-sources'
 import { enqueueIntelligencePipelineJobs } from './jobs/enqueueIntelligencePipelineJobs'
 import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
-import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
+import { CALENDAR_RELEASE_ANALYSIS_JOB } from '@capabilities/event-watch'
 import { ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB } from './marketAnalysisJobIds'
 import { marketAnalysisJobPolicy, registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { marketAnalysisInvocationPolicy } from '../analysis-runtime/analysisRuntime'
@@ -25,15 +25,15 @@ describe('registerMarketAnalysisJobs', () => {
     // it off removes every definition the capability owns.
     expect(schedules).toEqual([])
     jobs.applySchedules(false)
-    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
+    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
     jobs.applySchedules(true)
-    expect(schedules).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
+    expect(schedules).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
     // Re-applying the same state must not arm the startup instances twice.
     jobs.applySchedules(true)
     expect(schedules).toHaveLength(6)
     removed.length = 0
     jobs.applySchedules(false)
-    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
+    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
   })
 
   it('keeps the enclosing job budget above every model attempt', () => {
@@ -152,7 +152,7 @@ describe('registerMarketAnalysisJobs', () => {
     // 一分钟扫描的第一拍要等满一个周期；重启后「到点时应用没开」那几笔必须立刻记账。
     // 随日历发布自动触发的分析：要进启动静默窗，所以第二个参数必须带上 defer
     expect(enqueueManual).toHaveBeenCalledWith(
-      INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB,
+      CALENDAR_RELEASE_ANALYSIS_JOB,
       { deferDuringStartupQuiet: true }
     )
     expect([...handlers.keys()]).toEqual(expect.arrayContaining([FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB]))

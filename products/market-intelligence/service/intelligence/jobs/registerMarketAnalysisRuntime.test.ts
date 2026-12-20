@@ -15,7 +15,7 @@ import {
   registerMarketAnalysisRuntime
 } from './registerMarketAnalysisRuntime'
 import { formatAnalysisContextDiagnostic } from '@platform/ai/analysis-run/run/contextDiagnostic'
-import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
+import { CALENDAR_RELEASE_ANALYSIS_JOB } from '@capabilities/event-watch'
 import { ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './marketAnalysisJobIds'
 
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
@@ -370,17 +370,17 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       await vi.waitFor(() => expect(removed).toHaveLength(6))
       expect(scheduled).toEqual([])
       // A stored "off" also clears anything an earlier process left armed.
-      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
+      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
       await expect(runtime.requestInitialAnalysis(classifiedItem.itemId, undefined, 'initial', 'manual'))
         .rejects.toThrow('analysis-not-enabled')
       expect(enqueueDefinition).not.toHaveBeenCalled()
 
       await runtime.updateSettings({ enabled: true })
-      expect(scheduled).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
+      expect(scheduled).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
 
       removed.length = 0
       await runtime.updateSettings({ enabled: false })
-      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
+      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
     } finally {
       runtime.dispose()
       await rm(directory, { recursive: true, force: true })

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobHandler, JobRuntime } from '@platform/jobs'
 
-import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB } from './intelligenceJobIds'
+import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB } from '@capabilities/data-sources'
 import {
   RAW_RECORD_RECOVERY_INTERVAL_MS,
   rawRecordRecoveryDefinition,

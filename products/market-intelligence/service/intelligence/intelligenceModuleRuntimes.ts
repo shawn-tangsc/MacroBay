@@ -27,10 +27,7 @@ import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/m
 import { registerIntelligenceJobs } from './jobs/registerIntelligenceJobs'
 import { registerIntelligenceDataChangedEvents } from './jobs/registerIntelligenceDataChanged'
 import { enqueueIntelligencePipelineJobs } from './jobs/enqueueIntelligencePipelineJobs'
-import {
-  INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
-  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
-} from './jobs/intelligenceJobIds'
+import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { rebuildNewsSentimentStorage } from '@capabilities/intelligence'
 import { setNewsSentimentAnalysisPorts } from '@capabilities/intelligence'
 import { createNewsSentimentAnalysisPorts } from './news-sentiment/newsSentimentPortAdapters'

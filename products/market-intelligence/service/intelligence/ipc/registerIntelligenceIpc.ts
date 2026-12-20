@@ -19,7 +19,7 @@ import type {
 } from '../application/intelligenceWorkspaceQueries'
 import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
-import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/intelligenceJobIds'
+import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import { parseIntelligenceTestRequest } from '@platform/notifications/contracts/intelligenceNotificationTest'

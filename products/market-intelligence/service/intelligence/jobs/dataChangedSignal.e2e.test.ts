@@ -38,7 +38,7 @@ import {
   subscribeIntelligenceDataChanged,
   type IntelligenceDataChangedPayload
 } from '@capabilities/data-sources/browser'
-import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
+import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '@capabilities/data-sources'
 import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDataChanged'
 
 const PRODUCT_ID = 'market-intelligence'

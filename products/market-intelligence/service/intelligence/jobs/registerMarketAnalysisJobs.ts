@@ -9,8 +9,7 @@ import { freezeFailureReasonCodeOf } from '@platform/ai/analysis-run/freeze/reas
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
-import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
-
+import { CALENDAR_RELEASE_ANALYSIS_JOB } from '@capabilities/event-watch'
 export const marketAnalysisJobPolicy = Object.freeze({
   productId: 'market-intelligence',
   definitionIdPrefix: 'market-analysis:',
@@ -273,7 +272,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」那几笔必须立刻记账，
     // 所以启动时先按已登记的那条定义手动跑一次（不注册第二个定义，避免出现两条同名作业）。
     // 随日历发布自动触发的分析：进启动静默窗。
-    void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, { deferDuringStartupQuiet: true }).catch(() => undefined)
+    void jobRuntime.enqueueManual(CALENDAR_RELEASE_ANALYSIS_JOB, { deferDuringStartupQuiet: true }).catch(() => undefined)
     if (options.startRecovery !== false) {
       void jobRuntime.enqueueStartup(RECOVER_MARKET_ANALYSIS_RUNS_JOB).catch(() => undefined)
       // 第一轮清点不必等一个完整周期：上一次进程可能就是这样死掉的。

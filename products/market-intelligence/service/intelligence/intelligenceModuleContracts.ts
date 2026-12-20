@@ -17,7 +17,7 @@ import type { PlatformWebSocketConstructor } from '@platform/network/platformWeb
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CapitalConditionsPlatformFetch } from '@capabilities/funds-ledger'
-import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
+import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from '@capabilities/data-sources'
 import type { WebSearchProductHooks } from './webSearchProductHooks'
 
 const PRODUCT_ID = 'market-intelligence'

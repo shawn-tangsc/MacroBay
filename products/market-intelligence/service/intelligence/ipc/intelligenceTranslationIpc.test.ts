@@ -10,9 +10,7 @@ import { createIntelligenceTranslationService } from '../application/intelligenc
 import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from './registerIntelligenceTranslationIpc'
 import { resetIntelligenceModuleForTests } from '../intelligenceModule'
-import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '../jobs/intelligenceJobIds'
-
-
+import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 describe('intelligenceTranslation IPC', () => {
   it('returns safe settings without raw prompt payloads or secrets', async () => {
     const { service, jobRuntime, moduleUnderTest } = createTranslationModule()
