@@ -109,3 +109,7 @@ export { type CalendarCollectionStreamLine, type CalendarCollectionStreamLineDep
 export { type MacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntimePorts, macroCalendarScheduleJobPolicy, createMacroCalendarScheduleJobRuntime } from './macroCalendarScheduleJobRuntime'
 export { type MacroCalendarProviderSettingsService, macroCalendarProviderSchedulePolicy, macroCalendarProviderSettingsServicePolicy, createMacroCalendarProviderSettingsService } from './macroCalendarProviderSettingsService'
 export { type MacroCalendarWriteActions, type MacroCalendarWriteConnection, type MacroCalendarWriteDependencies, createMacroCalendarWriteActions } from './macroCalendarWriteActions'
+
+// 日历域 IPC 注册（2026-12-20）
+export { registerMacroIndicatorIpc, MACRO_INDICATOR_IPC_METHODS } from './ipc/registerMacroIndicatorIpc'
+export { resetMonthFallbackGateForTests, registerMacroEconomicCalendarIpc } from './ipc/registerMacroEconomicCalendarIpc'

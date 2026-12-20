@@ -89,7 +89,7 @@
       "count": 1,
       "why": "仓储按 provider 列写入，那一列就是源 id"
     },
-    "service/intelligence/macro-calendar/macroCalendarScheduleBackend.ts": {
+    "capabilities/event-watch/macro-calendar/macroCalendarScheduleBackend.ts": {
       "count": 1,
       "why": "健康记录覆盖的采集类 provider 清单（fed/bls/bea/0xrouter）里那一个 id；清单本身就是数据，不是按源走不同逻辑"
     },
