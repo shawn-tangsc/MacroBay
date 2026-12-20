@@ -444,7 +444,7 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 7,
+      "version": 8,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
@@ -454,7 +454,9 @@ export const capabilityRegistry = [
         "market-open",
         "sentiment",
         "funds-ledger",
-        "derivatives"
+        "derivatives",
+        "market-watch",
+        "event-watch"
       ],
       "settings": [
         {
@@ -677,16 +679,19 @@ export const capabilityRegistry = [
     id: "macro-research",
     declaration: {
       "id": "macro-research",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "宏观研究所",
         "en-US": "Macro research"
       },
       "dependsOn": [
         "briefing",
+        "derivatives",
         "event-watch",
+        "funds-ledger",
         "intelligence",
-        "market-watch"
+        "market-watch",
+        "sentiment"
       ],
       "settings": [
         {
@@ -1066,7 +1071,9 @@ export const capabilityRegistry = [
         "en-US": "Sentiment exchange"
       },
       "dependsOn": [
-        "market-watch"
+        "market-watch",
+        "derivatives",
+        "funds-ledger"
       ],
       "settings": [
         {
