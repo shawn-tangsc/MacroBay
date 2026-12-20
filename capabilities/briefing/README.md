@@ -33,7 +33,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `notifications: { events: briefingNotificationEvents }`、
   `settings: [{ id: 'daily-briefing', title: '日报设置', component: './settings/DailyBriefingSettingsPanel.tsx' }]`（无 `sources`）。
 - `expiryRegister.test.ts`：到期棘轮——产品 `service/intelligence/daily-briefing/` 0 非测试实现、旧 IPC 壳已删、
-  日报 job id 只由本包 manifest 声明（产品 `intelligenceJobIds` 只兼容转出）、纯产品展示文件与 README 到期登记在。
+  日报 job id 只由本包 manifest 声明、纯产品展示文件与 README 到期登记在。
 - `README.md`：本文件。
 
 ### `agents/`
@@ -188,9 +188,8 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 - 产品分析时间线与海报窗展示（判据：纯产品展示/挂载，不判定、不取数、不触发）：`desktop/pages/intelligence/hallBriefingRow.ts`
   （时间轴行徽记/激活）、`hallBriefingMerge.ts`（日报栏并入时间轴）与其测试、`desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`
   （IPC 展示形状校验）、`desktop/pages/briefing-poster/index.tsx`（只挂载能力窗口）；到期：无（产品壳职责）。
-- 产品 job 注册兼容：`service/intelligence/jobs/intelligenceJobIds.ts` 仍从本包转出 `DAILY_BRIEFING_JOB` /
-  `INTELLIGENCE_DAILY_BRIEFING_JOB`，`jobs/dataChangedJobMap.ts` 仍登记 `'market-intelligence.dailyBriefing' → NONE`（产品作业影响面表）；
-  到期：B4/A9 删净 `intelligenceJobIds.ts` 后调用方改读能力入口/生成注册表。
+- 产品旧 `jobs/intelligenceJobIds.ts` 的调用方已由殿开发改直引能力入口，本包不再断言该文件存在（由殿开发删除）；
+  产品 `jobs/dataChangedJobMap.ts` 仍登记 `'market-intelligence.dailyBriefing' → NONE`（产品作业影响面表，随产品作业表收口）。
 - `macro-calendar/macroCalendarBriefingCatchUp.test.ts` 属 event-watch 日历补采旧壳测试，不计 briefing 实现。
 - 旧契约/UI 转发壳（`products/market-intelligence/contracts/dailyBriefing*` 等、`desktop/pages/intelligence/*briefing*`）：指能力包公开入口，C8/C9 删壳。
 - 产品 `service/intelligence/store/workLog*`、`desktop/shared/i18n/productText.ts`、`product.manifest.ts`、`service/bootstrap.ts`、`service/intelligence/intelligenceModule*.ts`：共享 7 文件仍由殿开发唯一写；产品 `productText` 中日报设置同句副本按 S9 由文案表 owner 清理，旧设置抽屉入口待 S10。

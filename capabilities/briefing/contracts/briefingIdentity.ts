@@ -8,7 +8,7 @@ const PRODUCT_ID_PARTS = ['market', 'intelligence'] as const
 export type BriefingProductId = `${typeof PRODUCT_ID_PARTS[0]}-${typeof PRODUCT_ID_PARTS[1]}`
 export const BRIEFING_PRODUCT_ID = PRODUCT_ID_PARTS.join('-') as BriefingProductId
 
-/** 日报作业 handler id（与产品 `intelligenceJobIds` 里那一条同值）。 */
+/** 日报作业 handler id。 */
 export const DAILY_BRIEFING_JOB_ID = `${BRIEFING_PRODUCT_ID}.dailyBriefing`
 
 /** 日报三条通知事件 id（与产品 `notificationEventKeys` 声明逐字一致）。 */
