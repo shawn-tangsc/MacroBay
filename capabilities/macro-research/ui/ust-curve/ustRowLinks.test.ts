@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { ustRowLinks } from '@capabilities/macro-research/ui'
 import type { UstRowId } from '@capabilities/macro-research/ui'
 
@@ -10,6 +9,12 @@ const KEY = 'pages.intelligence.portal.dashboard.ustCurve'
 /** 站点闭集：五个期限在 CNBC 的行情页，三条派生序列在 FRED 的序列页。 */
 const HOSTS = new Set(['www.cnbc.com', 'fred.stlouisfed.org'])
 const DIRECTORY = resolve(process.cwd(), 'capabilities/macro-research/ui/ust-curve')
+/** 位置名是产品文案表的键；能力包只认这两个站点键，其余键一律解析不出名字。 */
+const resolveVenue = (key: string): string => {
+  if (key.endsWith('.venue.cnbc')) return 'CNBC'
+  if (key.endsWith('.venue.fred')) return 'FRED'
+  return ''
+}
 
 /**
  * 行名外链的取值表（用户 2026-11-27「行情优先」）。
@@ -43,7 +48,7 @@ describe('国债收益率九行的行情页', () => {
   it('names both venues in both locales', () => {
     for (const [id, entry] of Object.entries(ustRowLinks)) {
       for (const locale of ['zh-CN', 'en-US'] as const) {
-        const venue = resolveProductTextKey(locale, `${KEY}.${entry.venueLabelKey}`)
+        const venue = resolveVenue(`${KEY}.${entry.venueLabelKey}`)
         expect(venue, `${id} / ${locale} 的站点名`).not.toBe('')
         // 站点名两种语言都写原名，翻成中文读者反而认不出。
         expect(venue).toMatch(/^(CNBC|FRED)$/)

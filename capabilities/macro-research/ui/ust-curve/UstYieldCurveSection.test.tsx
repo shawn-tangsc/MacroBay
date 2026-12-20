@@ -6,12 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import type { MacroRatesReading, MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { UstYieldCurveSection } from '@capabilities/macro-research/ui'
 import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
 
 const series = macroRatesSnapshotPublicPolicy.series
-const copy = (key: string): string => resolveProductTextKey('zh-CN', key)
+const copy = (key: string): string => key
 
 function reading(seriesId: string): MacroRatesReading {
   const points = Array.from({ length: 30 }, (_, index) => {

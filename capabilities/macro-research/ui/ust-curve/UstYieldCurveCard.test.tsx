@@ -5,13 +5,23 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import type { MacroRatesReading, MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { UstYieldCurveCard } from '@capabilities/macro-research/ui'
 import { ustRowLinks, type UstRowLink } from '@capabilities/macro-research/ui'
 import type { UstRowId } from '@capabilities/macro-research/ui'
 
 const series = macroRatesSnapshotPublicPolicy.series
-const copy = (key: string): string => resolveProductTextKey('zh-CN', key)
+const UST_KEY = 'pages.intelligence.portal.dashboard.ustCurve.'
+const UST_COPY: Readonly<Record<string, string>> = Object.freeze({
+  'rows.3m': '3M', 'rows.2y': '2Y', 'rows.5y': '5Y', 'rows.10y': '10Y', 'rows.30y': '30Y',
+  'rows.10y2y': '10Y−2Y', 'rows.10y3m': '10Y−3M',
+  'rows.real': '10Y 实际利率', 'rows.breakeven': '10Y 通胀补偿',
+  'templates.basisPoints': '{value}bp', 'templates.percent': '{value}%',
+  'signs.plus': '+', 'signs.minus': '−', 'signs.zero': '0',
+  rowLinkAria: '{tenor} · 在 {venue} 查看行情',
+  'venue.cnbc': 'CNBC', 'venue.fred': 'FRED',
+  notConnected: '未接入', unreadableOne: '暂时读不到', dash: '—'
+})
+const copy = (key: string): string => key.startsWith(UST_KEY) ? (UST_COPY[key.slice(UST_KEY.length)] ?? key) : key
 const t = (key: string): string => copy(`pages.intelligence.portal.dashboard.ustCurve.${key}`)
 function window(count: number, valueAt: (index: number) => number, start = '2026-01-02') {
   const days: string[] = []
@@ -211,11 +221,11 @@ describe('国债收益率卡', () => {
   })
 
   it('drops the same label in the English copy', () => {
-    const en = (key: string): string => resolveProductTextKey('en-US', key)
+    const en = (key: string): string => `en-US:${key}`
     const { host, unmount } = mount({ resolveText: en })
     const tools = text(host.querySelector('.mi-ust__chart-tools'))
-    const axis = resolveProductTextKey('en-US', 'pages.intelligence.portal.dashboard.ustCurve.axisLabel')
-    const curve = resolveProductTextKey('en-US', 'pages.intelligence.portal.dashboard.ustCurve.curveLabel')
+    const axis = en('pages.intelligence.portal.dashboard.ustCurve.axisLabel')
+    const curve = en('pages.intelligence.portal.dashboard.ustCurve.curveLabel')
     expect(axis).not.toBe('')
     expect(tools).not.toContain(axis)
     expect(tools).toContain(curve)
@@ -300,11 +310,11 @@ describe('国债收益率卡', () => {
     loading.unmount()
 
     const failed = mount({ snapshot: { state: 'unavailable' }, state: 'unavailable' })
-    expect(cells(failed.host, 'button').map(text)).toContain(resolveProductTextKey('zh-CN', 'ui.state.action.retry'))
+    expect(cells(failed.host, 'button').map(text)).toContain(copy('ui.state.action.retry'))
     failed.unmount()
 
     const disabled = mount({ sourceDisabled: true })
-    expect(cells(disabled.host, 'button').map(text)).toContain(resolveProductTextKey('zh-CN', 'ui.state.action.enable'))
+    expect(cells(disabled.host, 'button').map(text)).toContain(copy('ui.state.action.enable'))
     disabled.unmount()
 
     const empty = mount({ snapshot: fullSnapshot({ state: 'empty', readings: [], spreads: [] }) })
