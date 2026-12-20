@@ -32,7 +32,7 @@ const WRITER = 'upsertCalendarStandardRow'
 const ALLOWED_CALLERS: readonly Readonly<{ path: string; why: string }>[] = Object.freeze([
   { path: 'capabilities/event-watch/macro-calendar/marketCalendarStandardDualWrite.ts', why: '采集侧写标准行' },
   { path: 'capabilities/event-watch/macro-calendar/options-expiry/optionsExpirySchedule.ts', why: 'R46 规则生成的期权到期日程' },
-  { path: 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarHistoricalValueFill.ts', why: 'c19e50475 把补值收进唯一写入端（字段级合并 + 审计），是收口后的调用点，不是新旁路' },
+  { path: 'capabilities/event-watch/macro-calendar/marketCalendarHistoricalValueFill.ts', why: 'c19e50475 把补值收进唯一写入端（字段级合并 + 审计），是收口后的调用点，不是新旁路' },
   {
     path: 'capabilities/event-watch/macro-calendar/marketCalendarWebBackfill.ts',
     why: '网上回补写回（用户 2026-12-07 / Chief 2026-12-07）：分析师找到值后只走 upsertCalendarStandardRow，'
@@ -40,7 +40,7 @@ const ALLOWED_CALLERS: readonly Readonly<{ path: string; why: string }>[] = Obje
       + '分析师那侧不许自己拼 SQL'
   },
   {
-    path: 'products/market-intelligence/service/intelligence/macro-calendar/marketStructureWrite.ts',
+    path: 'capabilities/event-watch/macro-calendar/marketStructureWrite.ts',
     why: '83dd2b177 起规则日程（四巫日/指数重排/半日市）写普通事件行：row_kind=\'release\'、'
       + 'countryCode=GLB、values_json=\'{}\'、value_state=missing，只走 upsertCalendarStandardRow，'
       + '与其余写入方同一入口——不自己拼 SQL、不另开 row_kind 档'

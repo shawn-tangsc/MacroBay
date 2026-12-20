@@ -1,18 +1,6 @@
 {
   "note": "源名字面量基线：现存处全部登记、目标清零；新增一处必须在这里写清理由。i18n 只统计值位置（键位置的源 id 允许）。双向棘轮：涨了要登记，减了也必须同笔把数字改小——只挡涨的棘轮会养出永远减不下去的数。",
   "files": {
-    "contracts/capitalConditionsQueryContracts.ts": {
-      "count": 3,
-      "why": "资金面契约里的 provider 标识（与日历无关的既有定义）"
-    },
-    "contracts/capitalConditionsQueryTypes.ts": {
-      "count": 1,
-      "why": "资金面契约里的 provider 标识（与日历无关的既有定义）"
-    },
-    "contracts/macro/dashboardFeedStatusContracts.ts": {
-      "count": 3,
-      "why": "看板源状态清单：列的就是 feed id"
-    },
     "capabilities/event-watch/contracts/marketCalendarEventContracts.ts": {
       "count": 7,
       "why": "事件来源的联合类型：`source` 的旧值 `'Narwhal' | '0xRouter'`（历史行兼容，读侧按 feed id 优先、旧值兜底）与说明注释；不是按源分支的读数逻辑，是这个字段的类型定义处"
@@ -21,41 +9,9 @@
       "count": 17,
       "why": "契约里的 provider id 常量与来源标签定义处；2026-11-20 从 27 收到 20——0xRouter 三路 feed id 与 collectionFeeds 对齐那几处已收拢进注册表/常量，这里只留契约自己必须写的那一份；2026-11-24 采集清单与描述清单收成一份，删掉重复的 `descriptors` 三个 id，27→20→17"
     },
-    "desktop/features/macro/economic-calendar/calendarTwoSourceValue.ts": {
-      "count": 2,
-      "why": "同一期两个来源并列显示的取值/标签：两块的来源名就是这两块的身份，组件只负责显示这两块；换成查表也只是把同一事实挪远一层。"
-    },
-    "desktop/pages/intelligence/indicatorCardCopy.tsx": {
-      "count": 1,
-      "why": "卡片页脚按事实自带的 provider 选显示名（Narwhal 用日历既有文案、FRED 用品牌名、旧源不赋名），不参与任何取数/排序/筛选判断；目标仍是清零。2026-11-27 把卡片上的文字与取值抽成独立模块后，这一处随 `sourceLabelOf` 从 `IndicatorCards.tsx` 搬到本文件——计数不变（1→1），只是文件变了。"
-    },
-    "desktop/pages/intelligence/macroIndicatorCardCopy.tsx": {
-      "count": 1,
-      "why": "卡片页脚按事实自带的 provider 选显示名（Narwhal 用日历既有文案、FRED 用品牌名、旧源不赋名）。这是显示层唯一一处按源选名，不参与任何取数/排序/筛选判断；目标仍是清零。2026-11-16 抽屉拆分成 `macroIndicatorCardCopy.tsx` 后，这一处随之搬家——计数不变，只是文件变了。"
-    },
-    "desktop/pages/intelligence/useCalendarCardData.ts": {
-      "count": 3,
-      "why": "事件类型→feed 映射：三类事件反查自己的源"
-    },
-    "desktop/pages/intelligence/useCalendarMonthReleases.ts": {
-      "count": 2,
-      "why": "按源分支的既有实现（新增必须在此写清为什么该留；目标是清零）"
-    },
-    "capabilities/data-sources/ui/BusinessSettingsView.tsx": {
-      "count": 1,
-      "why": "按源分支的既有实现（新增必须在此写清为什么该留；目标是清零）"
-    },
-    "capabilities/data-sources/ui/SourcesSettingsPane.tsx": {
-      "count": 1,
-      "why": "按源分支的既有实现（新增必须在此写清为什么该留；目标是清零）"
-    },
     "desktop/settings/intelligence-sources/dashboardSourceModules.ts": {
       "count": 6,
       "why": "业务设置里每张卡的源 id 清单：格与源一一对应，也是数据不是分支。3→6 是同一个原因（0xRouter 三路日历源重新可配置）；它们与 Narwhal 那三行并列，cellKey 用的是自己的前缀，避免覆盖读者已存的格级开关。"
-    },
-    "desktop/shared/ipc/macroIndicatorClient.ts": {
-      "count": 2,
-      "why": "IPC 客户端校验 `source` 字段的取值集合"
     },
     "service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarPublicQueryService.ts": {
       "count": 15,
@@ -117,7 +73,7 @@
       "count": 3,
       "why": "「指标 → 取值源」的唯一派生点：providerId 联合 + 每层总闸的 sourceId 映射（narwhal / fred-rates-liquidity / bls）。只声明「哪个源供这个指标、它的总闸是哪个源」，不参与取数、排序、筛选"
     },
-    "service/intelligence/macro-calendar/enabledCalendarFeeds.ts": {
+    "capabilities/event-watch/macro-calendar/enabledCalendarFeeds.ts": {
       "count": 1,
       "why": "注册表配套：自动采集清单列的是 feed id"
     },
@@ -137,7 +93,7 @@
       "count": 1,
       "why": "健康记录覆盖的采集类 provider 清单（fed/bls/bea/0xrouter）里那一个 id；清单本身就是数据，不是按源走不同逻辑"
     },
-    "service/intelligence/macro-calendar/macroCalendarStorageSnapshotEvidence.ts": {
+    "capabilities/event-watch/macro-calendar/macroCalendarStorageSnapshotEvidence.ts": {
       "count": 2,
       "why": "存储证据快照按 provider 分组统计"
     },
@@ -145,7 +101,7 @@
       "count": 9,
       "why": "卡片取值链：narwhal 优先、旧源回退——按源选值，允许"
     },
-    "service/intelligence/macro-calendar/macroIndicatorReadService.ts": {
+    "capabilities/event-watch/macro-calendar/macroIndicatorReadService.ts": {
       "count": 5,
       "why": "5 处不是「按源写分支」，而是**数据模型上的源标记**：`toNarwhalRow` / `toLegacyRow` 各自给构造出的行盖一个源标签（各 1 处），`applyStandardActual` 给回填行按 providerId 贴同一个标签（比较 1 处 + 两个取值 2 处）。三条读法完全相同、没有 per-source 逻辑。约束：删旧源的那一笔必须把 `toLegacyRow`（只服务旧源）与它的调用点一起删、把这个数字改回 2——守卫双向棘轮 + 下方 sites 锚点会逼着改，不许留着变成永远不减的数。",
       "sites": [
@@ -170,7 +126,7 @@
       "count": 1,
       "why": "`legacyObservationProviderId = '0xrouter'`：旧源观测表里的 provider id 真值，只出现一次，用来选身份解码器（`indicator_id` 表 vs `market_fact_key`），不参与读侧分支；2026-11-21 随来源 profile 表从 `marketCalendarStandardBackfill.ts` 搬来，全仓只有这一份。"
     },
-    "service/intelligence/macro-calendar/marketCalendarEventTypeBackfill.ts": {
+    "capabilities/event-watch/macro-calendar/marketCalendarEventTypeBackfill.ts": {
       "count": 1,
       "why": "迁移 16 只用它判定「哪个来源的 importance 是事实」（0xrouter 的照抄、narwhal 的 medium 是占位值不复制）；不是一个按源分支的读法，回填后这条判断就该消失——属于可命名的整合数据"
     },

@@ -66,7 +66,7 @@ const BASELINE = new URL('./__baselines__/source-literals.json', import.meta.url
  * 逐处锚点的基线：每处写「哪段代码、几处、为什么」，`sites` 之和必须等于 `count`。
  * 少一处就红——删旧源、删 helper 的那笔必须把数字同笔改小，不许留着变成永远不减的数。
  */
-const ANCHORED_BASELINE = 'service/intelligence/macro-calendar/macroIndicatorReadService.ts'
+const ANCHORED_BASELINE = 'capabilities/event-watch/macro-calendar/macroIndicatorReadService.ts'
 /**
  * 只给构造出的行盖「来源标记」的 helper。定义之外必须还有调用点：
  * helper 若只服务旧源，旧源退役那笔要连它一起删，并在同一笔把它从这个清单里摘掉。
@@ -167,7 +167,8 @@ describe('基线是双向棘轮，不是永久豁免', () => {
   })
 
   it('盖来源标记的 helper 不许留成死壳（定义之外必须还有调用点）', () => {
-    const source = readFileSync(join(PRODUCT, ANCHORED_BASELINE), 'utf8')
+    const anchoredPath = ANCHORED_BASELINE.startsWith('capabilities/') ? join(process.cwd(), ANCHORED_BASELINE) : join(PRODUCT, ANCHORED_BASELINE)
+    const source = readFileSync(anchoredPath, 'utf8')
     const orphans = SOURCE_TAG_HELPERS
       .filter((helper) => (source.split(`${helper}(`).length - 1) < 2)
       .map((helper) => `${helper}：定义之外找不到调用点`)

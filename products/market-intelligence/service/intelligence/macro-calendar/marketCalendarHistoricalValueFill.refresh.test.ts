@@ -169,7 +169,7 @@ describe('发布落地后的序列对齐（用户 2026-11-25 报卡片数据不�
 
 describe('补值与回刷走同一个写入端（架构师 2026-11-25）', () => {
   it('never writes values_json by hand: the value goes through upsertCalendarStandardRow', () => {
-    const source = readFileSync('products/market-intelligence/service/intelligence/macro-calendar/marketCalendarHistoricalValueFill.ts', 'utf8')
+    const source = readFileSync('capabilities/event-watch/macro-calendar/marketCalendarHistoricalValueFill.ts', 'utf8')
     // 第二个写入口的形态就是这个：自己 `set values_json = ?` 并且只拼 actual，
     // 会把同行的 previous / consensus 一起抹掉（采集路径修过的同一个缺陷）。
     // 只看代码，不看注释：反例是被明文记在这里的（注释里写着「原来这里直接 …」）。

@@ -1,10 +1,6 @@
 {
   "note": "指标码字面量基线（守卫 C）：按文件统计 `'US.` 形态的指标码，双向棘轮——涨了要登记并写理由，减了也必须同笔把数字改小（只挡涨的棘轮会养出永远减不下去的数）。每一条都必须说清「为什么这个字面量必须在这里」。目标不是清零，是让每一处都说得出口。 另：一个指标码今天住在 8–13 张**数据表**里（名称、分组、源侧字典、官方发布、FRED 序列、卡片行、退役表等），真改名时它们各要改一行——那是「关于这个码的事实各改一行」，不是抄件；消费者（盘口/政策路径/回填/卡片）已经是 0 字面量。 2026-11-14：`marketCalendarStandardBackfill.ts` 的 6 处已清零——退役码→当前码与退役清单都改成从 `MACRO_INDICATOR_RETIRED_METRIC_KEYS` 派生，手抄两份的那处没了（基线同笔删掉整条）。",
   "files": {
-    "contracts/metricKeyConcept.ts": {
-      "count": 14,
-      "why": "「指标码 → 概念」的唯一数据表：14 个码各一行（概念串只有三段，不计入本守卫）。这张表的字面量就是身份事实本身，不放在这里就没有任何一处能派生出它；加变体也只加这一行"
-    },
     "capabilities/event-watch/macro-calendar/calendarFeedRegistry.ts": {
       "count": 2,
       "why": "`06abb46b4`：PCE 月率（含核心）不来自 BEA 发布链，只能由 FRED 补值——注册表里这两行把「哪个码由哪条补值链给」写明（`US.PCE.SA.MOM`、`US.CORE_PCE.SA.MOM`）。码是身份事实，不在这里就得在消费者里再抄一份（消费者已是 0 字面量）"
@@ -21,7 +17,7 @@
       "count": 8,
       "why": "官方发布 → 指标码：一次发布把值写成哪个身份"
     },
-    "service/intelligence/macro-calendar/macroIndicatorBackupExpectationSources.ts": {
+    "capabilities/event-watch/macro-calendar/macroIndicatorBackupExpectationSources.ts": {
       "count": 4,
       "why": "「哪一格的预期可以借哪一行备源」的唯一登记表（用户 2026-11 拍板、Chief 2026-11-27 落地）：四个 PCE 卡片码各一行。码是身份事实，不在这里就得在取数路径里再按码写一遍分支；登记里写明「借的是预期、不认未季调口径，出标记前先比实际值」"
     },
@@ -137,11 +133,11 @@
       "count": 132,
       "why": "Narwhal 的 `values[].measure` ↔ 规范指标码（源侧字典，132 条来自 16 号表，`measure ↔ metric_key` 双射；数据出处写在文件头，只增不改）。原来住在 `marketCalendarMetricIdentity.ts`，2026-11-21 为文件体积门禁抽成纯数据模块——**不是第二套真源**，全仓只有这一份。"
     },
-    "service/intelligence/macro-calendar/marketCalendarOfficialExpansionPolicy.ts": {
+    "capabilities/event-watch/macro-calendar/marketCalendarOfficialExpansionPolicy.ts": {
       "count": 2,
       "why": "官方扩表策略：按码说明哪些字段可扩"
     },
-    "service/intelligence/macro-calendar/marketCalendarPendingProductCodePairs.ts": {
+    "capabilities/event-watch/macro-calendar/marketCalendarPendingProductCodePairs.ts": {
       "count": 60,
       "why": "R45 #4：一指标两码的挂起名单必须写出那两个码本身，否则「挂起」无从核对"
     },
@@ -160,10 +156,6 @@
     "capabilities/event-watch/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts": {
       "count": 52,
       "why": "Narwhal 系列 → 主测度码：外部系列名的落地位置"
-    },
-    "contracts/macro/crossAssetEventFamilies.ts": {
-      "count": 38,
-      "why": "跨资产名字带的事件族镜像（显示层）：成员是产品码表那套写法，按族归并同一发布的多个测度。它就是那份显示判断表。"
     },
     "service/intelligence/analysis/fixtures/calendar-release-snapshot-2026-12-01.json": {
       "count": 1,
