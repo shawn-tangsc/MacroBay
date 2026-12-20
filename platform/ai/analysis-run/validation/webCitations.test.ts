@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { numbersInText, webCitationDefects, webCitationRules, type WebCitation } from './analysisWebCitations'
+import { numbersInText, webCitationDefects, webCitationRules, type WebCitation } from './webCitations'
 
 /**
  * 联网数字进正文的四条拒收（Chief 2026-12-08 转派，口径 `8a75e4a`）。
  * 四条各自能红；不做句式判断，只比事实。
  */
 const citation = (overrides: Partial<WebCitation> = {}): WebCitation => ({
-  sourceName: 'BLS 官方发布页',
+  sourceName: '[secret] 官方发布页',
   url: 'https://www.bls.gov/news.release/cpi.nr0.htm',
   fetchedAt: '2026-12-08T22:10:00.000Z',
   excerpt: 'The Consumer Price Index rose 3.2 percent; consensus was 3.1 percent.',
@@ -23,7 +23,7 @@ describe('联网数字进正文', () => {
     const defects = webCitationDefects({
       citations: [citation({ values: [3.2] })],
       snapshotValues: platform({ 'cpi-12-month-percent': [3.1] }),
-      sentences: ['CPI 年率 3.2%（BLS 官方发布页，取回 2026-12-08T22:10:00.000Z）。']
+      sentences: ['CPI 年率 3.2%（[secret] 官方发布页，取回 2026-12-08T22:10:00.000Z）。']
     })
     expect(defects.map(defect => defect.code)).toContain(webCitationRules.platformPreferred)
   })
@@ -39,7 +39,7 @@ describe('联网数字进正文', () => {
     const missingTime = webCitationDefects({
       citations: [citation({ metric: undefined })],
       snapshotValues: platform({}),
-      sentences: ['CPI 年率 3.2%（BLS 官方发布页）。']
+      sentences: ['CPI 年率 3.2%（[secret] 官方发布页）。']
     })
     expect(missingTime.map(defect => defect.code)).toContain(webCitationRules.missingSource)
   })
@@ -48,7 +48,7 @@ describe('联网数字进正文', () => {
     const defects = webCitationDefects({
       citations: [citation({ metric: undefined })],
       snapshotValues: platform({}),
-      sentences: ['CPI 年率 3.2%，外部口径（BLS 官方发布页，取回 2026-12-08T22:10:00.000Z）。']
+      sentences: ['CPI 年率 3.2%，外部口径（[secret] 官方发布页，取回 2026-12-08T22:10:00.000Z）。']
     })
     expect(defects).toEqual([])
   })
@@ -57,7 +57,7 @@ describe('联网数字进正文', () => {
     const defects = webCitationDefects({
       citations: [citation({ values: [4.2], metric: undefined })],
       snapshotValues: platform({}),
-      sentences: ['CPI 年率 4.2%，外部口径（BLS 官方发布页，取回 2026-12-08T22:10:00.000Z）。']
+      sentences: ['CPI 年率 4.2%，外部口径（[secret] 官方发布页，取回 2026-12-08T22:10:00.000Z）。']
     })
     expect(defects.map(defect => defect.code)).toContain(webCitationRules.notOnPage)
   })

@@ -13,7 +13,7 @@ import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { describeSnapshotChange } from './snapshotChange'
 import { analysisSessionPromptRules, type AnalysisSessionBrief } from '@capabilities/market-open'
-import { renderSharedRulesBlock } from './analysisSharedRules'
+import { renderSharedRulesBlock } from '@platform/ai/analysis-run/prompt/sharedRules'
 
 export type AnalysisSessionInput = Readonly<{
   brief: AnalysisSessionBrief

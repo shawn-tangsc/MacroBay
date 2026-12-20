@@ -4,7 +4,6 @@ import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser
 import type { TriggerOriginCategory } from '@capabilities/briefing/browser'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 // 额度判据（含观察期旁路）在 `analysisConclusionPushQuota`：那份文件只做这一件事。
-export { analysisConclusionPushesPhone } from './analysisConclusionPushQuota'
 import { composeNarrativePushBody, composePlanLines, type NarrativePushInput } from './analysisConclusionPushNarrativeBody'
 import { firstClause, firstSentenceEnd } from '@platform/ai/analysis-run/run/conclusionText'
 

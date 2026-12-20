@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from './analysisContextPolicy'
+import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '@platform/ai/analysis-run/run/contextPolicy'
 import { analysisImpactDisclosurePolicy, applyReservedFacts, isFactForTriggeredEvent } from '@capabilities/macro-research'
 
 function factAt(index: number, eventKey: string | null, domain: AgentFact['domain'] = 'macro'): AgentFact {

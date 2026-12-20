@@ -11,7 +11,7 @@ import {
   marketReactionEvidencePolicy,
   marketReactionFactCoverageIncomplete
 } from '@capabilities/market-watch'
-import { marketAnalysisDirectionCopy } from './analysisDirectionCopy'
+import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
 
 export {
   isMarketReactionFact,

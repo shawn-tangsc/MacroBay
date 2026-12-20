@@ -11,7 +11,7 @@ import {
   MARKET_ANALYSIS_SHARED_RULES_MARKERS,
   marketAnalysisSharedRules,
   renderSharedRulesBlock
-} from './analysisSharedRules'
+} from '@platform/ai/analysis-run/prompt/sharedRules'
 
 const root = fileURLToPath(new URL('../../../../..', import.meta.url))
 const skillPath = fileURLToPath(new URL('../../../../../platform/ai/agent/skills/market-analysis/SKILL.md', import.meta.url))

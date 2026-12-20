@@ -15,7 +15,7 @@ import {
   formatMarketAnalysisDataAccessAcceptanceMarker
 } from '@capabilities/briefing/browser'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '@capabilities/intelligence/browser'
-import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '../analysis/analysisContextPolicy'
+import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '@platform/ai/analysis-run/run/contextPolicy'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'

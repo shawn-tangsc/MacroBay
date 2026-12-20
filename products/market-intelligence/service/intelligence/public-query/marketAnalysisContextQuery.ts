@@ -1,5 +1,5 @@
 import { applyReservedFacts } from '@capabilities/macro-research'
-import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '../analysis/analysisContextPolicy'
+import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '@platform/ai/analysis-run/run/contextPolicy'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '@platform/ai/analysis-run/run/runPolicy'
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,

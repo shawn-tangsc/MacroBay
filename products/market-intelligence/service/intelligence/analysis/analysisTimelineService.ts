@@ -9,7 +9,7 @@ import type { AnalysisTriggerNewsResolution } from '@capabilities/intelligence'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
-import { predictionView, type PredictionView } from './analysisPredictionView'
+import { predictionView, type PredictionView } from '@platform/ai/analysis-run/run/predictionView'
 import { triggerSubjectLabel } from './analysisTimelineSubject'
 import {getSource } from '../application/providerRegistry'
 import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
@@ -103,7 +103,7 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   groupSubject: string | null
 }>
 import type { RendererBriefingEntry } from '@capabilities/briefing/browser'
-import { narrativeSectionsOf } from './analysisTimelineNarrativeSections'
+import { narrativeSectionsOf } from '@platform/ai/analysis-run/run/timelineNarrativeSections'
 import { readRunTriggerBasis, type TimelineTriggerBasis } from './analysisTimelineTriggerBasis'
 export type { RendererBriefingEntry }
 

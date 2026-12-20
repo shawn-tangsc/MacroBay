@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from './analysisContextPolicy'
+import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from './contextPolicy'
 
 describe('analysisContextPolicy', () => {
   it('holds the fact budget it was moved out of the contract with, value for value', () => {

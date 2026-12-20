@@ -1,13 +1,11 @@
 /**
- * 联网取到的数字能不能进正文（架构师 2026-12-07 `8a75e4a`，Chief 转派）。
+ * 联网取到的数字能不能进正文。
  *
  * 四条判据，全是事实比对，不看句式、不看模型自述：
- * 1. 同句必须带**来源名与取回时刻**，缺一个拒（`web-citation-missing-source`）；
- * 2. 引用值必须**真的出现在保存下来的页面正文里**，页面没有就拒（`web-number-not-on-page`）；
- * 3. 平台有该项时**必须用平台值**，web 值不同一律拒（`web-value-over-platform`）；
- * 4. 由平台读数**派生**的量（利差、合成隐含变动、任何变动/差/合成）不许用 web 值算（`web-derived-quantity`）。
- *
- * 这一层只做判定；证据的保存（来源名/URL/取回时刻/正文片段）与保留期归契约。
+ * 1. 同句必须带来源名与取回时刻，缺一个拒（`web-citation-missing-source`）；
+ * 2. 引用值必须真的出现在保存下来的页面正文里，页面没有就拒（`web-number-not-on-page`）；
+ * 3. 平台有该项时必须用平台值，web 值不同一律拒（`web-value-over-platform`）；
+ * 4. 由平台读数派生的量不许用 web 值算（`web-derived-quantity`）。
  */
 export type WebCitation = Readonly<{
   sourceName: string
