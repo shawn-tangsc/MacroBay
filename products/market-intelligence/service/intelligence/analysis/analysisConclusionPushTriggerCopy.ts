@@ -10,7 +10,7 @@
  * 逐条比对，缺一个或写错一个字都红——这份表只是**搬运**，不是第二份命名权。
  */
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
-import { triggerReadingNameOf } from './analysisTriggerBrief'
+import { triggerReadingNameOf } from '@platform/ai/analysis-run/prompt/triggerBrief'
 
 export type AnalysisPushLanguage = 'zh-CN' | 'en-US'
 

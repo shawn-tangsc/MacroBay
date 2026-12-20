@@ -13,7 +13,7 @@ import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialo
 import { runSelfReview, type SelfReviewRecord } from './analysisSelfReview'
 import { fearGreedLegsOf } from '@capabilities/sentiment'
 import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/macro-research'
-import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
+import { triggerBriefLines, triggerBriefOf } from '@platform/ai/analysis-run/prompt/triggerBrief'
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { readableAnalysisName } from '@capabilities/briefing/browser'
 

@@ -1,4 +1,4 @@
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, type AnalysisRun, type AnalysisSummary, type Prediction, type TimelineEntry } from '@capabilities/briefing/browser'
 import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
@@ -6,7 +6,12 @@ import type { AnalysisLine } from './analysisLineRegistry'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from './analysisOutputValidator'
-import { buildAnalysisSummary, buildPredictionRecords, buildPublishedTimeline } from './analysisRecordBuilders'
+import {
+  buildAnalysisSummary as platformBuildAnalysisSummary,
+  buildPredictionRecords as platformBuildPredictionRecords,
+  buildPublishedTimeline as platformBuildPublishedTimeline,
+  type AnalysisRecordBuilderPolicy
+} from '@platform/ai/analysis-run/run/recordBuilders'
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
 import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
@@ -20,6 +25,51 @@ import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
  *
  * 版本号是线的事实：运行行写的是「哪条线的第几版提示词/技能」，不是全局常量。
  */
+const marketRecordPolicy: AnalysisRecordBuilderPolicy = {
+  summaryIdPrefix: 'mi-as-',
+  predictionIdPrefix: 'mi-pr-',
+  timelineIdPrefix: 'mi-tl-',
+  summarySchemaVersion: 3,
+  predictionSchemaVersion: 1,
+  timelineSchemaVersion: 1,
+  defaultTimelineTitle: '市场分析已生成',
+  horizonMs: {
+    '0-15m': 15 * 60_000,
+    '15m-2h': 2 * 60 * 60_000,
+    '2h-24h': 24 * 60 * 60_000,
+    '1d-3d': 3 * 24 * 60 * 60_000
+  }
+}
+
+function buildAnalysisSummary(
+  run: AnalysisRun,
+  output: ValidatedAnalysisModelOutput,
+  version: number,
+  createdAt: string,
+  idFactory: () => string,
+  proseLanguage?: 'zh-CN' | 'en-US'
+): AnalysisSummary {
+  return platformBuildAnalysisSummary(run, output, version, createdAt, idFactory, marketRecordPolicy, proseLanguage)
+}
+
+function buildPredictionRecords(
+  summary: AnalysisSummary,
+  output: ValidatedAnalysisModelOutput,
+  createdAt: string,
+  idFactory: () => string
+): Prediction[] {
+  return platformBuildPredictionRecords(summary, output, createdAt, idFactory, marketRecordPolicy)
+}
+
+function buildPublishedTimeline(
+  run: AnalysisRun,
+  summary: AnalysisSummary,
+  idFactory: () => string,
+  safeTitle = '市场分析已生成'
+): TimelineEntry {
+  return platformBuildPublishedTimeline(run, summary, idFactory, marketRecordPolicy, safeTitle)
+}
+
 export const marketAnalysisLine: AnalysisLine = Object.freeze({
   analysisKind: 'market',
   promptVersion: 'market-analysis-v3',

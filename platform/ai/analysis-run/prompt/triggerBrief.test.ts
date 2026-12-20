@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
+import { triggerBriefLines, triggerBriefOf } from './triggerBrief'
 
 /**
  * 触发证据注入（Chief 2026-12-06 拍板）：阈值走账本、不做快照事实。

@@ -10,7 +10,7 @@ import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from '@platform/ai/analysis-run/run/predictionView'
-import { triggerSubjectLabel } from './analysisTimelineSubject'
+import { triggerSubjectLabel } from '@platform/ai/analysis-run/run/timelineSubject'
 import {getSource } from '../application/providerRegistry'
 import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
 

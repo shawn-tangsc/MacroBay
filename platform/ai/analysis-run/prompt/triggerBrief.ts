@@ -1,4 +1,26 @@
-import type { SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+type TriggerBriefWindow = Readonly<{
+  unit: string
+  amount: number
+  bucketMs?: number
+  [key: string]: unknown
+}>
+
+type TriggerBriefSignalEntry = Readonly<{
+  ruleId: string
+  severity: string
+  observedAt: string
+  window: TriggerBriefWindow
+  values: Readonly<Record<string, number>>
+}>
+
+export type TriggerBriefEvidence =
+  | Readonly<{ signals: readonly TriggerBriefSignalEntry[] }>
+  | Readonly<{
+    severity: string
+    observedAt: string
+    window: TriggerBriefWindow
+    values: Readonly<Record<string, number>>
+  }>
 
 /**
  * 「这次运行为什么被叫醒」变成模型能引用的一行行字（Chief 2026-12-06 拍板：阈值走账本，不做快照事实）。
@@ -97,7 +119,7 @@ export type TriggerBriefEntry = Readonly<{
  * 一条读数都不认识时返回 `undefined`（调用方写缺口）。
  */
 export function triggerBriefOf(input: Readonly<{
-  evidence: SignalEvidence | null | undefined
+  evidence: TriggerBriefEvidence | null | undefined
   language: 'zh-CN' | 'en-US'
 }>): readonly TriggerBriefEntry[] | undefined {
   const evidence = input.evidence
