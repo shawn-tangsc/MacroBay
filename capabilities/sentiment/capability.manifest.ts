@@ -102,7 +102,8 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
     })
   ]),
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'sentimentAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'sentimentAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'sentimentAnalysisHooksSwitch' })
   }),
   cards: Object.freeze([
     Object.freeze({

@@ -71,7 +71,8 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   agents: macroResearchAgentDeclarations,
   /** 分析钩子槽位贡献（`analysis/hooks.ts`）；第 2 类各批次按能力填入槽位。 */
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'macroResearchAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'macroResearchAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'macroResearchAnalysisHooksSwitch' })
   }),
   entrypoints: Object.freeze([
     Object.freeze({

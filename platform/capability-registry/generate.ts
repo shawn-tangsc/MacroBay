@@ -5,10 +5,12 @@ import { pathToFileURL } from 'node:url'
 import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
 import {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisRoleProjectionFile, renderCapabilityToolsFile,
+  renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisHooksSwitchesFile,
+  renderCapabilityAnalysisRoleProjectionFile, renderCapabilityToolsFile,
   renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from './render'
 import type { CapabilityAnalysisRoleProjectionEntry } from '@platform/ai/analysis-run/contracts/analysisRoleProjection'
+import type { CapabilityAnalysisHooksSwitch } from './types'
 import { CapabilityRegistryValidationError, validateCapabilityManifests } from './validate'
 import { auditSourceRegistries, type CalendarFeedView, type CatalogView, type ProviderSourceView } from './sourceAudit'
 
@@ -22,6 +24,8 @@ export const CAPABILITY_SURFACE_LOADERS_PATH = 'capabilities/generated/capabilit
 export const CAPABILITY_WORK_LOG_ACTORS_PATH = 'capabilities/generated/capabilityWorkLogActors.ts'
 /** 能力分析钩子贡献汇总（各能力 `analysis.hooks` 声明）。 */
 export const CAPABILITY_ANALYSIS_HOOKS_PATH = 'capabilities/generated/capabilityAnalysisHooks.ts'
+/** 能力 S2 逐身份 hooks 驱动开关汇总（各能力 `analysis.hooksSwitch` 声明）。 */
+export const CAPABILITY_ANALYSIS_HOOKS_SWITCHES_PATH = 'capabilities/generated/analysisHooksSwitches.ts'
 /** 能力分析角色/触发静态投影（渲染层安全，只含数据）。 */
 export const CAPABILITY_ANALYSIS_ROLE_PROJECTION_PATH = 'capabilities/generated/capabilityAnalysisRoleProjection.ts'
 /** 源项条目聚合（各能力 manifest.sources 投影出 catalog 与 provider 源项段）。 */
@@ -36,6 +40,7 @@ export interface BuildCapabilityRegistryResult {
   surfaceLoadersContent: string
   workLogActorsContent: string
   analysisHooksContent: string
+  analysisHooksSwitchesContent: string
   analysisRoleProjectionContent: string
   sourceRegistryContent: string
   capabilityToolsContent: string
@@ -52,6 +57,7 @@ export interface GenerateCapabilityRegistryResult {
   surfaceLoadersFilePath: string
   workLogActorsFilePath: string
   analysisHooksFilePath: string
+  analysisHooksSwitchesFilePath: string
   analysisRoleProjectionFilePath: string
   sourceRegistryFilePath: string
   capabilityToolsFilePath: string
@@ -237,11 +243,82 @@ export function auditCapabilitySources(capabilities: readonly DiscoveredCapabili
   }
 }
 
+/**
+ * 生成期守卫：能力 `hooksSwitch` 声明的每个 analysisId 必须在该能力已装配的 hooks
+ * 注册表里；未知身份、重复或形状不对都在这里红。
+ */
+export function analysisHooksSwitchRowsOf(
+  capabilityId: string,
+  entries: unknown,
+  assembledAnalysisIds: ReadonlySet<string>
+): readonly CapabilityAnalysisHooksSwitch[] {
+  if (!Array.isArray(entries)) {
+    throw new CapabilityRegistryValidationError(
+      `capability "${capabilityId}" analysis.hooksSwitch 导出必须是数组`
+    )
+  }
+  const seen = new Set<string>()
+  const rows: CapabilityAnalysisHooksSwitch[] = []
+  for (const raw of entries) {
+    if (!isPlainRecord(raw) || typeof raw.analysisId !== 'string' || raw.analysisId.trim().length === 0) {
+      throw new CapabilityRegistryValidationError(
+        `capability "${capabilityId}" analysis.hooksSwitch 的每一项都必须是 { analysisId: string }`
+      )
+    }
+    const analysisId = raw.analysisId
+    if (seen.has(analysisId)) {
+      throw new CapabilityRegistryValidationError(
+        `capability "${capabilityId}" analysis.hooksSwitch 重复声明 analysisId "${analysisId}"`
+      )
+    }
+    if (!assembledAnalysisIds.has(analysisId)) {
+      throw new CapabilityRegistryValidationError(
+        `capability "${capabilityId}" analysis.hooksSwitch 声明的身份 "${analysisId}" 未在已装配的 hooks 注册表中`
+      )
+    }
+    seen.add(analysisId)
+    rows.push({ capabilityId, analysisId })
+  }
+  return rows
+}
+
+async function collectAnalysisHooksSwitches(
+  capabilities: readonly DiscoveredCapability[]
+): Promise<readonly CapabilityAnalysisHooksSwitch[]> {
+  const rows: CapabilityAnalysisHooksSwitch[] = []
+  for (const { directory, manifest } of [...capabilities].sort((left, right) => left.capabilityId.localeCompare(right.capabilityId))) {
+    const hooksSwitch = manifest.analysis?.hooksSwitch
+    if (hooksSwitch === undefined) continue
+    const hooks = manifest.analysis?.hooks
+    if (hooks === undefined) {
+      throw new CapabilityRegistryValidationError(
+        `capability "${manifest.id}" 声明了 analysis.hooksSwitch，但没有 analysis.hooks`
+      )
+    }
+    const hooksModule = (await import(pathToFileURL(resolve(directory, hooks.module)).href)) as Record<string, unknown>
+    const contributions = hooksModule[hooks.export]
+    if (!Array.isArray(contributions)) {
+      throw new CapabilityRegistryValidationError(
+        `capability "${manifest.id}" analysis.hooks.export "${hooks.export}" 必须是数组`
+      )
+    }
+    const assembledAnalysisIds = new Set(
+      (contributions as AnalysisHookContributionShape[])
+        .filter(raw => raw.capabilityId === manifest.id && typeof raw.analysisId === 'string')
+        .map(raw => raw.analysisId as string)
+    )
+    const switchModule = (await import(pathToFileURL(resolve(directory, hooksSwitch.module)).href)) as Record<string, unknown>
+    rows.push(...analysisHooksSwitchRowsOf(manifest.id, switchModule[hooksSwitch.export], assembledAnalysisIds))
+  }
+  return rows
+}
+
 export async function buildCapabilityRegistry(workspaceRoot: string): Promise<BuildCapabilityRegistryResult> {
   const capabilities = await discoverCapabilityManifests(workspaceRoot)
   validateCapabilityManifests(capabilities, { workspaceRoot })
   auditCapabilitySources(capabilities)
   await auditCapabilityTools(capabilities)
+  await collectAnalysisHooksSwitches(capabilities)
   const analysisRoleProjectionContent = renderCapabilityAnalysisRoleProjectionFile(
     await collectAnalysisRoleProjection(capabilities)
   )
@@ -252,6 +329,7 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     surfaceLoadersContent: renderCapabilitySurfaceLoadersFile(capabilities),
     workLogActorsContent: renderCapabilityWorkLogActorsFile(capabilities),
     analysisHooksContent: renderCapabilityAnalysisHooksFile(capabilities),
+    analysisHooksSwitchesContent: renderCapabilityAnalysisHooksSwitchesFile(capabilities),
     analysisRoleProjectionContent,
     sourceRegistryContent: renderSourceRegistryFile(capabilities),
     capabilityToolsContent: renderCapabilityToolsFile(capabilities)
@@ -266,13 +344,14 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
 export async function generateCapabilityRegistry(
   options: GenerateCapabilityRegistryOptions
 ): Promise<GenerateCapabilityRegistryResult> {
-  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, analysisHooksContent, analysisRoleProjectionContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(options.workspaceRoot)
+  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, analysisHooksContent, analysisHooksSwitchesContent, analysisRoleProjectionContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(options.workspaceRoot)
   const outputDir = options.outputDir ?? join(options.workspaceRoot, 'capabilities/generated')
   const filePath = resolve(outputDir, 'capabilityRegistry.ts')
   const settingsLoadersFilePath = resolve(outputDir, 'capabilitySettingsLoaders.ts')
   const surfaceLoadersFilePath = resolve(outputDir, 'capabilitySurfaceLoaders.ts')
   const workLogActorsFilePath = resolve(outputDir, 'capabilityWorkLogActors.ts')
   const analysisHooksFilePath = resolve(outputDir, 'capabilityAnalysisHooks.ts')
+  const analysisHooksSwitchesFilePath = resolve(outputDir, 'analysisHooksSwitches.ts')
   const analysisRoleProjectionFilePath = resolve(outputDir, 'capabilityAnalysisRoleProjection.ts')
   const sourceRegistryFilePath = resolve(outputDir, 'sourceRegistry.ts')
   const capabilityToolsFilePath = resolve(outputDir, 'capabilityTools.ts')
@@ -288,6 +367,7 @@ export async function generateCapabilityRegistry(
   const surfaceLoadersChanged = writeIfChanged(surfaceLoadersFilePath, surfaceLoadersContent)
   const workLogActorsChanged = writeIfChanged(workLogActorsFilePath, workLogActorsContent)
   const analysisHooksChanged = writeIfChanged(analysisHooksFilePath, analysisHooksContent)
+  const analysisHooksSwitchesChanged = writeIfChanged(analysisHooksSwitchesFilePath, analysisHooksSwitchesContent)
   const analysisRoleProjectionChanged = writeIfChanged(analysisRoleProjectionFilePath, analysisRoleProjectionContent)
   const sourceRegistryChanged = writeIfChanged(sourceRegistryFilePath, sourceRegistryContent)
   const capabilityToolsChanged = writeIfChanged(capabilityToolsFilePath, capabilityToolsContent)
@@ -297,10 +377,11 @@ export async function generateCapabilityRegistry(
     surfaceLoadersFilePath,
     workLogActorsFilePath,
     analysisHooksFilePath,
+    analysisHooksSwitchesFilePath,
     analysisRoleProjectionFilePath,
     sourceRegistryFilePath,
     capabilityToolsFilePath,
-    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged || analysisHooksChanged || analysisRoleProjectionChanged || sourceRegistryChanged || capabilityToolsChanged,
+    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged || analysisHooksChanged || analysisHooksSwitchesChanged || analysisRoleProjectionChanged || sourceRegistryChanged || capabilityToolsChanged,
     capabilityIds: capabilities.map((entry) => entry.capabilityId)
   }
 }

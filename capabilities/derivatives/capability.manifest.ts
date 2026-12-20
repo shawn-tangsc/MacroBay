@@ -69,7 +69,8 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
   agents: derivativesAgentDeclarations,
   /** 分析钩子槽位贡献（`analysis/hooks.ts`）：持仓 / 费率两条。 */
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'derivativesAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'derivativesAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'derivativesAnalysisHooksSwitch' })
   }),
   entrypoints: Object.freeze([
     Object.freeze({

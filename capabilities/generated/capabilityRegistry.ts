@@ -178,6 +178,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "derivativesAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "derivativesAnalysisHooksSwitch"
         }
       }
     }
@@ -346,6 +350,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "eventWatchAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "eventWatchAnalysisHooksSwitch"
         }
       }
     }
@@ -438,6 +446,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "fundsLedgerAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "fundsLedgerAnalysisHooksSwitch"
         }
       }
     }
@@ -673,6 +685,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "intelligenceAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "intelligenceAnalysisHooksSwitch"
         }
       }
     }
@@ -807,6 +823,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "macroResearchAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "macroResearchAnalysisHooksSwitch"
         }
       }
     }
@@ -869,6 +889,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "marketOpenAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "marketOpenAnalysisHooksSwitch"
         }
       }
     }
@@ -1008,6 +1032,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "marketWatchAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "marketWatchAnalysisHooksSwitch"
         }
       }
     }
@@ -1169,6 +1197,10 @@ export const capabilityRegistry = [
         "hooks": {
           "module": "./analysis/hooks.ts",
           "export": "sentimentAnalysisHookContributions"
+        },
+        "hooksSwitch": {
+          "module": "./analysis/hooksSwitch.ts",
+          "export": "sentimentAnalysisHooksSwitch"
         }
       }
     }

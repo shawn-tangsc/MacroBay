@@ -98,7 +98,8 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   agents: intelligenceAgentDeclarations,
   notifications: Object.freeze({ events: intelligenceNotificationEvents }),
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'intelligenceAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'intelligenceAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'intelligenceAnalysisHooksSwitch' })
   }),
   entrypoints: Object.freeze([
     Object.freeze({

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
+  CAPABILITY_ANALYSIS_HOOKS_SWITCHES_PATH,
   CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
   CAPABILITY_TOOLS_PATH, auditCapabilitySources, discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
   renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
@@ -35,7 +36,7 @@ describe('G8 capability registry consistency guard', () => {
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, analysisHooksSwitchesContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -72,6 +73,16 @@ describe('G8 capability registry consistency guard', () => {
       '工作记录 actor 声明汇总与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
     ).toBe(workLogActorsContent)
     expect(actualWorkLogActors).toContain('export const capabilityWorkLogActorDeclarations =')
+    const analysisHooksSwitchesPath = join(process.cwd(), CAPABILITY_ANALYSIS_HOOKS_SWITCHES_PATH)
+    expect(existsSync(analysisHooksSwitchesPath), '缺少生成的 analysisHooksSwitches.ts').toBe(true)
+    const actualAnalysisHooksSwitches = readFileSync(analysisHooksSwitchesPath, 'utf8')
+    expect(
+      actualAnalysisHooksSwitches,
+      'hooks 驱动身份开关生成物与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(analysisHooksSwitchesContent)
+    expect(actualAnalysisHooksSwitches).toContain('capabilityAnalysisHooksSwitches')
+    expect(actualAnalysisHooksSwitches).toContain('derivatives')
+    expect(actualAnalysisHooksSwitches).toContain('open-interest')
     const sourceRegistryPath = join(process.cwd(), CAPABILITY_SOURCE_REGISTRY_PATH)
     expect(existsSync(sourceRegistryPath), '缺少生成的 sourceRegistry.ts').toBe(true)
     const actualSourceRegistry = readFileSync(sourceRegistryPath, 'utf8')
@@ -100,6 +111,7 @@ describe('G8 capability registry consistency guard', () => {
       const loadersAfterFirst = readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')
       const surfaceLoadersAfterFirst = readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')
       const workLogActorsAfterFirst = readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')
+      const analysisHooksSwitchesAfterFirst = readFileSync(join(dir, 'analysisHooksSwitches.ts'), 'utf8')
       const sourceRegistryAfterFirst = readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')
       const capabilityToolsAfterFirst = readFileSync(join(dir, 'capabilityTools.ts'), 'utf8')
       const second = await generateCapabilityRegistry({ workspaceRoot: process.cwd(), outputDir: dir })
@@ -108,6 +120,7 @@ describe('G8 capability registry consistency guard', () => {
       expect(readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')).toBe(loadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')).toBe(surfaceLoadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')).toBe(workLogActorsAfterFirst)
+      expect(readFileSync(join(dir, 'analysisHooksSwitches.ts'), 'utf8')).toBe(analysisHooksSwitchesAfterFirst)
       expect(readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')).toBe(sourceRegistryAfterFirst)
       expect(readFileSync(join(dir, 'capabilityTools.ts'), 'utf8')).toBe(capabilityToolsAfterFirst)
     } finally {

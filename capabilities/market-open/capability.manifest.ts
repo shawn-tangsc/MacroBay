@@ -41,7 +41,8 @@ export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object
   agents: marketOpenAgentDeclarations,
   /** 第 2 类能力分析钩子槽位贡献（`analysis/hooks.ts`）。 */
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketOpenAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketOpenAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'marketOpenAnalysisHooksSwitch' })
   })
 })
 

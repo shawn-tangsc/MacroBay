@@ -81,7 +81,8 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
   notifications: Object.freeze({ events: fundsLedgerNotificationEvents }),
   /** 能力分析钩子贡献（第 2 类）：触发键 / 可读名 / 缺口与读数词 / 两档 profile / 对话 / 署名。 */
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'fundsLedgerAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'fundsLedgerAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'fundsLedgerAnalysisHooksSwitch' })
   }),
   /** 资金卡两语文案表（T1）：manifest 的 `texts.module` 指向包内 i18n 入口。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),

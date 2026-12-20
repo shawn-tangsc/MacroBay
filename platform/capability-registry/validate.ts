@@ -353,6 +353,19 @@ export function validateCapabilityManifests(
         const problem = moduleFileProblem(directory, hooksRef, `${label} analysis.hooks`)
         if (problem !== undefined) add(problem)
       }
+      if (isRecord(manifest.analysis) && manifest.analysis.hooksSwitch !== undefined) {
+        const switchRef = manifest.analysis.hooksSwitch
+        if (!isRecord(switchRef)) {
+          add(`${label}: analysis.hooksSwitch 必须是 { module, export }`)
+        } else {
+          if (!nonEmptyString(switchRef.module) || !switchRef.module.startsWith('./') || switchRef.module.includes('..')) {
+            add(`${label}: analysis.hooksSwitch.module 必须是包内相对路径（./...）`)
+          }
+          if (!nonEmptyString(switchRef.export)) add(`${label}: analysis.hooksSwitch.export 不能为空`)
+          const problem = moduleFileProblem(directory, switchRef, `${label} analysis.hooksSwitch`)
+          if (problem !== undefined) add(problem)
+        }
+      }
     }
 
     if (manifest.settings !== undefined) {

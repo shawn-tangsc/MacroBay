@@ -129,6 +129,18 @@ export type CapabilityTextsDeclaration = Readonly<{
  */
 export type CapabilityAnalysisDeclaration = Readonly<{
   hooks: CapabilityModuleRef
+  /**
+   * S2 逐身份切换声明：能力自己的 `analysis/hooksSwitch.ts` 导出 `readonly { analysisId }[]`。
+   * 生成器校验每个 analysisId 都已在该能力的 hooks 注册表中，并汇总成
+   * `capabilities/generated/analysisHooksSwitches.ts`；开关只改能力自己的文件即可生效。
+   */
+  hooksSwitch?: CapabilityModuleRef
+}>
+
+/** 生成物里的单条 S2 切换身份（capabilityId 由生成器按所属能力补齐）。 */
+export type CapabilityAnalysisHooksSwitch = Readonly<{
+  capabilityId: string
+  analysisId: string
 }>
 
 /**

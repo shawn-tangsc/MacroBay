@@ -25,6 +25,7 @@ import type { AnalysisRunDriver, AnalysisValidationBase } from '@platform/ai/ana
 import { createAnalysisHookRegistry, assembleAnalysisCapabilityHooks } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createHooksAnalysisRunDriver } from '@platform/ai/analysis-run/run/hooksAnalysisDriver'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
+import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
@@ -43,20 +44,13 @@ import { analysisModelVocabulary } from './analysisModelVocabulary'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 
-/**
- * S2 逐身份切换表：只有登记在这里的能力身份才走 hooks 驱动与能力 `buildSnapshot`。
- * 到期：S2 全切后本表随旧产品驱动一起删除（B4-3）。
- *
- * 当前已切：第 1 个身份 derivatives `market/open-interest`（四项 golden 逐项相等，戌狗 `bb3aeb32d` 落库）。
- */
-export const switchedAnalysisHookIdentities: readonly Readonly<{
-  capabilityId: string
-  analysisId: string
-}>[] = Object.freeze([
-  Object.freeze({ capabilityId: 'derivatives', analysisId: 'open-interest' })
-])
-
 type SwitchedIdentity = Readonly<{ capabilityId: string; analysisId: string }>
+
+/*
+ * S2 逐身份切换开关来自各能力自己的 `analysis/hooksSwitch.ts`，由生成物
+ * `capabilities/generated/analysisHooksSwitches.ts` 聚合；打开/关闭某身份只改能力包
+ * 自己的文件，不改本装配文件。`switchedIdentities` 仍可注入覆盖（测试/临时切）。
+ */
 
 function isSwitchedIdentity(hooks: Readonly<{ capabilityId: string; analysisId: string }>, identities: readonly SwitchedIdentity[]): boolean {
   return identities.some(identity => identity.capabilityId === hooks.capabilityId && identity.analysisId === hooks.analysisId)
@@ -220,7 +214,7 @@ export function createProductHooksRunDriver<
   }>) => TValidation
   switchedIdentities?: readonly SwitchedIdentity[]
 }>): AnalysisRunDriver<TFrozen, TContext, TValidation> {
-  const switchedIdentities = input.switchedIdentities ?? switchedAnalysisHookIdentities
+  const switchedIdentities = input.switchedIdentities ?? capabilityAnalysisHooksSwitches
   const pendingSignificance = new Map<string, readonly unknown[]>()
   const hooksDriver = createHooksAnalysisRunDriver<TFrozen, TContext, TValidation>(input.registry, {
     now: input.now,
@@ -302,7 +296,7 @@ export async function buildSwitchedAnalysisSnapshot(input: Readonly<{
   registry?: AnalysisHookRegistry
   switchedIdentities?: readonly SwitchedIdentity[]
 }>): Promise<EvidenceSnapshot | undefined> {
-  const identities = input.switchedIdentities ?? switchedAnalysisHookIdentities
+  const identities = input.switchedIdentities ?? capabilityAnalysisHooksSwitches
   if (identities.length === 0) return undefined
   const registry = input.registry ?? createProductAnalysisHookRegistry()
   const resolved = resolveHookOf(registry, input.trigger)

@@ -60,7 +60,8 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
   notifications: Object.freeze({ events: eventWatchNotificationEvents }),
   /** 分析钩子槽位贡献（`analysis/hooks.ts`）；第 2 类各批次按能力填入槽位。 */
   analysis: Object.freeze({
-    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'eventWatchAnalysisHookContributions' })
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'eventWatchAnalysisHookContributions' }),
+    hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'eventWatchAnalysisHooksSwitch' })
   }),
   sources: eventWatchSourceEntries,
   jobs: Object.freeze([Object.freeze({ id: CALENDAR_RELEASE_ANALYSIS_JOB })]),
