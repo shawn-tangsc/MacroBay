@@ -19,7 +19,7 @@ type AnalysisOrchestratorRepository = PlatformAnalysisOrchestratorRepository<
   Prediction,
   TimelineEntry
 >
-import { signalBasisOfKey } from './triggerStatusProjection'
+import { signalBasisOfKey } from '@capabilities/market-open'
 
 /**
  * 多轮问答的答案 → 这次运行要落库的记录片段（用户 2026-12-06 18:4x / 22:2x）。

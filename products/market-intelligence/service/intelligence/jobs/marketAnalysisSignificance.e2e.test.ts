@@ -3,7 +3,8 @@ import type { AgentFact } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { projectPreviousBaseline } from '@capabilities/macro-research'
-import { projectTriggerStatus } from '../analysis/triggerStatusProjection'
+import { projectTriggerStatus } from '@capabilities/market-open'
+import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
 import { phaseForNewTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
@@ -63,7 +64,7 @@ it('does not spend a run on a refresh that re-collected identical values, and sa
   const ledger = repo.listTriggerLedger('mi-eg-1')
   expect(ledger).toHaveLength(1)
   // Attribution is per run: the decision is explainable for the run this key would produce.
-  expect(projectTriggerStatus(ledger, { id: 'mi-run-1', triggerKey: 'calendar.refresh', queuedAt, completedAt: queuedAt }, 'UTC')).toMatchObject({ triggerKey: 'calendar.refresh', reasonCode: 'significance-below-threshold' })
+  expect(projectTriggerStatus(ledger, { id: 'mi-run-1', triggerKey: 'calendar.refresh', queuedAt, completedAt: queuedAt }, 'UTC', signalEvidenceOptions())).toMatchObject({ triggerKey: 'calendar.refresh', reasonCode: 'significance-below-threshold' })
   expect(projectPreviousBaseline(previousSnapshot)?.values.get('macro|consumer-price-index|actual|US.CPI.RELEASE.2026-M09')).toBe('3.2%')
 })
 
@@ -77,7 +78,7 @@ it('queues a released value, carries the reason into the prompt, and shows it on
   const messages = buildAnalysisMessages({ profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts: [macroFact('3.2%')], missingDomains: [], caveats: [], evidenceRefs: [], sourceHash: null } as never, outcome.signals)
   expect(JSON.parse(messages[1]!.content as string).triggers).toEqual([expect.stringContaining('消费者物价指数（CPI）')])
   // The ledger row is a queue, not a skip.
-  expect(projectTriggerStatus(repo.listTriggerLedger('mi-eg-1'), { id: 'mi-run-1', triggerKey: 'calendar.refresh', queuedAt, completedAt: queuedAt }, 'UTC')).toMatchObject({ reasonCode: 'significance-confirmed' })
+  expect(projectTriggerStatus(repo.listTriggerLedger('mi-eg-1'), { id: 'mi-run-1', triggerKey: 'calendar.refresh', queuedAt, completedAt: queuedAt }, 'UTC', signalEvidenceOptions())).toMatchObject({ reasonCode: 'significance-confirmed' })
 })
 
 it('never lets an automatic row disturb the item path history', async () => {

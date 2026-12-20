@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { projectTriggerStatus, type TriggerStatusRow } from '../analysis/triggerStatusProjection'
+import { projectTriggerStatus, type TriggerStatusRow } from '@capabilities/market-open'
+import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import { createWorkLogStore } from './workLogStore'
 
 /**
@@ -69,7 +70,7 @@ describe('殿行迟到补跑：读口现算，与时间轴同一函数', () => {
     for (const [timeZone, expected] of [['Asia/Shanghai', false], ['America/New_York', true]] as const) {
       const store = storeWith(timeZone)
       appendRooster(store, { session: 'asia', queuedAt })
-      const projected = projectTriggerStatus([queuedRow(triggerKey, queuedAt)], { id: 'mi-ar-1', triggerKey, queuedAt }, timeZone)
+      const projected = projectTriggerStatus([queuedRow(triggerKey, queuedAt)], { id: 'mi-ar-1', triggerKey, queuedAt }, timeZone, signalEvidenceOptions())
       expect(projected?.slotDelayed, `${timeZone} 时间轴`).toBe(expected)
       expect(lateCatchUpOf(store), `${timeZone} 殿与时间轴不一致`).toBe(expected)
     }

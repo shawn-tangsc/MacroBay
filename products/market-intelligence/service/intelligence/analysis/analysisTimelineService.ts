@@ -4,7 +4,8 @@ import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAna
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { AnalysisKind, AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
 import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
+import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from '@capabilities/market-open'
+import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import type { AnalysisTriggerNewsResolution } from '@capabilities/intelligence'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
@@ -341,7 +342,7 @@ function readSummary(deps: { repository: Repository }, entry: TimelineEntry): An
 function readTriggerStatus(deps: { repository: Repository; timeZone: () => string }, entry: TimelineEntry): TriggerStatus | null {
   try {
     const run = entry.analysisRunId ? deps.repository.getRun(entry.analysisRunId) : undefined
-    return projectTriggerStatus(deps.repository.listTriggerLedger?.(entry.eventGroupId), run, deps.timeZone())
+    return projectTriggerStatus(deps.repository.listTriggerLedger?.(entry.eventGroupId), run, deps.timeZone(), signalEvidenceOptions())
   } catch {
     return null
   }

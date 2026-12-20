@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { triggerStatusPolicy } from '../../../service/intelligence/analysis/triggerStatusProjection'
+import { triggerStatusPolicy } from '@capabilities/market-open'
 import { explainableTriggerReasonCodes } from '../ipc/marketAnalysisTimelineClient'
 import { oneOffTriggerReasons } from '../../pages/intelligence/analysisTriggerStatusPresentation'
 import { productText } from './productText'
