@@ -132,13 +132,13 @@ describe('真实发布快照：Q2 关键变量非空', () => {
     const asked: SessionOpenQuestionId[] = []
     const answers: { questionId: SessionOpenQuestionId; text: string; gapReason?: string }[] = []
     const result = await runSessionOpenDialogue({
-      invoke: async ({ questionId }) => { asked.push(questionId); return { ok: true, text: '照旧不加仓。' } },
+      invoke: async ({ questionId }) => { asked.push(questionId as SessionOpenQuestionId); return { ok: true, text: '照旧不加仓。' } },
       questions: calendarEventQuestionSet,
       slices,
       language: 'zh-CN',
       snapshotNumbers: [],
       now: () => Date.parse(AS_OF),
-      onAnswered: (answer) => { answers.push(answer) }
+      onAnswered: (answer) => { answers.push({ ...answer, questionId: answer.questionId as SessionOpenQuestionId }) }
     })
     const answer = answers.find(candidate => candidate.questionId === 'variables')
     // 具名缺口：说清缺的是哪一族，而不是留一个空段。
@@ -175,8 +175,8 @@ async function runProfileQuestions(facts: readonly FixtureFact[]) {
   const answers: { questionId: SessionOpenQuestionId; text: string; gapReason?: string }[] = []
   const result = await runSessionOpenDialogue({
     invoke: async ({ questionId, messages }) => {
-      asked.push(questionId)
-      prompts.set(questionId, messages.map(message => message.content).join('\n'))
+      asked.push(questionId as SessionOpenQuestionId)
+      prompts.set(questionId as SessionOpenQuestionId, messages.map(message => message.content).join('\n'))
       return { ok: true, text: '按这一问的读数给结论，动作照旧不加仓。' }
     },
     questions: { id: 'calendar-event', questions: calendarEventProfile.questions },
@@ -185,7 +185,7 @@ async function runProfileQuestions(facts: readonly FixtureFact[]) {
     language: 'zh-CN',
     snapshotNumbers: [],
     now: () => Date.parse(AS_OF),
-    onAnswered: (answer) => { answers.push(answer) }
+    onAnswered: (answer) => { answers.push({ ...answer, questionId: answer.questionId as SessionOpenQuestionId }) }
   })
   return { prompts, asked, answers, result }
 }
