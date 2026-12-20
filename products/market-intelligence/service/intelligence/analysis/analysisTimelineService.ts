@@ -104,7 +104,8 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
 }>
 import type { RendererBriefingEntry } from '@capabilities/briefing/browser'
 import { narrativeSectionsOf } from '@platform/ai/analysis-run/run/timelineNarrativeSections'
-import { readRunTriggerBasis, type TimelineTriggerBasis } from './analysisTimelineTriggerBasis'
+import { readRunTriggerBasis, type TimelineTriggerBasis } from '@platform/ai/analysis-run/run/timelineTriggerBasis'
+import { signalBasisOfKey } from '@capabilities/market-open'
 export type { RendererBriefingEntry }
 
 export type RendererTimelinePage = Readonly<{
@@ -143,7 +144,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
       groups.set(eventGroupId, resolved)
       return resolved
     }
-    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry)))
+    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry, { parseSignalEvidence, signalBasisOfKey })))
     // 翻页不注入：正在跑的运行永远属于最新那一屏，往历史页里塞反而会让游标对不上。
     if (input.cursor) return { schemaVersion: 1, items, nextCursor: page.nextCursor }
     const represented = new Set(items.flatMap(item => item.analysisRunId ? [item.analysisRunId] : []))
@@ -158,7 +159,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
   function getTimelineEntry(id: string): RendererTimelineEntry {
     const entry = deps.repository.getTimelineEntry?.(id)
     if (!entry) throw new Error('analysis-timeline-entry-not-found')
-    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry))
+    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry, { parseSignalEvidence, signalBasisOfKey }))
   }
 
   function getAnalysisRun(id: string) {
