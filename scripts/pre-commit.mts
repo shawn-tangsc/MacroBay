@@ -74,6 +74,12 @@ const GUARDS = [
    */
   'platform/product-registry/productBoundary.test.ts',
   /**
+   * G20 产品壳子守卫（2026-12-21）：`products/<id>/service/**` 不再出现禁用壳名/旧分析符号、
+   * tools/prompts/workflows/skills/agents 为空、manifest 无禁用字段、contracts 只留 8 个。
+   * 扫全仓生产源码 + 临时树反向夹具；清理中的禁用壳名由只许降的基线管理。
+   */
+  'platform/product-registry/productShellBoundary.test.ts',
+  /**
    * 三层边界（2026-12-15 加进钩子）：能力层不许被通用层 import（G1）、不许 import 产品或有产品 id
    * （G2）、跨根只能走 `capabilities/<name>/index.ts`（G3）、不带界面（G5）、不直连网络（G6）。
    *
