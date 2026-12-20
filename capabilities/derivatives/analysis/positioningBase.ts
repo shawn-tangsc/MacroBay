@@ -4,12 +4,33 @@ import type {
   AnalysisReadableNames,
   AnalysisRunContext,
   AnalysisTriggerInput,
-  AnalysisTriggerMatch
+  AnalysisTriggerMatch,
+  AnalysisValidateContext,
+  AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
 import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
+import {
+  validateAnalysisOutput,
+  type OutputValidatorConfig
+} from '@platform/ai/analysis-run/validation/outputValidator'
+import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
+import { isUnchangedSnapshot, printedChangeValuePairs } from '@platform/ai/analysis-run/freeze/snapshotChange'
+import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 
-import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
-import { analysisProfileTexts } from '@capabilities/briefing/browser'
+import {
+  analysisOutputValidationPolicy,
+  marketAnalysisUnsafeOutputPolicy,
+  mergeAnalysisModelVocabulary
+} from '@capabilities/shared-contracts'
+import {
+  analysisProfileTexts,
+  MARKET_ANALYSIS_CONTEXT_CAVEATS,
+  MARKET_ANALYSIS_ERROR_CODES,
+  MARKET_ANALYSIS_POLICY_PATH_METRICS,
+  marketAnalysisConclusionFields,
+  marketAnalysisSectionFields
+} from '@capabilities/briefing/browser'
+import { isAnalysisDivergenceBlock, isMarketReactionFact } from '@capabilities/market-watch'
 
 import { DERIVATIVES_DOG_AGENT_ID } from '../agents/roles'
 import { derivativesAnalysisVocabulary } from './analysisVocabulary'
@@ -23,11 +44,10 @@ import { positioningProfile } from './positioningProfile'
  * `capabilities/derivatives/analysis/profiles/06-positioning.md`，此处只按公开入口读常量，
  * 不抄第二份）。共享规则/消息外壳由平台骨架拼，能力只给材料。
  *
- * `buildSnapshot` 与 `validateOutput` 尚未在本文件交付：
- * - `buildSnapshot` 按架构裁定 §4.1.14 ①（C）由能力自引本能力 + dependsOn 公开入口组装，
- *   还需要 `configureDerivativesRuntime` 注入读口运行时与 dependsOn 声明；
- * - `validateOutput` 等平台给出可复用的校验配置/骨架入口（输出键表、领域内容项装配、
- *   概率/百分数引用政策这几项现在仍在产品侧，能力侧不复制第二份）。
+ * `validateOutput` 接平台形状/引用/脱敏/百分数引用骨架；derivatives 专属领域内容判据
+ * 目前为空（产品侧也没有 derivatives 专属 contentChecks），这里不造空规则、不写句式/词表闸。
+ * `buildSnapshot` 按架构裁定 §4.1.14 ①（C）另批补：需要 `configureDerivativesRuntime`
+ * 注入读口运行时，并在 manifest 补 dependsOn（funds-ledger/sentiment/event-watch）。
  */
 type PositioningAnalysisId = 'open-interest' | 'funding-rate'
 
@@ -132,13 +152,20 @@ function profileSection(): string {
   ].join('\n')
 }
 
+/** 导读正文：唯一来源是 `analysis/profiles/06-positioning.md`，经 briefing 生成表零 IO 读取。 */
+function guideSection(): string {
+  const text = analysisProfileTexts['06-positioning.md']
+  if (text === undefined || text.trim().length === 0) throw new Error('analysis-profile-text-missing')
+  return text
+}
+
 export async function buildPositioningPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   const sections = [
+    Object.freeze({ id: 'guide', text: guideSection() }),
     Object.freeze({ id: 'profile', text: profileSection() }),
     Object.freeze({ id: 'questions', text: questionsSection(language) }),
-    Object.freeze({ id: 'slices', text: slicesSection() }),
-    Object.freeze({ id: 'rules', text: analysisProfileTexts['06-positioning.md'] })
+    Object.freeze({ id: 'slices', text: slicesSection() })
   ]
   return Object.freeze({
     profileId: positioningProfile.id,
@@ -153,3 +180,135 @@ export async function buildPositioningPrompt(input: AnalysisRunContext): Promise
 }
 
 export { POSITIONING_ANALYSIS_IDS }
+
+const ANALYSIS_OUTPUT_TOP_LEVEL_KEYS = [
+  'conclusion', 'knownFacts', 'transmissionHypotheses', 'marketReaction', 'supportingEvidence', 'counterEvidence',
+  'scenarios', 'directions', 'nextCatalysts', 'dataCaveats', 'evidenceRefs', 'divergences', 'sessionPlan'
+] as const
+
+const REQUIRED_OUTPUT_KEYS = ANALYSIS_OUTPUT_TOP_LEVEL_KEYS.filter(key => key !== 'divergences' && key !== 'sessionPlan')
+
+/**
+ * 读者可见正文不许出现的内部原因码闭集（数据源查询失败码 + 上下文缺口码）。
+ * 这是读者可见文本校验的数据闭集，不是措辞白名单；等平台统一收走前与其余市场线同表。
+ */
+const DERIVATIVES_INTERNAL_REASON_CODES: readonly string[] = Object.freeze([
+  'calendar-query-unavailable',
+  'capital-conditions-query-unavailable',
+  'fear-greed-query-unavailable',
+  'footprint-density-query-unavailable',
+  'dvol-query-unavailable',
+  'btc-price-query-unavailable',
+  'liquidation-map-reference-query-unavailable',
+  'long-short-ratio-query-unavailable',
+  'vix-query-unavailable',
+  'funding-rate-history-query-unavailable',
+  'market-divergence-query-unavailable',
+  'open-interest-history-query-unavailable',
+  'option-skew-query-unavailable',
+  ...Object.values(MARKET_ANALYSIS_CONTEXT_CAVEATS)
+])
+
+const probabilityCitationPolicy = Object.freeze({
+  policyProbabilityMetric: MARKET_ANALYSIS_POLICY_PATH_METRICS.impliedProbability,
+  defects: Object.freeze({
+    absent: 'policy-probability-absent',
+    conclusionPercentage: 'conclusion-percentage-not-in-snapshot',
+    proseNumberNotInSnapshot: 'prose-number-not-in-snapshot'
+  })
+})
+
+function isSessionPlanBlock(value: unknown): value is { avoid: string; suggested: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as { avoid?: unknown; suggested?: unknown }
+  return typeof record.avoid === 'string' && record.avoid.trim().length > 0
+    && typeof record.suggested === 'string' && record.suggested.trim().length > 0
+}
+
+function sessionPlanDefect(record: Record<string, unknown>): `shape:${string}` | undefined {
+  if (record.sessionPlan === undefined) return undefined
+  return isSessionPlanBlock(record.sessionPlan) ? undefined : 'shape:sessionPlan'
+}
+
+function validatorConfig(): OutputValidatorConfig {
+  return {
+    errorCodes: {
+      invalidJson: MARKET_ANALYSIS_ERROR_CODES.invalidJson,
+      invalidOutputSchema: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema,
+      missingEvidence: MARKET_ANALYSIS_ERROR_CODES.missingEvidence
+    },
+    maximumOutputBytes: analysisOutputValidationPolicy.maximumOutputBytes,
+    maximumFieldCharacters: analysisOutputValidationPolicy.maximumFieldCharacters,
+    maximumCollectionItems: analysisOutputValidationPolicy.maximumCollectionItems,
+    scenarioHorizons: analysisOutputValidationPolicy.scenarioHorizons,
+    directionHorizons: analysisOutputValidationPolicy.directionHorizons,
+    analysisDirectionKeys: analysisOutputValidationPolicy.analysisDirectionKeys,
+    directionAdviceKeys: analysisOutputValidationPolicy.directionAdviceKeys,
+    directionConfidences: analysisOutputValidationPolicy.directionConfidences,
+    modelPredictionStatus: analysisOutputValidationPolicy.modelPredictionStatus,
+    scenarioAssets: ['BTC', 'ETH'],
+    sectionFields: marketAnalysisSectionFields,
+    conclusionWrittenKeys: marketAnalysisConclusionFields.writtenKeys,
+    topLevelKeys: ANALYSIS_OUTPUT_TOP_LEVEL_KEYS,
+    requiredOutputKeys: REQUIRED_OUTPUT_KEYS,
+    unsafeOutput: {
+      ...marketAnalysisUnsafeOutputPolicy,
+      redactionMarker: 'MI_ANALYSIS_REDACTION'
+    },
+    internalReasonCodes: DERIVATIVES_INTERNAL_REASON_CODES,
+    probabilityCitation: probabilityCitationPolicy,
+    // derivatives 专属 contentChecks 目前为空：其它能力的领域 contentChecks 由平台校验装配统一合并；
+    // 这里不引别包的规则、也不造空规则。
+    contentChecks: [],
+    isMarketReactionFact: fact => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),
+    extraShapeChecks: [record => sessionPlanDefect(record)],
+    divergencesShapeCheck: (value, maximumCollectionItems) => isAnalysisDivergenceBlock(value, maximumCollectionItems)
+  }
+}
+
+/**
+ * 本能力 base.validateOutput：平台形状/引用/脱敏/百分数引用骨架 + 本档领域规则。
+ * derivatives 的专属领域判据为空，因此这里只接平台骨架；不接受/拒绝口径与产品现 validator 对齐。
+ */
+export async function validatePositioningOutput(input: AnalysisValidateContext): Promise<AnalysisValidationVerdict> {
+  const language = (await input.getLanguage?.()) ?? 'zh-CN'
+  const readableNames = mergeAnalysisModelVocabulary(derivativesAnalysisVocabulary)
+  const changeValues = input.snapshot.change === undefined
+    ? undefined
+    : changeValuesForPrompt(input.snapshot.change, language, {
+      isUnchanged: isUnchangedSnapshot,
+      printedValuePairs: (change, locale) => printedChangeValuePairs(change, readableNames, locale)
+    })
+  const result = validateAnalysisOutput(
+    JSON.stringify(input.output),
+    {
+      facts: input.snapshot.facts,
+      evidenceRefs: input.snapshot.evidenceRefs,
+      ...(changeValues === undefined ? {} : { changeValues }),
+      ...(input.snapshot.trigger === undefined ? {} : { trigger: input.snapshot.trigger })
+    },
+    validatorConfig(),
+    resolveTriggerFocus(input.snapshot),
+    {
+      moduleId: input.run.moduleId ?? null,
+      triggerKey: input.run.triggerKey,
+      triggerEventKey: input.run.triggerEventKey ?? null
+    },
+    { settleContent: false }
+  )
+  if (result.ok) {
+    return {
+      ok: true,
+      output: result.value,
+      ...(result.redactions.length === 0 ? {} : { redactions: result.redactions }),
+      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable })
+    }
+  }
+  return {
+    ok: false,
+    errorCode: result.errorCode,
+    detailCode: result.detail ?? result.rule ?? result.errorCode,
+    ...(result.rule === undefined ? {} : { rule: result.rule }),
+    ...(result.detail === undefined ? {} : { detail: result.detail })
+  }
+}
