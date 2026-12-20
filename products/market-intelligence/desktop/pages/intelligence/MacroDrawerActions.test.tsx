@@ -8,7 +8,12 @@ const client = vi.hoisted(() => ({
   startManualMacroRead: vi.fn(),
   pushManualMacroConclusion: vi.fn()
 }))
-vi.mock('../../shared/ipc/manualMacroClient', () => client)
+vi.mock('@capabilities/macro-research/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/macro-research/ui')>()),
+  readManualMacroState: client.readManualMacroState,
+  startManualMacroRead: client.startManualMacroRead,
+  pushManualMacroConclusion: client.pushManualMacroConclusion
+}))
 
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { macroDrawerActionsText } from '@capabilities/macro-research/ui'

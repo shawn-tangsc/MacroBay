@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MANUAL_MACRO_REFUSAL_CODES, pushManualMacroConclusion, startManualMacroRead } from './manualMacroClient'
+import { MANUAL_MACRO_REFUSAL_CODES, pushManualMacroConclusion, startManualMacroRead } from '@capabilities/macro-research/ui'
 import { macroDrawerActionsText } from '@capabilities/macro-research/ui'
 
 /**

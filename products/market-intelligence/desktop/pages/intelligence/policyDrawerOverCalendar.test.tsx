@@ -36,8 +36,9 @@ const { reading } = vi.hoisted(() => {
   return { reading: value }
 })
 
-vi.mock('../../shared/ipc/policyPathClient', () => ({
-  policyPathClient: { read: async () => ({ state: 'available', asOf: '2026-08-05T00:00:00.000Z', reading }) }
+vi.mock('@capabilities/macro-research/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/macro-research/ui')>()),
+  policyPathReadingClient: { read: async () => ({ state: 'available', asOf: '2026-08-05T00:00:00.000Z', reading }) }
 }))
 
 /** 全部源都启用：政策路径那两格（利率 / 美联储日程）也要有各自的源，缺一个就会读不到。 */

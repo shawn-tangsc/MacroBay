@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 
-import { MacroDrawerActions as PackageMacroDrawerActions } from '@capabilities/macro-research/ui'
 import {
+  MacroDrawerActions as PackageMacroDrawerActions,
   pushManualMacroConclusion,
   readManualMacroState,
   startManualMacroRead
-} from '../../shared/ipc/manualMacroClient'
+} from '@capabilities/macro-research/ui'
 
 /**
  * 产品接线壳（W3 第⑥层 `macro-research`）：组件本体在 `capabilities/macro-research/ui/macro-indicator/`，

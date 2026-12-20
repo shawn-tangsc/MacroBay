@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sanitize } from './policyPathClient'
+import { sanitizePolicyPathReadResult as sanitize } from '@capabilities/macro-research/ui'
 
 const reading = (overrides: Record<string, unknown> = {}) => ({
   state: 'available',

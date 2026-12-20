@@ -15,7 +15,10 @@ import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/brow
  * 别的读口都由页面注入，直接给 spy。
  */
 const { policyPathRead } = vi.hoisted(() => ({ policyPathRead: vi.fn() }))
-vi.mock('../../shared/ipc/policyPathClient', () => ({ policyPathClient: { read: policyPathRead } }))
+vi.mock('@capabilities/macro-research/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/macro-research/ui')>()),
+  policyPathReadingClient: { read: policyPathRead }
+}))
 
 const asOf = '2026-08-05T00:00:00.000Z'
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard

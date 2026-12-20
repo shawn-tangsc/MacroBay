@@ -11,7 +11,6 @@ import { intelligenceFundingRateHistoryClient } from '../../shared/ipc/intellige
 import { intelligenceOpenInterestClient } from '../../shared/ipc/intelligenceOpenInterestClient'
 import { collectCapitalConditionsSources, intelligenceCapitalConditionsClient } from '@capabilities/funds-ledger/ui'
 import { runCapitalConditionsSourceNow } from '../../features/industry/capital-conditions/runCapitalConditionsSourceNow'
-import { intelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import { AgentPortal } from './AgentPortal'
 import { useCryptoActivation } from './useCryptoActivation'
 import { marketIntelligenceAgents } from './agentPortalModel'
@@ -26,15 +25,20 @@ import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
 import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
 import { readMonthOnce } from '@capabilities/event-watch/ui'
-import type { CalendarDrawerRequest } from '@capabilities/macro-research/ui'
+import {
+  createMacroRatesSnapshotClient,
+  intelligenceMacroSeriesReadingsClient,
+  type CalendarDrawerRequest
+} from '@capabilities/macro-research/ui'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
 
 import './intelligence.css'
-import { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
-import { createDashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
-import { createMacroMarketSnapshotClient } from '../../shared/ipc/macroMarketSnapshotClient'
-import { createMacroRatesSnapshotClient } from '../../shared/ipc/macroRatesSnapshotClient'
-import { marketDivergenceClient } from '../../shared/ipc/marketDivergenceClient'
+import {
+  createCrossAssetObservationClient,
+  createDashboardFeedStatusClient,
+  createMacroMarketSnapshotClient,
+  marketDivergenceClient
+} from '@capabilities/market-watch/ui'
 
 const crossAssetClient = createCrossAssetObservationClient()
 /**

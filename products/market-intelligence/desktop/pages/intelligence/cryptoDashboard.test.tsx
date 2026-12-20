@@ -589,18 +589,11 @@ describe('crypto intelligence dashboard', () => {
      */
     const injectedClientImports = [
       '../../shared/ipc/cellEnabledClient',
-      '../../shared/ipc/crossAssetObservationClient',
-      '../../shared/ipc/dashboardFeedStatusClient',
       // 费率/持仓读数（`fundingRateClient` / `openInterestClient`）与利率路径读数：
       // 由上层注入给页面，页面只拿回读客户端。
       '../../shared/ipc/intelligenceFundingRateHistoryClient',
       '../../shared/ipc/intelligenceOpenInterestClient',
-      '../../shared/ipc/policyPathClient',
       // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
-      '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
-      '../../shared/ipc/macroMarketSnapshotClient',
-      '../../shared/ipc/macroRatesSnapshotClient',
-      '../../shared/ipc/marketDivergenceClient'
     ]
     const withoutInjectedClients = sources.split('\n')
       .filter(line => !injectedClientImports.some(client => line.includes(client))).join('\n')

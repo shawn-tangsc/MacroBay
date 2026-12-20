@@ -10,7 +10,7 @@ import {
   MACRO_RATES_FACT_METRICS,
   MACRO_RATES_READ_CAVEAT,
   projectMacroRates
-} from './macroRatesFactProjection'
+} from '@capabilities/macro-research'
 import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 
 const AS_OF = '2026-10-14T12:00:00.000Z'

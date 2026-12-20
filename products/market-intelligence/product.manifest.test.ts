@@ -117,18 +117,13 @@ describe('market-intelligence product manifest', () => {
       // 资金费率历史与永续持仓历史都只有一个只读 query（带入参校验，无写口）。
       '../../shared/ipc/intelligenceFundingRateHistoryClient',
       '../../shared/ipc/intelligenceOpenInterestClient',
-      '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
       '../../shared/ipc/cellEnabledClient',
-      '../../shared/ipc/crossAssetObservationClient',
-      '../../shared/ipc/dashboardFeedStatusClient',
-      '../../shared/ipc/macroMarketSnapshotClient',
-      '../../shared/ipc/macroRatesSnapshotClient',
-      '../../shared/ipc/marketDivergenceClient'
     ]
 
     expect(page).toContain('AgentPortal')
     const imports = [...page.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1])
     expect(imports.filter(path => /ipc\//.test(path))).toEqual(approvedClients)
+    expect(imports).toContain('@capabilities/market-watch/ui')
     const approvedNames = approvedClients.map((client) => client.split('/').pop() ?? client)
     const withoutApprovedClients = page.split('\n')
       .filter(line => !approvedClients.some((client, index) => line.includes(client) || line.includes(approvedNames[index]!)))

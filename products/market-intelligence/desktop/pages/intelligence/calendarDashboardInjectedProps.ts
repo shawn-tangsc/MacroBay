@@ -7,10 +7,10 @@
 import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
 import type { CellEnabledIo } from './dashboardCellEnabled'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
-import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
-import type { DashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
-import type { MacroMarketSnapshotClient } from '../../shared/ipc/macroMarketSnapshotClient'
-import type { MacroRatesSnapshotClient } from '../../shared/ipc/macroRatesSnapshotClient'
+import type { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
+import type { DashboardFeedStatusClient } from '@capabilities/market-watch/ui'
+import type { MacroMarketSnapshotClient } from '@capabilities/market-watch/ui'
+import type { MacroRatesSnapshotClient } from '@capabilities/macro-research/ui'
 
 export type CalendarDashboardInjectedProps = { collectCapitalConditionsSources?: () => Promise<void>; crossAssetClient?: ReturnType<typeof createCrossAssetObservationClient>; macroMarketClient?: MacroMarketSnapshotClient; macroRatesClient?: MacroRatesSnapshotClient; dashboardFeedStatusClient?: DashboardFeedStatusClient; conclusionSlot?: (node: HTMLDivElement | null) => void; policySlot?: HTMLDivElement | null
   /**

@@ -27,7 +27,11 @@ import { sendIntelligenceTestNotification } from '../sendIntelligenceTestNotific
 import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
 import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'
 import { createCellEnabledStore, registerCellEnabledIpc, type CellEnabledStore } from '@capabilities/data-sources'
-import { getCoreIndicatorSourcePrefsStore, registerCoreIndicatorSourcePrefsIpc } from './registerCoreIndicatorSourcePrefsIpc'
+import {
+  createCoreIndicatorSourcePrefsStore,
+  registerCoreIndicatorSourcePrefsIpc,
+  type CoreIndicatorSourcePrefs
+} from '@capabilities/macro-research'
 import { registerOxCalendarTaskIpc } from '@capabilities/event-watch'
 import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/browser'
 import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCalendarScheduleJobRuntime'
@@ -38,6 +42,14 @@ let sharedCellEnabledStore: CellEnabledStore | undefined
 function getCellEnabledStore(): CellEnabledStore {
   sharedCellEnabledStore ??= createCellEnabledStore(join(getProductDataDir(), 'intelligence-cell-enabled.json'))
   return sharedCellEnabledStore
+}
+
+let sharedCoreIndicatorSourcePrefsStore: CoreIndicatorSourcePrefs | undefined
+function getCoreIndicatorSourcePrefsStore(): CoreIndicatorSourcePrefs {
+  sharedCoreIndicatorSourcePrefsStore ??= createCoreIndicatorSourcePrefsStore(
+    join(getProductDataDir(), 'intelligence-core-indicator-sources.json')
+  )
+  return sharedCoreIndicatorSourcePrefsStore
 }
 
 let intelligenceService: ReturnType<typeof createIntelligenceService> | null = null
@@ -102,7 +114,7 @@ export function registerIntelligenceIpc(
      真机日志里就是 `Unknown product IPC method "market-intelligence.intelligence.readCellEnabled"`。 */
   registerCellEnabledIpc(PRODUCT_ID, register, getCellEnabledStore())
   /* 「指标 × 源」第二层配置：与格级开关同一个装配点，两个存储互不相干。 */
-  registerCoreIndicatorSourcePrefsIpc(register, getCoreIndicatorSourcePrefsStore())
+  registerCoreIndicatorSourcePrefsIpc(PRODUCT_ID, register, getCoreIndicatorSourcePrefsStore())
 
   /**
    * 丑牛四个任务的测试按钮：**跑的都是各任务现成的那一拍**（用户 2026-12-15）。
