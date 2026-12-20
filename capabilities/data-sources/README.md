@@ -62,7 +62,7 @@ capabilities/data-sources/
     `githubReleasesParser`、`extractBaseAsset`；
   - 记录/归档/翻译/状态：`rawRecordStore`、`rawRecordStorage`、`rawRecordPayloadExternalization`、
     `intelligenceArchiveService`、`intelligenceCredentialStore`、`intelligenceRuntimeState*`、
-    `intelligenceTranslation*`（缓存/模型/提示词/失败归并）、`contentAddressedPayloads`、
+    `intelligenceTranslation*`（缓存/模型/提示词/失败归并/服务）、`contentAddressedPayloads`、
     `barRetentionPolicy`/`rawRecordRetentionPolicy`、`eventTypeNormalizer`、`publishedAtNormalizer`、
     `normalizeRecordParsing`、`revisionResolver`、`sourceStaleness`、`cellEnabledStore`；
   - 同步审计与运行日志：`createSyncAuditStore`/`withSyncAudit`/`projectSyncRun*`/`registerSyncRunIpc`；
@@ -128,7 +128,9 @@ capabilities/data-sources/
   `intelligencePipelineFixtureRecords.ts`、`cellEnabledStore.ts`、`intelligenceCredentialValidation.ts`；
 - 归一化/翻译：`eventTypeNormalizer.ts`、`publishedAtNormalizer.ts`、`normalizeRecordParsing.ts`、
   `intelligenceTranslationHelpers.ts`、`intelligenceTranslationCache.ts`、`intelligenceTranslationModel.ts`、
-  `intelligenceTranslationOutcome.ts`、`intelligenceTranslationPrompt.ts`；
+  `intelligenceTranslationOutcome.ts`、`intelligenceTranslationPrompt.ts`、`intelligenceTranslationQueue.ts`、
+  `intelligenceTranslationService.ts`（翻译服务本体：设置/状态/条目翻译/展示解析/清理预览；产品 id、
+  源语言读口与文本净化经 deps 注入，管线只需 `listItems` / `listClusters` / `listRevisions` 三读口）；
 - `application/configView/`：配置页与 `browser.ts`/`ui/` 共用的纯展示件——`collectionPolicyLabels.ts`、
   `connectionFailureSentence.ts`、`intelligenceCredentialResultPolicy.ts`、`providerDetailContract.ts`、
   `providerSwitchBlock.ts`、`sourceCadence.ts`、`sourceHealthTone.ts`、`staleReasonLines.ts`。
@@ -150,6 +152,8 @@ capabilities/data-sources/
 - `audit/syncRunProjection.ts`：平台作业运行记录与同步审计行的投影（任务名/来源/动作/结论/分析单元），任务名与来源标签的字典在同一份；
 - `audit/syncRunAggregation.ts`：平台日汇总行 → 运行日志汇总结果的纯投影；
 - `ipc/registerSyncRunIpc.ts`：运行日志与汇总两个 IPC 方法（`intelligence.syncRuns.list` / `.aggregates`），只读平台运行记录与审计存储。
+- `ipc/registerIntelligenceTranslationIpc.ts`：翻译 6 个 IPC 方法（`DATA_SOURCES_IPC_METHODS.translation*`），
+  `productId` 由产品装配传入，服务实例经注入的模块端口取得。
 
 ### `ui/`（站点页 + 通用展示件）
 
@@ -206,6 +210,9 @@ capabilities/data-sources/
   - 当前目录仍保留若干采集/解析/翻译/归档实现（`adapters/*`、`application/intelligenceTranslation*`、
     `rawRecordStore` 等）供现有公开入口消费；若后续确认某份实现只属单个能力，随该能力批次搬出，并在同笔提交从
     `index.ts`/`browser.ts`/`ui/index.ts` 的导出与守卫白名单同步移除，不留第二份副本。
+  - 翻译服务与翻译 IPC 实现已在本目录；产品旧路径 `application/intelligenceTranslationService.ts` 与
+    `ipc/registerIntelligenceTranslationIpc.ts` 只留薄装配壳（注入产品 id、源目录语言读口、文本净化与模块实例），
+    到期随 A9/B4 删壳、调用方直引 `@capabilities/data-sources`。
 - **到期条件**：① S10 落 settings-hub 后，删除产品旧抽屉及本目录 `SourcesSettingsPane`/`SourcesSettingsPanel` 的
   兼容挂载参数（若不再使用）；② 能力 `settings/` 不再复用某个通用展示件时，从 `ui/index.ts` 与该文件一起删；
   ③ 完整 `SourcesUiRuntime` 若无消费者，收窄或删除，不再作为「产品端口」保留。

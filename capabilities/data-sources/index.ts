@@ -66,6 +66,15 @@ export { INTELLIGENCE_TRANSLATION_PROMPT_VERSION, buildItemTranslationFields, co
 export { resolveTranslationModel } from './application/intelligenceTranslationModel'
 export { createTranslationBatchTally, translationAutoOffConclusion } from './application/intelligenceTranslationOutcome'
 export { buildTranslationSystemPrompt, buildTranslationUserPrompt, parseTranslationModelOutput } from './application/intelligenceTranslationPrompt'
+export type {
+  IntelligenceTranslationPipeline,
+  IntelligenceTranslationPipelineCluster,
+  IntelligenceTranslationPipelineItem,
+  IntelligenceTranslationService,
+  IntelligenceTranslationServiceDeps,
+  IntelligenceTranslationSourceDefinition
+} from './application/intelligenceTranslationService'
+export { createIntelligenceTranslationService } from './application/intelligenceTranslationService'
 export { KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER, KEYLESS_SOURCES_ENABLED_MARKER, disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } from './application/keylessSourceDefaultsMigration'
 export { parseRecordForNormalization } from './application/normalizeRecordParsing'
 export { normalizationBatchPolicy, selectNormalizationBatch, type NormalizationBatchSource } from './application/normalizationBatchSelection'
@@ -170,6 +179,7 @@ export { withSyncAudit } from './audit/syncAuditRecorder'
 export { projectDailyAggregates } from './audit/syncRunAggregation'
 export { projectSyncAudit, projectSyncRun, projectSyncRuns, syncRunHandlerCatalog, type SyncRunAnalysisLookup } from './audit/syncRunProjection'
 export { registerSyncRunIpc, type SyncRunAnalysisSource } from './ipc/registerSyncRunIpc'
+export { registerIntelligenceTranslationIpc, type IntelligenceTranslationIpcModule, type IntelligenceTranslationIpcService } from './ipc/registerIntelligenceTranslationIpc'
 
 export { isAcceptedConnectionResult, isAcceptedCredentialSave } from './application/configView/intelligenceCredentialResultPolicy'
 export { credentialVerificationLine, failureSentenceOf, type ConnectionFeedback, type VerificationLineTone } from './application/configView/connectionFailureSentence'

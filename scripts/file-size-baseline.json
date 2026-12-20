@@ -20,6 +20,7 @@
   "capabilities/briefing/contracts/analysis/marketAnalysisContracts.ts": 668,
   "capabilities/briefing/service/dailyBriefingDocument.ts": 563,
   "capabilities/briefing/service/dailyBriefAgentTurn.ts": 502,
+  "capabilities/data-sources/application/intelligenceTranslationService.ts": 664,
   "capabilities/generated/capabilityRegistry.ts": 1471,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
   "products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.tsx": 489,
