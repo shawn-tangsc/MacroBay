@@ -3,8 +3,6 @@ import type {
   AnalysisContentCheckResult,
   AnalysisContextCaveat,
   AnalysisContextMetric,
-  AnalysisReadableName,
-  AnalysisReadableNames,
   AnalysisValidateContext
 } from '@platform/ai/analysis-run/contracts/hooks'
 
@@ -16,29 +14,24 @@ import { eventWatchAnalysisVocabulary } from './analysisVocabulary'
 import { calendarEventProfile } from './calendarProfile'
 import { calendarEventQuestionSet } from './calendarQuestions'
 import {
+  buildCalendarEventPrompt,
+  CALENDAR_ANALYSIS_MODULE_ID,
+  CALENDAR_REFRESH_TRIGGER_KEY,
+  CALENDAR_SIGNAL_TRIGGER_PREFIX,
+  eventWatchReadableNames,
+  matchCalendarEventTrigger
+} from './calendarBase'
+import {
   macroReleaseMissingFieldRule,
   macroReleaseTriggerFactsVerdict
 } from './macroReleaseTriggerFacts'
 
 /** 日历刷新触发键（精确键）与日历发布信号触发键前缀；分类口径与 triggerOriginOf 的 macroRelease 一致。 */
-export const CALENDAR_REFRESH_TRIGGER_KEY = 'calendar.refresh'
-export const CALENDAR_SIGNAL_TRIGGER_PREFIX = 'signal.macro-calendar.'
-export const CALENDAR_ANALYSIS_MODULE_ID = 'macro-calendar'
-
-type VocabularyFragment = Readonly<Record<string, string>>
-
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const eventWatchReadableNames: AnalysisReadableNames = Object.freeze({
-  metric: localizedZh(eventWatchAnalysisVocabulary.metric),
-  subject: localizedZh(eventWatchAnalysisVocabulary.subject),
-  eventName: localizedZh(eventWatchAnalysisVocabulary.eventName),
-  lifecycleState: localizedZh(eventWatchAnalysisVocabulary.lifecycleState),
-  caveat: localizedZh(eventWatchAnalysisVocabulary.caveat)
-})
+export {
+  CALENDAR_ANALYSIS_MODULE_ID,
+  CALENDAR_REFRESH_TRIGGER_KEY,
+  CALENDAR_SIGNAL_TRIGGER_PREFIX
+} from './calendarBase'
 
 const calendarContextCaveats: readonly AnalysisContextCaveat[] = Object.freeze(
   Object.keys(eventWatchAnalysisVocabulary.caveat).map(code => Object.freeze({ code }))
@@ -110,11 +103,11 @@ function calendarContentChecks(input: AnalysisValidateContext): readonly Analysi
 }
 
 /**
- * event-watch 的能力分析钩子贡献（第 2 类批次）。
+ * event-watch 的能力分析钩子贡献。
  *
- * 只提供槽位：触发键声明、可读名词表、上下文限制/读数指标、日历发布内容校验、档位表、
- * 对话档位与署名角色。完整钩子的必需方法（matchTrigger/buildPrompt/buildSnapshot/validateOutput）
- * 由后续批次补齐后，装配处再用 `mergeAnalysisHookSlots` 合并到同身份基础钩子上。
+ * 槽位：触发键声明、可读名词表、上下文限制/读数指标、日历发布内容校验、档位表、
+ * 对话档位与署名角色；第 3 批 base 已交 `matchTrigger` / `buildPrompt`（见 `calendarBase.ts`）。
+ * `buildSnapshot` / `validateOutput` 由后续批次补齐，今天仍由产品过渡基座兜底（装配处按方法覆盖）。
  *
  * 未接的槽位：
  * - `selfReview`：产品侧现有的自审回合是恐贪档（六路 legs + 四段）专用，日历档没有单独的自审；
@@ -156,6 +149,11 @@ export const eventWatchAnalysisHookContributions = Object.freeze([
         agentId: EVENT_WATCH_OX_AGENT_ID,
         roleKey: 'calendarBroadcast'
       })
+    }),
+    /** 第 3 批 base：已交触发与提示词；快照与输出校验等后续批次（不在这里造中间态）。 */
+    base: Object.freeze({
+      matchTrigger: matchCalendarEventTrigger,
+      buildPrompt: buildCalendarEventPrompt
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])
