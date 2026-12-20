@@ -263,3 +263,14 @@ export {
   analysisDshAllowedToolsFor,
   newsSentimentAllowedToolsOfRole
 } from './analysisDshAllowedTools'
+export {
+  createMaterialFirstMagnitudeOf,
+  createNewsArrivalNotifier,
+  createNewsDetailMagnitudeOf,
+  createNewsMaterialWriter,
+  createNewsPushMagnitudeOf,
+  type NewsArrivalFromMaterials,
+  type NewsArrivalNotifierDeps,
+  type NewsMaterialWriter,
+  type NewsPushMagnitudeOf
+} from './analysisNewsPushMagnitudeWiring'
