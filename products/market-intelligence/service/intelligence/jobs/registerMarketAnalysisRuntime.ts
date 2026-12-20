@@ -108,7 +108,7 @@ export type MarketAnalysisRuntime = Readonly<{
 export function registerMarketAnalysisRuntime(input: Readonly<{
   newsBodyEnrichment?: NewsBodyEnrichment // 手动解读正文缺失时现场取正文；没装配＝老行为
   // 冻结前联网取证（A 方案）：平台搜索口的透传；没装配就不查。
-  webEvidence?: Readonly<{ lookup: import('../analysis/analysisWebEvidence').WebEvidenceLookup; now: () => string; timeoutMs?: number }>
+  webEvidence?: Readonly<{ lookup: import('@platform/ai/analysis-run/evidence/webEvidence').WebEvidenceLookup; now: () => string; timeoutMs?: number }>
   jobRuntime: JobRuntime
   pipeline: IntelligencePipeline
   publicQueryService: MarketIntelligencePublicQueryService

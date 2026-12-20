@@ -7,7 +7,7 @@ import {
   webEvidenceQueryOf,
   withWebEvidence,
   type WebEvidencePage
-} from './analysisWebEvidence'
+} from './webEvidence'
 
 /**
  * 冻结前联网取证（用户 2026-12-06 23:3x，A 方案）。

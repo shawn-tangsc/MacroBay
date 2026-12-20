@@ -1,6 +1,6 @@
 import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
 
-import type { WebEvidenceLookup, WebEvidencePage } from './analysisWebEvidence'
+import type { WebEvidenceLookup, WebEvidencePage } from './webEvidence'
 
 /**
  * 宿主搜索口 → 冻结前取证用的 `lookup`（用户 2026-12-06 23:3x，A 方案的装配那两行）。

@@ -8,7 +8,7 @@ import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContex
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
-import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from './analysisWebEvidence'
+import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from '@platform/ai/analysis-run/evidence/webEvidence'
 import { triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
 import { logMarketAnalysisContextDiagnostic } from './analysisContextDiagnostic'
 import {
@@ -62,7 +62,7 @@ export type PreparationDependencies = Readonly<{
    * 没装配就不查；装配了但抓不到，也只是少一条 fact + 一条具名缺口。
    */
   webEvidence?: Readonly<{
-    lookup: import('./analysisWebEvidence').WebEvidenceLookup
+    lookup: import('@platform/ai/analysis-run/evidence/webEvidence').WebEvidenceLookup
     now: () => string
     timeoutMs?: number
   }>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAnalysisWebEvidenceLookup } from './analysisWebEvidenceLookup'
+import { createAnalysisWebEvidenceLookup } from './webEvidenceLookup'
 
 /**
  * 装配那两行（用户 2026-12-06 23:3x，A 方案）：平台搜索口 → 冻结前取证用的 lookup。
