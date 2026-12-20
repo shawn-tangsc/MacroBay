@@ -17,6 +17,7 @@ import type {
   AnalysisCapabilityHooks,
   AnalysisHookRegistry,
   AnalysisRunContext,
+  AnalysisPromptSpec,
   AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
 import type { BuildAnalysisPromptInput } from '@platform/ai/analysis-run/prompt/buildPrompt'
@@ -27,6 +28,14 @@ import { createHooksAnalysisRunDriver } from '@platform/ai/analysis-run/run/hook
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
+import {
+  isCalendarFact,
+  isMarketReading,
+  newsObservedAtText,
+  selectNewsPromptFacts,
+  toSummaryParagraphs,
+  withNewsIdentityLine
+} from '@capabilities/intelligence'
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID
@@ -92,6 +101,8 @@ export function promptInputForHooks(input: Readonly<{
     newsRule?: Readonly<{ rule: string; changeRule: string }> | undefined
   }>
   significanceSignals?: readonly unknown[]
+  spec: AnalysisPromptSpec
+  timeZone: string
 }>): Omit<BuildAnalysisPromptInput, 'spec'> {
   const { frozen, context } = input
   const snapshot = frozen.withChange
@@ -124,10 +135,14 @@ export function promptInputForHooks(input: Readonly<{
         })
       } : {})
     }
+  const language = (frozen.proseLanguage ?? 'zh-CN') as AnalysisProseLanguage
   return {
     snapshot,
-    language: (frozen.proseLanguage ?? 'zh-CN') as AnalysisProseLanguage,
+    language,
     vocabulary: analysisModelVocabulary,
+    ...(input.spec.outputSchemaVersion === 1
+      ? { news: newsPromptInputOf(snapshot, language, input.timeZone) }
+      : {}),
     outputPolicy: marketAnalysisValidationPolicy,
     outputSchemaOptions: {
       assetPlaceholder: 'BTC 或 ETH',
@@ -161,17 +176,58 @@ export function promptInputForHooks(input: Readonly<{
   }
 }
 
+/**
+ * S2 news 身份（outputSchemaVersion 1）的 user 载荷材料：只用能力根入口导出的切片与判据，
+ * 平台渲染 news/facts/marketFactRefs/calendarFactRefs/observedAtText。
+ */
+function newsPromptInputOf(
+  snapshot: EvidenceSnapshot & { change: SnapshotChange },
+  language: AnalysisProseLanguage,
+  timeZone: string
+): BuildAnalysisPromptInput['news'] {
+  const slice = selectNewsPromptFacts({
+    facts: (snapshot.facts ?? []) as Parameters<typeof selectNewsPromptFacts>[0]['facts'],
+    asOf: snapshot.asOf,
+    ...(snapshot.trigger === undefined ? {} : { trigger: snapshot.trigger }),
+    citableEvidenceRefIds: (snapshot.evidenceRefs ?? []).map(ref => ref.evidenceRefId)
+  })
+  return {
+    facts: slice.facts,
+    isMarketFact: fact => isMarketReading(fact as Parameters<typeof isMarketReading>[0]),
+    isCalendarFact,
+    observedAtText: fact => newsObservedAtText(fact, { timeZone, language })
+  }
+}
+
 /** 能力 `validateOutput` 的信封 → 产品线结果；保留旧 `finalizeValidation` 读取的 `rule`/`detail` 口径。 */
-export function validationResultForLine(verdict: AnalysisValidationVerdict<unknown>): AnalysisLineValidationResult {
+export function validationResultForLine(
+  verdict: AnalysisValidationVerdict<unknown>,
+  news?: Readonly<{ identityLine?: string; language?: AnalysisProseLanguage }>
+): AnalysisLineValidationResult {
   if (verdict.ok) {
+    const value = verdict.output
+    const isNewsBody = typeof value === 'object' && value !== null
+      && ['what', 'reading', 'outlook', 'gaps'].every(key => key in value)
+    const newsParagraphs = isNewsBody
+      ? toSummaryParagraphs(value as Parameters<typeof toSummaryParagraphs>[0], news?.language ?? 'zh-CN')
+      : undefined
+    const identityLine = news?.identityLine
     return {
       ok: true,
-      value: verdict.output,
+      value,
       redactions: verdict.redactions ?? [],
       ...(verdict.notApplicable === undefined
         ? {}
         : { notApplicable: verdict.notApplicable as readonly AnalysisRuleNotApplicable[] }),
-      ...(verdict.contentNotes === undefined ? {} : { contentNotes: verdict.contentNotes })
+      ...(verdict.contentNotes === undefined ? {} : { contentNotes: verdict.contentNotes }),
+      ...(newsParagraphs === undefined
+        ? {}
+        : {
+          ...(identityLine === undefined ? {} : { identityLine }),
+          paragraphs: identityLine === undefined
+            ? newsParagraphs
+            : { ...newsParagraphs, summary: withNewsIdentityLine(newsParagraphs.summary, identityLine) }
+        })
     }
   }
   return {
@@ -202,6 +258,7 @@ export function createProductHooksRunDriver<
     frozen: TFrozen
     context: TContext
     hooks: AnalysisCapabilityHooks
+    spec: AnalysisPromptSpec
     significanceSignals?: readonly unknown[]
   }>) => Omit<BuildAnalysisPromptInput, 'spec'>
   validationResultOf: (input: Readonly<{
@@ -224,11 +281,12 @@ export function createProductHooksRunDriver<
     freezeEvidence: entry => input.productDriver.freezeEvidence(entry),
     prepareContext: entry => input.productDriver.prepareContext(entry),
     snapshotOf: input.snapshotOf,
-    promptInputOf: ({ run, frozen, context, hooks }) => input.promptInputOf({
+    promptInputOf: ({ run, frozen, context, hooks, spec }) => input.promptInputOf({
       run,
       frozen,
       context,
       hooks,
+      spec,
       ...(pendingSignificance.has(run.id) ? { significanceSignals: pendingSignificance.get(run.id)! } : {})
     }),
     validationResultOf: ({ run, frozen, context, hooks, raw, verdict }) => input.validationResultOf({

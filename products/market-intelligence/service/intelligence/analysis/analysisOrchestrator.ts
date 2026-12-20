@@ -504,12 +504,17 @@ export function createAnalysisOrchestrator(
     timeZone: deps.timeZone,
     ...(deps.getLanguage === undefined ? {} : { getLanguage: deps.getLanguage }),
     snapshotOf: frozen => frozen.snapshot,
-    promptInputOf: ({ frozen, context, significanceSignals }) => promptInputForHooks({
+    promptInputOf: ({ frozen, context, significanceSignals, spec }) => promptInputForHooks({
       frozen,
       context,
+      spec,
+      timeZone: deps.timeZone(),
       ...(significanceSignals === undefined ? {} : { significanceSignals })
     }),
-    validationResultOf: ({ verdict }) => validationResultForLine(verdict)
+    validationResultOf: ({ verdict, context }) => validationResultForLine(verdict, {
+      ...(context.newsRule === undefined ? {} : { identityLine: context.newsRule.identityLine }),
+      ...(context.proseLanguage === undefined ? {} : { language: context.proseLanguage })
+    })
   })
   return createAnalysisRunEngine(ports, driver)
 }

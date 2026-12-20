@@ -12,6 +12,7 @@ import type { MarketAnalysisReadableNames } from '@platform/ai/analysis-run/cont
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { derivativesAnalysisHookContributions } from '@capabilities/derivatives'
 import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
+import { intelligenceAnalysisHookContributions } from '@capabilities/intelligence'
 import { analysisProfileTexts, resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 
 import {
@@ -105,7 +106,9 @@ describe('S2 assembly adapters', () => {
       },
       significanceSignals: [{
         kind: 'provider-surprise', titleKey: 'x', metric: 'y', value: 1, expectedValue: 2
-      }]
+      }],
+      spec: { promptVersion: 'v1', outputSchemaVersion: 3, sections: [] },
+      timeZone: 'UTC'
     })
     expect(promptInput.snapshot).toBe(withChange)
     expect(promptInput.language).toBe('zh-CN')
@@ -250,8 +253,10 @@ describe('S2 assembly adapters', () => {
       now: () => String(runJson.run.queuedAt),
       timeZone: () => 'Asia/Shanghai',
       snapshotOf: frozen => frozen.snapshot,
-      promptInputOf: ({ frozen, significanceSignals }) => promptInputForHooks({
+      promptInputOf: ({ frozen, significanceSignals, spec }) => promptInputForHooks({
         frozen,
+        spec,
+        timeZone: 'Asia/Shanghai',
         context: {
           profile: resolveAnalysisProfileForTrigger(
             runJson.run.triggerKey,
@@ -301,8 +306,10 @@ describe('S2 assembly adapters', () => {
       now: () => '2026-12-21T00:02:00.000Z',
       timeZone: () => 'Asia/Shanghai',
       snapshotOf: frozen => frozen.snapshot,
-      promptInputOf: ({ run, frozen, significanceSignals }) => promptInputForHooks({
+      promptInputOf: ({ run, frozen, significanceSignals, spec }) => promptInputForHooks({
         frozen,
+        spec,
+        timeZone: 'Asia/Shanghai',
         context: {
           profile: resolveAnalysisProfileForTrigger(
             run.triggerKey,
@@ -326,5 +333,52 @@ describe('S2 assembly adapters', () => {
       })
       expect(messages, goldenCase.id).toEqual(messagesByCase[goldenCase.id])
     }
+  })
+
+  it('news-switched identity injects news prompt material through the real assembly and matches golden', async () => {
+    const goldenDir = join(process.cwd(), 'capabilities/intelligence/analysis/__fixtures__/golden')
+    const input = JSON.parse(readFileSync(join(goldenDir, 'input.golden.json'), 'utf8')) as Readonly<{
+      run: AnalysisRun
+      snapshot: EvidenceSnapshot
+      proseLanguage: 'zh-CN' | 'en-US'
+      timeZone: string
+    }>
+    const goldenMessages = JSON.parse(
+      readFileSync(join(goldenDir, 'messages.golden.json'), 'utf8')
+    ) as readonly unknown[]
+    const registry = createAnalysisHookRegistry()
+    for (const hook of assembleAnalysisCapabilityHooks(intelligenceAnalysisHookContributions)) registry.register(hook)
+    const productDriver = fakeProductDriver() as unknown as AnalysisRunDriver<
+      HooksPromptFrozen & { snapshot: EvidenceSnapshot },
+      { mark: string },
+      { ok: boolean; errorCode?: string }
+    >
+    const driver = createProductHooksRunDriver({
+      registry,
+      productDriver,
+      now: () => input.snapshot.asOf,
+      timeZone: () => input.timeZone,
+      getLanguage: async () => input.proseLanguage,
+      snapshotOf: frozen => frozen.snapshot,
+      promptInputOf: ({ frozen, significanceSignals, spec }) => promptInputForHooks({
+        frozen,
+        spec,
+        timeZone: input.timeZone,
+        context: {},
+        ...(significanceSignals === undefined ? {} : { significanceSignals })
+      }),
+      validationResultOf: ({ verdict }) => validationResultForLine(verdict),
+      switchedIdentities: [{ capabilityId: 'intelligence', analysisId: 'news-sentiment' }]
+    })
+    const messages = await driver.buildMessages({
+      run: input.run,
+      frozen: {
+        snapshot: input.snapshot,
+        withChange: input.snapshot as never,
+        proseLanguage: input.proseLanguage
+      },
+      context: { mark: 'hook' }
+    })
+    expect(messages).toEqual(goldenMessages)
   })
 })
