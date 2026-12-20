@@ -398,14 +398,14 @@
   intelligenceOpenInterestClient}.ts`（实现与用例已迁入本包 `ui/read/`，产品旧路径壳已在 B4/A9 删除，
   `pages/intelligence/index.tsx` 直接经 `@capabilities/derivatives/ui` 取）。
   这些是产品看板/通知的读口接线；到期随产品页与通用信号/通知机制收口。
-- **产品侧回归用例**：`desktop/features/industry/cockpit/*.test.*`（25 个）与
-  `desktop/features/industry/positioning/*.test.*`（18 个）、`service/intelligence/signals/{openInterestSignalNotifier,
-  fundingSignFlipNotifier,moduleSignalQuery}.test.ts`（前两条 notifier 直接单元用例已迁入本包；产品保留
-  `signalNotificationMerging.test.ts` / `signalNotificationSentences.test.ts` 集成回归）、
-  `analysis/analysisSessionProfilesPositioning.test.ts`、
-  `public-query/openInterestFacts.prompt.test.ts`（产品提示词规则，不随投影迁包），以及
-  `contracts/derivativesPackageManifest.test.ts`、`contracts/derivativesSettingsEquivalence.test.tsx`。
-  它们测产品挂载/旧屏等价，留在产品侧；搬可见面时不得删。
+- **产品侧回归用例**：`desktop/features/industry/cockpit` 与 `positioning` 的 UI 用例、
+  `desktop/features/industry/shared/signalAnalysisSentence.test.ts` 已迁入本包 `ui/{cockpit,positioning,analysis}/`；
+  产品侧只剩产品装配/契约/集成回归：`desktop/pages/intelligence/positioningFigureRowGate.test.ts`、
+  `service/intelligence/store/positioningWorkLogWiring.test.ts`、
+  `service/intelligence/analysis-runtime/analysisSessionProfilesPositioning.test.ts`、
+  `contracts/derivativesPackageManifest.test.ts`，以及共享信号/通知/工具 asOf 集成用例
+  （`signals/moduleSignalQuery.test.ts`、`signalNotificationMerging.test.ts`、`signalNotificationSentences.test.ts`、
+  `agent-capabilities/readDashboardFactHandlers.asOf.test.ts` 等）。它们测产品装配，留在产品侧；搬可见面时不得删。
 - **产品旧路径转发壳（B4/A9 后剩余）**：桌面 UI/hooks/clients 的旧壳
   `desktop/features/industry/cockpit/useCockpitQuote.ts`、
   `desktop/pages/intelligence/{useDashboardOpenInterest,useDashboardFundingRateHistory,futuresCrowdingRowState}.ts`、
