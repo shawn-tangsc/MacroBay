@@ -44,6 +44,22 @@ export * from './run/engine'
 export * from './run/hooksAnalysisDriver'
 export * from './run/goldenConformance'
 export * from './run/enqueue'
+export {
+  createInitialMarketAnalysisRequest,
+  createGroupCorrectionRequest,
+  initialMarketAnalysisRequestPolicy
+} from './run/requestInitialMarketAnalysis'
+export type {
+  InitialAnalysisCandidate,
+  InitialAnalysisEnqueue,
+  InitialAnalysisEnqueueInput,
+  InitialAnalysisRequestDeps,
+  InitialAnalysisRequestOptions,
+  InitialAnalysisRequestRefusal,
+  InitialAnalysisRequestRepository
+} from './run/requestInitialMarketAnalysis'
+export { createSignalAnalysisEntry, signalBatchOversizedReasonCode, signalGroupMergeKey } from './run/requestSignalAnalysis'
+export type { SignalGroupMergeKeyRules } from './run/requestSignalAnalysis'
 export * from './line/registry'
 export * from './validation/shapeGuards'
 export * from './validation/printedNumbers'

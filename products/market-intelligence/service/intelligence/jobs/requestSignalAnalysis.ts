@@ -1,9 +1,12 @@
+/**
+ * 产品薄装配：信号分析入口形状已迁入 `@platform/ai/analysis-run/run/requestSignalAnalysis`；
+ * 这里只保留本产品的策略（原因码表、版本）、模块锚（组键）与能力公开入口的绑定。
+ */
 import type { EventGroupType, ModuleSignal, ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { signalTriggerKey } from '@capabilities/briefing/browser'
 import { itemIdOfStoryKey } from '@capabilities/intelligence'
 import type { JobRuntime } from '@platform/jobs'
 import {
-  createSignalAnalysisRequest as platformCreateSignalAnalysisRequest,
   queuedReasonCodeOf as platformQueuedReasonCodeOf,
   type SignalAnalysisFreezeJob,
   type SignalAnalysisOutcome as PlatformSignalAnalysisOutcome,
@@ -12,6 +15,12 @@ import {
   type SignalAnalysisRequest as PlatformSignalAnalysisRequest,
   type SignalAnalysisService as PlatformSignalAnalysisService
 } from '@platform/ai/analysis-run/run/signalAnalysisRequest'
+import {
+  createSignalAnalysisEntry,
+  signalBatchOversizedReasonCode as platformSignalBatchOversizedReasonCode,
+  signalGroupMergeKey as platformSignalGroupMergeKey,
+  type SignalGroupMergeKeyRules
+} from '@platform/ai/analysis-run/run/requestSignalAnalysis'
 
 import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
@@ -24,27 +33,11 @@ import { queuedSignalEvidence, type SignalWithWindow } from '@products/market-in
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 
-/**
- * 最后一跳的接收端：把一条模块信号变成一次可排队的分析。
- *
- * 机制在平台 `platform/ai/analysis-run/run/signalAnalysisRequest`；这个文件只保留产品侧策略、
- * 端口接线与旧导出，保证现有调用方和用例不变。行先写、后入队：入队失败立刻把这一行翻成
- * `skipped` + `signal-freeze-unavailable`——没花出去的调用不能算花掉。
- *
- * 不在这里做的事：不判阈值、不判去重、不判额度、不做单飞以外的合并（由扫描层/闸门负责）。
- */
-
 export type SignalAnalysisRequest = PlatformSignalAnalysisRequest<SignalWithWindow, EventGroupType>
 export type SignalAnalysisOutcome = PlatformSignalAnalysisOutcome
 export type SignalAnalysisService = PlatformSignalAnalysisService<SignalWithWindow, EventGroupType>
 
-/**
- * 一批信号的证据超过 `maximumMemberKeys` 时的具名原因（2026-12-02）。
- *
- * 这一行是**兜底留痕**：切批之后不该再出现；出现就等于「切批被改坏」或「有人又拼了一个超大批次」，
- * 时间轴上要能读到这句话，而不是像当天那样连一行都没有。
- */
-export const signalBatchOversizedReasonCode = 'signal-batch-oversized' as const
+export const signalBatchOversizedReasonCode = platformSignalBatchOversizedReasonCode
 
 const queuedRuleReasonCodes: readonly Readonly<{ moduleId: string; ruleIdPrefix: string; code: string }>[] = Object.freeze([
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'sharp-move', code: 'market-state-sharp-move' }),
@@ -83,7 +76,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     productId: 'market-intelligence',
     title: 'Freeze signal analysis snapshot'
   })
-  return platformCreateSignalAnalysisRequest<SignalWithWindow, EventGroupType>({
+  return createSignalAnalysisEntry<SignalWithWindow, EventGroupType>({
     repository: deps.repository as unknown as SignalAnalysisRepositoryPort<EventGroupType>,
     jobRuntime: deps.jobRuntime,
     now: deps.now,
@@ -113,22 +106,25 @@ export function createSignalAnalysisRequest(deps: Readonly<{
   })
 }
 
+const mergeKeyRules: SignalGroupMergeKeyRules = {
+  mergeKeyPrefix: signalAnalysisPolicy.mergeKeyPrefix,
+  anchorOf: (moduleId, { storyKey, releaseKey }) => {
+    const story = typeof storyKey === 'string' && storyKey.startsWith('story:') ? storyKey : undefined
+    if (moduleId === 'news-sentiment' && story !== undefined) return story
+    const release = typeof releaseKey === 'string' && releaseKey.trim().length > 0 ? releaseKey.trim() : undefined
+    if (moduleId === 'macro-calendar' && release !== undefined) return release
+    return undefined
+  }
+}
+
 /**
  * 组键：`<前缀>|<模块 id>|<锚>`。
  *
- * 锚有两档，按模块定：
- * - **舆情**：锚是**哪一条新闻**（信号自己的去重键 `story:<日>:<itemId>`），一条新闻一个组。
- * - **日历发布**：锚是这场发布自己的键（`eventKey`），首份与复盘自然同组、换一场就是新组。
- * - **其余模块**：锚是 UTC 日（一天一组，行为不变）。
+ * 锚有两档，按模块定：舆情按哪一条新闻、日历发布按哪场发布自己的键，其余模块按 UTC 日。
  */
 export function signalGroupMergeKey(moduleId: string, observedAt: string, storyKey?: string, releaseKey?: string): string {
-  const story = typeof storyKey === 'string' && storyKey.startsWith('story:') ? storyKey : undefined
-  if (moduleId === 'news-sentiment' && story !== undefined) {
-    return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, story].join('|')
-  }
-  const release = typeof releaseKey === 'string' && releaseKey.trim().length > 0 ? releaseKey.trim() : undefined
-  if (moduleId === 'macro-calendar' && release !== undefined) {
-    return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, release].join('|')
-  }
-  return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, observedAt.slice(0, 10)].join('|')
+  return platformSignalGroupMergeKey(moduleId, observedAt, mergeKeyRules, {
+    ...(storyKey === undefined ? {} : { storyKey }),
+    ...(releaseKey === undefined ? {} : { releaseKey })
+  })
 }
