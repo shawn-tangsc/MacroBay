@@ -96,4 +96,5 @@ export {
   type MarketOpenRuntimePorts
 } from './analysis/sessionOpenSnapshot'
 export { validateSessionOpenOutput } from './analysis/sessionOpenValidate'
+export { marketOpenSessionSlotChangeHash } from './analysis/sessionSlotSignificance'
 export { buildSessionOpenWorkRecord } from './analysis/sessionOpenWorkRecord'
