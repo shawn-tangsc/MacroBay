@@ -11,15 +11,12 @@ import {
 import { dashboardFactCapabilities } from './dashboardFactCapabilities'
 import { newsQueryCapabilities } from './newsQueryCapabilities'
 import { releaseLookupCapabilities } from './releaseLookupCapability'
-import { priceCandlesCapabilities } from './priceCandlesCapability'
 import { rosterCapabilities } from './rosterCapability'
 import {
   calendarStateInputSchema,
   calendarStateOutputSchema,
   crossAssetSnapshotInputSchema,
   crossAssetSnapshotOutputSchema,
-  dashboardFeedStatusInputSchema,
-  dashboardFeedStatusOutputSchema,
   dailyPulseInputSchema,
   dailyPulseOutputSchema,
   latestConclusionInputSchema,
@@ -312,19 +309,6 @@ export const intelligenceAgentCapabilities = [
     maxOutputBytes: READ_OUTPUT_BYTES
   },
   {
-    id: 'get_dashboard_feed_status',
-    domain: 'operations',
-    kind: 'read',
-    title: { 'zh-CN': '看板来源状态', 'en-US': 'Dashboard feed status' },
-    description:
-      '读取看板来源状态条所需的逐源事实：是否启用、是否已保存凭据、最近成功时间与最近的终态失败码。限制：只返回布尔值与枚举码，不返回 provider 原文、请求 URL 或密钥；某源从未成功时 lastSuccessAtMs 缺席，不带默认时间。',
-    inputSchema: dashboardFeedStatusInputSchema,
-    outputSchema: dashboardFeedStatusOutputSchema,
-    handlerId: 'market-intelligence.get-dashboard-feed-status',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
     id: 'describe_intelligence_capabilities',
     domain: 'operations',
     kind: 'discovery',
@@ -416,6 +400,6 @@ export const intelligenceAgentCapabilities = [
     maxOutputBytes: READ_OUTPUT_BYTES
   },
   ...dashboardFactCapabilities, ...releaseLookupCapabilities, ...newsQueryCapabilities,
-  ...rosterCapabilities, ...priceCandlesCapabilities
+  ...rosterCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

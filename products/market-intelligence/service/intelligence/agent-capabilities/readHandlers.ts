@@ -172,14 +172,6 @@ export async function handleGetCrossAssetSnapshot(
   return { state: 'available', window: range, snapshot, interface: interfaceStatus, caveats: [] }
 }
 
-export async function handleGetDashboardFeedStatus(
-  _input: unknown,
-  deps: ReadHandlerDeps
-): Promise<unknown> {
-  const feeds = await deps.intelligenceModule.dashboardFeedStatus.status()
-  return { state: feeds.length > 0 ? 'available' : 'empty', feeds }
-}
-
 /** The newest published judgement at or before `asOf`; no analysis run, no briefing write. */
 export async function handleGetLatestConclusion(
   input: unknown,

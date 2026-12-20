@@ -140,3 +140,13 @@ export {
   macroMarketSnapshotTool,
   setMacroMarketSnapshotToolReader
 } from './tools/macroMarketSnapshotTool'
+export {
+  handleGetPriceCandles,
+  priceCandlesTool,
+  setPriceCandlesToolAccess
+} from './tools/priceCandlesTool'
+export {
+  dashboardFeedStatusTool,
+  handleGetDashboardFeedStatus,
+  setDashboardFeedStatusToolReader
+} from './tools/dashboardFeedStatusTool'

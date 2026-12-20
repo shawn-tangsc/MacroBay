@@ -407,34 +407,6 @@ export const crossAssetSnapshotOutputSchema = {
   }
 } as const
 
-export const dashboardFeedStatusInputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {}
-} as const
-
-export const dashboardFeedStatusOutputSchema = {
-  type: 'object',
-  required: ['state', 'feeds'],
-  properties: {
-    state: stateSchema,
-    feeds: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['sourceId', 'enabled', 'hasCredential'],
-        properties: {
-          sourceId: { type: 'string' },
-          enabled: { type: 'boolean' },
-          hasCredential: { type: 'boolean' },
-          lastSuccessAtMs: { type: 'integer' },
-          failureCode: { type: 'string' }
-        }
-      }
-    }
-  }
-} as const
-
 export const describeCapabilitiesInputSchema = {
   type: 'object',
   additionalProperties: false,

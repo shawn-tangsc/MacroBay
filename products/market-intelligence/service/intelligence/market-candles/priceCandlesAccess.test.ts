@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { handleGetPriceCandles } from '../agent-capabilities/readPriceCandlesHandler'
-import { createPriceCandlesAccess } from '@capabilities/market-watch'
+import {
+  createPriceCandlesAccess,
+  handleGetPriceCandles as capabilityHandler,
+  setPriceCandlesToolAccess
+} from '@capabilities/market-watch'
 
 /**
  * 端到端：**生产链路真的走到**「按需取一段 K 线」这一条，而不是判据自己成立。
@@ -17,7 +20,18 @@ const DAY = 86_400_000
 const NOW = Date.parse('2026-12-12T12:00:00Z')
 const dirs: string[] = []
 
-afterEach(() => { while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true }) })
+afterEach(() => {
+  setPriceCandlesToolAccess(undefined)
+  while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true })
+})
+
+const handleGetPriceCandles = (
+  input: unknown,
+  deps: { priceCandles: ReturnType<typeof createPriceCandlesAccess> }
+) => {
+  setPriceCandlesToolAccess(deps.priceCandles)
+  return capabilityHandler(input)
+}
 
 function barsBody(): unknown {
   const values: Record<string, string>[] = []

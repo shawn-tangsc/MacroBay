@@ -7,10 +7,10 @@ import { marketIntelligenceProductManifest } from '../../../product.manifest'
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
     // 42 = 41 + `get_news_material`（2026-12-13 巳蛇直接问申猴要某条新闻的判读素材：只读、一行一个字段）。
-    expect(intelligenceAgentCapabilities).toHaveLength(38)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(38)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(38)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(31)
+    expect(intelligenceAgentCapabilities).toHaveLength(36)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(36)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(36)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(29)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
@@ -18,9 +18,11 @@ describe('intelligence agent capability catalog', () => {
 
   it('keeps the four capability-declared tools in the combined agent view', () => {
     expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual([
+      'get_dashboard_feed_status',
       'get_macro_market_snapshot',
       'get_macro_rates_snapshot',
       'get_policy_path',
+      'get_price_candles',
       'get_square_hot_topics'
     ])
     expect(allIntelligenceAgentCapabilities).toHaveLength(42)

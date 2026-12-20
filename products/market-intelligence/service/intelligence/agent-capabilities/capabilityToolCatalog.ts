@@ -15,9 +15,18 @@ export type AllIntelligenceCapabilityId =
   | (typeof intelligenceAgentCapabilities)[number]['id']
   | CapabilityAgentToolId
 
+/**
+ * Capability tools carry no product-facing discovery domain in their platform metadata.
+ * Keep the one non-query grouping here while the product's discovery view is still
+ * served from the legacy catalog.
+ */
+const capabilityToolDomains: Readonly<Record<string, IntelligenceAgentCapability['domain']>> = {
+  get_dashboard_feed_status: 'operations'
+}
+
 export const capabilityAgentToolCapabilities: readonly IntelligenceAgentCapability[] = capabilityTools.map((tool) => ({
   id: tool.toolName,
-  domain: 'query',
+  domain: capabilityToolDomains[tool.toolName] ?? 'query',
   kind: tool.metadata.readOnly ? 'read' : 'write',
   title: tool.metadata.title ?? { 'zh-CN': tool.toolName, 'en-US': tool.toolName },
   description: tool.metadata.description,

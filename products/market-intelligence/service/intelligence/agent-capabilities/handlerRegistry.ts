@@ -34,7 +34,6 @@ import {
   handleDescribeIntelligenceCapabilities,
   handleGetCalendarState,
   handleGetCrossAssetSnapshot,
-  handleGetDashboardFeedStatus,
   handleGetDailyPulse,
   handleGetLatestConclusion,
   handleGetIntelligenceTimeline,
@@ -49,8 +48,11 @@ import {
   type ReadHandlerDeps
 } from './readHandlers'
 import { handleGetAgentRoster } from './readRosterHandler'
-import { handleGetPriceCandles } from './readPriceCandlesHandler'
-import { createPriceCandlesAccess, type PriceCandlesAccess } from '@capabilities/market-watch'
+import {
+  createPriceCandlesAccess,
+  setDashboardFeedStatusToolReader,
+  setPriceCandlesToolAccess
+} from '@capabilities/market-watch'
 import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 import {
   handleGetCapitalConditionsSnapshot,
@@ -76,7 +78,6 @@ export type IntelligenceAgentToolHandlerDeps = {
 }
 
 type HandlerFactoryDeps = {
-  priceCandles: PriceCandlesAccess
   newsMaterials?: (itemId: string) => import('@capabilities/intelligence').NewsMaterialReadResult
   jobRuntime: JobRuntime
   intelligenceModule: IntelligenceModule
@@ -117,9 +118,6 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_news_material: read(handleGetNewsMaterial),
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
-  // 按需取一段 K 线：行情的唯一出口（其他 Bot 要美股历史只走这里，不各自打第三方）。
-  get_price_candles: read(handleGetPriceCandles),
-  get_dashboard_feed_status: read(handleGetDashboardFeedStatus),
   get_agent_roster: read(handleGetAgentRoster),
   get_capital_conditions_snapshot: read(handleGetCapitalConditionsSnapshot),
   get_fear_greed_snapshot: read(handleGetFearGreedSnapshot),
@@ -184,6 +182,8 @@ export function registerIntelligenceAgentToolHandlers(
     profileStore: { resolveProfile: (providerId) => deps.intelligenceModule.sourceProfileStore.resolveProfile(providerId) },
     credentialStore: { getByRef: (credentialRef) => deps.intelligenceModule.sourceCredentials.getByRef(credentialRef) }
   })
+  setPriceCandlesToolAccess(priceCandles)
+  setDashboardFeedStatusToolReader(() => deps.intelligenceModule.dashboardFeedStatus.status())
 
   const registeredHandlerIds = new Set<string>()
   for (const capability of intelligenceAgentCapabilities) {
@@ -197,7 +197,7 @@ export function registerIntelligenceAgentToolHandlers(
     }
     const guarded: GuardedHandler = wrapProductToolHandler({
       capability,
-      handle: factory({ priceCandles, ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps }),
+      handle: factory({ ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps }),
       actionRules: intelligenceWriteActionRules[capability.id]
     })
     if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
@@ -225,7 +225,6 @@ function adapter(handlerId: string): HandlerFactory {
 function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown>): HandlerFactory {
   return (deps) => (input) =>
     handle(input, {
-      priceCandles: deps.priceCandles,
       jobRuntime: deps.jobRuntime,
       intelligenceModule: deps.intelligenceModule,
       ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }),

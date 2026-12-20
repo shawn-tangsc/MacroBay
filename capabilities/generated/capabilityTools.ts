@@ -6,7 +6,9 @@ import type { ProductAgentToolHandler } from '@platform/ai/product-tools/product
 import { squareHotTopicsTool as capabilityToolMetadata0 } from "@capabilities/intelligence/tools/squareHotTopicsTool"
 import { macroRatesSnapshotTool as capabilityToolMetadata1 } from "@capabilities/macro-research/tools/macroRatesSnapshotTool"
 import { policyPathTool as capabilityToolMetadata2 } from "@capabilities/macro-research/tools/policyPathTool"
-import { macroMarketSnapshotTool as capabilityToolMetadata3 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
+import { priceCandlesTool as capabilityToolMetadata3 } from "@capabilities/market-watch/tools/priceCandlesTool"
+import { dashboardFeedStatusTool as capabilityToolMetadata4 } from "@capabilities/market-watch/tools/dashboardFeedStatusTool"
+import { macroMarketSnapshotTool as capabilityToolMetadata5 } from "@capabilities/market-watch/tools/macroMarketSnapshotTool"
 
 export type GeneratedCapabilityTool = Readonly<{
   capabilityId: string
@@ -36,8 +38,20 @@ export const capabilityTools = [
   },
   {
     capabilityId: "market-watch",
-    toolName: "get_macro_market_snapshot",
+    toolName: "get_price_candles",
     metadata: capabilityToolMetadata3,
+    loadHandler: () => import("@capabilities/market-watch/tools/priceCandlesTool").then((module) => module.handleGetPriceCandles)
+  },
+  {
+    capabilityId: "market-watch",
+    toolName: "get_dashboard_feed_status",
+    metadata: capabilityToolMetadata4,
+    loadHandler: () => import("@capabilities/market-watch/tools/dashboardFeedStatusTool").then((module) => module.handleGetDashboardFeedStatus)
+  },
+  {
+    capabilityId: "market-watch",
+    toolName: "get_macro_market_snapshot",
+    metadata: capabilityToolMetadata5,
     loadHandler: () => import("@capabilities/market-watch/tools/macroMarketSnapshotTool").then((module) => module.handleGetMacroMarketSnapshot)
   }
 ] as const satisfies readonly GeneratedCapabilityTool[]

@@ -73,9 +73,9 @@ describe('intelligence agent handler registry', () => {
     expect(result.domains[0].domain).toBe('operations')
     expect(result.domains[0].capabilities.map((capability) => capability.id)).toEqual([
       'get_operations_health',
-      'get_dashboard_feed_status',
       'describe_intelligence_capabilities',
-      'operate_intelligence_source'
+      'operate_intelligence_source',
+      'get_dashboard_feed_status'
     ])
     expect(result.domains[0].capabilities[0].title).toBe('Operations health')
     expect(result.domains[0].capabilities[0].requiredFields).toEqual([])

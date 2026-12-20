@@ -58,6 +58,18 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
     Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const }),
     Object.freeze({
+      id: 'get_price_candles',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/priceCandlesTool.ts', export: 'priceCandlesTool' }),
+      handler: Object.freeze({ module: './tools/priceCandlesTool.ts', export: 'handleGetPriceCandles' })
+    }),
+    Object.freeze({
+      id: 'get_dashboard_feed_status',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/dashboardFeedStatusTool.ts', export: 'dashboardFeedStatusTool' }),
+      handler: Object.freeze({ module: './tools/dashboardFeedStatusTool.ts', export: 'handleGetDashboardFeedStatus' })
+    }),
+    Object.freeze({
       id: 'get_macro_market_snapshot',
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/macroMarketSnapshotTool.ts', export: 'macroMarketSnapshotTool' }),

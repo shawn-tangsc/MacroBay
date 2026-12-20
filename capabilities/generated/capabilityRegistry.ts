@@ -848,6 +848,30 @@ export const capabilityRegistry = [
           "access": "public"
         },
         {
+          "id": "get_price_candles",
+          "access": "public",
+          "tool": {
+            "module": "./tools/priceCandlesTool.ts",
+            "export": "priceCandlesTool"
+          },
+          "handler": {
+            "module": "./tools/priceCandlesTool.ts",
+            "export": "handleGetPriceCandles"
+          }
+        },
+        {
+          "id": "get_dashboard_feed_status",
+          "access": "public",
+          "tool": {
+            "module": "./tools/dashboardFeedStatusTool.ts",
+            "export": "dashboardFeedStatusTool"
+          },
+          "handler": {
+            "module": "./tools/dashboardFeedStatusTool.ts",
+            "export": "handleGetDashboardFeedStatus"
+          }
+        },
+        {
           "id": "get_macro_market_snapshot",
           "access": "public",
           "tool": {
