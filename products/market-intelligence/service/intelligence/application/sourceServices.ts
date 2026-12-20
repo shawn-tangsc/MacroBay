@@ -1,16 +1,16 @@
 import './dataSourcePortBindings'
 
 /**
- * 产品侧对 data-sources 通用服务的装配：16 个包装函数机制已迁
- * `@capabilities/data-sources/application/sourceServices`，这里只注册产品的默认读口
+ * 产品侧对 data-sources 通用服务的装配：带默认读口的服务包装机制已迁
+ * `@capabilities/data-sources`（`configureSourceServices`/`sourceServices`），这里只注入产品的默认读口
  * （目录/来源读口、投影输入、provider 查找）并保留原导出名与函数签名。
  */
-import { registerSourceServiceDefaults, sourceServices } from '@capabilities/data-sources'
+import { configureSourceServices } from '@capabilities/data-sources'
 import { getProvider } from './providerRegistry'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 import { productSourceProjectionInputWithCalendar as productSourceProjectionInput } from './sourceProjectionCalendarInput'
 
-registerSourceServiceDefaults({
+const sourceServices = configureSourceServices({
   catalog: productSourceCatalogReader,
   sourceItems: productSourceItemReader,
   projectionInput: productSourceProjectionInput,

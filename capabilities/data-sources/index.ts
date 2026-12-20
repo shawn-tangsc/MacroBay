@@ -202,9 +202,9 @@ export {
   type SourceApplicabilitySeeds
 } from './application/sourceCatalogApplicability'
 export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'
-export { createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
+export { createConfiguredProviderRegistry, createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
 export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'
-export { registerSourceServiceDefaults, requireSourceServiceDefaults, sourceServices, type SourceServiceDefaults } from './application/sourceServices'
+export { configureSourceServices, registerSourceServiceDefaults, requireSourceServiceDefaults, sourceServices, type SourceServiceDefaults } from './application/sourceServices'
 export * from './contracts/jobIds'
 export {
   DATA_SOURCES_NOTIFICATION_EVENT_IDS,
@@ -215,6 +215,14 @@ export { dataSourcesNotificationEvents } from './notifications/events'
 export { planIntelligenceReevaluation, type IntelligenceReevaluationPlan, type IntelligenceReevaluationTrigger } from './application/intelligenceReevaluation'
 export { createIntelligenceReplayService, type IntelligenceReplayPipeline, type IntelligenceReplayService, type IntelligenceReplaySummary } from './application/intelligenceReplayService'
 export { readHealth, type SourceHealthReaderDeps, type SourceHealthView } from './application/sourceHealthReader'
+export {
+  createIntelligenceSourcesService,
+  type IntelligenceSourcesService
+} from './application/intelligenceSourcesService'
+export type {
+  IntelligenceSourcesPipelinePort, IntelligenceSourcesServiceDeps, SourceWriteFailureViewLike
+} from './application/intelligenceSourcesTypes'
+export { createDefaultProfileForDefinition } from './application/intelligenceSourcesConfigSurface'
 
 export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
 
@@ -245,3 +253,12 @@ export {
 export { createSourceIssueWiring } from './application/sourceIssueWiring'
 
 export { buildSourceCoverage, type IntelligenceSourceCoverageAction, type IntelligenceSourceCoverageView, type IntelligenceSourceProductionState } from './application/intelligenceSourceCoverage'
+
+export {
+  CREDENTIAL_PROBE_MAX_BODY_BYTES,
+  createCredentialedProviderProbes,
+  narwhalOutcome,
+  type CredentialedProviderProbe,
+  type CredentialedProviderProbeDeps,
+  type CredentialedProviderProbeSource
+} from './application/credentialedProviderProbes'

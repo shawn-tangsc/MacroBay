@@ -1,6 +1,8 @@
 import { providerLinks } from './providerLinks'
 import { providerSites } from './providerSites'
 import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceDefinition } from './providerRegistryTypes'
+import { agentRegistry, panelRegistry } from './activationRegistry'
+import { currentSourceRegistry } from './sourceRegistry'
 
 /**
  * 数据源注册表的**查询/聚合机制**（通用，不含具体数据）：
@@ -50,5 +52,21 @@ export function createProviderRegistry(input: ProviderRegistryInput): ProviderRe
     getProvider: (providerId: string) => providerRegistry.find((provider) => provider.providerId === providerId),
     getAgent: (agentId: string) => input.agents.find((agent) => agent.agentId === agentId),
     getPanel: (panelId: string) => input.panels.find((panel) => panel.panelId === panelId)
+  })
+}
+
+/**
+ * 装配默认注册表：源项取当前注入的源注册表（产品/平台启动时 configureSourceRegistry 填入），
+ * 激活分组取本包默认表；产品旧入口只调这一个函数并转发结果。
+ */
+export function createConfiguredProviderRegistry(input: Readonly<{
+  sourceItems?: Readonly<Record<string, readonly SourceDefinition[]>>
+  agents?: readonly AgentDefinition[]
+  panels?: readonly PanelDefinition[]
+}> = {}): ProviderRegistry {
+  return createProviderRegistry({
+    sourceItems: input.sourceItems ?? currentSourceRegistry().providerSourceItems,
+    agents: input.agents ?? agentRegistry,
+    panels: input.panels ?? panelRegistry
   })
 }

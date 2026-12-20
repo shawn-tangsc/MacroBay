@@ -28,6 +28,12 @@ export function registerSourceServiceDefaults(defaults: SourceServiceDefaults): 
   currentDefaults = defaults
 }
 
+/** 装配层注入默认读口并取回带默认读口的服务对象（唯一装配缝，产品旧入口只转发结果）。 */
+export function configureSourceServices(defaults: SourceServiceDefaults) {
+  registerSourceServiceDefaults(defaults)
+  return sourceServices
+}
+
 export function requireSourceServiceDefaults(): SourceServiceDefaults {
   if (currentDefaults === undefined) {
     throw new Error('data-sources: source-service-defaults-not-registered')
