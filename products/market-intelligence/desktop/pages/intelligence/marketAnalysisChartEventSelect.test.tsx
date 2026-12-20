@@ -10,7 +10,7 @@ import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
 import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
-import type { SelectedCalendarEvent } from './selectedCalendarEvent'
+import type { SelectedCalendarEvent } from '@capabilities/event-watch/ui'
 import { DASHBOARD_SOURCE_MODULES } from '../../settings/intelligence-sources/dashboardSourceModules'
 
 /**

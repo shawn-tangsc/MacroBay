@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { marketEventOf } from './useCalendarMonthReleases'
+import { marketEventOf } from '@capabilities/event-watch/ui'
 
 /**
  * 抽屉小月历的事件对象**不再自己推 coverage**：宿主（标准表那一路）读回来是什么，这里就是什么。

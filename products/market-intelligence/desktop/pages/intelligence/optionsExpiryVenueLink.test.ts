@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {providerDefinitions } from '../../../service/intelligence/application/providerRegistry'
-import { deribitOptionsUrl, optionsExpiryVenueCurrencies } from './optionsExpiryVenueLink'
+import { deribitOptionsUrl, optionsExpiryVenueCurrencies } from '@capabilities/event-watch/ui'
 
 /**
  * 详情里那颗外链的地址**只有一处**（用户 2026-11-26：详情里要有能直接打开过去的链接）。

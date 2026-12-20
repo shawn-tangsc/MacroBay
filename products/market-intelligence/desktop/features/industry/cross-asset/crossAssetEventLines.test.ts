@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { crossAssetEventLinePolicy, crossAssetEventLines, optionsExpiryEventNameKey, type CrossAssetEventLineSource } from '@capabilities/market-watch/ui'
-import { optionsExpiryEventKey } from '../../../pages/intelligence/optionsExpiryDayCopy'
+import { optionsExpiryEventKey } from '@capabilities/event-watch/ui'
 import { productText } from '../../../shared/i18n/productText'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 

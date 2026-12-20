@@ -1,6 +1,6 @@
 import { productText } from '../../shared/i18n/productText'
 import { marketWatchText } from '@capabilities/market-watch/ui'
-import type { DashboardEconomicCalendarState } from './dashboardEconomicCalendarModel'
+import type { DashboardEconomicCalendarState } from '@capabilities/event-watch/ui'
 
 /** 看板跨资产面板的文案：归 market-watch 能力包，产品表不再留副本。 */
 export function dashboardCrossAssetText(language: 'zh-CN' | 'en-US') {

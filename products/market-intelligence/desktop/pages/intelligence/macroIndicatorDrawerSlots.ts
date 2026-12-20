@@ -27,7 +27,7 @@ import { CalendarDayDetailLayers as ProductCalendarDayDetailLayers } from './Cal
 import { DayStatusRows } from './DayStatusRows'
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { OxDivisionBlock as ProductOxDivisionBlock } from './OxDivisionBlock'
-import { useCalendarDrawerPosition } from './useCalendarDrawerPosition'
+import { useCalendarDrawerPosition } from '@capabilities/event-watch/ui'
 import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
 import { useCalendarDayBackfillEntry as useProductCalendarDayBackfillEntry } from '../../features/macro/economic-calendar/CalendarDayBackfillEntry'
 import { resolveProductTextKey, useProductTextKey } from '../../shared/i18n/productTextKey'
@@ -35,12 +35,12 @@ import { productText } from '../../shared/i18n/productText'
 import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { mergeCalendarDaySources } from '../../features/macro/economic-calendar/unmappedCalendarMerge'
 import { holidayMarkersCopy } from './macroIndicatorDrawerText'
-import { optionsExpiryCopyForDay } from './optionsExpiryForDay'
+import { optionsExpiryCopyForDay } from '@capabilities/event-watch/ui'
 import {
   optionsExpiryTierCopy,
   type OptionsExpiryDayCopy,
   type OptionsExpiryTierCopy
-} from './optionsExpiryDayCopy'
+} from '@capabilities/event-watch/ui'
 
 /**
  * 编译期核对（W3 第⑥层 ④b-1/④b-2）：产品侧的原类型必须与能力包注入面的结构别名一致

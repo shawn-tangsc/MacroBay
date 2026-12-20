@@ -20,7 +20,7 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MacroCalendarEventContextResult } from '../../../service/intelligence/public-query/macroCalendarEventContextQuery'
-import { formatCalendarEventFactContext } from './calendarEventFactContext'
+import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
 
 type Props = {
   text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']

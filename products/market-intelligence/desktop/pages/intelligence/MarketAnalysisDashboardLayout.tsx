@@ -32,7 +32,7 @@ import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'
 import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
 import { detailTriggerNow } from './analysisDetailTrigger'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
-import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from './selectedCalendarEvent'
+import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from '@capabilities/event-watch/ui'
 import './marketAnalysisWorkspace.css'
 /**
  * 布局契约（断点、抽屉边与宽度、两档类型名）抽到同目录 `marketAnalysisLayoutContract.ts`：

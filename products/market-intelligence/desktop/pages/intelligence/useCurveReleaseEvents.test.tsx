@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurveReleaseEvents } from './useCurveReleaseEvents'
+import { useCurveReleaseEvents } from '@capabilities/event-watch/ui'
 import type { PolicyPathReading } from '@capabilities/macro-research'
 
 type Read = (month: string, asOf: string) => Promise<readonly unknown[] | null>

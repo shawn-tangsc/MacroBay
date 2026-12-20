@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
-import { useCalendarDrawerPosition, type CalendarDrawerPosition } from './useCalendarDrawerPosition'
+import { useCalendarDrawerPosition, type CalendarDrawerPosition } from '@capabilities/event-watch/ui'
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined

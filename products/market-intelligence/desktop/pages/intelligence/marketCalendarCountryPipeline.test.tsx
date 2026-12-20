@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import { CalendarEventRow } from '../../features/macro/economic-calendar/CalendarEventRow'
 import type { CalendarEventItem } from '@capabilities/event-watch/ui'
-import { marketEventOf } from './useCalendarMonthReleases'
+import { marketEventOf } from '@capabilities/event-watch/ui'
 import { dayGroups } from '@capabilities/macro-research/ui'
 
 /**

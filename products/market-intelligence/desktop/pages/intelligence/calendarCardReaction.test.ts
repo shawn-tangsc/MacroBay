@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CrossAssetId } from '@capabilities/market-watch/browser'
-import { attachReactions, createCalendarCardReactionReader, reactionAnchors, reactionReturns, calendarCardReactionPolicy } from './calendarCardReaction'
+import { attachReactions, createCalendarCardReactionReader, reactionAnchors, reactionReturns, calendarCardReactionPolicy } from '@capabilities/event-watch/ui'
 import type { CalendarCardProjection, CalendarCardRow } from '@capabilities/event-watch/ui'
 
 /**

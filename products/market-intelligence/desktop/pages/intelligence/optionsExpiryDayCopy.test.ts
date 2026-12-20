@@ -6,7 +6,7 @@ import { optionsExpirySchedulePolicy } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
 import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTierCopy, optionsExpiryTotalCopy,
-  type OptionsExpiryDayCopy } from './optionsExpiryDayCopy'
+  type OptionsExpiryDayCopy } from '@capabilities/event-watch/ui'
 
 /**
  * 期权到期那一行的取键与数字：四态各出各的词，`available` 才出两条腿。

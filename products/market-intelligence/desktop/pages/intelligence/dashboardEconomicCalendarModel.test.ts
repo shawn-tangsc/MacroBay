@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
-import { selectDashboardEconomicCalendarMonth } from './dashboardEconomicCalendarModel'
+import { selectDashboardEconomicCalendarMonth } from '@capabilities/event-watch/ui'
 
 const asOf = '2026-08-05T00:00:00.000Z'
 const query = { month: '2026-08', asOf }

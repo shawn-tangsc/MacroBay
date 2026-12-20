@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { formatCalendarEventFactContext } from './calendarEventFactContext'
+import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
 
 const text = { factsHeading: '系统当前事实', factsUnavailable: '系统当前没有这条事件的数据，请勿据此推断', factsPartial: '以下事实不完整，缺失处请直说缺失', factsEvidence: '证据引用' }
 // The contract's fact is `{ factId, metric, value }`; the formatter prints only `metric value`, so the

@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { useCalendarCardData } from '@capabilities/event-watch/ui'
 import { calendarCardDataRuntime } from './calendarCardDataRuntime'
-import type { CalendarCardReaction } from './calendarCardReaction'
+import type { CalendarCardReaction } from '@capabilities/event-watch/ui'
 
 /**
  * 卡片取数的接线：日历两条路线 + 「±30 分」那一次跨资产读。

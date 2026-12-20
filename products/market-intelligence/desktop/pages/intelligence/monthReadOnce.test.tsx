@@ -3,11 +3,11 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 import { readMonthOnce, resetMonthReadOnce } from '@capabilities/event-watch/ui'
 import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
 import { calendarCardDataRuntime } from './calendarCardDataRuntime'
-import { useCalendarMonthReleases, type CalendarMonthReleases } from './useCalendarMonthReleases'
+import { useCalendarMonthReleases, type CalendarMonthReleases } from '@capabilities/event-watch/ui'
 
 /**
  * 同一个月的读**只发一次**（Chief 2026-11-26）：卡片与抽屉要的是同一份月页。

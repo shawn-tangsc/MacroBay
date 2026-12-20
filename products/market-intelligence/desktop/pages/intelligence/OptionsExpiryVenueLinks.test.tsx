@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { OptionsExpiryVenueLinks } from './OptionsExpiryVenueLinks'
+import { OptionsExpiryVenueLinks } from '@capabilities/event-watch/ui'
 
 /**
  * 到期详情块底那一行外链（用户 2026-11-26）。判据四件：

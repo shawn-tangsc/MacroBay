@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { chartEventSelection, chartEventSelectionPolicy, openEventDetailThenRecord } from './selectedCalendarEvent'
+import { chartEventSelection, chartEventSelectionPolicy, openEventDetailThenRecord } from '@capabilities/event-watch/ui'
 import type { CrossAssetEventLine, CrossAssetEventLineEvent } from '@capabilities/market-watch/ui'
 
 /**
