@@ -118,6 +118,25 @@ describe('validateSessionOpenOutput', () => {
     expect(validate(output)).toMatchObject({ ok: false, rule: 'prose-number-citation' })
   })
 
+  it('settleContent: true turns a content problem into contentNotes and still returns ok', () => {
+    const output = validOutput()
+    output.conclusion.summary = '过去 24 小时 BTC 涨 2.83%，资金面同向。'
+    const verdict = validateSessionOpenOutput({
+      run: run(),
+      now: '2026-12-20T00:00:00.000Z',
+      timeZone: 'Asia/Shanghai',
+      snapshot: snapshot(),
+      output,
+      settleContent: true
+    })
+    expect(verdict).toMatchObject({ ok: true })
+    if (verdict.ok) {
+      expect(verdict.contentNotes).toEqual([
+        { rule: 'prose-number-citation', detail: 'prose-number-not-in-snapshot' }
+      ])
+    }
+  })
+
   it('rejects a claim that cites evidence not in the snapshot', () => {
     const output = validOutput()
     output.supportingEvidence = [{ statement: '不存在的证据。', evidenceRefId: 'mi-ev-missing' }]

@@ -146,14 +146,15 @@ export function validateSessionOpenOutput(input: AnalysisValidateContext): Analy
       // 第一轮不要求 sessionPlan：第二轮补齐后由编排器合并，再按形状判。
       requireSessionPlan: false
     },
-    { settleContent: false }
+    { settleContent: input.settleContent === true }
   )
   if (verdict.ok) {
     return {
       ok: true,
       output: verdict.value,
       ...(verdict.redactions === undefined ? {} : { redactions: verdict.redactions }),
-      ...(verdict.notApplicable === undefined ? {} : { notApplicable: verdict.notApplicable })
+      ...(verdict.notApplicable === undefined ? {} : { notApplicable: verdict.notApplicable }),
+      ...(verdict.contentNotes === undefined ? {} : { contentNotes: verdict.contentNotes })
     }
   }
   return {
