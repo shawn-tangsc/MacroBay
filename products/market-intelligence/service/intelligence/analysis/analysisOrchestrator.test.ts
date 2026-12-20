@@ -47,7 +47,7 @@ describe('analysisOrchestrator', () => {
     expect(marketOpen.triggerKeys?.some(item => item.prefix === 'schedule.asia.open')).toBe(true)
   })
 
-  it('已交贡献的身份逐个按方法采用能力 base，未交的方法保留产品过渡兜底，槽位随身份合并', () => {
+  it('能力贡献直接装配为完整 base，槽位随身份合并', () => {
     const registry = createProductAnalysisHookRegistry()
     createAnalysisOrchestrator({
       repository: createRepository(),
@@ -55,7 +55,7 @@ describe('analysisOrchestrator', () => {
       now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
     }, { hookRegistry: registry })
     const definitions = registry.definitions()
-    expect(definitions).toHaveLength(10)
+    expect(definitions).toHaveLength(9)
     for (const contribution of capabilityAnalysisHookContributions) {
       const key = `${contribution.capabilityId}/${contribution.analysisKind}/${contribution.analysisId}`
       const hook = definitions.find(item =>

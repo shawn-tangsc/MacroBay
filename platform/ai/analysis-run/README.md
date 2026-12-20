@@ -37,9 +37,9 @@ A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/
 - `validateOutput(input)`：返回 `AnalysisValidationVerdict`（结构/领域校验与证据引用规则）；不判发布闸门。
 - 可选 `buildConclusion(input)`（`AnalysisConclusionHook`，含 `notification`、`triggerOriginCategory`）与 `buildWorkRecord(input)`（`AnalysisWorkRecordHook`），只产内容，发送/写库走平台公共 API。
 
-装配规则：产品编排器按 canonical 身份建基础钩子，若同身份贡献提供 `base`（可只提供已实现的部分方法），`selectAnalysisCapabilityHookBase` 按方法覆盖产品过渡基础钩子、未实现的方法由兜底补齐；随后用 `mergeAnalysisHookSlots` 合并槽位。这样能力可以分步交付 `matchTrigger`/`buildPrompt`/`buildSnapshot`/`validateOutput`。所有 `base` 方法仍不得 import 产品代码（能力内只走本包与 `@platform` 公开入口）。
+装配规则：8 个能力的四方法交齐后，产品编排器用 `assembleAnalysisCapabilityHooks` 直接装配完整钩子；缺方法或同身份重复贡献 fail-closed，`triggerKeys` 等槽位随身份合并。能力测试与分步交付仍可使用 `selectAnalysisCapabilityHookBase` / `mergeAnalysisHookSlots`。所有 `base` 方法不得 import 产品代码（能力内只走本包与 `@platform` 公开入口）。
 
-**当前过渡态（2026-12-20）**：各能力已交的 `base` 已按上述规则并入 `AnalysisHookRegistry`（方法级覆盖、槽位合并、同身份唯一、未知/重复贡献 fail-closed），但运行器尚未切到由 `base.buildPrompt`/`base.buildSnapshot`/`base.validateOutput` 驱动；运行期仍由产品 `AnalysisRunDriver` 的过渡实现执行。切换与删产品兜底按 §4.1.14 的删除顺序：八个能力四项交齐且 golden 对拍绿后，装配切能力 base，再删产品 `analysisModelPrompt`/`marketAnalysisLine`/`analysisLineRegistry` 兜底实现与 `analysisOrchestrator` 的产品 base 选择。
+**当前过渡态（2026-12-20）**：产品 `analysisOrchestrator` 里的过渡基础钩子（产品兜底 `matchTrigger`/`buildPrompt`/`buildSnapshot`/`validateOutput`）与旧 canonical 身份表已删除，`AnalysisHookRegistry` 直接由 8 个能力的完整 `base` 装配（9 个贡献身份）；运行器尚未切到由 `base.buildPrompt`/`base.buildSnapshot`/`base.validateOutput` 驱动，运行期仍由产品 `AnalysisRunDriver` 执行。下一步按 §4.1.14：切运行器到能力 base 后删产品 `analysisModelPrompt`/`marketAnalysisLine`/`analysisLineRegistry` 兜底实现，最后 A9 删产品 `analysis/` 适配器。
 
 ### 能力运行时注入（`configure<Capability>Runtime`）
 

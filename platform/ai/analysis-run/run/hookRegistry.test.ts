@@ -5,6 +5,7 @@ import {
   AnalysisHookAmbiguousError,
   AnalysisTriggerOriginAmbiguousError,
   analysisCapabilityContributionFor,
+  assembleAnalysisCapabilityHooks,
   createAnalysisHookRegistry,
   mergeAnalysisCapabilityHookContributions,
   mergeAnalysisHookSlots,
@@ -186,5 +187,24 @@ describe('AnalysisHookRegistry', () => {
     }])).toThrow(/analysis-hook-contribution-unknown-identity/u)
     expect(() => mergeAnalysisCapabilityHookContributions([base], [contribution, { ...contribution }]))
       .toThrow(/analysis-hook-contribution-duplicate/u)
+  })
+
+  it('四方法完整的贡献可直接装配；缺方法或重复身份 fail-closed', () => {
+    const full = hooksOf('assembled', 'manual.assembled')
+    const contribution = {
+      capabilityId: full.capabilityId,
+      analysisKind: full.analysisKind,
+      analysisId: full.analysisId,
+      slots: { triggerKeys: [{ prefix: 'manual.', category: 'manual' }] }
+    }
+    const [hook] = assembleAnalysisCapabilityHooks([{ ...contribution, base: full }])
+    expect(hook?.matchTrigger({ triggerKey: 'manual.assembled' })).toMatchObject({ analysisId: 'assembled' })
+    expect(hook?.triggerKeys).toEqual(contribution.slots.triggerKeys)
+    expect(() => assembleAnalysisCapabilityHooks([{ ...contribution, base: { matchTrigger: full.matchTrigger } }]))
+      .toThrow(/analysis-hook-base-incomplete/u)
+    expect(() => assembleAnalysisCapabilityHooks([
+      { ...contribution, base: full },
+      { ...contribution, base: full }
+    ])).toThrow(/analysis-hook-contribution-duplicate/u)
   })
 })

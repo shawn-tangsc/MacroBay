@@ -57,6 +57,29 @@ export function mergeAnalysisHookSlots<TOutput>(
 const capabilityIdentityKey = (identity: Readonly<{ capabilityId: string; analysisKind: string; analysisId: string }>): string =>
   `${identity.capabilityId}/${identity.analysisKind}/${identity.analysisId}`
 
+/** 能力四方法交齐后，直接按贡献装配完整钩子；缺方法或同身份重复即 fail-closed。 */
+export function assembleAnalysisCapabilityHooks<TOutput = unknown>(
+  contributions: readonly AnalysisCapabilityHookContribution<TOutput>[]
+): readonly AnalysisCapabilityHooks<TOutput>[] {
+  const seen = new Set<string>()
+  return contributions.map((contribution) => {
+    const key = capabilityIdentityKey(contribution)
+    if (seen.has(key)) throw new Error(`analysis-hook-contribution-duplicate: ${key}`)
+    seen.add(key)
+    const base = contribution.base as Readonly<Record<string, unknown>> | undefined
+    const missing = (['matchTrigger', 'buildPrompt', 'buildSnapshot', 'validateOutput'] as const)
+      .filter(method => typeof base?.[method] !== 'function')
+    if (missing.length > 0) throw new Error(`analysis-hook-base-incomplete: ${key}:${missing.join(',')}`)
+    return {
+      capabilityId: contribution.capabilityId,
+      analysisKind: contribution.analysisKind,
+      analysisId: contribution.analysisId,
+      ...contribution.slots,
+      ...contribution.base
+    } as AnalysisCapabilityHooks<TOutput>
+  })
+}
+
 /** 同身份的贡献只有一条；重复即装配错，直接拒绝。 */
 export function analysisCapabilityContributionFor(
   identity: Readonly<{ capabilityId: string; analysisKind: string; analysisId: string }>,

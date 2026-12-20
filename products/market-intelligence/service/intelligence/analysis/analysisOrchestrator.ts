@@ -24,22 +24,18 @@ import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import {
-  ANALYSIS_CAPABILITY_IDENTITIES,
   frozenEvidenceForRun,
-  isAnalysisCapabilityIdentityMatch,
-  type AnalysisCapabilityIdentity,
   type FrozenRunEvidence
 } from './analysisOrchestratorDeps'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
-import { analysisCapabilityContributionFor, mergeAnalysisCapabilityHookContributions } from '@platform/ai/analysis-run/run/hookRegistry'
+import { assembleAnalysisCapabilityHooks } from '@platform/ai/analysis-run/run/hookRegistry'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
 import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
-import type { AnalysisCapabilityHookBase, AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
-import type { AnalysisValidationVerdict } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry, selectAnalysisCapabilityHookBase } from '@platform/ai/analysis-run/run/hookRegistry'
+import type { AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
+import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
@@ -83,85 +79,8 @@ type OrchestratorRunContext = Readonly<{
 
 type ProductAnalysisDriver = AnalysisRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
 
-function productAnalysisHooksOf(driver: ProductAnalysisDriver): readonly AnalysisCapabilityHooks[] {
-  const hooksFor = (
-    identity: AnalysisCapabilityIdentity,
-    contribution: AnalysisCapabilityHookContribution | undefined
-  ): AnalysisCapabilityHooks => {
-    const productBase: AnalysisCapabilityHookBase = {
-    matchTrigger: (input) => isAnalysisCapabilityIdentityMatch(identity, input, contribution)
-      ? {
-        capabilityId: identity.capabilityId,
-        analysisKind: identity.analysisKind,
-        analysisId: identity.analysisId,
-        ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId })
-      }
-      : undefined,
-    async buildSnapshot(input) {
-      const frozen = await driver.freezeEvidence({ run: input.run })
-      if (frozen.state === 'failed') throw new Error(frozen.failureCode)
-      return frozen.frozen.withChange
-    },
-    async buildPrompt(input) {
-      const frozen = await driver.freezeEvidence({ run: input.run })
-      if (frozen.state === 'failed') throw new Error(frozen.failureCode)
-      const prepared = await driver.prepareContext({ run: input.run, frozen: frozen.frozen })
-      if (prepared.state === 'failed') throw new Error(prepared.errorCode)
-      const messages = await driver.buildMessages({ run: input.run, frozen: frozen.frozen, context: prepared.context })
-      return {
-        profileId: prepared.context.lineContext.profile?.id,
-        promptVersion: prepared.context.line.promptVersion,
-        skillVersion: prepared.context.line.skillVersion,
-        outputSchemaVersion: prepared.context.line.outputSchemaVersion,
-        systemRules: prepared.context.newsRule === undefined ? [] : [prepared.context.newsRule.rule],
-        sections: messages.map((message, index) => ({ id: `${message.role}-${index}`, text: String(message.content) })),
-        outputContract: prepared.context.lineContext.profile?.text
-      }
-    },
-    async validateOutput(input): Promise<AnalysisValidationVerdict<unknown>> {
-      const frozen = await driver.freezeEvidence({ run: input.run })
-      if (frozen.state === 'failed') {
-        return { ok: false, errorCode: frozen.failureCode, detailCode: frozen.failureCode }
-      }
-      const prepared = await driver.prepareContext({ run: input.run, frozen: frozen.frozen })
-      if (prepared.state === 'failed') {
-        return { ok: false, errorCode: prepared.errorCode, detailCode: prepared.errorCode }
-      }
-      const verdict = driver.validateOutput({
-        run: input.run,
-        frozen: frozen.frozen,
-        context: prepared.context,
-        raw: JSON.stringify(input.output),
-        settleContent: false
-      })
-      if (verdict.ok) {
-        return {
-          ok: true,
-          output: verdict.value,
-          ...(verdict.redactions === undefined ? {} : { redactions: verdict.redactions }),
-          ...(verdict.notApplicable === undefined ? {} : { notApplicable: verdict.notApplicable })
-        }
-      }
-      return {
-        ok: false,
-        errorCode: verdict.errorCode,
-        detailCode: verdict.detail ?? verdict.rule ?? verdict.errorCode,
-        ...(verdict.rule === undefined ? {} : { rule: verdict.rule }),
-        ...(verdict.detail === undefined ? {} : { detail: verdict.detail })
-      }
-    }
-    }
-    const selected = selectAnalysisCapabilityHookBase(productBase, contribution)
-    return {
-      capabilityId: identity.capabilityId,
-      analysisKind: identity.analysisKind,
-      analysisId: identity.analysisId,
-      ...selected
-    }
-  }
-  const base = ANALYSIS_CAPABILITY_IDENTITIES.map((identity) =>
-    hooksFor(identity, analysisCapabilityContributionFor(identity, capabilityAnalysisHookContributions)))
-  return mergeAnalysisCapabilityHookContributions(base, capabilityAnalysisHookContributions)
+function productAnalysisHooksOf(): readonly AnalysisCapabilityHooks[] {
+  return assembleAnalysisCapabilityHooks(capabilityAnalysisHookContributions)
 }
 
 export function createAnalysisOrchestrator(
@@ -577,7 +496,7 @@ export function createAnalysisOrchestrator(
   }
 
   if (options.hookRegistry !== undefined) {
-    for (const hooks of productAnalysisHooksOf(driver)) options.hookRegistry.register(hooks)
+    for (const hooks of productAnalysisHooksOf()) options.hookRegistry.register(hooks)
   }
   return createAnalysisRunEngine(ports, driver)
 }

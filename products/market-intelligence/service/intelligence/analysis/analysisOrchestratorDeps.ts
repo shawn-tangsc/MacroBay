@@ -73,10 +73,6 @@ import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import type {
-  AnalysisCapabilityHookContribution,
-  AnalysisTriggerInput
-} from '@platform/ai/analysis-run/contracts/hooks'
 
 
 export type AnalysisOrchestratorDeps = Readonly<{
@@ -306,80 +302,4 @@ export function createRunTermination(deps: RunTerminationDeps): Readonly<{
       return { status: terminal, errorCode }
     }
   })
-}
-
-/** 各能力分析的 canonical 身份（capabilityId / analysisKind / analysisId）；产品装配按它建基础钩子。 */
-export type AnalysisCapabilityIdentity = Readonly<{
-  capabilityId: string
-  analysisKind: 'market' | 'news'
-  analysisId: string
-}>
-
-const identityOf = (
-  capabilityId: string,
-  analysisKind: 'market' | 'news',
-  analysisId: string
-): AnalysisCapabilityIdentity => Object.freeze({ capabilityId, analysisKind, analysisId })
-
-export const ANALYSIS_CAPABILITY_IDENTITIES: readonly AnalysisCapabilityIdentity[] = Object.freeze([
-  identityOf('market-open', 'market', 'session-open'),
-  identityOf('market-watch', 'market', 'market-state'),
-  identityOf('funds-ledger', 'market', 'capital'),
-  identityOf('derivatives', 'market', 'open-interest'),
-  identityOf('derivatives', 'market', 'funding-rate'),
-  identityOf('sentiment', 'market', 'fear-greed'),
-  identityOf('macro-research', 'market', 'ust-rates'),
-  identityOf('event-watch', 'market', 'macro-calendar'),
-  identityOf('intelligence', 'market', 'news-sentiment'),
-  identityOf('intelligence', 'news', 'news-sentiment')
-])
-
-function identityKey(identity: AnalysisCapabilityIdentity): string {
-  return `${identity.capabilityId}/${identity.analysisKind}/${identity.analysisId}`
-}
-
-const IDENTITY_BY_KEY = new Map(ANALYSIS_CAPABILITY_IDENTITIES.map(identity => [identityKey(identity), identity]))
-
-const MODULE_IDENTITY_KEY: Readonly<Record<string, string>> = Object.freeze({
-  'market-state': 'market-watch/market/market-state',
-  'ust-rates': 'macro-research/market/ust-rates',
-  'macro-calendar': 'event-watch/market/macro-calendar',
-  'fear-greed': 'sentiment/market/fear-greed',
-  capital: 'funds-ledger/market/capital',
-  'etf-flows': 'funds-ledger/market/capital',
-  'open-interest': 'derivatives/market/open-interest',
-  'funding-rate': 'derivatives/market/funding-rate',
-  'news-sentiment': 'intelligence/market/news-sentiment'
-})
-
-/** 触发输入 → canonical 身份；认不出返回 undefined（不猜）。 */
-export function analysisCapabilityIdentityOfTrigger(input: AnalysisTriggerInput): AnalysisCapabilityIdentity | undefined {
-  if (input.analysisKind === 'news' || input.triggerKey.startsWith('news.')) {
-    return IDENTITY_BY_KEY.get('intelligence/news/news-sentiment')
-  }
-  const triggerKey = input.triggerKey
-  const moduleId = input.moduleId
-    ?? (triggerKey.startsWith('signal.') ? triggerKey.split('.')[1] : undefined)
-  if (moduleId !== undefined) {
-    const mapped = MODULE_IDENTITY_KEY[moduleId]
-    if (mapped !== undefined) return IDENTITY_BY_KEY.get(mapped)
-  }
-  if (triggerKey.startsWith('schedule.')) return IDENTITY_BY_KEY.get('market-open/market/session-open')
-  if (triggerKey.startsWith('calendar.')) return IDENTITY_BY_KEY.get('event-watch/market/macro-calendar')
-  if (triggerKey.startsWith('manual.')) return IDENTITY_BY_KEY.get('market-open/market/session-open')
-  return undefined
-}
-
-/** 这个基础钩子的身份是否承接本次触发（canonical 表优先，能力声明的前缀/自定义分类补充）。 */
-export function isAnalysisCapabilityIdentityMatch(
-  identity: AnalysisCapabilityIdentity,
-  input: AnalysisTriggerInput,
-  contribution: AnalysisCapabilityHookContribution | undefined
-): boolean {
-  const resolved = analysisCapabilityIdentityOfTrigger(input)
-  if (resolved !== undefined && identityKey(resolved) === identityKey(identity)) return true
-  if (contribution?.slots.triggerKeys?.some(declaration =>
-    input.triggerKey === declaration.prefix || input.triggerKey.startsWith(declaration.prefix))) return true
-  if (contribution?.slots.triggerOrigin?.(input) !== undefined) return true
-  return false
 }
