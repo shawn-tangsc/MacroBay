@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
 import { buildAnalysisSnapshotHash } from './analysisHash'
-import { nextSummaryVersionOf } from './analysisSummaryVersion'
+import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 
 /**
  * 版本号是「这一组第几份记录」，不是「首屏那一份的第几版」（用户 2026-12-09 补回归）。
