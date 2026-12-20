@@ -23,10 +23,10 @@ import {
   createOpenInterestRefreshService,
   createPerpetualPositioningSqliteStore,
   createSignalledFundingSignFlipRefresh,
-  createSignalledOpenInterestRefresh
+  createSignalledOpenInterestRefresh,
+  queryFundingRateHistoryAsync,
+  queryOpenInterestHistoryAsync
 } from '@capabilities/derivatives'
-import { queryOpenInterestHistoryAsync } from './public-query/openInterestHistoryQuery'
-import { queryFundingRateHistoryAsync } from './public-query/fundingRateHistoryQuery'
 import { etfFlowAnomalyHandoff, notifyEtfCapitalFlowUpdates, notifyStablecoinCapitalUpdate } from '@capabilities/funds-ledger'
 import { createMacroMarketRuntime } from '@capabilities/market-watch'
 import type { MacroMarketStore } from '@capabilities/market-watch'
