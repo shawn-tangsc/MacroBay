@@ -2,19 +2,20 @@ import type { JobRuntime } from '@platform/jobs'
 
 import {
   createMarketHistoryRetention,
+  createRawRecordRetentionTarget,
+  logRawRecordRetention,
   marketHistoryRetentionPolicy,
   registerMarketHistoryRetentionJob,
+  type BarRetentionCutoffs,
   type MarketHistoryRetentionResult,
+  type RawRecordStore,
   type RetainedStore
-} from './marketHistoryRetentionJob'
-import { analysisConclusionCutoffIso } from './analysisConclusionRetention'
-import { analysisIoCutoffs, logAnalysisIoRetention } from './analysisIoRetention'
-import { analysisTriggerLedgerCutoffIso } from './analysisTriggerLedgerRetention'
-import { predictionLedgerCutoffIso } from './predictionLedgerRetention'
-import type { BarRetentionCutoffs } from '@capabilities/data-sources'
+} from '@capabilities/data-sources'
+import { analysisConclusionCutoffIso } from '@platform/ai/analysis-run/retention/analysisConclusionRetention'
+import { analysisIoCutoffs, logAnalysisIoRetention } from '@platform/ai/analysis-run/retention/analysisIoRetention'
+import { analysisTriggerLedgerCutoffIso } from '@platform/ai/analysis-run/retention/analysisTriggerLedgerRetention'
+import { predictionLedgerCutoffIso } from '@platform/ai/analysis-run/retention/predictionLedgerRetention'
 import { createNewsSentimentRetentionTarget } from '@capabilities/intelligence'
-import { createRawRecordRetentionTarget, logRawRecordRetention } from '@capabilities/data-sources'
-import type { RawRecordStore } from '@capabilities/data-sources'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 export type RetentionStoreId = keyof typeof marketHistoryRetentionPolicy.stores

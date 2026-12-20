@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MARKET_HISTORY_RETENTION_JOB_ID } from './marketHistoryRetentionJob'
+import { MARKET_HISTORY_RETENTION_JOB_ID } from '@capabilities/data-sources'
 import { logRetentionStoreSkip, registerMarketRetention, type RetentionStoreSkip } from './registerMarketRetention'
 
 /**
