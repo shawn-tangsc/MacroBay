@@ -64,9 +64,10 @@ describe('analysisOrchestrator', () => {
         && item.analysisId === contribution.analysisId)
       expect(hook, key).toBeDefined()
       for (const method of ['matchTrigger', 'buildPrompt', 'buildSnapshot', 'validateOutput'] as const) {
-        const provided = contribution.base?.[method]
-        if (provided === undefined) expect(typeof hook![method], `${key}.${method} 兜底`).toBe('function')
-        else expect(hook![method], `${key}.${method} 能力 base`).toBe(provided)
+        const provided = (contribution.base as Readonly<Record<string, unknown>> | undefined)?.[method]
+        const selected = (hook as Readonly<Record<string, unknown>>)[method]
+        if (provided === undefined) expect(typeof selected, `${key}.${method} 兜底`).toBe('function')
+        else expect(selected, `${key}.${method} 能力 base`).toBe(provided)
       }
       if (contribution.slots.triggerKeys !== undefined) {
         expect(hook!.triggerKeys, `${key}.triggerKeys`).toEqual(contribution.slots.triggerKeys)
