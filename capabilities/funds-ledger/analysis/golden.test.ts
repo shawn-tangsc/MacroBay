@@ -136,12 +136,10 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
       expect(spec.skillVersion).toBe('funds-skill-v1')
       expect(spec.outputSchemaVersion).toBe(3)
       expect(spec.readableNames?.metric?.['etf-net-flow-20d-usd']?.['zh-CN']).toBe('ETF 20 日累计净流入')
-      expect(spec.systemRules?.join('\n')).toContain('单日不算趋势')
-      expect(spec.systemRules?.join('\n')).toContain('两条腿分开')
       expect(spec.systemRules?.some(rule => rule.includes('共享硬规则'))).toBe(false)
-      // 旧领域规则 6 段逐字照搬切前 golden（旧 system 第 71/72/73/75/76/77 行），顺序不变。
+      // 旧领域规则 7 段逐字照搬切前 golden（旧 system 第 62/71/74/75/76/77/78 行），顺序不变。
       const oldSystem = read<readonly Readonly<{ role: string; content: string }>[]>(`${testCase.id}.messages.json`)[0]!.content.split('\n')
-      const oldRules = [71, 72, 73, 75, 76, 77].map(lineNumber => oldSystem[lineNumber - 1]!)
+      const oldRules = [62, 71, 74, 75, 76, 77, 78].map(lineNumber => oldSystem[lineNumber - 1]!)
       const positions = oldRules.map(rule => (spec.systemRules ?? []).indexOf(rule))
       expect(positions.every(position => position >= 0)).toBe(true)
       expect([...positions].sort((left, right) => left - right)).toEqual(positions)

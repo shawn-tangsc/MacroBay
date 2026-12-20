@@ -29,7 +29,7 @@
 测试与实现同目录放置；测试文件名即 `*.test.ts(x)`，不占生产名额。数据型夹具只有
 `sources/fixtures/defillama-chains-sample.json`、`etf/fixtures/zeroxrouter-{btc,eth}-flow-history-structural.json`，
 以及 `analysis/__fixtures__/golden/` 下不手写的 S2 切前 golden 夹具（`snapshot.json`、`index.json`、
-`capital.*` 与 `etf-flows.*` 的 run/messages/validateOutput/records 共 10 文件）。
+`capital.*` 与 `etf-flows.*` 的 run/messages/validateOutput/records 与切前词表 `vocabulary.json` 共 11 文件）。
 
 ## 公开入口（三个代码入口 + `settings/` 目录）
 

@@ -98,48 +98,20 @@ function profileSection(): string {
   ].join('\n')
 }
 
-/** 资金面的领域规则（三步分析方式与窗口口径）；与 `capitalQuestions` 同源同义。 */
-const capitalRulesZh =
-  '资金面分析固定三步，顺序不许跳：'
-  + '① 流向：稳定币与 ETF 两条腿分开说，各带美元金额与自己的数据日，不合成一条总资金流；'
-  + '某条腿没读到就写这条腿没拿到，不许用另一条腿替代。'
-  + '② 持续性：单日不算趋势，1 日变化只做脚注；稳定币看 7 日与 30 日，ETF 看 3 日、5 日与 20 日；'
-  + '长窗口与当日同向才叫持续，长窗口没跟上写一次性，两个窗口方向相反写来回摆；'
-  + '每个窗口带自己的数据日，缺窗口写缺口，不许拿更短的窗口顶替'
-  + '（1 日不许顶 7 日，3 日不许顶 5 日，5 日不许顶 20 日）。'
-  + '③ 背离：有价格读数就必须判，同向一句带过，背离单独说清是哪条读数与价格反向；'
-  + '已经给出的背离判定直接引用，不自己再算；没有价格读数就写这次没有背离判定。'
-  + '最后动作只追到上面三步的读数，不写点位、不写仓位百分比；不预测价格。'
-
-const capitalRulesEn =
-  'Funds analysis is three fixed steps, in order: '
-  + '1. Flows: state the stablecoin leg and the ETF leg separately, each with USD amounts and its own data date; never merge them into one total flow. '
-  + 'When one leg was not read, say so for that leg and never stand in with the other leg. '
-  + '2. Persistence: one day is never a trend; the one-day move is a footnote. '
-  + 'The stablecoin windows are 7- and 30-day, the ETF windows are 3-, 5- and 20-day. '
-  + 'Persistent means a long window points the same way as the latest day; when it does not, say one-off; opposite directions mean swinging back and forth. '
-  + 'Every window carries its own data date; a missing window is a gap, and a shorter window never stands in for a longer one '
-  + '(one day cannot stand in for seven, three days for five, five days for twenty). '
-  + '3. Divergence: whenever a price reading is given, judge it; agreement gets one sentence, a divergence is stated on its own naming which reading runs against price. '
-  + 'Quote a divergence verdict already given instead of recomputing it; with no price reading, say there is no divergence verdict this run. '
-  + 'The final action must trace only to those three steps: no price levels and no position percentages; no price forecast.'
-
-function rulesFor(language: string): string {
-  return language === 'en-US' ? capitalRulesEn : capitalRulesZh
-}
-
 /**
- * 资金面也会碰到的事实类规则（§4.1.15 领域规则）：价格反应准入、覆盖率说明、背离解读与
- * `divergences` 表态块。以下 6 段**逐字照搬**切前 golden `capital.messages.json` 的旧领域
- * 规则（旧 system 第 71/72/73、75/76/77 行），不改写、不删词、保持原拼接顺序，为 S2 对拍准备。
+ * 切前旧 system 的领域规则原文（§4.1.15）：以下 7 段**逐字照搬** golden
+ * `capital.messages.json` 旧 system 第 62/71/74/75/76/77/78 行，不改写、不删词、
+ * 保持原拼接顺序；平台 `buildLegacySystemRules` 按旧槽位原文放回各自位置
+ * （覆盖率/ factIds 等通用规则由平台 OLD_GENERIC_RULES 提供，不在能力里重复）。
  */
 const CAPITAL_FACT_SYSTEM_RULES: readonly string[] = Object.freeze([
+  '**权衡的形状是引用**：只要你在论证里用到舆情（说它支持或相反），就必须带上那条事实的 factRef／evidenceRef 句柄（例如 f22、e2）；只写「舆情偏空」「情绪偏谨慎」而点不到具体哪一条，不算权衡，整份输出会被拒绝。',
   '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
-  '**覆盖率不足的价格事实可以引用，但必须说明**：一条事实若另带 `marketReactionCoverageIncomplete: true`，它那个窗口的数据有缺口、读数可能失真；引用它的那一段必须同时讲清这一点（缺的是哪一段、这个读数因此要打多少折扣），不许只贴一个数字算是交代。这是要求，不是某种句式。',
-  'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实；一条都没有时，marketReaction 必须为 []，不得改用其它 factRef 充当行情，也不得因为某条价格读数「看起来很关键」而破例——标为 false 的事实进这一块会被整份拒收。',
+  'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
   '输入里出现「需解读的背离组合」时，说明今天这条组合**为什么需要多看一眼**——当前只可能是「某条腿的读数贴在阈值上」这一类。**三对共用同一条持仓腿、判定区间互斥，不会出现几组一起成立**——所以别把几条组合写在一起当理由，那在当前阈值下永远为假。这类组合要在结论里用一句话说清为什么特殊，不要只罗列方向。',
   '输入里 metric 以「背离」开头的事实，是两条腿方向相反的**组合判断**，不是预测：引用它必须同时给出参与比较的两个读数与各自时刻，并写清哪一侧在向反方向走；不得只写「出现背离」，也不得在没有这类事实时自行推断背离。背离的阈值是固定常量，不得改写或推测其它阈值。',
-  '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝（重写一次仍如此则本次分析失败）；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。'
+  '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝（重写一次仍如此则本次分析失败）；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。',
+  '分析顺序必须是：先判断宏观经济日历事件及其实际值、前值、市场预期值的缺口，再判断外部市场反应，然后判断 BTC/ETH 反应，最后结合资金面、情绪、资金费率。conclusion.summary 必须先给出明确判断并写清机制，不得只罗列数据或把字段名当作结论。conclusion.direction 只能取这五个 key：bullish、bearish、range、undecided、mixed；界面会按读者语言取标签，正文里不要再写任何方向标记或段落标签。'
 ])
 
 /**
@@ -195,7 +167,7 @@ export async function buildCapitalPrompt(input: AnalysisRunContext): Promise<Ana
     promptVersion: CAPITAL_PROMPT_VERSION,
     skillVersion: CAPITAL_SKILL_VERSION,
     outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
-    systemRules: Object.freeze([rulesFor(language), ...CAPITAL_FACT_SYSTEM_RULES]),
+    systemRules: CAPITAL_FACT_SYSTEM_RULES,
     sections: Object.freeze(sections),
     outputContract: CAPITAL_OUTPUT_CONTRACT,
     readableNames: fundsLedgerReadableNames

@@ -68,14 +68,16 @@ describe('funds-ledger base 钩子：提示词材料', () => {
     expect(sections.questions).toContain('稳定币 7 日与 30 日变化')
     expect(sections.slices).toContain('etf-net-flow-3d-usd')
     expect(sections.slices).toContain('divergence-flows-price')
-    // 领域规则：单日不算趋势、两腿分开、缺口不拿短窗顶长窗。
-    expect(spec.systemRules?.join('\n')).toContain('单日不算趋势')
-    expect(spec.systemRules?.join('\n')).toContain('两条腿分开')
-    expect(spec.systemRules?.join('\n')).toContain('不许拿更短的窗口顶替')
+    // 领域规则：切前旧 system 的原文段落（逐字照搬，平台按旧槽位放回）。
+    expect(spec.systemRules?.join('\n')).toContain('**权衡的形状是引用**')
+    expect(spec.systemRules?.join('\n')).toContain('**marketReaction 只写「价格怎么反应」**')
+    expect(spec.systemRules?.join('\n')).toContain('nextCatalysts 每条若指向')
+    expect(spec.systemRules?.join('\n')).toContain('分析顺序必须是')
+    expect(spec.systemRules?.join('\n')).toContain('顶层 `divergences`')
     expect(spec.systemRules?.some(rule => rule.includes('analysisProseDirective'))).toBe(false)
   })
 
-  it('英文读者拿英文题面，领域规则仍随本次运行输出', async () => {
+  it('英文读者拿英文题面，step 领域规则仍随本次运行输出', async () => {
     const spec = await buildCapitalPrompt({
       ...contextOf(),
       getLanguage: async () => 'en-US'
