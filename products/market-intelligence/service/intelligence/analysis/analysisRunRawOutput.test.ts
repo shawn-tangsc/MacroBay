@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisIoRow } from '../store/marketAnalysisIoStore'
+import type { AnalysisIoRow } from '@platform/ai/analysis-run/store/ioStore'
 import { readAnalysisRunRawOutput } from './analysisRunRawOutput'
 
 /**

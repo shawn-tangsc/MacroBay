@@ -1,4 +1,4 @@
-import type { AnalysisIoStore } from '../store/marketAnalysisIoStore'
+import type { AnalysisIoStore } from '@platform/ai/analysis-run/store/ioStore'
 import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
 
 /**

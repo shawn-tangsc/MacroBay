@@ -1,6 +1,6 @@
 import { redactText } from '@platform/secrets/redaction/redactText'
 
-import type { AnalysisIoRow } from '../store/marketAnalysisIoStore'
+import type { AnalysisIoRow } from '@platform/ai/analysis-run/store/ioStore'
 
 /**
  * 「看模型原始输出」的读口（用户 2026-11-30）。

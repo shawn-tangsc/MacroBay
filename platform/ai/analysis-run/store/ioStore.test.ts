@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { analysisIoRetentionPolicy, analysisIoCutoffs } from '../retention/analysisIoRetention'
-import { createAnalysisIoStore, migrateAnalysisIo } from './marketAnalysisIoStore'
+import { createAnalysisIoStore, migrateAnalysisIo } from './ioStore'
 
 const day = 24 * 3_600_000
 const now = Date.UTC(2026, 10, 6, 12, 0, 0)

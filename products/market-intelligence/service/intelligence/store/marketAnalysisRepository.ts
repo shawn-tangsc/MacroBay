@@ -29,7 +29,7 @@ import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } fro
 import {
   retainMarketAnalysis, writeAnalysisMetaNote,
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
-} from './marketAnalysisRetention'
+} from '@platform/ai/analysis-run/store/retention'
 import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from '@platform/ai/analysis-run/store/runLinks'
 import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from '@platform/ai/analysis-run/store/runsByIds'
