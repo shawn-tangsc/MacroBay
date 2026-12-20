@@ -1,4 +1,6 @@
+import type { EventGroupType } from '@capabilities/briefing/browser'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import { createSignalScanRunner as createPlatformSignalScanRunner, type SignalsQueuedNotice as PlatformSignalsQueuedNotice } from '@platform/ai/analysis-run/run/signalScanRunner'
 
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
@@ -9,16 +11,6 @@ import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg 
 import { planSignalScan } from './signalScan'
 
 /**
- * One tick's signal phase: read the derived signals once, then ask for one analysis per module.
- *
- * This is the only entry that calls analyses for module signals. The push paths on the refresh
- * routes lost that right in the same change: two triggers for one fact would make "when did it
- * fire" have two answers, and a push lost between "data written" and "hand-off" would never be
- * repaired. The scan recomputes from the same read on the next tick, so a crash costs one tick at
- * most — at the price of the chip being visible before its analysis (the chip is rendered, not
- * scanned).
- */
-/**
  * 一拍里的「通知相位」：腿状态通知从这一拍、经这次胶水出去。
  *
  * 依赖都由接线处给，这里不读库、不读快照：判据与键形各在各自文件里，只有一份。
@@ -28,7 +20,6 @@ import { planSignalScan } from './signalScan'
  * 所以这里不再有 `readCrossings`——少一个依赖，就少一条能从这条相位出去的噪声。
  */
 export type MarketStateNotificationDependencies = Readonly<{
-  /** 这一拍五条腿各自读到没有（`3f47d530a` 的逐腿读取状态），外加纳指走的哪条腿。 */
   /**
    * 这一拍五条腿各自读到没有；`undefined` = 这一装配里**没有跨资产读口**（headless／未接线），
    * 这一拍整条相位不做——不是「五条腿都读失败」，那种错法会让每一拍都推一条假故障。
@@ -72,19 +63,16 @@ export type SignalScanRunnerDependencies = Readonly<{
 }>
 
 /** 一批信号交给分析入口之后的事实：交给谁、结果是什么。 */
-export type SignalsQueuedNotice = Readonly<{
-  signals: readonly SignalWithWindow[]
-  outcome: SignalAnalysisOutcome
-}>
+export type SignalsQueuedNotice = PlatformSignalsQueuedNotice<SignalWithWindow, EventGroupType>
 
 /**
- * 一拍的通知相位：**读状态 → 判据 → 落状态 → 两条通知一次提交**。
+ * 一拍的通知相位：**读状态 → 判据 → 落状态 → 一次提交**。
  *
  * 顺序写死在这里，不是随便排的：
  *
  * - 先读再判：判据要的是这一拍的读取状态，晚一拍读就变成拿旧状态判新变化；
  * - 判完再落：`since_bucket` 只在这一状态真的变了时前进，先落就等于把判据的输入改了；
- * - 一次 tick 一次提交（现只剩腿状态一条；换人的手机推送已按用户 2026-12-13 删除）。
+ * - 一次 tick 一次提交。
  *
  * 判据只调一次（`judgeMarketStateLegRecovery`），这里不重算任何阈值。
  */
@@ -130,66 +118,25 @@ async function publishMarketStateNotifications(
 export function createSignalScanRunner(deps: SignalScanRunnerDependencies) {
   /** 进程内「这一批已经提交过」的记忆：同一批喂两遍只提交一次（跨进程由平台去重键兜住）。 */
   const seenNotifications = new Map<string, number>()
-  return async function runSignalScan(): Promise<void> {
-    let entries: readonly SignalWithWindow[]
-    try {
-      entries = await deps.querySignals({ asOf: deps.now() })
-    } catch {
-      // A dead read is reported, not swallowed into "nothing happened": the scan is the engine, and
-      // a silent engine failure would look exactly like a quiet market.
-      await deps.log({ level: 'warn', message: 'Market analysis signal scan: query failed', metadata: {} })
-      return
-    }
-    const plan = planSignalScan(entries)
-    let queued = 0
-    let refused = 0
-    for (const batch of plan.batches) {
-      try {
-        const outcome = await deps.requestAnalysis({ signals: batch.signals, groupType: batch.groupType })
-        if (outcome.state === 'queued') queued += 1
-        // 入队之后才记账：这是「一条升级只入队一次」的唯一时机（见 newsSentimentEscalationHandoff）。
-        try {
-          deps.onSignalsQueued?.({ signals: batch.signals, outcome })
-        } catch (error) {
-          await deps.log({
-            level: 'warn',
-            message: 'Market analysis signal scan: post-queue notification failed',
-            metadata: { moduleId: batch.moduleId, error: error instanceof Error ? error.message : String(error) }
-          })
-        }
-      } catch (error) {
-        // One batch failing must not take the others down, but it must not vanish either: a batch
-        // that disappeared leaves `queued` short by one and nothing else, and the reader who later
-        // asks "why was this not analysed" would find no row, no reason and no hint that it was lost.
-        refused += 1
-        await deps.log({
-          level: 'warn',
-          message: 'Market analysis signal scan: batch refused',
-          metadata: { moduleId: batch.moduleId, signalCount: batch.signals.length, error: error instanceof Error ? error.message : String(error) }
-        })
-      }
-    }
-    // 通知相位：这一拍的腿状态通知。失败不吞：它和扫描本身一样，是「有没有说过」的事实。
-    let notifications: Readonly<{ legStatuses: number }> | undefined
-    if (deps.marketStateNotifications !== undefined) {
-      try {
-        notifications = await publishMarketStateNotifications(deps.marketStateNotifications, deps.now(), seenNotifications)
-      } catch (error) {
-        await deps.log({
-          level: 'warn',
-          message: 'Market analysis signal scan: market-state notifications failed',
-          metadata: { error: error instanceof Error ? error.message : String(error) }
-        })
-      }
-    }
-    await deps.log({
-      level: 'info',
-      message: 'Market analysis signal scan',
-      // Counts only: no readings, no full trigger keys. The ledger is where a row explains itself.
-      metadata: {
-        scanned: plan.scanned, eligible: plan.eligible, queued, refused, skipped: plan.skipped,
-        ...(notifications === undefined ? {} : { notifications })
+  return createPlatformSignalScanRunner<SignalWithWindow, SignalWithWindow['signal']['moduleId'], EventGroupType>({
+    now: deps.now,
+    querySignals: deps.querySignals,
+    plan: planSignalScan,
+    requestAnalysis: deps.requestAnalysis,
+    log: deps.log,
+    messages: {
+      scan: 'Market analysis signal scan',
+      queryFailed: 'Market analysis signal scan: query failed',
+      batchRefused: 'Market analysis signal scan: batch refused',
+      postQueueFailed: 'Market analysis signal scan: post-queue notification failed',
+      notificationFailed: 'Market analysis signal scan: market-state notifications failed'
+    },
+    ...(deps.onSignalsQueued === undefined ? {} : { onSignalsQueued: deps.onSignalsQueued }),
+    ...(deps.marketStateNotifications === undefined ? {} : {
+      notificationPhase: async ({ asOf }) => {
+        const result = await publishMarketStateNotifications(deps.marketStateNotifications!, asOf, seenNotifications)
+        return { legStatuses: result.legStatuses }
       }
     })
-  }
+  })
 }

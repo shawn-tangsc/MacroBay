@@ -13,6 +13,7 @@ import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
 import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
+import { attachModuleSignalDispatch } from '@platform/ai/analysis-run/run/attachModuleSignalDispatch'
 
 /**
  * The two readers behind `queryModuleSignals`, kept out of the public-query file.
@@ -121,19 +122,5 @@ export function attachModuleSignals(host: ModuleSignalHost & {
       }
     })
   ]
-  host.addModuleSignalProducer = (producer) => { producers.push(producer) }
-  host.queryModuleSignals = async (queryInput) => {
-    if (!isCanonicalSignalTime(queryInput?.asOf)) return []
-    // One leg that throws must not take the others down: each producer answers for itself, and a
-    // failed read is already reported as an `unavailable` signal by the leg that owns it.
-    const perProducer = await Promise.all(producers.map(async (producer) => {
-      try {
-        return await producer.query({ asOf: queryInput.asOf })
-      } catch (error) {
-        console.error('[signals] producer threw:', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
-        return []
-      }
-    }))
-    return perProducer.flat()
-  }
+  attachModuleSignalDispatch(host, producers, isCanonicalSignalTime)
 }
