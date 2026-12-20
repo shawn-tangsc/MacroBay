@@ -9,7 +9,7 @@ import {
   type AgentSafeEvidenceRef,
   type EvidenceExcerptResult,
   type MarketIntelligenceQueryCaveat
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import { isVisibleAsOf, VISIBLE_AT } from './asOfVisibility'
 
 const DEFAULT_MAX_EXCERPT_CHARS = 500

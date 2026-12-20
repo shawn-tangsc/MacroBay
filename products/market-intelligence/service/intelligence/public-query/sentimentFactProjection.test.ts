@@ -4,7 +4,7 @@ import type { FearGreedCardSection, OptionSkewCardSection, FearGreedSnapshotResu
 import { resolveFearGreedSnapshotBucket } from '@capabilities/intelligence/browser'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
-import type { MarketAnalysisDomainObservation } from './domainObservationMerge'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { projectSentiment } from './sentimentFactProjection'
 
 const AS_OF = '2026-11-28T06:00:00.000Z'

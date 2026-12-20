@@ -2,7 +2,7 @@ import {
   MARKET_INTELLIGENCE_QUERY_CAVEATS,
   type MarketIntelligenceQueryCaveat,
   type MarketIntelligenceTimeBoundQueryInput
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch/browser'
 
 export { compareIsoTime, isVisibleAsOf, isValidIsoTime } from '@capabilities/event-watch/browser'

@@ -1,6 +1,6 @@
 import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_QUERY_CAVEATS, type MarketIntelligenceQueryCaveat, type MarketIntelligenceQueryScope } from './queryContracts'
+import { MARKET_INTELLIGENCE_QUERY_CAVEATS, type MarketIntelligenceQueryCaveat, type MarketIntelligenceQueryScope } from '@capabilities/intelligence/browser'
 
 export type ResolvedQueryScope = {
   canonicalInstrumentId?: string

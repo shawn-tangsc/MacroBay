@@ -9,7 +9,7 @@ import {
   MACRO_MARKET_READ_CAVEAT,
   projectMacroMarket
 } from './macroMarketFactProjection'
-import type { MarketAnalysisDomainObservation } from './domainObservationMerge'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 
 const AS_OF = '2026-09-25T08:30:00.000Z'
 const AS_OF_MS = Date.parse(AS_OF)

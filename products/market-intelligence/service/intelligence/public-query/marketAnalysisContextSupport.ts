@@ -4,7 +4,7 @@ import type {
   MarketIntelligenceQueryResult,
   SourceCoverageAsOf,
   SourceHealthData
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
 
 /**

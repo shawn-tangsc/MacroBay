@@ -11,7 +11,7 @@ import {
   MACRO_RATES_READ_CAVEAT,
   projectMacroRates
 } from './macroRatesFactProjection'
-import type { MarketAnalysisDomainObservation } from './domainObservationMerge'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 
 const AS_OF = '2026-10-14T12:00:00.000Z'
 const SERIES = macroRatesSnapshotPublicPolicy.series

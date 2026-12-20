@@ -19,7 +19,7 @@ import {
   type RelatedEventsData,
   type SentimentSeriesData,
   type SentimentSnapshotData
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import { impactMatchesScope, itemMatchesScope, type ResolvedQueryScope } from './queryScopeResolver'
 
 /**

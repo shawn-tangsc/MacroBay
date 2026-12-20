@@ -7,7 +7,7 @@ import type {
   FearGreedSnapshotResult,
   OptionSkewCardSection
 } from '@capabilities/intelligence/browser'
-import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
+import { observation, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { fact, pushDivergenceFacts } from './marketAnalysisContextProjection'
 
 /**

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
   MARKET_INTELLIGENCE_QUERY_TYPES
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import { buildQueryResultHash, type QueryResultHashInput } from './resultHash'
 
 function stableInput(): QueryResultHashInput {

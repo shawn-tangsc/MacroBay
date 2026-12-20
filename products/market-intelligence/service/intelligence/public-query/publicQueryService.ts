@@ -52,7 +52,7 @@ import {
   type SentimentSeriesData,
   type SentimentSnapshotData,
   type SourceHealthData
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import {
   buildSentimentSnapshotData,
   buildSentimentSeriesData,

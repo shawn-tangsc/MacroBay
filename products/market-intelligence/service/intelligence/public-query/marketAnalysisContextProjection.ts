@@ -20,7 +20,7 @@ import {
 import type {
   AgentSafeEvidenceRef,
   CapitalConditionsSnapshotResult
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { assessMarketCalendarSurprise } from '@capabilities/event-watch/browser'
 import { calendarFactMetricNames } from '@capabilities/event-watch/browser'
@@ -34,7 +34,7 @@ import type { AgentEvidenceRef } from '@capabilities/briefing/browser'
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/browser'
 import { hashSafeEvidenceIdentity } from './marketAnalysisContextSupport'
-import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
+import { observation, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 // 公开面照旧从这里出去：跨资产投影搬了家，调用方不必改。
 export { projectCrossAsset } from './crossAssetFactProjection'
 

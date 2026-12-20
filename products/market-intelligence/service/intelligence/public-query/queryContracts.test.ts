@@ -6,7 +6,7 @@ import {
   MARKET_INTELLIGENCE_QUERY_TYPES,
   type MarketIntelligenceQueryResult,
   type SentimentSnapshotData
-} from './queryContracts'
+} from '@capabilities/intelligence/browser'
 
 describe('queryContracts', () => {
   it('exports stable query schema version and query type constants', () => {

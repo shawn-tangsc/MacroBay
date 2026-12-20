@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from './queryContracts'
+import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '@capabilities/intelligence/browser'
 import { impactMatchesScope, itemMatchesScope, normalizeQueryScope } from './queryScopeResolver'
 
 function sampleItem(overrides: Partial<IntelligenceItem> = {}): IntelligenceItem {
