@@ -1,2 +1,0 @@
-/** 产品旧路径转发壳（2026-12-20）：日历域实现已迁入 `capabilities/event-watch/macro-calendar/`。 */
-export { type CalendarNumericAvailable, type CalendarNumericReading, type CalendarNumericIncomparableReason, type CalendarNumericComparison, type AnnualizationFrequency, type CalendarNumericAnnualization, readCalendarNumeric, compareCalendarNumeric, annualizationMultiplier, annualizeCalendarNumeric } from '@capabilities/event-watch'

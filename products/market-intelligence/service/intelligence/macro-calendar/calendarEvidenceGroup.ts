@@ -1,2 +1,0 @@
-/** 产品旧路径转发壳（2026-12-20）：日历域实现已迁入 `capabilities/event-watch/macro-calendar/`。 */
-export { type EvidenceGroupAskBot, type EvidenceGroupRequest, CALENDAR_EVIDENCE_GROUP_PREFIX, calendarEvidenceGroupPolicy, evidenceGroupMembers, evidenceGroupTitleOf, EVIDENCE_GROUP_NOTICE_MAX_CHARS, evidenceGroupNoticeOf, evidenceGroupNameOf, requestEvidenceGroup, evidenceGroupMemberTitles } from '@capabilities/event-watch'

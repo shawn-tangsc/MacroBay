@@ -1,2 +1,0 @@
-/** 产品旧路径转发壳（2026-12-20）：日历域实现已迁入 `capabilities/event-watch/macro-calendar/`。 */
-export { type WebMetadataField, type WebMetadataStatus, type WebMetadataResult, type WebMetadataRow, type WebMetadataSkipReason, type WebMetadataEligibility, type WebBackfillReleaseTimeWriteResult, webMetadataPolicy, webMetadataFields, webMetadataStatuses, webMetadataResults, webMetadataSkipReasons, ensureWebMetadataTable, timeBackfillEligibility, enqueueWebMetadata, dueWebMetadata, recordWebMetadataAttempt, writeWebBackfillReleaseTime } from '@capabilities/event-watch'

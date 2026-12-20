@@ -1,2 +1,0 @@
-/** 产品旧路径转发壳（2026-12-20）：日历域实现已迁入 `capabilities/event-watch/macro-calendar/`。 */
-export { type HistoricalValueFillReport, type ReleaseValueReconcileReport, type LandedReleaseScope, type NumericAdmissionRepairReport, historicalValueFillPolicy, fillHistoricalReleaseValues, officialSeriesRefreshWriterId, officialSeriesRefreshParserVersion, landedReleaseScope, reconcileReleaseSeriesValues, repairNumericAdmission, ensureHistoricalValuesFilled } from '@capabilities/event-watch'

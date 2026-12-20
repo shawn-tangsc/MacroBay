@@ -1,2 +1,0 @@
-/** 产品旧路径转发壳（2026-12-20）：日历域实现已迁入 `capabilities/event-watch/macro-calendar/`。 */
-export { type ManualBackfillItem, type ManualBackfillFacts, type ManualBackfillQueuedEntry, type ManualBackfillEnqueueResult, type ManualBackfillState, manualBackfillItems, manualBackfillItemsOf, manualBackfillFactsOf, enqueueManualBackfill, enqueueTodayMissingBackfill, manualBackfillStateOf, calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill, calendarBackfillDayStateOf } from '@capabilities/event-watch'

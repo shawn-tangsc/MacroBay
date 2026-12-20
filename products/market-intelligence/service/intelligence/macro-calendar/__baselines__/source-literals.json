@@ -177,10 +177,6 @@
     "capabilities/event-watch/macro-calendar/implementationExports.ts": {
       "count": 3,
       "why": "集中转出文件只列出原有导出名（含三个 provider 名常量）；不是新的按源分支，随导出名清理时同笔删除"
-    },
-    "service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarPublicQueryService.ts": {
-      "count": 3,
-      "why": "旧路径转发壳只转出原有导出名 marketCalendarProviderId / marketCalendarLegacyProviderId / marketCalendarSourceName；没有新分支逻辑，到期随旧路径删除"
     }
   }
 }
