@@ -101,8 +101,9 @@
 - `skills/session-open/SKILL.md` —— 盘口这一档的写法与取数清单（五问、四段无标题、动作只写动作不写点位与数字、
   缺口只写一次、每问取数表、能查到的读口、不能做什么）。内容从产品 `agents/skills/session-open/SKILL.md`
   原样移入；产品 `contracts/agentSkills.ts` 的 `session-open-skill-v1.module` 指向本目录。
-- 包内无 SKILL.md 的单独用例；守卫在**产品侧** `agents/agents/sessionOpenSkillDataSources.test.ts`：读本包
-  SKILL.md，校验五问齐全、Q4「不新取」在、引用的 `get_*` 工具在产品的只读工具目录里存在（工具目录仍留产品）。
+- 包内 `skills/session-open/sessionOpenSkillDataSources.test.ts`：读本包 SKILL.md，校验五问齐全、Q4「不新取」在、
+  引用的 `get_*` / `query_*` 工具名恰为 manifest 里酉鸡 agent 声明的 `tools`（平台生成期再校验这些 tools 存在于
+  各能力 entrypoints）。
 - 入口与包纯度见 `entry.test.ts`（`pnpm exec vitest run capabilities/market-open` 一并跑）。
 
 ## 依赖（读口）
@@ -126,9 +127,9 @@
 ## 今天仍留在产品侧（与到期条件）
 
 - **角色名册与技能注册已归本包**：酉鸡行（`zodiac-rooster`）与 `session-open-skill-v1` 在
-  `agents/roles.ts` / `skills/session-open/`，能力注册表统一读取；对齐由
-  `marketOpenPackageManifest.test.ts`（角色/技能/元数据）与
-  `sessionOpenSkillDataSources.test.ts`（技能引用）钉住。
+  `agents/roles.ts` / `skills/session-open/`，能力注册表统一读取；产品侧对齐仅剩
+  `marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）作 B4-5 前的交叉核对，
+  技能引用守卫已随测试迁回本包 `sessionOpenSkillDataSources.test.ts`。
 - **旧工作记录与分析转发壳**：均已在 C8/A3 删除；角色声明、记录内容与分析判定由本包直接提供。
 - **近线扫描结论（2026-12-20，`jobs/`、`ipc/`、`application/`、`public-query/`、`desktop/`）**：没有
   盘口专属的**真实实现**留在产品侧；剩下的都是产品装配/运行接线与展示层，按 §4.1 不搬：
@@ -202,9 +203,8 @@ configureMarketOpenRuntime({
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，16 个文件 74 条）。
-- 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）、
-  `products/market-intelligence/agents/agents/sessionOpenSkillDataSources.test.ts`（skill ↔ 只读工具目录）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，19 个文件 81 条）。
+- 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件；B4-5 前保留）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。
 
 维护者：酉鸡线（共享文件与生成物由殿开发落）。
