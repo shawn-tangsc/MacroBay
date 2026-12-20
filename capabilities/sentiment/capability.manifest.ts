@@ -70,8 +70,8 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
   id: 'sentiment',
   version: 4,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
-  /** 站点底座不是能力 id；与其它能力包无 import（§11.5.1），故这里为空。 */
-  dependsOn: Object.freeze([]),
+  /** 校验与读口经公开入口引 market-watch（价格反应判据、背离块与 24h/3d 收益）；briefing 仍按迁移期存量。 */
+  dependsOn: Object.freeze(['market-watch']),
   agents: sentimentAgentDeclarations,
   sources: sentimentSourceEntries,
   settings: Object.freeze([
