@@ -67,13 +67,15 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 5,
+      "version": 6,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
       },
       "dependsOn": [
-        "market-watch"
+        "market-watch",
+        "funds-ledger",
+        "event-watch"
       ],
       "settings": [
         {
