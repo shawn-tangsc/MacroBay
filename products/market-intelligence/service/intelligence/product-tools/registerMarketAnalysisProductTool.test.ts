@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import { ProductAgentToolRegistry } from '@platform/ai/product-tools/ProductAgentToolRegistry'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
 
 describe('registerMarketAnalysisProductTool', () => {
@@ -30,7 +30,7 @@ describe('registerMarketAnalysisProductTool', () => {
 
   it('exposes the real manifest schema and handler through the product tool registry', async () => {
     const registry = new ProductAgentToolRegistry()
-    const manifestEntry = marketIntelligenceProductManifest.productAgentTools!.find(tool => tool.toolName === 'get_market_analysis_context')!
+    const manifestEntry = marketIntelligenceProductAgentTools.find(tool => tool.toolName === 'get_market_analysis_context')!
     registry.registerToolMetadata(manifestEntry)
     const service = {
       queryFearGreedSnapshot: async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' }),

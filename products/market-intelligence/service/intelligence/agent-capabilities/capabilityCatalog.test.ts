@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { allIntelligenceAgentCapabilities, capabilityAgentToolCapabilities } from './capabilityToolCatalog'
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
 
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
@@ -114,7 +114,7 @@ describe('intelligence agent capability catalog', () => {
   })
 
   it('exposes every capability through the derived manifest', () => {
-    const manifestTools = marketIntelligenceProductManifest.productAgentTools ?? []
+    const manifestTools = marketIntelligenceProductAgentTools
     expect(manifestTools).toHaveLength(intelligenceAgentCapabilities.length)
     expect(manifestTools.map((tool) => tool.toolName)).toEqual(
       intelligenceAgentCapabilities.map((capability) => capability.id)
@@ -125,7 +125,7 @@ describe('intelligence agent capability catalog', () => {
   })
 
   it('carries capability titles into the derived manifest so the editor can label tools', () => {
-    const manifestTools = marketIntelligenceProductManifest.productAgentTools ?? []
+    const manifestTools = marketIntelligenceProductAgentTools
     expect(manifestTools.map((tool) => tool.title)).toEqual(
       intelligenceAgentCapabilities.map((capability) => capability.title)
     )

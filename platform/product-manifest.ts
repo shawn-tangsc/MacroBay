@@ -305,7 +305,6 @@ export interface ProductManifest {
    * `unclaimed-producer`。两难的正确解是第三档，而不是二选一。
    */
   notificationProducerPlatformDelivers?: readonly string[]
-  productAgentTools?: readonly ProductAgentToolRegistration[]
   migrations?: readonly unknown[]
 }
 

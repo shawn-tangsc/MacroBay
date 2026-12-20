@@ -1,27 +1,23 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProductManifest } from '../../product-manifest'
 import { ProductAgentToolRegistry } from './ProductAgentToolRegistry'
-import { registerProductAgentToolManifestMetadata } from './productAgentToolManifestRegistration'
+import { registerProductAgentToolRegistrations } from './productAgentToolManifestRegistration'
 
-describe('registerProductAgentToolManifestMetadata', () => {
-  it('registers manifest-declared tools under the owning product', () => {
+describe('registerProductAgentToolRegistrations', () => {
+  it('registers injected product tools under the owning product', () => {
     const registry = new ProductAgentToolRegistry()
-    registerProductAgentToolManifestMetadata(registry, [{
-      id: 'market-intelligence',
-      productAgentTools: [{
-        toolName: 'get_source_health',
-        productId: 'market-intelligence',
-        handlerId: 'market-intelligence.get-source-health',
-        inputSchema: { type: 'object', properties: {} },
-        outputSchema: { type: 'object' },
-        schemaVersion: 1,
-        description: 'health',
-        readOnly: true,
-        requiresTemporalBoundary: false,
-        requiresApproval: 'never'
-      }]
-    }] as unknown as readonly ProductManifest[])
+    registerProductAgentToolRegistrations(registry, [{
+      toolName: 'get_source_health',
+      productId: 'market-intelligence',
+      handlerId: 'market-intelligence.get-source-health',
+      inputSchema: { type: 'object', properties: {} },
+      outputSchema: { type: 'object' },
+      schemaVersion: 1,
+      description: 'health',
+      readOnly: true,
+      requiresTemporalBoundary: false,
+      requiresApproval: 'never'
+    }])
 
     expect(registry.listToolsForProduct('market-intelligence').map((tool) => tool.toolName))
       .toEqual(['get_source_health'])

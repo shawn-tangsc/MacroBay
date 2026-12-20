@@ -1,6 +1,4 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
-import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
-import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
 import { marketIntelligenceAgents } from './contracts/productAgents'
 import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
 
@@ -72,6 +70,5 @@ export const marketIntelligenceProductManifest = {
     'trading-desk',
     'we-media'
   ],
-  agents: marketIntelligenceAgents,
-  productAgentTools: toManifestRegistrations(intelligenceAgentCapabilities)
+  agents: marketIntelligenceAgents
 } as const satisfies ProductManifest

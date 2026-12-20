@@ -11,6 +11,7 @@ import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegist
 import { DAILY_BRIEFING_IPC_METHODS } from './service/intelligence/ipc/registerDailyBriefingIpc'
 import { registerIntelligenceIpc } from './service/intelligence/ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
+import { marketIntelligenceProductAgentTools } from './productAgentTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 
 describe('market-intelligence product manifest', () => {
@@ -77,7 +78,7 @@ describe('market-intelligence product manifest', () => {
   })
 
   it('declares the bounded temporal context tool contract', () => {
-    const tool = marketIntelligenceProductManifest.productAgentTools?.find(item => item.toolName === 'get_market_analysis_context')
+    const tool = marketIntelligenceProductAgentTools.find(item => item.toolName === 'get_market_analysis_context')
     expect(tool).toMatchObject({
       handlerId: 'market-intelligence.get-market-analysis-context', readOnly: true,
       requiresTemporalBoundary: true, timeoutMs: 5_000, maxOutputBytes: 256 * 1024
@@ -87,14 +88,14 @@ describe('market-intelligence product manifest', () => {
   })
 
   it('declares the figure-provenance tool as read-only, with no temporal boundary and the index in its instructions', () => {
-    const tool = marketIntelligenceProductManifest.productAgentTools?.find(item => item.toolName === 'explain_figure')
+    const tool = marketIntelligenceProductAgentTools.find(item => item.toolName === 'explain_figure')
     expect(tool).toMatchObject({
       handlerId: 'market-intelligence.explain-figure', readOnly: true, requiresTemporalBoundary: false, timeoutMs: 5_000
     })
     // 说明里必须交代两件事，否则模型会编：数字是回答时现读的；有一族不在本进程。
     expect(tool?.description).toContain('现读')
     expect(tool?.description).toContain('不在这一侧')
-    expect(marketIntelligenceProductManifest.productAgentTools?.some(item => item.toolName === 'explain_figure')).toBe(true)
+    expect(marketIntelligenceProductAgentTools.some(item => item.toolName === 'explain_figure')).toBe(true)
   })
 
   it('allows only the approved read-only IPC clients in page composition and keeps portal components isolated', () => {

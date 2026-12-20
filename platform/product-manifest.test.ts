@@ -12,8 +12,8 @@ import {
   type ProductManifest
 } from './product-manifest'
 
-describe('ProductManifest productAgentTools', () => {
-  it('supports productAgentTools registrations with schema, timeout, read-only, and temporal-boundary fields', () => {
+describe('ProductAgentToolRegistration', () => {
+  it('supports registrations with schema, timeout, read-only, and temporal-boundary fields', () => {
     const registration: ProductAgentToolRegistration = {
       toolName: 'market_intelligence.query_sentiment_snapshot',
       productId: 'market-intelligence',
@@ -41,53 +41,13 @@ describe('ProductManifest productAgentTools', () => {
       requiresApproval: 'never'
     }
 
-    const manifest: ProductManifest = {
-      id: 'market-intelligence',
-      name: { 'zh-CN': 'Market Intelligence', 'en-US': 'Market Intelligence' },
-      version: '0.1.0',
-      routes: [],
-      navigation: [],
-      settingsSections: [],
-      serviceRoutes: [],
-      skills: [],
-      agents: [],
-      workflows: [],
-      policies: [],
-      evaluations: [],
-      jobHandlers: [],
-      migrations: [],
-      productAgentTools: [registration]
-    }
-
-    expect(manifest.productAgentTools).toHaveLength(1)
-    expect(manifest.productAgentTools?.[0]).toMatchObject({
+    expect(registration).toMatchObject({
       toolName: 'market_intelligence.query_sentiment_snapshot',
       readOnly: true,
       requiresTemporalBoundary: true,
       timeoutMs: 15_000,
       requiresApproval: 'never'
     })
-  })
-
-  it('allows manifests without productAgentTools', () => {
-    const manifest: ProductManifest = {
-      id: 'generic-product',
-      name: { 'zh-CN': 'Generic Product', 'en-US': 'Generic Product' },
-      version: '0.1.0',
-      routes: [],
-      navigation: [],
-      settingsSections: [],
-      serviceRoutes: [],
-      skills: [],
-      agents: [],
-      workflows: [],
-      policies: [],
-      evaluations: [],
-      jobHandlers: [],
-      migrations: []
-    }
-
-    expect(manifest.productAgentTools).toBeUndefined()
   })
 })
 

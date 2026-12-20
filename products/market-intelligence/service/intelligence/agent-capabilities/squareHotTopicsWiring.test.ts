@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { handleGetSquareHotTopics, SQUARE_HOT_TOPICS_NOT_CAPTURED, setSquareHotTopicsReader } from '@capabilities/intelligence'
@@ -27,7 +28,7 @@ describe('get_square_hot_topics 的接线', () => {
   it('is no longer listed as a product tool; the capability declaration owns it', () => {
     expect('tools' in marketIntelligenceProductManifest).toBe(false)
     expect(intelligenceAgentCapabilities.some((entry) => entry.id === 'get_square_hot_topics')).toBe(false)
-    expect(marketIntelligenceProductManifest.productAgentTools?.some((entry) => entry.toolName === 'get_square_hot_topics')).toBe(false)
+    expect(marketIntelligenceProductAgentTools.some((entry) => entry.toolName === 'get_square_hot_topics')).toBe(false)
   })
 
   it('answers with a named code when nothing was ever captured, and with the three fields when there is data', async () => {

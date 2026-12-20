@@ -74,6 +74,11 @@ export function toNotificationCatalogExportName(productId: string): string {
   return `${camelCaseId}ProductNotifications`
 }
 
+export function toAgentToolCatalogExportName(productId: string): string {
+  const camelCaseId = productId.replace(/-([a-z0-9])/g, (_, character: string) => character.toUpperCase())
+  return `${camelCaseId}ProductAgentTools`
+}
+
 export function toGlobalContributionId(productId: string, localId: string): string {
   return `${productId}.${localId}`
 }

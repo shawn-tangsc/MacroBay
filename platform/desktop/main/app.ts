@@ -40,7 +40,7 @@ import {
 import { createProviderStore } from '../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
-import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
+import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductAgentToolRegistration, type ProductManifest } from '../../product-manifest'
 import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
@@ -140,7 +140,7 @@ import { getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getInstall
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
 import { createAgentRuntime, platformRuntimesDisposed } from './composition/agentRuntime'
-import { registerCapabilityAgentTools, registerProductAgentToolManifestMetadata } from '../../ai/product-tools'
+import { registerCapabilityAgentTools, registerProductAgentToolRegistrations } from '../../ai/product-tools'
 import { createChannelsAndJobs } from './composition/channelsAndJobs'
 import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes'
 
@@ -402,6 +402,8 @@ const resolveInvokingWindow = (event: IpcMainInvokeEvent): BrowserWindow | null 
 
 export type DesktopAppBootstrapOptions = {
   productManifests?: readonly ProductManifest[]
+  /** 产品级旧工具注册（生成物注入；平台不 import 产品代码）。 */
+  productAgentToolRegistrations?: readonly ProductAgentToolRegistration[]
   /**
    * 由 generated/productServices 模块注入。
    * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
@@ -523,7 +525,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     workspaceTestFixtures.productManifests
   )
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
-  registerProductAgentToolManifestMetadata(productAgentToolRegistry, productManifests)
+  registerProductAgentToolRegistrations(productAgentToolRegistry, options.productAgentToolRegistrations ?? [])
   registerCapabilityAgentTools(productAgentToolRegistry, capabilityTools, productManifests)
   const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)
   if (!gotLock) {

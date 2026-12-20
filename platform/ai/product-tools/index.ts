@@ -1,5 +1,5 @@
 export { ProductAgentToolRegistry, buildProductAgentToolId, buildProductAgentToolSourceId } from './ProductAgentToolRegistry'
-export { registerProductAgentToolManifestMetadata } from './productAgentToolManifestRegistration'
+export { registerProductAgentToolRegistrations } from './productAgentToolManifestRegistration'
 export {
   registerCapabilityAgentTools,
   type CapabilityAgentToolRegistration

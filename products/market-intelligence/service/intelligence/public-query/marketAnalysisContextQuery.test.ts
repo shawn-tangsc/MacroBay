@@ -5,6 +5,7 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { CrossAssetOps, MacroCalendarOps } from '../agent-capabilities/operationFacades'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
 import { marketIntelligenceSkills } from '../../../contracts/agentSkills'
 import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
 import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
@@ -358,7 +359,7 @@ describe('market analysis data-access matrix', () => {
   })
 
   it('derives the manifest tools from the capability catalog and registers a handler for each', () => {
-    const manifestToolNames = marketIntelligenceProductManifest.productAgentTools.map(tool => tool.toolName)
+    const manifestToolNames = marketIntelligenceProductAgentTools.map(tool => tool.toolName)
     const handlerIds: string[] = []
     registerIntelligenceAgentToolHandlers((registration) => handlerIds.push(registration.handlerId), {
       // 这条用例只数"注册了几个 handler"：端口里没有一个会被调用。

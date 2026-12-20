@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { ProductManifest } from '../product-manifest'
+import type { ProductAgentToolRegistration, ProductManifest } from '../product-manifest'
 import type { ProductNotificationCatalog } from '../notifications/contracts/productNotificationCatalog'
 import type { GeneratedProductRegistry } from './types'
-import { renderProductManifestsFile, renderProductNotificationCatalogsFile, renderProductNotificationCopyFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
+import { renderProductAgentToolCatalogsFile, renderProductManifestsFile, renderProductNotificationCatalogsFile, renderProductNotificationCopyFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import { toProductPanelRegistration } from '../workspace/registry/panelRegistry'
 import { resolveMenuPageWorkspaceCapability } from '../workspace/registry/workspacePageRegistry'
 import { agentApprovalFieldLabels } from '../ai/product-tools/i18n/agentApprovalFields'
@@ -17,6 +17,7 @@ import {
 import {
   normalizeShellContributions,
   ProductRegistryValidationError,
+  toAgentToolCatalogExportName,
   toGlobalContributionId,
   toManifestExportName,
   toNotificationCatalogExportName,
@@ -36,6 +37,7 @@ export interface DiscoveredProduct {
   exportName: string
   manifest: ProductManifest
   notificationCatalog?: ProductNotificationCatalog
+  agentToolRegistrations?: readonly ProductAgentToolRegistration[]
 }
 
 function assertNotificationCatalog(product: DiscoveredProduct): void {
@@ -93,30 +95,46 @@ export async function discoverProductManifests(workspaceRoot: string): Promise<D
  * 通知目录可能把各能力 manifest 与文案一起拉进来（比 manifest 本身重得多），
  * 只在真正生成注册表时加载，避免发现 manifest 的调用方多背一次模块初始化。
  */
-export async function withProductNotificationCatalogs(
+export async function withProductGeneratedCatalogs(
   products: readonly DiscoveredProduct[]
 ): Promise<DiscoveredProduct[]> {
   const attached: DiscoveredProduct[] = []
   for (const product of products) {
     const notificationCatalogPath = resolve(product.productDir, 'productNotifications.ts')
-    if (!existsSync(notificationCatalogPath)) {
-      attached.push(product)
-      continue
+    let notificationCatalog: ProductNotificationCatalog | undefined
+    if (existsSync(notificationCatalogPath)) {
+      const notificationExportName = toNotificationCatalogExportName(product.productId)
+      const notificationModule = (await import(pathToFileURL(notificationCatalogPath).href)) as Record<string, ProductNotificationCatalog | undefined>
+      notificationCatalog = notificationModule[notificationExportName]
+      if (notificationCatalog === undefined) {
+        throw new ProductRegistryValidationError(
+          `Missing notification catalog export "${notificationExportName}" in products/${product.productId}/productNotifications.ts`
+        )
+      }
+      if (notificationCatalog.productId !== product.productId) {
+        throw new ProductRegistryValidationError(
+          `Notification catalog in products/${product.productId}/productNotifications.ts declares productId "${notificationCatalog.productId}"`
+        )
+      }
     }
-    const notificationExportName = toNotificationCatalogExportName(product.productId)
-    const notificationModule = (await import(pathToFileURL(notificationCatalogPath).href)) as Record<string, ProductNotificationCatalog | undefined>
-    const notificationCatalog = notificationModule[notificationExportName]
-    if (notificationCatalog === undefined) {
-      throw new ProductRegistryValidationError(
-        `Missing notification catalog export "${notificationExportName}" in products/${product.productId}/productNotifications.ts`
-      )
+
+    const agentToolsPath = resolve(product.productDir, 'productAgentTools.ts')
+    let agentToolRegistrations: readonly ProductAgentToolRegistration[] | undefined
+    if (existsSync(agentToolsPath)) {
+      const agentToolsExportName = toAgentToolCatalogExportName(product.productId)
+      const agentToolsModule = (await import(pathToFileURL(agentToolsPath).href)) as Record<string, readonly ProductAgentToolRegistration[] | undefined>
+      agentToolRegistrations = agentToolsModule[agentToolsExportName]
+      if (agentToolRegistrations === undefined) {
+        throw new ProductRegistryValidationError(
+          `Missing agent tool export "${agentToolsExportName}" in products/${product.productId}/productAgentTools.ts`
+        )
+      }
     }
-    if (notificationCatalog.productId !== product.productId) {
-      throw new ProductRegistryValidationError(
-        `Notification catalog in products/${product.productId}/productNotifications.ts declares productId "${notificationCatalog.productId}"`
-      )
-    }
-    attached.push({ ...product, notificationCatalog })
+    attached.push({
+      ...product,
+      ...(notificationCatalog === undefined ? {} : { notificationCatalog }),
+      ...(agentToolRegistrations === undefined ? {} : { agentToolRegistrations })
+    })
   }
   return attached
 }
@@ -392,7 +410,7 @@ ${registrations || '  // No product services registered.'}
 
 export async function generateProductRegistry(options: GenerateProductRegistryOptions): Promise<GeneratedProductRegistry> {
   const outputDir = options.outputDir ?? resolve(options.workspaceRoot, 'products/generated')
-  const products = await withProductNotificationCatalogs(await discoverProductManifests(options.workspaceRoot))
+  const products = await withProductGeneratedCatalogs(await discoverProductManifests(options.workspaceRoot))
   const registry = buildGeneratedProductRegistry(products)
 
   mkdirSync(outputDir, { recursive: true })
@@ -401,6 +419,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
   writeFileSync(join(outputDir, 'shellRegistry.ts'), renderShellRegistryFile(products, registry), 'utf8')
   writeFileSync(join(outputDir, 'productNotificationCopy.ts'), renderProductNotificationCopyFile(registry), 'utf8')
   writeFileSync(join(outputDir, 'productNotificationCatalogs.ts'), renderProductNotificationCatalogsFile(products), 'utf8')
+  writeFileSync(join(outputDir, 'productAgentToolCatalogs.ts'), renderProductAgentToolCatalogsFile(products), 'utf8')
   writeFileSync(join(outputDir, 'productServices.ts'), renderProductServicesFile(products), 'utf8')
 
   return registry
@@ -408,7 +427,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
 
 export function assertGeneratedArtifactsExist(workspaceRoot: string): void {
   const outputDir = resolve(workspaceRoot, 'products/generated')
-  for (const fileName of ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productNotificationCatalogs.ts', 'productServices.ts']) {
+  for (const fileName of ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productNotificationCatalogs.ts', 'productAgentToolCatalogs.ts', 'productServices.ts']) {
     const filePath = resolve(outputDir, fileName)
     if (!existsSync(filePath)) {
       throw new ProductRegistryValidationError(
