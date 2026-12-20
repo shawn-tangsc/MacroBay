@@ -27,8 +27,10 @@
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { intelligenceSourceEntries } from './sources/entries'
+import { intelligenceNotificationEvents } from './notifications/events'
+export { intelligenceNotificationEvents } from './notifications/events'
 import {
   INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration
 } from './agents/roles'
@@ -61,6 +63,7 @@ export type IntelligenceCapabilityManifest = Readonly<{
   /** 渲染层卡片；component 是包内相对路径（相对能力包根目录）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
+  notifications?: CapabilityNotificationsDeclaration
 }>
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
@@ -83,6 +86,7 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
     })
   ]),
   agents: intelligenceAgentDeclarations,
+  notifications: Object.freeze({ events: intelligenceNotificationEvents }),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_square_hot_topics',

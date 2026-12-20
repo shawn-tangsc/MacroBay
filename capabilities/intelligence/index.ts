@@ -304,6 +304,10 @@ export {
   setNewsMaterialsToolReader,
   setNewsSentimentQueryPort
 } from './tools/newsTools'
+export {
+  INTELLIGENCE_NOTIFICATION_EVENT_IDS,
+  INTELLIGENCE_PRODUCT_ID
+} from './contracts/intelligenceIdentity'
 
 /* ── 留底座的过渡转发（canonical 在 @capabilities/data-sources，G11 收口时收回） ──
  * 这两件 schema 的消费者在采集底座内部（sourceAdapter / intelligenceSource / monitoringScope /

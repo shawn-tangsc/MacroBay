@@ -73,13 +73,28 @@ export {
   renderOpenInterestSentence,
   type OpenInterestNotificationVariant,
   type OpenInterestSentenceInput
-} from './contracts/openInterestNotificationSentences'
+} from './i18n/openInterestNotificationSentences'
 export {
   fundingSignFlipNotificationSentences,
   renderFundingSignFlipSentence,
   type FundingSignFlipNotificationVariant,
   type FundingSignFlipSentenceInput
-} from './contracts/fundingSignFlipNotificationSentences'
+} from './i18n/fundingSignFlipNotificationSentences'
+/* B3：信号通知内容（notifier 与句子随能力；平台只做通用拼句/投递）。 */
+export {
+  openInterestSignalNotificationPolicy,
+  selectSignalNotificationCandidates,
+  buildOpenInterestSignalRequest,
+  createOpenInterestSignalNotifier,
+  createSignalledOpenInterestRefresh
+} from './signals/openInterestSignalNotifier'
+export {
+  fundingSignalNotificationPolicy,
+  selectFundingSignFlipNotificationCandidates,
+  buildFundingSignFlipNotificationRequest,
+  createFundingSignFlipNotifier,
+  createSignalledFundingSignFlipRefresh
+} from './signals/fundingSignFlipNotifier'
 /* B1：按需读 helper handler（产品注册接线绑定 productId；包内不写产品名）。 */
 export * from './ipc/cockpitQueryIpc'
 export * from './ipc/futuresCrowdingQueryIpc'
@@ -117,3 +132,8 @@ export {
   setFundingRateHistoryToolReader,
   setOpenInterestHistoryToolReader
 } from './tools/dashboardFactTools'
+export {
+  DERIVATIVES_NOTIFICATION_EVENT_IDS,
+  DERIVATIVES_PRODUCT_ID,
+  type DerivativesProductId
+} from './contracts/derivativesIdentity'

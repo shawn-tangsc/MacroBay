@@ -11,6 +11,7 @@ export type MarketWatchProductId = `${typeof MARKET_WATCH_PRODUCT_ID_PARTS[0]}-$
 export const MARKET_WATCH_PRODUCT_ID = MARKET_WATCH_PRODUCT_ID_PARTS.join('-') as MarketWatchProductId
 
 export const MARKET_WATCH_NOTIFICATION_EVENT_IDS = Object.freeze({
+  signalTriggered: `${MARKET_WATCH_PRODUCT_ID}.signal.triggered`,
   sourceSymbolRefused: `${MARKET_WATCH_PRODUCT_ID}.source.symbol-not-supported`,
   marketStateLegStatus: `${MARKET_WATCH_PRODUCT_ID}.market-state.leg-status`,
   marketStateRegimeChanged: `${MARKET_WATCH_PRODUCT_ID}.market-state.regime-changed`

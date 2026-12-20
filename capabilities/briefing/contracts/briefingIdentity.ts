@@ -15,7 +15,9 @@ export const DAILY_BRIEFING_JOB_ID = `${BRIEFING_PRODUCT_ID}.dailyBriefing`
 export const BRIEFING_NOTIFICATION_EVENT_IDS = Object.freeze({
   briefingFailed: `${BRIEFING_PRODUCT_ID}.briefing.failed`,
   briefingReady: `${BRIEFING_PRODUCT_ID}.briefing.ready`,
-  timezoneInvalid: `${BRIEFING_PRODUCT_ID}.timezone.invalid`
+  timezoneInvalid: `${BRIEFING_PRODUCT_ID}.timezone.invalid`,
+  analysisFailed: `${BRIEFING_PRODUCT_ID}.analysis.failed`,
+  analysisConclusion: `${BRIEFING_PRODUCT_ID}.analysis.conclusion`
 })
 
 /** 失败通知的动作键（与产品 `OPEN_BRIEFING_ACTION_KEY` 同值）。 */

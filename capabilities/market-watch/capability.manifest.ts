@@ -11,8 +11,10 @@
  * - `settings`（S6 quotes 美元/黄金主备格）与 `cards` 随对应批次补；本批不改行为。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { marketWatchSourceEntries } from './sources/entries'
+import { marketWatchNotificationEvents } from './notifications/events'
+export { marketStateRegimeChangedNotificationEvent, marketWatchNotificationEvents } from './notifications/events'
 import {
   MARKET_WATCH_RAT_AGENT_ID, marketWatchAgentDeclarations, type MarketWatchAgentDeclaration
 } from './agents/roles'
@@ -31,6 +33,7 @@ export type MarketWatchCapabilityManifest = Readonly<{
   texts?: Readonly<{ module: string }>
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
+  notifications?: CapabilityNotificationsDeclaration
 }>
 
 export type MarketWatchSettingDeclaration = Readonly<{
@@ -54,6 +57,7 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: marketWatchAgentDeclarations,
+  notifications: Object.freeze({ events: marketWatchNotificationEvents }),
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
     Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const }),

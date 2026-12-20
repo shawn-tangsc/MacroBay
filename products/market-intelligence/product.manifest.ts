@@ -1,21 +1,16 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
-import type { NotificationEventDeclaration } from '../../platform/notifications/contracts/notificationEventCatalog'
+import { briefingNotificationEvents } from '@capabilities/briefing/capability.manifest'
+import { eventWatchNotificationEvents } from '@capabilities/event-watch/capability.manifest'
+import { fundsLedgerNotificationEvents } from '@capabilities/funds-ledger/capability.manifest'
+import { intelligenceNotificationEvents } from '@capabilities/intelligence/capability.manifest'
+import { marketWatchNotificationEvents } from '@capabilities/market-watch/capability.manifest'
+import { weMediaNotificationEvents } from '@capabilities/we-media/capability.manifest'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
-import { marketStateNotificationEvents } from './contracts/marketStateNotificationEvents'
-import { marketStateRegimeNotificationEvents } from './contracts/marketStateRegimeNotificationEvents'
-import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
-import {
-  notificationEventBodyKey,
-  notificationEventReasonKey,
-  notificationEventTitleKey
-} from '../../platform/notifications/contracts/platformNotificationEvents'
-
 import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
-import { capitalFlowNotificationEvents } from './contracts/capitalFlowNotificationEvents'
 import { notificationEvent } from './contracts/notificationEventDeclaration'
 import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'
 import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
@@ -164,113 +159,19 @@ export const marketIntelligenceProductManifest = {
   // 批准值在独立文件里（「申请」与「批准」两份数据分开）：这里只 import 引用，不内联。
   notificationApproval: MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS,
   notificationEvents: [
-    notificationEvent('market-intelligence.briefing.failed', {
-      category: 'failure',
-      bodyVariants: ['not-generated', 'editorial-missing'],
-      requiresUserAction: true,
-      requestedDisruptionLevels: ['desktop'],
-      dedupeKeyTemplate: 'brief-failed:{date}:{period}',
-      dedupeUnit: 'condition',
-      conditionWindowMs: 86_400_000,
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.calendar.refresh-failed', {
-      category: 'failure',
-      // 有码时正文点出人话原因；没有码就不编原因（只报「这次没刷成」）。
-      // 变体名 = 失败码（白话句子在文案表里，正文因此永远不出现内部码）；没有码时用 `no-code`，
-      // 不编原因。
-      bodyVariants: ['input-invalid', 'credential-not-configured', 'response-unavailable', 'archive-unavailable',
-        'parse-unavailable', 'storage-unavailable', 'storage-pressure', 'no-code'],
-      requiresUserAction: false,
-      // 中心 + 桌面；**不申请手机**（后台维护事件，读者当场做不了事；持续性失败由
-      // `source.consecutive-failed` 那条负责）。也不申请免打扰穿透：凌晨打断没有收益。
-      requestedDisruptionLevels: ['desktop'],
-      dedupeKeyTemplate: 'calendar-refresh:{providerId}:{date}:{generation}',
-      dedupeUnit: 'condition',
-      conditionWindowMs: 86_400_000,
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.signal.triggered', {
-      category: 'reminder',
-      // 正文按「规则 × 档位」分变体；标题是 `{asset} {headline}`，资产名开头。
-      // `oiDrop*` 只服务已落库的旧记录；新记录按方向分成多头/空头四条（方向是读者做动作的前提）。
-      bodyVariants: ['etfOutflow', 'etfOutflowAggravated', 'etfInflow', 'etfInflowAggravated', 'oiDrop', 'oiDropAggravated', 'oiLong', 'oiLongAggravated', 'oiShort', 'oiShortAggravated'],
-      requiresUserAction: false,
-      // 信息类只走应用内与手机：桌面按「失败 / 需修正 / 系统状态」三类收口，不再申请桌面档。
-      requestedDisruptionLevels: ['channel'],
-      dedupeKeyBuilder: 'moduleSignal',
-      // 键里不带时间（契约 v2.43 §7.4）；窗口数只有一处来源：文件顶部那个具名常量（通知合并窗，
-      // 不是分析冷却）。
-      dedupeUnit: 'condition',
-      conditionWindowMs: moduleSignalNotificationMergeWindowMs,
-      requestedBypassQuietHours: false
-    }),
-    // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：
-    // 判定量级过列表门槛才弹桌面；判据只在 `newsArrivalNotice.isNewsArrivalWorthNotifying`。
-    ...newsArrivalNotificationEvents,
-    notificationEvent('market-intelligence.macro.event-landed', {
-      category: 'reminder',
-      // 三值齐 / 缺前值 / 缺预期（后者今天不可达，键留着等放宽筛选）。
-      bodyVariants: ['values', 'noPrevious', 'noForecast', 'matched'],
-      requiresUserAction: false,
-      // 批准表给 N5 批了 `center` + `toast` + `channel`，但声明过去只申请了手机——
-      // 于是「日历事件」那份组选择里勾「应用内提示」只对「开始前」生效、对「发生后」无效，
-      // 正是「勾着却只对一半生效」。批准了不等于会发：三层（申请/批准/开关）缺一层都不出声。
-      requestedDisruptionLevels: ['toast', 'channel'],
-      dedupeKeyTemplate: 'calendar:{eventId}:{releaseAt}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.calendar.event-upcoming', {
-      category: 'reminder',
-      // 一条：对象名（＋国家）+ 时区化发布时刻 + 还有多久（实际剩余）。不带关注点、不带预期/前值。
-      body: true,
-      requiresUserAction: false,
-      // 批准表批的是 `center` + `toast` + `channel`；桌面不批，所以这里不申请。
-      // 播报按次收窄到 `channel`（用户 12-03：直接送手机，不进通知中心）。
-      requestedDisruptionLevels: ['toast', 'channel'],
-      // 键**带档位**：发布前 24h/2h/1h/10min 四档各播一次，所以同一对象的四条是四个键；
-      // 同一档重复扫描键相同 → 平台合并，读者只收到一条。事件改期会得到新键（时间变了必须再说一次）。
-      dedupeKeyTemplate: 'calendar-broadcast:{eventKey}:{scheduledAt}:{offsetMinutes}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.calendar.value-filled', {
-      category: 'reminder',
-      // 一条：事件名 · 期次 + 至多三项（网上共识/实际/前值 + 值 + 域名），超出写「等 N 项」。
-      body: true,
-      requiresUserAction: false,
-      requestedDisruptionLevels: ['toast', 'channel'],
-      // 去重键＝事件键 + 本批各项「测度=值」指纹：同值只推一次，值变了（修订）是新一条。
-      dedupeKeyTemplate: 'calendar-value-filled:{eventKey}:{filled}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.calendar.interpretation', {
-      category: 'reminder',
-      // 一条：事件名 + 期次 + 解读首段（超长按播报同一上限截断）。没有正文就不发。
-      body: true,
-      requiresUserAction: false,
-      requestedDisruptionLevels: ['toast', 'channel'],
-      // 去重键＝事件键 + dataKey：同一份数据只推一次；重试出新稿是新键（新一条）。
-      // 去重键带**版本**：同一份数据重生成会真推一条新的；同一次生成重复提交仍去重（用户 2026-12-13）。
-      dedupeKeyTemplate: 'calendar-interpretation:{eventKey}:{dataKey}:{generation}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
+    // 能力包声明的通知事件（声明源在各能力 notifications/events.ts）；产品这里只做过渡聚合。
+    ...briefingNotificationEvents,
+    ...eventWatchNotificationEvents,
+    ...fundsLedgerNotificationEvents,
+    ...intelligenceNotificationEvents,
+    ...marketWatchNotificationEvents,
+    ...weMediaNotificationEvents,
+    // data-sources 无能力 manifest：来源健康两条事件暂留产品目录，待 data-sources 声明通道落地后迁出。
     notificationEvent('market-intelligence.source.consecutive-failed', {
       category: 'needs-action',
       body: true,
       requiresUserAction: true,
       requestedDisruptionLevels: ['desktop'],
-      /**
-       * 报警即状态（用户 2026-12-11 / 产品口径 2026-12-12）：身份＝**事件类型 + 键**，两条来源事件
-       * 各用各的键。旧写法两条共用平台的 `sourceIssue(sourceId)` 构建器，一个键要表达两个问题；
-       * 现在退化成两个模板，从键这一层就不再合并。
-       *
-       * 窗口仍是平台要求的 24 小时（`condition` 必须带正整数窗口）：报警跨窗口还开着时
-       * 由平台的「active 报警吸收同身份提交」处理，产品不重复判——那一层还没落，见提交说明的已知缺口。
-       */
       dedupeKeyTemplate: 'source-consecutive-failed:{sourceId}',
       dedupeUnit: 'condition',
       conditionWindowMs: 86_400_000,
@@ -281,114 +182,11 @@ export const marketIntelligenceProductManifest = {
       body: true,
       requiresUserAction: true,
       requestedDisruptionLevels: ['desktop'],
-      /** 与 `consecutive-failed` 各自的键；恢复不靠事件、由采集链路在「真的带来新条目」时清位。 */
       dedupeKeyTemplate: 'source-stale:{sourceId}',
       dedupeUnit: 'condition',
       conditionWindowMs: 86_400_000,
       requestedBypassQuietHours: false
-    }),
-    /**
-     * 供应商把这个品种列为不受支持（套餐不含 / 品种下架）——永久状态。
-     *
-     * 与 `source.consecutive-failed` 分开：那条的正文与动作是「去设置查密钥或代理」，而这里查密钥
-     * 没用，必须续费、换品种或换源。用户 2026-11-16 原话「出现这种情况，还要通知出来」。
-     * 去重键沿用平台的 `sourceIssue(sourceId)`：同一来源一天一条，多只品种合并进同一条。
-     */
-    notificationEvent('market-intelligence.source.symbol-not-supported', {
-      category: 'needs-action',
-      body: true,
-      requiresUserAction: true,
-      requestedDisruptionLevels: ['desktop'],
-      dedupeKeyBuilder: 'sourceIssue',
-      dedupeUnit: 'condition',
-      conditionWindowMs: 86_400_000,
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.briefing.ready', {
-      category: 'completed',
-      body: true,
-      requiresUserAction: false,
-      // 读者 2026-11-04 翻案恢复「完成推手机」，2026-11-06 又加了桌面档。批准表批了
-      // center + channel + desktop，声明也必须申请这两档，否则签过的那两格是死配置：
-      // 提交照常发生，运行时只会投到中心。手机仍受情报通知页那枚开关约束（默认关）。
-      requestedDisruptionLevels: ['channel', 'desktop'],
-      // 一条版次一条提醒：键带日期、期号与语言，同一天两期（或同刻两种语言）各推一条。
-      // 仍**不许**混入版本号、生成时刻或内容哈希——否则同一天重新生成会被当成新事件重推。
-      dedupeKeyTemplate: 'briefing-ready:{date}:{periodId}:{locale}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
-    // 「生成帖子」（用户 2026-12-13 定为标准流程）：结果推手机，标题不带测试标记（它不再是测试链路）。
-    // 申请只有手机一档；中心留痕由批准侧给（批准 `center + channel`）。
-    // 去重键带本次时刻：一次生成一条，重跑算新的一次。不穿透免打扰。
-    notificationEvent('market-intelligence.post-generation.result', {
-      category: 'completed',
-      body: true,
-      requiresUserAction: false,
-      requestedDisruptionLevels: ['channel'],
-      dedupeKeyTemplate: 'post-generation:{runAt}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
-    // N12：信号唤起的那次分析给出结论。只在这一条路径发，手动与日报都不发。
-    // 去重键只用触发键与截止时刻——同一份证据重跑会换 runId，带上它读者会收到两条同样的结论。
-    // 手机那一档按次收窄：同向收窄到只进中心，反向或新信息不传、按批准表全档（字段
-    // `narrowedDisruptionLevels` 已由平台提供）。**这条已经在投递**：宿主给了提交入口时，
-    // `analysisReleaseNoticeWiring` 会用 `createAnalysisConclusionNotifier` 把它交出去；
-    // 自动（信号唤起的那次分析）与手动（读者点「发送到手机」）两条路共用同一个构造器。
-    // 去重变量必须与下面模板**逐字同名**（`triggerKey`）：两边各叫一个名字，占位符展不开，
-    // 平台会按 `missing-dedupe-key` 拒收整条——2026-11-11 两条路一起哑掉就是这个。
-    notificationEvent('market-intelligence.analysis.conclusion', {
-      category: 'completed',
-      body: true,
-      requiresUserAction: false,
-      requestedDisruptionLevels: ['channel'],
-      dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
-      dedupeUnit: 'occurrence',
-      // **不声明 `dailyLimit`：这类结论不限条数**（用户 2026-12-09 原话「频道要个毛线额度？？」）。
-      // 旧口径「模块每天 30、撞到 30 说明闸在跑飞、修闸不许抬限」已被用户推翻，作废。
-      // 现在的口径：**不限条数，只靠同触发去重 + 各模块自己的闸**——防同一件事重复推的是
-      // 下面那个去重键（同一 triggerKey + 同一 cutoff 只发一条），不是日额度。
-      // 平台侧「省略就等同不限」的判据在 `notificationSubmitPlan.ts:188`
-      // （`entry.dailyLimit !== undefined && …`），不是当 0。
-      // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值。
-      // 其余事件（失败通知、市场状态那几条）的额度本轮不动。
-      // 不穿免打扰：这条说"结论出来了"，不是必须立刻打断读者的那种事。
-      requestedBypassQuietHours: false
-    }),
-    // 分析没跑成（2026-11-17 用户「失败了，怎么不报应用内通知出来」；2026-11-18 产品经理签署只 `center`）。
-    // 手动与自动共用一个事件：**手动每一次都报**（读者就在应用里等），自动只报链路级（连续 3 次或
-    // 2 小时零成功）——逐次报会把 15 分钟一次的东西刷成噪音。
-    // 去重键由提交侧拼进 `identity`：手动 `manual:{runId}`（一次一条，连点由单飞挡在入队前），
-    // 自动 `{triggerKey}:{failureCode}:{bucket30m}`（同一码 30 分钟一条，正文的次数由合并计数给）。
-    // 不同 `failureCode` 键不同 ⇒ 绝不合并：读者要做的事不一样。
-    notificationEvent('market-intelligence.analysis.failed', {
-      category: 'failure',
-      body: true,
-      requiresUserAction: true,
-      // `center` 是默认面，不写进申请；桌面/手机/提示一概不要。
-      requestedDisruptionLevels: [],
-      dedupeKeyTemplate: 'analysis-failed:{identity}',
-      dedupeUnit: 'occurrence',
-      // **不写 `dailyLimit`**（用户 2026-12-13）：同一 failureCode 的频次由去重键
-      // `analysis-failed:{identity}` 里的 30 分钟桶表达，那是去重，不是条数额度。
-      requestedBypassQuietHours: false
-    }),
-    // 市场状态的两条声明在 `contracts/marketStateNotificationEvents.ts`（体积门禁 500 行）。
-    ...marketStateNotificationEvents,
-    notificationEvent('market-intelligence.timezone.invalid', {
-      category: 'needs-action',
-      body: true,
-      requiresUserAction: true,
-      requestedDisruptionLevels: [],
-      dedupeKeyTemplate: 'timezone-invalid:{date}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
-    // R42：资金面读数变了 → 应用内提醒（声明与口径见 `contracts/capitalFlowNotificationEvents.ts`）。
-    ...capitalFlowNotificationEvents,
-    // 盘中环境通知（用户 2026-12-13 放行）：声明在独立文件里，这里只引用——manifest 已贴着体积线。
-    ...marketStateRegimeNotificationEvents
+    })
   ],
   /**
    * 让渡给本产品的 producerId（契约 §14）：日报 job 的终态失败由本产品发
@@ -409,4 +207,4 @@ import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
-import { provenanceMethods } from './contracts/provenanceContracts'
+import { provenanceMethods } from '../../platform/ai/analysis-run/contracts/provenanceContracts'

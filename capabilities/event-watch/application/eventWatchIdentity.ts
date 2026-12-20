@@ -32,5 +32,6 @@ export const CALENDAR_NOTIFICATION_EVENT_IDS = Object.freeze({
   eventUpcoming: `${CALENDAR_PRODUCT_ID}.calendar.event-upcoming`,
   eventLanded: `${CALENDAR_PRODUCT_ID}.macro.event-landed`,
   interpretation: `${CALENDAR_PRODUCT_ID}.calendar.interpretation`,
+  valueFilled: `${CALENDAR_PRODUCT_ID}.calendar.value-filled`,
   refreshFailed: `${CALENDAR_PRODUCT_ID}.calendar.refresh-failed`
 } as const)

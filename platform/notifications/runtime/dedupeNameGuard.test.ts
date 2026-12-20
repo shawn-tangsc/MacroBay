@@ -58,6 +58,15 @@ function declaredTemplates(): ReadonlyMap<string, readonly string[]> {
       declared.set(match[1]!, placeholdersOf(template[1]!))
     }
   }
+  for (const file of files(join(ROOT, 'capabilities'), name => name === 'events.ts')) {
+    if (!file.includes(`${join('notifications', 'events.ts')}`)) continue
+    const source = read(file)
+    let index = 0
+    for (const match of source.matchAll(/dedupeKeyTemplate:\s*'([^']+)'/gu)) {
+      declared.set(`${relative(ROOT, file)}#${index}`, placeholdersOf(match[1]!))
+      index += 1
+    }
+  }
   return declared
 }
 
@@ -76,7 +85,7 @@ export type SubmissionSite = Readonly<{ file: string; eventId: string; keys: rea
 export function submissionSites(): readonly SubmissionSite[] {
   const sites: SubmissionSite[] = []
   const constantOf = eventIdConstants()
-  for (const root of ['products', 'apps', 'platform']) {
+  for (const root of ['products', 'capabilities', 'apps', 'platform']) {
     for (const file of files(join(ROOT, root), name => (name.endsWith('.ts') || name.endsWith('.tsx')) && !name.includes('.test.'))) {
       const source = read(file)
       for (const match of source.matchAll(/dedupeVars:\s*\{\s*builder:\s*'template',\s*vars:\s*\{([^}]*)\}/gu)) {
@@ -108,7 +117,7 @@ export function submissionSites(): readonly SubmissionSite[] {
  */
 export function allVarsKeys(): readonly string[] {
   const keys = new Set<string>()
-  for (const root of ['products', 'apps', 'platform']) {
+  for (const root of ['products', 'capabilities', 'apps', 'platform']) {
     for (const file of files(join(ROOT, root), name => (name.endsWith('.ts') || name.endsWith('.tsx')) && !name.includes('.test.'))) {
       for (const match of read(file).matchAll(/vars:\s*\{([^}]*)\}/gu)) {
         for (const part of match[1]!.split(',')) {

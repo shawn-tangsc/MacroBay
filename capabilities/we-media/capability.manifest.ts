@@ -12,9 +12,11 @@
  * - `texts` 暂不声明：文案过渡期仍留产品 `productText`，由注入的解析器给组件（§11.4.5）。
  */
 
-import type { CapabilityAgentDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAgentDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { agentDeclarationFromRole } from '@capabilities/shared-contracts'
 import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
+import { weMediaNotificationEvents } from './notifications/events'
+export { weMediaNotificationEvents } from './notifications/events'
 
 /** 七条身份行从这里转出：产品只认这一个数据入口（G3 已放行，只许数据与类型）。 */
 export { weMediaDeputyRoles, weMediaLeadRole, weMediaRoleRows } from './agents/roles'
@@ -44,6 +46,7 @@ export type WeMediaCapabilityManifest = Readonly<{
   agents: readonly WeMediaAgentDeclaration[]
   entrypoints: readonly WeMediaEntrypoint[]
   surfaces: readonly WeMediaSurface[]
+  notifications?: CapabilityNotificationsDeclaration
 }>
 
 export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freeze({
@@ -51,6 +54,7 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   version: 1,
   name: Object.freeze({ 'zh-CN': '新闻编辑部', 'en-US': 'Newsroom' }),
   dependsOn: Object.freeze(['intelligence']),
+  notifications: Object.freeze({ events: weMediaNotificationEvents }),
   /** 七条身份行与产品角色表同源：`capability.manifest.ts` 是数据入口，产品从这里取。 */
   agents: weMediaRoleRows.map((row) => agentDeclarationFromRole(
     row,

@@ -15,6 +15,9 @@ import {
   BRIEFING_RABBIT_AGENT_ID, briefingAgentDeclarations, type BriefingAgentDeclaration
 } from './agents/roles'
 import { DAILY_BRIEFING_JOB } from './jobs/ids'
+import type { CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import { briefingNotificationEvents } from './notifications/events'
+export { briefingNotificationEvents } from './notifications/events'
 
 export { BRIEFING_RABBIT_AGENT_ID, briefingAgentDeclarations, type BriefingAgentDeclaration }
 
@@ -33,6 +36,7 @@ export type BriefingCapabilityManifest = Readonly<{
   agents: readonly BriefingAgentDeclaration[]
   settings: readonly BriefingSettingDeclaration[]
   jobs: readonly Readonly<{ id: string }>[]
+  notifications?: CapabilityNotificationsDeclaration
 }>
 
 export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.freeze({
@@ -42,6 +46,7 @@ export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.fre
   dependsOn: Object.freeze(['funds-ledger']),
   agents: briefingAgentDeclarations,
   jobs: Object.freeze([Object.freeze({ id: DAILY_BRIEFING_JOB })]),
+  notifications: Object.freeze({ events: briefingNotificationEvents }),
   settings: Object.freeze([
     Object.freeze({
       id: 'daily-briefing',

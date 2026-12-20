@@ -183,3 +183,7 @@ export { createProviderRegistry, type ProviderRegistry, type ProviderRegistryInp
 export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'
 export { registerSourceServiceDefaults, requireSourceServiceDefaults, sourceServices, type SourceServiceDefaults } from './application/sourceServices'
 export * from './contracts/jobIds'
+export {
+  DATA_SOURCES_NOTIFICATION_EVENT_IDS,
+  DATA_SOURCES_PRODUCT_ID
+} from './contracts/notificationEventIds'

@@ -9,11 +9,14 @@
  */
 
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { eventWatchSourceEntries } from './sources/entries'
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
 } from './agents/roles'
 import { CALENDAR_RELEASE_ANALYSIS_JOB } from './contracts/jobIds'
+import { eventWatchNotificationEvents } from './notifications/events'
+export { eventWatchNotificationEvents } from './notifications/events'
 
 export { eventWatchAgentDeclarations, EVENT_WATCH_OX_AGENT_ID, type EventWatchAgentDeclaration }
 
@@ -44,6 +47,7 @@ export type EventWatchCapabilityManifest = Readonly<{
   surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
   internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
   jobs: readonly Readonly<{ id: string }>[]
+  notifications?: CapabilityNotificationsDeclaration
 }>
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
@@ -52,6 +56,7 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
   dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
+  notifications: Object.freeze({ events: eventWatchNotificationEvents }),
   sources: eventWatchSourceEntries,
   jobs: Object.freeze([Object.freeze({ id: CALENDAR_RELEASE_ANALYSIS_JOB })]),
   settings: Object.freeze([

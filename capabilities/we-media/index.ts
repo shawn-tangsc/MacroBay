@@ -129,3 +129,7 @@ export { wirePostRevise } from './entry/wirePostRevise'
 export { wirePostGenerationStack } from './entry/wirePostGenerationStack'
 export { createPostRunSourceIpcHandler } from './ipc/postRunSourceIpc'
 export * from './contracts/postRunSourceIpcMethods'
+export {
+  WE_MEDIA_NOTIFICATION_EVENT_IDS,
+  WE_MEDIA_PRODUCT_ID
+} from './contracts/weMediaIdentity'

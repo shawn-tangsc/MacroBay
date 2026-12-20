@@ -18,8 +18,10 @@
  *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { fundsLedgerSourceEntries } from './sources/entries'
+import { fundsLedgerNotificationEvents } from './notifications/events'
+export { fundsLedgerNotificationEvents } from './notifications/events'
 import {
   FUNDS_LEDGER_GOAT_AGENT_ID, fundsLedgerAgentDeclarations, type FundsLedgerAgentDeclaration
 } from './agents/roles'
@@ -38,6 +40,7 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   texts?: Readonly<{ module: string }>
+  notifications?: CapabilityNotificationsDeclaration
 }>
 
 export type FundsLedgerSettingDeclaration = Readonly<{
@@ -67,6 +70,7 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: fundsLedgerAgentDeclarations,
+  notifications: Object.freeze({ events: fundsLedgerNotificationEvents }),
   /** 资金卡两语文案表（T1）：manifest 的 `texts.module` 指向包内 i18n 入口。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),
   internalTools: Object.freeze([

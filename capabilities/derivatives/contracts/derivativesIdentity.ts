@@ -27,3 +27,8 @@ export const FUTURES_CROWDING_JOB_IDS = Object.freeze({
   footprint: derivativesJobId('collect-futures-crowding-footprint'),
   liquidation: derivativesJobId('collect-futures-crowding-liquidation')
 } as const)
+
+/** 模块信号通知事件（与市场观察/资金账房共用同一个产品级事件 id）。 */
+export const DERIVATIVES_NOTIFICATION_EVENT_IDS = Object.freeze({
+  signalTriggered: `${DERIVATIVES_PRODUCT_ID}.signal.triggered`
+} as const)

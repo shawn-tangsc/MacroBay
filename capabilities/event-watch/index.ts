@@ -426,6 +426,11 @@ export {
 export { eventWatchAgentRoles } from './agents/roles'
 
 export { eventWatchActorDeclaration } from './contracts/workLogActorDeclaration'
+export {
+  CALENDAR_NOTIFICATION_EVENT_IDS,
+  CALENDAR_PRODUCT_ID,
+  type CalendarProductId
+} from './application/eventWatchIdentity'
 
 export { interpretationBodyResolverOf, wireInterpretationBodyReader } from './store/workLogInterpretationBody'
 

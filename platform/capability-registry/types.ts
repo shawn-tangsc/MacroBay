@@ -1,4 +1,5 @@
 import type { LocalizedText, ProductAgentToolApprovalMode } from '../product-manifest'
+import type { NotificationEventDeclaration, NotificationEventPolicyEntry } from '../notifications/contracts/notificationEventCatalog'
 
 /**
  * 能力包声明（`capabilities/<id>/capability.manifest.ts`）的公共形状。
@@ -112,6 +113,12 @@ export type CapabilityJobDeclaration = Readonly<{
   handler?: string | CapabilityModuleRef
 }>
 
+/** 能力持有哪些通知事件声明（平台目录按启用能力聚合）。 */
+export type CapabilityNotificationsDeclaration = Readonly<{
+  events?: readonly NotificationEventDeclaration[]
+  approval?: Readonly<Record<string, NotificationEventPolicyEntry>>
+}>
+
 export type CapabilityTextsDeclaration = Readonly<{
   module: string
 }>
@@ -144,6 +151,7 @@ export interface CapabilityManifest {
   surfaces?: readonly CapabilitySurfaceDeclaration[]
   jobs?: readonly CapabilityJobDeclaration[]
   texts?: CapabilityTextsDeclaration
+  notifications?: CapabilityNotificationsDeclaration
 }
 
 /**
