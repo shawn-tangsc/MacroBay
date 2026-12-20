@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { mostSevereSkippedEvidence, parseSignalEvidence, signalEvidenceJson, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { moduleSignalEvidenceAdapter, mostSevereSkippedEvidence, parseSignalEvidence, signalEvidenceJson, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { signalTriggerRetryPolicy } from '@platform/ai/analysis-run/freeze/reasonCodes'
-import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
+import { ledgerClaimPreviousOf } from '@platform/ai/analysis-run/store/signalLedger'
 import { withWorkLogTransaction, type WorkLogWritePoints } from './workLogWritePoints'
 
 /**
@@ -121,7 +121,7 @@ export function createSignalLedgerWrites(database: DatabaseSync, workLog: WorkLo
         // gone, so fail closed with no `previous` and let the caller treat it as not claimed.
         if (!row) return { id: value.id, created: false, previous: null }
         // 上一行的读数一起带回去：「这次是不是数据修订」只在这里比得上（`decideSignalRevision`）。
-        return { id: String(row.id), created: false, previous: ledgerClaimPreviousOf(row as never) }
+        return { id: String(row.id), created: false, previous: ledgerClaimPreviousOf(row as never, moduleSignalEvidenceAdapter) }
       })
     },
     /**

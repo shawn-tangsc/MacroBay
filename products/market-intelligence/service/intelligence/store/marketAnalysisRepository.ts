@@ -18,10 +18,10 @@ import { PREDICTION_LEDGER_SHAPE_POLICY, ANALYSIS_MODULE_ID_MISMATCH_ERROR, sign
 import { recordRunAuthor as recordRunAuthorIn } from '@platform/ai/analysis-run/store/runAuthor'
 import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from '@platform/ai/analysis-run/store/pushRecord'
 import {
-  parseSignalEvidence, signalEvidenceJson, type SignalEvidence
+  moduleSignalEvidenceAdapter, parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
-import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
+import { latestQueuedReadingScenarioIndex, ledgerClaimPreviousOf, listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
 import { legsFromPredictionPayload } from '@platform/ai/analysis-run/store/predictionPayloadLegs'
 import { canonicalizeAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
@@ -31,7 +31,6 @@ import {
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
 } from '@platform/ai/analysis-run/store/retention'
 import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from '@platform/ai/analysis-run/store/runLinks'
-import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from '@platform/ai/analysis-run/store/runsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createRequestRefusalStore } from '@platform/ai/analysis-run/store/requestRefusalStore'
@@ -372,8 +371,8 @@ function createRepository(
     ...createSignalLedgerWrites(sqlite.database, workLogPoints),
     // The two write-backs live in `marketAnalysisRunLinks`: each is one statement, and this file's
     // business is the run row, not the two other rows that must point at it.
-    listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes),
-    latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => latestQueuedReadingScenarioIndex(sqlite, triggerKeys),
+    listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes, moduleSignalEvidenceAdapter),
+    latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => latestQueuedReadingScenarioIndex(sqlite, triggerKeys, moduleSignalEvidenceAdapter),
     getRunsByIds: (ids: readonly string[]) => runsByIds(sqlite.database, ids),
     triggerOf: (runId: string) => triggerEntryOf(sqlite, runId),
     linkTriggerLedgerRun(value: Readonly<{ id: string; analysisRunId: string; snapshotHash: string }>) {

@@ -28,7 +28,8 @@ import { createAnalysisOrchestrator, createProductAnalysisHookRegistry } from '.
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
 import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
-import { listLatestSignalLedgerStates } from '../store/marketAnalysisSignalLedger'
+import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
+import { moduleSignalEvidenceAdapter } from '../signals/moduleSignalEvidence'
 import { registerCalendarReleaseAnalysisScanFromRuntime } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
 import { calendarReleaseRunOutcome } from '../macro-calendar/calendarReleaseRunOutcome'
@@ -478,7 +479,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now,
     readRunOutcome: ({ dedupeKey }) => calendarReleaseRunOutcome({
       dedupeKey,
-      listLatest: (keys) => listLatestSignalLedgerStates(analysisSqlite, keys),
+      listLatest: (keys) => listLatestSignalLedgerStates(analysisSqlite, keys, moduleSignalEvidenceAdapter),
       getRun: (id) => repository.getRun(id)
     })
   })
