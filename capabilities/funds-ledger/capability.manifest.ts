@@ -18,6 +18,7 @@
  *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { fundsLedgerSourceEntries } from './sources/entries'
 import {
   FUNDS_LEDGER_GOAT_AGENT_ID, fundsLedgerAgentDeclarations, type FundsLedgerAgentDeclaration
@@ -34,8 +35,8 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   sources: readonly FundsLedgerSourceDeclaration[]
   cards: readonly FundsLedgerCardDeclaration[]
   settings: readonly FundsLedgerSettingDeclaration[]
-  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
-  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  entrypoints?: readonly CapabilityEntrypointDeclaration[]
+  internalTools?: readonly CapabilityEntrypointDeclaration[]
   texts?: Readonly<{ module: string }>
 }>
 
@@ -69,7 +70,12 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
   /** 资金卡两语文案表（T1）：manifest 的 `texts.module` 指向包内 i18n 入口。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),
   internalTools: Object.freeze([
-    Object.freeze({ id: 'get_capital_conditions_snapshot', access: 'internal' as const })
+    Object.freeze({
+      id: 'get_capital_conditions_snapshot',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'capitalConditionsTool' }),
+      handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetCapitalConditionsSnapshot' })
+    })
   ]),
   sources: fundsLedgerSourceEntries,
   /** 资金卡（稳定币与 ETF 净流同一张面板）；弹层在卡内，故无 `detail`。 */

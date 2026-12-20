@@ -16,7 +16,7 @@ import type {
   ToolCallContext
 } from './capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
-import { getIntelligenceProductDataDir } from '../intelligenceModule'
+import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../intelligenceModule'
 import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from './wrapProductToolHandler'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
@@ -42,26 +42,32 @@ import {
   handleGetTranslationStatus,
   handleListIntelligenceSources,
   handleQueryMacroCalendar,
-  handleQueryNewsSentiment,
-  handleGetNewsMaterial,
-  handleGetNewsSentimentItem,
   type ReadHandlerDeps
 } from './readHandlers'
 import { handleGetAgentRoster } from './readRosterHandler'
 import {
   createPriceCandlesAccess,
   setDashboardFeedStatusToolReader,
+  setMarketDivergenceToolReader,
   setPriceCandlesToolAccess
 } from '@capabilities/market-watch'
-import { handleSearchReleaseValue } from './searchReleaseValueHandler'
+import { setCapitalConditionsToolReader } from '@capabilities/funds-ledger'
 import {
-  handleGetCapitalConditionsSnapshot,
-  handleGetFearGreedSnapshot,
-  handleGetFundingRateHistory,
-  handleGetMarketDivergence,
-  handleGetOpenInterestHistory,
-  handleGetSentimentOptionsCard
-} from './readDashboardFactHandlers'
+  setFearGreedSnapshotToolReader,
+  setSentimentOptionsCardTimeZoneReader,
+  setSentimentOptionsCardToolReader
+} from '@capabilities/sentiment'
+import {
+  setFundingRateHistoryToolReader,
+  setOpenInterestHistoryToolReader
+} from '@capabilities/derivatives'
+import {
+  setNewsMaterialItemResolver,
+  setNewsMaterialsToolReader,
+  setNewsSentimentQueryPort,
+  type NewsMaterialReadResult
+} from '@capabilities/intelligence'
+import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -113,18 +119,9 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_intelligence_timeline: read(handleGetIntelligenceTimeline),
   query_macro_calendar: read(handleQueryMacroCalendar),
   get_calendar_state: read(handleGetCalendarState),
-  query_news_sentiment: read(handleQueryNewsSentiment),
-  get_news_sentiment_item: read(handleGetNewsSentimentItem),
-  get_news_material: read(handleGetNewsMaterial),
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
   get_agent_roster: read(handleGetAgentRoster),
-  get_capital_conditions_snapshot: read(handleGetCapitalConditionsSnapshot),
-  get_fear_greed_snapshot: read(handleGetFearGreedSnapshot),
-  get_funding_rate_history: read(handleGetFundingRateHistory),
-  get_open_interest_history: read(handleGetOpenInterestHistory),
-  get_market_divergence: read(handleGetMarketDivergence),
-  get_sentiment_options_card: read(handleGetSentimentOptionsCard),
   get_daily_pulse: read(handleGetDailyPulse),
   get_latest_conclusion: read(handleGetLatestConclusion),
   describe_intelligence_capabilities: read(handleDescribeIntelligenceCapabilities),
@@ -184,6 +181,47 @@ export function registerIntelligenceAgentToolHandlers(
   })
   setPriceCandlesToolAccess(priceCandles)
   setDashboardFeedStatusToolReader(() => deps.intelligenceModule.dashboardFeedStatus.status())
+  let publicQuery: IntelligenceModule['publicQueryService'] | undefined
+  const getPublicQuery = (): IntelligenceModule['publicQueryService'] => {
+    publicQuery ??= deps.intelligenceModule.publicQueryService
+    return publicQuery
+  }
+  setCapitalConditionsToolReader(input =>
+    getPublicQuery().queryCapitalConditionsSnapshot(input as Parameters<IntelligenceModule['publicQueryService']['queryCapitalConditionsSnapshot']>[0]))
+  setFearGreedSnapshotToolReader(input =>
+    getPublicQuery().queryFearGreedSnapshot(input as Parameters<IntelligenceModule['publicQueryService']['queryFearGreedSnapshot']>[0]))
+  setSentimentOptionsCardToolReader(input =>
+    getPublicQuery().querySentimentOptionsCard(input as Parameters<IntelligenceModule['publicQueryService']['querySentimentOptionsCard']>[0]))
+  setSentimentOptionsCardTimeZoneReader(currentReaderTimeZone)
+  setFundingRateHistoryToolReader(input =>
+    getPublicQuery().queryFundingRateHistory(input as Parameters<IntelligenceModule['publicQueryService']['queryFundingRateHistory']>[0]))
+  setOpenInterestHistoryToolReader(input =>
+    getPublicQuery().queryOpenInterestHistory(input as Parameters<IntelligenceModule['publicQueryService']['queryOpenInterestHistory']>[0]))
+  setMarketDivergenceToolReader(input =>
+    getPublicQuery().queryMarketDivergence(input as Parameters<IntelligenceModule['publicQueryService']['queryMarketDivergence']>[0]))
+  setNewsSentimentQueryPort(() => deps.intelligenceModule.newsSentiment.query)
+  let fallbackNewsMaterials: ((itemId: string) => NewsMaterialReadResult) | undefined
+  setNewsMaterialsToolReader(async (itemId) => {
+    if (deps.newsMaterials !== undefined) return deps.newsMaterials(itemId)
+    if (fallbackNewsMaterials === undefined) {
+      const [{ createNewsMaterialReadAccess }, { getIntelligenceProductDataDir: getDataDir }] = await Promise.all([
+        import('@capabilities/intelligence'),
+        import('../intelligenceModule')
+      ])
+      fallbackNewsMaterials = createNewsMaterialReadAccess({ dataDir: getDataDir })
+    }
+    return fallbackNewsMaterials(itemId)
+  })
+  setNewsMaterialItemResolver(({ title, publishedAt }) => {
+    const store = deps.intelligenceModule.newsSentiment.store
+    if (store === undefined) return { reason: '新闻库未接线' }
+    try {
+      const itemId = store.findItemIdByTitle({ title, publishedAt })
+      return itemId === undefined ? {} : { itemId }
+    } catch (error) {
+      return { reason: error instanceof Error ? error.message : String(error) }
+    }
+  })
 
   const registeredHandlerIds = new Set<string>()
   for (const capability of intelligenceAgentCapabilities) {

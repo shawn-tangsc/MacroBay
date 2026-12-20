@@ -141,3 +141,9 @@ export {
   type CapitalWorkLeg,
   type CapitalWorkRecord
 } from './store/capitalWorkRecordStore'
+
+export {
+  capitalConditionsTool,
+  handleGetCapitalConditionsSnapshot,
+  setCapitalConditionsToolReader
+} from './tools/dashboardFactTools'

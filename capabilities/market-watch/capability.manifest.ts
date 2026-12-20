@@ -77,7 +77,12 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     })
   ]),
   internalTools: Object.freeze([
-    Object.freeze({ id: 'get_market_divergence', access: 'internal' as const })
+    Object.freeze({
+      id: 'get_market_divergence',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/marketDivergenceTool.ts', export: 'marketDivergenceTool' }),
+      handler: Object.freeze({ module: './tools/marketDivergenceTool.ts', export: 'handleGetMarketDivergence' })
+    })
   ]),
   /** 本包两语文案表（`i18n/`，第⑥层从 productText 搬入）：manifest 只声明模块路径。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),

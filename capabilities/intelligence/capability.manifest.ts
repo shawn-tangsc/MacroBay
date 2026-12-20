@@ -95,11 +95,26 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
     Object.freeze({ id: 'get_evidence_excerpt', access: 'public' as const }),
     Object.freeze({ id: 'get_intelligence_timeline', access: 'public' as const }),
     Object.freeze({ id: 'get_latest_conclusion', access: 'public' as const }),
-    Object.freeze({ id: 'get_news_material', access: 'public' as const }),
-    Object.freeze({ id: 'get_news_sentiment_item', access: 'public' as const }),
+    Object.freeze({
+      id: 'get_news_material',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/newsTools.ts', export: 'newsMaterialTool' }),
+      handler: Object.freeze({ module: './tools/newsTools.ts', export: 'handleGetNewsMaterial' })
+    }),
+    Object.freeze({
+      id: 'get_news_sentiment_item',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/newsTools.ts', export: 'newsSentimentItemTool' }),
+      handler: Object.freeze({ module: './tools/newsTools.ts', export: 'handleGetNewsSentimentItem' })
+    }),
     Object.freeze({ id: 'get_source_health', access: 'public' as const }),
     Object.freeze({ id: 'query_impact_timeline', access: 'public' as const }),
-    Object.freeze({ id: 'query_news_sentiment', access: 'public' as const }),
+    Object.freeze({
+      id: 'query_news_sentiment',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/newsTools.ts', export: 'queryNewsSentimentTool' }),
+      handler: Object.freeze({ module: './tools/newsTools.ts', export: 'handleQueryNewsSentiment' })
+    }),
     Object.freeze({ id: 'query_related_events', access: 'public' as const })
   ]),
   cards: Object.freeze([

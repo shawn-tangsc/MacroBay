@@ -54,3 +54,13 @@ export {
 export { sentimentAgentRoles } from './agents/roles'
 
 export { sentimentActorDeclaration } from './contracts/workLogActorDeclaration'
+
+export {
+  fearGreedSnapshotTool,
+  handleGetFearGreedSnapshot,
+  handleGetSentimentOptionsCard,
+  sentimentOptionsCardTool,
+  setFearGreedSnapshotToolReader,
+  setSentimentOptionsCardToolReader,
+  setSentimentOptionsCardTimeZoneReader
+} from './tools/dashboardFactTools'

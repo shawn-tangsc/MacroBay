@@ -33,12 +33,11 @@ function validate(capabilityId: string, input: unknown) {
 
 describe('write capability catalog', () => {
   it('adds five write tools and one handoff to the read surface', () => {
-    expect(intelligenceAgentCapabilities).toHaveLength(36)
+    expect(intelligenceAgentCapabilities).toHaveLength(27)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
-    // 29 = 27 + `get_news_material`（2026-12-13 新闻判读素材）；
-    // 另 6 个只读工具已改由能力 manifest 声明（方案 A），见 capabilityToolCatalog。
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(29)
+    // 20 条只读工具留在产品 catalog；另 15 个只读工具已改由能力 manifest 声明（方案 A），见 capabilityToolCatalog。
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(20)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.map((capability) => capability.id)).toEqual(
       expect.arrayContaining([...WRITE_CAPABILITY_IDS, HANDOFF_CAPABILITY_ID])

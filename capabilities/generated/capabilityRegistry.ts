@@ -124,11 +124,27 @@ export const capabilityRegistry = [
       "entrypoints": [
         {
           "id": "get_open_interest_history",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "openInterestHistoryTool"
+          },
+          "handler": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "handleGetOpenInterestHistory"
+          }
         },
         {
           "id": "get_funding_rate_history",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "fundingRateHistoryTool"
+          },
+          "handler": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "handleGetFundingRateHistory"
+          }
         }
       ],
       "cards": [
@@ -380,7 +396,15 @@ export const capabilityRegistry = [
       "internalTools": [
         {
           "id": "get_capital_conditions_snapshot",
-          "access": "internal"
+          "access": "internal",
+          "tool": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "capitalConditionsTool"
+          },
+          "handler": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "handleGetCapitalConditionsSnapshot"
+          }
         }
       ],
       "cards": [
@@ -566,11 +590,27 @@ export const capabilityRegistry = [
         },
         {
           "id": "get_news_material",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/newsTools.ts",
+            "export": "newsMaterialTool"
+          },
+          "handler": {
+            "module": "./tools/newsTools.ts",
+            "export": "handleGetNewsMaterial"
+          }
         },
         {
           "id": "get_news_sentiment_item",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/newsTools.ts",
+            "export": "newsSentimentItemTool"
+          },
+          "handler": {
+            "module": "./tools/newsTools.ts",
+            "export": "handleGetNewsSentimentItem"
+          }
         },
         {
           "id": "get_source_health",
@@ -582,7 +622,15 @@ export const capabilityRegistry = [
         },
         {
           "id": "query_news_sentiment",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/newsTools.ts",
+            "export": "queryNewsSentimentTool"
+          },
+          "handler": {
+            "module": "./tools/newsTools.ts",
+            "export": "handleQueryNewsSentiment"
+          }
         },
         {
           "id": "query_related_events",
@@ -887,7 +935,15 @@ export const capabilityRegistry = [
       "internalTools": [
         {
           "id": "get_market_divergence",
-          "access": "internal"
+          "access": "internal",
+          "tool": {
+            "module": "./tools/marketDivergenceTool.ts",
+            "export": "marketDivergenceTool"
+          },
+          "handler": {
+            "module": "./tools/marketDivergenceTool.ts",
+            "export": "handleGetMarketDivergence"
+          }
         }
       ],
       "cards": [
@@ -1011,11 +1067,27 @@ export const capabilityRegistry = [
       "internalTools": [
         {
           "id": "get_fear_greed_snapshot",
-          "access": "internal"
+          "access": "internal",
+          "tool": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "fearGreedSnapshotTool"
+          },
+          "handler": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "handleGetFearGreedSnapshot"
+          }
         },
         {
           "id": "get_sentiment_options_card",
-          "access": "internal"
+          "access": "internal",
+          "tool": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "sentimentOptionsCardTool"
+          },
+          "handler": {
+            "module": "./tools/dashboardFactTools.ts",
+            "export": "handleGetSentimentOptionsCard"
+          }
         }
       ],
       "cards": [

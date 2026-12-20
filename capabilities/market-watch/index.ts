@@ -150,3 +150,8 @@ export {
   handleGetDashboardFeedStatus,
   setDashboardFeedStatusToolReader
 } from './tools/dashboardFeedStatusTool'
+export {
+  handleGetMarketDivergence,
+  marketDivergenceTool,
+  setMarketDivergenceToolReader
+} from './tools/marketDivergenceTool'

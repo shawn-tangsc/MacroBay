@@ -8,8 +8,6 @@ import {
   provenanceExplainInputSchema,
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
-import { dashboardFactCapabilities } from './dashboardFactCapabilities'
-import { newsQueryCapabilities } from './newsQueryCapabilities'
 import { releaseLookupCapabilities } from './releaseLookupCapability'
 import { rosterCapabilities } from './rosterCapability'
 import {
@@ -26,12 +24,6 @@ import {
   listSourcesInputSchema,
   listSourcesOutputSchema,
   macroCalendarMonthInputSchema,
-  newsSentimentInputSchema,
-  newsSentimentItemInputSchema,
-  newsSentimentItemOutputSchema,
-  newsMaterialInputSchema,
-  newsMaterialOutputSchema,
-  newsSentimentOutputSchema,
   macroCalendarMonthOutputSchema,
   operationsHealthInputSchema,
   operationsHealthOutputSchema,
@@ -399,7 +391,6 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  ...dashboardFactCapabilities, ...releaseLookupCapabilities, ...newsQueryCapabilities,
-  ...rosterCapabilities
+  ...releaseLookupCapabilities, ...rosterCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

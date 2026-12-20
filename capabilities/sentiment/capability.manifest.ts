@@ -18,6 +18,7 @@
  * - `texts` 指向包内两语码表（设置、卡片、详情、workLog 文案都从包内取）。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { sentimentSourceEntries } from './sources/entries'
 import {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, type SentimentAgentDeclaration
@@ -51,10 +52,7 @@ export type SentimentSettingDeclaration = Readonly<{
   sources?: readonly string[]
 }>
 
-export type SentimentEntrypointDeclaration = Readonly<{
-  id: string
-  access: 'public' | 'internal'
-}>
+export type SentimentEntrypointDeclaration = CapabilityEntrypointDeclaration
 
 export type SentimentCardDeclaration = Readonly<{
   id: string
@@ -85,8 +83,18 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
   ]),
   entrypoints: Object.freeze([]),
   internalTools: Object.freeze([
-    Object.freeze({ id: 'get_fear_greed_snapshot', access: 'internal' as const }),
-    Object.freeze({ id: 'get_sentiment_options_card', access: 'internal' as const })
+    Object.freeze({
+      id: 'get_fear_greed_snapshot',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'fearGreedSnapshotTool' }),
+      handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetFearGreedSnapshot' })
+    }),
+    Object.freeze({
+      id: 'get_sentiment_options_card',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'sentimentOptionsCardTool' }),
+      handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetSentimentOptionsCard' })
+    })
   ]),
   cards: Object.freeze([
     Object.freeze({

@@ -12,6 +12,7 @@
  *   （两语码表，manifest 只声明模块路径）。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
+import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { derivativesSourceEntries } from './sources/entries'
 import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
@@ -30,8 +31,8 @@ export type DerivativesCapabilityManifest = Readonly<{
   cards: readonly DerivativesCardDeclaration[]
   surfaces: readonly DerivativesSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
-  entrypoints?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
-  internalTools?: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  entrypoints?: readonly CapabilityEntrypointDeclaration[]
+  internalTools?: readonly CapabilityEntrypointDeclaration[]
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
@@ -63,8 +64,18 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
   dependsOn: Object.freeze(['market-watch']),
   agents: derivativesAgentDeclarations,
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'get_open_interest_history', access: 'public' as const }),
-    Object.freeze({ id: 'get_funding_rate_history', access: 'public' as const })
+    Object.freeze({
+      id: 'get_open_interest_history',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'openInterestHistoryTool' }),
+      handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetOpenInterestHistory' })
+    }),
+    Object.freeze({
+      id: 'get_funding_rate_history',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'fundingRateHistoryTool' }),
+      handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetFundingRateHistory' })
+    })
   ]),
   sources: derivativesSourceEntries,
   /** 源项配置（S4）：positioning 四格 + quotes 的 BTC/ETH/纳指三格。 */

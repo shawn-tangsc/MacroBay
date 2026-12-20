@@ -7,23 +7,32 @@ import { marketIntelligenceProductManifest } from '../../../product.manifest'
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
     // 42 = 41 + `get_news_material`（2026-12-13 巳蛇直接问申猴要某条新闻的判读素材：只读、一行一个字段）。
-    expect(intelligenceAgentCapabilities).toHaveLength(36)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(36)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(36)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(29)
+    expect(intelligenceAgentCapabilities).toHaveLength(27)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(27)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(27)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(20)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
   })
 
-  it('keeps the four capability-declared tools in the combined agent view', () => {
+  it('keeps capability-declared tools in the combined agent view', () => {
     expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual([
+      'get_capital_conditions_snapshot',
       'get_dashboard_feed_status',
+      'get_fear_greed_snapshot',
+      'get_funding_rate_history',
       'get_macro_market_snapshot',
       'get_macro_rates_snapshot',
+      'get_market_divergence',
+      'get_news_material',
+      'get_news_sentiment_item',
+      'get_open_interest_history',
       'get_policy_path',
       'get_price_candles',
-      'get_square_hot_topics'
+      'get_sentiment_options_card',
+      'get_square_hot_topics',
+      'query_news_sentiment'
     ])
     expect(allIntelligenceAgentCapabilities).toHaveLength(42)
     expect(capabilityAgentToolCapabilities.every((capability) => capability.kind === 'read')).toBe(true)

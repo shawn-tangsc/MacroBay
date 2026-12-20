@@ -293,6 +293,17 @@ export type { SquareHotTopicsAskPort } from './square-hot-topics/squareHotTopics
 export { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
 export { SQUARE_HOT_TOPICS_NOT_CAPTURED, handleGetSquareHotTopics, setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
 export { squareHotTopicsTool } from './tools/squareHotTopicsTool'
+export {
+  handleGetNewsMaterial,
+  handleGetNewsSentimentItem,
+  handleQueryNewsSentiment,
+  newsMaterialTool,
+  newsSentimentItemTool,
+  queryNewsSentimentTool,
+  setNewsMaterialItemResolver,
+  setNewsMaterialsToolReader,
+  setNewsSentimentQueryPort
+} from './tools/newsTools'
 
 /* ── 留底座的过渡转发（canonical 在 @capabilities/data-sources，G11 收口时收回） ──
  * 这两件 schema 的消费者在采集底座内部（sourceAdapter / intelligenceSource / monitoringScope /
