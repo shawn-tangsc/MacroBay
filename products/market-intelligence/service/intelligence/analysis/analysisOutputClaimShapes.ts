@@ -1,68 +1,65 @@
 import type { EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from '@capabilities/briefing/browser'
 import {
-  hasExactKeys,
-  isBoundedCollectionOf,
-  isBoundedTextOf
-} from '@platform/ai/analysis-run/validation/shapeGuards'
-import { marketAnalysisSectionFields, type AnalysisSectionFields } from '@capabilities/briefing/browser'
+  marketAnalysisSectionFields,
+  type AnalysisSectionFields
+} from '@capabilities/briefing/browser'
+import {
+  isBoundedCollection as platformIsBoundedCollection,
+  isBoundedText as platformIsBoundedText,
+  isBoundedTextCollection as platformIsBoundedTextCollection,
+  isEvidenceClaims as platformIsEvidenceClaims,
+  isFactClaims as platformIsFactClaims,
+  isHypotheses as platformIsHypotheses,
+  isNonEmptyStringCollection as platformIsNonEmptyStringCollection,
+  isReactionClaims as platformIsReactionClaims,
+  isStringCollection as platformIsStringCollection,
+  type ClaimShapesPolicy
+} from '@platform/ai/analysis-run/validation/outputClaimShapes'
 import { marketAnalysisValidationPolicy } from './analysisConstants'
 
 /**
- * 模型输出里「一条记录认哪些键」的形状判据，从 `analysisOutputValidator` 抽出来（体积门禁）。
- *
- * 抽出的同时把键表的读法统一了：每段都从 `marketAnalysisSectionFields` 取，渲染侧读的是同一份。
- * 两边各抄一份的历史事故已经三次（`analysisKind`、`moduleId`、`nextCatalysts[].calendarEventKey`）。
+ * 产品策略绑定：段落键表与上限来自 `marketAnalysisSectionFields` / `analysisConstants`，
+ * 形状判据骨架在平台 `validation/outputClaimShapes`。导出签名保持不变。
  */
+export { hasExactKeys } from '@platform/ai/analysis-run/validation/outputClaimShapes'
 
-export { hasExactKeys }
+const policy: ClaimShapesPolicy = Object.freeze({
+  maximumCollectionItems: marketAnalysisValidationPolicy.maximumCollectionItems,
+  maximumFieldCharacters: marketAnalysisValidationPolicy.maximumFieldCharacters
+})
 
 export function isFactClaims(value: unknown): value is FactClaim[] {
-  // 键表与渲染侧同一份（`marketAnalysisSectionFields`）：这边多认一个键而读取端没跟上，
-  // 整份摘要就变「读取失败」。
-  const fields = marketAnalysisSectionFields.knownFacts
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-    isBoundedText(item.factId) && isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
+  return platformIsFactClaims(value, marketAnalysisSectionFields.knownFacts, policy)
 }
 
 export function isHypotheses(value: unknown): value is Hypothesis[] {
-  const fields = marketAnalysisSectionFields.transmissionHypotheses
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-    isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
+  return platformIsHypotheses(value, marketAnalysisSectionFields.transmissionHypotheses, policy)
 }
 
 export function isReactionClaims(value: unknown): value is ReactionClaim[] {
-  // 键表与渲染侧同一份；这边多认一个键、读取端没跟上，整份摘要就变「读取失败」。
-  const fields = marketAnalysisSectionFields.marketReaction
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-    isBoundedText(item.statement) && isNonEmptyStringCollection(item.factIds) && isNonEmptyStringCollection(item.evidenceRefIds))
+  return platformIsReactionClaims(value, marketAnalysisSectionFields.marketReaction, policy)
 }
 
-/**
- * 支撑证据与反向证据共用这一个判据，所以键表按段传进来——两段各有一份条目，
- * 只读其中一份的写法会让另一段悄悄跟着走（那边改了这边不知道）。
- */
 export function isEvidenceClaims(fields: AnalysisSectionFields): (value: unknown) => value is EvidenceClaim[] {
-  return (value: unknown): value is EvidenceClaim[] =>
-    isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-      isBoundedText(item.statement) && isBoundedText(item.evidenceRefId))
+  return platformIsEvidenceClaims(fields, policy)
 }
 
 export function isBoundedCollection(value: unknown): value is unknown[] {
-  return isBoundedCollectionOf(value, marketAnalysisValidationPolicy.maximumCollectionItems)
+  return platformIsBoundedCollection(value, policy)
 }
 
 export function isStringCollection(value: unknown): value is string[] {
-  return isBoundedCollection(value) && value.every(isBoundedText)
+  return platformIsStringCollection(value, policy)
 }
 
 export function isNonEmptyStringCollection(value: unknown): value is string[] {
-  return isStringCollection(value) && value.length > 0
+  return platformIsNonEmptyStringCollection(value, policy)
 }
 
 export function isBoundedTextCollection(value: unknown): value is string[] {
-  return isStringCollection(value)
+  return platformIsBoundedTextCollection(value, policy)
 }
 
 export function isBoundedText(value: unknown): value is string {
-  return isBoundedTextOf(value, marketAnalysisValidationPolicy.maximumFieldCharacters)
+  return platformIsBoundedText(value, policy)
 }

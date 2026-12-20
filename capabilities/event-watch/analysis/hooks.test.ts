@@ -152,6 +152,15 @@ describe('event-watch analysis hook contribution', () => {
       output: output({})
     }))
     expect(otherLine).toEqual([])
+
+    const badCatalyst = slots.contentChecks?.(validateContext({
+      run: { moduleId: 'capital', triggerKey: 'signal.capital.x', triggerEventKey: null },
+      output: {
+        ...output({ reasoningRefs: [ref], knownFactIds: ['actual-fact', 'consensus-fact', 'previous-fact'] }),
+        nextCatalysts: [{ statement: '盯下一场', evidenceRefIds: [ref], calendarEventKey: 'US.NOPE.2026-M08' }]
+      }
+    }))
+    expect(badCatalyst).toEqual([{ rule: 'unknown-calendar-event' }])
   })
 
   it('档位、对话与署名指向 calendar-event 与丑牛 lead', async () => {

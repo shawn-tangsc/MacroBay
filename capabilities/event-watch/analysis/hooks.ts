@@ -10,6 +10,8 @@ import type {
 
 import { EVENT_WATCH_OX_AGENT_ID } from '../agents/roles'
 import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../contracts/calendarFactMetrics'
+import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
+import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
 import { eventWatchAnalysisVocabulary } from './analysisVocabulary'
 import { calendarEventProfile } from './calendarProfile'
 import { calendarEventQuestionSet } from './calendarQuestions'
@@ -73,6 +75,19 @@ type MacroReleaseOutput = Parameters<typeof macroReleaseTriggerFactsVerdict>[0]
  * 只报规则与细节，不判成败。没有预期 / 快照里没有这场发布记「不适用」，不当作输出问题。
  */
 function calendarContentChecks(input: AnalysisValidateContext): readonly AnalysisContentCheckResult[] {
+  const results: AnalysisContentCheckResult[] = []
+  const output = input.output as Readonly<{ nextCatalysts?: readonly Readonly<{ calendarEventKey?: string }>[] }> | null | undefined
+  const catalysts = Array.isArray(output?.nextCatalysts) ? output.nextCatalysts : []
+  if (catalysts.length > 0) {
+    const calendarEventKeys = new Set(input.snapshot.facts
+      .map(fact => fact.evidenceRefId)
+      .filter((ref): ref is string => typeof ref === 'string' && ref.startsWith('macro-calendar:'))
+      .map(ref => eventKeyOfEvidenceRef(ref))
+      .filter((key): key is string => key !== null))
+    if (catalysts.some(catalyst => typeof catalyst?.calendarEventKey === 'string' && !calendarEventKeys.has(catalyst.calendarEventKey))) {
+      results.push(Object.freeze({ rule: analysisValidationRules.calendarEventKey }))
+    }
+  }
   const verdict = macroReleaseTriggerFactsVerdict(
     input.output as MacroReleaseOutput,
     input.snapshot.facts,
@@ -83,15 +98,15 @@ function calendarContentChecks(input: AnalysisValidateContext): readonly Analysi
     }
   )
   if (verdict.kind === 'missing') {
-    return Object.freeze([Object.freeze({ rule: macroReleaseMissingFieldRule, detail: verdict.detail })])
+    results.push(Object.freeze({ rule: macroReleaseMissingFieldRule, detail: verdict.detail }))
   }
   if (verdict.kind === 'not-applicable') {
-    return Object.freeze([Object.freeze({
+    results.push(Object.freeze({
       rule: macroReleaseMissingFieldRule,
       notApplicable: Object.freeze([verdict.note])
-    })])
+    }))
   }
-  return Object.freeze([])
+  return Object.freeze(results)
 }
 
 /**

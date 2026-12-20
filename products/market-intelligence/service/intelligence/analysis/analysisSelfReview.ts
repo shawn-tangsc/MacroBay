@@ -1,30 +1,26 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import type { FearGreedLeg, FearGreedWork } from '@capabilities/briefing/browser'
+import type { FearGreedLeg } from '@capabilities/briefing/browser'
 import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
+import {
+  applySelfReviewToNarrative,
+  invokeSelfReviewText,
+  parseSelfReviewReply,
+  type AnalysisSelfReviewInvokeText,
+  type AnalysisSelfReviewIssue,
+  type AnalysisSelfReviewReply,
+  type AnalysisSelfReviewVerdict
+} from '@platform/ai/analysis-run/validation/selfReview'
 
 /**
- * 寅虎的自审回合（用户 2026-12-09）：写完四段之后，把「自己写的」和「本次六路读数」放在一起再问一次——
- * 数字对不对得上、前后方向有没有打架、有没有句子在快照里找不到依据。
+ * 寅虎的自审回合（用户 2026-12-09）：写完四段之后，把「自己写的」和「本次六路读数」放在一起再问一次。
  *
- * **它不是校验门**（AGENTS「Never Gate AI Output Behind A Rule」）：只有三种结局，
- * 没有一种是「不发布」——
- * - `pass`：原样发布；
- * - `fixed`：用模型给的改后句子替换那一段，再发布；
- * - `unresolved`：改不动也照发，正文末尾带一句「未通过自检：<原因>」。
- *
- * 解析失败、调用失败同样落 `unresolved`（写清原因），不影响发布。
+ * **它不是校验门**：只有 pass / fixed / unresolved 三种结局，没有一种是「不发布」。
+ * 领域题面（六路读数 + 四段）仍由本文件提供；调用、解析与把结果落回正文的骨架在平台
+ * `validation/selfReview`。能力侧的自审槽位实现见 `@capabilities/sentiment` 的 `selfReview`。
  */
-export type SelfReviewVerdict = 'pass' | 'fixed' | 'unresolved'
-
-export type SelfReviewIssue = Readonly<{
-  /** 哪一段：`previous` / `judgement` / `expectation` / `plan`。 */
-  where: string
-  /** 什么问题（一句话）。 */
-  what: string
-  /** `fixed` 时给出的改后整段；没有就只算「抓到一条」。 */
-  corrected?: string
-}>
+export type SelfReviewVerdict = AnalysisSelfReviewVerdict
+export type SelfReviewIssue = AnalysisSelfReviewIssue
 
 export type SelfReviewRecord = Readonly<{
   verdict: SelfReviewVerdict
@@ -37,8 +33,6 @@ export type SelfReviewResult = Readonly<{
   narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
   record: SelfReviewRecord
 }>
-
-const SECTION_KEYS = ['previous', 'judgement', 'expectation', 'plan'] as const
 
 /** 自审那一问的提示词：**只给事实**，让它自己比对，不预先告诉它「哪里错了」。 */
 export function buildSelfReviewMessages(input: Readonly<{
@@ -82,34 +76,8 @@ export function buildSelfReviewMessages(input: Readonly<{
 }
 
 /** 宽松解析：不是 JSON、字段不对、认不出 → 一律 `unresolved`（照样发布，只是带一句原因）。 */
-export function parseSelfReview(text: string): Readonly<{ verdict: SelfReviewVerdict; issues: readonly SelfReviewIssue[]; notes?: string }> {
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  if (start === -1 || end <= start) return { verdict: 'unresolved', issues: [], notes: '自审没有返回可解析的结论' }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text.slice(start, end + 1))
-  } catch {
-    return { verdict: 'unresolved', issues: [], notes: '自审返回的不是合法 JSON' }
-  }
-  if (typeof parsed !== 'object' || parsed === null) return { verdict: 'unresolved', issues: [], notes: '自审返回的不是对象' }
-  const record = parsed as Record<string, unknown>
-  const verdict = record.verdict === 'pass' || record.verdict === 'fixed' || record.verdict === 'unresolved'
-    ? record.verdict
-    : 'unresolved'
-  const issues = Array.isArray(record.issues)
-    ? record.issues.flatMap(item => {
-        if (typeof item !== 'object' || item === null) return []
-        const issue = item as Record<string, unknown>
-        const where = typeof issue.where === 'string' ? issue.where : ''
-        const what = typeof issue.what === 'string' ? issue.what : ''
-        const corrected = typeof issue.corrected === 'string' && issue.corrected.trim() !== '' ? issue.corrected : undefined
-        if (where === '' && what === '') return []
-        return [{ where, what, ...(corrected === undefined ? {} : { corrected }) }]
-      })
-    : []
-  const notes = typeof record.notes === 'string' && record.notes.trim() !== '' ? record.notes.trim() : undefined
-  return { verdict, issues, ...(notes === undefined ? {} : { notes }) }
+export function parseSelfReview(text: string): AnalysisSelfReviewReply {
+  return parseSelfReviewReply(text)
 }
 
 /**
@@ -118,38 +86,30 @@ export function parseSelfReview(text: string): Readonly<{ verdict: SelfReviewVer
  */
 export function applySelfReview(
   narrative: SelfReviewResult['narrative'],
-  review: Readonly<{ verdict: SelfReviewVerdict; issues: readonly SelfReviewIssue[]; notes?: string }>
+  review: AnalysisSelfReviewReply
 ): SelfReviewResult {
-  const corrected = new Map<string, string>()
-  for (const issue of review.issues) {
-    if (issue.corrected === undefined) continue
-    const key = SECTION_KEYS.find(candidate => candidate === issue.where.trim())
-    if (key !== undefined) corrected.set(key, issue.corrected.trim())
-  }
-  const next = {
-    ...narrative,
-    ...Object.fromEntries([...corrected.entries()])
-  } as SelfReviewResult['narrative']
-  const verdict: SelfReviewVerdict = review.verdict === 'fixed' && corrected.size > 0
-    ? 'fixed'
-    : review.verdict === 'pass' && corrected.size === 0 ? 'pass' : 'unresolved'
-  const noted = verdict === 'unresolved'
-    ? { ...next, expectation: `${next.expectation}\n\n未通过自检：${review.notes ?? '自审指出了问题，但这次没能给出可用的改正'}` }
-    : next
+  const applied = applySelfReviewToNarrative(narrative, review, {
+    sectionKeys: ['previous', 'judgement', 'expectation', 'plan'],
+    unresolvedSection: 'expectation',
+    unresolvedPrefix: '\n\n未通过自检：',
+    defaultReason: '自审指出了问题，但这次没能给出可用的改正'
+  })
   return {
-    narrative: noted,
+    narrative: applied.narrative,
     record: {
-      verdict,
-      issueCount: review.issues.length,
-      correctedCount: corrected.size,
-      ...(review.notes === undefined ? {} : { notes: review.notes })
+      verdict: applied.verdict,
+      issueCount: applied.issueCount,
+      correctedCount: applied.correctedCount,
+      ...(applied.notes === undefined ? {} : { notes: applied.notes })
     }
   }
 }
 
+export type SelfReviewInvokeText = AnalysisSelfReviewInvokeText
+
 /** 跑一次自审（多一次模型调用，配额仍按一条运行算）。调用面缺了就不跑，返回 undefined。 */
 export async function runSelfReview(input: Readonly<{
-  invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
+  invokeText?: SelfReviewInvokeText
   taskId: string
   narrative: SelfReviewResult['narrative']
   legs: readonly FearGreedLeg[]
@@ -157,13 +117,11 @@ export async function runSelfReview(input: Readonly<{
   abortSignal?: AbortSignal
 }>): Promise<SelfReviewResult | undefined> {
   if (input.invokeText === undefined) return undefined
-  const answer = await input.invokeText({
+  const review = await invokeSelfReviewText({
+    invokeText: input.invokeText,
     taskId: input.taskId,
     messages: buildSelfReviewMessages({ narrative: input.narrative, legs: input.legs, language: input.language }),
     ...(input.abortSignal === undefined ? {} : { abortSignal: input.abortSignal })
-  }).catch(() => ({ ok: false as const, errorCode: 'threw' }))
-  const review = answer.ok
-    ? parseSelfReview(answer.text)
-    : { verdict: 'unresolved' as const, issues: [], notes: `自审没有完成（${answer.errorCode}）` }
-  return applySelfReview(input.narrative, review)
+  })
+  return review === undefined ? undefined : applySelfReview(input.narrative, review)
 }

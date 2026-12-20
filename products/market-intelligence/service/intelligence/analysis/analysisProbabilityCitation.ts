@@ -34,6 +34,9 @@ const citationPolicy: ProbabilityCitationDefectPolicy<AnalysisProbabilityDefect>
   }
 }
 
+/** 平台 `validation/probabilityCitation` 的引用政策：概率指标与 defect 码由领域注入。 */
+export const analysisProbabilityCitationPolicy: ProbabilityCitationDefectPolicy<AnalysisProbabilityDefect> = citationPolicy
+
 export function policyProbabilityDefect(
   conclusion: AnalysisConclusion,
   snapshot: ProbabilityEvidence
