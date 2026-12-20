@@ -7,12 +7,14 @@ import { Info } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
 import { CockpitCardSlot, CockpitDrawer } from '@capabilities/derivatives/ui'
-import { positioningFigureRowVisible } from './futuresCrowdingRowState'
-import { positioningDefaultWindow } from '@capabilities/derivatives/ui'
+import {
+  positioningDefaultWindow,
+  positioningFigureRowVisible,
+  useCockpitQuote,
+  useDashboardOpenInterest
+} from '@capabilities/derivatives/ui'
 import { useDashboardDivergence } from '@capabilities/market-watch/ui'
 import { useCockpitCardSources } from '@capabilities/derivatives/ui'
-import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote'
-import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/ui'
 import {
@@ -23,8 +25,9 @@ import { CapitalConditionsCardHost } from '../../features/industry/capital-condi
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
+import { moduleSignalClient } from '../../shared/ipc/moduleSignalClient'
 
-import { projectPositioningCells } from '@capabilities/derivatives/ui'
+import { projectPositioningCells, useDashboardFundingRateHistory } from '@capabilities/derivatives/ui'
 import { useDashboardFeedStatus } from '@capabilities/market-watch/ui'
 import {
   cellLabel,
@@ -39,14 +42,13 @@ import {
   type SourceEnabledMap
 } from './dashboardCellEnabled'
 import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
-import { useDashboardFundingRateHistory } from './useDashboardFundingRateHistory'
 
 import './cryptoDashboard.css'
 import { CrossAssetObservationPanel } from '@capabilities/market-watch/ui'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import { useMacroMarketSnapshot } from '@capabilities/market-watch/ui'
 import { useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
-import type { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
+import { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
 import type { DashboardFeedStatusClient } from '@capabilities/market-watch/ui'
 import type { MacroMarketSnapshotClient } from '@capabilities/market-watch/ui'
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -79,6 +81,8 @@ import { useDataChangeRevision } from './useDataChangeRevision'
 import { SettingsHubMount } from './SettingsHubMount'
 import { dashboardCrossAssetText, type CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
+
+const defaultCrossAssetClient = createCrossAssetObservationClient()
 
 type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEnabled?: boolean; onOpenBriefing?: (edition?: Readonly<{ editionDate: string; periodId: string }>) => void; client: Pick<MacroEconomicCalendarClient, 'queryMonth'>; fundingRateClient: { query: (input: { asOf: string }) => Promise<unknown> }; openInterestClient: { query: (input: { asOf: string; window: OpenInterestWindow }) => Promise<OpenInterestHistoryResult> }; divergenceClient?: { query: (input: { asOf: string }) => Promise<MarketDivergenceResult> }; capitalConditionsClient?: Pick<IntelligenceCapitalConditionsClient, 'querySnapshot'>; leadReadingsClient?: IntelligenceMacroSeriesReadingsClient; sentimentOptionsClient?: Pick<IntelligenceSentimentOptionsCardClient, 'query'>; now: () => Date; onConfigureSources: () => void
   /**
@@ -211,6 +215,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   // 抽屉关窗前的检查：只有日报那一屏报脏（分析屏的「取消」已经能放弃改动，先不接）。
   const positioningState = useDashboardOpenInterest({
     client: openInterestClient,
+    signalClient: moduleSignalClient,
     // 还没读完启用表 → 首帧就是加载；读完并决定不读 → 终态（见 hook 里的两条分支）。
     waiting: !readsReady,
     disabled: decisionsUsable && positioningDecisions.oi.kind !== 'read' && positioningDecisions.funding.kind !== 'read',
@@ -231,7 +236,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   /* 驾驶舱现价：与子鼠卡**同一份**行情（同一个 hook、同一个字段 `quotes[asset].price`）。
      清算快照的 `lastPrice` 最多差 5 小时，只够算档位，不再当现价显示（用户 2026-12-09）。 */
   const cockpitQuote = useCockpitQuote({
-    ...(crossAssetClient === undefined ? {} : { client: crossAssetClient }),
+    client: crossAssetClient ?? defaultCrossAssetClient,
     enabled: readsReady && anyReadable(['quotes', 'btc'], ['quotes', 'eth']),
     asset: cockpitAsset
   })

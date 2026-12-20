@@ -589,11 +589,8 @@ describe('crypto intelligence dashboard', () => {
      */
     const injectedClientImports = [
       '../../shared/ipc/cellEnabledClient',
-      // 费率/持仓读数（`fundingRateClient` / `openInterestClient`）与利率路径读数：
-      // 由上层注入给页面，页面只拿回读客户端。
-      '../../shared/ipc/intelligenceFundingRateHistoryClient',
-      '../../shared/ipc/intelligenceOpenInterestClient',
-      // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
+      // 持仓 hook 的信号读口默认值：产品侧共享客户端，页面挂载处直接注入（旧壳已删）。
+      '../../shared/ipc/moduleSignalClient',
     ]
     const withoutInjectedClients = sources.split('\n')
       .filter(line => !injectedClientImports.some(client => line.includes(client))).join('\n')

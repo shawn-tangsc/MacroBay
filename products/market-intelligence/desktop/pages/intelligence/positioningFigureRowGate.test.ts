@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
+import { mayQueryFuturesCrowding, positioningFigureRowVisible } from '@capabilities/derivatives/ui'
 import { decideCellRead, dashboardCellId } from './dashboardCellEnabled'
-import { mayQueryFuturesCrowding, positioningFigureRowVisible } from './futuresCrowdingRowState'
 
 /**
  * 看板上这两行「在不在」的判据（2026-12-07 真机）。

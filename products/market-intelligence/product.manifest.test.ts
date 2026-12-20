@@ -114,9 +114,8 @@ describe('market-intelligence product manifest', () => {
     // `intelligenceMacroSeriesReadingsClient` 只有一个只读 `query`：按序列键与窗口读 FRED 日频收盘
     // （信用利差 / 美元供给），读口自带 available / unavailable + 理由码，渲染层不补 0、不插值。
     const approvedClients = [
-      // 资金费率历史与永续持仓历史都只有一个只读 query（带入参校验，无写口）。
-      '../../shared/ipc/intelligenceFundingRateHistoryClient',
-      '../../shared/ipc/intelligenceOpenInterestClient',
+      // 资金费率历史与永续持仓历史的读 client 已改经 `@capabilities/derivatives/ui` 直接引用，
+      // 页面剩下的 shared/ipc 包只剩格级启用这枚只读客户端。
       '../../shared/ipc/cellEnabledClient',
     ]
 

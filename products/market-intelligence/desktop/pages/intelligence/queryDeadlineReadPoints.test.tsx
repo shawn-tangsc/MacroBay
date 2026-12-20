@@ -12,8 +12,7 @@ import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
 import { useDashboardDivergence } from '@capabilities/market-watch/ui'
 import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
 import { useDashboardSentimentOptionsCard } from '@capabilities/sentiment/ui'
-import { useDashboardFundingRateHistory } from './useDashboardFundingRateHistory'
-import { useDashboardOpenInterest } from './useDashboardOpenInterest'
+import { useDashboardFundingRateHistory, useDashboardOpenInterest } from '@capabilities/derivatives/ui'
 import { useCalendarCardData } from '@capabilities/event-watch/ui'
 import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 
@@ -69,7 +68,7 @@ describe('every read point gives up when its read never settles', () => {
 
   it('open interest', async () => {
     let state: { state: string } | undefined
-    function Probe(): null { state = useDashboardOpenInterest({ client: { query: hang }, now: () => new Date(asOf), window: '7d' }); return null }
+    function Probe(): null { state = useDashboardOpenInterest({ client: { query: hang }, signalClient: { query: hang }, now: () => new Date(asOf), window: '7d' }); return null }
     vi.useFakeTimers()
     mount(() => root!.render(createElement(Probe)))
     await passDeadline()
