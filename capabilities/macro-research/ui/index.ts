@@ -30,6 +30,7 @@ export * from './macro-indicator/macroIndicatorMinicalText'
 export * from './macro-indicator/macroDrawerActionsCopy'
 export * from './macro-indicator/MacroDrawerActions'
 export * from './macro-indicator/useMacroIndicatorFacts'
+export { useDrawerPlotMeasure } from './macro-indicator/useDrawerPlotMeasure'
 
 export * from './macro-indicator/macroIndicatorDrawerText'
 export * from './macro-indicator/macroIndicatorDrawerModel'

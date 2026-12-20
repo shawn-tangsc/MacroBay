@@ -221,6 +221,7 @@
 - `macroIndicatorDrawerText.ts`（+ `.test.ts`）：抽屉两语表本体与 `MacroIndicatorDrawerText` 类型。
 - `macroIndicatorMinicalText.ts`：迷你日历两语表（抽屉表依赖它）。
 - `macroIndicatorDrawerMeasure.ts`（+ `.test.ts`）：只认量到尺寸的测量纯函数 `nextMeasuredSize`。
+- `useDrawerPlotMeasure.ts`：抽屉里两张图（读数曲线、政策卡）的尺寸测量 hook（回调 ref + ResizeObserver，量不到就保持 0 不画）。
 - `macroDrawerActionsCopy.ts`：抽屉右上角两个动作的文案（`macroDrawerActionsText`）。
 - `MacroDrawerActions.tsx`：右上角「叫辰龙解读 / 发到已启用通道」组件；三个 IPC 方法由产品接线壳注入。
 - `useMacroIndicatorFacts.ts`：三张卡的事实读口 hook；读 client 由产品适配对象注入。
@@ -236,7 +237,7 @@
   `MacroIndicatorDrawer` / `PolicyPathCard` / `PolicyPathDrawer` / `indicatorCardCopy` / `indicatorCellNotes` /
   `macroDrawerActionsCopy` / `macroIndicatorCardCopy` / `macroIndicatorDrawerMeasure` / `macroIndicatorDrawerModel` /
   `macroIndicatorMinicalText` / `policyPathMonth` / `policyPathSettlementText` / `releaseCountdown` /
-  `usePolicyPathReading`，以及 `service/intelligence/` 下的 `policy-path/*`、`macro-rates/*`、`macro-market/*`、
+  `usePolicyPathReading` / `useDrawerPlotMeasure`，以及 `service/intelligence/` 下的 `policy-path/*`、`macro-rates/*`、`macro-market/*`、
   `analysis/*`、`signals/*`、`application/coreIndicatorSourcePrefsStore`、`macro-calendar/coreIndicatorSourcePreferenceKey`、
   `macro-calendar/marketCalendarMetricCatalog`、`macro-calendar/polymarketConsensus`、`polymarketEventUrl`、
   `public-query/{macroMarketFactProjection,macroRatesFactProjection,policyPathFactProjection,macroRouteQuery,macroFactBudget}`、
