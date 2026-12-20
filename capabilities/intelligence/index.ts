@@ -307,6 +307,12 @@ export {
   setNewsSentimentQueryPort
 } from './tools/newsTools'
 export {
+  handleGetNewsMaterialWithDeps,
+  handleGetNewsSentimentItemWithDeps,
+  handleQueryNewsSentimentWithDeps,
+  type NewsReadHandlerDeps
+} from './tools/readNewsHandlers'
+export {
   INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   INTELLIGENCE_PRODUCT_ID
 } from './contracts/intelligenceIdentity'
