@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import { createAnalysisOrchestrator, marketAnalysisInvocationPolicy } from './analysisOrchestrator'
+import { createAnalysisOrchestrator, createProductAnalysisHookRegistry, marketAnalysisInvocationPolicy } from './analysisOrchestrator'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from '@platform/ai/analysis-run/run/upstreamRetry'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
@@ -15,6 +15,37 @@ import { conversationLane } from '@platform/ai/conversation-lane/conversationLan
 const asOf = '2026-09-28T00:00:00.000Z'
 
 describe('analysisOrchestrator', () => {
+  it('按 canonical 身份注册基础钩子：market-open 的 base 覆盖 matchTrigger/buildPrompt，缺省 buildSnapshot/validateOutput 仍由产品兜底', async () => {
+    const registry = createProductAnalysisHookRegistry()
+    createAnalysisOrchestrator({
+      repository: createRepository(),
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    }, { hookRegistry: registry })
+    const definitions = registry.definitions()
+    expect(definitions.map(hook => `${hook.capabilityId}/${hook.analysisKind}/${hook.analysisId}`)).toContain('market-open/market/session-open')
+    const marketOpen = definitions.find(hook => hook.capabilityId === 'market-open' && hook.analysisId === 'session-open')!
+    expect(marketOpen.matchTrigger({ triggerKey: 'schedule.asia.open' })).toMatchObject({
+      capabilityId: 'market-open', analysisKind: 'market', analysisId: 'session-open', profileId: 'session-open'
+    })
+    expect(marketOpen.matchTrigger({ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })).toBeUndefined()
+    const run: AnalysisRun = {
+      id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1',
+      snapshotHash: 'snapshot-hash', analysisPhase: 'initial', triggerKey: 'schedule.asia.open', idempotencyKey: 'key',
+      status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null,
+      validationMode: null, policyVersion: 'policy', promptVersion: '09-session-open@1', skillVersion: 'session-open-skill-v1',
+      outputSchemaVersion: 3, jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null,
+      queuedAt: asOf, startedAt: null, completedAt: null
+    }
+    const spec = await marketOpen.buildPrompt({ run, now: asOf, timeZone: 'UTC', getLanguage: async () => 'zh-CN' })
+    expect(spec.profileId).toBe('session-open')
+    expect(spec.promptVersion).toBe('09-session-open@1')
+    expect(spec.sections.map(section => section.id)).toEqual(expect.arrayContaining(['profile', 'questions', 'slices']))
+    expect(typeof marketOpen.buildSnapshot).toBe('function')
+    expect(typeof marketOpen.validateOutput).toBe('function')
+    expect(marketOpen.triggerKeys?.some(item => item.prefix === 'schedule.asia.open')).toBe(true)
+  })
+
   it('does not spend a model call when no frozen fact has a matching evidence reference', async () => {
     const invoke = vi.fn()
     const updateRunStatus = vi.fn()
