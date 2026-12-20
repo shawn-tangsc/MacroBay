@@ -11,10 +11,11 @@
     `futures-crowding/`（多空比 / 足迹 / 清算地图）、`open-interest/`、`funding-rate/`；
   - **数据与契约**：`contracts/`（合约域契约、常量、纯函数、按需读方法 id、身份/作业 id、
     情绪五档注入端口）、`store/`（四个域存储与 SQLite 表）、`cockpit/`（驾驶舱服务侧）、
-    `model/`（页面与驾驶舱共用的纯展示模型）、`analysis/`（持仓分析档位与两条信号 producer）；
+    `model/`（页面与驾驶舱共用的纯展示模型）、`analysis/`（持仓分析档位与两条信号 producer）、
+    `signals/`（持仓/费率信号通知出站）；
   - **渲染面**：`ui/`（驾驶舱卡面 `CockpitCard`、抽屉 `CockpitDrawer` 与分段/表盘/热图/爆仓柱、
     永续持仓面板 `PositioningPanel`、图表、读数 hooks 与按需读客户端）、`settings/`（S4 的源项配置面）；
-  - **文案与身份**：`i18n/` 两语码表与 `useDerivativesText()`、`agents/roles.ts`（戌狗单 lead）、
+  - **文案与身份**：`i18n/` 两语码表、`useDerivativesText()` 与信号通知句子骨架、`agents/roles.ts`（戌狗单 lead）、
     `skills/positioning/SKILL.md`；
   - **声明**：`capability.manifest.ts`（sources / settings / agents / cards / surfaces / texts）。
 - **不管**：
@@ -60,7 +61,7 @@
   client / refresh / read 与历史查询（`queryFundingRateHistoryAsync`、`queryOpenInterestHistoryAsync`）；
   `store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` / `createCockpitExtrasQuery`；
   `analysis/` 的 `positioningProfile`、两条信号 producer 与 `projectFundingDomain`；`ipc/` 的按需读 handler；
-  `contracts/fundingDomainQueryService.ts` 的最小结构接口；manifest 与戌狗声明。
+  `contracts/fundingDomainQueryService.ts` 的最小结构接口；`signals/` 的两条通知出站；manifest 与戌狗声明。
 - `browser.ts` —— 浏览器安全入口，暴露纯契约与 `analysis/positioningProfile`（见上表）。
 - `ui/index.ts` —— 渲染层入口，转出 `ui/cockpit/`、`ui/positioning/`、`ui/read/`、`ui/analysis/`、
   `ui/shared/`、`model/`、contracts、i18n 与 `settings/DerivativesSourcesSettings`。
@@ -179,9 +180,15 @@
 
 | 产品文件 | 为什么还在产品 | 到期条件 |
 |---|---|---|
-| `service/intelligence/signals/openInterestSignalNotifier.ts` | 持仓信号通知出站：拼通知句子与提交、读取产品侧 `analysisSourceAgent`、`notificationEventKeys`、共享 `signalNotificationCopy` / `signalNotificationSentence`；依赖通用信号/通知机制尚未下沉 | 平台通用信号/通知机制下沉并暴露公共入口后，随该批迁入；当前保留 |
-| `service/intelligence/signals/fundingSignFlipNotifier.ts` | 费率符号反转通知出站：同上（另需 `analysisSourceAgent` 与 `notificationEventKeys`） | 同上 |
-| 产品旧路径转发壳：`analysis/analysisSessionProfiles.positioning.ts`、`signals/openInterestSignals.ts`、`signals/fundingSignFlipSignals.ts` | 旧引用零改过渡；`analysisSessionProfiles.ts` 已改从 `@capabilities/derivatives/browser` 取 profile，notifier/moduleSignalQuery 经旧壳取信号 | **A9** 收口删产品 `service/intelligence/analysis/` 与 signals 旧壳时一并删除 |
+| 产品旧路径转发壳：`analysis/analysisSessionProfiles.positioning.ts`、`signals/openInterestSignals.ts`、`signals/fundingSignFlipSignals.ts`、`signals/openInterestSignalNotifier.ts`、`signals/fundingSignFlipNotifier.ts` | 旧引用零改过渡；`analysisSessionProfiles.ts` 已改从 `@capabilities/derivatives/browser` 取 profile，notifier/moduleSignalQuery 经旧壳取信号 | **A9** 收口删产品 `service/intelligence/analysis/` 与 signals 旧壳时一并删除 |
+
+### `signals/` —— 信号通知出站（B3）
+
+| 文件 | 管什么 / 导出 | 备注 |
+|---|---|---|
+| `openInterestSignalNotifier.ts` | 持仓强平代理信号通知出站：新鲜度窗、候选筛选、`buildOpenInterestSignalRequest`、`createOpenInterestSignalNotifier`、`createSignalledOpenInterestRefresh` | B3 从产品 `signals/` 迁入；生产者 id 由包内 `derivativesIdentity` 拼出，`sourceAgentId` 从本包 `agents/roles.ts` 取；句子渲染走 `i18n/openInterestNotificationSentences` |
+| `fundingSignFlipNotifier.ts` | 费率符号反转通知出站：固定 30 分钟新鲜度、候选筛选、`buildFundingSignFlipNotificationRequest`、`createFundingSignFlipNotifier`、`createSignalledFundingSignFlipRefresh` | B3 从产品 `signals/` 迁入；不传 `sourceAgentId`（原行为）；句子走 `i18n/fundingSignFlipNotificationSentences` |
+| `openInterestSignalNotifier.test.ts`、`fundingSignFlipNotifier.test.ts` | 随迁单元测试：候选、提交请求、去重变量、失败留痕与采集结果不被覆盖 | 包内不 import 产品；产品 `signalNotificationMerging.test.ts` / `signalNotificationSentences.test.ts` 仍经旧路径壳做集成回归 |
 
 ### `ipc/` —— 按需读 IPC handler（B1）
 
@@ -207,6 +214,8 @@
 | 文件 | 管什么 / 导出 |
 |---|---|
 | `zh-CN.ts` / `en-US.ts` | 两语包内文案：`cockpit`、`cockpitDrawer`、`positioning`、`settings`（S4 设置文案）、`signalAnalysis`、`triggerStatus.reasons`、`failureReasons` |
+| `openInterestNotificationSentences.ts` | 持仓信号通知两语骨架（多头/空头/旧 `oiDrop` 变体）与 `renderOpenInterestSentence` | 平台只做通用 `renderSignalSentence` 拼装；产品旧路径经 `@capabilities/derivatives/browser` 取 |
+| `fundingSignFlipNotificationSentences.ts` | 费率符号反转通知两语骨架（转正/转负）与 `renderFundingSignFlipSentence` | 同上；B3 后位于 `i18n/`（原平台过渡放在 `contracts/`） |
 | `tables.ts` | `derivativesText`、`derivativesTextKeys`、`resolveDerivativesText`、`formatDerivativesText`、扁平化查表与参数替换；查不到返回空串 |
 | `index.ts` | `useDerivativesText()`（`language` / `text` / `resolve`）与全部转出；manifest `texts.module` 指此文件 |
 | `i18n.test.ts` | 两语键集相等、码闭集两语都有句子、查表/参数替换守卫 |
@@ -373,16 +382,19 @@
   `projectFunding` / `projectPositioning` / `projectFuturesCrowding` 已迁入本包；产品
   `marketAnalysisContextQuery.ts` 直接 import 本包的 `projectFundingDomain` 并把查询服务对象当实参传入；
   `fundingRateHistoryQuery.ts` / `openInterestHistoryQuery.ts` 已迁入本包，产品旧路径为薄转发壳）、
-  `service/intelligence/signals/{openInterestSignalNotifier,fundingSignFlipNotifier,moduleSignalQuery}.ts`
-  （两个 notifier 与通用查询装配留产品；前两条信号 producer 本体与纯模型用例已进本包 `analysis/`，
-  旧 `signals/openInterestSignals.ts` / `fundingSignFlipSignals.ts` 为转发壳）、
+  `service/intelligence/signals/moduleSignalQuery.ts`（通用查询装配留产品；信号 producer 本体与纯模型用例
+  已进本包 `analysis/`，两条 notifier 本体已进本包 `signals/`，旧 `signals/openInterestSignals.ts` /
+  `signals/fundingSignFlipSignals.ts` / `signals/openInterestSignalNotifier.ts` /
+  `signals/fundingSignFlipNotifier.ts` 均为转发壳）、
   `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,
   intelligenceOpenInterestClient}.ts`（实现与用例已迁入本包 `ui/read/`，产品旧路径只留转发壳）、
   `desktop/features/industry/positioning/index.ts`（转发）。
   这些是产品看板/通知的读口接线；到期随产品页与通用信号/通知机制收口。
 - **产品侧回归用例**：`desktop/features/industry/cockpit/*.test.*`（25 个）与
   `desktop/features/industry/positioning/*.test.*`（18 个）、`service/intelligence/signals/{openInterestSignalNotifier,
-  fundingSignFlipNotifier,moduleSignalQuery}.test.ts`、`analysis/analysisSessionProfilesPositioning.test.ts`、
+  fundingSignFlipNotifier,moduleSignalQuery}.test.ts`（前两条 notifier 直接单元用例已迁入本包；产品保留
+  `signalNotificationMerging.test.ts` / `signalNotificationSentences.test.ts` 集成回归）、
+  `analysis/analysisSessionProfilesPositioning.test.ts`、
   `public-query/openInterestFacts.prompt.test.ts`（产品提示词规则，不随投影迁包），以及
   `contracts/derivativesPackageManifest.test.ts`、`contracts/derivativesSettingsEquivalence.test.tsx`。
   它们测产品挂载/旧屏等价，留在产品侧；搬可见面时不得删。
@@ -391,7 +403,8 @@
   现在只转出本包 `ui/` 实现；`useDashboardOpenInterest` 壳负责注入产品的 `moduleSignalClient`，页面暂不改。
   B1 新留的旧路径壳还有 `service/intelligence/public-query/{fundingRateHistoryQuery,openInterestHistoryQuery}.ts`、
   `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts`（绑定产品 id）与
-  `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,intelligenceOpenInterestClient}.ts`；
+  `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,intelligenceOpenInterestClient}.ts`、
+  `service/intelligence/signals/{openInterestSignalNotifier,fundingSignFlipNotifier}.ts`（转出本包 `signals/` 实现）；
   `fundingDomainContext.ts` 是直接删除而非转发壳，产品上下文改为直接调用本包导出。
   到期：桌面旧路径清理批删除。
 - **设置入口**：`settings-hub` 抽屉壳与生成装载表已在能力层；产品侧设置抽屉仍停在旧壳（`ConfigSettingsDrawer` /
