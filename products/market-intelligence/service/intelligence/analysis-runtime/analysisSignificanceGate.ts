@@ -13,7 +13,7 @@ import {
 } from '@platform/ai/analysis-run/run/analysisSignificanceGate'
 import type { ModuleGate } from '@platform/ai/analysis-run/run/analysisModuleGates'
 import { analysisSignificancePolicy, evaluateSignificance } from '../analysis/analysisSignificancePolicy'
-import { moduleGateFor, type ModuleGateInput } from '../analysis/analysisModuleGates'
+import { moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
 import {
   analysisRunLineOf,
   isDailyMacroTriggerKey,

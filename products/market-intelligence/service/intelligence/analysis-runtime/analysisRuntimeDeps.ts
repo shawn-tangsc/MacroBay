@@ -64,7 +64,7 @@ export type AnalysisRuntimeRepository = PlatformRunRepository<
   TimelineEntry
 >
 import { dshAnalysisAuthorFor } from '@platform/ai/analysis-run/run/dshAuthors'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'

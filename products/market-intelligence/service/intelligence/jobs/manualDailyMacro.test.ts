@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { isDailyMacroDue } from '@capabilities/market-watch/browser'
-import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
+import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
 import { triggerOriginOf } from '@capabilities/briefing/browser'
-import { startScheduledDailyMacro } from './manualDailyMacro'
+import { startScheduledDailyMacro } from '@capabilities/macro-research'
 
 /**
  * 每日兜底（用户 2026-12-08「宁可每天一条，也不要两天静默」）：

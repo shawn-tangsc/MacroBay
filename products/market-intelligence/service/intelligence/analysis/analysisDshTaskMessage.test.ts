@@ -4,7 +4,7 @@ import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { validateNewsInterpretation } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { buildNewsAnalysisMessages } from '@capabilities/intelligence'
-import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
+import { buildDshAnalysisTaskMessages } from '../analysis-runtime/analysisDshTaskMessage'
 
 /**
  * 发给生肖 bot 的消息：只有「任务 + 冻结核据 + 输出契约」，**没有产品侧人设**。

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
-import { analysisModuleGates } from './analysisModuleGates'
+import { analysisModuleGates } from '../analysis-runtime/analysisModuleGates'
 import { queuedReasonCodeOf } from '../jobs/requestSignalAnalysis'
 import {
   decideNewsSentimentEscalation,

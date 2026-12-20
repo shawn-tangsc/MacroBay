@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
+import { buildDshAnalysisTaskMessages } from '../analysis-runtime/analysisDshTaskMessage'
 import {
   newsFactSummaryContext, newsFactSummaryPolicy, usableNewsFactSummary
 } from '@capabilities/intelligence'

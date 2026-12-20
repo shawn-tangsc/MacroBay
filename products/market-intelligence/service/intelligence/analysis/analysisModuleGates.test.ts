@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisModuleGates, moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
+import { analysisModuleGates, moduleGateFor, type ModuleGateInput } from '../analysis-runtime/analysisModuleGates'
 import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
 
 /**

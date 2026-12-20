@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { configureDshAuthors, dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from '@platform/ai/analysis-run/run/dshAuthors'
-import { DSH_AUTHOR_ZODIAC_KEYS, MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
+import { DSH_AUTHOR_ZODIAC_KEYS, MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
 import { analysisDshAllowedToolsFor } from '@capabilities/intelligence'
-import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
+import { buildDshAnalysisTaskMessages } from '../analysis-runtime/analysisDshTaskMessage'
 import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
 
 beforeEach(() => {

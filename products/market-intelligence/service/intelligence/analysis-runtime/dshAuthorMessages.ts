@@ -1,7 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AnalysisRun, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { previousSessionOf } from '@capabilities/market-open'
-import { dshAnalysisRoleForTrigger } from '../analysis/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
 import type { AnalysisRuntimeDeps } from './analysisRuntimeDeps'
 
 /**
