@@ -45,7 +45,7 @@ import { configureDshAuthors, registerDshAnalysisAuthorForRole } from '@platform
 import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from './analysis/analysisDshRoles'
 import { analysisDshAllowedToolsFor } from '@capabilities/intelligence'
 import { buildDshAnalysisTaskMessages } from './analysis/analysisDshTaskMessage'
-import { createManualMacroReadsFor, type ManualMacroReads } from './jobs/manualMacroRead'
+import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
 import { createPolicyPathContextRead } from './policyPathQueryWiring'
 import { randomUUID } from 'node:crypto'
 import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'

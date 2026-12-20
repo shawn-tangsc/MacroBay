@@ -73,7 +73,7 @@ import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabi
 import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from './analysisNewsPushMagnitudeWiring'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
-import { startScheduledDailyMacro } from './manualDailyMacro'
+import { startScheduledDailyMacro } from '@capabilities/macro-research'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
 export type MarketAnalysisRuntime = Readonly<{
