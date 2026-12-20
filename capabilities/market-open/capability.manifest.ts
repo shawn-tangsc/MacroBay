@@ -11,6 +11,7 @@
  * - `skills` / `cards` / `surfaces` / `texts` 随各自层补（⑤ / ⑦），文件没到位前不声明假入口。
  * - 读者无可配设置：三场开盘时刻固定、分析总开关是产品级，不建 `settings/`。
  */
+import type { CapabilityAnalysisDeclaration } from '@platform/capability-registry/types'
 import {
   MARKET_OPEN_ROOSTER_AGENT_ID, marketOpenAgentDeclarations, type MarketOpenAgentDeclaration
 } from './agents/roles'
@@ -24,18 +25,23 @@ export type MarketOpenCapabilityManifest = Readonly<{
   summary: Readonly<{ 'zh-CN': string; 'en-US': string }>
   dependsOn: readonly string[]
   agents: readonly MarketOpenAgentDeclaration[]
+  analysis?: CapabilityAnalysisDeclaration
 }>
 
 export const marketOpenCapabilityManifest: MarketOpenCapabilityManifest = Object.freeze({
   id: 'market-open',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '开盘钟楼', 'en-US': 'Market bell' }),
   summary: Object.freeze({
     'zh-CN': '三个开盘到点的盘前/盘中判断：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作。',
     'en-US': 'The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do.'
   }),
   dependsOn: Object.freeze(['market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch']),
-  agents: marketOpenAgentDeclarations
+  agents: marketOpenAgentDeclarations,
+  /** 第 2 类能力分析钩子槽位贡献（`analysis/hooks.ts`）。 */
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketOpenAnalysisHookContributions' })
+  })
 })
 
 export { marketOpenAgentRoles } from './agents/roles'

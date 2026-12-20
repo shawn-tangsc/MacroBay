@@ -81,3 +81,6 @@ export {
 } from './analysis/sessionOpenReadings'
 
 export { marketOpenAgentRoles } from './agents/roles'
+
+/* 第 2 类能力分析钩子槽位贡献（生成物聚合；装配处并入同身份基础钩子）。 */
+export { marketOpenAnalysisHookContributions } from './analysis/hooks'
