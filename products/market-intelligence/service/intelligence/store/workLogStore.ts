@@ -26,7 +26,7 @@ import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/ca
 import { configureHallStreamTextResolvers, hallStreamLineInputOfRuntime } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createWorkLogStreamQueue } from '@platform/agent-hall/runtime/workLogStreamQueue'
 import { currentWorkLogAppendedEmitter } from '@platform/agent-hall/runtime/workLogWiring'
-import { newsAnalysisDetailOf } from './newsAnalysisDetail'
+import { newsAnalysisDetailOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
@@ -329,7 +329,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     if (base.bodyState !== 'ok' || latest === undefined || judgementOf === undefined) return base
     const runId = latest.detailRef.runId
     if (typeof runId !== 'string' || runId === '') return base
-    let newsAnalysisDetail: import('./newsAnalysisDetail').NewsAnalysisDetail | undefined
+    let newsAnalysisDetail: import('@capabilities/intelligence').NewsAnalysisDetail | undefined
     try {
       const magnitudeOf = detailReaders.magnitudeOf
       newsAnalysisDetail = newsAnalysisDetailOf(database, runId, {

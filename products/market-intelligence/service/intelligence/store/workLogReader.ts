@@ -59,7 +59,7 @@ export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetenti
 export type WorkLogDetail = PlatformWorkLogDetail &
   Readonly<{
     marketStateDetail?: import('@capabilities/market-watch').MarketStateDetail
-    newsAnalysisDetail?: import('./newsAnalysisDetail').NewsAnalysisDetail
+    newsAnalysisDetail?: import('@capabilities/intelligence').NewsAnalysisDetail
   }>
 
 export type WorkLogReader = Readonly<{
