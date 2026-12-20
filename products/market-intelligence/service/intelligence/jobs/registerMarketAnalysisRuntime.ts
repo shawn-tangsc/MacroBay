@@ -19,7 +19,7 @@ import { queryMacroRoute } from '../public-query/macroRouteQuery'
 import { createAnalysisRunService } from '../analysis/analysisLineRegistry'
 import { createEventGroupService } from '../analysis/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
-import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotService'
+import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { AnalysisOrchestratorDeps } from '../analysis/analysisOrchestratorDeps'
@@ -51,8 +51,8 @@ import { createRuntimeSignalScanRunner } from '../signals/signalScanWiring'
 import { createSessionSlotChecks } from '@capabilities/market-open'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { isMarketAnalysisEnabled, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '@platform/settings/store/marketAnalysisSettings'
-import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import type { AnalysisKind } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import type { AnalysisDomain, AnalysisKind, MarketAnalysisDataAccessProfileId } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
@@ -195,7 +195,12 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     readItem: readNewsItem,
     now
   })
-  const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
+  const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({
+    now,
+    idFactory: () => `mi-es-${randomUUID()}`,
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
