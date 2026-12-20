@@ -6,13 +6,13 @@ import type { PlatformWebSocketConstructor } from '@platform/network/platformWeb
 
 import {allSources } from './application/providerRegistry'
 import { projectJobRegistration } from './application/sourceJobRegistration'
-import { createCryptoEtfFlowClient } from './application/cryptoEtfFlowClient'
 import {
   type EtfFlowHistoryRow, cryptoEtfSourcePolicy, etfMergePrecedence, readMergedEtfRows, tagEtfSourceRows,
-  createEtfCurrentStateRefreshService
+  createEtfCurrentStateRefreshService,
+  createCryptoEtfFlowClient,
+  createZeroXRouterEtfFlowHistoryClient
 } from '@capabilities/funds-ledger'
 import {zeroXRouterSourcePolicy } from '@capabilities/data-sources'
-import { createZeroXRouterEtfFlowHistoryClient } from './application/zeroXRouterEtfFlowHistoryClient'
 import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createEtfCurrentStateSqliteStorage, createEtfCurrentStateStore } from '@capabilities/funds-ledger'
 import {

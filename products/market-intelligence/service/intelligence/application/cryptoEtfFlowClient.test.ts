@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCryptoEtfFlowClient, type CryptoEtfBodyResult } from './cryptoEtfFlowClient'
+import { createCryptoEtfFlowClient, type CryptoEtfBodyResult } from '@capabilities/funds-ledger'
 
 function fundsBody(symbol: 'BTC' | 'ETH', asset: 'bitcoin' | 'ethereum', days: readonly { date: string; totalUsdM: number; funds: readonly { ticker: string; issuer: string; netFlowUsdM: number }[] }[]) {
   return JSON.stringify({ symbol, asset, windowDays: 30, days, updatedAt: '2026-11-12T20:14:31.376Z' })
