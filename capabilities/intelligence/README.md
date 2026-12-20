@@ -109,7 +109,7 @@
   `exchangeAnnouncementClassifier`、`fedTextClassifier`、`marketStructureMetricClassifier`、
   `regulatorRelevanceClassifier`、`statusIncidentClassifier` 五个分类器。
 
-## `store/` —— 判定流水线快照与新闻素材（3 个生产文件 + 3 个用例）
+## `store/` —— 判定流水线快照、新闻素材、详情投影与深评存储（14 个生产文件 + 13 个用例）
 
 - `intelligencePipelineStateStorage.ts`：判读流水线快照形状 `IntelligencePipelineSnapshot` 与 JSON/内存
   两种存储、同步读取与归一化。
@@ -117,6 +117,18 @@
   `createNewsMaterialStoreOrUndefined`、`readNewsMaterialsOf` 等。
 - `newsMaterialReadAccess.ts`：素材只读访问器（延迟开库、复用实例），三态结果 `materials` / `empty` /
   `unreadable` 分开，不把「读不到」写成「没有」。
+- 详情投影：`newsAnalysisDetail.ts`（殿抽屉新闻分析投影，`catalog`/`vocabulary` 由装配注入）、
+  `newsAnalysisDetailExtras.ts`（拆解块与账本触发依据，共享 `parseSignalEvidence` + 本包模块闭集）、
+  `newsAnalysisIoReader.ts`（六问原文读口）、`newsScoringComposition.ts`（评分组成与三档闸门）。
+- 深评与条目读口：`newsDeepReviewStore.ts` / `newsDeepReviewTransfer.ts` / `newsDeepReviewRecorder.ts`
+  （深评选题包库、构建/转出、落库后回调）、`persistedNewsItemReader.ts` /
+  `pipelineSnapshotNewsItemReader.ts`（持久化条目读口与快照/冷启动装配）、`newsMarketLineSource.ts`、`workLogNewsContent.ts`。
+  对应产品旧路径均为薄转发壳。
+
+## `jobs/` —— 新闻解读作业装配
+
+- `newsInterpretationGroupEnsurer.ts`：按条解读建组（已有组复用；新建按 `news` 意图解析后落库；不落库不建组）。
+- `newsInterpretationPreparationPorts.ts`：能力侧端口装配（`prepareSnapshot`、`catalog` 等由产品薄适配注入）。
 
 ## `news-sentiment/` —— 新闻情绪域本体（57 个生产文件 + 36 个用例）
 
