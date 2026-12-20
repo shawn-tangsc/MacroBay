@@ -158,3 +158,12 @@ export {
   marketDivergenceTool,
   setMarketDivergenceToolReader
 } from './tools/marketDivergenceTool'
+
+export {
+  isSafeRealMarketApiKey,
+  probeRealMarketApiConnection,
+  realMarketApiConnectionProbePolicy,
+  realMarketApiProbeOutcome,
+  realMarketApiProbeUrl,
+  type RealMarketApiProbeDeps
+} from './macro-market/realMarketApiConnectionProbe'

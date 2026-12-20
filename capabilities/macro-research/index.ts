@@ -107,3 +107,12 @@ export {
   policyPathTool,
   setPolicyPathToolReader
 } from './tools/policyPathTool'
+
+export {
+  fredRatesConnectionProbePolicy,
+  fredRatesProbeOutcome,
+  fredRatesProbeUrl,
+  isSafeFredRatesApiKey,
+  probeFredRatesConnection,
+  type FredRatesProbeDeps
+} from './application/fredRatesConnectionProbe'
