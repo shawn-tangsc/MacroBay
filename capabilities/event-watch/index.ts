@@ -507,4 +507,16 @@ export {
 } from './analysis/analysisTimelineBroadcast'
 export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { configureEventWatchRuntime, eventWatchRuntimeConfigured } from './analysis/calendarSnapshot'
+export { eventWatchCalendarCapabilities } from './tools/calendarCapabilities'
+export {
+  calendarStateInputSchema,
+  calendarStateOutputSchema,
+  macroCalendarMonthInputSchema,
+  macroCalendarMonthOutputSchema
+} from './tools/calendarToolSchemas'
+export {
+  calendarWriteActionRules,
+  operateMacroCalendarInputSchema,
+  operateMacroCalendarOutputSchema
+} from './tools/calendarWriteToolSchemas'
 export { calendarEventNarrativeSectionLabels } from './analysis/calendarProfile'
