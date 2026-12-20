@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisCapabilityHooks } from '../contracts/hooks'
-import { AnalysisHookAmbiguousError, AnalysisTriggerOriginAmbiguousError, createAnalysisHookRegistry, mergeAnalysisHookSlots } from './hookRegistry'
+import { AnalysisHookAmbiguousError, AnalysisTriggerOriginAmbiguousError, createAnalysisHookRegistry, mergeAnalysisHookSlots, selectAnalysisCapabilityHookBase } from './hookRegistry'
 
 const hooksOf = (analysisId: string, triggerKey: string): AnalysisCapabilityHooks => ({
   capabilityId: 'demo',
@@ -124,5 +124,34 @@ describe('AnalysisHookRegistry', () => {
       analysisId: 'other',
       slots: {}
     })).toThrow(/analysis-hook-contribution-mismatch/u)
+  })
+
+  it('第 3 批 base：能力提供 base 时替换产品过渡基础钩子，未提供时用兜底', async () => {
+    const fallback = hooksOf('base', 'manual.base')
+    const base = {
+      ...fallback,
+      buildPrompt: async () => ({ promptVersion: 'capability-base-v1', outputSchemaVersion: 3 as const, sections: [] })
+    }
+    expect(selectAnalysisCapabilityHookBase(fallback, undefined)).toBe(fallback)
+    const selected = selectAnalysisCapabilityHookBase(fallback, {
+      capabilityId: 'demo',
+      analysisKind: 'market',
+      analysisId: 'base',
+      slots: {},
+      base
+    })
+    expect(selected).toBe(base)
+    expect((await selected.buildPrompt({
+      run: {
+        id: 'run-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'g', snapshotId: 's',
+        snapshotHash: 'h', analysisPhase: 'initial', triggerKey: 'manual.base', idempotencyKey: 'k',
+        status: 'running', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null,
+        policyVersion: 'v', promptVersion: 'v', skillVersion: 'v', outputSchemaVersion: 1, jobRunId: null,
+        traceId: null, failureCode: null, failureDetailCode: null, validationMode: null, queuedAt: 't',
+        startedAt: null, completedAt: null
+      },
+      now: 't',
+      timeZone: 'UTC'
+    })).promptVersion).toBe('capability-base-v1')
   })
 })

@@ -1,4 +1,5 @@
 import type {
+  AnalysisCapabilityHookBase,
   AnalysisCapabilityHooks,
   AnalysisCapabilityHookContribution,
   AnalysisHookMatch,
@@ -6,6 +7,14 @@ import type {
   AnalysisTriggerOrigin,
   AnalysisTriggerInput
 } from '../contracts/hooks'
+
+/** 第 3 批：能力贡献带 base 时替换产品过渡基础钩子；未带时由调用方兜底。 */
+export function selectAnalysisCapabilityHookBase<TOutput>(
+  fallback: AnalysisCapabilityHookBase<TOutput>,
+  contribution: AnalysisCapabilityHookContribution<TOutput> | undefined
+): AnalysisCapabilityHookBase<TOutput> {
+  return contribution?.base ?? fallback
+}
 
 export class AnalysisHookAmbiguousError extends Error {
   readonly matches: readonly AnalysisHookMatch[]

@@ -40,7 +40,7 @@ import type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
 import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
 import type { AnalysisCapabilityHookBase, AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AnalysisValidationVerdict } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
+import { createAnalysisHookRegistry, selectAnalysisCapabilityHookBase } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
@@ -152,7 +152,7 @@ function productAnalysisHooksOf(driver: ProductAnalysisDriver): readonly Analysi
       }
     }
     }
-    const selected = contribution?.base ?? productBase
+    const selected = selectAnalysisCapabilityHookBase(productBase, contribution)
     return {
       capabilityId: identity.capabilityId,
       analysisKind: identity.analysisKind,
