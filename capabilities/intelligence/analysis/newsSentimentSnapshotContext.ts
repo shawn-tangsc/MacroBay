@@ -25,6 +25,7 @@ import type { MarketIntelligenceQueryResult, SourceHealthData } from '../browser
 import type { AgentSafeEvidenceRef } from '../browser'
 import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import type { AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
 import type { EvidenceExcerptQuery } from './analysisEventEvidence'
 import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
@@ -99,6 +100,12 @@ export type IntelligenceNewsReadPorts = Readonly<{
   }>) => Promise<void> | void
   /** 诊断行（跨资产失败原因等）；缺省不打印。 */
   logDiagnostic?: (line: string) => void
+  /**
+   * 殿行（`buildWorkRecord` / 运行内容）的对象与摘要判定读口：产品装配用
+   * `createWorkLogNewsJudgement` 接到评分库；缺省时 `buildWorkRecord` 返回 `undefined`
+   * （拿不到就不写，不造字），不影响快照与运行本身。
+   */
+  newsJudgementOf?: (itemId: string) => NewsWorkLogJudgement | undefined
 }>
 
 export type NewsSentimentSnapshotWebEvidence = Readonly<{

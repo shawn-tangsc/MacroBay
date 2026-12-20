@@ -269,6 +269,7 @@ describe('intelligence analysis hook contribution', () => {
     expect(resolved?.hooks.matchTrigger).toBe(contribution.base?.matchTrigger)
     expect(resolved?.hooks.buildPrompt).toBe(contribution.base?.buildPrompt)
     expect(resolved?.hooks.buildSnapshot).toBe(contribution.base?.buildSnapshot)
+    expect(resolved?.hooks.buildWorkRecord).toBe(contribution.base?.buildWorkRecord)
     expect(resolved?.hooks.validateOutput).toBe(contribution.base?.validateOutput)
     expect(resolved?.hooks.decideRun).toBe(contribution.slots.decideRun)
     expect(resolved?.hooks.contentChecks).toBe(contribution.slots.contentChecks)

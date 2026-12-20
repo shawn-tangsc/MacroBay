@@ -34,6 +34,10 @@ import { validateNewsInterpretation } from './newsValidation'
 
 export const INTELLIGENCE_NEWS_PROFILE_ID = 'news-sentiment'
 
+/** 新闻 / 判读相关触发前缀：自动信号键与手动按条解读键（钩子贡献与工作记录归属共用一份）。 */
+export const INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX = 'signal.news-sentiment.'
+export const INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY = 'news.manual'
+
 type VocabularyFragment = Readonly<Record<string, string>>
 
 const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>

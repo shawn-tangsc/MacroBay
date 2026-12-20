@@ -91,4 +91,21 @@ describe('intelligence 临时件与到期登记', () => {
       expect(readme, `README 缺 ${token}`).toContain(token)
     }
   })
+
+  it('S2 切前实跑 golden 夹具齐，README 与到期登记钉住 W2 内容 provider', () => {
+    const goldenDir = 'capabilities/intelligence/analysis/__fixtures__/golden'
+    for (const name of ['input', 'messages', 'validate', 'persist', 'notices', 'workRecord', 'validationRow', 'snapshot']) {
+      expect(existsSync(join(ROOT, goldenDir, `${name}.golden.json`)), `${name}.golden.json`).toBe(true)
+    }
+    const readme = read('capabilities/intelligence/README.md')
+    for (const token of [
+      'S2 切前准备', 'input.golden.json', 'messages.golden.json', 'workRecord.golden.json', 'newsGolden.test.ts',
+      'W2 工作记录内容', 'newsWorkLogRunContentProvider', 'buildNewsWorkRecord', 'intelligenceRuntime.ts'
+    ]) {
+      expect(readme, `README 缺 ${token}`).toContain(token)
+    }
+    expect(read('capabilities/intelligence/analysis/hooks.ts')).toContain('buildWorkRecord: buildNewsWorkRecord')
+    expect(read('capabilities/intelligence/store/workLogNewsContent.ts')).toContain('newsWorkLogRunContentProvider')
+    expect(existsSync(join(ROOT, 'capabilities/intelligence/analysis/newsWorkRecord.ts'))).toBe(true)
+  })
 })

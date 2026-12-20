@@ -1,6 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type {
+  WorkLogRunContentInput,
+  WorkLogRunContentProvider
+} from '@platform/agent-hall/contracts/workLogRunContent'
 
-import { newsWorkLogContentOf, type NewsWorkLogContent, type NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
+import { newsWorkLogContentOf, type NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { newsMarketLinesOf } from './newsMarketLineSource'
 
 /**
@@ -49,17 +53,55 @@ export function newsRunContentOf(
 }
 
 /**
- * 新闻这一支：运行 → itemId → 判定 → 殿行两段。任一步缺就 `undefined`。
+ * 殿行两段的**唯一拼法**（DB 运行内容路与 `buildWorkRecord` 钩子路共用，§4.1.15 W2）：
+ * 标题/受众取判定读口，「影响哪些市场」按 ① 判读原句 → ② 判定读口 markets 的顺序取。
  *
  * 返回的是**写点认的那两个字段名**（`titleParams.object` / `payload.summary`），不是契约里的
  * `{object, summary}`：`appendAction` 只认前两个键，形状不对它不会报错而是**静默丢掉**内容
  * （2026-12-12 实测：注入读口后 `succeeded` 行仍是 `{}`）。契约只负责「怎么拼」，改名这一跳留在这里。
  */
+export type NewsWorkRecordFields = Readonly<{
+  titleParams: Readonly<Record<string, string>>
+  payload: Readonly<Record<string, unknown>>
+}>
+
+export type NewsJudgementLookup = (itemId: string) => NewsWorkLogJudgement | undefined
+
+export function newsWorkRecordFieldsOf(input: Readonly<{
+  itemId: string | undefined
+  /** 判读原句（`newsInterpretation.what.whyRelated`）。 */
+  interpretationMarket?: string | undefined
+  judgement: NewsWorkLogJudgement | undefined
+}>): NewsWorkRecordFields | undefined {
+  // 没有判定就整段不写：对象（标题）只有判定读口给得出，只剩半句摘要的行是新的形状，不在这一笔里造。
+  if (input.itemId === undefined || input.judgement === undefined) return undefined
+  // 「影响哪些市场」① 判读原句 → ② 素材表（写点拿不到素材表句柄，见 newsMarketLineSource）→ ③ 判定读口的 markets。
+  // 素材表那一份与判读原句同源（都由 `what.whyRelated` 写入），所以写点这一侧读 ① 就等于读到了 ② 的值。
+  const markets = newsMarketLinesOf({
+    interpretationMarket: input.interpretationMarket,
+    judgementMarkets: input.judgement.markets
+  })
+  const content = newsWorkLogContentOf(
+    input.itemId,
+    markets === undefined ? input.judgement : { ...input.judgement, markets }
+  )
+  if (content === undefined) return undefined
+  // 两段都可缺席（Chief 2026-12-12）：缺哪段就不带哪个键，写点据此只写有的那半，
+  // 不补空串、不拿标题去填摘要。
+  return {
+    titleParams: content.object === undefined ? {} : { object: content.object },
+    payload: content.summary === undefined ? {} : { summary: content.summary }
+  }
+}
+
+/**
+ * 新闻这一支：运行 → itemId → 判定 → 殿行两段。任一步缺就 `undefined`。
+ */
 export function newsWorkLogContentOfRun(
   database: DatabaseSync,
   runId: string,
-  judgementOf: ((itemId: string) => NewsWorkLogJudgement | undefined) | undefined
-): Readonly<{ titleParams: Readonly<Record<string, string>>; payload: Readonly<Record<string, unknown>> }> | undefined {
+  judgementOf: NewsJudgementLookup | undefined
+): NewsWorkRecordFields | undefined {
   if (judgementOf === undefined) return undefined
   const run = newsRunContentOf(database, runId)
   if (run.itemId === undefined) return undefined
@@ -69,20 +111,23 @@ export function newsWorkLogContentOfRun(
   } catch {
     return undefined
   }
-  // 没有判定就整段不写：对象（标题）只有判定读口给得出，只剩半句摘要的行是新的形状，不在这一笔里造。
-  if (judgement === undefined) return undefined
-  // 「影响哪些市场」① 判读原句 → ② 素材表（写点拿不到素材表句柄，见 newsMarketLineSource）→ ③ 判定读口的 markets。
-  // 素材表那一份与判读原句同源（都由 `what.whyRelated` 写入），所以写点这一侧读 ① 就等于读到了 ② 的值。
-  const markets = newsMarketLinesOf({ interpretationMarket: run.marketText, judgementMarkets: judgement.markets })
-  const content: NewsWorkLogContent | undefined = newsWorkLogContentOf(
-    run.itemId,
-    markets === undefined ? judgement : { ...judgement, markets }
-  )
-  if (content === undefined) return undefined
-  // 两段现在都可缺席（Chief 2026-12-12）：缺哪段就不带哪个键，写点据此只写有的那半，
-  // 不补空串、不拿标题去填摘要。
-  return {
-    titleParams: content.object === undefined ? {} : { object: content.object },
-    payload: content.summary === undefined ? {} : { summary: content.summary }
-  }
+  return newsWorkRecordFieldsOf({
+    itemId: run.itemId,
+    ...(run.marketText === undefined ? {} : { interpretationMarket: run.marketText }),
+    judgement
+  })
+}
+
+/**
+ * 平台 `registerWorkLogRunContentProviders` 规范入参的内容 provider（§4.1.15 W2）：
+ * 写点只把它放进 provider 列表，能力不感知产品；判定读口从 `input.newsJudgementOf` 取
+ * （写点装配时注入，同产品既有路径）。
+ */
+export const newsWorkLogRunContentProvider: WorkLogRunContentProvider = (
+  input: WorkLogRunContentInput
+): NewsWorkRecordFields | undefined =>
+  newsWorkLogContentOfRun(input.database, input.runId, newsJudgementLookupOf(input.newsJudgementOf))
+
+function newsJudgementLookupOf(value: WorkLogRunContentInput['newsJudgementOf']): NewsJudgementLookup | undefined {
+  return typeof value === 'function' ? value as NewsJudgementLookup : undefined
 }

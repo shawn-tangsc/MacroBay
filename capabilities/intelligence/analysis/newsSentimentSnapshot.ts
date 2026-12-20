@@ -11,11 +11,13 @@ import { appendAnalysisNewsSentiment, newsSentimentSince } from './analysisNewsS
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
 import { triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
 import type { IntelligenceItem } from '../schema/intelligenceItem'
+import { configuredIntelligenceRuntime } from './intelligenceRuntime'
 import {
   buildNewsAnalysisContext,
-  type IntelligenceRuntimePorts,
   type IntelligenceRuntimeReads
 } from './newsSentimentSnapshotContext'
+
+export { configureIntelligenceRuntime, intelligenceRuntimeConfigured } from './intelligenceRuntime'
 
 export type {
   IntelligenceNewsReadPorts,
@@ -36,17 +38,6 @@ export type {
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
 
-let configuredRuntime: IntelligenceRuntimePorts | undefined
-
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | undefined): void {
-  configuredRuntime = ports
-}
-
-export function intelligenceRuntimeConfigured(): boolean {
-  return configuredRuntime !== undefined
-}
-
 /** 触发这次运行的新闻条目：装配给了直接解析器就用它，否则按运行账本锚点解析（信号触发路径）。 */
 function triggeredItemIdOf(reads: IntelligenceRuntimeReads, run: AnalysisRunContext['run']): string | undefined {
   const direct = reads.repository.triggeredItemIdOf?.(run)
@@ -62,7 +53,7 @@ function triggeredItemIdOf(reads: IntelligenceRuntimeReads, run: AnalysisRunCont
 }
 
 export async function buildNewsSentimentSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredRuntime
+  const runtime = configuredIntelligenceRuntime()
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const reads = runtime.reads
   const eventGroupId = input.run.eventGroupId

@@ -16,13 +16,16 @@ import {
   NEWS_ANALYSIS_SKILL_VERSION
 } from './newsAnalysisLine'
 import {
+  INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY,
   INTELLIGENCE_NEWS_PROFILE_ID,
+  INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX,
   buildNewsSentimentPrompt,
   matchNewsSentimentTrigger,
   newsSentimentReadableNames,
   validateNewsSentimentOutput
 } from './newsSentimentBase'
 import { buildNewsSentimentSnapshot } from './newsSentimentSnapshot'
+import { buildNewsWorkRecord } from './newsWorkRecord'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
 import {
   decideNewsSentimentEscalation,
@@ -49,12 +52,12 @@ import {
  *   / `newsInterpretationRoundsRun`，引擎接口定稿前不自定义返回形状。
  */
 
-/** 新闻 / 判读相关触发前缀：自动信号键与手动按条解读键。 */
-export const INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX = 'signal.news-sentiment.'
-export const INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY = 'news.manual'
-
-/** 新闻档位 id：与 analysisId / moduleId 同一枚，平台按它解析新闻档位与对话档。 */
-export { INTELLIGENCE_NEWS_PROFILE_ID } from './newsSentimentBase'
+/** 新闻 / 判读相关触发前缀（定义在 `newsSentimentBase.ts`，这里转出保持既有入口不变）。 */
+export {
+  INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY,
+  INTELLIGENCE_NEWS_PROFILE_ID,
+  INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX
+} from './newsSentimentBase'
 
 const intelligenceContextCaveats: readonly AnalysisContextCaveat[] = Object.freeze(
   Object.keys(intelligenceAnalysisVocabulary.caveat).map(code => Object.freeze({ code }))
@@ -237,11 +240,12 @@ export const intelligenceAnalysisHookContributions = Object.freeze([
         roleKey: 'news-sentiment'
       })
     }),
-    /** 第 3 批 base：四个基础钩子齐（§4.1.14 裁定 C）。 */
+    /** 第 3 批 base：四个基础钩子 + W2 `buildWorkRecord`（只产殿行内容，不写库）。 */
     base: Object.freeze({
       matchTrigger: matchNewsSentimentTrigger,
       buildPrompt: buildNewsSentimentPrompt,
       buildSnapshot: buildNewsSentimentSnapshot,
+      buildWorkRecord: buildNewsWorkRecord,
       validateOutput: validateNewsSentimentOutput
     })
   })

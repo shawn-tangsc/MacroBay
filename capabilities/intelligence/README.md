@@ -428,6 +428,24 @@
   （按平台 `AnalysisProseLanguage` 穷尽映射，不 import `@platform/settings`，G14 保持绿）；
   产品旧路径留薄转发壳，调用方未改。
 
+### W2 工作记录内容（2026-12-21）
+
+- `store/workLogNewsContent.ts` 抽出 `newsWorkRecordFieldsOf`（`titleParams.object` / `payload.summary`
+  的唯一拼法），`newsWorkLogContentOfRun` 走它；另导出平台 `WorkLogRunContentProvider` 规范入参的
+  `newsWorkLogRunContentProvider`（入参 `WorkLogRunContentInput`，`newsJudgementOf` 由写点装配注入）。
+- `analysis/newsWorkRecord.ts` 的 `buildNewsWorkRecord` 挂到 `base.buildWorkRecord`：只认新闻线
+  （`analysisKind === 'news'` / `news.manual` / `signal.news-sentiment.*`），`itemId` 取快照触发指针、
+  `what.whyRelated` 取本次输出，判定读口取 `configureIntelligenceRuntime(ports)` 的 `reads.newsJudgementOf`
+  （运行时持有处抽到 `analysis/intelligenceRuntime.ts`，快照与工作记录共用一份）；返回
+  `{ actorKey: 'zodiac-monkey', workKey: 'run:<id>', titleKey, titleParams, moduleId: 'news-sentiment',
+  detailRef, payload }`，只产内容不写库；非新闻线/缺 itemId/缺判定都返回 `undefined`。
+- 依赖产品（列给殿开发装配批，本包不改产品文件）：`registerProductAgentHallPorts` 的 provider 注册改引
+  `newsWorkLogRunContentProvider`；`configureAnalysisCapabilityRuntimes` 增入参 `newsJudgementOf` 并注入
+  `configureIntelligenceRuntime({ reads: { newsJudgementOf } })`（源为 `intelligenceModuleRuntimes.ts`
+  已有的 `createWorkLogNewsJudgement`）。
+- 用例：`analysis/newsWorkRecord.test.ts`（golden 殿行对拍、provider 与钩子同源、非本线/缺件 undefined、
+  base 挂接）。
+
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G2（能力不 import 产品、不点名产品 id）、
