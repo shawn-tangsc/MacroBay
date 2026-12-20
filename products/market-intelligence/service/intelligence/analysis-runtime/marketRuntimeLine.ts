@@ -1,6 +1,6 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY, type AnalysisRun, type AnalysisSummary, type Prediction, type TimelineEntry } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { agentRoles } from '../../../catalogs/agentRoleCatalog'
 import {
   sourceAgentIdOfBot as platformSourceAgentIdOfBot,
   sourceAgentIdOfModule as platformSourceAgentIdOfModule,

@@ -31,7 +31,7 @@ import {
   notificationEventReasonKey,
   notificationEventTitleKey,
   notificationEventVariantKey
-} from '@products/market-intelligence/catalogs/notificationEventKeys'
+} from '../../../../catalogs/notificationEventKeys'
 
 /**
  * 情报模块 8 条通知事件的文案（中英各一份）。完成类只有「日报已完成」一条，且默认不勾。

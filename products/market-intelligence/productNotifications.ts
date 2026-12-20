@@ -8,8 +8,8 @@ import { intelligenceNotificationEvents } from '@capabilities/intelligence/capab
 import { marketWatchNotificationEvents } from '@capabilities/market-watch/capability.manifest'
 import { weMediaNotificationEvents } from '@capabilities/we-media/capability.manifest'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
-import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './catalogs/notificationApprovals'
+import { agentRoles } from './catalogs/agentRoleCatalog'
 import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
 
 /**

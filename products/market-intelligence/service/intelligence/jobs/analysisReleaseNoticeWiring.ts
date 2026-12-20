@@ -10,7 +10,7 @@ import {
   ACKNOWLEDGE_ACTION_KEY, ANALYSIS_CHECK_MODEL_ACTION_KEY, ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY,
   ANALYSIS_NOTIFICATION_EVENT_IDS, ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY,
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
-} from '@products/market-intelligence/catalogs/notificationEventKeys'
+} from '../../../catalogs/notificationEventKeys'
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'

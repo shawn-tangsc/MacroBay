@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
-import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import type { SignalWithWindow } from './moduleSignalEvidence'
 import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
 import { createRuntimeMarketStateNotifications } from '@capabilities/market-watch'
 import { createSignalScanRunner, type SignalsQueuedNotice } from './signalScanRunner'

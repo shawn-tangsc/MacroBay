@@ -29,7 +29,7 @@ import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSign
 import { interpretationKindForGroup } from '@platform/ai/analysis-run/run/interpretationKind'
 import { signalWakeCooldownPolicy } from '@platform/ai/analysis-run/run/signalWakeCooldownPolicy'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
-import { queuedSignalEvidence, type SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { queuedSignalEvidence, type SignalWithWindow } from '../signals/moduleSignalEvidence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 

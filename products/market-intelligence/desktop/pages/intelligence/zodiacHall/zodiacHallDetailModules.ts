@@ -8,7 +8,7 @@
  */
 import { registerPostAgentDirectory, setPostDetailClient } from '@capabilities/we-media/ui'
 import { createPostRunSourceClient } from '@capabilities/we-media/ui'
-import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { allAgentRoles } from '../../../../catalogs/agentRoleCatalog'
 
 import './zodiacHallDetailDefaults'
 import '@capabilities/we-media/ui'

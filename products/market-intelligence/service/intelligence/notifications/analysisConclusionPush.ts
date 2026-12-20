@@ -26,7 +26,7 @@ import {
   type ConclusionPushRenderedCopy
 } from '@platform/ai/analysis-run/run/conclusionPush'
 import type { AnalysisConclusionDirection } from '@platform/ai/analysis-run/contracts/analysisOutput'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../catalogs/notificationEventKeys'
 import {
   conclusionPushReadableNames,
   conclusionPushTriggerLineOf,

@@ -1,7 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { ANALYSIS_DIRECTION_TERMS, readableAnalysisName, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
-import type { SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import type { SignalEvidence } from '../signals/moduleSignalEvidence'
 import { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 import {
   dialogueFailureCodeOf,

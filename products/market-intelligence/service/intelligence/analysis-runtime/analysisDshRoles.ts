@@ -1,4 +1,4 @@
-import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { agentRoles } from '../../../catalogs/agentRoleCatalog'
 import { capabilityAnalysisRoleProjection } from '@capabilities/generated/capabilityAnalysisRoleProjection'
 import {
   createAnalysisDshRoleResolver

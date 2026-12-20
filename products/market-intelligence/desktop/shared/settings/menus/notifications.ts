@@ -1,4 +1,4 @@
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../../catalogs/notificationEventKeys'
 import { CALENDAR_REMINDER_GROUP_KEY, type CalendarLandedFilter, type CalendarReminderLeadMinutes } from '@capabilities/event-watch/browser'
 
 import type { SettingDescriptor } from '../descriptorTypes'

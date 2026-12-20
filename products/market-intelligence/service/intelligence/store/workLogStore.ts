@@ -10,7 +10,7 @@ import type {
   WorkLogCompletenessReport, WorkLogDetail as PlatformWorkLogDetail, WorkLogListItem, WorkLogPage
 } from '@platform/agent-hall/read/workLogShapes'
 import type { WorkLogActorStatus, WorkLogAppendedEntry, WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
-import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
+import type { ZodiacActorKey } from '../../../catalogs/zodiacActorKeys'
 import { configureProductWorkLogDetailProjection, ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { newsAnalysisDetailOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'

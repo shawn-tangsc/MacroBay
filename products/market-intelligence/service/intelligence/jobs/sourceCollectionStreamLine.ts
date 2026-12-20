@@ -10,8 +10,8 @@ import {
 } from '@capabilities/data-sources'
 import type { HallStreamLanguage } from '@platform/agent-hall'
 
-import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
-import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import type { ZodiacActorKey } from '../../../catalogs/zodiacActorKeys'
+import { agentRoles } from '../../../catalogs/agentRoleCatalog'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 
 export type { SourceCollectionStreamLine, SourceCollectionStreamOutcome }

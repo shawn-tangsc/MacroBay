@@ -17,7 +17,7 @@ import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabili
 import { createDshAnalysisInvocation } from '@platform/ai/analysis-run/run/dshInvocation'
 import { buildDshAnalysisTaskMessages } from './analysis-runtime/analysisDshTaskMessage'
 import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from './analysis-runtime/analysisDshRoles'
 import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '@capabilities/intelligence'
 import { setSquareHotTopicsReader } from '@capabilities/intelligence'

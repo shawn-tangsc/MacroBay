@@ -1,5 +1,5 @@
 /** 产品侧薄装配：发帖线新闻读口的实现已迁 `capabilities/intelligence/news-sentiment/postNewsReadPort.ts`，这里只把产品角色名册与端口登记进 we-media。 */
-import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { allAgentRoles } from '../../../catalogs/agentRoleCatalog'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import {
   registerPostAgentDirectory,

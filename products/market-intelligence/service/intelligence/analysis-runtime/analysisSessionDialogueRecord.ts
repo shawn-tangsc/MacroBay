@@ -7,7 +7,7 @@ import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 
 import { readRunTriggerEvidence } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
-import { parseSignalEvidence, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { parseSignalEvidence, type SignalEvidence } from '../signals/moduleSignalEvidence'
 import { decideSignalRevision } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import type { AnalysisOrchestratorRepository as PlatformAnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, Prediction, TimelineEntry } from '@capabilities/briefing/browser'

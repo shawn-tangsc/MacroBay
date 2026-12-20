@@ -11,7 +11,7 @@ import {
   type WorkLogRuleTriggerStatus,
   type WorkLogStatus
 } from '@platform/agent-hall/contracts/workLog'
-import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
+import type { ZodiacActorKey } from '../../../catalogs/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import {
   briefingWriteDecision,
