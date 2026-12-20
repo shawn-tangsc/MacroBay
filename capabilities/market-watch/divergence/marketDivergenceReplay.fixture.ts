@@ -21,7 +21,7 @@ import type { DivergenceSentimentLeg } from '@capabilities/market-watch'
  *   minutes apart, 55 samples. The window covers the evening the reader reported the card on, so
  *   the two refusals it contains are the ones that were on screen.
  * - Data: a read-only copy, taken 2026-11-01T00:12:00+08:00, of the local product directory
- *   `~/Library/Application Support/MacroBay/products/market-intelligence` — the `perpetual-positioning`,
+ *   the product data directory under the application support folder — the `perpetual-positioning`,
  *   `funding-rate-history`, `etf-current-state`, `cross-asset-market` and
  *   `intelligence-news-sentiment` sqlite stores, plus `capital-conditions-state.json` and
  *   `intelligence-pipeline-state.json`.
@@ -65,7 +65,7 @@ export const divergenceReplay = Object.freeze({
   window: Object.freeze({
     from: '2026-10-31T10:00:23.000Z', to: '2026-10-31T14:30:23.000Z', stepMs: 300_000, samples: 55,
     recordedAt: '2026-11-01T00:12:00+08:00',
-    copyOf: '~/Library/Application Support/MacroBay/products/market-intelligence'
+    copyOf: '<application support dir>/<product data dir>'
   }),
   /** The two numbers this file exists for: refused before the fix, and refused after it. */
   contrast: Object.freeze({ refusedBeforeFix: 37, refusedAfterFix: 2 }),
