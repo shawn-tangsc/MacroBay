@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { readAnalysisPushOutcome, recordAnalysisPushOutcome } from './marketAnalysisPushRecord'
+import { readAnalysisPushOutcome, recordAnalysisPushOutcome } from './pushRecord'
 
 /**
  * 推送结局那一行（2026-12-09）：一次运行一个结局，**只写一次**。
