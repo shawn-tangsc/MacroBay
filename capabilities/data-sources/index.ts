@@ -199,3 +199,25 @@ export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy
 export { createSourceRuntimeOrchestrator, intelligenceCollectJobId, intelligenceWorkerId, type SourceRuntimeOrchestrator } from './application/sourceRuntimeOrchestrator'
 
 export { enqueueTranslationBatches, type TranslationQueueOwner } from './application/intelligenceTranslationQueue'
+
+export {
+  NEWS_SILENCE_MS,
+  SOURCE_ISSUE_FAILURE_THRESHOLD,
+  WEEKDAY_SILENCE_MS,
+  WEEKEND_SILENCE_MS,
+  createSourceIssueNotifier,
+  decideSourceIssue,
+  decideSourceIssues,
+  isWeekendIn,
+  notifySourceIssueForSource,
+  resolveSilenceWindow,
+  silenceHoursBySource,
+  silenceWindowFor,
+  sourceNoticeActions,
+  sourceNoticeDeeplink,
+  type SourceIssueKind,
+  type SourceIssueNotifier,
+  type SourceIssueNotifierDeps,
+  type SourceIssueSnapshot
+} from './application/sourceIssueNotifier'
+export { createSourceIssueWiring } from './application/sourceIssueWiring'
