@@ -23,7 +23,8 @@
 | `ui/index.ts`（`@capabilities/event-watch/ui`） | 渲染层入口（仅渲染层） | 转出设置面容组件、日历卡/迷你日历/钟面/抽屉壳、读口 hook、纯日历 helper 与设置子组件。不引运行时入口 `index.ts`。 |
 | `settings/` | 本包全部设置界面（渲染层） | 公开组件经 `ui/index.ts` 转出；组件与就近 CSS、文案、纯模型、客户端都在包内；不 import 产品、不写产品 id、不碰 `node:*`、不 import `settings-hub`。 |
 | `agents/`、`skills/` | 包声明用纯数据 + 技能正文 | 角色表由 `capability.manifest.ts` 引用；skill 以目录形式随包打包（`calendar-broadcast` 等四本）。 |
-| `i18n/` | 本包自有文案（纯数据） | `macroCalendar.ts`：日历源设置文案（两语）；经 `browser.ts` / `index.ts` 转出，产品旧路径为转发壳。 |
+| `i18n/` | 本包自有文案（纯数据） | `macroCalendar.ts`：日历源设置文案；`macroEventNotificationSentences.ts`：宏观落地通知句子表；均经 `browser.ts` / `index.ts` 转出，产品旧路径为转发壳。 |
+| `signals/` | 本包信号与通知内容（机制在平台） | `macroEventCopy.ts`（同比/环比识别）、`calendarSurpriseSignals.ts`（日历惊喜/读不到信号）、`macroEventSentence.ts`（宏观落地通知成品句子）、`macroEventLandedNotifier.ts`（落地筛选/提交/去重记忆）；机制走 `@platform/ai/analysis-run` 与 `@platform/notifications`，产品旧路径为转发壳 |
 | `sources/`、顶层 `assets/` | **本包当前没有** | 本包源项是日历 feed 与官方日历（声明在 `capability.manifest.ts` 的 `sources`）；时钟图片在 `ui/clock/assets/`。 |
 
 ## 逐目录与关键文件
@@ -210,6 +211,15 @@
 
 `settings/` 组件只经 `ui/index.ts` 转出（不直接深引）；不 import 产品、不出现产品 id、不 import
 `settings-hub`、不碰 `node:*`、不 import 自己包根 `index.ts`（G15″/G2/G5/G3）。
+
+### `signals/`
+
+| 文件 | 管什么 |
+|---|---|
+| `macroEventCopy.ts` | 从源标题识别同比/环比口径（`yoy`/`mom`），认不出返回 `undefined` |
+| `calendarSurpriseSignals.ts` | 日历惊喜信号与「日历读不到」信号；判据复用 `providerReleaseSurprises`，仅给信号形状 |
+| `macroEventSentence.ts` | 宏观落地通知成品句子（国家/指标名/方向/三值/口径，中英各一份）；拼句零件走 `@platform/notifications/contracts/notificationSentenceTemplate` |
+| `macroEventLandedNotifier.ts` | 落地发布筛选、通知提交请求、提交与去重记忆；作者走能力 `CalendarNotificationAuthorPort`，事件 id 用 `CALENDAR_NOTIFICATION_EVENT_IDS` |
 
 ### `agents/`
 
