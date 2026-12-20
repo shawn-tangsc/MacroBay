@@ -49,7 +49,7 @@ describe('platform evidence snapshot service', () => {
   })
 
   it('keeps the trigger pointer out of the hash and freezes source data', () => {
-    const sourceFacts = [fact('a', 'alpha', 50)]
+    const sourceFacts = [{ ...fact('a', 'alpha', 50) }]
     const plain = service().freeze({ eventGroupId: 'group-1', context: context(sourceFacts) })
     const pointed = service().freeze({
       eventGroupId: 'group-1',
