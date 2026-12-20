@@ -175,6 +175,17 @@
   产品旧路径 `service/intelligence/ipc/registerOxCalendarTaskIpc.ts` 为转发壳，
   装配处仍由 `registerIntelligenceIpc` 注入四个 runner。
 
+### `tools/`
+
+- 能力工具 handler/schema（2026-12-20 从产品 `agent-capabilities/` 迁入，经根入口公开）
+  - `calendarWriteHandlers.ts`：`operate_macro_calendar` 的 handler（`handleOperateMacroCalendar`），
+    日历动作端口 `MacroCalendarWriteOps` 与审计写入/快照读由产品旧壳注入（`.../agent-capabilities/calendarWriteHandlers.ts` 为转发壳）；
+  - `readCalendarHandlers.ts`：`query_macro_calendar`、`get_calendar_state` 的 handler
+    （`handleQueryMacroCalendar`、`handleGetCalendarState`），查询服务与设置读口以最小结构接口接收；
+  - `releaseLookupCapability.ts` / `releaseLookupSchemas.ts`：`search_release_value` 的声明与 schema；
+  - `searchReleaseValueHandler.ts`：`search_release_value` 的 handler（平台 hooks 与联网设置视图由产品旧壳注入）。
+  产品 `handlerRegistry.ts` / `capabilityCatalog.ts` 的注册与目录接线暂留产品，由 Agent 框架收口。
+
 ### `macro-calendar/` 子目录
 
 | 子目录 | 管什么 | 关键文件 |

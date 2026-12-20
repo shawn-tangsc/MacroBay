@@ -446,3 +446,31 @@ export {
 export * from './contracts/jobIds'
 
 export * from './macro-calendar/implementationExports'
+
+// 本包能力工具（2026-12-20 从产品 agent-capabilities 迁入）
+export {
+  handleOperateMacroCalendar,
+  type AuditedCalendarWriteInput,
+  type MacroCalendarConfigurationState,
+  type MacroCalendarReleaseTimeValue,
+  type MacroCalendarWriteDeps,
+  type MacroCalendarWriteOps,
+  type WriteSnapshot
+} from './tools/calendarWriteHandlers'
+export {
+  handleGetCalendarState,
+  handleQueryMacroCalendar,
+  type CalendarReleaseTimeOverride,
+  type MacroCalendarInput,
+  type MacroCalendarQueryService,
+  type MacroCalendarReadOps,
+  type ReadCalendarHandlerDeps
+} from './tools/readCalendarHandlers'
+export { releaseLookupCapabilities } from './tools/releaseLookupCapability'
+export { searchReleaseValueInputSchema, searchReleaseValueOutputSchema } from './tools/releaseLookupSchemas'
+export {
+  handleSearchReleaseValue,
+  type SearchReleaseValueDeps,
+  type SearchReleaseValueInput,
+  type SearchReleaseValueOutput
+} from './tools/searchReleaseValueHandler'
