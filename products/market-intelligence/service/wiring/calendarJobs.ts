@@ -14,7 +14,7 @@ import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/c
 import type { WebBackfillPushDeps }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillDispatch'
 import type { CalendarReleaseValueLookup }
-  from '../intelligence/release-lookup/calendarReleaseValueLookup'
+  from '@capabilities/event-watch'
 
 /**
  * **日历后台作业的装配**（从 `bootstrap.ts` 抽出来：那个文件已到 658 行的体积门禁，只许变小）。

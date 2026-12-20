@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { macroCalendarEventContextFromReads } from './macroCalendarEventContextAdapter'
+import { macroCalendarEventContextFromReads } from '@capabilities/event-watch'
 
 const query = { eventKey: 'US.CPI', month: '2026-10', asOf: '2026-10-11T09:00:00.000Z' }
 const factOf = (overrides: Partial<AgentFact> = {}): AgentFact => ({

@@ -6,13 +6,13 @@ import { pushAfterFound } from './marketCalendarWebBackfillPush'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { readStandardCalendarMonth } from '@capabilities/event-watch'
 import { standardRowToMarketEvent } from '@capabilities/event-watch'
-import { selectLandedReleases } from '../signals/macroEventLandedNotifier'
+import { selectLandedReleases } from '@capabilities/event-watch'
 import { withoutWebBackfillActuals } from '@capabilities/event-watch'
 import { runWebBackfillTick, type WebBackfillAnalyst, type WebBackfillAnalystReply } from './marketCalendarWebBackfillDispatch'
 import { buildCalendarValueFilledRequest } from './calendarValueFilledJudge'
 import { ensureWebBackfillTables } from '@capabilities/event-watch'
 import { createWebBackfillAnalystFromLookup } from './marketCalendarWebBackfillLookup'
-import type { CalendarReleaseValueLookup } from '../release-lookup/calendarReleaseValueLookup'
+import type { CalendarReleaseValueLookup } from '@capabilities/event-watch'
 
 /**
  * **调度那一半的判据**（Chief 2026-12-07 交给日历侧的四条）：

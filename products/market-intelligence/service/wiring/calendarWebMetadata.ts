@@ -2,7 +2,7 @@ import type { IntelligenceModule } from '../intelligence/intelligenceModule'
 import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
 import { createWebMetadataAnalystFromSearch } from '../intelligence/macro-calendar/marketCalendarWebMetadataAnalyst'
 import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
-import { releaseSearchAccessFromHooks } from '../intelligence/release-lookup/releaseValueLookupPort'
+import { releaseSearchAccessFromHooks } from '@capabilities/event-watch'
 
 /**
  * **时间补齐的取证口**（用户 2026-12-10 第③句；Chief 2026-12-10 交给丑牛这条线）。

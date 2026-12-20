@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { selectLandedReleases } from './macroEventLandedNotifier'
+import { selectLandedReleases } from '@capabilities/event-watch'
 
 /**
  * **网上共识不进偏离通知**（Chief 契约 §2.7 / 用户 2026-12-10）。

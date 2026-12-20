@@ -3,7 +3,7 @@ import {
   latestPerEstimateIdentity,
   selectMacroCalendarAdmissions,
   type MacroCalendarAdmissionRow
-} from './macroCalendarAdmission'
+} from '@capabilities/event-watch'
 
 const row = (overrides: Partial<MacroCalendarAdmissionRow> = {}): MacroCalendarAdmissionRow => ({
   identity: 'USA|US.NONFARM.SA.CHANGE|2026-10|2026-11-06',

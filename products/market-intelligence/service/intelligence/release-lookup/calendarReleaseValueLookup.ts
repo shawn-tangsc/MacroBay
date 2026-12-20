@@ -1,2 +1,0 @@
-/** 产品旧路径转发壳（2026-12-20）：发布值回查实现已迁入 `capabilities/event-watch/release-lookup/`。 */
-export { type ReleaseValueSearchPort, type ReleaseValueBodyFetchPort, type CalendarReleaseValueLookupDeps, type CalendarReleaseValueLookup, type ReleaseValueQualifier, searchPortFromPlatform, releaseValueQualifierOf, releaseValueSearchKeyword, englishMonthYearOf, prioritizeByStatedPeriod, releaseValueBodyFetchLimit, statedMeasureValue, createCalendarReleaseValueLookup, periodMentions, periodStatedForValue, periodStatedIn } from '@capabilities/event-watch'

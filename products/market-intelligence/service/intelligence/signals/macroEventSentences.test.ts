@@ -8,7 +8,7 @@ import { notificationCopy } from '@platform/i18n/notificationCopy'
 
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { marketIntelligenceProductNotifications } from '../../../productNotifications'
-import { buildMacroEventLandedRequest, type MacroEventLanding } from './macroEventLandedNotifier'
+import { buildMacroEventLandedRequest, type MacroEventLanding } from '@capabilities/event-watch'
 
 /**
  * 宏观落地通知的**句子层**（情报需求 §十二）：哪个国家、哪个指标、高了还是低了，三个数并排。

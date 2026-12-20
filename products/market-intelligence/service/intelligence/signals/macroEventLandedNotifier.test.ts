@@ -13,7 +13,7 @@ import {
   notifyMacroEventLandings,
   selectLandedReleases,
   type MacroEventLanding
-} from './macroEventLandedNotifier'
+} from '@capabilities/event-watch'
 
 registerCalendarNotificationAuthorPort({ author: () => notificationAuthorOf('macro-calendar') })
 

@@ -5,7 +5,7 @@ import {
   releaseValueSnippetLimit,
   validateReleaseValueEvidence,
   type ReleaseValueExpectation
-} from './releaseValueEvidence'
+} from '@capabilities/event-watch'
 
 const expectation: ReleaseValueExpectation = {
   country: 'US',

@@ -6,8 +6,8 @@ import {
   periodStatedForValue,
   englishMonthYearOf, prioritizeByStatedPeriod, releaseValueSearchKeyword,
   statedMeasureValue
-} from './calendarReleaseValueLookup'
-import type { ReleaseValueExpectation } from './releaseValueEvidence'
+} from '@capabilities/event-watch'
+import type { ReleaseValueExpectation } from '@capabilities/event-watch'
 
 const expectation: ReleaseValueExpectation = {
   country: 'US',

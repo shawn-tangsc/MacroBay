@@ -41,9 +41,9 @@ import type { CalendarReminderSettingsStore } from '@capabilities/event-watch'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
 import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch/browser'
-import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '../intelligence/release-lookup/releaseValueLookupPort'
+import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '@capabilities/event-watch'
 import { wireWebMetadataAnalyst } from './calendarWebMetadata'
-import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
+import type { CalendarReleaseValueLookup } from '@capabilities/event-watch'
 import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
 
 /**

@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   createReleaseValueLookupFromHooks, releaseValueLookupAbsence, releaseValueLookupTool
-} from './releaseValueLookupPort'
-import { releaseValueUnavailableReasons, type ReleaseValueExpectation } from './releaseValueEvidence'
+} from '@capabilities/event-watch'
+import { releaseValueUnavailableReasons, type ReleaseValueExpectation } from '@capabilities/event-watch'
 
 const expectation: ReleaseValueExpectation = {
   country: 'US',

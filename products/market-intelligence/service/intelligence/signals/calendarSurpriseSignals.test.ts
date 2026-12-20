@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isModuleSignal } from '@capabilities/briefing/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
-import { calendarSignalRule, calendarSurpriseSignals } from './calendarSurpriseSignals'
+import { calendarSignalRule, calendarSurpriseSignals } from '@capabilities/event-watch'
 
 const asOf = '2026-10-31T14:00:00.000Z'
 

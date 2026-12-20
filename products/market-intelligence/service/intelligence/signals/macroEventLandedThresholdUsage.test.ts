@@ -23,7 +23,7 @@ vi.mock('@capabilities/event-watch/browser', async (importOriginal) => {
   }
 })
 
-const { selectLandedReleases } = await import('./macroEventLandedNotifier')
+const { selectLandedReleases } = await import('@capabilities/event-watch')
 
 const asOf = '2026-09-10T12:00:00.000Z'
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { assembleMacroCalendarEventContext, coverageOf, isMacroCalendarEventContextQuery, macroCalendarEventContextPolicy } from './macroCalendarEventContextQuery'
+import { assembleMacroCalendarEventContext, coverageOf, isMacroCalendarEventContextQuery, macroCalendarEventContextPolicy } from '@capabilities/event-watch'
 
 it('accepts an event key, its month and an instant, and nothing else', () => {
   expect(isMacroCalendarEventContextQuery({ eventKey: 'US.CPI', month: '2026-10', asOf: '2026-10-11T09:00:00.000Z' })).toBe(true)
