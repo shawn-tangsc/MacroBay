@@ -80,7 +80,10 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
     '## 你要交什么',
     '按你自己那份 skill 的写法，把下面这份**冻结证据**写成一份结论，并且只输出一个 JSON 对象（不要 Markdown、不要额外顶层或嵌套字段）。',
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
-    JSON.stringify(analysisPromptSchemaExample(dshTaskPromptSchemaPolicy)),
+    JSON.stringify(analysisPromptSchemaExample(dshTaskPromptSchemaPolicy, {
+      assetPlaceholder: 'BTC 或 ETH',
+      eventKeyDescription: '<可选：输入里那条日历事实的 calendarEventKey 原文；不指向具体某一场就删掉这个键>'
+    })),
     TOP_LEVEL_SIBLING_RULE,
     // 句柄规则属于契约：证据用句柄回引，别抄长 id。
     '**引用方式**：事实用 `factRef`（`f1…fN`）、证据用 `evidenceRefIds`（`e1…eM`），都从下面的证据里抄；'

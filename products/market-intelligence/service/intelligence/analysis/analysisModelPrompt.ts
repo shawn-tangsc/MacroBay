@@ -72,10 +72,18 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
      * 原来它在共享规则之后：整份提示词五到八万字节，骨架占大头，导读只有末尾一小段——模型自然
      * 照骨架把通用事实反复陈述。位置就是权重：先读这一节，再读通用规则。
      */
-    ...(extras.profile === undefined ? [] : [renderAnalysisProfileSection(extras.profile)]),
+    ...(extras.profile === undefined ? [] : [renderAnalysisProfileSection(extras.profile, {
+      triggerMacro: '宏观',
+      triggerSentiment: '舆情',
+      holdings: '持仓',
+      funding: '费率'
+    })]),
     renderSharedRulesBlock(),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
-    JSON.stringify(analysisPromptSchemaExample(marketAnalysisValidationPolicy)),
+    JSON.stringify(analysisPromptSchemaExample(marketAnalysisValidationPolicy, {
+      assetPlaceholder: 'BTC 或 ETH',
+      eventKeyDescription: '<可选：输入里那条日历事实的 calendarEventKey 原文；不指向具体某一场就删掉这个键>'
+    })),
     TOP_LEVEL_SIBLING_RULE,
     /**
      * 2026-11-30 16:26 那次 `sentiment-not-weighed`：输出里出现六次「舆情」，却没有一条引用到具体
@@ -248,7 +256,9 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
           }
         } } : {}),
         // Why this run happened at all, in the model's own language; absent for recovery runs.
-        ...(significanceSignals.length > 0 ? { triggers: platformDescribeSignificanceSignals(significanceSignals, analysisModelVocabulary) } : {})
+        ...(significanceSignals.length > 0 ? { triggers: platformDescribeSignificanceSignals(significanceSignals, analysisModelVocabulary, {
+          'provider-surprise': 'provider 日历的发布显著偏离市场预期（来源未验证，非官方值）'
+        }) } : {})
       } }),
     }))
   })

@@ -29,21 +29,21 @@ export type SessionSlice<TQuestionId extends string = string> = Readonly<{
  * 只留模型真要用的六样：句柄、主语、指标名、数值与单位、时点、来源。
  * `factId` / `comparability` / `confidence` / `freshness` / `domain` 这些内部字段一律不进消息。
  */
-/** 交给模型的数值最多保留的小数位：只去浮点尾巴，不做业务舍入（费率到 6 位足够，留 8 位兜底）。 */
+/** 交给模型的数值最多保留的小数位：只去浮点尾巴，不做业务舍入（极小数留 8 位兜底）。 */
 const SNAPSHOT_NUMBER_DECIMALS = 8
 
 /**
  * 读数在题面里怎么显示（2026-12-13 用户：`0.08297538%` 既不像人话又占 token）。
  *
  * 规则：**显示精度两位小数**；但绝对值小于 0.01 时保留到第一位有效数字（最多 6 位）——
- * 两位小数会把资金费率 0.000178% 显示成「0」，而那是「假 0」：模型会照着写「费率报 0%」，
+ * 两位小数会把 0.000178% 显示成「0」，而那是「假 0」：模型会照着写「报 0%」，
  * 错的是这一层不是它（2026-12-08 真机踩过一次）。两位是**可读性**，不是**舍入到看不见**。
  */
 function displayNumber(value: number): string {
   const magnitude = Math.abs(value)
   if (magnitude === 0) return '0'
   // 口径（用户 2026-12-13）：两位小数；绝对值 < 0.01 时**保留第一位有效数字**，不再多留一位。
-  // 资金费率 -0.002168% → `-0.002%`（此前 `+ 1` 多留一位，印成 -0.0022%，偏离口径；2026-12-15 改）。
+  // -0.002168% → `-0.002%`（此前 `+ 1` 多留一位，印成 -0.0022%，偏离口径；2026-12-15 改）。
   const decimals = magnitude >= 0.01 ? 2 : Math.min(6, Math.max(2, Math.ceil(-Math.log10(magnitude))))
   return String(Number(value.toFixed(decimals)))
 }
@@ -71,18 +71,18 @@ export function renderSessionSliceLines(input: Readonly<{
     const subject = fact.subject ?? ''
     const metric = input.metricName(fact.metric) ?? fact.metric
     // **原始精度原样给**（用户 2026-12-09）：这一层不再把小数裁成两位。
-    // 2026-12-08 真机：BTC 费率 0.000178%、−0.002168%、0.003043% 全被裁成「0%」，模型只能照着写
+    // 2026-12-08 真机：0.000178%、−0.002168%、0.003043% 全被裁成「0%」，模型只能照着写
     // 「报 0%」——假 0 是这一层造出来的，不是模型编的。数字怎么写由提示词规定，这里只负责给准。
     // 只做一件排版上的事：去掉浮点尾巴（`0.007847999999999999` → `0.007848`），不是舍入到两位。
     const raw = typeof fact.value === 'number' ? fact.value : Number(fact.value)
     const isPercent = fact.unit === 'percent'
-    // 值有可读词就用它（档位、持仓态这类枚举值）：**kebab 不许出现在模型可读的文本里**。
+    // 值有可读词就用它（枚举值）：**kebab 不许出现在模型可读的文本里**。
     const readableValue = input.valueName?.(fact.metric, fact.value)
     const value = readableValue ?? (Number.isFinite(raw) ? displayNumber(raw) : String(fact.value ?? ''))
     const unit = readableValue !== undefined || fact.unit === null || fact.unit === undefined
       ? ''
       : isPercent ? '%' : fact.unit
-    // 说的是**读数**截至这个时刻，不是这件事发生在几点。2026-12-09 真机：日历事实只有 event-name、
+    // 说的是**读数**截至这个时刻，不是这件事发生在几点。2026-12-09 真机：事件事实只有 event-name、
     // 没有 scheduled-at，题面里的「截至 07:00」被模型当成了发布时刻，正文就写出了凭空的 12:00/14:45 UTC。
     const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，读数截至 ${input.clock(fact.observedAt)}`
     /**
@@ -108,12 +108,12 @@ function withinLastDay(fact: Fact, nowIso: string): boolean {
 }
 
 /**
- * 辰龙（日历发布解读）的切片（用户 2026-12-06 22:2x）：七问各取自己那一块。
+ * 发布解读档的切片（用户 2026-12-06 22:2x）：七问各取自己那一块。
  *
  * - Q1 这场发布：事件本身（名字、时刻、实际/预期/前值、重要性）；
  * - Q2 关键变量：利率与美元黄金（阈值要从这些读数里读，读不到就写缺口）；
  * - Q3 传导：跨资产价格收益（15 分钟到 3 天）与相对强弱；
- * - Q4 定价：政策路径读数 + 跨资产 15 分钟反应；
+ * - Q4 定价：路径读数 + 跨资产 15 分钟反应；
  * - Q5/Q6/Q7 不带新数据（情景、动作、芯片都基于前文）。
  */
 
@@ -123,7 +123,7 @@ export type SessionSliceFamily = Readonly<{ zh: string; en: string }>
 /**
  * 「这场发布」这一问的硬上限（用户 2026-12-07：正文把当天所有指标一条条列出来，读起来像对账）。
  *
- * 12-07 那档快照里日历事实 83 条，按 metric 过滤等于全塞：模型照着一条条念。
+ * 12-07 那档快照里事件事实 83 条，按 metric 过滤等于全塞：模型照着一条条念。
  * 这一问只需要**这次真正相关的那一场**：主事件的事实 + 至多两条同批摘要。
  */
 export const CALENDAR_EVENT_FACT_CAP = 8
@@ -134,7 +134,7 @@ const IMPORTANCE_RANK: Readonly<Record<string, number>> = Object.freeze({ high: 
 /**
  * 这一问只取「这一场」：按 subject（一场发布/一个指标的身份）分组，先取重要度最高、时刻最近的一场，
  * 其余同批最多再带两条摘要（名字 + 实际值）。返回条数恒不超过 `CALENDAR_EVENT_FACT_CAP`，
- * 不随日历行数增长。
+ * 不随事件行数增长。
  */
 export function calendarEventFactsOf(facts: readonly Fact[]): readonly Fact[] {
   const events = facts.filter(fact => CALENDAR_EVENT_METRICS.has(fact.metric))
@@ -218,7 +218,7 @@ export function profileSlicesOf<TQuestionId extends string>(input: Readonly<{
       facts = facts.filter(fact => typeof fact.subject === 'string' && subjects.has(fact.subject))
     }
     if (question.recentEvents === true) facts = facts.filter(fact => withinLastDay(fact, input.asOf))
-    // 「这场发布」这一问按这一场取并设硬上限：不随日历行数增长（用户 2026-12-07）。
+    // 「这场发布」这一问按这一场取并设硬上限：不随事件行数增长（用户 2026-12-07）。
     if (input.profile.id === 'calendar-event' && question.id === 'event') facts = [...calendarEventFactsOf(input.facts)]
     // 族名原样透传：不带它，切出 0 条时就会空手问模型（2026-12-06 那次静默退回）。
     return { id: question.id, facts, ...(question.family === undefined ? {} : { family: question.family }) }

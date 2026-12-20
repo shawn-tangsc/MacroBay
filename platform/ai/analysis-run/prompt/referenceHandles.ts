@@ -4,8 +4,8 @@ import type { EvidenceClaim } from '../contracts/analysisOutput'
  * Short handles for the frozen snapshot's machine references.
  *
  * The prompt used to hand the model the real `factId`/`evidenceRefId` and require it to echo them
- * verbatim. They are long and near-identical — `mi-fact-capital-BTC-etf-net-flow-usd-2026-08-31T00-00-00-000Z-2026-08-31`
- * differs from its neighbours only by a date, and `query:0xrouter:capital:BTC:etf-net-flow-usd:2026-08-31T00:00:00.000Z:98`
+ * verbatim. They are long and near-identical — `mi-fact-<domain>-<asset>-<metric>-<instant>`
+ * differs from its neighbours only by a date, and `query:<source>:<domain>:<asset>:<metric>:<instant>:<n>`
  * only by a trailing counter. One mistyped character made the whole output unrunnable
  * (`unknown-reference`, the rule the rejected run reported), and a *plausible* mistake that lands
  * on a neighbouring id would have been accepted with the wrong evidence — silently.

@@ -75,13 +75,22 @@ export type AnalysisPromptSchemaPolicy = Readonly<{
   directionConfidences: readonly string[]
 }>
 
+/** 领域占位文案由调用方注入；平台默认使用中性占位符（不含任何领域词）。 */
+export type AnalysisPromptSchemaExampleOptions = Readonly<{
+  assetPlaceholder?: string
+  eventKeyDescription?: string
+}>
+
 /**
  * 提示词里的字段结构示例。
  *
  * 方向是 key 而不是词，所以这份示例对所有语言都是同一份：模型不需要挑选「中文版还是英文版
  * 的标记」，只需要按 `analysisProseDirective` 写正文。枚举取值列表由调用方策略注入。
  */
-export function analysisPromptSchemaExample(policy: AnalysisPromptSchemaPolicy): Record<string, unknown> {
+export function analysisPromptSchemaExample(
+  policy: AnalysisPromptSchemaPolicy,
+  options: AnalysisPromptSchemaExampleOptions = {}
+): Record<string, unknown> {
   return {
     conclusion: {
       direction: policy.analysisDirectionKeys.join(' 或 '),
@@ -103,7 +112,7 @@ export function analysisPromptSchemaExample(policy: AnalysisPromptSchemaPolicy):
     supportingEvidence: [{ statement: '<支持证据描述>', evidenceRefId: '输入中的 evidenceRef 原文' }],
     counterEvidence: [{ statement: '<反向证据描述>', evidenceRefId: '输入中的 evidenceRef 原文' }],
     scenarios: [{
-      asset: 'BTC 或 ETH',
+      asset: options.assetPlaceholder ?? '<asset>',
       horizon: policy.scenarioHorizons.join(' 或 '),
       baseCase: '<条件式情景>',
       conditions: ['<非空成立条件>'],
@@ -126,7 +135,7 @@ export function analysisPromptSchemaExample(policy: AnalysisPromptSchemaPolicy):
     nextCatalysts: [{
       statement: '<有证据的后续催化剂>',
       evidenceRefIds: ['输入中的 evidenceRef 原文'],
-      calendarEventKey: '<可选：输入里那条日历事实的 calendarEventKey 原文；不指向具体某一场就删掉这个键>'
+      calendarEventKey: options.eventKeyDescription ?? '<可选：输入中的事件键原文；不指向具体事件就删掉这个键>'
     }],
     dataCaveats: ['<输入标注的数据限制>'],
     evidenceRefs: ['本次实际引用的 evidenceRef 原文，至少一个'],

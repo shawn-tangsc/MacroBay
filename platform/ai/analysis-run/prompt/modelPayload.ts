@@ -18,7 +18,7 @@ export type AnalysisModelFactRenderOptions = Readonly<{
   references: AnalysisReferenceMap
   isMarketReactionFact: AnalysisModelReactionPredicate
   marketReactionFactCoverageIncomplete: AnalysisModelReactionPredicate
-  /** 证据引用 → 日历事件键；不适用时返回 null。域前缀由调用方判断。 */
+  /** 证据引用 → 事件键；不适用时返回 null。域前缀由调用方判断。 */
   calendarEventKeyOfEvidenceRef: (evidenceRefId: string | null) => string | null
 }>
 

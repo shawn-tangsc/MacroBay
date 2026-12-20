@@ -4,13 +4,29 @@
  * fail-closed 的边界在这里收窄过：路由返回 undefined（来源未知）根本不调用它；能走到这里的
  * 只有「路由给了档」。正文为空＝编译期常量缺了这一份，属于装配错误——抛，不退回骨架。
  */
-export function renderAnalysisProfileSection(profile: Readonly<{ id: string; text: string }>): string {
+export type AnalysisProfileSectionLabels = Readonly<Partial<Record<
+  'triggerMacro' | 'triggerSentiment' | 'holdings' | 'funding',
+  string
+>>>
+
+const defaultProfileSectionLabels: Readonly<Record<'triggerMacro' | 'triggerSentiment' | 'holdings' | 'funding', string>> = {
+  triggerMacro: '事件',
+  triggerSentiment: '消息',
+  holdings: '仓位',
+  funding: '读数'
+}
+
+export function renderAnalysisProfileSection(
+  profile: Readonly<{ id: string; text: string }>,
+  labels?: AnalysisProfileSectionLabels
+): string {
   const id = profile.id.trim()
   const text = profile.text.trim()
   if (id.length === 0 || text.length === 0) throw new Error('analysis-profile-text-missing')
+  const words = { ...defaultProfileSectionLabels, ...labels }
   return `本次导读（${id}）：以下这一节是本次触发来源**自己的写法**，与其它来源的导读无关，不要混用。\n`
     + '正文按这一节的「必答问题」组织顺序与详略，不要退回成通用的行情综述；'
-    + '第一句先说本次的**触发物**（宏观：哪个指标、实际值多少；舆情：哪条新闻；市场状态：哪条腿动了、读数多少），'
+    + `第一句先说本次的**触发物**（${words.triggerMacro}：哪个指标、实际值多少；${words.triggerSentiment}：哪条新闻；市场状态：哪条腿动了、读数多少），`
     + '不要一开口就谈资金面。\n'
     + text
     /**
@@ -33,12 +49,12 @@ export function renderAnalysisProfileSection(profile: Readonly<{ id: string; tex
      * 哪一批减得更多」）。旧写法是「各该怎么做」「什么读数一出现就该动」——「动作」这个字眼把句子
      * 推成第二人称命令，缺口一来就顺理成章变成「你去查」。
      *
-     * 要求没变（仍要写持仓含义、该盯的读数、失效条件、最可能错在哪），变的只是**谁来做**：
-     * 写这套判断对各类持仓意味着什么，不写让读者去执行或去取数的句子。
+     * 要求没变（仍要写仓位含义、该盯的读数、失效条件、最可能错在哪），变的只是**谁来做**：
+     * 写这套判断对各类仓位意味着什么，不写让读者去执行或去取数的句子。
      */
     + '读者是交易员，所以「对我意味着什么」要再落一层**对交易的影响**——这一层写的是局势，不是给读者的命令：'
-    + '① 持仓含义——持多头、持空头、空仓各自面对的是什么（不追／减半／分批／等确认再进描述的是这种处境，不给目标价、不预测点位）；'
-    + '② 该盯的读数——什么价位或读数一出现，这套判断就要重新评估（只引用快照里已有的区间上下沿、费率、持仓变化），以及什么时候**不动**；'
+    + `① ${words.holdings}含义——持多头、持空头、空仓各自面对的是什么（不追／减半／分批／等确认再进描述的是这种处境，不给目标价、不预测点位）；`
+    + `② 该盯的读数——什么价位或读数一出现，这套判断就要重新评估（只引用快照里已有的区间上下沿、${words.funding}、${words.holdings}变化），以及什么时候**不动**；`
     + '③ 失效条件——什么价位或读数出现就算这套判断错了，写进结构化 invalidation；'
     + '④ 最可能错在哪一步，点名，不许写「注意风险」这种空话。'
 }
