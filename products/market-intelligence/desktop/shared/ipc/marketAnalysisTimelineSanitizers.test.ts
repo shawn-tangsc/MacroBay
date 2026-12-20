@@ -182,7 +182,7 @@ describe('时间轴页的可选键与服务端同源（2026-12-04 现场：多�
 
   it('still refuses a page carrying a key nobody declared', () => {
     // 这条是反向：服务端哪天再加一个字段而这里没登记，整页就该被判非法——但**必须有人同步**，
-    // 所以下面还有一条「服务端键集 ⊆ 渲染侧键集」的守卫（见 marketAnalysisTimelinePageKeys.test.ts）。
+    // 所以下面还有一条「服务端键集 ⊆ 渲染侧键集」的守卫（见 platform/ai/analysis-run/read/marketAnalysisTimelinePageFields.test.ts）。
     expect(sanitizePage({ ...page, somethingNew: 1 })).toBeUndefined()
   })
 })
