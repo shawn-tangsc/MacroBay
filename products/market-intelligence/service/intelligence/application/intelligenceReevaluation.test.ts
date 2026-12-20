@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { planIntelligenceReevaluation } from './intelligenceReevaluation'
+import { planIntelligenceReevaluation } from '@capabilities/data-sources'
 
 describe('intelligenceReevaluation', () => {
   it('scopes watchlist changes to intersecting symbols only', () => {

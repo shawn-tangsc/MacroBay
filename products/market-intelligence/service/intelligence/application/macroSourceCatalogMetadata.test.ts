@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { BEA_MACRO_SERIES, BLS_MACRO_SERIES, FRED_MACRO_SERIES, MACRO_SOURCE_IDS, TREASURY_MACRO_ENDPOINTS, macroAdapterConfigForSource } from './macroSourceCatalogMetadata'
+import { BEA_MACRO_SERIES, BLS_MACRO_SERIES, FRED_MACRO_SERIES, MACRO_SOURCE_IDS, TREASURY_MACRO_ENDPOINTS, macroAdapterConfigForSource } from '@capabilities/macro-research/browser'
 
 describe('macroSourceCatalogMetadata', () => {
   it('locks BLS provider series ids from design cards', () => {

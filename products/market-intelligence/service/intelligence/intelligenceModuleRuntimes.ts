@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 
 import { createIntelligenceArchiveService } from '@capabilities/data-sources'
-import { createIntelligenceReplayService } from './application/intelligenceReplayService'
+import { createIntelligenceReplayService } from '@capabilities/data-sources'
 import { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
 import { queryFearGreedSnapshot } from './public-query/fearGreedSnapshotQuery'

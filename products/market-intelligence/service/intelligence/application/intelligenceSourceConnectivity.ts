@@ -12,7 +12,7 @@ import {
 import { resolveMacroProbeTarget } from '@capabilities/macro-research'
 
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import { isMacroSourceId } from './macroSourceCatalogMetadata'
+import { isMacroSourceId } from '@capabilities/macro-research/browser'
 import { productSourceCatalogReader } from './sourceRegistryPorts'
 
 export type { SourceConnectionTestResult, SourceConnectionProbeDeps }

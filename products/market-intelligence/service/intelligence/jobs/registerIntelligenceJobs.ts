@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import type {IntelligenceArchiveService } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { IntelligenceReplayService } from '../application/intelligenceReplayService'
+import type { IntelligenceReplayService } from '@capabilities/data-sources'
 import type {RawRecordStore } from '@capabilities/data-sources'
 import type { IntelligenceTranslationService } from '../application/intelligenceTranslationService'
 import type { createNewsSentimentEnrichmentService } from '@capabilities/intelligence'

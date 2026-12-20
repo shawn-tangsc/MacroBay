@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { resolveMacroMetricFetchTargets } from '@capabilities/macro-research'
-import {macroAdapterConfigForSource } from '../application/macroSourceCatalogMetadata'
+import {macroAdapterConfigForSource } from '@capabilities/macro-research/browser'
 import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 function macroConfig(sourceId: 'bls-economic-series' | 'bea-economic-series' | 'fred-rates-liquidity' | 'treasury-fiscal-data'): IntelligenceSourceConfig {

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { httpRequest } from '@platform/jobs/transport/httpClient'
 import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 
-import {macroAdapterConfigForSource } from './macroSourceCatalogMetadata'
+import {macroAdapterConfigForSource } from '@capabilities/macro-research/browser'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'

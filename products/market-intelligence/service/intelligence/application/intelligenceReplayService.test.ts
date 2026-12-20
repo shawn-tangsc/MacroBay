@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
-import { createIntelligenceReplayService } from './intelligenceReplayService'
+import { createIntelligenceReplayService } from '@capabilities/data-sources'
 
 describe('intelligenceReplayService', () => {
   it('queues replay from local raw records in a source/time window', async () => {

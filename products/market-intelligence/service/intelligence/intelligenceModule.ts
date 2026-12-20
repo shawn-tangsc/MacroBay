@@ -13,7 +13,7 @@ import { app } from 'electron'
 
 import { createIntelligenceArchiveService } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './application/intelligencePipeline'
-import { createIntelligenceReplayService } from './application/intelligenceReplayService'
+import { createIntelligenceReplayService } from '@capabilities/data-sources'
 import { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
 import { createIntelligenceTranslationService } from './application/intelligenceTranslationService'
