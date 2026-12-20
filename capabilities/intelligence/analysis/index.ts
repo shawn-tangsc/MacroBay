@@ -248,3 +248,8 @@ export {
   type NewsAnalysisLineOptions,
   type NewsAnalysisPersistDeps
 } from './newsAnalysisLine'
+export {
+  MACRO_ANALYSIS_ALLOWED_TOOLS,
+  analysisDshAllowedToolsFor,
+  newsSentimentAllowedToolsOfRole
+} from './analysisDshAllowedTools'
