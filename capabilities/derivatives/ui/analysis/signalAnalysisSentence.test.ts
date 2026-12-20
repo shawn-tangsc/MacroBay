@@ -10,7 +10,7 @@ import type { SignalAnalysisStateView } from '@platform/ai/analysis-run/run/sign
 import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 
 /**
- * 读者原句**逐字**相等（中英两语），走生产用的那份查表器与真实 `productText`。
+ * 读者原句**逐字**相等（中英两语），走生产用的那份查表器与真实 derivatives 码表。
  *
  * 三个原因域都不拼外层状态词：读者只看到结果句或原因句。路径写错会解析成空串、句子落到
  * 「原因没记录」，下面每一条都会红。
@@ -214,7 +214,7 @@ function failureReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
 }
 
 function tableKeys(locale: 'zh-CN' | 'en-US', prefix: string): string[] {
-  // 键集只能从表里读：`productText` 没有按前缀列键的 API，所以逐个已知码不行；用展平键表。
+  // 键集只能从表里读：码表没有按前缀列键的 API，所以逐个已知码不行；用展平键表。
   const all = [...derivativesTextKeys(locale)]
   const head = `${prefix}.`
   return all.filter((key) => key.startsWith(head) && !key.slice(head.length).includes('.')).map((key) => key.slice(head.length))
