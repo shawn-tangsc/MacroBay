@@ -18,7 +18,7 @@
  * - `texts` 指向包内两语码表（设置、卡片、详情、workLog 文案都从包内取）。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { sentimentSourceEntries } from './sources/entries'
 import {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, type SentimentAgentDeclaration
@@ -36,6 +36,7 @@ export type SentimentCapabilityManifest = Readonly<{
   settings: readonly SentimentSettingDeclaration[]
   entrypoints: readonly SentimentEntrypointDeclaration[]
   internalTools?: readonly SentimentEntrypointDeclaration[]
+  analysis?: CapabilityAnalysisDeclaration
   cards: readonly SentimentCardDeclaration[]
   surfaces: readonly SentimentSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
@@ -67,7 +68,7 @@ export type SentimentSurfaceDeclaration = Readonly<{
 
 export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.freeze({
   id: 'sentiment',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),
   /** 站点底座不是能力 id；与其它能力包无 import（§11.5.1），故这里为空。 */
   dependsOn: Object.freeze([]),
@@ -96,6 +97,9 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
       handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetSentimentOptionsCard' })
     })
   ]),
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'sentimentAnalysisHookContributions' })
+  }),
   cards: Object.freeze([
     Object.freeze({
       id: 'sentiment-options',
