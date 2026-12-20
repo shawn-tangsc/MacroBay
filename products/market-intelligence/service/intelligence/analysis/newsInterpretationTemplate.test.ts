@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import {
   cleanNewsSourceName, newsPublicationTextOf, stripJudgementLead, stripMarkdownLinks,
   newsEventTimeText, newsInterpretationReceivedLine, newsInterpretationSectionOrder,

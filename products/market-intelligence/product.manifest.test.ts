@@ -158,8 +158,7 @@ describe('market-intelligence publishable event topics', () => {
     // 恐惧贪婪 / 资金面 / 美债利率 / 利率路径）连同它的消费者一起删掉。留着这条断言，
     // 是为了让「把消费者加回去」这件事必须有人改代码、写进台账——消费一个话题却没人记账，
     // 表现就是任务建得成、永远不触发，不报错也不报警。
-    const consumers = marketIntelligenceProductManifest.eventConsumers ?? []
-    expect(consumers).toHaveLength(0)
+    expect('eventConsumers' in marketIntelligenceProductManifest).toBe(false)
   })
 })
 

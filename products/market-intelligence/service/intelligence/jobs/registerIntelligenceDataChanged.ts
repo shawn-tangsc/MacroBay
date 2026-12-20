@@ -1,7 +1,7 @@
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerProductRunTerminalListener } from '@platform/desktop/main/runTerminalFanOut'
 
-import { INTELLIGENCE_DATA_CHANGED_EVENT } from '../../../contracts/intelligenceDataChangedEvent'
+import { INTELLIGENCE_DATA_CHANGED_EVENT } from '@capabilities/data-sources/browser'
 import { createIntelligenceDataChangedEmitter } from './intelligenceDataChangedEmitter'
 
 /**

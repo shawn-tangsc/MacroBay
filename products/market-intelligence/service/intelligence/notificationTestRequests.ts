@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { IntelligenceTestKind } from '../../contracts/intelligenceNotificationTest'
+import type { IntelligenceTestKind } from '@platform/notifications/contracts/intelligenceNotificationTest'
 
 /** 一条测试消息的其余部分：事件 id **不在这里**，由 `buildIntelligenceTestRequest` 一处决定。 */
 export type TestNotificationPayload = Omit<NotificationSubmitRequest, 'eventTypeId'>

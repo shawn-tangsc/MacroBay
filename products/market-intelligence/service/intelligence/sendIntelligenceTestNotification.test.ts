@@ -6,7 +6,7 @@ import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 
-import { parseIntelligenceTestRequest } from '../../contracts/intelligenceNotificationTest'
+import { parseIntelligenceTestRequest } from '@platform/notifications/contracts/intelligenceNotificationTest'
 import {
   buildIntelligenceTestRequest,
   type TestNotificationPayload

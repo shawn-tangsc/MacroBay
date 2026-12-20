@@ -11,7 +11,7 @@ import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
 import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
-import { notificationEvent } from './contracts/notificationEventDeclaration'
+import { notificationEvent } from '@platform/notifications/contracts/notificationEventDeclaration'
 import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'
 import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
@@ -105,29 +105,6 @@ export const marketIntelligenceProductManifest = {
       agentIds: ['crypto-market-analyst']
     }
   ],
-  policies: [],
-  evaluations: [],
-  jobHandlers: [
-    { id: 'market-intelligence.collectSource' },
-    { id: 'market-intelligence.normalizeRawRecords' },
-    { id: 'market-intelligence.translateItems' },
-    { id: 'market-intelligence.assessChangedItems' },
-    { id: 'market-intelligence.refreshSentimentAggregates' },
-    { id: 'market-intelligence.reevaluateClusters' },
-    { id: 'market-intelligence.reevaluateSentimentScopes' },
-    { id: 'market-intelligence.enrichNewsDocuments' },
-    { id: 'market-intelligence.scoreNewsSentiment' },
-    { id: 'market-intelligence.archiveCompaction' },
-    { id: 'market-intelligence.parquetExport' },
-    { id: 'market-intelligence.purge' },
-    { id: 'market-intelligence.replayWindow' },
-    { id: 'market-intelligence.reindex' },
-    { id: 'market-intelligence.refreshMacroCalendar' },
-    { id: 'market-intelligence.refreshBeaOfficialReleases' },
-    { id: 'market-intelligence.dailyBriefing' },
-    // 周档（用户 2026-12-13）：cron 0 8 * * 1 + 读者时区；handler 在 `wiring/crossAsset.ts` 注册。
-    { id: 'market-intelligence.marketStateWeekly' }
-  ],
   /**
    * 本产品**发布**的话题（`MI-11-R22` A1）：定时任务从这里选订阅目标。
    * 五个 topic 都有真实生产者（`intelligenceEventPublisher`），与 `INTELLIGENCE_EVENT_TOPICS` 同源。
@@ -139,11 +116,6 @@ export const marketIntelligenceProductManifest = {
     'market-intelligence.sentiment.updated',
     'market-intelligence.source.health.changed'
   ],
-  /**
-   * 本产品**消费**的话题（`MI-11-R22` A1）。运行时从这里读，不再手写第二份数组——
-   * 声明与实现因此不可能漂移。话题本身必须出现在本 manifest 的 `eventTopics` 里（生成期守卫）。
-   */
-  eventConsumers: [],
   /**
    * 通知事件声明（契约 §3）。**只声明「这条事件存不存在、能不能发、怎么去重」**，
    * 不声明怎么触发（触发点在运行时，节奏由产品另定）；批准档位在平台批准表里，这里只写申请。
@@ -200,7 +172,6 @@ export const marketIntelligenceProductManifest = {
   notificationCopy: marketIntelligenceNotificationCopy,
   // 工具审批卡片的字段名是产品词，住在这里；壳层只按工具名 + 字段名 + 语言取。
   agentApprovalFieldLabels: marketIntelligenceAgentApprovalFieldLabels,
-  migrations: [],
   productAgentTools: toManifestRegistrations(intelligenceAgentCapabilities)
 } as const satisfies ProductManifest
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'

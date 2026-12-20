@@ -1,7 +1,7 @@
 import type { NotificationCopyTableSet } from '@platform/notifications/contracts/notificationCopyPort'
 
 import { indicatorNames } from '@capabilities/event-watch/browser'
-import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
+import { macroEventNotificationSentences } from '@capabilities/event-watch/browser'
 import { newsArrivalTemplates } from '@capabilities/intelligence'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
 import { marketStateNotificationCopy } from '@capabilities/market-watch/browser'

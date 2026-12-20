@@ -7,7 +7,7 @@ import type { PushChannelsResolution } from '@platform/notifications/delivery/pu
 import type {
   IntelligenceTestKind,
   IntelligenceTestReceipt
-} from '../../contracts/intelligenceNotificationTest'
+} from '@platform/notifications/contracts/intelligenceNotificationTest'
 import {
   buildCalendarLandedTestRequest,
   buildCalendarUpcomingTestRequest,

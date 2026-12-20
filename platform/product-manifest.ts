@@ -254,9 +254,9 @@ export interface ProductManifest {
    */
   capabilities?: readonly string[]
   workflows: readonly ProductWorkflowRegistration[]
-  policies: readonly unknown[]
-  evaluations: readonly unknown[]
-  jobHandlers: readonly unknown[]
+  policies?: readonly unknown[]
+  evaluations?: readonly unknown[]
+  jobHandlers?: readonly unknown[]
   /**
    * 该产品**发布**的话题（`MI-11-R22` A1）。定时任务的事件订阅只允许选这里声明过的 topic，
    * 校验目录由生成物 `products/generated/productManifests.ts` 汇总而来。
@@ -313,7 +313,7 @@ export interface ProductManifest {
    * 只能由一个产品声明（生成期校验），否则同一个字段会有两种叫法。
    */
   agentApprovalFieldLabels?: ProductApprovalFieldLabelTable
-  migrations: readonly unknown[]
+  migrations?: readonly unknown[]
 }
 
 export interface ProductSummary {

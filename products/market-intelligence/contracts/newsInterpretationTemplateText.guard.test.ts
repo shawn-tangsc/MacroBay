@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { newsInterpretationTemplateText } from './newsInterpretationTemplateText'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import { productText } from '../desktop/shared/i18n/productText'
 
 /**

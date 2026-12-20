@@ -22,7 +22,7 @@ import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipe
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/intelligenceJobIds'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
-import { parseIntelligenceTestRequest } from '../../../contracts/intelligenceNotificationTest'
+import { parseIntelligenceTestRequest } from '@platform/notifications/contracts/intelligenceNotificationTest'
 import { sendIntelligenceTestNotification } from '../sendIntelligenceTestNotification'
 import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
 import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'

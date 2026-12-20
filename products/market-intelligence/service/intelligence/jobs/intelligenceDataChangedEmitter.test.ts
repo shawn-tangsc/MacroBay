@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IntelligenceDataChangedPayload } from '../../../contracts/intelligenceDataChangedEvent'
+import type { IntelligenceDataChangedPayload } from '@capabilities/data-sources/browser'
 import type { JobRunRecord } from '@platform/jobs'
 import { createIntelligenceDataChangedEmitter } from './intelligenceDataChangedEmitter'
 

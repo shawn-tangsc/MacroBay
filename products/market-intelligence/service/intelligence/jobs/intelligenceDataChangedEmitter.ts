@@ -1,6 +1,6 @@
 import type { JobRunRecord } from '@platform/jobs'
 
-import type { IntelligenceDataChangedPayload } from '../../../contracts/intelligenceDataChangedEvent'
+import type { IntelligenceDataChangedPayload } from '@capabilities/data-sources/browser'
 import { intelligenceDataChangedTarget } from './dataChangedJobMap'
 
 const PRODUCT_ID = 'market-intelligence'

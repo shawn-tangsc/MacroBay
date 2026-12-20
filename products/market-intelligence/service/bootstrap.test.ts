@@ -422,7 +422,6 @@ describe('market-intelligence product bootstrap', () => {
       registerProductDisposer
     })
 
-    expect(marketIntelligenceProductManifest.jobHandlers).toContainEqual({ id: 'market-intelligence.refreshMacroCalendar' })
     expect(registerProductDisposer).toHaveBeenCalledOnce()
     expect(registeredDisposers[0]).not.toThrow()
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseIntelligenceDataChanged } from './intelligenceDataChangedEvent'
+import { parseIntelligenceDataChanged } from '@capabilities/data-sources/browser'
 
 describe('parseIntelligenceDataChanged', () => {
   it('keeps the panels it knows and drops the ones it does not', () => {

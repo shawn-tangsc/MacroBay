@@ -36,7 +36,7 @@ import {
   INTELLIGENCE_DATA_CHANGED_EVENT,
   parseIntelligenceDataChanged,
   type IntelligenceDataChangedPayload
-} from '../../../contracts/intelligenceDataChangedEvent'
+} from '@capabilities/data-sources/browser'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
 import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDataChanged'
 import { subscribeIntelligenceDataChanged } from '../../../desktop/shared/ipc/intelligenceDataChangedClient'
