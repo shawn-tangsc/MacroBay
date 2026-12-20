@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisFailureReasonOf, analysisOutputShapeSections } from './analysisFailureReasons'
+import { analysisFailureReasonOf, analysisOutputShapeSections } from '@capabilities/briefing/browser'
 
 /**
  * 失败原因的分档（用户 2026-11-30）：读者要看得懂「这次为什么失败」，而不是一句罐头话。

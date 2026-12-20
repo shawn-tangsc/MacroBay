@@ -10,8 +10,8 @@ import {
   type Prediction,
   type TimelineEntry
 } from '@capabilities/briefing/browser'
-import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
-import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
+import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'

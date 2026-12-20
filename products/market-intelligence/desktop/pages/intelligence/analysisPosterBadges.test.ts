@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 
 import { moduleSignalPolicy } from '@capabilities/briefing/browser'
-import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY, DAILY_BRIEFING_ENTRY_TRIGGER_KEY } from '../../../contracts/analysisTriggerOrigin'
+import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY, DAILY_BRIEFING_ENTRY_TRIGGER_KEY } from '@capabilities/briefing/browser'
 
 import {
   analysisPosterBadgeFor, analysisPosterBadgeForRun, analysisPosterBadgeNameOf, analysisPosterModuleBadges,

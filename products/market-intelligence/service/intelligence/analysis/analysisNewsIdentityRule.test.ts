@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import {
   NEWS_EXCERPT_LIMIT, applyNewsIdentityFallback, checkNewsIdentity, identityRuleForCheck, newsIdentityRejectionOf,
   newsIdentityRuleOf as baseNewsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine

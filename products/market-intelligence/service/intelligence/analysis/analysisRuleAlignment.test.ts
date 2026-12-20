@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { listAnalysisProfiles } from '../../../contracts/analysisProfiles'
+import { listAnalysisProfiles } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import {
   MARKET_ANALYSIS_SHARED_RULES_MARKERS,

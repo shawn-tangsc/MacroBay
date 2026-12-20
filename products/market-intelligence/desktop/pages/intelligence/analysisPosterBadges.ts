@@ -2,7 +2,7 @@ import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 
 // 徽记色的唯一一处定义：这张表的 colorToken 全部落在这个文件里，组件里零色值。
 import './analysisPosterBadges.css'
-import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
+import { triggerOriginOf, type TriggerOriginCategory } from '@capabilities/briefing/browser'
 // 播报的 🐂 只有一处定义（播报那条线自己的常量）；这里只借它的值，不另写一枚字面量。
 import { calendarBroadcastBadge } from '@capabilities/event-watch/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'

@@ -8,7 +8,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { notificationEventBodyKey } from '@platform/notifications/contracts/platformNotificationEvents'
 import { buildBriefingNoticeRequest, monthDay, notifyDailyBriefing } from '@capabilities/briefing'
-import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
+import { notificationAuthorOf } from '../../../productNotifications'
 
 const NOW = '2026-11-03T00:30:00.000Z'
 const DATE = '2026-11-03'

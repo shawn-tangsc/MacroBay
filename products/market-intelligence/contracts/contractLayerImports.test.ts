@@ -24,10 +24,7 @@ import { describe, expect, it } from 'vitest'
  */
 const ROOT = process.cwd()
 
-const BASELINE: readonly string[] = Object.freeze([
-  'products/market-intelligence/contracts/analysisFailureReasons.ts -> ../service/intelligence/analysis/analysisFailureDetail',
-  'products/market-intelligence/contracts/analysisFailureReasons.ts -> ../service/intelligence/analysis/analysisValidationRules'
-])
+const BASELINE: readonly string[] = Object.freeze([])
 
 /** 事故那一对：契约侧一个字节都不许再指向这个服务文件。 */
 const CYCLE_PAIR = Object.freeze({

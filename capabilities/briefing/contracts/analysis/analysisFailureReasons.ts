@@ -19,10 +19,10 @@ export const analysisOutputShapeSections = Object.freeze({
   divergences: Object.freeze(['pairId', 'stance'])
 } as const)
 
-import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_ERROR_CODES } from './marketAnalysisContracts'
 import type { AnalysisFailureReason } from '@platform/ai/analysis-run/contracts/analysisFailure'
-import { analysisFailureDetailCodes } from '../service/intelligence/analysis/analysisFailureDetail'
-import { analysisValidationRules } from '../service/intelligence/analysis/analysisValidationRules'
+import { analysisFailureDetailCodes } from '@platform/ai/analysis-run/run/failureDetail'
+import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
 
 export type AnalysisOutputShapeSection = keyof typeof analysisOutputShapeSections
 

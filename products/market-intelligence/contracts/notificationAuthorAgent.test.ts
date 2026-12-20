@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { notificationAuthorOf } from './notificationAuthorAgent'
+import { notificationAuthorOf } from '../productNotifications'
 import { agentRoles } from './agentRoleCatalog'
 
 /**

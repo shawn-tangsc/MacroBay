@@ -4,7 +4,7 @@ import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
-import { analysisFailureReasonOf } from '../../../contracts/analysisFailureReasons'
+import { analysisFailureReasonOf } from '@capabilities/briefing/browser'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { AnalysisRunRawOutputRead } from '../../shared/ipc/marketAnalysisFailureClient'
 

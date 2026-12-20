@@ -14,7 +14,7 @@
  * 方向：本文件在 `contracts/`，服务端与渲染端都能 import；反方向（服务端 import 渲染端）
  * 会把渲染层的依赖拖进主进程，不做。
  */
-import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim, Scenario } from '@capabilities/briefing/browser'
+import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim, Scenario } from './marketAnalysisContracts'
 import { analysisSectionFieldsOf } from '@platform/ai/analysis-run/contracts/analysisOutputShape'
 import type { AnalysisSectionFields } from '@platform/ai/analysis-run/contracts/analysisOutputShape'
 

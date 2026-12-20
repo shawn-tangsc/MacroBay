@@ -15,10 +15,10 @@ import {
   type Prediction,
   type TimelineEntry
 } from '@capabilities/briefing/browser'
-import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import type { AnalysisLinePersistDeps } from './analysisLineRegistry'
-import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
+import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { withFearGreedWork } from './analysisFearGreedWork'

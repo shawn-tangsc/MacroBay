@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import {
   analysisProfilesByCategory, analysisProfilesByModuleId, analysisProfileForRun, analysisProfileOf, listAnalysisProfiles,
   resolveAnalysisProfileForTrigger
-} from '../../../contracts/analysisProfiles'
+} from '@capabilities/briefing/browser'
 import { moduleSignalPolicy } from '@capabilities/briefing/browser'
-import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
+import { triggerOriginOf, type TriggerOriginCategory } from '@capabilities/briefing/browser'
 
 /**
  * 分类档 → 导读 profile：**一张表、一个键集合**。

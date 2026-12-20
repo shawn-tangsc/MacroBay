@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisFailureReasonOf } from '../../../contracts/analysisFailureReasons'
+import { analysisFailureReasonOf } from '@capabilities/briefing/browser'
 import { productText } from '../../shared/i18n/productText'
 
 /**

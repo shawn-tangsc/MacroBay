@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { isDailyMacroDue } from '@capabilities/market-watch/browser'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
-import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
+import { triggerOriginOf } from '@capabilities/briefing/browser'
 import { startScheduledDailyMacro } from './manualDailyMacro'
 
 /**

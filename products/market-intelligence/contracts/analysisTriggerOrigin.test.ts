@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { triggerOriginOf, ustRatesRuleCategories, type TriggerOriginCategory } from './analysisTriggerOrigin'
+import { triggerOriginOf, ustRatesRuleCategories, type TriggerOriginCategory } from '@capabilities/briefing/browser'
 import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import type { UstRatesRuleId } from '@capabilities/macro-research/browser'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisOutputShapeSections } from '../../../contracts/analysisFailureReasons'
+import { analysisOutputShapeSections } from '@capabilities/briefing/browser'
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 
 /**

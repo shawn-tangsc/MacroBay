@@ -2,7 +2,7 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
-import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
+import { triggerOriginOf } from '@capabilities/briefing/browser'
 import {
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,

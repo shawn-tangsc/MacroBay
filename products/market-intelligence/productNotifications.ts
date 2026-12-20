@@ -9,6 +9,7 @@ import { marketWatchNotificationEvents } from '@capabilities/market-watch/capabi
 import { weMediaNotificationEvents } from '@capabilities/we-media/capability.manifest'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
+import { agentRoles } from './contracts/agentRoleCatalog'
 import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
 
 /**
@@ -33,3 +34,8 @@ export const marketIntelligenceProductNotifications: ProductNotificationCatalog 
     'market-intelligence.collectSource'
   ])
 })
+
+/** 推送该署谁的名字：按角色表取 agentId；找不到返回 undefined，不硬映射。 */
+export function notificationAuthorOf(zodiacKey: string): string | undefined {
+  return agentRoles.find(role => role.zodiacKey === zodiacKey)?.agentId
+}

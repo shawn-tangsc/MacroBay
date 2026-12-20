@@ -4,7 +4,7 @@ import {
   isBoundedCollectionOf,
   isBoundedTextOf
 } from '@platform/ai/analysis-run/validation/shapeGuards'
-import { marketAnalysisSectionFields, type AnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisSectionFields, type AnalysisSectionFields } from '@capabilities/briefing/browser'
 import { marketAnalysisValidationPolicy } from './analysisConstants'
 
 /**

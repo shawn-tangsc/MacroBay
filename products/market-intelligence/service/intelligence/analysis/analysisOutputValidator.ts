@@ -29,7 +29,7 @@ import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
 import { readerVisibleTextRuleOf } from './analysisReaderVisibleText'
 import { collectContentProblems } from './analysisContentChecks'
-import { marketAnalysisConclusionFields, marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisConclusionFields, marketAnalysisSectionFields } from '@capabilities/briefing/browser'
 import {
   hasExactKeys, isBoundedCollection, isBoundedText, isBoundedTextCollection, isEvidenceClaims,
   isFactClaims, isHypotheses, isNonEmptyStringCollection, isReactionClaims

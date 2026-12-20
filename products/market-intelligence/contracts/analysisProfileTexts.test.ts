@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { analysisProfileTexts } from './analysisProfileTexts'
-import { analysisProfilesByCategory, analysisProfilesByModuleId } from './analysisProfiles'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
+import { analysisProfilesByCategory, analysisProfilesByModuleId } from '@capabilities/briefing/browser'
 
 const root = join(__dirname, '../../..')
 const profileDirs = [

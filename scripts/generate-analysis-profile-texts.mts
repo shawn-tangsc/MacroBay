@@ -23,7 +23,7 @@ const profileDirs = [
   'capabilities/market-open/analysis/profiles',
   'platform/ai/analysis-run/profiles'
 ].map(dir => join(root, dir))
-const target = join(root, 'products/market-intelligence/contracts/analysisProfileTexts.ts')
+const target = join(root, 'capabilities/briefing/contracts/analysis/analysisProfileTexts.ts')
 
 const files = profileDirs.flatMap((dir) => readdirSync(dir).filter((name) => name.endsWith('.md'))).sort()
 const filePathOf = (name: string): string => {

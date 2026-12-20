@@ -5,7 +5,7 @@ import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browse
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
-import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
+import { triggerOriginOf } from '@capabilities/briefing/browser'
 
 /**
  * 读者在抽屉里点「发送到频道」：把**眼前那条结论**按自动推送**同一条路**再发一次。

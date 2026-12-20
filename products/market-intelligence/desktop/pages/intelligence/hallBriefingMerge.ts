@@ -1,4 +1,4 @@
-import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY } from '../../../contracts/analysisTriggerOrigin'
+import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY } from '@capabilities/briefing/browser'
 import type { MarketAnalysisBriefingEntry, MarketAnalysisBroadcastEntry, MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 
 /**

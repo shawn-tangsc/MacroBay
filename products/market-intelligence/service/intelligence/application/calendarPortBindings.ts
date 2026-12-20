@@ -18,7 +18,7 @@ import {
 import { notifyCalendarRefreshFailed } from '../macro-calendar/0xrouter-calendar/marketCalendarRefreshNotifier'
 import { notifyMacroEventLandings } from '../signals/macroEventLandedNotifier'
 import { beginCalendarCollectionStreamLine } from '../macro-calendar/macroCalendarCollectionStreamLine'
-import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
+import { notificationAuthorOf } from '../../../productNotifications'
 import { calendarNotificationSentence } from '../macro-calendar/calendarNotificationCopy'
 
 export function installLegacyCalendarPorts(): void {
