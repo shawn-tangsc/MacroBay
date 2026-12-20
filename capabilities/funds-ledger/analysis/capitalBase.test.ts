@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRunContext, AnalysisTriggerInput } from '@platform/ai/analysis-run/contracts/hooks'
 
-import { buildCapitalPrompt, matchCapitalTrigger } from './capitalBase'
+import { CAPITAL_OUTPUT_CONTRACT, buildCapitalPrompt, matchCapitalTrigger } from './capitalBase'
 import { capitalProfile } from './capitalProfile'
 
 const contextOf = (overrides: Readonly<Record<string, unknown>> = {}): AnalysisRunContext => ({
@@ -54,20 +54,25 @@ describe('funds-ledger base 钩子：提示词材料', () => {
     expect(spec.promptVersion).toBe('capital-v1')
     expect(spec.skillVersion).toBe('funds-skill-v1')
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.outputContract).toContain('"knownFacts"')
+    expect(spec.outputContract).toBe(CAPITAL_OUTPUT_CONTRACT)
+    expect(spec.outputContract).toContain('divergences')
+    expect(spec.outputContract).not.toContain('"knownFacts"')
+    expect(spec.outputContract).not.toContain('"conclusion"')
     expect(spec.readableNames?.metric?.['etf-net-flow-20d-usd']?.['zh-CN']).toBe('ETF 20 日累计净流入')
 
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
-    expect(Object.keys(sections)).toEqual(expect.arrayContaining(['profile', 'questions', 'slices', 'rules']))
+    expect(Object.keys(sections)).toEqual(expect.arrayContaining(['guide', 'profile', 'questions', 'slices']))
+    expect(sections.guide).toContain('资金面 · 分析对象')
     expect(sections.profile).toContain('capital')
     expect(sections.questions).toContain('钱在进还是在出')
     expect(sections.questions).toContain('稳定币 7 日与 30 日变化')
     expect(sections.slices).toContain('etf-net-flow-3d-usd')
     expect(sections.slices).toContain('divergence-flows-price')
     // 领域规则：单日不算趋势、两腿分开、缺口不拿短窗顶长窗。
-    expect(sections.rules).toContain('单日不算趋势')
-    expect(sections.rules).toContain('两条腿分开')
-    expect(sections.rules).toContain('不许拿更短的窗口顶替')
+    expect(spec.systemRules?.join('\n')).toContain('单日不算趋势')
+    expect(spec.systemRules?.join('\n')).toContain('两条腿分开')
+    expect(spec.systemRules?.join('\n')).toContain('不许拿更短的窗口顶替')
+    expect(spec.systemRules?.some(rule => rule.includes('analysisProseDirective'))).toBe(false)
   })
 
   it('英文读者拿英文题面，领域规则仍随本次运行输出', async () => {
@@ -78,6 +83,22 @@ describe('funds-ledger base 钩子：提示词材料', () => {
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(sections.questions).toContain('Is money coming in or going out?')
     expect(sections.questions).not.toContain('钱在进还是在出')
-    expect(sections.rules.length).toBeGreaterThan(0)
+    expect(spec.systemRules?.length).toBeGreaterThan(0)
+  })
+
+  it('ETF 净流触发拿 05-etf-flows 导读，稳定币触发拿 04-capital 导读', async () => {
+    const capital = await buildCapitalPrompt(contextOf())
+    const etf = await buildCapitalPrompt({
+      ...contextOf(),
+      run: {
+        ...contextOf().run,
+        triggerKey: 'signal.etf-flows.etf-flow-anomaly',
+        moduleId: 'etf-flows'
+      } as never
+    })
+    const guideOf = (spec: Awaited<ReturnType<typeof buildCapitalPrompt>>): string =>
+      spec.sections.find(section => section.id === 'guide')?.text ?? ''
+    expect(guideOf(capital)).toContain('资金面 · 分析对象')
+    expect(guideOf(etf)).toContain('市场资金流 · 分析对象')
   })
 })

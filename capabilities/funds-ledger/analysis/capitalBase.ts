@@ -12,12 +12,15 @@ import type {
   AnalysisTriggerInput,
   AnalysisTriggerMatch
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
-import { analysisPromptSchemaExample, analysisProseDirective } from '@platform/ai/analysis-run/prompt/outputLanguage'
+import {
+  analysisOutputValidationPolicy,
+  MARKET_ANALYSIS_CONTRACT_POLICY
+} from '@capabilities/shared-contracts'
 
 import { FUNDS_LEDGER_GOAT_AGENT_ID } from '../agents/roles'
 import { fundsLedgerAnalysisVocabulary } from './analysisVocabulary'
 import { capitalProfile } from './capitalProfile'
+import { fundsLedgerProfileTexts } from './profileTexts'
 import { CAPITAL_SIGNAL_TRIGGER_PREFIX, ETF_FLOWS_SIGNAL_TRIGGER_PREFIX } from './capitalTriggerKeys'
 
 type VocabularyFragment = Readonly<Record<string, string>>
@@ -125,23 +128,71 @@ function rulesFor(language: string): string {
   return language === 'en-US' ? capitalRulesEn : capitalRulesZh
 }
 
-/** 提示词材料：档位 / 题面 / 切片 / 领域规则，外加输出契约与可读名表。 */
+/** 资金面也会碰到的事实类规则：价格反应准入、覆盖率说明与背离表态块（§4.1.15 领域规则）。 */
+const CAPITAL_FACT_SYSTEM_RULES: readonly string[] = Object.freeze([
+  '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝。',
+  '**覆盖率不足的价格事实可以引用，但必须说明**：一条事实若另带 `marketReactionCoverageIncomplete: true`，它那个窗口的数据有缺口、读数可能失真；引用它的那一段必须同时讲清这一点（缺的是哪一段、这个读数因此要打多少折扣），不许只贴一个数字算是交代。',
+  'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实；一条都没有时，marketReaction 必须为 []，不得改用其它 factRef 充当行情。',
+  '输入里 metric 以「背离」开头的事实，是两条腿方向相反的**组合判断**，不是预测：引用它必须同时给出参与比较的两个读数与各自时刻，并写清哪一侧在向反方向走；不得只写「出现背离」，也不得在没有这类事实时自行推断背离。背离的阈值是固定常量，不得改写或推测其它阈值。',
+  '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。'
+])
+
+/**
+ * 输出契约的**领域扩展**（§4.1.15）：平台按 `analysisOutputShape` 渲染通用字段骨架，
+ * 能力只补本档特有的标的/枚举约束与可选 `divergences` 块，不再塞整份 schema 示例。
+ */
+export const CAPITAL_OUTPUT_CONTRACT = JSON.stringify({
+  scenarioAssets: ['BTC', 'ETH'],
+  scenarioHorizons: analysisOutputValidationPolicy.scenarioHorizons,
+  directionHorizons: analysisOutputValidationPolicy.directionHorizons,
+  analysisDirectionKeys: analysisOutputValidationPolicy.analysisDirectionKeys,
+  directionAdviceKeys: analysisOutputValidationPolicy.directionAdviceKeys,
+  directionConfidences: analysisOutputValidationPolicy.directionConfidences,
+  modelPredictionStatus: analysisOutputValidationPolicy.modelPredictionStatus,
+  divergences: [
+    {
+      pairId: '<输入里 divergence-<pairId> 事实的 pairId 原文；整块可省略>',
+      stance: 'diverging 或 not-diverging'
+    }
+  ]
+})
+
+/** 导读正文：资金面 / ETF 净流两篇共用本包 `.md` 正文（生成常量，零 IO）。 */
+function guideFileFor(input: AnalysisRunContext): keyof typeof fundsLedgerProfileTexts {
+  const triggerKey = input.run.triggerKey ?? ''
+  if (input.run.moduleId === 'etf-flows' || triggerKey.startsWith(ETF_FLOWS_SIGNAL_TRIGGER_PREFIX)) {
+    return '05-etf-flows.md'
+  }
+  return '04-capital.md'
+}
+
+function guideSection(input: AnalysisRunContext): string {
+  const text = fundsLedgerProfileTexts[guideFileFor(input)]
+  if (text === undefined || text.trim().length === 0) throw new Error('analysis-profile-text-missing')
+  return text
+}
+
+/**
+ * 本能力 base.buildPrompt：只交 profile 文本/profileId/版本、sections、领域 systemRules、
+ * readableNames 与 outputSchemaVersion；共享骨架、共享规则与完整输出契约由平台渲染层补齐，
+ * 这里只给 `outputContract` 的领域扩展（§4.1.15 ①）。
+ */
 export async function buildCapitalPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   const sections = [
+    Object.freeze({ id: 'guide', text: guideSection(input) }),
     Object.freeze({ id: 'profile', text: profileSection() }),
     Object.freeze({ id: 'questions', text: questionsSection(language) }),
-    Object.freeze({ id: 'slices', text: slicesSection(language) }),
-    Object.freeze({ id: 'rules', text: rulesFor(language) })
+    Object.freeze({ id: 'slices', text: slicesSection(language) })
   ]
   return Object.freeze({
     profileId: capitalProfile.id,
     promptVersion: CAPITAL_PROMPT_VERSION,
     skillVersion: CAPITAL_SKILL_VERSION,
-    outputSchemaVersion: 3,
-    systemRules: Object.freeze([analysisProseDirective(language)]),
+    outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
+    systemRules: Object.freeze([rulesFor(language), ...CAPITAL_FACT_SYSTEM_RULES]),
     sections: Object.freeze(sections),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: CAPITAL_OUTPUT_CONTRACT,
     readableNames: fundsLedgerReadableNames
   })
 }
