@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { analysisFailureDetailCodes } from '../service/intelligence/analysis/analysisFailureDetail'
-import { analysisValidationRules } from '../service/intelligence/analysis/analysisValidationRules'
+import { analysisFailureDetailCodes } from '@platform/ai/analysis-run/run/failureDetail'
+import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
 import { analysisModelVocabulary } from '../service/intelligence/analysis/analysisModelVocabulary'
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'

@@ -8,7 +8,7 @@ import {
   analysisModelRejectionOf,
   hostOfBaseUrl,
   isLocalOrPrivateHost
-} from './analysisLocalModelGuard'
+} from '@platform/ai/analysis-run/run/localModelGuard'
 
 /**
  * 解读不许跑在本机/内网模型上（用户 2026-12-08：本机那台只做评分与翻译）。

@@ -1,12 +1,12 @@
-import { analysisDiagnosticLog } from './analysisDiagnosticLog'
-import { analysisToolAuditOf } from './analysisToolBudget'
+import { analysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
+import { analysisToolAuditOf } from '@platform/ai/analysis-run/run/toolBudget'
 import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import { claimFreshPartForNewsRun } from '@platform/ai/agent/capabilities/runtime'
-import { analysisRunStallPolicy } from './analysisRunStaleness'
+import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
 
 /**
  * 让 DSH 生肖 bot 充当「分析作者」（用户 2026-12-06：把 AI 分析按模块拆到预制的生肖 bot 上）。

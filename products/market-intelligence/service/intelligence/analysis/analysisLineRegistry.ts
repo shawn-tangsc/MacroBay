@@ -11,7 +11,7 @@ import type {
   AnalysisLinePersistDeps as PlatformAnalysisLinePersistDeps,
   AnalysisLineValidationResult as PlatformAnalysisLineValidationResult
 } from '@platform/ai/analysis-run/line/contracts'
-import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 import type { AnalysisTriggerNews } from './analysisTriggerNews'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'

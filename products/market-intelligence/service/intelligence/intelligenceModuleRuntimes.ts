@@ -5,7 +5,7 @@ import {
 } from '@capabilities/derivatives'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerAgentHallWorkLogWiring } from '@platform/agent-hall/runtime/workLogWiring'
-import { analysisRunStallPolicy } from './analysis/analysisRunStaleness'
+import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { join } from 'node:path'
 
@@ -16,7 +16,7 @@ import { createIntelligenceReplayService } from './application/intelligenceRepla
 import { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
 import { queryFearGreedSnapshot } from './public-query/fearGreedSnapshotQuery'
-import { setAnalysisDiagnosticLog } from './analysis/analysisDiagnosticLog'
+import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from './analysis/analysisWebEvidenceLookup'

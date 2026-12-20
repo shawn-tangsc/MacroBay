@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { analysisDiagnosticLog, resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
+import { analysisDiagnosticLog, resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import { persistRunWithDiagnostics } from './analysisRunDiagnostics'
 
 /**

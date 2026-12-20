@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { decideUpstreamRetry, waitForRetry } from './analysisUpstreamRetry'
+import { decideUpstreamRetry, waitForRetry } from '@platform/ai/analysis-run/run/upstreamRetry'
 
 const now = '2026-11-06T10:00:00.000Z'
 const base = { failureDetailCode: 'upstream-aborted', callsSpent: 1, lastRetryAt: null, now } as const

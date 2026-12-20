@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { readDshRunUsages, setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 import { beginAgentTask } from '@platform/agent-hall/ai/agentTaskHandle'
 
-import { registerAnalysisRunTaskHandle, clearAnalysisRunTaskHandlesForTests } from '../analysis/analysisRunTaskHandles'
+import { registerAnalysisRunTaskHandle, clearAnalysisRunTaskHandlesForTests } from '@platform/ai/analysis-run/run/taskHandles'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createRunLogRecorder } from './marketAnalysisRunLog'

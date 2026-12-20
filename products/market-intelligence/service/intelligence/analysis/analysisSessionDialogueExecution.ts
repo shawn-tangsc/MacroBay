@@ -7,7 +7,7 @@ import { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@pla
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
 import { capitalQuietProfile, decideCapitalQuietDay } from '@capabilities/funds-ledger/browser'
 import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
-import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
+import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
 import { runSelfReview, type SelfReviewRecord } from './analysisSelfReview'

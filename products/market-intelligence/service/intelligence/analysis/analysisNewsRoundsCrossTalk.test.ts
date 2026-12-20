@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 import { resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
-import { resetAnalysisDiagnosticLog } from './analysisDiagnosticLog'
+import { resetAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
  * 2026-12-15 真库串台的回放与修复判据。

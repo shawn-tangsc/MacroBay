@@ -7,7 +7,7 @@ import { newsRoundQuestions } from './newsInterpretationRounds'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { newsBrevityRules, runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
 import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
-import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
+import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
  * 新闻解读四轮问答的执行器（用户 2026-12-09）：不再要 JSON，也不再因「不是 JSON」判失败。

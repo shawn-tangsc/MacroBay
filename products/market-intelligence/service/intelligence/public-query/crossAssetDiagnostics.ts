@@ -1,5 +1,5 @@
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { analysisDiagnosticLog } from '../analysis/analysisDiagnosticLog'
+import { analysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
  * 跨资产读失败的**诊断**：原因分类与落盘出口。

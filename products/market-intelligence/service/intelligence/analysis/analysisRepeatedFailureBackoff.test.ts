@@ -6,7 +6,7 @@ import {
   REPEATED_FAILURE_BACKOFF_REASON,
   repeatedFailureBackoffOf,
   repeatedFailureBackoffPolicy
-} from './analysisRepeatedFailureBackoff'
+} from '@platform/ai/analysis-run/run/repeatedFailureBackoff'
 import { derivativesText } from '@capabilities/derivatives'
 import { productText } from '../../../desktop/shared/i18n/productText'
 

@@ -5,7 +5,7 @@ import {
   classifyProviderFailureDetail,
   isAnalysisFailureDetailCode,
   resolveAnalysisRunFailureDetail
-} from './analysisFailureDetail'
+} from '@platform/ai/analysis-run/run/failureDetail'
 
 describe('provider failure detail', () => {
   it('names a rate limit by what the platform already knows it was', () => {

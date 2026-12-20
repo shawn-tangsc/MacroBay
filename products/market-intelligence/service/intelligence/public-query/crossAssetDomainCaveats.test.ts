@@ -85,7 +85,7 @@ describe('crossAssetCaveatsOf', () => {
 describe('读失败必须留下原因，而且要落进产品日志', () => {
   it('carries the per-range failure reason into the diagnostic line', async () => {
     const { writeCrossAssetDiagnostic, crossAssetFailureReason } = await import('./crossAssetDiagnostics')
-    const { setAnalysisDiagnosticLog, resetAnalysisDiagnosticLog } = await import('../analysis/analysisDiagnosticLog')
+    const { setAnalysisDiagnosticLog, resetAnalysisDiagnosticLog } = await import('@platform/ai/analysis-run/run/diagnosticLog')
     const calls: unknown[][] = []
     setAnalysisDiagnosticLog((level, event, fields) => { calls.push([level, event, fields]) })
     try {

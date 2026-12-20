@@ -10,7 +10,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { appendNextVersion as appendNextRecord } from '@platform/agent-hall/runtime/records'
 
-import { takeAnalysisRunTaskHandle } from '../analysis/analysisRunTaskHandles'
+import { takeAnalysisRunTaskHandle } from '@platform/ai/analysis-run/run/taskHandles'
 import { RECONCILED_RUN_DETAIL_CODES } from '@platform/agent-hall/contracts/workLog'
 import type { RunLogRow, WorkLogWritePoints } from './workLogWritePoints'
 

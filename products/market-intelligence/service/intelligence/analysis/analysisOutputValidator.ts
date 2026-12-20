@@ -15,8 +15,8 @@ import {
   type SnapshotTrigger
 } from '@capabilities/briefing/browser'
 import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
-import { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
-export { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
+import { analysisValidationRules, type AnalysisValidationRule } from '@platform/ai/analysis-run/validation/rules'
+export { analysisValidationRules, type AnalysisValidationRule } from '@platform/ai/analysis-run/validation/rules'
 import { containsUnsafeOutput, formatUnsafeOutputRedaction, isPlainRecord, redactUnsafeOutput, utf8Length, type AnalysisOutputRedaction } from './analysisOutputRedaction'
 export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
 export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
@@ -36,7 +36,7 @@ import {
 } from './analysisOutputClaimShapes'
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
-import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
+import { buildAnalysisReferenceMap, resolveAnalysisReferences } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { sessionPlanDefect } from '@capabilities/market-open'
 import {
   divergenceDefectOf,
@@ -115,8 +115,8 @@ export type AnalysisValidationTrigger = Readonly<{
 }>
 
 /** 一条规则这次判不了（不适用），但**要说出来**：具名原因随校验结果返回、由调用方记录。 */
-import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
-export type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
+export type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 
 export type AnalysisOutputValidationResult =
   | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisRunStallPolicy, isStalledAnalysisRun } from './analysisRunStaleness'
+import { analysisRunStallPolicy, isStalledAnalysisRun } from '@platform/ai/analysis-run/run/staleness'
 
 const now = '2026-11-17T06:08:00.000Z'
 

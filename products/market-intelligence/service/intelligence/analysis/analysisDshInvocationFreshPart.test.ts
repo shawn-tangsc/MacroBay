@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { FreshPartOutcome } from '@platform/ai/agent/capabilities/invocation'
-import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
+import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import {
   beginNewsAnalysisRun,

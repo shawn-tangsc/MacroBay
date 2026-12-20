@@ -9,7 +9,7 @@ import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import type { AnalysisManualModuleId } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
-import { analysisDiagnosticLog, type AnalysisDiagnosticLog } from '../analysis/analysisDiagnosticLog'
+import { analysisDiagnosticLog, type AnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
  * 产品结构化日志的写入面（`app.log`）。与其它 structured event 同一条路：`console.log`

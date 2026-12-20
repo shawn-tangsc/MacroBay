@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { analysisToolBudgetPolicy } from './analysisToolBudget'
+import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run/run/toolBudget'
 import { newsAnalysisLine } from './newsAnalysisLine'
 
 /**

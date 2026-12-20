@@ -6,7 +6,7 @@ import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 // 额度判据（含观察期旁路）在 `analysisConclusionPushQuota`：那份文件只做这一件事。
 export { analysisConclusionPushesPhone } from './analysisConclusionPushQuota'
 import { composeNarrativePushBody, composePlanLines, type NarrativePushInput } from './analysisConclusionPushNarrativeBody'
-import { firstClause, firstSentenceEnd } from './analysisConclusionText'
+import { firstClause, firstSentenceEnd } from '@platform/ai/analysis-run/run/conclusionText'
 
 /**
  * AI 分析结论推送（N12）的**判定层**：只回答"这一条要不要推、推给谁、句子写成什么"。

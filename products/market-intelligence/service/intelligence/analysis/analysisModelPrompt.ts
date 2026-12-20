@@ -4,7 +4,7 @@ import { analysisPromptMessages } from '@platform/ai/analysis-run/prompt/message
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID, type AgentFact, type EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { readableAnalysisFactValue, readableAnalysisName } from '@capabilities/briefing/browser'
 import { isMarketReactionFact, marketAnalysisValidationPolicy, marketReactionFactCoverageIncomplete } from './analysisConstants'
-import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from './analysisReferenceHandles'
+import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'

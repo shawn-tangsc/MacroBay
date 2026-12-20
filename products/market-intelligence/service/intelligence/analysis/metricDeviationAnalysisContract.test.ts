@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { numbersIn } from './analysisPrintedNumbers'
+import { numbersIn } from '@platform/ai/analysis-run/validation/printedNumbers'
 import {
   metricDeviationAnalysisShape,
   metricDeviationFailureReasons,

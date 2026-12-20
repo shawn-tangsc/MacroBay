@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { createAnalysisOrchestrator } from './analysisOrchestrator'
-import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
+import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
  * 编排器级证据（用户 2026-12-09）：「一次新闻解读 = 4 次 invokeText，全程不解析 JSON」。

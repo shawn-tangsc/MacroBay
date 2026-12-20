@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { freezeAsOfForTriggeredItem } from './analysisFreezeAsOf'
+import { freezeAsOfForTriggeredItem } from '@platform/ai/analysis-run/freeze/asOf'
 
 /**
  * 冻结用的 asOf 不许早于「触发这次运行的那条新闻」自己的可见时刻。

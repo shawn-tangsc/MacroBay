@@ -1,4 +1,4 @@
-import { analysisDiagnosticLog } from './analysisDiagnosticLog'
+import { analysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
  * 结论推送留痕（从编排器抽出，那份文件贴着体积门禁）。
