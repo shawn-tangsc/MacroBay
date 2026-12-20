@@ -115,8 +115,13 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `dailyBriefGracePolicy.ts`、`dailyBriefMarketReading.ts`、`dailyBriefReadinessGate.ts`、`dailyBriefWebEvidence.ts`、
   `dailyBriefBackfillFacts.ts`、`dailyBriefCollectDataGaps.ts`、`dailyBriefMarketBackfill.ts`、`dailyBriefProgressWaiting.ts`、
   `dailyBriefSessionFacts.ts`、`dailyBriefRunFinalize.ts`、`dailyBriefTurnRounds.ts`、`dailyBriefingTier1Upcoming.ts`、
-  `dailyBriefingMacroEmptyReason.ts`、`dailyBriefingTextScanner.ts`、`dailyBriefingSeries.ts`、`dailyBriefingTradingDay*.ts`、
-  `dailyBriefingValidationGuards.ts`、`dailyBriefingNextFocusValidation.ts`、`briefingContractGuards.ts` 等。
+`dailyBriefingMacroEmptyReason.ts`、`dailyBriefingTextScanner.ts`、`dailyBriefingSeries.ts`、`dailyBriefingTradingDay*.ts`、
+`dailyBriefingValidationGuards.ts`、`dailyBriefingNextFocusValidation.ts`、`briefingContractGuards.ts` 等。
+- `store/workLogBriefingWrite.ts`：W4 工作记录能力侧——`buildBriefingWorkRecord`（actor 取 `briefingActorDeclaration`
+  的 `zodiac-rabbit`、`workKey: briefing:<key>`、标题键取声明 `.aiAction`、`detailRef: { edition }`、内容原样带出，
+  只产内容不写库）、`briefingWorkKey`、`briefingWriteDecision(latest)`（纯决策 `write | repair | skip`；入参是平台写点
+  端口 `latestOf` 读出的最新行 `{ titleParams, payload }`，不查库）、`runBackfill`；产品
+  `service/intelligence/store/workLogWritePoints.ts` 的 `briefingSaved` / `backfillBusinessRows('briefing')` 只留薄壳转调。
 - `dailyBriefingNoticeSentences.ts` / `dailyBriefingNotifier.ts`：通知成品句与提交请求（用 `briefingIdentity`/`briefingNotificationCopy` 与平台通知契约）。
 - B1 余项（读口/事实补齐/补采/海报/jobs）：`dailyBriefingSource.ts`（事实读口编排；`repository`/`publicQuery`/`news`/源声明/源作业/源问题判定全走端口）、`dailyBriefingRenderLocalize.ts` / `dailyBriefingMarketAsOf.ts` / `dailyBriefingCalendarCatchUp.ts` / `dailyBriefingMacroBackfill.ts` / `dailyBriefingMacroValueLookup.ts` / `dailyBriefingMacroWebSource.ts` / `dailyBriefingNewsFallback.ts`、`dailyBriefingReadingSources.ts`、`dailyBriefingSourceIssues.ts`、`dailyBriefFactEnsure.ts` / `dailyBriefFactEnsureCache.ts` / `dailyBriefFactEnsureStartup.ts` / `dailyBriefCoreFactPatch.ts`、`dailyBriefingJobs.ts`、`briefingPosterRuntime.ts`。包内不 import 产品；依赖产品的源注册表/公开查询/源目录/静默判定/WorkLog 写点由产品旧路径适配壳注入（见「仍留产品侧」）。
 

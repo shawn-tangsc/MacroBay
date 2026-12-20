@@ -191,7 +191,17 @@ export { briefingAgentRoles } from './agents/roles'
 
 export { briefingActorDeclaration } from './contracts/workLogActorDeclaration'
 
-export { briefingWriteDecision, runBackfill, type WorkLogBriefingContent } from './store/workLogBriefingWrite'
+export {
+  BRIEFING_WORK_LOG_ACTOR_KEY,
+  briefingWorkKey,
+  briefingWriteDecision,
+  buildBriefingWorkRecord,
+  runBackfill,
+  type BriefingWorkRecord,
+  type BriefingWorkRecordLatest,
+  type BriefingWriteDecision,
+  type WorkLogBriefingContent
+} from './store/workLogBriefingWrite'
 
 /* A9：简报自己的分析侧投影（时间线的日报行）。 */
 export * from './analysis/analysisTimelineBriefing'

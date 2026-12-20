@@ -13,7 +13,12 @@ import {
 } from '@platform/agent-hall/contracts/workLog'
 import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
-import { briefingWriteDecision, type WorkLogBriefingContent } from '@capabilities/briefing'
+import {
+  briefingWriteDecision,
+  buildBriefingWorkRecord,
+  type BriefingWorkRecord,
+  type WorkLogBriefingContent
+} from '@capabilities/briefing'
 import { runContentOf } from '@platform/agent-hall/contracts/workLogRunContent'
 import { workLogObjectOf, workLogSummaryOf } from '@capabilities/market-watch'
 import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'
@@ -173,6 +178,14 @@ export type RunLogRow = Readonly<{
 
 /** 启动对账的三条细原因码 = 一次被补记的结束（§5 W6）：常量由平台契约给，原因码闭集只有一份。 */
 const RECONCILED_DETAIL_CODES = RECONCILED_RUN_DETAIL_CODES
+
+function briefingContentOf(record: BriefingWorkRecord): WorkLogBriefingContent | undefined {
+  if (record.titleParams === undefined && record.payload === undefined) return undefined
+  return {
+    ...(record.titleParams === undefined ? {} : { titleParams: record.titleParams }),
+    ...(record.payload === undefined ? {} : { payload: record.payload })
+  }
+}
 
 export function createWorkLogWritePoints(input: Readonly<{
   database: DatabaseSync
@@ -391,17 +404,22 @@ export function createWorkLogWritePoints(input: Readonly<{
         moduleId: value.moduleId ?? null
       })
     },
-    briefingSaved: (entry) => withWorkLogActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => {
-      const workKey = `briefing:${entry.key}`
-      // 有内容就幂等跳过；只有打卡（旧写点）就补一条 revision，不原地改。
-      const decision = briefingWriteDecision(database, workKey)
-      if (decision === 'skip') return false
-      return businessRow({
-        key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key },
-        ...(decision === 'repair' ? { appendRevision: true } : {}),
+    briefingSaved: (entry) => {
+      const record = buildBriefingWorkRecord({
+        key: entry.key, occurredAt: entry.occurredAt,
         ...(entry.content === undefined ? {} : { content: entry.content })
       })
-    }),
+      return withWorkLogActivity({ actorKey: record.actorKey, workKey: record.workKey, step: 'persisting' }, () => {
+        // 有内容就幂等跳过；只有打卡（旧写点）就补一条 revision，不原地改。
+        const decision = briefingWriteDecision(workLog.detail(record.workKey).items.at(-1))
+        if (decision === 'skip') return false
+        return businessRow({
+          key: record.workKey, actorKey: record.actorKey, occurredAt: record.occurredAt, detailRef: record.detailRef,
+          ...(decision === 'repair' ? { appendRevision: true } : {}),
+          ...(briefingContentOf(record) === undefined ? {} : { content: briefingContentOf(record) })
+        })
+      })
+    },
     webBackfillRecorded: (input) => writeWebBackfillRow({ database, workLog, nextRevision: (workKey) => nextWorkLogRevision(database, workKey), moduleId: 'market-intelligence' }, input),
     interpretationRecorded: (input) => writeInterpretationRow({ database, nextRevision: (workKey) => nextWorkLogRevision(database, workKey), appendAction, moduleId: 'market-intelligence' }, input),
     broadcastSaved: (entry) => withWorkLogActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
@@ -418,11 +436,22 @@ export function createWorkLogWritePoints(input: Readonly<{
     backfillBusinessRows: (kind, entries, window) => {
       let written = 0
       for (const entry of entries) {
-        const workKey = `${kind === 'briefing' ? 'briefing' : 'broadcast'}:${entry.key}`
+        if (kind === 'briefing') {
+          const record = buildBriefingWorkRecord({
+            key: entry.key, occurredAt: entry.occurredAt,
+            ...(entry.content === undefined ? {} : { content: entry.content })
+          })
+          if (hasWorkLogRow(database, record.workKey)) continue
+          const content = briefingContentOf(record)
+          if (businessRow({
+            key: record.workKey, actorKey: record.actorKey, occurredAt: record.occurredAt, detailRef: record.detailRef,
+            ...(content === undefined ? {} : { content })
+          })) written += 1
+          continue
+        }
+        const workKey = `broadcast:${entry.key}`
         if (hasWorkLogRow(database, workKey)) continue
-        const ok = kind === 'briefing'
-          ? businessRow({ key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key }, ...(entry.content === undefined ? {} : { content: entry.content }) })
-          : businessRow({
+        const ok = businessRow({
             key: workKey, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
             detailRef: { broadcast: entry.key, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
             ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
