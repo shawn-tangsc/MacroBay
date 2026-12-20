@@ -263,3 +263,11 @@ export {
   type CredentialedProviderProbeDeps,
   type CredentialedProviderProbeSource
 } from './application/credentialedProviderProbes'
+
+export { createIntelligencePipeline } from './application/intelligencePipeline'
+export type {
+  IntelligencePipeline,
+  IntelligencePipelineBindings,
+  IntelligencePipelineDeps
+} from './application/intelligencePipeline'
+export type { IntelligencePipelineJudgementPort } from './contracts/intelligencePipelinePorts'

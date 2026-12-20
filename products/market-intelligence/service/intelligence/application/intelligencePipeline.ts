@@ -1,77 +1,74 @@
-import { createRuntimeStateStore } from '@platform/jobs'
+/**
+ * 产品侧薄绑定：情报写管线机制已迁入 `capabilities/data-sources/application/intelligencePipeline.ts`。
+ *
+ * 这里只保留原导出签名与类型，并把产品注入口绑给能力包：产品 id、源定义/适配器/读口、
+ * 新条目下游作业 id，以及判读端口（来自 `@capabilities/intelligence` 的公开入口）。
+ */
 import type { RuntimeStateRecord } from '@platform/jobs'
-
+import type {
+  IntelligenceItemRevision,
+  SafeRawRecordSummary,
+  MetricFetchTarget,
+  IntelligenceRuntimeStateStorage,
+  IntelligenceRuntimeStateHistoryStorage,
+  IntelligencePipelineHealth,
+  RawRecordStore,
+  SourceProfileStore,
+  SourceIssueNotifier,
+  SourceCollectionResult
+} from '@capabilities/data-sources'
+import {
+  aggregateSentimentSignals,
+  buildAssessmentFromImpacts,
+  buildNeutralAssessment,
+  buildSentimentSignalFromAssessment,
+  buildSentimentSignalFromImpact,
+  classifyParsedIntelligence,
+  createEmptyIntelligencePipelineSnapshot,
+  enrichDraftWithClassification,
+  evaluateImpact,
+  mapImpactHorizonToSentimentHorizon,
+  mergeProcessingLabels,
+  parseProcessingLabels,
+  resolveCluster,
+  resolveIsBackfillLabel,
+  serializeProcessingLabels,
+  DEFAULT_AGGREGATE_SCOPES,
+  NEWS_SENTIMENT_SOURCE_IDS,
+  SOURCE_CLASSIFIER_VERSION,
+  type IntelligenceAssessment,
+  type IntelligenceEventCluster,
+  type IntelligenceEventPublisher,
+  type IntelligenceImpact,
+  type IntelligenceItem,
+  type IntelligencePipelineSnapshot,
+  type IntelligencePipelineStateStorage,
+  type IntelligenceSentimentAggregate,
+  type MetricIntelligenceEvent,
+  type SentimentSignalInput
+} from '@capabilities/intelligence'
+import {
+  createIntelligencePipeline as createBase,
+  type IntelligencePipelineBindings,
+  type IntelligencePipeline as CapabilityIntelligencePipeline
+} from '@capabilities/data-sources'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import {normalizeEventType } from '@capabilities/data-sources'
-import { isBackfillItem, resolveIsBackfillLabel, mergeProcessingLabels, parseProcessingLabels, serializeProcessingLabels, NEWS_SENTIMENT_SOURCE_IDS, SOURCE_CLASSIFIER_VERSION } from '@capabilities/intelligence'
-import {buildSourceCollectionCheckpoint, formatSourceCheckpointPreview } from '@capabilities/data-sources'
-import {normalizePublishedAt } from '@capabilities/data-sources'
-import { resolveCluster } from '@capabilities/intelligence'
-import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
-import {createRawRecordStore } from '@capabilities/data-sources'
-import {parseRecordForNormalization } from '@capabilities/data-sources'
-import { describeNormalizeQueue, selectNormalizationBatch, settleNormalizedRecord } from '@capabilities/data-sources'
-import {buildPipelineHealthSnapshot } from '@capabilities/data-sources'
-import {lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
-import {resolveRevision } from '@capabilities/data-sources'
-import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
-import { productSourceCatalogReader } from './sourceRegistryPorts'
-import { resolveAndValidateRuntimeConfig } from './sourceServices'
-import { buildAssessmentFromImpacts, buildNeutralAssessment } from '@capabilities/intelligence'
-import { buildSentimentSignalFromAssessment, mapImpactHorizonToSentimentHorizon } from '@capabilities/intelligence'
-import { evaluateImpact } from '@capabilities/intelligence'
-import type { IntelligencePipelineSnapshot } from '@capabilities/intelligence'
-import { buildSentimentSignalFromImpact, DEFAULT_AGGREGATE_SCOPES, IntelligencePipelineStateStorage } from '@capabilities/intelligence'
-import { createEmptyIntelligencePipelineSnapshot } from '@capabilities/intelligence'
-import type {IntelligenceRuntimeStateStorage } from '@capabilities/data-sources'
-import type {IntelligenceRuntimeStateHistoryStorage } from '@capabilities/data-sources'
-import { appendRuntimeStateRevision, resolveRuntimeStatesAsOf, seedRuntimeStateRevisions
-} from '@platform/ai/analysis-run/store/runtimeStateHistory'
-import type { IntelligenceItemRevision, SafeRawRecordSummary } from '@capabilities/data-sources'
-import type { IntelligenceEventCluster } from '@capabilities/intelligence'
-import { IntelligenceItem } from '@capabilities/intelligence'
-import { aggregateSentimentSignals } from '@capabilities/intelligence'
-import type { IntelligenceImpact } from '@capabilities/intelligence'
-import type { MetricIntelligenceEventDraft } from '@capabilities/data-sources'
-import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
-import type {NormalizedIntelligenceItemDraft } from '@capabilities/data-sources'
-import type { IntelligenceAssessment } from '@capabilities/intelligence'
-import type { SentimentSignalInput, IntelligenceSentimentAggregate } from '@capabilities/intelligence'
-import type {IntelligenceSourceConfig, IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type {ParsedIntelligenceRecord } from '@capabilities/data-sources'
-import type { IntelligenceEventPublisher } from './intelligenceEventPublisher'
-import { classifyParsedIntelligence, enrichDraftWithClassification } from '@capabilities/intelligence'
-import type { ClassifiedSourceEvent } from '@capabilities/intelligence'
-import { notifySourceIssueForSource, type SourceIssueNotifier } from './sourceIssueNotifier'
-import {buildFixtureRawRecords } from '@capabilities/data-sources'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
-
-const SOURCE_STALE_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale
-const SOURCE_FAILED_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed
+import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 
 export type { IntelligencePipelineHealth } from '@capabilities/data-sources'
-import type {IntelligencePipelineHealth } from '@capabilities/data-sources'
-
-import { collectSourceOnce, type SourceCollectionResult } from './sourceCollectionRun'
-
-export type { SourceCollectionCounts, SourceCollectionResult } from './sourceCollectionRun'
-export { EMPTY_SOURCE_COLLECTION_COUNTS } from './sourceCollectionRun'
+export type { SourceCollectionCounts, SourceCollectionResult } from '@capabilities/data-sources'
+export { EMPTY_SOURCE_COLLECTION_COUNTS } from '@capabilities/data-sources'
 
 export type IntelligencePipeline = {
   collectSource: (input: { sourceId: string; runId: string; fixtureText?: string }) => Promise<SourceCollectionResult>
   normalizeRawRecords: (input: { sourceId?: string; limit?: number }) => Promise<{
     processedCount: number
-    /** 解析失败但**没有挡住队列**的记录数（一条坏记录继续留在待办里，下一轮重试）。 */
     failedCount: number
-    /** 超过 24 小时还没归一化出来的新闻原始记录数（饿死诊断，见 `registerIntelligenceJobs`）。 */
     staleNewsCount: number
-    /** 超过 24 小时还停在「已接收」的原始记录数，不分来源：盯的是队列整体还在不在动。 */
     staleReceivedCount: number
     queuedJobs: string[]
     newItemIds: string[]
-    /** Items older than the backfill age: created, but kept out of the translate/assess queues. */
     backfillItemIds: string[]
   }>
   assessChangedItems: (input: { itemIds?: string[] }) => Promise<{ assessmentCount: number; failedCount: number }>
@@ -95,14 +92,44 @@ export type IntelligencePipeline = {
   reportConnectivityProbe: (sourceId: string, input: { ok: boolean; message: string }) => void
 }
 
+const PRODUCT_ID = 'market-intelligence'
+
+const judgement: IntelligencePipelineBindings['judgement'] = {
+  newsSentimentSourceIds: NEWS_SENTIMENT_SOURCE_IDS,
+  sourceClassifierVersion: SOURCE_CLASSIFIER_VERSION,
+  defaultAggregateScopes: DEFAULT_AGGREGATE_SCOPES,
+  parseProcessingLabels,
+  serializeProcessingLabels,
+  mergeProcessingLabels,
+  resolveIsBackfillLabel,
+  classifyParsedIntelligence,
+  enrichDraftWithClassification,
+  resolveCluster,
+  evaluateImpact,
+  buildAssessmentFromImpacts,
+  buildNeutralAssessment,
+  mapImpactHorizonToSentimentHorizon,
+  buildSentimentSignalFromImpact,
+  buildSentimentSignalFromAssessment,
+  aggregateSentimentSignals,
+  createEmptySnapshot: createEmptyIntelligencePipelineSnapshot
+}
+
+const bindings: IntelligencePipelineBindings = {
+  productId: PRODUCT_ID,
+  judgement,
+  resolveSourceDefinition: getIntelligenceSourceDefinition,
+  getAdapter: getIntelligenceAdapter,
+  catalogReader: productSourceCatalogReader,
+  sourceItems: productSourceItemReader,
+  queuedJobsForNewItems: ['market-intelligence.normalizeRawRecords']
+}
+
 export function createIntelligencePipeline(deps?: {
-  profileStore?: ReturnType<typeof createSourceProfileStore>
-  rawRecordStore?: ReturnType<typeof createRawRecordStore>
+  profileStore?: SourceProfileStore
+  rawRecordStore?: RawRecordStore
   fetchText?: (url: string, sourceId: string) => Promise<string>
-  fetchMetricTarget?: (
-    target: import('@capabilities/data-sources').MetricFetchTarget,
-    sourceId: string
-  ) => Promise<string>
+  fetchMetricTarget?: (target: MetricFetchTarget, sourceId: string) => Promise<string>
   snapshot?: IntelligencePipelineSnapshot
   stateStorage?: IntelligencePipelineStateStorage
   runtimeStateSnapshot?: RuntimeStateRecord[]
@@ -135,893 +162,9 @@ export function createIntelligencePipeline(deps?: {
    */
   now?: () => string
 }): IntelligencePipeline {
-  const profileStore = deps?.profileStore ?? createSourceProfileStore(createInMemoryProfileStorage(), productSourceCatalogReader)
-  const rawRecordStore = deps?.rawRecordStore ?? createRawRecordStore(deps?.now === undefined ? undefined : { now: deps.now })
-  const fetchText = deps?.fetchText
-  const fetchMetricTarget = deps?.fetchMetricTarget
-  const runtimeStateStore = createRuntimeStateStore()
-  const retiredRuntimeStateSnapshot = (deps?.runtimeStateSnapshot ?? []).filter(
-    (record) => isDefillamaStablecoinRetiredPath(record.resourceId)
-  )
-  const runtimeStateSnapshot = (deps?.runtimeStateSnapshot ?? []).filter(
-    (record) => !isDefillamaStablecoinRetiredPath(record.resourceId)
-  )
-  const retiredRuntimeStateHistorySnapshot = (deps?.runtimeStateHistorySnapshot ?? []).filter(
-    (record) => isDefillamaStablecoinRetiredPath(record.resourceId)
-  )
-  const runtimeStateHistorySnapshot = (deps?.runtimeStateHistorySnapshot ?? []).filter(
-    (record) => !isDefillamaStablecoinRetiredPath(record.resourceId)
-  )
-  for (const record of runtimeStateSnapshot) {
-    runtimeStateStore.upsert({
-      owner: record.owner,
-      productId: record.productId,
-      resourceId: record.resourceId,
-      status: record.status,
-      checkpoint: record.checkpoint,
-      cursorPreview: record.cursorPreview,
-      lastSuccessAt: record.lastSuccessAt,
-      lastFailureAt: record.lastFailureAt
-    })
-  }
-  let runtimeStateRevisions = seedRuntimeStateRevisions(
-    runtimeStateHistorySnapshot,
-    runtimeStateSnapshot
-  )
-  const initialSnapshot = deps?.snapshot ?? createEmptyIntelligencePipelineSnapshot()
-  const retiredOutput = splitRetiredPipelineOutput(initialSnapshot)
-
-  const items = new Map(retiredOutput.active.items.map((item) => [item.itemId, item]))
-  const clusters = new Map(retiredOutput.active.clusters.map((cluster) => [cluster.clusterId, cluster]))
-  const revisions = [...retiredOutput.active.revisions]
-  const assessments = [...retiredOutput.active.assessments] as IntelligenceAssessment[]
-  const sentimentSignals = [...retiredOutput.active.sentimentSignals] as SentimentSignalInput[]
-  const sentimentAggregates = new Map(
-    (retiredOutput.active.sentimentAggregates as IntelligenceSentimentAggregate[])
-      .map((aggregate) => [aggregate.aggregateId, aggregate])
-  )
-  const metricEvents = [...retiredOutput.active.metricEvents]
-  const impacts = [...retiredOutput.active.impacts] as IntelligenceImpact[]
-  const previousHealthStatus = new Map<string, IntelligencePipelineHealth['runtimeStatus']>()
-
-  async function publishEventsAfterPersist(input: {
-    newItemIds?: string[]
-    impacts?: Array<{ impact: IntelligenceImpact; item: IntelligenceItem }>
-    aggregates?: Array<{ aggregate: IntelligenceSentimentAggregate; previous?: IntelligenceSentimentAggregate }>
-    sourceIds?: string[]
-  }): Promise<void> {
-    const publisher = deps?.eventPublisher
-    if (!publisher) return
-
-    for (const itemId of input.newItemIds ?? []) {
-      const item = items.get(itemId)
-      if (item) {
-        await publisher.publishItemCreated(item)
-        if (item.clusterId) {
-          const cluster = clusters.get(item.clusterId)
-          if (cluster) await publisher.publishClusterUpdated(cluster)
-        }
-      }
-    }
-
-    for (const entry of input.impacts ?? []) {
-      await publisher.publishImpactCreated({
-        impact: entry.impact,
-        item: entry.item,
-        title: entry.item.title,
-        summary: entry.item.summary
-      })
-    }
-
-    for (const entry of input.aggregates ?? []) {
-      await publisher.publishSentimentUpdated(entry)
-    }
-
-    for (const sourceId of input.sourceIds ?? []) {
-      const health = buildHealthSnapshot(sourceId)
-      if (!health) continue
-      const previousStatus = previousHealthStatus.get(sourceId)
-      if (previousStatus === health.runtimeStatus) continue
-      await publisher.publishSourceHealthChanged({ health, previousStatus })
-      previousHealthStatus.set(sourceId, health.runtimeStatus)
-    }
-  }
-
-  function buildHealthSnapshot(sourceId: string): IntelligencePipelineHealth | undefined {
-    return buildPipelineHealthSnapshot({
-      sourceId,
-      productId: 'market-intelligence',
-      runtimeStateStore,
-      definition: getIntelligenceSourceDefinition(sourceId),
-      isRetired: isDefillamaStablecoinRetiredPath
-    })
-  }
-
-  function persistState(): Promise<void> {
-    if (!deps?.stateStorage) return Promise.resolve()
-    return deps.stateStorage.write({
-      items: [...retiredOutput.legacy.items, ...items.values()],
-      clusters: [...retiredOutput.legacy.clusters, ...clusters.values()],
-      revisions: [...retiredOutput.legacy.revisions, ...revisions],
-      assessments: [...retiredOutput.legacy.assessments, ...assessments],
-      sentimentSignals: [...retiredOutput.legacy.sentimentSignals, ...sentimentSignals],
-      sentimentAggregates: [...retiredOutput.legacy.sentimentAggregates, ...sentimentAggregates.values()],
-      metricEvents: [...retiredOutput.legacy.metricEvents, ...metricEvents],
-      impacts: [...retiredOutput.legacy.impacts, ...impacts],
-      updatedAt: new Date().toISOString()
-    })
-  }
-
-  async function persistRuntimeHealth(): Promise<void> {
-    if (deps?.runtimeStateStorage) {
-      await deps.runtimeStateStorage.writeAll([...retiredRuntimeStateSnapshot, ...runtimeStateStore.list()])
-    }
-    if (deps?.runtimeStateHistoryStorage) {
-      await deps.runtimeStateHistoryStorage.writeAll([...retiredRuntimeStateHistorySnapshot, ...runtimeStateRevisions])
-    }
-  }
-
-  async function recordRuntimeHealthRevision(sourceId: string): Promise<void> {
-    const next = runtimeStateStore.get('product', 'market-intelligence', sourceId)
-    if (!next) return
-    runtimeStateRevisions = appendRuntimeStateRevision(runtimeStateRevisions, next)
-    await persistRuntimeHealth()
-  }
-
-  async function recordCollectionFailure(sourceId: string, message: string): Promise<void> {
-    runtimeStateStore.recordFailure('product', 'market-intelligence', sourceId, message)
-    await recordRuntimeHealthRevision(sourceId)
-    await publishEventsAfterPersist({ sourceIds: [sourceId] })
-    await notifySourceIssueForSource({ notifier: deps?.sourceIssueNotifier, sourceId, health: buildHealthSnapshot(sourceId), adapterConfig: getIntelligenceSourceDefinition(sourceId)?.adapterConfig })
-  }
-
-  async function recordCollectionSuccess(
-    sourceId: string,
-    checkpoint?: Record<string, unknown>,
-    summary?: string
-  ): Promise<void> {
-    // 采集成功会整份换掉 checkpoint；归一化连续失败是另一条线的状态，不能因此被清零。
-    const previousCheckpoint = runtimeStateStore.get('product', 'market-intelligence', sourceId)
-      ?.checkpoint as Record<string, unknown> | undefined
-    // `lastPublishedAt` 还要再护一层：这一轮没带来新条目时它不该被换成空值或更旧的值，
-    // 否则「停更」判据会退回 lastSuccessAt（2026-11-07 CoinDesk 的假绿就是这个形状）。
-    const nextCheckpoint = preserveLastPublishedAt(
-      preserveNormalizeStreak(checkpoint, previousCheckpoint),
-      previousCheckpoint
-    )
-    runtimeStateStore.recordSuccess('product', 'market-intelligence', sourceId, nextCheckpoint, summary)
-    await recordRuntimeHealthRevision(sourceId)
-    await publishEventsAfterPersist({ sourceIds: [sourceId] })
-    /**
-     * 两条报警各自的恢复点（都不新建记录、不推送）：
-     * - **连续失败**：采集成功即不再成立（>3 的连败被这一次成功打断），每次成功都清一次；
-     * - **停更**：只有检查点里的 `lastPublishedAt` 真的前进了才算——采集成功、请求 200、
-     *   去重挡掉的旧条目都不算，那些情况下读者看到的还是几天前的新闻。
-     */
-    if (deps?.clearAlarmByIdentity !== undefined) {
-      await deps.clearAlarmByIdentity({ eventTypeId: SOURCE_FAILED_EVENT_ID, dedupeVars: { sourceId } })
-      if (lastPublishedAtAdvanced(previousCheckpoint, nextCheckpoint)) {
-        await deps.clearAlarmByIdentity({ eventTypeId: SOURCE_STALE_EVENT_ID, dedupeVars: { sourceId } })
-      }
-    }
-    await notifySourceIssueForSource({ notifier: deps?.sourceIssueNotifier, sourceId, health: buildHealthSnapshot(sourceId), adapterConfig: getIntelligenceSourceDefinition(sourceId)?.adapterConfig })
-  }
-
-  async function assessChangedItemsImpl({ itemIds }: { itemIds?: string[] }) {
-    const targetItems = itemIds?.length
-      ? itemIds.map((itemId) => items.get(itemId)).filter(Boolean)
-      : [...items.values()].filter((item) => {
-          const labels = parseProcessingLabels(item.processingLabelsJson)
-          return labels.assessmentStatus !== 'evaluated' || item.timelineStatus === 'new'
-        })
-
-    let assessmentCount = 0
-    let failedCount = 0
-    const publishedImpacts: Array<{ impact: IntelligenceImpact; item: IntelligenceItem }> = []
-    for (const item of targetItems) {
-      if (!item) continue
-
-      const effectiveRevision = [...revisions]
-        .filter((revision) => revision.itemId === item.itemId)
-        .sort((left, right) => right.detectedAt.localeCompare(left.detectedAt))[0]
-      const alreadyAssessed = assessments.some(
-        (assessment) =>
-          assessment.itemId === item.itemId &&
-          assessment.effectiveRevisionId === effectiveRevision?.revisionId &&
-          assessment.engineVersion === 'macro-sector-asset-v1'
-      )
-      if (alreadyAssessed && item.timelineStatus === 'evaluated') {
-        continue
-      }
-
-      items.set(item.itemId, {
-        ...item,
-        processingLabelsJson: serializeProcessingLabels(
-          mergeProcessingLabels(parseProcessingLabels(item.processingLabelsJson), {
-            assessmentStatus: 'evaluating'
-          })
-        )
-      })
-
-      try {
-        const definition = getIntelligenceSourceDefinition(item.sourceId)
-        if (!definition) {
-          throw new Error(`Unknown source definition for ${item.sourceId}`)
-        }
-
-        const labels = parseProcessingLabels(item.processingLabelsJson)
-        const metricEvent = labels.metricEventId
-          ? metricEvents.find((entry) => entry.metricEventId === labels.metricEventId)
-          : metricEvents.find((entry) => entry.itemId === item.itemId)
-
-        const ruleResults = evaluateImpact({
-          item,
-          metricEvent,
-          sourceDefinition: definition
-        })
-
-        const createdImpacts: IntelligenceImpact[] = ruleResults.map((result, index) => ({
-          impactId: `impact-${item.itemId}-${impacts.length + index + 1}`,
-          itemId: item.itemId,
-          clusterId: item.clusterId,
-          metricEventId: metricEvent?.metricEventId,
-          createdAt: new Date().toISOString(),
-          ...result
-        }))
-
-        for (const impact of createdImpacts) {
-          const existingIndex = impacts.findIndex((entry) => entry.impactId === impact.impactId)
-          if (existingIndex >= 0) impacts[existingIndex] = impact
-          else impacts.push(impact)
-          publishedImpacts.push({ impact, item })
-        }
-
-        const assessment =
-          createdImpacts.length > 0
-            ? buildAssessmentFromImpacts({
-                itemId: item.itemId,
-                clusterId: item.clusterId,
-                effectiveRevisionId: effectiveRevision?.revisionId,
-                impacts: createdImpacts,
-                assessmentCount: assessments.length
-              })
-            : buildNeutralAssessment({
-                itemId: item.itemId,
-                clusterId: item.clusterId,
-                effectiveRevisionId: effectiveRevision?.revisionId,
-                assessmentCount: assessments.length
-              })
-
-        assessments.push(assessment)
-        items.set(item.itemId, {
-          ...item,
-          timelineStatus: 'evaluated',
-          processingLabelsJson: serializeProcessingLabels(
-            mergeProcessingLabels(parseProcessingLabels(item.processingLabelsJson), {
-              assessmentStatus: 'evaluated',
-              assessmentErrorCode: undefined
-            })
-          )
-        })
-        assessmentCount += 1
-      } catch (error) {
-        failedCount += 1
-        items.set(item.itemId, {
-          ...item,
-          timelineStatus: 'new',
-          processingLabelsJson: serializeProcessingLabels(
-            mergeProcessingLabels(parseProcessingLabels(item.processingLabelsJson), {
-              assessmentStatus: 'failed',
-              assessmentErrorCode: error instanceof Error ? error.message : 'impact-evaluation-failed'
-            })
-          )
-        })
-      }
-    }
-
-    if (assessmentCount > 0 || failedCount > 0) {
-      await persistState()
-      await publishEventsAfterPersist({ impacts: publishedImpacts })
-    }
-
-    return { assessmentCount, failedCount }
-  }
-
-  return {
-    async collectSource({ sourceId, runId, fixtureText }) {
-      // 数字与去重逻辑在 `sourceCollectionRun.ts`（本文件只做接线：这一层不该再长）。
-      return collectSourceOnce(
-        {
-          resolveProfile: (id) => profileStore.resolveProfile(id),
-          appendRawRecord: (rawInput) => rawRecordStore.appendRawRecord(rawInput),
-          recordSuccess: recordCollectionSuccess,
-          recordFailure: recordCollectionFailure,
-          fetchText,
-          fetchMetricTarget,
-          fixtureRecords: buildFixtureRawRecords
-        },
-        { sourceId, runId, ...(fixtureText === undefined ? {} : { fixtureText }) }
-      )
-    },
-
-    async normalizeRawRecords({ sourceId, limit = 100 }) {
-      const queuedJobs: string[] = []
-      let processedCount = 0
-      let failedCount = 0
-      let stateDirty = false
-      // 按源记「解析失败 / 解析成功」：`normalize-failing` 判据读的是同源连续失败，不是全局失败数。
-      const normalizeStats = new Map<string, { failed: number; parsed: number }>()
-      const newItemIds: string[] = []
-      const backfillItemIds: string[] = []
-      const pending = selectNormalizationBatch(rawRecordStore, {
-        ...(sourceId === undefined ? {} : { sourceId }),
-        limit,
-        newsSourceIds: NEWS_SENTIMENT_SOURCE_IDS
-      })
-
-      for (const rawRecord of pending) {
-        const definition = getIntelligenceSourceDefinition(rawRecord.sourceId)
-        const adapter = getIntelligenceAdapter(rawRecord.sourceId)
-        if (!definition || !adapter) continue
-
-        const profile = await profileStore.resolveProfile(rawRecord.sourceId)
-        const { config } = resolveAndValidateRuntimeConfig({ definition, profile })
-
-        const stats = normalizeStats.get(rawRecord.sourceId) ?? { failed: 0, parsed: 0 }
-        normalizeStats.set(rawRecord.sourceId, stats)
-
-        const recordParse = parseRecordForNormalization({
-          rawRecord,
-          adapter,
-          config,
-          readPayloadBody: (record) => rawRecordStore.readPayloadBody(record),
-          ...(deps?.onMetricWindow ? { onMetricWindow: deps.onMetricWindow } : {})
-        })
-        // 失败的记录转 `failed` 离开待办：只隔离不挪队头，下一轮捞回来的还是这 100 条（2026-11-21）。
-        if (recordParse.state === 'failed') {
-          failedCount += 1
-          stats.failed += 1
-          rawRecordStore.markFailed(rawRecord.rawRecordId, recordParse.marker)
-          continue
-        }
-        const { parsed, payloadBody } = recordParse
-        stats.parsed += 1
-        rawRecordStore.markParsed(rawRecord.rawRecordId)
-
-        const drafts = adapter.normalizeParsedItems
-          ? adapter.normalizeParsedItems({
-              config,
-              parsed,
-              rawRecordId: rawRecord.rawRecordId,
-              detectedAt: rawRecord.detectedAt
-            })
-          : [
-              adapter.normalizeParsedItem({
-                config,
-                parsed,
-                rawRecordId: rawRecord.rawRecordId,
-                detectedAt: rawRecord.detectedAt
-              })
-            ]
-
-        let recordProcessed = false
-        let recordIgnored = false
-        let ignoredAudit: ClassifiedSourceEvent | undefined
-        for (const draft of drafts) {
-          const classification = classifyParsedIntelligence({
-            sourceId: rawRecord.sourceId,
-            draft,
-            parsed
-          })
-
-          if (classification.outcome === 'ignore') {
-            recordIgnored = true
-            ignoredAudit = classification
-            continue
-          }
-
-          const enrichedDraft = enrichDraftWithClassification(draft, classification)
-          // One decision, two consumers: the label and the queue status must agree, so compute it
-          // once here and hand the same boolean into the draft writer.
-          const isBackfill = resolveIsBackfillLabel({
-            publishedAt: enrichedDraft.publishedAt,
-            detectedAt: enrichedDraft.detectedAt,
-            intelligenceLayer: enrichedDraft.intelligenceLayer ?? definition.intelligenceLayer,
-            eventFamily: enrichedDraft.eventFamily ?? definition.eventFamily
-          })
-          const itemCountBefore = newItemIds.length
-          const created = processNormalizedDraft({
-            draft: enrichedDraft,
-            parsed,
-            rawRecord,
-            config,
-            adapterParserVersion: adapter.parserVersion,
-            definition,
-            classification,
-            items,
-            clusters,
-            revisions,
-            metricEvents,
-            newItemIds,
-            isBackfill
-          })
-          if (created) {
-            recordProcessed = true
-            stateDirty = true
-            if (isBackfill && newItemIds.length > itemCountBefore) {
-              backfillItemIds.push(newItemIds[newItemIds.length - 1]!)
-            }
-          }
-        }
-
-        const settled = settleNormalizedRecord({
-          rawRecord,
-          store: rawRecordStore,
-          recordProcessed,
-          ...(recordIgnored && ignoredAudit !== undefined ? { ignoredAudit } : {}),
-          newsSourceIds: NEWS_SENTIMENT_SOURCE_IDS,
-          classifierVersion: SOURCE_CLASSIFIER_VERSION,
-          enqueue: (jobId) => queueJob(queuedJobs, jobId)
-        })
-        if (settled === 'processed') processedCount += 1
-      }
-
-      if (stateDirty) {
-        await persistState()
-        await publishEventsAfterPersist({ newItemIds: [...newItemIds] })
-      }
-      // 同源连续失败要跨轮存活：只在这一轮归一化过的源上合并，别碰没轮到的源。
-      const nowIso = new Date().toISOString()
-      for (const [statSourceId, stats] of normalizeStats) {
-        const existing = runtimeStateStore.get('product', 'market-intelligence', statSourceId)
-        if (!existing) continue
-        const checkpoint = existing.checkpoint as Record<string, unknown> | undefined
-        runtimeStateStore.upsert({
-          owner: 'product',
-          productId: 'market-intelligence',
-          resourceId: statSourceId,
-          checkpoint: mergeNormalizeStreak(
-            checkpoint,
-            normalizeStreakUpdate({ checkpoint, failed: stats.failed, processed: stats.parsed, nowIso })
-          )
-        })
-      }
-
-      // 饿死诊断：新原始记录进来、却超过一天没有归一化出来的新闻条目——这次就是它被静默盖住的。
-      // 第二个数字不分来源，盯的是「队列整体还在不在动」：那次连 730 条行情记录也一起卡住了。
-      const queueDiagnostics = describeNormalizeQueue(rawRecordStore.listUnprocessed(), { newsSourceIds: NEWS_SENTIMENT_SOURCE_IDS })
-      return { processedCount, failedCount, ...queueDiagnostics, queuedJobs: [...queuedJobs], newItemIds, backfillItemIds }
-    },
-
-    async assessChangedItems({ itemIds }) {
-      return assessChangedItemsImpl({ itemIds })
-    },
-
-    async retryItemAssessment({ itemId }) {
-      const item = items.get(itemId)
-      if (!item) return { assessmentCount: 0, failedCount: 0 }
-
-      for (let index = assessments.length - 1; index >= 0; index -= 1) {
-        if (assessments[index]?.itemId === itemId) {
-          assessments.splice(index, 1)
-        }
-      }
-      for (let index = impacts.length - 1; index >= 0; index -= 1) {
-        if (impacts[index]?.itemId === itemId) {
-          impacts.splice(index, 1)
-        }
-      }
-
-      items.set(itemId, {
-        ...item,
-        timelineStatus: 'new',
-        processingLabelsJson: serializeProcessingLabels(
-          mergeProcessingLabels(parseProcessingLabels(item.processingLabelsJson), {
-            assessmentStatus: 'queued',
-            assessmentErrorCode: undefined
-          })
-        )
-      })
-
-      return assessChangedItemsImpl({ itemIds: [itemId] })
-    },
-
-    async refreshSentimentAggregates({ scopeKey, horizon = '1h', itemIds }) {
-      const targetItemIds = itemIds?.length ? new Set(itemIds) : undefined
-      const newSignals: SentimentSignalInput[] = []
-
-      for (const assessment of assessments) {
-        if (targetItemIds && !targetItemIds.has(assessment.itemId)) continue
-        const item = items.get(assessment.itemId)
-        if (!item) continue
-
-        const labels = parseProcessingLabels(item.processingLabelsJson)
-        if (labels.sentimentEligible === false) continue
-
-        const itemImpacts = impacts.filter((impact) => impact.itemId === assessment.itemId)
-        if (itemImpacts.length > 0) {
-          for (const impact of itemImpacts) {
-            const impactHorizon = mapImpactHorizonToSentimentHorizon(impact.horizon)
-            if (scopeKey && impact.scopeKey !== scopeKey && scopeKey !== 'global') continue
-            if (
-              sentimentSignals.some(
-                (signal) => signal.impactId === impact.impactId && signal.horizon === impactHorizon
-              )
-            ) {
-              continue
-            }
-            newSignals.push(buildSentimentSignalFromImpact(impact, item, assessment, impactHorizon))
-          }
-          continue
-        }
-
-        const fallbackScopeType = 'market-wide'
-        const fallbackScopeKey = scopeKey ?? 'global'
-        if (
-          sentimentSignals.some(
-            (signal) =>
-              signal.assessmentId === assessment.assessmentId &&
-              signal.scopeKey === fallbackScopeKey &&
-              signal.horizon === horizon
-          )
-        ) {
-          continue
-        }
-        newSignals.push(
-          buildSentimentSignalFromAssessment(assessment, item, fallbackScopeType, fallbackScopeKey, horizon)
-        )
-      }
-
-      if (newSignals.length > 0) {
-        sentimentSignals.push(...newSignals)
-      }
-
-      const scopeTargets = collectAggregateScopes(sentimentSignals, scopeKey)
-      const changedAggregates: Array<{
-        aggregate: IntelligenceSentimentAggregate
-        previous?: IntelligenceSentimentAggregate
-      }> = []
-      for (const target of scopeTargets) {
-        for (const targetHorizon of collectAggregateHorizons(sentimentSignals, horizon)) {
-          const aggregateSignals = sentimentSignals.filter(
-            (signal) =>
-              signal.scopeType === target.scopeType &&
-              signal.scopeKey === target.scopeKey &&
-              signal.horizon === targetHorizon
-          )
-          const aggregate = aggregateSentimentSignals({
-            scopeType: target.scopeType,
-            scopeKey: target.scopeKey,
-            horizon: targetHorizon,
-            signals: aggregateSignals
-          })
-          const previous = sentimentAggregates.get(aggregate.aggregateId)
-          if (aggregate.signalCount > 0) {
-            sentimentAggregates.set(aggregate.aggregateId, aggregate)
-            if (
-              !previous ||
-              previous.updatedAt !== aggregate.updatedAt ||
-              previous.aggregateScore !== aggregate.aggregateScore ||
-              previous.aggregateLabel !== aggregate.aggregateLabel
-            ) {
-              changedAggregates.push({ aggregate, previous })
-            }
-          } else if (previous) {
-            sentimentAggregates.delete(aggregate.aggregateId)
-          }
-        }
-      }
-
-      await persistState()
-      await publishEventsAfterPersist({ aggregates: changedAggregates })
-      return { aggregateCount: sentimentAggregates.size }
-    },
-
-    getHealth(sourceId) {
-      return buildHealthSnapshot(sourceId)
-    },
-
-    listItems: () => [...items.values()],
-    listClusters: () => [...clusters.values()],
-    listAssessments: () => [...assessments],
-    listSentimentAggregates: () => [...sentimentAggregates.values()],
-    listMetricEvents: () => [...metricEvents],
-    listImpacts: () => [...impacts],
-    listRevisions: () => [...revisions],
-    listRawRecordSummaries: () => rawRecordStore.listSafeSummaries(),
-    listRuntimeStates: () =>
-      runtimeStateStore
-        .list()
-        .filter((state) => !isDefillamaStablecoinRetiredPath(state.resourceId)),
-    listRuntimeStatesAsOf: (asOf) =>
-      resolveRuntimeStatesAsOf(runtimeStateRevisions, asOf).filter(
-        (state) => !isDefillamaStablecoinRetiredPath(state.resourceId)
-      ),
-
-    reportConnectivityProbe(sourceId, { ok, message }) {
-      if (isDefillamaStablecoinRetiredPath(sourceId)) return
-      if (ok) {
-        void recordCollectionSuccess(sourceId, undefined, message)
-        return
-      }
-      void recordCollectionFailure(sourceId, message)
-    }
-  }
-}
-
-function splitRetiredPipelineOutput(snapshot: IntelligencePipelineSnapshot): {
-  active: IntelligencePipelineSnapshot
-  legacy: IntelligencePipelineSnapshot
-} {
-  const assessments = snapshot.assessments as IntelligenceAssessment[]
-  const sentimentSignals = snapshot.sentimentSignals as SentimentSignalInput[]
-  const sentimentAggregates = snapshot.sentimentAggregates as IntelligenceSentimentAggregate[]
-  const impacts = snapshot.impacts as IntelligenceImpact[]
-  const retiredItemIds = new Set(
-    snapshot.items
-      .filter((item) => isDefillamaStablecoinRetiredPath(item.sourceId))
-      .map((item) => item.itemId)
-  )
-  const retiredImpactIds = new Set(
-    impacts
-      .filter((impact) => retiredItemIds.has(impact.itemId))
-      .map((impact) => impact.impactId)
-  )
-  const isLegacyItemId = (itemId: string) => retiredItemIds.has(itemId)
-  const isLegacyAggregate = (aggregate: IntelligenceSentimentAggregate) =>
-    hasRetiredSupport(aggregate.supportingItemIdsJson, retiredItemIds) ||
-    hasRetiredSupport(aggregate.supportingImpactIdsJson, retiredImpactIds)
-
-  return {
-    active: {
-      items: snapshot.items.filter((item) => !isLegacyItemId(item.itemId)),
-      clusters: snapshot.clusters.filter((cluster) => !isDefillamaStablecoinRetiredPath(cluster.primarySourceId)),
-      revisions: snapshot.revisions.filter((revision) => !isLegacyItemId(revision.itemId)),
-      assessments: assessments.filter((assessment) => !isLegacyItemId(assessment.itemId)),
-      sentimentSignals: sentimentSignals.filter((signal) => !isLegacyItemId(signal.itemId)),
-      sentimentAggregates: sentimentAggregates.filter((aggregate) => !isLegacyAggregate(aggregate)),
-      metricEvents: snapshot.metricEvents.filter((metric) => !isLegacyItemId(metric.itemId)),
-      impacts: impacts.filter((impact) => !isLegacyItemId(impact.itemId)),
-      updatedAt: snapshot.updatedAt
-    },
-    legacy: {
-      items: snapshot.items.filter((item) => isLegacyItemId(item.itemId)),
-      clusters: snapshot.clusters.filter((cluster) => isDefillamaStablecoinRetiredPath(cluster.primarySourceId)),
-      revisions: snapshot.revisions.filter((revision) => isLegacyItemId(revision.itemId)),
-      assessments: assessments.filter((assessment) => isLegacyItemId(assessment.itemId)),
-      sentimentSignals: sentimentSignals.filter((signal) => isLegacyItemId(signal.itemId)),
-      sentimentAggregates: sentimentAggregates.filter((aggregate) => isLegacyAggregate(aggregate)),
-      metricEvents: snapshot.metricEvents.filter((metric) => isLegacyItemId(metric.itemId)),
-      impacts: impacts.filter((impact) => isLegacyItemId(impact.itemId)),
-      updatedAt: snapshot.updatedAt
-    }
-  }
-}
-
-function hasRetiredSupport(value: string | undefined, retiredIds: ReadonlySet<string>): boolean {
-  if (!value || retiredIds.size === 0) return false
-  try {
-    const parsed = JSON.parse(value) as unknown
-    return Array.isArray(parsed) && parsed.some((entry) => typeof entry === 'string' && retiredIds.has(entry))
-  } catch {
-    return false
-  }
-}
-
-function processNormalizedDraft(input: {
-  draft: NormalizedIntelligenceItemDraft
-  parsed: ParsedIntelligenceRecord
-  rawRecord: { rawRecordId: string; sourceId: string; detectedAt: string }
-  config: IntelligenceSourceConfig
-  adapterParserVersion: string
-  definition: IntelligenceSourceDefinition
-  classification: ClassifiedSourceEvent
-  items: Map<string, IntelligenceItem>
-  clusters: Map<string, IntelligenceEventCluster>
-  revisions: IntelligenceItemRevision[]
-  metricEvents: MetricIntelligenceEvent[]
-  newItemIds: string[]
-  /** Older than the backfill age: kept out of the queues, so it must not say "queued". */
-  isBackfill: boolean
-}): boolean {
-  const publishedAt = normalizePublishedAt(input.draft.publishedAt) ?? input.draft.publishedAt
-  const eventType = normalizeEventType({
-    eventType: input.draft.eventType,
-    sourceCategory: input.config.category,
-    clusterType: input.draft.clusterType
+  const pipeline: CapabilityIntelligencePipeline = createBase({
+    bindings,
+    ...deps
   })
-  const normalizedDraft = {
-    ...input.draft,
-    publishedAt,
-    eventType
-  }
-
-  const existingItem = [...input.items.values()].find(
-    (item) => item.canonicalDedupeKey === normalizedDraft.canonicalDedupeKey
-  )
-  const itemId = existingItem?.itemId ?? `item-${normalizedDraft.canonicalDedupeKey}`
-
-  const revisionResult = resolveRevision({
-    candidate: {
-      itemId,
-      canonicalDedupeKey: normalizedDraft.canonicalDedupeKey,
-      title: normalizedDraft.title,
-      summary: normalizedDraft.summary,
-      bodyHash: input.draft.bodyHash ?? input.parsed.bodyHash,
-      publishedAt: normalizedDraft.publishedAt,
-      detectedAt: normalizedDraft.detectedAt
-    },
-    existingRevisions: input.revisions
-  })
-
-  if (revisionResult.created && revisionResult.revision) {
-    input.revisions.push(revisionResult.revision)
-  }
-  if (revisionResult.isDuplicate && existingItem) {
-    return false
-  }
-
-  const metricEvent = persistMetricEventFromDraft({
-    itemId,
-    sourceId: input.rawRecord.sourceId,
-    draftJson: normalizedDraft.metricEventJson,
-    metricEvents: input.metricEvents
-  })
-
-  const processingLabels = serializeProcessingLabels(
-    mergeProcessingLabels(parseProcessingLabels(existingItem?.processingLabelsJson), {
-      isBackfill: input.isBackfill,
-      // A backfill item never enters the assess queue, so "queued" would be a lie it can never leave.
-      assessmentStatus: input.isBackfill ? 'pending' : 'queued',
-      intelligenceLayer: normalizedDraft.intelligenceLayer ?? input.definition.intelligenceLayer,
-      dataDomain: normalizedDraft.dataDomain ?? input.definition.dataDomain,
-      eventFamily: normalizedDraft.eventFamily ?? input.definition.eventFamily,
-      eventSubtype: normalizedDraft.eventSubtype ?? input.classification.eventSubtype,
-      metricEventId: metricEvent?.metricEventId,
-      relevanceOutcome: input.classification.outcome,
-      sentimentEligible: input.classification.sentimentEligible,
-      classifierCaveats: input.classification.caveats.length > 0 ? input.classification.caveats : undefined,
-      impactHintJson: normalizedDraft.impactHintJson
-    })
-  )
-
-  const item: IntelligenceItem = existingItem ?? {
-    itemId,
-    primaryRawRecordId: input.rawRecord.rawRecordId,
-    canonicalDedupeKey: normalizedDraft.canonicalDedupeKey,
-    sourceId: input.rawRecord.sourceId,
-    eventType: normalizedDraft.eventType,
-    title: normalizedDraft.title,
-    summary: normalizedDraft.summary,
-    url: normalizedDraft.url,
-    sourceCategory: input.config.category,
-    sourceTrust: input.config.trustLevel,
-    publishedAt: normalizedDraft.publishedAt,
-    detectedAt: normalizedDraft.detectedAt,
-    language: input.config.language,
-    entitiesJson: normalizedDraft.entities
-      ? JSON.stringify(normalizedDraft.entities)
-      : input.classification.entities
-        ? JSON.stringify(input.classification.entities)
-        : undefined,
-    symbolsJson: normalizedDraft.symbols
-      ? JSON.stringify(normalizedDraft.symbols)
-      : input.classification.symbols
-        ? JSON.stringify(input.classification.symbols)
-        : undefined,
-    severityHint: normalizedDraft.severityHint,
-    processingLabelsJson: processingLabels,
-    timelineStatus: 'new',
-    normalizerVersion: input.adapterParserVersion
-  }
-  input.items.set(itemId, {
-    ...item,
-    eventType: normalizedDraft.eventType,
-    title: normalizedDraft.title,
-    summary: normalizedDraft.summary,
-    url: normalizedDraft.url,
-    publishedAt: normalizedDraft.publishedAt,
-    processingLabelsJson: processingLabels,
-    timelineStatus: existingItem?.timelineStatus ?? 'new'
-  })
-  if (!existingItem) {
-    input.newItemIds.push(itemId)
-  }
-
-  const clusterResult = resolveCluster({
-    candidate: {
-      sourceId: input.rawRecord.sourceId,
-      sourceGroup: input.config.sourceGroup,
-      clusterType: normalizedDraft.clusterType,
-      clusterKey: normalizedDraft.clusterKey,
-      title: normalizedDraft.title,
-      publishedAt: normalizedDraft.publishedAt,
-      detectedAt: normalizedDraft.detectedAt,
-      entities: normalizedDraft.entities ?? [],
-      itemId,
-      trustLevel: input.config.trustLevel
-    },
-    existingClusters: [...input.clusters.values()],
-    existingItems: [...input.items.values()]
-  })
-  input.clusters.set(clusterResult.cluster.clusterId, {
-    ...clusterResult.cluster,
-    primaryItemId: itemId
-  })
-  input.items.set(itemId, { ...input.items.get(itemId)!, clusterId: clusterResult.cluster.clusterId })
-  return true
-}
-
-function persistMetricEventFromDraft(input: {
-  itemId: string
-  sourceId: string
-  draftJson?: string
-  metricEvents: MetricIntelligenceEvent[]
-}): MetricIntelligenceEvent | undefined {
-  if (!input.draftJson?.trim()) return undefined
-  try {
-    const draft = JSON.parse(input.draftJson) as MetricIntelligenceEventDraft
-    const metricEventId = `metric-${input.itemId}-${draft.metricKey}`
-    const existing = input.metricEvents.find((entry) => entry.metricEventId === metricEventId)
-    if (existing) {
-      // Same day, new value: the source revised `period`. Take it only when the incoming release
-      // is not older than what we already hold — a late-arriving older payload must not undo a
-      // newer revision (PRD AC-18: one point per day, the latest release wins).
-      const incoming = Date.parse(draft.releaseTime)
-      const held = Date.parse(existing.releaseTime)
-      const notOlder = Number.isFinite(incoming) && (!Number.isFinite(held) || incoming >= held)
-      if (notOlder && existing.actual !== draft.actual) {
-        existing.actual = draft.actual
-        existing.releaseTime = draft.releaseTime
-        existing.rawValueJson = draft.rawValueJson
-        existing.surpriseDirection = draft.surpriseDirection
-      }
-      return existing
-    }
-
-    const event: MetricIntelligenceEvent = {
-      metricEventId,
-      itemId: input.itemId,
-      metricVersion: 'v1',
-      ...draft,
-      sourceId: draft.sourceId ?? input.sourceId
-    }
-    input.metricEvents.push(event)
-    return event
-  } catch {
-    return undefined
-  }
-}
-
-function collectAggregateScopes(
-  signals: SentimentSignalInput[],
-  preferredScopeKey?: string
-): Array<{ scopeType: SentimentSignalInput['scopeType']; scopeKey: string }> {
-  const scopes = new Map<string, { scopeType: SentimentSignalInput['scopeType']; scopeKey: string }>()
-  for (const scope of DEFAULT_AGGREGATE_SCOPES) {
-    scopes.set(`${scope.scopeType}:${scope.scopeKey}`, scope)
-  }
-  for (const signal of signals) {
-    scopes.set(`${signal.scopeType}:${signal.scopeKey}`, {
-      scopeType: signal.scopeType,
-      scopeKey: signal.scopeKey
-    })
-  }
-  if (preferredScopeKey) {
-    return [...scopes.values()].filter((scope) => scope.scopeKey === preferredScopeKey || preferredScopeKey === 'global')
-  }
-  return [...scopes.values()]
-}
-
-function collectAggregateHorizons(
-  signals: SentimentSignalInput[],
-  preferredHorizon: SentimentSignalInput['horizon']
-): SentimentSignalInput['horizon'][] {
-  const horizons = new Set<SentimentSignalInput['horizon']>([preferredHorizon])
-  for (const signal of signals) horizons.add(signal.horizon)
-  return [...horizons]
-}
-
-function queueJob(jobs: string[], jobId: string): void {
-  if (!jobs.includes(jobId)) jobs.push(jobId)
+  return pipeline
 }
