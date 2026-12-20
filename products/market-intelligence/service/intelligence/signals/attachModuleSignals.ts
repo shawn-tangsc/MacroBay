@@ -2,15 +2,18 @@ import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilitie
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '@capabilities/intelligence/browser'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import type { MacroRouteQuery } from '../public-query/macroRouteQuery'
-import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macroRouteQuery'
 import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCardPolicy'
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { createCapitalStablecoinSignalQuery } from '@capabilities/funds-ledger'
 import { createFearGreedSignalQuery } from '@capabilities/sentiment'
 import { createUstRatesSignalQuery } from '@capabilities/macro-research/browser'
-import type { MacroRatesSnapshot } from '@capabilities/macro-research'
-import type { PolicyPathContextRead } from '@capabilities/macro-research'
+import {
+  normalizeMacroRouteMonths,
+  queryMacroRoute,
+  type MacroRatesSnapshot,
+  type MacroRouteQuery,
+  type PolicyPathContextRead
+} from '@capabilities/macro-research'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import type { SignalTriggerLedgerState } from '@platform/ai/analysis-run/run/signalAnalysisState'
 import { attachModuleSignalDispatch } from '@platform/ai/analysis-run/run/attachModuleSignalDispatch'

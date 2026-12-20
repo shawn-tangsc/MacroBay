@@ -1,4 +1,10 @@
-import { applyReservedFacts } from '@capabilities/macro-research'
+import {
+  applyMacroFactCap,
+  applyReservedFacts,
+  projectMacroMarket,
+  projectMacroRates,
+  projectPolicyPath
+} from '@capabilities/macro-research'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '@platform/ai/analysis-run/run/contextPolicy'
 import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '@platform/ai/analysis-run/run/runPolicy'
 import {
@@ -23,10 +29,6 @@ import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
 import { readAnalysisCalendarMonth } from './marketAnalysisCalendarReader'
 import { marketCalendarObservationPolicy } from '@capabilities/event-watch'
-import { projectMacroMarket } from './macroMarketFactProjection'
-import { projectMacroRates } from './macroRatesFactProjection'
-import { applyMacroFactCap } from './macroFactBudget'
-import { projectPolicyPath } from './policyPathFactProjection'
 import {
   MATRIX_DOMAIN_ORDER,
   buildMarketAnalysisDomainAccessMatrix

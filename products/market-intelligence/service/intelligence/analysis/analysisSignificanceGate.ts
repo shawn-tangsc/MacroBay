@@ -1,4 +1,9 @@
-import { normalizeMacroRouteMonths, type MacroRoute } from '../public-query/macroRouteQuery'
+import {
+  normalizeMacroRouteMonths,
+  projectPreviousBaseline,
+  type MacroRoute,
+  type PreviousSignificanceBaseline
+} from '@capabilities/macro-research'
 
 /** 观察模式那条日志一个进程只打一次：它回答「现在是不是观察模式、开到哪天」。 */
 let observationAnnounced = false
@@ -8,7 +13,6 @@ import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
 import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
 import { analysisRunLineOf, isGateEligible, isWeeklyRegimeTriggerKey } from './analysisTriggerSourcePolicy'
 import { isDailyMacroTriggerKey } from '@capabilities/market-watch/browser'
-import { projectPreviousBaseline, type PreviousSignificanceBaseline } from '@capabilities/macro-research'
 import type { SignificanceBaseline, SignificanceSignal } from './significanceChangeMatcher'
 
 /**

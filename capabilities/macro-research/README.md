@@ -229,7 +229,8 @@
   `usePolicyPathReading`，以及 `service/intelligence/` 下的 `policy-path/*`、`macro-rates/*`、`macro-market/*`、
   `analysis/*`、`signals/*`、`application/coreIndicatorSourcePrefsStore`、`macro-calendar/coreIndicatorSourcePreferenceKey`、
   `macro-calendar/marketCalendarMetricCatalog`、`macro-calendar/polymarketConsensus`、`polymarketEventUrl`、
-  `public-query/sourceCoverageAsOf` 等，全部只做转发；消费者一行不改，C9 统一删除。
+  `public-query/{macroMarketFactProjection,macroRatesFactProjection,policyPathFactProjection,macroRouteQuery,macroFactBudget}`、
+  `public-query/sourceCoverageAsOf` 等，全部只做转发；C9 统一删除。
 - **产品接线/适配壳（保留，不是转发壳）**：
   - `desktop/pages/intelligence/macroIndicatorDrawerSlots.ts`：按 `MacroIndicatorDrawerSlots` 收拢产品组件/hook/
     服务/文案的适配对象（含对整张日历文案的三个组件/hook 薄包装与编译期结构一致性核对），挂载位传给抽屉；
