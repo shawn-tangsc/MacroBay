@@ -433,3 +433,6 @@ export {
   newsInterpretationPreparationPorts,
   type NewsInterpretationPreparationInput
 } from './jobs/newsInterpretationPreparationPorts'
+export * from './application/intelligenceWorkspaceStatus'
+export * from './application/intelligenceWorkspaceQueries'
+export * from './application/intelligenceService'
