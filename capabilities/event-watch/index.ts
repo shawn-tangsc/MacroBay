@@ -25,6 +25,13 @@ export { recognizePeriodicity, type SurprisePeriodicity } from './signals/macroE
 export {
   calendarSignalRule, calendarSurpriseSignals, calendarUnavailableSignals
 } from './signals/calendarSurpriseSignals'
+export { renderMacroEventSentence, type MacroEventSentenceInput } from './signals/macroEventSentence'
+export {
+  MACRO_EVENT_LANDED_PRODUCER_ID, buildMacroEventLandedRequest, macroEventLandedPolicy,
+  notifyMacroEventLandings, selectLandedReleases,
+  type LandedReleaseFilter, type LandingSelection, type MacroEventLanding,
+  type MacroEventLandedSubmit, type MacroEventLandedTrace
+} from './signals/macroEventLandedNotifier'
 export { createMarketCalendarDisplayNames } from './application/marketCalendarDisplayNames'
 export {
   calendarNotificationAuthor,

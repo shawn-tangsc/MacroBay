@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch'
+import { registerCalendarNotificationAuthorPort } from '@capabilities/event-watch/browser'
 import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
 import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
@@ -13,6 +14,8 @@ import {
   selectLandedReleases,
   type MacroEventLanding
 } from './macroEventLandedNotifier'
+
+registerCalendarNotificationAuthorPort({ author: () => notificationAuthorOf('macro-calendar') })
 
 const asOf = '2026-09-10T12:00:00.000Z'
 const released = '2026-09-10T10:00:00.000Z'
