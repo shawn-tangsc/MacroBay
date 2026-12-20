@@ -2,8 +2,7 @@ import { join } from 'node:path'
 
 import type { AskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 
-import { createMonkeyNewsWorkStore } from '../monkey-work/monkeyNewsWorkStore'
-import { createNewsWorkflow, parseLabelled } from './newsWorkflow'
+import { createMonkeyNewsWorkStore, createNewsWorkflow, parseLabelled } from '@capabilities/intelligence'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 

@@ -370,6 +370,25 @@
     的 4 个用例、`ProcessingSettingsPanel.test.tsx`、`drawerTranslationDom/Placement/drawerScreenImports`、
     `intelligencePackageManifest.test.ts`、`newsSentimentTierWords.test.ts` 等留产品。
 
+## 收尾核对（2026-12-20）
+
+- 扫描产品侧 `jobs/`（`newsInterpretation*`）、`ipc/`、`store/`、`application/`、`public-query/`、
+  `desktop/pages/intelligence`、`desktop/shared`：**无未迁的 intelligence 真实实现**。剩余的是转发壳
+  （`jobs/newsInterpretationGroupEnsurer.ts`、`jobs/newsInterpretationPreparationPorts.ts`、
+  `desktop/shared/ipc/newsInterpretationClient.ts`、`desktop/shared/ipc/newsSentimentClient.ts`、
+  `desktop/shared/i18n/newsInterpretationResultCopy.ts`、`desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/*`）、
+  产品装配接线（`jobs/newsInterpretationPreparationWiring.ts`、`askbot/wireNewsWorkflow.ts`、
+  `ipc/registerIntelligenceIpc.ts`、`ipc/registerIntelligencePublicQueryIpc.ts`、`ipc/marketAnalysisIpc.ts`）与产品展示/文案；
+  按 §4.1.4 / §11.4.1 留产品，到期随旧路径清理批删壳。
+- 本次从产品侧补迁两处真实实现：`store/monkeyNewsWorkStore.ts`（申猴工作记录库，§4.1.4「monkey-work → intelligence」）与
+  `askbot/newsWorkflow.ts`（新闻四跳链，§11.4.1）；产品旧路径改转发壳，`askbot/wireNewsWorkflow.ts` 改引能力入口。
+- 运行期断言：`analysis/hooks.test.ts` 覆盖 `news-sentiment` base 经 `selectAnalysisCapabilityHookBase` +
+  `mergeAnalysisHookSlots` 合并、注册进 `AnalysisHookRegistry` 后 `resolve` 可用——四方法替换兜底、槽位生效、
+  未配置运行时 `buildSnapshot` 抛 `analysis-read-runtime-unconfigured`。
+- 仍留后续批次的真实实现（README「产品服务与装配」已列，依赖产品 pipeline/端口适配器或 we-media 端口）：
+  `service/intelligence/news-sentiment/` 的 `newsSentimentServices/ScoringService/Query/PortAdapters`、
+  `askbot/postNewsReadAdapter.ts`。
+
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G2（能力不 import 产品、不点名产品 id）、

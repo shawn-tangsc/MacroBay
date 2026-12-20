@@ -389,6 +389,26 @@ export {
   type PersistedNewsItemReader
 } from './store/persistedNewsItemReader'
 export {
+  createMonkeyNewsWorkStore,
+  monkeyNewsWorkPolicy,
+  type MonkeyNewsWorkRow,
+  type MonkeyWorkStatus
+} from './store/monkeyNewsWorkStore'
+export {
+  NEWS_DIGEST_BOT,
+  NEWS_DIGEST_QUESTION,
+  NEWS_FETCH_BOT,
+  NEWS_FETCH_QUESTION,
+  NEWS_REVIEW_QUESTION,
+  createNewsWorkflow,
+  digestGoalOf,
+  fetchGoalOf,
+  parseLabelled,
+  reviewGoalOf,
+  type NewsWorkflowDeps,
+  type NewsWorkflowRecord
+} from './askbot/newsWorkflow'
+export {
   createPipelineSnapshotNewsItemReader,
   createRuntimeNewsItemReader
 } from './store/pipelineSnapshotNewsItemReader'

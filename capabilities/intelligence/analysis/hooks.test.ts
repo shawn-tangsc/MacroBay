@@ -7,7 +7,7 @@ import type {
   AnalysisRunContext,
   AnalysisValidateContext
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry, mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
+import { createAnalysisHookRegistry, mergeAnalysisHookSlots, selectAnalysisCapabilityHookBase } from '@platform/ai/analysis-run/run/hookRegistry'
 import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
 
 import { INTELLIGENCE_MONKEY_AGENT_ID } from '../agents/roles'
@@ -255,5 +255,32 @@ describe('intelligence analysis hook contribution', () => {
     expect(slots.decideRun?.({
       run: { triggerKey: INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY }
     } as unknown as AnalysisDecisionContext)).toEqual({ kind: 'proceed' })
+  })
+
+  it('运行期断言：base 经 AnalysisHookRegistry 合并后可用（四个方法替换兜底、槽位一并生效）', async () => {
+    const contribution = intelligenceAnalysisHookContributions[0]!
+    const fallback = baseHook()
+    const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
+    const registry = createAnalysisHookRegistry()
+    registry.register(mergeAnalysisHookSlots({ ...fallback, ...selected }, contribution))
+
+    const resolved = registry.resolve({ triggerKey: INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY, analysisKind: 'news' })
+    expect(resolved?.hooks.capabilityId).toBe('intelligence')
+    expect(resolved?.hooks.matchTrigger).toBe(contribution.base?.matchTrigger)
+    expect(resolved?.hooks.buildPrompt).toBe(contribution.base?.buildPrompt)
+    expect(resolved?.hooks.buildSnapshot).toBe(contribution.base?.buildSnapshot)
+    expect(resolved?.hooks.validateOutput).toBe(contribution.base?.validateOutput)
+    expect(resolved?.hooks.decideRun).toBe(contribution.slots.decideRun)
+    expect(resolved?.hooks.contentChecks).toBe(contribution.slots.contentChecks)
+
+    expect(resolved?.hooks.matchTrigger({ triggerKey: INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY })).toMatchObject({
+      capabilityId: 'intelligence',
+      analysisKind: 'news',
+      analysisId: INTELLIGENCE_NEWS_PROFILE_ID
+    })
+    const prompt = await resolved?.hooks.buildPrompt(runContext(INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY))
+    expect(prompt?.profileId).toBe(INTELLIGENCE_NEWS_PROFILE_ID)
+    await expect(resolved?.hooks.buildSnapshot(runContext(INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY)))
+      .rejects.toThrow('analysis-read-runtime-unconfigured')
   })
 })
