@@ -21,6 +21,7 @@ export {
 } from './sources/coingeckoMarketParser'
 export * from './macro-market/marketQuoteSeries'
 export * from './macro-market/macroMarketStore'
+export * from './macro-market/twelveDataConnectionProbe'
 
 /* 第④层（取数/parser/对外读口）：行情半读口与运行期、cross-asset 读口与运行期、
  * market-candles 服务、divergence 查询，以及与读口同批搬入的信号/调度闭包。 */
