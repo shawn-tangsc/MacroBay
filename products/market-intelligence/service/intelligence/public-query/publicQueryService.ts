@@ -2,7 +2,7 @@ import type { OptionSkewStoreRead } from '@capabilities/sentiment'
 import { randomUUID } from 'node:crypto'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import {listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { IntelligenceSentimentHorizon } from '@capabilities/intelligence'
@@ -61,8 +61,7 @@ import {
   parseIdList,
   parseJsonRecord
 } from './publicQueryDataBuilders'
-import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
-import { querySentimentOptionsCard } from './sentimentOptionsCardQuery'
+import { queryFearGreedSnapshot, querySentimentOptionsCard } from '@capabilities/sentiment'
 import type { DvolIndex, DvolReadResult } from '@capabilities/sentiment/browser'
 import { queryFundingRateHistoryAsync, queryOpenInterestHistoryAsync } from '@capabilities/derivatives'
 import type { LongShortRatioResult } from '@capabilities/derivatives'
@@ -416,6 +415,7 @@ export function createMarketIntelligencePublicQueryService(
     querySentimentOptionsCard: async (queryInput) => querySentimentOptionsCard({
       ...queryInput,
       pipeline: input.pipeline,
+      readSkewReadiness: () => getIntelligenceSourceDefinition('deribit-options')?.readiness,
       ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader }),
       ...(vixRecentReader === undefined ? {} : { readVixRecent: vixRecentReader }),
       ...(dvolReader === undefined ? {} : { readDvol: dvolReader }),

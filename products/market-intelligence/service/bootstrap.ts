@@ -71,7 +71,7 @@ import { createMacroCalendarScheduleJobRuntime } from './intelligence/macro-cale
 import { createMacroCalendarJobsWiring } from './wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { wireOptionSkew } from './intelligence/option-skew/optionSkewWiring'
+import { OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
 import {allSources } from './intelligence/application/providerRegistry'
 import { syncOfficialStandardRows } from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
@@ -255,6 +255,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const optionSkewWiring = wireOptionSkew({
     jobRuntime: deps.jobRuntime,
     platformFetch,
+    productId: 'market-intelligence',
+    jobId: OPTION_SKEW_COLLECT_JOB_ID,
     dataDir: getIntelligenceProductDataDir(), database: macroCalendarBackend.storage.database,
     // 这一轮的「采到没采到 / 聚合几行 / 写进去几行」必须进主进程日志，否则又是「跑完了、什么也没说」。
     ...(deps.log === undefined ? {} : { log: deps.log }),
