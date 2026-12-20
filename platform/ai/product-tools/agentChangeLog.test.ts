@@ -5,12 +5,12 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createAgentChangeLog } from './changeLog'
+import { createAgentChangeLog } from './agentChangeLog'
 
 const directories: string[] = []
 
 function createLog() {
-  const directory = mkdtempSync(join(tmpdir(), 'mi-change-log-'))
+  const directory = mkdtempSync(join(tmpdir(), 'agent-change-log-'))
   directories.push(directory)
   return createAgentChangeLog(join(directory, 'agent-change-log.sqlite'))
 }
@@ -88,12 +88,13 @@ describe('agent change log', () => {
 
 describe('agent change log schema migration', () => {
   it('adds the outcome columns to an existing v1 database and keeps its rows readable', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'mi-change-log-migration-'))
+    const directory = mkdtempSync(join(tmpdir(), 'agent-change-log-migration-'))
     directories.push(directory)
     const filePath = join(directory, 'agent-change-log.sqlite')
+    const tableName = 'legacy_agent_change_log'
     const legacy = new DatabaseSync(filePath)
     legacy.exec(`
-      create table intelligence_agent_change_log (
+      create table ${tableName} (
         id text primary key,
         trace_id text not null,
         agent_id text not null,
@@ -108,7 +109,7 @@ describe('agent change log schema migration', () => {
         revision_after text not null,
         created_at text not null
       );
-      insert into intelligence_agent_change_log values (
+      insert into ${tableName} values (
         'row-1', 'trace-old', 'agent-1', 'session-1', 'source-config', 'set-enabled',
         'coingecko-trending', '{"enabled":false}', '{"enabled":true}',
         'set-enabled coingecko-trending: enabled false -> true',
@@ -117,7 +118,7 @@ describe('agent change log schema migration', () => {
     `)
     legacy.close()
 
-    const log = createAgentChangeLog(filePath)
+    const log = createAgentChangeLog(filePath, { tableName })
     const [oldRow] = log.listRecent({})
     // Backfill, not observation: a v1 row never carried an outcome.
     expect(oldRow).toMatchObject({

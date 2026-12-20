@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import type { IntelligenceModule } from '../intelligenceModule'
 
-import type { AgentChangeLog, AgentChangeLogOutcome } from './changeLog'
+import type { AgentChangeLog, AgentChangeLogOutcome } from '@platform/ai/product-tools/agentChangeLog'
 import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 

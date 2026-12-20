@@ -7,7 +7,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
+import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 
 const fixture = vi.hoisted(() => {
   // 形状 2：夹具从真实类型取形状，不用 Record<string, unknown> 展开——

@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { guardProductToolOutput } from '@platform/ai/product-tools/sensitiveDataGuard'
+import { guardProductToolOutput } from './sensitiveDataGuard'
 
 export const agentChangeLogStoragePolicy = Object.freeze({
   fileName: 'agent-change-log.sqlite',
+  tableName: 'agent_change_log',
   schemaVersion: 2
 })
 
@@ -34,19 +35,30 @@ export type AgentChangeLogRow = AgentChangeLogEntry & Readonly<{ id: string }>
 
 export type AgentChangeLog = ReturnType<typeof createAgentChangeLog>
 
+export type AgentChangeLogOptions = Readonly<{
+  /** 表名由调用方给，平台不记住某个产品的存储命名；默认是平台自己的表名。 */
+  tableName?: string
+}>
+
+const TABLE_NAME_PATTERN = /^[a-z][a-z0-9_]*$/u
+
 /**
- * The product's own record of what an agent changed.
+ * The platform's own record of what an agent changed.
  *
  * The platform trace only keeps input/output hashes, which answer "was it called and did it
- * succeed", not "what changed". This table answers the second question and stays inside the
- * product: no platform schema change, no credential material (values pass the same output guard).
+ * succeed", not "what changed". This table answers the second question and stays local: no
+ * platform schema change, no credential material (values pass the same output guard).
  */
-export function createAgentChangeLog(filePath: string) {
+export function createAgentChangeLog(filePath: string, options: AgentChangeLogOptions = {}) {
+  const tableName = options.tableName ?? agentChangeLogStoragePolicy.tableName
+  if (!TABLE_NAME_PATTERN.test(tableName)) {
+    throw new Error(`invalid agent change log table name: ${tableName}`)
+  }
   mkdirSync(dirname(filePath), { recursive: true })
   const database = openSqliteDatabase(filePath)
   database.exec('pragma synchronous = full;')
   database.exec(`
-    create table if not exists intelligence_agent_change_log (
+    create table if not exists ${tableName} (
       id text primary key,
       trace_id text not null,
       agent_id text not null,
@@ -63,8 +75,8 @@ export function createAgentChangeLog(filePath: string) {
       revision_after text not null,
       created_at text not null
     );
-    create index if not exists idx_agent_change_log_trace on intelligence_agent_change_log(trace_id);
-    create index if not exists idx_agent_change_log_source on intelligence_agent_change_log(source_id, created_at);
+    create index if not exists idx_agent_change_log_trace on ${tableName}(trace_id);
+    create index if not exists idx_agent_change_log_source on ${tableName}(source_id, created_at);
   `)
   // A store created before schema 2 has neither column. `create table if not exists` leaves it
   // untouched, so add the columns in place; the defaults backfill every old row. Old rows were
@@ -72,17 +84,17 @@ export function createAgentChangeLog(filePath: string) {
   // `applied`/`configuration_changed = 1` until someone can prove otherwise. That is a backfill,
   // not an observation: no v1 row ever carried an outcome.
   const columns = new Set(
-    (database.prepare('pragma table_info(intelligence_agent_change_log)').all() as Array<{ name?: unknown }>)
+    (database.prepare(`pragma table_info(${tableName})`).all() as Array<{ name?: unknown }>)
       .map((column) => String(column.name))
   )
   if (!columns.has('outcome')) {
     database.exec(
-      "alter table intelligence_agent_change_log add column outcome text not null default 'applied'"
+      `alter table ${tableName} add column outcome text not null default 'applied'`
     )
   }
   if (!columns.has('configuration_changed')) {
     database.exec(
-      'alter table intelligence_agent_change_log add column configuration_changed integer not null default 1'
+      `alter table ${tableName} add column configuration_changed integer not null default 1`
     )
   }
   database.exec('pragma user_version = 2;')
@@ -94,7 +106,7 @@ export function createAgentChangeLog(filePath: string) {
       const beforeJson = entry.before === undefined ? null : serializeSafe(entry.before)
       const afterJson = entry.after === undefined ? null : serializeSafe(entry.after)
       database.prepare(
-        `insert into intelligence_agent_change_log (
+        `insert into ${tableName} (
           id, trace_id, agent_id, agent_session_id, domain, action, source_id,
           before_json, after_json, change_summary, outcome, configuration_changed,
           revision_before, revision_after, created_at
@@ -133,7 +145,7 @@ export function createAgentChangeLog(filePath: string) {
       }
       const where = conditions.length > 0 ? `where ${conditions.join(' and ')}` : ''
       const rows = database
-        .prepare(`select * from intelligence_agent_change_log ${where} order by created_at desc, rowid desc limit ?`)
+        .prepare(`select * from ${tableName} ${where} order by created_at desc, rowid desc limit ?`)
         .all(...parameters, limit) as Array<Record<string, unknown>>
       return rows.map(toRow)
     },

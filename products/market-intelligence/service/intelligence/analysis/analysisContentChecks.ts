@@ -1,6 +1,6 @@
 import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
 import { policyProbabilityDefect, untracedProsePercentageDefect } from './analysisProbabilityCitation'
-import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
+import { macroReleaseTriggerFactsVerdict } from '@capabilities/event-watch'
 import { marketStateTriggerLegVerdict } from '@capabilities/market-watch'
 import { newsSentimentTriggerFactVerdict } from '@capabilities/intelligence'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'

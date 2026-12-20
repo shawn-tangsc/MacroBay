@@ -15,7 +15,7 @@ import type {
   IntelligenceAgentCapability,
   ToolCallContext
 } from '@platform/ai/product-tools/capabilityTypes'
-import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
+import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../intelligenceModule'
 import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
@@ -171,7 +171,8 @@ export function registerIntelligenceAgentToolHandlers(
   const openChangeLog = (): AgentChangeLog => {
     if (deps.changeLog) return deps.changeLog
     openedChangeLog ??= createAgentChangeLog(
-      join(getIntelligenceProductDataDir(), 'agent-change-log.sqlite')
+      join(getIntelligenceProductDataDir(), 'agent-change-log.sqlite'),
+      { tableName: 'intelligence_agent_change_log' }
     )
     return openedChangeLog
   }

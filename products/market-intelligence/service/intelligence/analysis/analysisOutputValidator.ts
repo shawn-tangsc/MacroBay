@@ -23,7 +23,7 @@ export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
 import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
 import { marketStateTriggerLegVerdict } from '@capabilities/market-watch'
 import { newsSentimentTriggerFactVerdict } from '@capabilities/intelligence'
-import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
+import { macroReleaseTriggerFactsVerdict } from '@capabilities/event-watch'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
@@ -467,4 +467,3 @@ function isDirectionHorizon(value: unknown): value is AnalysisDirectionHorizon {
 function isScenarioHorizon(value: unknown): value is AnalysisScenarioHorizon {
   return typeof value === 'string' && (marketAnalysisValidationPolicy.scenarioHorizons as readonly string[]).includes(value)
 }
-

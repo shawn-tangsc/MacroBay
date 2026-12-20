@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { completeAnalysisCall, completeSessionPlanCall } from './analysisIoCallCompletion'
+import { completeAnalysisCall, completeSessionPlanCall } from './callCompletion'
 
 /**
  * 「这次调用留不留正文」的唯一判定（用户 2026-12-13）。
  *
  * 守四件事：
  * 1. 初次调用成功 → 不留正文（`retainBodies: false`），但行照写、状态照给；
- * 2. 修复 / 传输重试的成功 → **不留白的正文照样留**：事后要查的正是「第一次为什么被丢掉」；
+ * 2. 修复 / 传输重试的成功 → 不留白的正文照样留：事后要查的正是「第一次为什么被丢掉」；
  * 3. 失败 → 一律留（并把调用层的码写进 `failureDetailCode`）；
  * 4. 计划那一轮：合并成功不留，拒收与缺口留。
  */

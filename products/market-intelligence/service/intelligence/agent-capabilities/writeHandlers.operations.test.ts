@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
+import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
 import type { MacroCalendarOps } from './operationFacades'
 
