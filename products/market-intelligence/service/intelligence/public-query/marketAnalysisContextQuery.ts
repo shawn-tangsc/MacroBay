@@ -18,7 +18,7 @@ import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { crossAssetCaveatsOf } from './crossAssetDomainCaveats'
 import { readCrossAssetSnapshots, writeCrossAssetDiagnostic } from './crossAssetDiagnostics'
 import { safeProject } from './domainObservationMerge'
-import { projectFundingDomain } from './fundingDomainContext'
+import { projectFundingDomain } from '@capabilities/derivatives'
 import type { AgentSafeEvidenceRef } from './queryContracts'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
 import { readAnalysisCalendarMonth } from './marketAnalysisCalendarReader'
@@ -170,7 +170,7 @@ export async function buildMarketAnalysisContext(
 
   if (requestedDomains.includes('funding')) {
     // 装配搬去 `fundingDomainContext`（体积基线）：两条读数一起取、投影一次、再叠合约拥挤度。
-    await projectFundingDomain({ publicQueryService, asOf: input.asOf, facts, caveats, observations })
+    await projectFundingDomain({ queryService: publicQueryService, asOf: input.asOf, facts, caveats, observations })
   } else observations.funding = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('cross-asset')) {

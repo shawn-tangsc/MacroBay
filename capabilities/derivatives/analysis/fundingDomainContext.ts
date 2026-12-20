@@ -1,42 +1,33 @@
-import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
-import { safeProject, type MarketAnalysisDomainObservation } from './domainObservationMerge'
-import {
-  projectFunding,
-  projectFuturesCrowding
-} from './marketAnalysisContextProjection'
-import { safeQuery } from './marketAnalysisContextSupport'
+import type { AgentFact } from '@platform/ai/analysis-run'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
-import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
+import {
+  safeProject,
+  safeQuery,
+  type AnalysisDomain,
+  type MarketAnalysisDomainObservation
+} from '@capabilities/shared-contracts'
+import type { FundingDomainQueryService } from '../contracts/fundingDomainQueryService'
+import { projectFunding, projectFuturesCrowding } from './fundingDomainProjection'
 
 /**
  * `funding` 这一域在分析上下文里的**装配**：两条读数一起取、投影一次、再叠合约拥挤度。
  *
- * 从 `marketAnalysisContextQuery` 搬出来（2026-12-08）：那个文件是体积基线里的 301 行，而
- * `2352bdcfc`「S-D 合约拥挤度 14 条进第 1 问」在这段里加了 25 行，把它推到 326——基线只许变短，
- * 一涨就变成「谁碰这个文件谁被钩子拒」。所以把这一域的装配整块搬到这里，原文件回到基线内。
- *
- * **只搬地方，没改行为**：语句、顺序、注释、缺口码、容错位置全都是原样。合约拥挤度那 14 条的
- * metric 名、单位与阈值仍各在 `contracts/futuresCrowdingFacts.ts` 与投影里，这里只负责调用。
+ * B1-derivatives-2 迁入本包（§4.2.1）：调用方把读口服务对象按最小结构接口直接传入，
+ * 能力包不 import 产品、不建端口/注册；语句、顺序、缺口码与容错位置保持原样。
  */
-type FundingDomainQueryService = Pick<PublicQueryService, 'queryFundingRateHistory' | 'queryOpenInterestHistory'> &
-  /**
-   * 合约拥挤度两项（2026-12-07）：同样可选——没配 0xRouter 的接线里它们不存在，投影只记「没配」。
-   */
-  Partial<Pick<PublicQueryService, 'hasFuturesCrowding' | 'queryFuturesCrowdingSnapshot'>>
-
 export async function projectFundingDomain(input: Readonly<{
-  publicQueryService: FundingDomainQueryService
+  queryService: FundingDomainQueryService
   asOf: string
   facts: AgentFact[]
   caveats: Set<string>
   observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
 }>): Promise<void> {
-  const { publicQueryService, asOf, facts, caveats, observations } = input
+  const { queryService, asOf, facts, caveats, observations } = input
   // The two halves of the same source are read together: a funding rate without the open
   // interest behind it cannot tell deleveraging from crowding, which is the whole point.
   const [result, positioning] = await Promise.all([
-    safeQuery(() => publicQueryService.queryFundingRateHistory({ asOf })),
-    safeQuery(() => publicQueryService.queryOpenInterestHistory({ asOf, window: '24h' }))
+    safeQuery(() => queryService.queryFundingRateHistory({ asOf })),
+    safeQuery(() => queryService.queryOpenInterestHistory({ asOf, window: '24h' }))
   ])
   safeProject(() => projectFunding(result, positioning, asOf, facts, caveats, observations), observations, 'funding', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
   /**
@@ -46,11 +37,11 @@ export async function projectFundingDomain(input: Readonly<{
    * 请求量：多空比两个资产各 3 次 + 足迹图一次 2 次 = 8 次/轮（源限频 10 次/60 秒，
    * 与看板那三行共用额度；超了会记 `http-429`，不静默）。
    */
-  if (publicQueryService.hasFuturesCrowding?.() === true) {
+  if (queryService.hasFuturesCrowding?.() === true) {
     // **只读库**：分析运行期间不现取，避免与界面抢 10 次/60 秒；过期就是缺口。
-    const snapshot = publicQueryService.queryFuturesCrowdingSnapshot === undefined
+    const snapshot = queryService.queryFuturesCrowdingSnapshot === undefined
       ? undefined
-      : await safeQuery(() => publicQueryService.queryFuturesCrowdingSnapshot!({ asOf }))
+      : await safeQuery(() => queryService.queryFuturesCrowdingSnapshot!({ asOf }))
     const latestClosePrice = positioning?.state === 'available' ? positioning.latestClosePrice : undefined
     safeProject(
       () => projectFuturesCrowding({

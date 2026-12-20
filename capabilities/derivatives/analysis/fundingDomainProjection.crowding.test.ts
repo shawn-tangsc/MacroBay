@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentFact } from '@capabilities/briefing/browser'
-import { FUTURES_CROWDING_FACT_METRICS } from '@capabilities/derivatives'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
-import { projectFuturesCrowding } from './marketAnalysisContextProjection'
+import type { AgentFact } from '@platform/ai/analysis-run'
+import { FUTURES_CROWDING_FACT_METRICS } from '../contracts/futuresCrowdingFacts'
+import { projectFuturesCrowding } from './fundingDomainProjection'
 
 /**
  * 合约拥挤度进分析快照（2026-12-07，用户拍板、架构师定条件）。

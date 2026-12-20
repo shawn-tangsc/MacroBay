@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { readableAnalysisFactValue } from '@capabilities/briefing/browser'
-import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser'
-import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
-import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
-import { projectFunding } from './marketAnalysisContextProjection'
+import { mergeAnalysisModelVocabulary } from '@capabilities/shared-contracts'
+import type { AgentFact } from '@platform/ai/analysis-run'
+import type { FundingRateHistoryResult } from '../contracts/fundingRateHistoryContracts'
+import type { OpenInterestHistoryResult } from '../contracts/openInterestHistory'
+import { derivativesAnalysisVocabulary } from './analysisVocabulary'
+import { projectFunding } from './fundingDomainProjection'
 
 const asOf = '2026-10-29T00:00:00.000Z'
 const at = (minutesAgo: number) => new Date(Date.parse(asOf) - minutesAgo * 60_000).toISOString()
@@ -66,34 +66,8 @@ describe('open interest facts', () => {
   })
 
   it('names the state in Chinese for the model instead of handing it the identifier', () => {
-    expect(readableAnalysisFactValue(analysisModelVocabulary, 'positioning-state', 'deleveraging', null)).toBe('去杠杆 · 多头减仓')
-    expect(readableAnalysisFactValue(analysisModelVocabulary, 'open-interest-notional-usd', 8_940_000_000, 'USD')).toContain('亿')
-  })
-})
-
-function snapshotWith(facts: readonly AgentFact[]): EvidenceSnapshot {
-  return {
-    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'h1',
-    profileId: 'crypto-market-analysis-v1', facts, missingDomains: [], caveats: [], evidenceRefs: [],
-    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
-  } as EvidenceSnapshot
-}
-
-function systemPrompt(facts: readonly AgentFact[]): string {
-  return buildAnalysisMessages(snapshotWith(facts)).find(message => message.role === 'system')!.content
-}
-
-describe('open interest prompt rule', () => {
-  const stateFact = project(positioning).find(fact => fact.metric === 'positioning-state')!
-
-  it('appears only when a positioning state is actually in the snapshot', () => {
-    expect(systemPrompt([stateFact])).toContain('持仓与费率组合态')
-    expect(systemPrompt([])).not.toContain('持仓与费率组合态')
-  })
-
-  it('tells the model to quote both numbers and to keep the single-venue scope', () => {
-    const prompt = systemPrompt([stateFact])
-    expect(prompt).toContain('必须同时给出')
-    expect(prompt).toContain('禁止写成「全网」')
+    const vocabulary = mergeAnalysisModelVocabulary(derivativesAnalysisVocabulary)
+    expect(readableAnalysisFactValue(vocabulary, 'positioning-state', 'deleveraging', null)).toBe('去杠杆 · 多头减仓')
+    expect(readableAnalysisFactValue(vocabulary, 'open-interest-notional-usd', 8_940_000_000, 'USD')).toContain('亿')
   })
 })

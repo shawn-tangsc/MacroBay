@@ -182,4 +182,21 @@ describe('derivatives 临时件与到期登记', () => {
       expect(readme, `README 缺 ${token}`).toContain(token)
     }
   })
+
+  it('B1-derivatives-2：fundingDomainContext 与投影用例迁出产品，包内不引用产品上下文', () => {
+    for (const removed of [
+      'products/market-intelligence/service/intelligence/public-query/fundingDomainContext.ts',
+      'products/market-intelligence/service/intelligence/public-query/openInterestFacts.test.ts',
+      'products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.crowding.test.ts'
+    ]) {
+      expect(existsSync(join(ROOT, removed)), `${removed} 仍存在`).toBe(false)
+    }
+    expect(existsSync(join(ROOT, 'capabilities/derivatives/analysis/fundingDomainContext.ts'))).toBe(true)
+    expect(existsSync(join(ROOT, 'capabilities/derivatives/analysis/fundingDomainProjection.ts'))).toBe(true)
+    const files = productionFilesOf('capabilities/derivatives')
+    const hits = files.filter((file) =>
+      /products\/|marketAnalysisContext|publicQueryService/u.test(readFileSync(join(ROOT, file), 'utf8'))
+    )
+    expect(hits).toEqual([])
+  })
 })

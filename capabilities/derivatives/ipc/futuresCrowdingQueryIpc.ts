@@ -33,7 +33,7 @@ export type FuturesCrowdingQueryService = Readonly<{
 export function registerFuturesCrowdingQueryIpc(
   productId: string,
   register: ProductIpcRegistrar,
-  publicQueryService: () => FuturesCrowdingQueryService,
+  queryService: () => FuturesCrowdingQueryService,
   /** 失败只记原因码与端点，不记入参、不记凭据。 */
   onFailure?: (failure: FuturesCrowdingHandlerFailure) => void
 ): void {
@@ -43,7 +43,7 @@ export function registerFuturesCrowdingQueryIpc(
     try {
       const input = asAsOfAssetInput(payload)
       if (!input) return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
-      const value = await publicQueryService().queryLongShortRatio(input)
+      const value = await queryService().queryLongShortRatio(input)
       if (isLongShortRatioResult(value, input.asOf, input.asset)) return value
       onFailure?.({ reasonCode: 'shape-rejected', endpoint: 'ratio' })
       return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
@@ -57,7 +57,7 @@ export function registerFuturesCrowdingQueryIpc(
     try {
       const input = asAsOfAssetInput(payload)
       if (!input) return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
-      const value = await publicQueryService().queryLiquidationMapReference(input)
+      const value = await queryService().queryLiquidationMapReference(input)
       if (isLiquidationMapReferenceResult(value, input.asOf)) return value
       onFailure?.({ reasonCode: 'shape-rejected', endpoint: 'liquidation-map' })
       return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
@@ -71,7 +71,7 @@ export function registerFuturesCrowdingQueryIpc(
     try {
       const input = asAsOfAssetInput(payload)
       if (!input) return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
-      const value = await publicQueryService().queryFootprintDensity(input)
+      const value = await queryService().queryFootprintDensity(input)
       if (isFootprintDensityResult(value, input.asOf)) return value
       onFailure?.({ reasonCode: 'shape-rejected', endpoint: 'footprint' })
       return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
