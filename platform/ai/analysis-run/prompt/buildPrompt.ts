@@ -158,7 +158,8 @@ function ruleSlotsOf(input: BuildAnalysisPromptInput): readonly RuleSlot[] {
     { match: rule => rule.includes('conclusion.dataGaps 写明缺少下次会议概率'), include: policyUnavailable },
     { match: rule => rule.startsWith('分析顺序必须是') },
     { match: rule => rule.startsWith('用户消息里的 triggers 段'), include: significance },
-    { match: rule => rule.startsWith('triggers 里没有列出'), include: significance }
+    { match: rule => rule.startsWith('triggers 里没有列出'), include: significance },
+    { match: rule => rule.startsWith('本次分析固定发生在盘口开盘时点') }
   ]
 }
 
@@ -198,9 +199,12 @@ export function buildLegacySystemRules(input: BuildAnalysisPromptInput): string[
     return slot.include === false ? undefined : supplied[index]
   }
   const slots = ruleSlotsOf(input)
+  // 先把全部槽位认领完，未匹配过滤才看不到尾部槽位刚认领的规则，避免同一条规则
+  // 既落在旧 extras 位置又落在尾置槽位各输出一次。
+  const resolvedSlots = slots.map(slot => take(slot))
   let slotIndex = 0
   const nextSlot = (): string[] => {
-    const text = take(slots[slotIndex]!)
+    const text = resolvedSlots[slotIndex]
     slotIndex += 1
     return text === undefined ? [] : [text]
   }
@@ -250,6 +254,7 @@ export function buildLegacySystemRules(input: BuildAnalysisPromptInput): string[
     ...(directionsRule(input) === undefined ? [] : [directionsRule(input)!]),
     OLD_GENERIC_RULES.dataGaps,
     OLD_GENERIC_RULES.readableNames,
+    ...nextSlot(),
     ...nextSlot(),
     ...nextSlot()
   ]

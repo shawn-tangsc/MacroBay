@@ -70,6 +70,22 @@ describe('platform prompt renderer', () => {
     expect(system.indexOf('**marketReaction 只写')).toBeLessThan(system.indexOf('**覆盖率不足'))
   })
 
+  it('places the session open rule in the trailing slot, after unmatched capability rules', () => {
+    const sessionRule = '本次分析固定发生在盘口开盘时点，示例尾置规则。'
+    const messages = buildAnalysisMessages({
+      spec: { ...spec, systemRules: ['未匹配的领域规则一句。', sessionRule] },
+      snapshot,
+      language: 'zh-CN',
+      vocabulary,
+      callbacks
+    })
+    const system = String(messages[0]!.content)
+    const lines = system.split('\n')
+    expect(lines.at(-1)).toBe(sessionRule)
+    expect(lines.indexOf(sessionRule)).toBeGreaterThan(lines.indexOf('未匹配的领域规则一句。'))
+    expect(lines.filter(line => line === sessionRule)).toHaveLength(1)
+  })
+
   it('has no domain words in the shared renderer; a reverse fixture with one is rejected', () => {
     const source = readFileSync(join(process.cwd(), 'platform/ai/analysis-run/prompt/buildPrompt.ts'), 'utf8')
     expect(domainWordViolations(source)).toEqual([])
