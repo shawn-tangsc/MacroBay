@@ -1,87 +1,34 @@
 import type {
   AnalysisCapabilityHookContribution,
-  AnalysisContentCheckResult,
   AnalysisContextMetric,
   AnalysisDecisionContext,
-  AnalysisReadableName,
-  AnalysisReadableNames,
   AnalysisRunDecision,
-  AnalysisSelfReviewContext,
-  AnalysisValidateContext
+  AnalysisSelfReviewContext
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisValidationRules } from '@platform/ai/analysis-run'
 
 import { MARKET_WATCH_RAT_AGENT_ID } from '../agents/roles'
 import { marketWatchAnalysisVocabulary } from './analysisVocabulary'
-import { divergenceDefectOf, type AnalysisDivergenceStance } from './analysisDivergenceConsistency'
+import { buildMarketStatePrompt, matchMarketStateTrigger, validateMarketStateOutput } from './marketStateBase'
+import { marketStateContentChecks } from './marketStateContentChecks'
+import { marketWatchReadableNames } from './marketStateReadableNames'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
 import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
-import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
 import {
   MARKET_STATE_WEEKLY_REASON_CODE,
   MARKET_STATE_SIGNAL_TRIGGER_PREFIX,
   MARKET_STATE_WEEKLY_TRIGGER_PREFIX
 } from './marketStateTriggerKeys'
 
+export { marketStateContentChecks }
+
 /**
  * market-watch 的能力分析钩子贡献（第 2 类 exemplar）。
  *
- * 本文件只提供"槽位"：触发键声明、可读名词表、上下文限制、档位表、对话档位与署名角色。
- * 完整钩子的必需方法（matchTrigger/buildPrompt/buildSnapshot/validateOutput）由本能力在
- * 第 2 类实现批次补齐后，再由装配处用 `mergeAnalysisHookSlots` 合并到对应基础钩子上。
+ * 槽位提供触发键声明、可读名词表、上下文限制、档位表、对话档位与署名角色；第 3 批 base
+ * 已交 `matchTrigger` / `buildPrompt` / `validateOutput`（见 `marketStateBase.ts`），
+ * `buildSnapshot` 待按裁定 C 单独补齐，未交时由产品过渡基座兜底。
  */
-type VocabularyFragment = Readonly<Record<string, string>>
 
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const marketWatchReadableNames: AnalysisReadableNames = Object.freeze({
-  metric: localizedZh(marketWatchAnalysisVocabulary.metric),
-  subject: localizedZh(marketWatchAnalysisVocabulary.subject),
-  caveat: localizedZh(marketWatchAnalysisVocabulary.caveat)
-})
-
-type MarketStateContentOutput = Readonly<{
-  divergences?: readonly AnalysisDivergenceStance[] | undefined
-  transmissionHypotheses: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
-  marketReaction: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
-  supportingEvidence: readonly Readonly<{ evidenceRefId: string }>[]
-  counterEvidence: readonly Readonly<{ evidenceRefId: string }>[]
-  directions: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
-  nextCatalysts: readonly Readonly<{ evidenceRefIds: readonly string[] }>[]
-}>
-
-/**
- * 市场状态输出的领域内容校验：背离一致性 + 触发腿引用（与原 `analysisContentChecks`
- * 里由 market-watch 提供的两条逐值一致，只报规则与细节，不判成败）。
- */
-export function marketStateContentChecks(input: AnalysisValidateContext): readonly AnalysisContentCheckResult[] {
-  const output = input.output as MarketStateContentOutput
-  const facts = input.snapshot.facts
-  const results: AnalysisContentCheckResult[] = []
-  const divergence = divergenceDefectOf(output.divergences, facts)
-  if (divergence === 'unknown-pair') results.push(Object.freeze({ rule: analysisValidationRules.unknownReference }))
-  if (divergence === 'contradiction') results.push(Object.freeze({ rule: analysisValidationRules.divergenceContradiction }))
-  const legVerdict = marketStateTriggerLegVerdict(output, facts, {
-    moduleId: input.run.moduleId ?? null,
-    triggerKey: input.run.triggerKey
-  })
-  if (legVerdict.kind === 'missing') {
-    results.push(Object.freeze({
-      rule: analysisValidationRules.marketStateWithoutTriggerLeg,
-      detail: `trigger-leg:${legVerdict.leg}`
-    }))
-  }
-  if (legVerdict.kind === 'not-applicable') {
-    results.push(Object.freeze({
-      rule: analysisValidationRules.marketStateWithoutTriggerLeg,
-      notApplicable: Object.freeze([legVerdict.note])
-    }))
-  }
-  return Object.freeze(results)
-}
 
 /** 市场状态上下文里的读数词（两档问题白名单 + 本包词表里的背离/行情指标）。 */
 const marketStateContextMetrics: readonly AnalysisContextMetric[] = Object.freeze(
@@ -162,6 +109,15 @@ export const marketWatchAnalysisHookContributions = Object.freeze([
         agentId: MARKET_WATCH_RAT_AGENT_ID,
         roleKey: 'market-state'
       })
+    }),
+    /**
+     * 第 3 批 base：本批交 matchTrigger / buildPrompt / validateOutput；
+     * `buildSnapshot` 按裁定 C 单独再补，暂由产品过渡基座兜底（按方法合并）。
+     */
+    base: Object.freeze({
+      matchTrigger: matchMarketStateTrigger,
+      buildPrompt: buildMarketStatePrompt,
+      validateOutput: validateMarketStateOutput
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])

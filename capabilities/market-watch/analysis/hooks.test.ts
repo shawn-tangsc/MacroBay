@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   AnalysisCapabilityHooks,
+  AnalysisCapabilityPartialHookBase,
   AnalysisDecisionContext,
+  AnalysisRunContext,
   AnalysisSelfReviewContext,
   AnalysisValidateContext
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry, mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
+import {
+  createAnalysisHookRegistry,
+  mergeAnalysisHookSlots,
+  selectAnalysisCapabilityHookBase
+} from '@platform/ai/analysis-run/run/hookRegistry'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import {
   decideMarketStateRun,
@@ -149,5 +155,65 @@ describe('market-watch analysis hook contribution exemplar', () => {
     expect(slots.selfReview).toBeTypeOf('function')
     expect(marketStateSelfReview({} as unknown as AnalysisSelfReviewContext)).toBeUndefined()
     expect(await slots.selfReview?.({} as unknown as AnalysisSelfReviewContext)).toBeUndefined()
+  })
+
+  it('base 先交 matchTrigger/buildPrompt，按触发键分盘中与周档', async () => {
+    const base: AnalysisCapabilityPartialHookBase = marketWatchAnalysisHookContributions[0]!.base ?? {}
+    expect(base).toMatchObject({
+      matchTrigger: expect.any(Function),
+      buildPrompt: expect.any(Function),
+      validateOutput: expect.any(Function)
+    })
+    expect(base.buildSnapshot).toBeUndefined()
+
+    expect(base.matchTrigger?.({ triggerKey: 'signal.market-state.sharp-move-btc' })).toMatchObject({
+      capabilityId: 'market-watch', analysisKind: 'market', analysisId: 'market-state', profileId: 'market-state'
+    })
+    expect(base.matchTrigger?.({ triggerKey: 'manual.refresh', moduleId: 'market-state' })).toMatchObject({ profileId: 'market-state' })
+    expect(base.matchTrigger?.({ triggerKey: 'manual.initial', moduleId: 'market-state' })).toMatchObject({ profileId: 'market-state' })
+    expect(base.matchTrigger?.({ triggerKey: 'market-state.weekly.2026-W51' })).toMatchObject({ profileId: 'market-state-weekly' })
+    expect(base.matchTrigger?.({ triggerKey: 'manual.refresh' })).toBeUndefined()
+    expect(base.matchTrigger?.({ triggerKey: 'manual.refresh', moduleId: 'market-open' })).toBeUndefined()
+    expect(base.matchTrigger?.({ triggerKey: 'schedule.asia.open' })).toBeUndefined()
+
+    const context = (triggerKey: string): AnalysisRunContext => ({
+      run: { id: 'run-1', analysisKind: 'market', triggerKey, eventGroupId: 'group-1' } as AnalysisRunContext['run'],
+      now: '2026-12-20T00:00:00.000Z',
+      timeZone: 'Asia/Shanghai',
+      getLanguage: async () => 'zh-CN'
+    })
+    const intraday = await base.buildPrompt?.(context('signal.market-state.sharp-move-btc'))
+    expect(intraday?.profileId).toBe('market-state')
+    expect(intraday?.promptVersion).toBe('market-state-v1')
+    expect(intraday?.sections.map(section => section.id)).toEqual(['guide', 'profile', 'questions', 'slices'])
+    expect(intraday?.sections[1]?.text).toContain('档位：market-state')
+    expect(intraday?.outputContract).toBeTypeOf('string')
+    expect(intraday?.systemRules?.length).toBeGreaterThan(0)
+
+    const weekly = await base.buildPrompt?.(context('market-state.weekly.2026-W51'))
+    expect(weekly?.profileId).toBe('market-state-weekly')
+    expect(weekly?.promptVersion).toBe('market-state-weekly-v1')
+  })
+
+  it('base.validateOutput 走平台校验：非对象输出按输出形状拒绝', async () => {
+    const base = marketWatchAnalysisHookContributions[0]!.base
+    const verdict = await base?.validateOutput?.({
+      run: { id: 'run-1', analysisKind: 'market', triggerKey: 'signal.market-state.sharp-move-btc', eventGroupId: 'group-1' },
+      now: '2026-12-20T00:00:00.000Z',
+      timeZone: 'Asia/Shanghai',
+      snapshot: { facts: [], evidenceRefs: [], missingDomains: [], caveats: [], change: undefined, trigger: undefined },
+      output: {}
+    } as unknown as AnalysisValidateContext)
+    expect(verdict).toMatchObject({ ok: false, errorCode: 'analysis-invalid-output-schema' })
+  })
+
+  it('三项先交时，合并后 buildSnapshot 仍是产品基座，给了的取代产品基座', () => {
+    const fallback = baseHook()
+    const contribution = marketWatchAnalysisHookContributions[0]!
+    const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
+    expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
+    expect(selected.validateOutput).toBe(contribution.base?.validateOutput)
+    expect(selected.matchTrigger).toBe(contribution.base?.matchTrigger)
+    expect(selected.buildPrompt).toBe(contribution.base?.buildPrompt)
   })
 })
