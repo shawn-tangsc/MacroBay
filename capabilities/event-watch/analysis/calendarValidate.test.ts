@@ -127,6 +127,16 @@ describe('validateCalendarEventOutput（平台校验骨架 + 日历领域规则�
     })
   })
 
+  it('settleContent 透传到平台校验：第二次校验把内容规则记为 contentNotes 并保留结果', async () => {
+    const missingConsensus = output()
+    missingConsensus.knownFacts = missingConsensus.knownFacts.filter(claim => claim.factId !== 'mi-fact-consensus')
+    const verdict = await validateCalendarEventOutput({ ...context(missingConsensus), settleContent: true })
+    expect(verdict.ok).toBe(true)
+    if (verdict.ok) {
+      expect(verdict.contentNotes?.some(note => note.rule === 'analysis-macro-release-missing-field')).toBe(true)
+    }
+  })
+
   it('日历档没有专属自审：槽位显式返回 undefined', () => {
     expect(calendarSelfReview(context(output()) as never)).toBeUndefined()
   })

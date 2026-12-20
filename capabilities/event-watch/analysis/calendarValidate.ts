@@ -190,14 +190,15 @@ export async function validateCalendarEventOutput(input: AnalysisValidateContext
       triggerKey: input.run.triggerKey,
       triggerEventKey: input.run.triggerEventKey ?? null
     },
-    { settleContent: false }
+    { settleContent: input.settleContent === true }
   )
   if (result.ok) {
     return {
       ok: true,
       output: result.value,
       ...(result.redactions === undefined ? {} : { redactions: result.redactions }),
-      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable })
+      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable }),
+      ...(result.contentNotes === undefined ? {} : { contentNotes: result.contentNotes })
     }
   }
   return {
