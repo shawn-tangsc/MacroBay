@@ -67,6 +67,7 @@ export {
   type NewsPromptSliceInput
 } from './newsPromptSlice'
 export { newsObservedAtText } from './newsTimeText'
+export { buildNewsDshAnalysisTaskMessage } from './newsDshTaskMessage'
 export {
   resolveAnalysisNewsAnchor,
   type AnalysisNewsAnchorResolution
