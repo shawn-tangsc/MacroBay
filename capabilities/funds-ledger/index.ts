@@ -66,6 +66,12 @@ export {
   type CapitalFlowSentenceLanguage,
   type NetFlowDirection
 } from './contracts/capitalFlowNotificationSentences'
+export {
+  etfFlowNotificationSentences,
+  renderEtfFlowAnomalySentence,
+  type EtfFlowAnomalySentenceInput,
+  type EtfFlowNotificationVariant
+} from './contracts/etfFlowNotificationSentences'
 
 export {
   capitalConditionsTransportPolicy, createCapitalConditionsHttpClient,

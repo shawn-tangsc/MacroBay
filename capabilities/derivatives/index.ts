@@ -68,6 +68,18 @@ export { positioningProfile } from './analysis/positioningProfile'
 /* A5：持仓/费率两条信号 producer（纯规则拼装；产品旧 signals 路径为转发壳）。 */
 export * from './analysis/openInterestSignals'
 export * from './analysis/fundingSignFlipSignals'
+export {
+  openInterestNotificationSentences,
+  renderOpenInterestSentence,
+  type OpenInterestNotificationVariant,
+  type OpenInterestSentenceInput
+} from './contracts/openInterestNotificationSentences'
+export {
+  fundingSignFlipNotificationSentences,
+  renderFundingSignFlipSentence,
+  type FundingSignFlipNotificationVariant,
+  type FundingSignFlipSentenceInput
+} from './contracts/fundingSignFlipNotificationSentences'
 /* B1：按需读 helper handler（产品注册接线绑定 productId；包内不写产品名）。 */
 export * from './ipc/cockpitQueryIpc'
 export * from './ipc/futuresCrowdingQueryIpc'
