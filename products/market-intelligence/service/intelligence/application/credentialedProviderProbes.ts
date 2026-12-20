@@ -22,12 +22,8 @@ import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/
  * The failure vocabulary shared by every credentialed provider result. It carries no provider
  * detail and no credential material, so it is safe to hand to the renderer as-is.
  */
-export type { CredentialProbeFailureCode } from '@capabilities/data-sources'
-import type { CredentialProbeFailureCode } from '@capabilities/data-sources'
-
-export type CredentialProbeOutcome =
-  | Readonly<{ state: 'succeeded' }>
-  | Readonly<{ state: 'failed'; failureCode: CredentialProbeFailureCode }>
+import type { CredentialProbeFailureCode, CredentialProbeOutcome } from '@capabilities/data-sources'
+export type { CredentialProbeFailureCode, CredentialProbeOutcome } from '@capabilities/data-sources'
 
 /**
  * One entry per provider that owns a credential. A provider registers here instead of growing the

@@ -112,6 +112,7 @@ export type {
 } from './application/sourceProjectionInput'
 
 export type { CredentialProbeFailureCode } from './schema/credentialProbeFailureCode'
+export type { CredentialProbeOutcome } from './contracts/credentialProbe'
 export type { IntelligenceSourceFreshnessStatus, SafeConnectionTestResult, SafeCredentialProviderConnectionResult, SafeCredentialSaveResult, SafeCredentialTestResult, SafeIntelligenceSourceDefinition, SafeIntelligenceSourceDetailView, SafeIntelligenceSourceHealthView, SafeIntelligenceSourcesPageState, SafeReplayWindowResult, SafeRunNowResult, SafeSourceScheduleRule, SafeZeroXRouterConnectionResult, SaveIntelligenceSourceProfileInput } from './schema/intelligenceSourcesContracts'
 export { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD, dashboardSourceSurfacePolicy, resolveConnectivityStatus, resolveSourceFreshnessStatus, sanitizeSafeView, toSafeHealthView } from './schema/intelligenceSourcesContracts'
 

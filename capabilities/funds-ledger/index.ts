@@ -180,3 +180,19 @@ export {
   handleGetCapitalConditionsSnapshot,
   setCapitalConditionsToolReader
 } from './tools/dashboardFactTools'
+
+export {
+  createCryptoEtfFlowClient,
+  type CryptoEtfAssetReading,
+  type CryptoEtfBodyResult,
+  type CryptoEtfConnectionTest,
+  type CryptoEtfFlowClientDeps,
+  type CryptoEtfFlowFailureCode,
+  type CryptoEtfFlowWindow
+} from './etf/cryptoEtfFlowClient'
+export { probeCryptoEtfConnection } from './etf/cryptoEtfConnectionProbe'
+export {
+  createZeroXRouterEtfFlowHistoryClient,
+  type ZeroXRouterEtfFlowHistoryDiagnostic,
+  type ZeroXRouterEtfFlowHistoryWindow
+} from './etf/zeroXRouterEtfFlowHistoryClient'
