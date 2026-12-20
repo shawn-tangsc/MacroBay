@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   WORK_LOG_OBJECT_UNAVAILABLE,
+  marketStateRefusalWorkLogContent,
   workLogObjectOf,
   workLogSummaryOf
 } from './workLogFacts'
@@ -59,5 +60,31 @@ describe('工作日志的对象与摘要', () => {
     const rule = workLogSummaryOf({ eventKind: 'rule-trigger', status: 'failed', triggerKey: 'signal.market-state.range-break-btc', failureCode: 'analysis-timeout' })
     expect(rule).toContain('规则命中')
     expect(rule).toContain('analysis-timeout')
+  })
+
+  it('W3 拒绝行：本线规则给对象与摘要；别人的键或推不出对象一律 undefined', () => {
+    expect(marketStateRefusalWorkLogContent({
+      triggerKey: 'signal.market-state.range-break-btc',
+      errorCode: 'day-budget-exhausted',
+      moduleId: 'market-state'
+    })).toEqual({
+      titleParams: { object: 'BTC 突破近三日区间' },
+      payload: { summary: '规则命中：BTC 突破近三日区间；状态 refused · 失败码 day-budget-exhausted' }
+    })
+    expect(marketStateRefusalWorkLogContent({
+      triggerKey: 'signal.open-interest.window-gap',
+      errorCode: 'day-budget-exhausted',
+      moduleId: 'open-interest'
+    })).toBeUndefined()
+    expect(marketStateRefusalWorkLogContent({
+      triggerKey: 'signal.market-state.range-break-unlisted',
+      errorCode: 'day-budget-exhausted',
+      moduleId: 'market-state'
+    })).toBeUndefined()
+    expect(marketStateRefusalWorkLogContent({
+      triggerKey: 'manual.refresh',
+      errorCode: 'day-budget-exhausted',
+      moduleId: 'market-state'
+    })).toBeUndefined()
   })
 })
