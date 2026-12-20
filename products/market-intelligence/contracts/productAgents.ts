@@ -17,8 +17,6 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     description: '基于可追溯市场证据生成条件式分析。',
     // 频道的默认助手（用户 2026-12-04 定）：频道设置里不再可选，消息交给它作答。
     // 这里是**唯一**来源；设置页与服务端都经 `resolveDefaultAgentId` 读它，不各抄一份。
-    isDefault: true,
-    skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
-    toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure']
+    isDefault: true
   }
 ]

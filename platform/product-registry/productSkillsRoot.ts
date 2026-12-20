@@ -34,7 +34,7 @@ export const SHARED_SKILLS_RESOURCE_DIR = 'skills/shared'
  *
  * 值来自生成物：平台不许写死产品路径，也不许出现产品 id（`productBoundary` 守卫）。
  */
-export const PRODUCT_SKILLS_DEV_DIR: string = PRODUCT_SKILLS_DEV_DIRS[0] ?? ''
+export const PRODUCT_SKILLS_DEV_DIR: string = (PRODUCT_SKILLS_DEV_DIRS as readonly string[])[0] ?? ''
 
 export const SHARED_SKILLS_DEV_PATH: string = SHARED_SKILLS_DEV_DIR
 

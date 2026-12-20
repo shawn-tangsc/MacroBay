@@ -72,7 +72,7 @@ import { divergenceUnavailable, type MarketDivergenceResult } from '@capabilitie
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
 import { attachModuleSignals, type SignalAnalysisReader } from '../signals/attachModuleSignals'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
-import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import type { SignalWithWindow } from '../signals/moduleSignalEvidence'
 import type { ModuleSignal, ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { ModuleSignalProducer as SharedModuleSignalProducer } from '@capabilities/shared-contracts'
 import { createPriceLegReader } from '@capabilities/market-watch/browser'
