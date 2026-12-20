@@ -9,7 +9,7 @@ import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
-import { describeSignificanceSignals } from './significanceSignalText'
+import { describeSignificanceSignals as platformDescribeSignificanceSignals } from '@platform/ai/analysis-run/prompt/significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { buildAnalysisModelPromptPayload } from '@platform/ai/analysis-run/prompt/modelPayload'
 import { renderAnalysisProfileSection } from '@platform/ai/analysis-run/prompt/profileSection'
@@ -248,7 +248,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
           }
         } } : {}),
         // Why this run happened at all, in the model's own language; absent for recovery runs.
-        ...(significanceSignals.length > 0 ? { triggers: describeSignificanceSignals(significanceSignals) } : {})
+        ...(significanceSignals.length > 0 ? { triggers: platformDescribeSignificanceSignals(significanceSignals, analysisModelVocabulary) } : {})
       } }),
     }))
   })

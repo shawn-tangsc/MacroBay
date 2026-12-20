@@ -1,6 +1,15 @@
 import { expect, it } from 'vitest'
-import { describeSignificanceSignal, describeSignificanceSignals } from './significanceSignalText'
+import {
+  describeSignificanceSignal as platformDescribeSignificanceSignal,
+  describeSignificanceSignals as platformDescribeSignificanceSignals
+} from '@platform/ai/analysis-run/prompt/significanceSignalText'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import type { SignificanceSignal } from './significanceChangeMatcher'
+
+const describeSignificanceSignal = (signal: SignificanceSignal): string =>
+  platformDescribeSignificanceSignal(signal, analysisModelVocabulary)
+const describeSignificanceSignals = (signals: readonly SignificanceSignal[]): readonly string[] =>
+  platformDescribeSignificanceSignals(signals, analysisModelVocabulary)
 
 const signal = (overrides: Partial<SignificanceSignal> = {}): SignificanceSignal => ({
   kind: 'actual-changed', eventKey: 'US.CPI.RELEASE.2026-M09', titleKey: 'cpi', metric: 'actual', importance: 'high',
