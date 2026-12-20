@@ -6,7 +6,7 @@ import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
-import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
+import { workLogText } from '@platform/i18n/workLogText'
 
 /**
  * **回补/取证这一族也不许在殿里隐身**（用户 2026-12-15：「同理，看看回补这个事儿」）。

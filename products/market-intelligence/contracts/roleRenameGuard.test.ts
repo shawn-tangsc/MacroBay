@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
-import { workLogText } from '../desktop/shared/i18n/text/pages/workLog'
+import { workLogText } from '@platform/i18n/workLogText'
 import { zodiacPersonaEntry } from '@products/market-intelligence/catalogs/zodiacPersonas'
 
 /**

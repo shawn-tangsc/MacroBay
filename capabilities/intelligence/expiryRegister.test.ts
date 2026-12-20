@@ -26,10 +26,7 @@ const DELETED_SHELLS = [
   'products/market-intelligence/desktop/shared/i18n/text/analysisTimelineFailureReasons.ts',
   'products/market-intelligence/service/intelligence/askbot/newsWorkflow.ts',
   'products/market-intelligence/service/intelligence/monkey-work/monkeyNewsWorkStore.ts',
-  'products/market-intelligence/service/intelligence/jobs/newsInterpretationPreparationPorts.ts'
-] as const
-
-const SHARED_SHELLS = [
+  'products/market-intelligence/service/intelligence/jobs/newsInterpretationPreparationPorts.ts',
   'products/market-intelligence/service/intelligence/jobs/newsInterpretationGroupEnsurer.ts',
   'products/market-intelligence/desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts'
 ] as const
@@ -51,18 +48,9 @@ const PRODUCT_THIN_PATHS = [
 ] as const
 
 describe('intelligence 临时件与到期登记', () => {
-  it('本地消费的 11 个产品转发壳已删除', () => {
+  it('本地的 13 个产品转发壳已删除', () => {
     for (const file of DELETED_SHELLS) {
       expect(existsSync(join(ROOT, file)), file).toBe(false)
-    }
-  })
-
-  it('共享装配/产品读模型消费的 5 个壳仍在且指向能力入口', () => {
-    for (const file of SHARED_SHELLS) {
-      expect(existsSync(join(ROOT, file)), file).toBe(true)
-      const source = read(file)
-      expect(source, file).toContain('转发壳')
-      expect(source, file).toMatch(/@capabilities\/(?:intelligence|sentiment)/u)
     }
   })
 

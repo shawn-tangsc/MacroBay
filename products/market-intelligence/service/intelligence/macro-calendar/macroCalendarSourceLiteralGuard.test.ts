@@ -45,7 +45,6 @@ const SOURCE_NAME = /narwhal|0xrouter/i
  */
 const I18N_SOURCE_NAME_FILES = Object.freeze([
   'desktop/shared/i18n/productText.ts',
-  'desktop/shared/i18n/text/settings/intelligenceSources.ts',
   'desktop/shared/i18n/text/settings/macroCalendar.ts'
 ])
 /** 名表的**显式路径清单**：改名或挪位置这里对不上 → 红；清单空着也红。 */

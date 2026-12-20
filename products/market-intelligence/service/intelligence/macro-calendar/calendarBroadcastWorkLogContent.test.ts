@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
+import { workLogText } from '@platform/i18n/workLogText'
 import {
   CALENDAR_BROADCAST_AWAITING, CALENDAR_BROADCAST_CONSENSUS_MISSING, CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
   calendarBroadcastWorkLogContentOf, calendarBroadcastWorkLogContentOfRecordedRow

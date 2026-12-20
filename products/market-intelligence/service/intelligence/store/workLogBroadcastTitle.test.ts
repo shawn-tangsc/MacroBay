@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
+import { workLogText } from '@platform/i18n/workLogText'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 

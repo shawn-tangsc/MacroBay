@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { intelligenceSourcesText } from '../../../desktop/shared/i18n/text/settings/intelligenceSources'
+import { intelligenceSourcesText } from '@capabilities/data-sources/browser'
 import {allSources } from './providerRegistry'
 
 /**

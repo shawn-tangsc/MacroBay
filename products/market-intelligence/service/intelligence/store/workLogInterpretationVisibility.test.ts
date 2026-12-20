@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
-import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
+import { workLogText } from '@platform/i18n/workLogText'
 
 /**
  * **解读出稿那行必须能在殿里看见**（用户 2026-12-15：推送收到了，殿里三行全不见）。
