@@ -204,7 +204,14 @@
   `analysisTimelineBroadcast.ts`（日历播报时间轴行：已发布/复盘尝试两把读口的映射与读取，旧路径为转发壳）、
   `hooks.ts`（能力分析钩子槽位贡献：`triggerKeys` / `readableNames` / `caveats` / `contextMetrics` /
   `contentChecks` / `profiles` / `dialogue` / `agentRole`，manifest 的 `analysis.hooks` 指向它，根入口转出数组；
-  `selfReview` 暂无日历专属实现，生成物由 Agent 框架统一落）。
+  `selfReview` 暂无日历专属实现，生成物由 Agent 框架统一落）、
+  `calendarBase.ts`（base 的 `matchTrigger` / `buildPrompt`）、
+  `calendarSnapshot.ts`（base 的 `buildSnapshot`：`configureEventWatchRuntime(ports)` 注入运行时，
+  未配置抛 `analysis-read-runtime-unconfigured`；日历域自己投影，宏观其余三路走 macro-research 公开投影，
+  反向依赖四域由 `projectOtherDomains` 端口注入，事件证据/新闻窗口走 intelligence 公开入口，
+  含 `calendarContextProjection.ts` / `calendarSnapshotSupport.ts` 与产品同输入的 golden 快照）、
+  `calendarValidate.ts` / `calendarContentChecks.ts`（base 的 `validateOutput` 与 `selfReview` 槽位：
+  平台 `validateAnalysisOutput` 骨架 + 日历发布/事件键规则）。
 
 ### `store/`
 
