@@ -1,4 +1,4 @@
-import type { IntelligenceAgentCapability } from './capabilityTypes'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 import {
   marketAnalysisContextInputSchema,
   marketAnalysisContextOutputSchema,

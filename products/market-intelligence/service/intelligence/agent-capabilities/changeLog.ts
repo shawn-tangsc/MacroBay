@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { guardProductToolOutput } from './sensitiveDataGuard'
+import { guardProductToolOutput } from '@platform/ai/product-tools/sensitiveDataGuard'
 
 export const agentChangeLogStoragePolicy = Object.freeze({
   fileName: 'agent-change-log.sqlite',

@@ -1,6 +1,6 @@
 import type { ProductAgentToolRegistration } from '@platform/product-manifest'
 
-import type { IntelligenceAgentCapability } from './capabilityTypes'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 const PRODUCT_ID = 'market-intelligence'
 

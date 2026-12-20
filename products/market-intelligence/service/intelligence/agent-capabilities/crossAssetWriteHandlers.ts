@@ -1,4 +1,4 @@
-import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
+import { ProductToolGuardError, type ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import type { CrossAssetOps } from './operationFacades'
 import type { WriteHandlerDeps } from './writeAudit'
 import { runAuditedWrite } from './writeAudit'

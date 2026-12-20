@@ -6,7 +6,7 @@ import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
-import type { AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
+import type { AnalysisManualModuleId } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { analysisDiagnosticLog, type AnalysisDiagnosticLog } from '../analysis/analysisDiagnosticLog'

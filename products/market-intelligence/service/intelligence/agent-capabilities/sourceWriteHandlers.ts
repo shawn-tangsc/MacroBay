@@ -1,7 +1,7 @@
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import {sourceRequiresCredential, type IntelligenceCollectionPreset, type IntelligenceRetentionMode, type IntelligenceScopePolicy } from '@capabilities/data-sources'
 import type {SaveIntelligenceSourceProfileInput } from '@capabilities/data-sources'
-import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
+import { ProductToolGuardError, type ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import type { WriteHandlerDeps } from './writeAudit'
 import { runAuditedWrite } from './writeAudit'
 import { readRevisionSnapshot, readSourceSnapshot } from './writeState'

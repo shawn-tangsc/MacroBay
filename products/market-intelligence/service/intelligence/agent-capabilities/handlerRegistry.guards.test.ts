@@ -19,8 +19,8 @@ vi.mock('../product-tools/registerIntelligenceProductTools', async (importOrigin
   }
 })
 
-vi.mock('./wrapProductToolHandler', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./wrapProductToolHandler')>()
+vi.mock('@platform/ai/product-tools/wrapProductToolHandler', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@platform/ai/product-tools/wrapProductToolHandler')>()
   return {
     ...actual,
     wrapProductToolHandler: (

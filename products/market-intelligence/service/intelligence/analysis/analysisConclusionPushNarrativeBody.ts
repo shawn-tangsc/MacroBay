@@ -1,4 +1,4 @@
-import { triggerLineOf } from '../../../contracts/analysisTriggerLine'
+import { triggerLineOf } from '@capabilities/market-watch/browser'
 import { composePushTriggerSentence } from './analysisConclusionPushTriggerCopy'
 
 /**

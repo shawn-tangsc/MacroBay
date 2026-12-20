@@ -4,7 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
+import { ProductToolGuardError, type ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import { assertCapabilityRegistration, registerIntelligenceAgentToolHandlers } from './handlerRegistry'
 
 const jobRuntime = {} as JobRuntime

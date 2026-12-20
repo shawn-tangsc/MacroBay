@@ -1,4 +1,4 @@
-import type { IntelligenceAgentCapability } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityTypes'
+import type { IntelligenceAgentCapability } from '../platform/ai/product-tools/capabilityTypes'
 
 /**
  * 能力目录 → 模型读的工具参考（`reference.md`）的**唯一渲染实现**。

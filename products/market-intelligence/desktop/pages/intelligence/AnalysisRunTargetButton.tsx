@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { LoadingSpinner } from '@platform/ui/components/loading'
 import { ContextMenu, type MenuAnchor, type MenuItem } from '@platform/ui/components/menu'
 
-import { ANALYSIS_RUN_TARGET_KEYS, ANALYSIS_WEEKLY_REGIME_RUN_TARGET, type AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
+import { ANALYSIS_RUN_TARGET_KEYS, ANALYSIS_WEEKLY_REGIME_RUN_TARGET, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import {
   OX_CALENDAR_TASK_KEYS, OX_CALENDAR_TASK_LABEL_KEY_PREFIX,
   type OxCalendarTaskKey, type OxCalendarTaskRunResult

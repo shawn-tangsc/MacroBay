@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from './capabilityToolCatalog'
-import { validateCapabilityInput } from './strictInputGuard'
+import { validateCapabilityInput } from '@platform/ai/product-tools/strictInputGuard'
 
 /**
  * 守卫：**声明能调的，必须真能调通。**

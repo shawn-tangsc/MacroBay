@@ -6,8 +6,8 @@ import { createMcpHttpServer, type McpHttpServerHandle } from '@platform/mcp/ser
 
 import { createDashboardFeedStatusQuery } from '@capabilities/market-watch/browser'
 import { createDashboardFeedStatusMcpTool } from './mcpDashboardFeedTool'
-import { toMcpReadTools } from './mcpReadTools'
-import type { IntelligenceAgentCapability } from './capabilityTypes'
+import { toMcpReadTools } from '@platform/ai/product-tools/mcpReadTools'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 /**
  * 端到端：真 HTTP 服务端 + **真的产品查询实现**（`createDashboardFeedStatusQuery`）+

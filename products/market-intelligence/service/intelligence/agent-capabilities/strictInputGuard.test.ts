@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { validateCapabilityInput } from './strictInputGuard'
+import { validateCapabilityInput } from '@platform/ai/product-tools/strictInputGuard'
 
 const schema = {
   type: 'object',

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 
-import { guardProductToolOutput } from './sensitiveDataGuard'
+import { guardProductToolOutput } from '@platform/ai/product-tools/sensitiveDataGuard'
 import {
 
   handleGetNewsMaterial,

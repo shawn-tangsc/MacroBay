@@ -14,11 +14,11 @@ import type {
   GuardedHandler,
   IntelligenceAgentCapability,
   ToolCallContext
-} from './capabilityTypes'
+} from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../intelligenceModule'
 import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
-import { isGuardedHandler, wrapProductToolHandler } from './wrapProductToolHandler'
+import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import { handleConfigureCrossAssetInterface } from './crossAssetWriteHandlers'
 import { handleOperateMacroCalendar } from './calendarWriteHandlers'

@@ -3,7 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
 
 import type { AgentChangeLog, AgentChangeLogOutcome } from './changeLog'
-import type { IntelligenceAgentCapability, ToolCallContext } from './capabilityTypes'
+import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 
 /** Everything a write handler may reach; produced once per registration. */

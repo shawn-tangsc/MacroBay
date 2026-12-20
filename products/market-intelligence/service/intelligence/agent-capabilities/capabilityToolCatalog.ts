@@ -1,7 +1,7 @@
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import type { IntelligenceAgentCapability } from './capabilityTypes'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 /**
  * 能力工具（方案 A）在产品侧的统一目录视图：只读元数据来自生成物，不另写一份。

@@ -1,5 +1,5 @@
 import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch/browser'
-import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
+import { ProductToolGuardError, type ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import type { MacroCalendarOps } from './operationFacades'
 import type { WriteHandlerDeps, WriteSnapshot } from './writeAudit'
 import { runAuditedWrite } from './writeAudit'

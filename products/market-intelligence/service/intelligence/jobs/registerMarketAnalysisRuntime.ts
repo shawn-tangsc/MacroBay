@@ -43,7 +43,7 @@ import { ensureBodyOf, type NewsBodyEnrichment } from '../analysis/analysisNewsB
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
-import { toNewsLanguage } from '../../../contracts/newsLanguageMapping'
+import { toNewsLanguage } from '../../wiring/newsLanguageMapping'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import type { SignalsQueuedNotice } from '../signals/signalScanRunner'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'

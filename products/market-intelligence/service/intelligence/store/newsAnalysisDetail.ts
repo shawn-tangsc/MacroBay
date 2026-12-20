@@ -5,7 +5,7 @@ import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '@capabilities/i
 import type { NewsInterpretationRecord } from '@capabilities/briefing/browser'
 import { analysisCallCountOf } from '@platform/agent-hall/read/workLogRunTokens'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
-import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
+import { triggerRuleNames } from '@capabilities/market-watch/browser'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { sourceDisplayNameFor } from '../application/sourceServices'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'

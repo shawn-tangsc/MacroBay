@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { newsEventKindLabelOf } from '@capabilities/intelligence'
 import { signalSeverityLabelOf } from '@capabilities/briefing/browser'
-import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
+import { triggerRuleNames } from '@capabilities/market-watch/browser'
 
 /**
  * 申猴详情页要的两块「从库里已有事实拼出来的东西」（用户 2026-12-13，Chief 派）：

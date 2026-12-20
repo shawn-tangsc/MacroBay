@@ -74,7 +74,7 @@ vi.mock('../ipc/registerIntelligenceIpc', () => ({
 }))
 
 const { registerIntelligenceAgentToolHandlers } = await import('./handlerRegistry')
-const { ProductToolGuardError } = await import('./capabilityTypes')
+const { ProductToolGuardError } = await import('@platform/ai/product-tools/capabilityTypes')
 
 const jobRuntime = {} as JobRuntime
 const context = {

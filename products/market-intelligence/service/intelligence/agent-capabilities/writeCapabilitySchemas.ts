@@ -1,4 +1,4 @@
-import type { CapabilityActionRules } from './strictInputGuard'
+import type { CapabilityActionRules } from '@platform/ai/product-tools/strictInputGuard'
 
 /**
  * Input and output schemas for the write surface (design 152 §4–§5).

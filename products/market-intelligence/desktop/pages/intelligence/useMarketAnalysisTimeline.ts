@@ -8,7 +8,7 @@ export { briefingEntryOf, mergeHallEntries } from './hallBriefingMerge'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { isAlreadyAvailableError, withReadTimeout } from './marketAnalysisTimelineRead'
 import { createAnalysisRequestRunner, type AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
-import type { AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
+import type { AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 
 // Kept importable from here: callers and tests already name this module.
 export { isAlreadyAvailableError } from './marketAnalysisTimelineRead'

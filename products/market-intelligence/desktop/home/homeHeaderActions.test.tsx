@@ -12,7 +12,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ANALYSIS_RUN_TARGET_KEYS } from '../../contracts/analysisRunTargets'
+import { ANALYSIS_RUN_TARGET_KEYS } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { OX_CALENDAR_TASK_KEYS } from '@capabilities/event-watch/browser'
 import { useAnalysisRunInFlight } from '../pages/intelligence/analysisRunInFlight'
 import { productText } from '../shared/i18n/productText'

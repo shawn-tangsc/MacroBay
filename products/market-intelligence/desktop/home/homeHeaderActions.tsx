@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { HomeHeaderStatusPortal } from '@platform/home/headerStatusSlot'
 
-import { ANALYSIS_RUN_TARGET_KEYS, type AnalysisRunTargetKey } from '../../contracts/analysisRunTargets'
+import { ANALYSIS_RUN_TARGET_KEYS, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { OX_CALENDAR_TASK_KEYS, type OxCalendarTaskKey } from '@capabilities/event-watch/browser'
 import { AnalysisRequestStatusNote, type AnalysisRequestStatusNoteText } from '../pages/intelligence/AnalysisRequestStatusNote'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from '../pages/intelligence/AnalysisRunTargetButton'

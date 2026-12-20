@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceAgentCapability, ToolCallContext } from './capabilityTypes'
+import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import { projectTimelineRow } from './projections'
-import { guardProductToolOutput } from './sensitiveDataGuard'
-import { wrapProductToolHandler } from './wrapProductToolHandler'
+import { guardProductToolOutput } from '@platform/ai/product-tools/sensitiveDataGuard'
+import { wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 
 /**
  * Real product reads return envelopes whose optional fields are own properties holding

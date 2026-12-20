@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { ProductToolGuardError } from './capabilityTypes'
-import { guardProductToolOutput } from './sensitiveDataGuard'
+import { ProductToolGuardError } from '@platform/ai/product-tools/capabilityTypes'
+import { guardProductToolOutput } from '@platform/ai/product-tools/sensitiveDataGuard'
 
 function nest(level: number): unknown {
   let value: unknown = 'leaf'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceAgentCapability } from './capabilityTypes'
-import { ProductToolGuardError, createGuardedHandler, isGuardedHandlerValue } from './capabilityTypes'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
+import { ProductToolGuardError, createGuardedHandler, isGuardedHandlerValue } from '@platform/ai/product-tools/capabilityTypes'
 
 describe('ProductToolGuardError', () => {
   it('carries a guard code and a stable name', () => {

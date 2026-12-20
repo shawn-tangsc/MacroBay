@@ -5,7 +5,7 @@ import type {
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { NewsInterpretationRequestView } from '../../shared/ipc/newsInterpretationClient'
 import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
-import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
+import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 
 /**
  * 「请求一次分析、等它发布」的状态机：排队、有界轮询、终态判别、把拒绝与「跑了没发布」分开报。

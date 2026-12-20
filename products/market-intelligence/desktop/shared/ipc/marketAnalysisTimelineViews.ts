@@ -7,7 +7,7 @@
  */
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import type { AnalysisManualRunTarget } from '../../../contracts/analysisRunTargets'
+import type { AnalysisManualRunTarget } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import type { MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
 
 /** Structured "what changed" for a run, safe for the renderer. */

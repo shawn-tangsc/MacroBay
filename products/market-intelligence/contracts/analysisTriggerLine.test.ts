@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { triggerLineOf } from './analysisTriggerLine'
+import { triggerLineOf } from '@capabilities/market-watch/browser'
 
 /**
  * 触发句的唯一实现（2026-12-10）：说「发生了什么事」，不说规则名、不印账本键名。

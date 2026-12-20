@@ -19,7 +19,7 @@ import type { AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePol
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import {
   ANALYSIS_WEEKLY_REGIME_RUN_TARGET, isAnalysisManualModuleId, isAnalysisManualRunTarget, type AnalysisManualModuleId
-} from '../../../contracts/analysisRunTargets'
+} from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { marketStateWeeklyPolicy, marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 import { createWeeklyRegimeStarter, weeklyRegimeMergeKeyOf } from '../jobs/marketStateWeeklyRegimeTrigger'
 import type { MarketAnalysisSettings } from '@platform/settings/store/marketAnalysisSettings'

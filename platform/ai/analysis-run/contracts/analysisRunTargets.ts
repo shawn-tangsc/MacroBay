@@ -1,5 +1,3 @@
-import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-
 /**
  * 「立即分析」下拉里能**空跑**的那几档（用户 2026-12-07 09:5x：点立即分析要能选跑哪一档）。
  *

@@ -1,5 +1,5 @@
 import type {IntelligenceTranslationSettings, TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
-import type { ToolCallContext } from './capabilityTypes'
+import type { ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
 import type { WriteHandlerDeps } from './writeAudit'
 import { runAuditedWrite } from './writeAudit'
 import { readTranslationSnapshot } from './writeState'

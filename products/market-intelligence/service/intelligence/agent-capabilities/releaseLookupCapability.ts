@@ -1,4 +1,4 @@
-import type { IntelligenceAgentCapability } from './capabilityTypes'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 import { searchReleaseValueInputSchema, searchReleaseValueOutputSchema } from './releaseLookupSchemas'
 import { releaseValueLookupTool } from '../release-lookup/releaseValueLookupPort'
 

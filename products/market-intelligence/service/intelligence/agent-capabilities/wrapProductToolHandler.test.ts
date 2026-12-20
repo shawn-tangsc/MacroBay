@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { IntelligenceAgentCapability, ToolCallContext } from './capabilityTypes'
-import { ProductToolGuardError } from './capabilityTypes'
-import { isGuardedHandler, wrapProductToolHandler } from './wrapProductToolHandler'
+import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
+import { ProductToolGuardError } from '@platform/ai/product-tools/capabilityTypes'
+import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 
 const capability: IntelligenceAgentCapability = {
   id: 'get_test_capability',

@@ -1,5 +1,4 @@
-import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
-import { triggerSentenceCopy } from '../../../contracts/analysisTriggerSentenceCopy'
+import { triggerRuleNames, triggerSentenceCopy } from '@capabilities/market-watch/browser'
 /**
  * 已注册发布的事件名词表——全产品**唯一一份**（设计 145 §8 D）。
  *

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import { validateCapabilityInput } from './strictInputGuard'
+import { validateCapabilityInput } from '@platform/ai/product-tools/strictInputGuard'
 import { toManifestRegistrations } from './toManifestRegistrations'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 

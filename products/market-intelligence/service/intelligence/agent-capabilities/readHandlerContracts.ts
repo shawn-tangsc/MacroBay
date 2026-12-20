@@ -3,7 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import type { CapabilityDomain } from './capabilityTypes'
+import type { CapabilityDomain } from '@platform/ai/product-tools/capabilityTypes'
 import type { PriceCandlesAccess } from '@capabilities/market-watch'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import type { NewsMaterialReadResult } from '@capabilities/intelligence'

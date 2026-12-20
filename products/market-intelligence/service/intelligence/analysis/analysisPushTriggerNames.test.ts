@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { triggerLineOf } from '../../../contracts/analysisTriggerLine'
+import { triggerLineOf } from '@capabilities/market-watch/browser'
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { composeNarrativePushBody } from './analysisConclusionPushNarrativeBody'
 import { composePushTriggerSentence } from './analysisConclusionPushTriggerCopy'

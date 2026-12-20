@@ -8,7 +8,7 @@ import {
   isAnalysisManualModuleId,
   isAnalysisManualRunTarget,
   type AnalysisRunTargetKey
-} from './analysisRunTargets'
+} from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
 import { sessionProfileIdForRun, sessionProfileIdOf } from '../service/intelligence/analysis/analysisSessionProfiles'
 import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
