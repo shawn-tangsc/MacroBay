@@ -4,9 +4,9 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerContext, ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { registerIntelligenceProductTools } from './registerIntelligenceProductTools'
+import { explainFigureTool } from '@capabilities/intelligence'
 import { MARKET_INTELLIGENCE_QUERY_TYPES } from '@capabilities/intelligence/browser'
 import { provenanceMethods } from '@platform/ai/analysis-run/contracts/provenanceContracts'
-import { provenanceExplainTool } from '../../../tools/provenance-explain'
 import { traceabilityFamiliesOwnedHere } from '@platform/ai/analysis-run/provenance/traceabilityCatalog'
 import { registerTraceabilityOwners } from '../../wiring/traceabilityOwners'
 
@@ -85,8 +85,9 @@ describe('registerIntelligenceProductTools', () => {
 
   it('serves the figure-provenance tool: the index without arguments, the explanation with a family', async () => {
     const registrations = captureRegistrations(moduleUnderTest)
-    expect(registrations.get(provenanceExplainTool.handlerId), 'the manifest names this handler, so it must be registered').toBeDefined()
-    const handle = (input: unknown) => callTool(registrations, provenanceExplainTool.handlerId, input)
+    const handlerId = `market-intelligence.${explainFigureTool.handlerKey ?? 'explain_figure'}`
+    expect(registrations.get(handlerId), 'the manifest names this handler, so it must be registered').toBeDefined()
+    const handle = (input: unknown) => callTool(registrations, handlerId, input)
 
     // 不带族名 → 索引：模型得先知道有什么可查，才不会替没有记录的东西编来源。
     const index = await handle({}) as { families: string[]; index: string }

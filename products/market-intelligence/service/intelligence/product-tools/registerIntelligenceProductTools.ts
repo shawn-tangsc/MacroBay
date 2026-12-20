@@ -3,8 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import { handleExplainFigure } from '@capabilities/intelligence'
-import { provenanceExplainTool } from '../../../tools/provenance-explain'
+import { explainFigureTool, handleExplainFigure } from '@capabilities/intelligence'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
 import type {
   EvidenceExcerptQueryInput,
@@ -12,6 +11,7 @@ import type {
 } from '@capabilities/intelligence/browser'
 
 const PRODUCT_ID = 'market-intelligence'
+const PROVENANCE_EXPLAIN_HANDLER_ID = `market-intelligence.${explainFigureTool.handlerKey ?? 'explain_figure'}`
 
 function asTimeBoundInput(input: unknown): MarketIntelligenceTimeBoundQueryInput {
   return (input ?? {}) as MarketIntelligenceTimeBoundQueryInput
@@ -63,7 +63,7 @@ export function registerIntelligenceProductTools(
   // 数字来源与算式（设计 144）：handler 本体在能力公开入口，这里只做产品侧注册绑定。
   register({
     productId: PRODUCT_ID,
-    handlerId: provenanceExplainTool.handlerId,
+    handlerId: PROVENANCE_EXPLAIN_HANDLER_ID,
     handle: (input) => handleExplainFigure(input)
   })
 
