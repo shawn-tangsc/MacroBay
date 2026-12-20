@@ -186,6 +186,23 @@
   - `searchReleaseValueHandler.ts`：`search_release_value` 的 handler（平台 hooks 与联网设置视图由产品旧壳注入）。
   产品 `handlerRegistry.ts` / `capabilityCatalog.ts` 的注册与目录接线暂留产品，由 Agent 框架收口。
 
+### `public-query/`
+
+- 日历域公开读口（2026-12-20 从产品 `service/intelligence/public-query/` 迁入，经根入口公开；产品旧路径为转发壳）：
+  - `macroCalendarAdmission.ts`：日历事件进分析上下文的发布组配额准入（一级指标不受组限约束、估算单独占位取最新）；
+  - `macroCalendarEventContextQuery.ts`：选中日历事件的上下文契约、覆盖度与 caveat 组装；
+  - `macroCalendarEventContextAdapter.ts`：按截止时点可见性与事件身份从读数组装上下文；
+  - `macroCalendarEventContextReaders.ts`：按月读取官方/市场两侧并 memo；分析上下文投影（产品读模型）由产品旧壳注入；
+  - `marketAnalysisCalendarReader.ts`：分析侧读一个月日历（翻页、额度、估算去重）的唯一入口。
+- `exports.ts`：以上读口的集中转出，根入口只加一行 `export *`。
+
+### `store/`
+
+- `workLogLateRows.ts`：W7 上网取证 / W8 发布解读的晚到工作记录行（标题键取本包角色声明）；
+  `workLogStreamLanguage.ts`：流水线语言缓存；`workLogInterpretationBody.ts`：解读正文读取桥。
+- `calendarEvidenceTaskRecord.ts`：日历取证任务链（`calendar-evidence:<requestKey>`，阶段 accepted/working/final），
+  写事件经平台 `appendVersioned`；productId 用 `CALENDAR_PRODUCT_ID`。
+
 ### `macro-calendar/` 子目录
 
 | 子目录 | 管什么 | 关键文件 |
@@ -292,7 +309,7 @@
 |---|---|---|
 | 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
 | 装配与作业/IPC 注册接线 | `service/wiring/calendar*`、`service/bootstrap.ts`、`service/intelligence/application/calendarPortBindings.ts`；`macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts` 等旧路径为转发壳 | 作业/端口随平台注册表切换（C4/C5/C7）；**handler 本体在能力包 `ipc/`，产品只留 productId 绑定的注册调用；能力侧客户端走 `invokeRegisteredMethod`** |
-| 日历域旧路径转发壳与产品侧小件 | `service/intelligence/macro-calendar/**` 的旧路径（实现已全部迁入 `capabilities/event-watch/macro-calendar/`，只剩转发壳）；`release-lookup/**` 旧路径；产品侧 `store/calendarEvidenceTaskRecord.ts`、`jobs/sourceCollectionStreamLine.ts`、`public-query/asOfVisibility.ts`（能力通过端口/再导出复用） | 随对应旧路径清理批删除；产品工作日志/采集流水迁移后，能力端口换成平台实现 |
+| 日历域旧路径转发壳与产品侧小件 | `service/intelligence/macro-calendar/**` 的旧路径（只剩转发壳）；`release-lookup/**` 旧路径；产品 `public-query/macroCalendar*.ts`、`public-query/marketAnalysisCalendarReader.ts`、`store/calendarEvidenceTaskRecord.ts` 旧路径为转发壳；产品侧 `jobs/sourceCollectionStreamLine.ts`、`public-query/asOfVisibility.ts`（能力通过端口/再导出复用） | 随对应旧路径清理批删除；产品工作日志/采集流水迁移后，能力端口换成平台实现 |
 | 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`macroIndicatorDrawerSlots`、`CryptoIntelligenceDashboard`、`calendarDashboardInjectedProps` 等）及产品看板行；日历域 UI（含 `CalendarDayDetailLayers`、`calendarMinicalWithPush`、看板日历卡）的实现已搬进 `ui/`，旧路径为转发壳 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
 | 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |
 | 日历查询服务的旧路径转发壳 | `service/intelligence/macro-calendar/macroEconomicCalendarQueryService.ts`、`macroCalendarConventionTime.ts`、`macroCalendarReaderProjection.ts` | 所有产品消费方改从 `@capabilities/event-watch` 取后删壳（当前 bootstrap / public-query / policy-path / IPC 仍走旧路径） |
