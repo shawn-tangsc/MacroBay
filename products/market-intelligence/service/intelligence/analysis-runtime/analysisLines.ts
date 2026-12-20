@@ -17,7 +17,7 @@ import type {
   AnalysisLineContext as PlatformAnalysisLineContext,
   AnalysisLinePersistDeps as PlatformAnalysisLinePersistDeps,
   AnalysisLineValidationResult as PlatformAnalysisLineValidationResult
-} from '@platform/ai/analysis-run/line/contracts'
+} from './analysisLineContracts'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 import type { AnalysisTriggerNews } from '@capabilities/intelligence'
 import type { AnalysisSessionInput } from './analysisSessionInput'

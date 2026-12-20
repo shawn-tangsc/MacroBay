@@ -1,14 +1,19 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import type { AnalysisKind } from '../contracts/analysisKinds'
-import type { EvidenceSnapshot } from '../contracts/analysisEvidence'
+import type { AnalysisKind } from '@platform/ai/analysis-run/contracts/analysisKinds'
+import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import type {
   AnalysisOutputRedaction,
   AnalysisSummary,
   Prediction,
   TimelineEntry
-} from '../contracts/analysisOutput'
-import type { AnalysisRun } from '../contracts/analysisRun'
+} from '@platform/ai/analysis-run/contracts/analysisOutput'
+import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 
+/**
+ * 过渡期产品分析线契约（原平台 `line/contracts.ts` 迁入产品装配，随 B4-4/A9 旧线退场一起删）。
+ * 平台运行器的新契约在 `contracts/hooks` 与 `run/hooksAnalysisDriver`；这里只服务尚未删完的
+ * 产品 `analysisLines`/`marketRuntimeLine` 过渡类型，不再从平台导出。
+ */
 /** 一条分析线写库时依赖的仓库端口；领域副作用由能力的 `TExtra` 扩展。 */
 export type AnalysisLineRepository<
   TSummary = AnalysisSummary,
