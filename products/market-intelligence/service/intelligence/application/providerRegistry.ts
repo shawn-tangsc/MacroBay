@@ -30,8 +30,6 @@ export type {
 } from '@capabilities/data-sources'
 
 export { agentRegistry, panelRegistry }
-export { cryptoEtfProvider } from './cryptoEtfProvider'
-export { zeroXRouterProvider, zeroXRouterCalendarSourceIds } from './zeroXRouterProvider'
 
 const registry = createConfiguredProviderRegistry()
 
