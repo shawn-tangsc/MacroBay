@@ -2,8 +2,9 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 
 import { createOxDivisionIpcHandler, type OxDivisionMemberStore } from '@capabilities/event-watch'
 
-import { OX_DIVISION_IPC_METHODS, OX_DIVISION_PRODUCT_ID }
-  from '../../../contracts/oxDivisionIpc'
+import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
+
+const OX_DIVISION_PRODUCT_ID = 'market-intelligence' as const
 
 /**
  * 「丑牛事业部」只读 IPC 的产品注册接线（用户 2026-12-10；2026-12-20 handler 归能力包）。

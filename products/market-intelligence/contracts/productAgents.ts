@@ -8,8 +8,7 @@ import type { ProductAgentRegistration } from '../../../platform/product-manifes
  * （`capabilities/generated/capabilityRegistry`），由 `product.manifest.ts` 的 `capabilities`
  * 声明启用、平台 `productKnownAgents` 合成统一名册，不在产品 manifest 存副本。
  *
- * 这里只留唯一在用的产品级 agent：`crypto-market-analyst`（频道默认助手、分析工作区固定 id、
- * workflow `market-analysis-auto-run-v1` 的执行者）。
+ * 这里只留唯一在用的产品级 agent：`crypto-market-analyst`（频道默认助手、分析工作区固定 id）。
  */
 export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
   {
@@ -20,7 +19,6 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     // 这里是**唯一**来源；设置页与服务端都经 `resolveDefaultAgentId` 读它，不各抄一份。
     isDefault: true,
     skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
-    toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-    workflowIds: ['market-analysis-auto-run-v1']
+    toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure']
   }
 ]

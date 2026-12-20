@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createOxDivisionMember, type OxDivisionMember } from '@capabilities/event-watch/browser'
-import { OX_DIVISION_IPC_METHODS, OX_DIVISION_PRODUCT_ID } from '../../../contracts/oxDivisionIpc'
+import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
 import {
   createOxDivisionMemberStore, oxDivisionFixedMembers, oxDivisionMemberIdOf
 } from '@capabilities/event-watch'
@@ -82,7 +82,7 @@ describe('丑牛事业部只读 IPC', () => {
     const store = await seededStore()
     const board = capture()
     registerOxDivisionIpc(board.register as never, store)
-    expect(board.calls.map((call) => call.productId)).toEqual([OX_DIVISION_PRODUCT_ID])
+    expect(board.calls.map((call) => call.productId)).toEqual(['market-intelligence'])
     expect(board.calls.map((call) => call.method)).toEqual([OX_DIVISION_IPC_METHODS.members])
   })
 })

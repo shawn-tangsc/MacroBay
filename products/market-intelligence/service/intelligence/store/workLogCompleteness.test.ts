@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { POST_RUN_SOURCE_IPC_METHODS } from '../../../contracts/postRunSourceIpcMethods'
+import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore } from './workLogStore'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '@platform/agent-hall/read/workLogFacts'

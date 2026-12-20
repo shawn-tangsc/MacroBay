@@ -233,12 +233,12 @@ export interface ProductManifest {
   version: string
   description?: string
   shellContributions?: ProductShellContributions
-  routes: readonly ProductRoute[]
-  navigation: readonly ProductNavigationItem[]
-  settingsSections: readonly unknown[]
+  routes?: readonly ProductRoute[]
+  navigation?: readonly ProductNavigationItem[]
+  settingsSections?: readonly unknown[]
   serviceRoutes: readonly ProductServiceRoute[]
   tools: readonly ProductToolRegistration[]
-  skills: readonly ProductSkillRegistration[]
+  skills?: readonly ProductSkillRegistration[]
   /**
    * 产品级（非能力包）智能体。
    *
@@ -253,7 +253,7 @@ export interface ProductManifest {
    * C3b-2 起产品全列启用的能力 id。
    */
   capabilities?: readonly string[]
-  workflows: readonly ProductWorkflowRegistration[]
+  workflows?: readonly ProductWorkflowRegistration[]
   policies?: readonly unknown[]
   evaluations?: readonly unknown[]
   jobHandlers?: readonly unknown[]
@@ -425,11 +425,11 @@ export function summarizeProductManifests(
       name: manifest.name,
       version: manifest.version,
       description: manifest.description,
-      routeCount: manifest.routes.length,
+      routeCount: manifest.routes?.length ?? 0,
       toolCount: manifest.tools.length + capabilityToolCount,
-      skillCount: manifest.skills.length,
+      skillCount: manifest.skills?.length ?? 0,
       agentCount: productKnownAgents(manifest, capabilityRegistry).length,
-      workflowCount: manifest.workflows.length
+      workflowCount: manifest.workflows?.length ?? 0
     }
   })
 }

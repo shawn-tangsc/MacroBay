@@ -1,7 +1,9 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { createPostRunSourceIpcHandler, type PostRunSourceReader } from '@capabilities/we-media'
 
-import { POST_RUN_SOURCE_IPC_METHODS, POST_RUN_SOURCE_PRODUCT_ID } from '../../../contracts/postRunSourceIpcMethods'
+import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
+
+const POST_RUN_SOURCE_PRODUCT_ID = 'market-intelligence' as const
 
 /**
  * 发帖记录（只读）IPC：属发帖能力（we-media）的业务读口。

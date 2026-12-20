@@ -1,4 +1,4 @@
-import { readerWordsOf } from '../../../contracts/readerWords'
+import { readerWordsOf } from '@platform/ai/analysis-run/contracts/readerWords'
 import { ANALYSIS_DIRECTION_KEY_OF_TERM, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'

@@ -20,7 +20,7 @@ import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome
 import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '../../../contracts/moduleSignalEvidence'
-import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
+import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
 import { legsFromPredictionPayload } from './predictionPayloadLegs'
 import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'

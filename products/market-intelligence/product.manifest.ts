@@ -8,14 +8,13 @@ import { weMediaNotificationEvents } from '@capabilities/we-media/capability.man
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
-import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
+import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
 import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
 import { notificationEvent } from '@platform/notifications/contracts/notificationEventDeclaration'
 import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'
 import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
-import { marketIntelligenceSkills } from './contracts/agentSkills'
 import { marketIntelligenceAgents } from './contracts/productAgents'
 import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
 
@@ -72,15 +71,11 @@ export const marketIntelligenceProductManifest = {
        settingsSections 保持空，平台仍按注册数据驱动。 */
     settingsSections: [] as readonly ProductSettingsSectionContribution[],
   },
-  routes: [],
-  navigation: [],
-  settingsSections: [],
   serviceRoutes: marketIntelligenceServiceRoutes,
   tools: [
     { id: 'get_market_analysis_context', title: '市场分析上下文', description: '读取带时间边界的市场分析事实。', module: './tools/market-analysis-context' },
     { id: 'explain_figure', title: '数字来源与算式', description: '读取某个数的来源、观测时刻与算式（不带参数则列出可查的族）。', module: './tools/provenance-explain' }
   ],
-  skills: marketIntelligenceSkills,
   capabilities: [
     'briefing',
     'derivatives',
@@ -96,15 +91,6 @@ export const marketIntelligenceProductManifest = {
     'we-media'
   ],
   agents: marketIntelligenceAgents,
-  workflows: [
-    {
-      id: 'market-analysis-auto-run-v1',
-      title: '市场分析自动运行',
-      description: '在隔离分析运行中冻结上下文并写入时间轴。',
-      module: './workflows/market-analysis-auto-run-v1',
-      agentIds: ['crypto-market-analyst']
-    }
-  ],
   /**
    * 本产品**发布**的话题（`MI-11-R22` A1）：定时任务从这里选订阅目标。
    * 五个 topic 都有真实生产者（`intelligenceEventPublisher`），与 `INTELLIGENCE_EVENT_TOPICS` 同源。

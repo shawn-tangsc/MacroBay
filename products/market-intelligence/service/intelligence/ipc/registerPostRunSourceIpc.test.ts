@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { marketIntelligenceServiceRoutes } from '../../../productServiceRoutes'
-import { POST_RUN_SOURCE_IPC_METHODS } from '../../../contracts/postRunSourceIpcMethods'
+import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { registerPostRunSourceIpc } from './registerPostRunSourceIpc'
 
 /**

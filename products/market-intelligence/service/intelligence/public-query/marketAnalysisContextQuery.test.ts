@@ -5,6 +5,7 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { CrossAssetOps, MacroCalendarOps } from '../agent-capabilities/operationFacades'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceSkills } from '../../../contracts/agentSkills'
 import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
 import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
@@ -384,7 +385,7 @@ describe('market analysis data-access matrix', () => {
     // 断言写成**集合内容与顺序**而不是条数：以后悄悄加一个或删一个都要在这里改一次。
     // 2026-12-07 补：这份期望停在 5 个技能，而 manifest 早已随各档智能体扩到 13 个
     //（各生肖一份 skill）。补的是期望，不是行为——manifest 本身没动。
-    expect(marketIntelligenceProductManifest.skills.map(skill => skill.id)).toEqual([
+    expect(marketIntelligenceSkills.map(skill => skill.id)).toEqual([
       'market-analysis-skill-v1',
       'daily-brief-editor-skill-v1',
       // 2026-12-08 补：日历播报那条线加了取数规矩这份 skill（`contracts/agentSkills.ts:18`），
@@ -428,8 +429,7 @@ describe('market analysis data-access matrix', () => {
      */
     const agents = new Map(marketIntelligenceProductManifest.agents.map(agent => [agent.id, agent]))
     expect(agents.get('crypto-market-analyst')).toMatchObject({
-      skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
-      workflowIds: ['market-analysis-auto-run-v1']
+      skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1']
     })
     // C3b-2：4 条退役/残留声明已从产品 manifest 撤掉，只留产品级 crypto-market-analyst。
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor', 'calendar-evidence-scout']) {
@@ -437,13 +437,10 @@ describe('market analysis data-access matrix', () => {
     }
     // 产品级智能体引用的技能/工作流都要在 manifest 自己的清单里找到。
     const declaredTools = new Set<string>(intelligenceAgentCapabilities.map(capability => capability.id))
-    const declaredSkills = new Set<string>(marketIntelligenceProductManifest.skills.map(skill => skill.id))
-    const declaredWorkflows = new Set<string>((marketIntelligenceProductManifest.workflows ?? []).map(workflow => workflow.id))
+    const declaredSkills = new Set<string>(marketIntelligenceSkills.map(skill => skill.id))
     for (const agent of marketIntelligenceProductManifest.agents) {
       for (const skillId of agent.skillIds ?? []) expect(declaredSkills.has(skillId), `${agent.id} skill ${skillId}`).toBe(true)
-      for (const workflowId of agent.workflowIds ?? []) expect(declaredWorkflows.has(workflowId), `${agent.id} workflow ${workflowId}`).toBe(true)
     }
-    expect(marketIntelligenceProductManifest.workflows.map(workflow => workflow.id)).toEqual(['market-analysis-auto-run-v1'])
     expect(compareMarketAnalysisAgentToolRegistration(manifestToolNames, handlerIds)).toEqual({
       registeredToolCount: intelligenceAgentCapabilities.length,
       mismatchCount: 0

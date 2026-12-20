@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { moduleSignalPolicy, signalWindow, type ModuleSignal } from '@capabilities/briefing/browser'
 import { parseSignalEvidence, queuedSignalEvidence, skippedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
-import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
+import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 
 const asOf = '2026-10-09T12:00:00.000Z'

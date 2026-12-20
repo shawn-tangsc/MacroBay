@@ -4,7 +4,7 @@ import { productText } from '../desktop/shared/i18n/productText'
 import {
   dshFailureCodeOf, dshFailureCopySegment, dshFailureNoticePolicy, dshSystemNoticeKey, shouldSendDshSystemNotice,
   type DshFailureCode
-} from './dshFailureNoticePolicy'
+} from '@platform/ai/agent/capabilities/dshFailureNoticePolicy'
 
 /**
  * DSH 报错的通知分层（用户 2026-12-05）：**一次失败只发一条通知**。

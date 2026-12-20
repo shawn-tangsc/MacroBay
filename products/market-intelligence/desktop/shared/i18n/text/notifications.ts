@@ -2,9 +2,19 @@ import type { NotificationCopyTableSet } from '@platform/notifications/contracts
 
 import { indicatorNames } from '@capabilities/event-watch/browser'
 import { macroEventNotificationSentences } from '@capabilities/event-watch/browser'
+import {
+  etfFlowNotificationSentences,
+  type EtfFlowNotificationVariant
+} from '@capabilities/funds-ledger/browser'
+import {
+  fundingSignFlipNotificationSentences,
+  openInterestNotificationSentences,
+  type FundingSignFlipNotificationVariant,
+  type OpenInterestNotificationVariant
+} from '@capabilities/derivatives/browser'
 import { newsArrivalTemplates } from '@capabilities/intelligence'
-import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
 import { marketStateNotificationCopy } from '@capabilities/market-watch/browser'
+import type { SignalNotificationLanguageSheet } from '@platform/notifications/contracts/signalNotificationSentence'
 import {
   ACKNOWLEDGE_ACTION_KEY,
   ANALYSIS_CHECK_MODEL_ACTION_KEY,
@@ -32,6 +42,28 @@ import {
  * 缺参不会被印成 `{sourceName}` 这种原文——文案端口解析不出会回退兜底句（契约 §3.3）。
  */
 export type MarketIntelligenceNotificationCopy = NotificationCopyTableSet
+
+type SignalNotificationVariant =
+  | EtfFlowNotificationVariant
+  | OpenInterestNotificationVariant
+  | FundingSignFlipNotificationVariant
+
+function signalNotificationSheets(language: 'zh-CN' | 'en-US'): SignalNotificationLanguageSheet<SignalNotificationVariant> {
+  const etf = etfFlowNotificationSentences[language]
+  const openInterest = openInterestNotificationSentences[language]
+  const funding = fundingSignFlipNotificationSentences[language]
+  return Object.freeze({
+    title: etf.title,
+    headline: Object.freeze({ ...etf.headline, ...openInterest.headline, ...funding.headline }),
+    body: Object.freeze({ ...etf.body, ...openInterest.body, ...funding.body }),
+    reason: etf.reason
+  })
+}
+
+const signalNotificationSentences = Object.freeze({
+  'zh-CN': signalNotificationSheets('zh-CN'),
+  'en-US': signalNotificationSheets('en-US')
+})
 
 const TITLE = notificationEventTitleKey
 
@@ -65,7 +97,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.briefingFailed, 'editorial-missing')]: '{date} {time} {language}这一期数据齐了，但解读没出来。',
     [REASON(IDS.briefingFailed)]: '这一期跑完了仍然失败。',
 
-    // 句子与源头拼成品**共用同一份字符串**（`contracts/signalNotificationSentences.ts`）：
+    // 句子与源头拼成品**共用同一份字符串**（各能力 `notificationSentences`）：
     // 标题以资产名开头；正文四个变体是规则 × 档位，模板里不写任何阈值。
     // 这几条只服务已经落库的旧记录——新记录存的是成品，平台不再读这张表。
     [TITLE(IDS.signalTriggered)]: zh.signal.title,
