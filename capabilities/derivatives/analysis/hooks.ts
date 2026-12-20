@@ -2,22 +2,25 @@ import type {
   AnalysisCapabilityHookContribution,
   AnalysisCapabilityHookSlots,
   AnalysisContextCaveat,
-  AnalysisContextMetric,
-  AnalysisReadableName,
-  AnalysisReadableNames
+  AnalysisContextMetric
 } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { DERIVATIVES_DOG_AGENT_ID } from '../agents/roles'
 import { FUTURES_CROWDING_FACT_METRIC_LIST } from '../contracts/futuresCrowdingFacts'
-import { derivativesAnalysisVocabulary } from './analysisVocabulary'
+import {
+  buildPositioningPrompt,
+  derivativesReadableNames,
+  positioningTriggerMatcher
+} from './positioningBase'
 import { positioningProfile } from './positioningProfile'
 
 /**
  * derivatives 的能力分析钩子贡献（第 2 类契约，见 platform/ai/analysis-run/README.md）。
  *
- * 本文件只交付槽位：触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色。
- * 完整钩子的必需方法（matchTrigger/buildPrompt/buildSnapshot/validateOutput）由本能力在
- * 后续批次补齐后，再经装配处 `mergeAnalysisHookSlots` 合并到对应基础钩子上。
+ * 本文件交付槽位（触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色）与第 3 批
+ * base 钩子的已实现部分：`matchTrigger` / `buildPrompt`（见 `positioningBase.ts`）。
+ * `buildSnapshot` / `validateOutput` 由产品过渡基座兜底（`selectAnalysisCapabilityHookBase`
+ * 按方法合并），等本能力补上读口运行时与平台校验骨架后再交。
  *
  * 拥挤度（多空比 / 足迹 / 清算地图）没有独立模块信号触发键：它的读数与缺口词随
  * `open-interest` / `funding-rate` 两条分析上下文进入（同在 `positioning` 档），不另造
@@ -27,19 +30,6 @@ import { positioningProfile } from './positioningProfile'
  * 当前没有 derivatives 专属规则（自审只对 fear-greed 档启用；内容检查只有通用规则与
  * 日历/舆情/市场状态锚点）。待合约领域校验规则迁入时再挂这两个槽位，今天不造空壳规则。
  */
-type VocabularyFragment = Readonly<Record<string, string>>
-
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const derivativesReadableNames: AnalysisReadableNames = Object.freeze({
-  metric: localizedZh(derivativesAnalysisVocabulary.metric),
-  positioningState: localizedZh(derivativesAnalysisVocabulary.positioningState),
-  caveat: localizedZh(derivativesAnalysisVocabulary.caveat)
-})
-
 /** 合约域读数：持仓/费率 + 合约拥挤度七条（事实 id 由运行时快照生成，槽位先只声明指标码）。 */
 const derivativesContextMetrics: readonly AnalysisContextMetric[] = Object.freeze(
   [
@@ -98,12 +88,20 @@ export const derivativesAnalysisHookContributions = Object.freeze([
     capabilityId: 'derivatives',
     analysisKind: 'market',
     analysisId: 'open-interest',
-    slots: slotsFor(OPEN_INTEREST_SIGNAL_TRIGGER_PREFIX, 'open-interest')
+    slots: slotsFor(OPEN_INTEREST_SIGNAL_TRIGGER_PREFIX, 'open-interest'),
+    base: Object.freeze({
+      matchTrigger: positioningTriggerMatcher('open-interest'),
+      buildPrompt: buildPositioningPrompt
+    })
   }),
   Object.freeze({
     capabilityId: 'derivatives',
     analysisKind: 'market',
     analysisId: 'funding-rate',
-    slots: slotsFor(FUNDING_RATE_SIGNAL_TRIGGER_PREFIX, 'funding-rate')
+    slots: slotsFor(FUNDING_RATE_SIGNAL_TRIGGER_PREFIX, 'funding-rate'),
+    base: Object.freeze({
+      matchTrigger: positioningTriggerMatcher('funding-rate'),
+      buildPrompt: buildPositioningPrompt
+    })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])
