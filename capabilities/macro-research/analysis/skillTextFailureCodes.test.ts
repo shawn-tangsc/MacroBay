@@ -5,9 +5,15 @@ import { describe, expect, it } from 'vitest'
 
 import { analysisFailureDetailCodes } from '@platform/ai/analysis-run/run/failureDetail'
 import { analysisValidationRules } from '@platform/ai/analysis-run/validation/rules'
-import { analysisModelVocabulary } from '../service/intelligence/analysis/analysisModelVocabulary'
-import { marketStateRuleNames } from '@capabilities/market-watch/browser'
-import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { mergeAnalysisModelVocabulary } from '@capabilities/shared-contracts'
+import { briefingAnalysisVocabulary, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
+import { sentimentAnalysisVocabulary } from '@capabilities/sentiment/browser'
+import { eventWatchAnalysisVocabulary } from '@capabilities/event-watch/browser'
+import { fundsLedgerAnalysisVocabulary } from '@capabilities/funds-ledger/browser'
+import { derivativesAnalysisVocabulary } from '@capabilities/derivatives/browser'
+import { marketStateRuleNames, marketWatchAnalysisVocabulary } from '@capabilities/market-watch/browser'
+import { intelligenceAnalysisVocabulary } from '@capabilities/intelligence/browser'
+import { macroResearchAnalysisVocabulary } from './analysisVocabulary'
 
 /**
  * skill 文本会**原样进模型上下文**，所以里面不许出现失败原因码。
@@ -16,10 +22,14 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
  * 而且我们删掉某条判据之后，skill 里那句「按缺口发（`some-code`）」还会继续教模型执行一个
  * 已经不存在的规则（2026-12-09 删掉的那条「动作段带数字就丢段」就是这样）。
  *
- * 判据用的是**契约里的来源数据**（三份枚举：失败细节码、校验规则码、错误码），不是手写词表——
- * 枚举加一条，这条守卫自动把新码也覆盖住。
+ * 判据用的是**契约里的来源数据**（失败细节码、校验规则码、错误码、各能力公开词表片段、规则名表），
+ * 不是手写词表——枚举加一条，这条守卫自动把新码也覆盖住。
  *
  * 只查失败码：产物名（如发布评审）、角色名、集成参数名（如凭据引用）都不在枚举里，保留。
+ *
+ * 位置（2026-12-21，G20 产品 skills 目录清零后迁入）：它要合并各能力公开的词表片段并读
+ * briefing / market-watch 的码表；按 G7 的 dependsOn，macro-research 是同时依赖这些能力的包，
+ * 放这里不用改任何 manifest。放平台会违反「平台不 import 能力包」，放其它能力会缺 dependsOn 或成环。
  */
 const SKILLS_ROOTS = [
   join(__dirname, '../../../platform/ai/agent/skills'),
@@ -43,6 +53,18 @@ function skillFiles(dir: string): readonly string[] {
     return entry.endsWith('.md') ? [path] : []
   })
 }
+
+/** 与产品装配同一份合并：各能力公开片段 → 一张 metric 键表。 */
+const analysisModelVocabulary = mergeAnalysisModelVocabulary(
+  briefingAnalysisVocabulary,
+  sentimentAnalysisVocabulary,
+  eventWatchAnalysisVocabulary,
+  macroResearchAnalysisVocabulary,
+  fundsLedgerAnalysisVocabulary,
+  derivativesAnalysisVocabulary,
+  marketWatchAnalysisVocabulary,
+  intelligenceAnalysisVocabulary
+)
 
 const failureCodes: readonly string[] = [
   ...analysisFailureDetailCodes,
