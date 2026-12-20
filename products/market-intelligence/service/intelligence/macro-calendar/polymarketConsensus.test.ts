@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseBucketBounds, polymarketPeriodToken, polymarketSlugFor, readPolymarketConsensus } from './polymarketConsensus'
+import { parseBucketBounds, polymarketPeriodToken, polymarketSlugFor, readPolymarketConsensus } from '@capabilities/event-watch'
 
 /**
  * 2026-11-14 真盘口（裁到用得到的那几个字段）。取数方式是**按 slug 直接查**

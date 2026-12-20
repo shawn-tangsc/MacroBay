@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { pushAfterFound } from './marketCalendarWebBackfillPush'
+import { pushAfterFound } from '@capabilities/event-watch'
 
 /**
  * **补值不做任何推送**（用户 2026-12-15：「补值最多补往前一个月，而且不做任何推送」）。

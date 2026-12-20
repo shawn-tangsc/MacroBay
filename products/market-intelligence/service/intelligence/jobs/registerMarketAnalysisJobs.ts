@@ -8,7 +8,7 @@ import { analysisSlotTickPolicy } from '@capabilities/market-open'
 import { freezeFailureReasonCodeOf } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
-import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
+import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 
 export const marketAnalysisJobPolicy = Object.freeze({

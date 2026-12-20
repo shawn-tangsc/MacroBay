@@ -11,7 +11,7 @@ import type { MacroCalendarRepository } from '@capabilities/event-watch'
 import { createMacroCalendarRepository } from '@capabilities/event-watch'
 import { createMacroCalendarEvidenceStore } from '@capabilities/event-watch'
 import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
-import { createMacroCalendarSchedulePersistenceService } from './macroCalendarSchedulePersistenceService'
+import { createMacroCalendarSchedulePersistenceService } from '@capabilities/event-watch'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 
 const testDirectories: string[] = []

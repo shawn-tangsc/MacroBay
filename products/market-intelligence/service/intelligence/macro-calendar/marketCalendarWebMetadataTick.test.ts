@@ -1,9 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
+import { createMacroCalendarReleaseTimeOverrideStore } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { oxDivisionTaskKeyOf, runWebMetadataTick, storeEventKeyOf, validateTimeEvidence } from './marketCalendarWebMetadataTick'
+import { oxDivisionTaskKeyOf, runWebMetadataTick, storeEventKeyOf, validateTimeEvidence } from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import { createOxDivisionMemberStore } from '@capabilities/event-watch'
 import type { OxDivisionMember } from '@capabilities/event-watch/browser'

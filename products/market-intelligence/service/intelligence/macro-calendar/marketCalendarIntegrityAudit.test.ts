@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketCalendarCodeTable } from '@capabilities/event-watch'
 import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
-import { auditCalendarIntegrity, calendarIntegrityGaps } from './marketCalendarIntegrityAudit'
+import { auditCalendarIntegrity, calendarIntegrityGaps } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**

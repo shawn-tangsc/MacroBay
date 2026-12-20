@@ -9,7 +9,7 @@ import {
   notifyCalendarRefreshFailed,
   readerCalendarDay,
   CALENDAR_REFRESH_NO_CODE_VARIANT
-} from './marketCalendarRefreshNotifier'
+} from '@capabilities/event-watch'
 
 const EVENT = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.calendarRefreshFailed
 const occurredAt = '2026-11-11T08:30:00.000Z'

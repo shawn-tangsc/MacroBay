@@ -1,7 +1,7 @@
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
 import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
-import { createWebMetadataAnalystFromSearch } from '../intelligence/macro-calendar/marketCalendarWebMetadataAnalyst'
-import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
+import { createWebMetadataAnalystFromSearch } from '@capabilities/event-watch'
+import type { WebMetadataAnalyst } from '@capabilities/event-watch'
 import { releaseSearchAccessFromHooks } from '@capabilities/event-watch'
 
 /**

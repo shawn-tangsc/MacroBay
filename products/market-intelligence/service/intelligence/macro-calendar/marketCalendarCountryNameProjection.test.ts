@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
-import { createMarketCalendarPublicQueryService } from './0xrouter-calendar/marketCalendarPublicQueryService'
+import { createMarketCalendarPublicQueryService } from '@capabilities/event-watch'
 import type { MarketCollectionContext } from '@capabilities/event-watch'
 import { parseNarwhalCalendarPage } from '@capabilities/event-watch'
 import { narwhalObservationBatches } from '@capabilities/event-watch'

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createZodiacHall, createZodiacHallWriter, zodiacHallWorkIdOf, type ZodiacHallEntry } from './zodiacHallIndex'
-import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
+import { recordWebBackfillHallEntry } from '@capabilities/event-watch'
 
 /**
  * 殿的薄索引：**只回答谁、哪一场、做成没做成、是不是重做**。

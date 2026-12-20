@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MacroCalendarProviderId } from '@capabilities/event-watch'
-import { createMacroCalendarCollectionService } from './macroCalendarCollectionService'
-import type { MacroCalendarHttpResult } from './macroCalendarHttpClient'
+import { createMacroCalendarCollectionService } from '@capabilities/event-watch'
+import type { MacroCalendarHttpResult } from '@capabilities/event-watch'
 import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-04T00:00:00.000Z'

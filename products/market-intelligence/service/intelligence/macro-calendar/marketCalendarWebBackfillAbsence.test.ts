@@ -2,11 +2,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { enqueueWebMetadata, ensureWebMetadataTable } from './marketCalendarWebMetadata'
+import { enqueueWebMetadata, ensureWebMetadataTable } from '@capabilities/event-watch'
 import { ensureWebBackfillTables } from '@capabilities/event-watch'
 import {
   isRetryableAbsence, requeueWebBackfillAbsences, webBackfillTerminalResult
-} from './marketCalendarWebBackfillAbsence'
+} from '@capabilities/event-watch'
 
 /**
  * **「没手段」是可重试态、`attempts-exhausted` 才是终态**（2026-12-10 真机）：

@@ -2,8 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
-import { measureMonthlyDiff, replayOfficialHistoryIntoStandardTable } from './marketCalendarOfficialHistoryReplay'
-import { normalizeCalendarStandardRows } from './marketCalendarStartupNormalization'
+import { measureMonthlyDiff, replayOfficialHistoryIntoStandardTable } from '@capabilities/event-watch'
+import { normalizeCalendarStandardRows } from '@capabilities/event-watch'
 
 /** 一张最小的修订表副本：两族指标 + 一场 FOMC，日期跨 2021 与 2026。 */
 function revisionsDatabase(): DatabaseSync {
@@ -122,7 +122,7 @@ describe('官方历史回放（S1）', () => {
 
 describe('启动时幂等回放（判据是差集，不是迁移标记）', () => {
   it('第一次跑回放；差集为空就跳过，不再写迁移标记', async () => {
-    const { ensureOfficialHistoryReplayed, officialHistoryReplayPolicy } = await import('./marketCalendarOfficialHistoryReplay')
+    const { ensureOfficialHistoryReplayed, officialHistoryReplayPolicy } = await import('@capabilities/event-watch')
     const database = revisionsDatabase()
     ensureCalendarStandardTables(database)
     database.exec('create table if not exists mi_macro_calendar_migrations (version integer primary key)')
@@ -138,7 +138,7 @@ describe('启动时幂等回放（判据是差集，不是迁移标记）', () =
   })
 
   it('回放过之后新到的一条历史修订照样回放（旧代码被标记挡住）', async () => {
-    const { ensureOfficialHistoryReplayed } = await import('./marketCalendarOfficialHistoryReplay')
+    const { ensureOfficialHistoryReplayed } = await import('@capabilities/event-watch')
     const database = revisionsDatabase()
     ensureCalendarStandardTables(database)
     database.exec('create table if not exists mi_macro_calendar_migrations (version integer primary key)')

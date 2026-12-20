@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun } from '@capabilities/briefing/browser'
 import type { SignalTriggerLedgerState } from '@platform/ai/analysis-run/run/signalAnalysisState'
-import { calendarReleaseRunOutcome } from './calendarReleaseRunOutcome'
+import { calendarReleaseRunOutcome } from '@capabilities/event-watch'
 
 /**
  * 「跑成没成」这一层：账本行与运行行合起来才是答案。

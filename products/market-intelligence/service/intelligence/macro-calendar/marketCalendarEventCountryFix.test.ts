@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { eventCountryFixes, fixCalendarEventCountries } from './marketCalendarEventCountryFix'
+import { eventCountryFixes, fixCalendarEventCountries } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**

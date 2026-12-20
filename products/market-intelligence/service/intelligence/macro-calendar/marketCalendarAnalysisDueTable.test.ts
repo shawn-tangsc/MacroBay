@@ -10,7 +10,7 @@ import {
   decideReviewAction,
   marketCalendarAnalysisDuePolicy,
   marketCalendarAnalysisReleaseKey
-} from './marketCalendarAnalysisDueTable'
+} from '@capabilities/event-watch'
 
 const releasedAt = '2026-11-27T13:30:00.000Z'
 const key = marketCalendarAnalysisReleaseKey({

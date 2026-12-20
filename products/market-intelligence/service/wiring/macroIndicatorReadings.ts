@@ -2,15 +2,15 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { createMacroIndicatorReadService } from '../intelligence/macro-calendar/macroIndicatorReadService'
-import { readMacroIndicatorCardGap } from '../intelligence/macro-calendar/macroIndicatorCardGapRead'
-import { registerMacroIndicatorIpc } from '../intelligence/macro-calendar/ipc/registerMacroIndicatorIpc'
+import { createMacroIndicatorReadService } from '@capabilities/event-watch'
+import { readMacroIndicatorCardGap } from '@capabilities/event-watch'
+import { registerMacroIndicatorIpc } from '@capabilities/event-watch'
 import {
   createFredObservationsFetcher, readFredIndicatorYoY, type FredObservationsFetcher
 } from '@capabilities/event-watch/browser'
 import { readNextReleaseForMetric } from '@capabilities/event-watch'
-import { readStandardActuals } from '../intelligence/macro-calendar/macroIndicatorStandardActuals'
-import { readPolymarketConsensus } from '../intelligence/macro-calendar/polymarketConsensus'
+import { readStandardActuals } from '@capabilities/event-watch'
+import { readPolymarketConsensus } from '@capabilities/event-watch'
 import type { MacroCalendarRepository } from '@capabilities/event-watch'
 
 /**

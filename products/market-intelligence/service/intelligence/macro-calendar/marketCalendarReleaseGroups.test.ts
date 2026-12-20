@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketCalendarReleaseGroupByMetricKey as groupOf, isPolicyRateDecisionKey,
   marketCalendarReleaseGroupPrimary as primaryOf, tierOf, tierOfMetricKey } from '@capabilities/event-watch'
-import { tierCoverageOf, untieredByDesign } from './marketCalendarTierCoverage'
+import { tierCoverageOf, untieredByDesign } from '@capabilities/event-watch'
 
 /** 数据常量守卫：一个码一个组；每个组恰好一个主测度且属于该组。 */
 describe('发布组常量', () => {

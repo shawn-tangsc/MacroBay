@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { officialSourceBackfillEligibility, resolveOfficialSource, shouldBackfillOfficialSource, type OfficialSourceOverride }
-  from './macroCalendarOfficialSourceOverrides'
+  from '@capabilities/event-watch'
 
 /**
  * **C：官网补齐的读侧优先级**（Chief 契约 §4）。

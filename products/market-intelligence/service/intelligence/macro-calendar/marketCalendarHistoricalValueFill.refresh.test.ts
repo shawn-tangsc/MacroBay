@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { fillHistoricalReleaseValues, reconcileReleaseSeriesValues, repairNumericAdmission } from './marketCalendarHistoricalValueFill'
+import { fillHistoricalReleaseValues, reconcileReleaseSeriesValues, repairNumericAdmission } from '@capabilities/event-watch'
 
 const now = '2026-11-25T14:10:00.000Z'
 

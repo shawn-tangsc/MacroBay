@@ -22,7 +22,7 @@ const time = '2026-09-10T01:00:00.000Z'
 
 it('hands a page row its value identity through the live composition', async () => {
   expect(existsSync(new URL('./zeroXRouterCalendarManualRuntime.ts', import.meta.url))).toBe(true)
-  const { createStoredManualCalendar, createZeroXRouterCalendarManualRuntime } = await import('./zeroXRouterCalendarManualRuntime')
+  const { createStoredManualCalendar, createZeroXRouterCalendarManualRuntime } = await import('@capabilities/event-watch')
   const { createMacroCalendarEvidenceStore } = await import('@capabilities/event-watch')
   const directory = mkdtempSync(join(tmpdir(), 'mc-wiring-'))
   const storage = createMacroCalendarSqlite(join(directory, 'calendar.sqlite'))

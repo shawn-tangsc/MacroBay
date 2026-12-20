@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMonthFallbackLogGate, monthFallbackLogIntervalMs } from './monthFallbackLogGate'
+import { createMonthFallbackLogGate, monthFallbackLogIntervalMs } from '@capabilities/event-watch'
 
 /**
  * 回落日志的闸门（Chief 2026-12-10）：**同一个月的回落一分钟最多记一条**。

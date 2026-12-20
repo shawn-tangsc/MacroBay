@@ -15,11 +15,13 @@ import {
   registerStreamLinePort,
 } from '@capabilities/event-watch/browser'
 
-import { notifyCalendarRefreshFailed } from '../macro-calendar/0xrouter-calendar/marketCalendarRefreshNotifier'
+import { notifyCalendarRefreshFailed } from '@capabilities/event-watch'
 import { notifyMacroEventLandings } from '@capabilities/event-watch'
-import { beginCalendarCollectionStreamLine } from '../macro-calendar/macroCalendarCollectionStreamLine'
+import { beginCalendarCollectionStreamLine } from '@capabilities/event-watch'
 import { notificationAuthorOf } from '../../../productNotifications'
-import { calendarNotificationSentence } from '../macro-calendar/calendarNotificationCopy'
+import { calendarTableNotificationSentence as calendarNotificationSentence } from '@capabilities/event-watch'
+import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { beginSourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
 
 export function installLegacyCalendarPorts(): void {
   registerCalendarNotifyPort({
@@ -42,7 +44,10 @@ export function installLegacyCalendarPorts(): void {
   })
   registerStreamLinePort({
     collectionLine: (input) => {
-      const stream = beginCalendarCollectionStreamLine(input.sourceId)
+      const stream = beginCalendarCollectionStreamLine(input.sourceId, {
+        resolveSourceName: (language, key) => resolveProductTextKey(language, key),
+        beginSourceCollectionStreamLine: (streamInput) => beginSourceCollectionStreamLine(streamInput)
+      })
       if (input.outcome === 'completed') {
         stream.finish(input.added === undefined ? {} : { counts: { appended: input.added } })
         return

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { codeTableReasonSets, marketCalendarCodeTable, validateCodeTableRows } from '@capabilities/event-watch'
-import { resolveCalendarCode } from './marketCalendarCodeLookup'
+import { resolveCalendarCode } from '@capabilities/event-watch'
 import { zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
 import { zeroXRouterSourceMetricMappings } from '@capabilities/event-watch'
 import { germanSourceMetricMappings } from '@capabilities/event-watch'

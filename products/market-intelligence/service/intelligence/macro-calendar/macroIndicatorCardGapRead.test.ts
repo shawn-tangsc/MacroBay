@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { readMacroIndicatorCardGap } from './macroIndicatorCardGapRead'
+import { readMacroIndicatorCardGap } from '@capabilities/event-watch'
 
 /**
  * 「这一格为什么没有数」的只读取数（产品 41 号文，Chief 2026-11-19）。

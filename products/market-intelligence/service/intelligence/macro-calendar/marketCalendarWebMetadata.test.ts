@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
+import { createMacroCalendarReleaseTimeOverrideStore } from '@capabilities/event-watch'
 import { standardRowToMarketEvent } from '@capabilities/event-watch'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, writeWebBackfillReleaseTime
-} from './marketCalendarWebMetadata'
+} from '@capabilities/event-watch'
 
 /**
  * **B：时间补齐**（Chief 契约 §3，用户 2026-12-10 第③句）。

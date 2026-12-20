@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { normalizeCalendarCountryCodes } from './marketCalendarCountryNormalization'
+import { normalizeCalendarCountryCodes } from '@capabilities/event-watch'
 import { normalizeSourcePeriodsByShape } from '@capabilities/event-watch'
 import { periodFromSourceTitle } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'

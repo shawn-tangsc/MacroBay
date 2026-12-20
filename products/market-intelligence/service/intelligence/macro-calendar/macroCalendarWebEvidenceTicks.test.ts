@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ensureWebBackfillTables } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
-import { createWebEvidenceTicks } from './macroCalendarWebEvidenceTicks'
+import { createWebEvidenceTicks } from '@capabilities/event-watch'
 
 /**
  * **值回补这一支的殿行（W7）必须真的写**（2026-12-12 真机抓到的缺口）。

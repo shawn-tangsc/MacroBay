@@ -10,7 +10,7 @@ import { createMacroCalendarRepository } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
 import { getMacroCalendarEvidenceSourceDescriptor } from '@capabilities/event-watch'
-import { createCalendarStorageSnapshotService } from './macroCalendarStorageSnapshotService'
+import { createCalendarStorageSnapshotService } from '@capabilities/event-watch'
 
 const cleanup: Array<() => void> = []
 afterEach(() => cleanup.splice(0).reverse().forEach(dispose => dispose()))

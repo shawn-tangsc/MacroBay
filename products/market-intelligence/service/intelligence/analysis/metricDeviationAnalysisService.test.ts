@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { MacroIndicatorDeviationFact } from '../macro-calendar/macroIndicatorDeviationFact'
+import type { MacroIndicatorDeviationFact } from '@capabilities/event-watch'
 import { createMetricDeviationAnalysisService } from '@capabilities/macro-research'
 import {
   createInMemoryMetricDeviationAnalysisStorage,

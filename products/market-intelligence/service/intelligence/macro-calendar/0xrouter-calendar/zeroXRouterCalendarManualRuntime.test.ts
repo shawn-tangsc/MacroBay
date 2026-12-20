@@ -17,7 +17,7 @@ async function setup(options: { enabled?: boolean; hasCredential?: boolean; evid
   gate?: Promise<void>; data?: unknown[]; failEndpoint?: string; pressure?: boolean; monotonicNow?: () => number
   triggerResult?: 'triggered' | 'running' | 'failed' } = {}) {
   expect(existsSync(new URL('./zeroXRouterCalendarManualRuntime.ts', import.meta.url)), 'manual composition is implemented').toBe(true)
-  const { createZeroXRouterCalendarManualRuntime } = await import('./zeroXRouterCalendarManualRuntime')
+  const { createZeroXRouterCalendarManualRuntime } = await import('@capabilities/event-watch')
   const directory = mkdtempSync(join(tmpdir(), 'mc-v1-manual-'))
   const database = new DatabaseSync(join(directory, 'calendar.sqlite'))
   const queue = createSourceRequestGovernanceQueue({ now: () => Date.parse(clock) })
@@ -171,7 +171,7 @@ describe('MC-V1 manual archive and SQLite composition', () => {
   // 触发点在采集侧，不在分析闸门里：这条用例**没有装配任何分析运行时**，刷新一次就该说一次。
   // 如果有人把提交点挪回分析闸门，这条会变红——这就是「把解耦丢掉」的反向用例。
   it('announces a release as soon as the calendar collects it, with no analysis run at all', async () => {
-    const { createStoredManualCalendar } = await import('./zeroXRouterCalendarManualRuntime')
+    const { createStoredManualCalendar } = await import('@capabilities/event-watch')
     const directory = mkdtempSync(join(tmpdir(), 'mc-v1-landed-'))
     const filePath = join(directory, 'calendar.sqlite')
     const database = new DatabaseSync(filePath)
@@ -208,7 +208,7 @@ describe('MC-V1 manual archive and SQLite composition', () => {
   })
   // 只挪触发点、不放松筛选：到点了、也有公布值，但跟预期一致 —— 签字表里这是「常规发布」，不发。
   it('stays quiet for a planned release that landed on consensus', async () => {
-    const { createStoredManualCalendar } = await import('./zeroXRouterCalendarManualRuntime')
+    const { createStoredManualCalendar } = await import('@capabilities/event-watch')
     const directory = mkdtempSync(join(tmpdir(), 'mc-v1-quiet-'))
     const filePath = join(directory, 'calendar.sqlite')
     const database = new DatabaseSync(filePath)
@@ -237,8 +237,8 @@ describe('MC-V1 manual archive and SQLite composition', () => {
     expect(h.database.prepare('select count(*) as n from mi_macro_calendar_market_event_collections').get()?.n).toBe(0)
   })
   it('persists twenty sequential manual cycles across disposal and database reopen without automatic requests', async () => {
-    const { createZeroXRouterCalendarManualRuntime } = await import('./zeroXRouterCalendarManualRuntime')
-    const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+    const { createZeroXRouterCalendarManualRuntime } = await import('@capabilities/event-watch')
+    const { createMarketCalendarPublicQueryService } = await import('@capabilities/event-watch')
     const directory = mkdtempSync(join(tmpdir(), 'mc-v1-twenty-cycles-'))
     const path = join(directory, 'calendar.sqlite')
     const rawRecords = createRawRecordStore()

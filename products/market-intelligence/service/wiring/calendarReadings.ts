@@ -34,7 +34,7 @@ import { calendarBroadcastReadout, type CalendarBroadcastReadout } from '@capabi
 import {
   retryCalendarBroadcastBatch, type CalendarBroadcastRetryResult, type CalendarBroadcastRetryTarget
 } from '@capabilities/event-watch'
-import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
+import { registerCalendarIntegrityJob } from '@capabilities/event-watch'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer } from '@capabilities/event-watch'
 
 import type { CalendarReminderSettingsStore } from '@capabilities/event-watch'

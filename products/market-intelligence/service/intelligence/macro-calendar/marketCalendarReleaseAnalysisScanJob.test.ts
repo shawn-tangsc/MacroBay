@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMarketCalendarAnalysisDueTable } from './marketCalendarAnalysisDueTable'
-import { scanMarketCalendarReleaseAnalysis } from './marketCalendarReleaseAnalysisScanJob'
-import { calendarReleaseAnalysisDedupeKey } from './calendarReleaseAnalysisIdentity'
+import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
+import { scanMarketCalendarReleaseAnalysis } from '@capabilities/event-watch'
+import { calendarReleaseAnalysisDedupeKey } from '@capabilities/event-watch'
 
 /**
  * 到点扫描：一分钟一拍，只查待跑小表。

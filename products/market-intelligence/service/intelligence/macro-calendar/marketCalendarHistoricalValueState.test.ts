@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { fillHistoricalReleaseValues } from './marketCalendarHistoricalValueFill'
+import { fillHistoricalReleaseValues } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**

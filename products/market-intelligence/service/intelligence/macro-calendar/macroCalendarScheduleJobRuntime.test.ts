@@ -7,7 +7,7 @@ import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/run
 import { macroCalendarTransportPolicy } from '@capabilities/event-watch'
 import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { enqueueWebMetadata } from './marketCalendarWebMetadata'
+import { enqueueWebMetadata } from '@capabilities/event-watch'
 import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 
 /** 这些用例靠「到点 / 未过期」判断，写死日期会随时间腐烂：用相对现在的时间。 */

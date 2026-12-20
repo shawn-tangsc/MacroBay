@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   calendarValueFilledJudgePolicy, calendarValueFilledJudgePrompt, calendarValueFilledRuleBlock,
   buildCalendarValueFilledRequest, parseCalendarValueFilledJudgement, renderCalendarValueFilledNotification
-} from './calendarValueFilledJudge'
+} from '@capabilities/event-watch'
 
 /**
  * 「该不该推」由丑牛自己判断（用户 2026-12-11）：一次短问、输出 push/skip + 一句具体理由。

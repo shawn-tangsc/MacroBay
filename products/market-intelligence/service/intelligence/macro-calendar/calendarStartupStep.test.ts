@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { runCalendarStartupStep } from './calendarStartupStep'
+import { runCalendarStartupStep } from '@capabilities/event-watch'
 
 /**
  * **一步失败不许把后面的步骤一起带停**（2026-12-15 真库）。

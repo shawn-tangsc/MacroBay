@@ -7,7 +7,7 @@ import { derivePublishWindow } from '@capabilities/event-watch'
 import { backfillStandardRowsFromObservations } from '@capabilities/event-watch'
 import { zeroXRouterSourceMetricMappings } from '@capabilities/event-watch'
 import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
-import { normalizeCalendarStandardRows } from './marketCalendarStartupNormalization'
+import { normalizeCalendarStandardRows } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**

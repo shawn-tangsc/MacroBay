@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceProductManifest } from '../../../../product.manifest'
-import { MACRO_INDICATOR_IPC_METHODS, registerMacroIndicatorIpc } from './registerMacroIndicatorIpc'
+import { MACRO_INDICATOR_IPC_METHODS, registerMacroIndicatorIpc } from '@capabilities/event-watch'
 import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
 
 type Handler = (payload: unknown) => unknown | Promise<unknown>

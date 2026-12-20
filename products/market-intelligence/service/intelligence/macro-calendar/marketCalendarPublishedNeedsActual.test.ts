@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { reconcileExpiredReleaseStatuses } from './marketCalendarReleaseStatusReconcile'
+import { reconcileExpiredReleaseStatuses } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { tierCoverageOf, unregisteredHighImportanceIndicators, untieredByDesign }
-  from './marketCalendarTierCoverage'
+  from '@capabilities/event-watch'
 import { marketCalendarTierByMetricKey } from '@capabilities/event-watch'
 
 /**

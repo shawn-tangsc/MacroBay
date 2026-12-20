@@ -4,7 +4,7 @@ import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
 import { germanSourceMetricMappings } from '@capabilities/event-watch'
 import { marketCalendarCodeTable } from '@capabilities/event-watch'
 import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
-import { pendingProductCodePairs } from './marketCalendarPendingProductCodePairs'
+import { pendingProductCodePairs } from '@capabilities/event-watch'
 import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
 
 /**

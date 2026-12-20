@@ -8,9 +8,15 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
-import { sourceCollectionActorOf } from './sourceCollectionStreamLine'
-import { resetHallStreamLanguageForTests } from '@capabilities/event-watch'
-import { beginCalendarCollectionStreamLine } from '../macro-calendar/macroCalendarCollectionStreamLine'
+import { sourceCollectionActorOf, beginSourceCollectionStreamLine } from './sourceCollectionStreamLine'
+import { beginCalendarCollectionStreamLine, resetHallStreamLanguageForTests } from '@capabilities/event-watch'
+import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+
+/** 产品装配原先的注入壳：源名走产品文案表，流水行走采集底座。 */
+const beginCalendarStream = (sourceId: string) => beginCalendarCollectionStreamLine(sourceId, {
+  resolveSourceName: (language, key) => resolveProductTextKey(language, key),
+  beginSourceCollectionStreamLine: (input) => beginSourceCollectionStreamLine(input)
+})
 
 /**
  * 定时采集只进 zsh 流水、不进任务列表（用户 2026-12-18 口径）：
@@ -153,7 +159,7 @@ describe('日历源（丑牛）：每源每轮一行，源名取设置表，不�
   it('完成：丑牛 · 定时采集 · 源名 · 完成；不写工作记录', () => {
     resetHallStreamForTests()
     const { store } = freshStore()
-    beginCalendarCollectionStreamLine('macro-calendar-fed').finish()
+    beginCalendarStream('macro-calendar-fed').finish()
     const lines = readHallLines()
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({ routine: true })
@@ -165,7 +171,7 @@ describe('日历源（丑牛）：每源每轮一行，源名取设置表，不�
 
   it('有计数时带新增条数；同一轮重复结算只写一行', () => {
     resetHallStreamForTests()
-    const stream = beginCalendarCollectionStreamLine('macro-calendar-0xrouter-economic-data')
+    const stream = beginCalendarStream('macro-calendar-0xrouter-economic-data')
     stream.finish({ counts: { appended: 3 } })
     stream.finish({ counts: { appended: 9 } })
     stream.fail({ reason: 'late failure' })
@@ -176,7 +182,7 @@ describe('日历源（丑牛）：每源每轮一行，源名取设置表，不�
 
   it('失败：只有状态词是 failure 段，理由里出现同一个词不误染', () => {
     resetHallStreamForTests()
-    beginCalendarCollectionStreamLine('macro-calendar-bea').fail({ reason: '上游失败: 超时' })
+    beginCalendarStream('macro-calendar-bea').fail({ reason: '上游失败: 超时' })
     const line = readHallLines()[0]!
     expect(line.routine).toBe(true)
     expect(line.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
@@ -187,7 +193,7 @@ describe('日历源（丑牛）：每源每轮一行，源名取设置表，不�
   it('跳过/已停用：有对应行与原因，不写工作记录，也不染失败红', () => {
     resetHallStreamForTests()
     const { store } = freshStore()
-    beginCalendarCollectionStreamLine('macro-calendar-narwhal-holidays').skip({ reasonCode: 'reader-disabled' })
+    beginCalendarStream('macro-calendar-narwhal-holidays').skip({ reasonCode: 'reader-disabled' })
     const line = readHallLines()[0]!
     expect(line.routine).toBe(true)
     expect(line.text).toBe('丑牛 · 定时采集 · Narwhal 休市日历 · 已跳过 · 这个数据源已停用')

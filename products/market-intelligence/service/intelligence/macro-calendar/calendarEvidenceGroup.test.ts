@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   CALENDAR_EVIDENCE_GROUP_PREFIX, EVIDENCE_GROUP_NOTICE_MAX_CHARS, evidenceGroupMembers,
   evidenceGroupNameOf, requestEvidenceGroup
-} from './calendarEvidenceGroup'
+} from '@capabilities/event-watch'
 import { GROUP_NAME_TITLE_MAX_CHARS } from '@platform/ai/agent/capabilities/group'
 
 /**

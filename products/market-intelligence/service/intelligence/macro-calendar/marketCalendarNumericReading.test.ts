@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   annualizeCalendarNumeric, annualizationMultiplier, compareCalendarNumeric, readCalendarNumeric
-} from './marketCalendarNumericReading'
+} from '@capabilities/event-watch'
 
 /**
  * 数值化 N3（方案 `macro-calendar-numeric-values-plan.md` §3 / §5）：**读侧只认数值列**。

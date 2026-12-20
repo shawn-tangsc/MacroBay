@@ -13,7 +13,7 @@ const asOf = '2026-09-10T02:00:00.000Z'
 const query = { month: scope.month, locale: 'zh', asOf }
 async function setup(readRefreshAttempt?: (scope: unknown, kind: string) => { state: 'failed'; attemptedAt: string } | undefined) {
   expect(existsSync(new URL('./marketCalendarPublicQueryService.ts', import.meta.url))).toBe(true)
-  const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+  const { createMarketCalendarPublicQueryService } = await import('@capabilities/event-watch')
   const database = new DatabaseSync(':memory:'); databases.push(database)
   let detectedAt = '2026-09-10T00:00:00.000Z'
   let descriptorId: string = scope.descriptorId
@@ -203,7 +203,7 @@ describe('multi-version identities are normal, not a warning', () => {
       month: '2026-09', locale: 'zh', asOf, limit: 10 })
     if (real.state !== 'succeeded' || !real.rows[0]) throw new Error('expected a stored row')
     const duplicate = { ...real.rows[0], observation_id: 'duplicate-in-batch' }
-    const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+    const { createMarketCalendarPublicQueryService } = await import('@capabilities/event-watch')
     const service = createMarketCalendarPublicQueryService({ repository: { ...h.repository,
       listObservationStates: () => ({ state: 'succeeded' as const, rows: [real.rows[0]!, duplicate], nextCursor: undefined }) } as never })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)

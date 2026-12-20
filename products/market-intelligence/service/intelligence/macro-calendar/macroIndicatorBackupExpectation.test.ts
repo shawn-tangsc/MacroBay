@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { macroIndicatorBackupExpectationSources, backupExpectationIndicatorIdOf } from './macroIndicatorBackupExpectationSources'
+import { macroIndicatorBackupExpectationSources, backupExpectationIndicatorIdOf } from '@capabilities/event-watch'
 import { applyBackupExpectation, type MacroIndicatorBackupExpectation, type MacroIndicatorCardFact } from '@capabilities/event-watch'
 import { formatIndicatorCardValue } from '@capabilities/event-watch'
 

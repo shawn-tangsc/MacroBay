@@ -8,8 +8,8 @@ import {
   releaseTimeBackfillDurations, remainingAttempts, valueBackfillDurations
 } from '@capabilities/event-watch'
 import { webBackfillScope } from '@capabilities/event-watch'
-import { webMetadataPolicy } from './marketCalendarWebMetadata'
-import { webMetadataTickPolicy } from './marketCalendarWebMetadataTick'
+import { webMetadataPolicy } from '@capabilities/event-watch'
+import { webMetadataTickPolicy } from '@capabilities/event-watch'
 
 /**
  * **时长表只在一处定义**（用户 2026-12-10 批准，Chief 定稿）：六条任务各自的「开始 / 间隔 / 上限 / 结束」

@@ -11,7 +11,7 @@ import {
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { calendarInterpretationNotifTitle, renderCalendarInterpretationNotification }
   from '@capabilities/event-watch'
-import { calendarValueFilledNotifTitle, renderCalendarValueFilledNotification } from './calendarValueFilledJudge'
+import { calendarValueFilledNotifTitle, renderCalendarValueFilledNotification } from '@capabilities/event-watch'
 import { installLegacyCalendarPorts } from '../application/calendarPortBindings'
 
 installLegacyCalendarPorts()

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideStore, type MacroCalendarReleaseTimeOverride } from './macroCalendarReleaseTimeOverrideStore'
+import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideStore, type MacroCalendarReleaseTimeOverride } from '@capabilities/event-watch'
 
 function memoryStorage(seed: readonly MacroCalendarReleaseTimeOverride[] = []) {
   let rows = [...seed]

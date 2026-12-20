@@ -8,14 +8,14 @@ import { calendarNumericJsonFor } from '@capabilities/event-watch/browser'
 import { calendarNumericUnitHintForMetricKey } from '@capabilities/event-watch/browser'
 import { ensureCalendarStandardTables, recordCalendarUnmapped } from '@capabilities/event-watch/browser'
 import { promoteSourceIdentities } from '@capabilities/event-watch'
-import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
+import { recomputeUnmappedReasons } from '@capabilities/event-watch'
 import type { JobRuntime } from '@platform/jobs'
 import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'
 import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
 
 import type { MacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
-import { requeueWebBackfillAbsences } from '../intelligence/macro-calendar/marketCalendarWebBackfillAbsence'
+import { requeueWebBackfillAbsences } from '@capabilities/event-watch'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 
 /**

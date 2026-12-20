@@ -9,10 +9,10 @@ import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { createWebBackfillAnalystFromLookup }
-  from '../intelligence/macro-calendar/marketCalendarWebBackfillLookup'
-import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/calendarValueFilledJudge'
+  from '@capabilities/event-watch'
+import { createCalendarValueFilledJudge } from '@capabilities/event-watch'
 import type { WebBackfillPushDeps }
-  from '../intelligence/macro-calendar/marketCalendarWebBackfillDispatch'
+  from '@capabilities/event-watch'
 import type { CalendarReleaseValueLookup }
   from '@capabilities/event-watch'
 
@@ -36,16 +36,16 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * **时间补齐的检索口**（用户 2026-12-10 第③句）：拿到官方页上的「几点公布」。
    * 与值回补同一套 hooks 与开关；没接线就整条不跑（不静默失败，也不把每一行记成「查不到」）。
    */
-  webMetadataAnalyst?: import('../intelligence/macro-calendar/marketCalendarWebMetadataTick').WebMetadataAnalyst
+  webMetadataAnalyst?: import('@capabilities/event-watch').WebMetadataAnalyst
   /** 殿读的那个库（分析库）：W7 取证行写它——按日历库自建会让殿一行都读不到。 */
   workLogWrites?: Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites']
   /** 发布时刻覆盖层的**存储**（时间补齐写回它）。 */
-  releaseTimeOverrides?: import('../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
+  releaseTimeOverrides?: import('@capabilities/event-watch').MacroCalendarReleaseTimeOverrideStore
   /**
    * 覆盖层的**内存视图**（渲染层读的就是它）：网上补录写完必须 `apply` 一次，否则这条时刻
    * 会「存上了、界面上看不到」，一直等到下次启动才出现（手填那条路已经是这么做的）。
    */
-  releaseTimeOverrideCache?: Pick<import('../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore')
+  releaseTimeOverrideCache?: Pick<import('@capabilities/event-watch')
     .MacroCalendarReleaseTimeOverrideCache, 'apply'>
   /**
    * **小弟实体**（Chief 2026-12-10）：主进程只建一份，装配根（`bootstrap`）把同一个实例交进来。
@@ -124,7 +124,7 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
    * 写覆盖层时同时推内存视图：写入口仍是那一处 `store.set`，这里只多做一步 `apply`——
    * 与读者手填那条路同款（`macroCalendarWriteActions.setReleaseTime`），避免两套写法。
    */
-  const storeWithCache: import('../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore')
+  const storeWithCache: import('@capabilities/event-watch')
     .MacroCalendarReleaseTimeOverrideStore | undefined = overrideStore === undefined ? undefined : {
       list: () => overrideStore.list(),
       get: (eventKey: string) => overrideStore.get(eventKey),

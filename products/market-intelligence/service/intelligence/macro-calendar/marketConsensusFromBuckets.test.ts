@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkConsensusCandidate, weightedMedianFromBuckets, type ConsensusBucket } from './marketConsensusFromBuckets'
+import { checkConsensusCandidate, weightedMedianFromBuckets, type ConsensusBucket } from '@capabilities/event-watch'
 
 /** 2026-11-13 实测的真盘口（核心 PCE 年率 10 月，发布 11-25）。 */
 const corePceBuckets: readonly ConsensusBucket[] = [

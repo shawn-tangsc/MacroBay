@@ -19,7 +19,7 @@ const query = { month: '2026-11', locale: 'zh', asOf }
 
 async function setup(options: Readonly<{ withLedger: boolean; standardValues?: Record<string, string>; standardProviderId?: string
   valueOverrides?: { get: (key: string) => unknown; refresh: () => Promise<boolean>; apply: () => void; remove: (key: string) => void } }>) {
-  const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+  const { createMarketCalendarPublicQueryService } = await import('@capabilities/event-watch')
   const database = new DatabaseSync(':memory:')
   databases.push(database)
   const repository = createMarketCalendarEventRepository({ database, cursorKey: Buffer.alloc(32, 1),
@@ -129,7 +129,7 @@ it('says the whole month is unavailable when the standard table cannot be read, 
     .run('FR', 'FR.CONSUMER_PRICE.NONE.MOM', '2026-11', '2026-11-27', JSON.stringify({ consensus: '-0.4%', actual: '0.1%' }), '2026-11-27T08:10:00.000Z')
 
   const logs: Array<{ level: string; event: string; fields?: Record<string, unknown> }> = []
-  const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+  const { createMarketCalendarPublicQueryService } = await import('@capabilities/event-watch')
   const { readStandardProjectionFrom } = await import('@capabilities/event-watch')
   const service = createMarketCalendarPublicQueryService({
     repository: repository as never,

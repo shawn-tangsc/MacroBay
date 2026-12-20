@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createInMemoryMacroCalendarProviderHealthStorage, createMacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
+import { createInMemoryMacroCalendarProviderHealthStorage, createMacroCalendarProviderHealthStore } from '@capabilities/event-watch'
 
 describe('macroCalendarProviderHealthStore', () => {
   it('persists current state and material history through store recreation', async () => {

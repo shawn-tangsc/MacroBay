@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { fixFomcEventTypes } from './marketCalendarFomcEventTypeFix'
+import { fixFomcEventTypes } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**

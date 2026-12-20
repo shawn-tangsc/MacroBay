@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
-import { createMacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
+import { createMacroCalendarScheduleHealthService } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-04T00:00:00.000Z'
 const fed = getMacroCalendarOfficialSourceDescriptor('macro-calendar-fed-schedule')!

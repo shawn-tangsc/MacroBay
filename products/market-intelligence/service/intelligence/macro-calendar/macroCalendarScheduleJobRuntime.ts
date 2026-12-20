@@ -1,11 +1,13 @@
 /** 产品旧路径转发壳（2026-12-20）：日历域实现已迁入 `capabilities/event-watch/macro-calendar/`。 */
 import {
+  beginCalendarCollectionStreamLine,
   createMacroCalendarScheduleJobRuntime as createCapabilityScheduleJobRuntime,
   macroCalendarScheduleJobPolicy
 } from '@capabilities/event-watch'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
-import { beginCalendarCollectionStreamLine } from './macroCalendarCollectionStreamLine'
+import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { beginSourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
 
 export { macroCalendarScheduleJobPolicy } from '@capabilities/event-watch'
 export type { MacroCalendarScheduleJobRuntime } from '@capabilities/event-watch'
@@ -18,6 +20,9 @@ export function createMacroCalendarScheduleJobRuntime(
     createWebMetadataWorkLog: (database) => createWorkLogWritePoints({
       database, workLog: createWorkLogStore(database)
     }),
-    beginCollectionStream: (sourceId) => beginCalendarCollectionStreamLine(sourceId)
+    beginCollectionStream: (sourceId) => beginCalendarCollectionStreamLine(sourceId, {
+      resolveSourceName: (language, key) => resolveProductTextKey(language, key),
+      beginSourceCollectionStreamLine: (input) => beginSourceCollectionStreamLine(input)
+    })
   })
 }

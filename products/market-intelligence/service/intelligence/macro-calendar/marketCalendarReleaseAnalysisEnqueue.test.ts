@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
-import { createCalendarReleaseAnalysisEnqueue } from './marketCalendarReleaseAnalysisEnqueue'
+import { createCalendarReleaseAnalysisEnqueue } from '@capabilities/event-watch'
 
 /**
  * 待跑表 → 分析入队的适配：形状由合同校验（`assertSignalRequest`），这里钉住会被静默搞坏的事。

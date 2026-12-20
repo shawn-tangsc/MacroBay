@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { calendarPeriodKeyMergePolicy, mergeMPeriodStandardRows } from './marketCalendarPeriodKeyMerge'
+import { calendarPeriodKeyMergePolicy, mergeMPeriodStandardRows } from '@capabilities/event-watch'
 import { isMPeriodKey, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 

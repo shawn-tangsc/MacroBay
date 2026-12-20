@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { getMacroCalendarOfficialSourceDescriptor } from '@capabilities/event-watch'
-import type { MacroCalendarSchedulePersistenceResult } from './macroCalendarSchedulePersistenceService'
-import { createMacroCalendarScheduleCollectionWorkflow } from './macroCalendarScheduleCollectionWorkflow'
+import type { MacroCalendarSchedulePersistenceResult } from '@capabilities/event-watch'
+import { createMacroCalendarScheduleCollectionWorkflow } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-04T00:00:00.000Z'
 const fed = getMacroCalendarOfficialSourceDescriptor('macro-calendar-fed-schedule')!

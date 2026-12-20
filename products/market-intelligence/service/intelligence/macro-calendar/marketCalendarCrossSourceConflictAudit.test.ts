@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { ensureCalendarValueRevisionTable, readCalendarValueRevisions } from '@capabilities/event-watch'
 import {
   crossSourceConflictCounts, listCrossSourceConflicts, markCrossSourceConflicts, recordCrossSourceConflict
-} from './marketCalendarCrossSourceConflictAudit'
+} from '@capabilities/event-watch'
 import { calendarPeriodProvenance } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 

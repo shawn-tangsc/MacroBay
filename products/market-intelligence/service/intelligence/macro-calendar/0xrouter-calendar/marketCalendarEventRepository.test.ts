@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe('market calendar independent observations', () => {
   it('measures manual reads, append and reopen at the accepted 256MiB measurement footprint', async (ctx) => {
-    const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+    const { createMarketCalendarPublicQueryService } = await import('@capabilities/event-watch')
     const directory = mkdtempSync(join(tmpdir(), 'mc-v1-near-cap-'))
     const path = join(directory, 'calendar.sqlite')
     let database = new DatabaseSync(path)

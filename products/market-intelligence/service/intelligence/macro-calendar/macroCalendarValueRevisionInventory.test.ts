@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
+import { createCalendarValueRevisionInventoryStateStore } from '@capabilities/event-watch'
 import { ensureCalendarValueRevisionTable, inspectCalendarValueRevisions } from '@capabilities/event-watch'
 
 /**

@@ -7,8 +7,8 @@ import { syncOfficialStandardRows } from '../intelligence/macro-calendar/marketC
 import {
   landedReleaseScope, reconcileReleaseSeriesValues,
   type ReleaseValueReconcileReport
-} from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
-import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
+} from '@capabilities/event-watch'
+import { scheduleLandedReleaseAnalysis } from '@capabilities/event-watch'
 
 /**
  * **官方一场发布落地之后的一次性同步**（架构师 2026-11-25）：不在采集 handler 里做，也不挂启动。

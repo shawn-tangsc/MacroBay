@@ -4,7 +4,7 @@ import { getIntelligenceProductDataDir } from '../intelligence/intelligenceModul
 import {
   createOfficialSourceOverrideStore, createOfficialSourceOverrideStoreStorage,
   type OfficialSourceOverride, type OfficialSourceOverrideStore
-} from '../intelligence/macro-calendar/macroCalendarOfficialSourceOverrides'
+} from '@capabilities/event-watch'
 
 /**
  * **官网页补录层的单例入口**（Chief 2026-12-10）。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { deriveReleaseStatus } from './marketCalendarReleaseStatusRule'
+import { deriveReleaseStatus } from '@capabilities/event-watch'
 
 const at = (iso: string): number => Date.parse(iso)
 const base = {

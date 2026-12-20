@@ -10,8 +10,8 @@ import { registerOptionSkewLegacyWritePort } from '@capabilities/sentiment'
 import {
   purgeOptionsExpirySnapshots,
   writeOptionsExpirySnapshots
-} from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
-import { writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
+} from '@capabilities/event-watch'
+import { writeOptionsExpiryMonthSchedule } from '@capabilities/event-watch'
 
 /**
  * 产品装配：把期权到期规模的现有写实现绑到 sentiment 的写端口。

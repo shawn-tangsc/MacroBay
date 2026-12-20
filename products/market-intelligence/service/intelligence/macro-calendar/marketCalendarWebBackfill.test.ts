@@ -5,7 +5,7 @@ import {
   dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt,
   webBackfillEligibility, webBackfillScope, type WebBackfillRelease
 } from '@capabilities/event-watch'
-import { expireWebBackfill, webBackfillQueueSnapshot } from './marketCalendarWebBackfillDispatch'
+import { expireWebBackfill, webBackfillQueueSnapshot } from '@capabilities/event-watch'
 
 /**
  * **网上回补待跑表 + 三条判据**（用户 2026-12-07/08）。

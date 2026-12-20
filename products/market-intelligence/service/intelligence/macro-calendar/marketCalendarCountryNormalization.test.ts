@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { normalizeCalendarCountryCodes } from './marketCalendarCountryNormalization'
+import { normalizeCalendarCountryCodes } from '@capabilities/event-watch'
 
 /**
  * 国家码归一（迁移 15/25 的安全网）：**主键里那几列允许 `NULL`，所以 `NULL` 不许折成空串**。

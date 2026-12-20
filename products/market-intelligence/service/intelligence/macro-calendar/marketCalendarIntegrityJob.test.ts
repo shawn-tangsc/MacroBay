@@ -6,7 +6,7 @@ import {
   CALENDAR_INTEGRITY_JOB_ID,
   calendarIntegrityDefinition,
   registerCalendarIntegrityJob
-} from './marketCalendarIntegrityJob'
+} from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /** 巡检作业：注册即排上、只读、读不到不抛（用户 2026-11-19 定）。 */

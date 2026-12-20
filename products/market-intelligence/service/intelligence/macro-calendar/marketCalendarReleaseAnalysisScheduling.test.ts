@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { createMarketCalendarAnalysisDueTable } from './marketCalendarAnalysisDueTable'
+import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
 import {
   decideReleaseAnalysisTrigger,
   scheduleLandedReleaseAnalysis,
   scheduleReleaseAnalysisOnLanding
-} from './marketCalendarReleaseAnalysisScheduling'
+} from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**

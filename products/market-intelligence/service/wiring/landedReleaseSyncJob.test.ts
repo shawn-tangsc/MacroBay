@@ -2,13 +2,13 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMarketCalendarAnalysisDueTable } from '../intelligence/macro-calendar/marketCalendarAnalysisDueTable'
-import { scanMarketCalendarReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScanJob'
+import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
+import { scanMarketCalendarReleaseAnalysis } from '@capabilities/event-watch'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { createMacroCalendarRepository } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'
-import { landedReleaseScope } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
+import { landedReleaseScope } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 import { scheduleLandedReleaseAlignment } from './calendarStandardRows'

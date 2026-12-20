@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch'
-import { planMacroIndicatorCardPeriods, type MacroIndicatorPeriodValue } from './macroIndicatorCardPeriodGate'
+import { planMacroIndicatorCardPeriods, type MacroIndicatorPeriodValue } from '@capabilities/event-watch'
 
 /**
  * 期次闸的判据只有一条：**四格同期**（架构师 2026-11-25 裁定）。

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, recordCalendarUnmapped, upsertCalendarStandardRow }
   from '@capabilities/event-watch'
-import { recomputeUnmappedReasons, unmappedReasonBackupTable } from './marketCalendarUnmappedReasonBackfill'
+import { recomputeUnmappedReasons, unmappedReasonBackupTable } from '@capabilities/event-watch'
 
 const unmappedRow = (over: Record<string, unknown> = {}) => ({
   providerId: 'narwhal', sourceKey: '["206580",1]',

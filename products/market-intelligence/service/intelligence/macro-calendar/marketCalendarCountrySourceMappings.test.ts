@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
-import { calendarCodeExists, resolveCalendarCode } from './marketCalendarCodeLookup'
+import { calendarCodeExists, resolveCalendarCode } from '@capabilities/event-watch'
 
 /**
  * 按国家拆开的映射表：合并之后必须和拆开前**逐条相等**，而且每条都指得着码表里的一个码。

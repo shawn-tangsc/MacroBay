@@ -23,9 +23,10 @@ import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
  * 这个用例把文案表取句打成空串（等价于「表里没这一句」），断言提交次数为 0。
  * 红证：把渲染里「标题或理由为空就不产出」那道判据去掉 → 空标题的 copy 会被提交，① 红。
  */
-vi.mock('../intelligence/macro-calendar/calendarNotificationCopy', () => ({
-  calendarNotificationSentence: () => ''
-}))
+vi.mock('@capabilities/event-watch', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capabilities/event-watch')>()
+  return { ...actual, calendarTableNotificationSentence: () => '' }
+})
 
 const realUuid = 'd28e7739-bd56-45b8-9e87-3fcba5903141'
 const now = '2026-12-13T13:06:00.000Z'

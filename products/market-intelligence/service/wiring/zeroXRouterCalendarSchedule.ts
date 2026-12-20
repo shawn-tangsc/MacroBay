@@ -15,7 +15,7 @@ import {
 import {
   backfillStandardRowsFromObservationsInBatches, standardBackfillBatchPolicy
 } from '@capabilities/event-watch'
-import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
+import { scheduleLandedReleaseAnalysis } from '@capabilities/event-watch'
 
 /**
  * 0xrouter 三路日历的**调度接线**（2026-11-16）。

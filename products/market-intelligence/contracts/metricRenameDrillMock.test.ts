@@ -53,7 +53,7 @@ describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的
 
   it('breaks only in the concept-keyed data tables, and names the file and the code', async () => {
     const { polymarketSlugFor, polymarketConsensusPolicy } = await import(
-      '../service/intelligence/macro-calendar/polymarketConsensus')
+      '@capabilities/event-watch')
     const { metricConceptOf } = await import('@capabilities/macro-research/browser')
     const { metricCatalogForCards } = await import(
       '@capabilities/macro-research/browser')

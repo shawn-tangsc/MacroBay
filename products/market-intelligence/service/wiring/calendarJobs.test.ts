@@ -9,8 +9,8 @@ import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import {
   createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideStore,
   type MacroCalendarReleaseTimeOverride
-} from '../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore'
-import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
+} from '@capabilities/event-watch'
+import type { WebMetadataAnalyst } from '@capabilities/event-watch'
 import { macroCalendarScheduleJobPolicy } from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createOxDivisionMemberStore } from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'

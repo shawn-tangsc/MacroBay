@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { calendarReleaseKeyOf, collapseCalendarReleases, highestCalendarImportance }
-  from './calendarReleaseAggregation'
+  from '@capabilities/event-watch'
 import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch'
 
 /**

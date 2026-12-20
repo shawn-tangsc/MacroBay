@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isCalendarPeriodToken } from '@capabilities/event-watch'
 import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
-import { replayOfficialHistoryIntoStandardTable } from './marketCalendarOfficialHistoryReplay'
+import { replayOfficialHistoryIntoStandardTable } from '@capabilities/event-watch'
 import { backfillStandardRowsFromObservations } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'

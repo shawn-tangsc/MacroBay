@@ -12,7 +12,7 @@ import { createBeaOfficialReleaseEvidence } from '@capabilities/event-watch'
 import { createBeaOfficialReleaseRevisions } from '@capabilities/event-watch'
 import { createFedFomcDecisionEvidence } from '@capabilities/event-watch'
 import { createFedFomcDecisionRefreshService } from '@capabilities/event-watch'
-import { collectSnapshotEvidence } from './macroCalendarStorageSnapshotEvidence'
+import { collectSnapshotEvidence } from '@capabilities/event-watch'
 import { createBlsEmploymentMvpRefreshService } from '@capabilities/event-watch'
 import { createBlsEmploymentMvpEvidence } from '@capabilities/event-watch'
 

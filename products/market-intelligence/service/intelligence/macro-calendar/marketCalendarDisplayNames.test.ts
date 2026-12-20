@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   marketCalendarDisplayNameTally,
   marketCalendarDisplayTitle
-} from './marketCalendarDisplayNames'
+} from '@capabilities/event-watch'
 import {
   marketCalendarEventTypeDisplayNames,
   marketCalendarMetricDisplayNames

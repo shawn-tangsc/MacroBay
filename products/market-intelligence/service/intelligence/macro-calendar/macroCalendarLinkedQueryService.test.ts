@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMacroCalendarLinkedQueryService } from './macroCalendarLinkedQueryService'
+import { createMacroCalendarLinkedQueryService } from '@capabilities/event-watch'
 import { optionsExpiryDaysOf } from '@capabilities/event-watch'
 import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'

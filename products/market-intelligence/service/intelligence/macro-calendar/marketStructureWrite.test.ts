@@ -4,7 +4,7 @@ import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { writeCalendarDayNotes } from '@capabilities/event-watch'
-import { marketStructureEventKey, marketStructurePolicy, writeMarketStructureSchedule } from './marketStructureWrite'
+import { marketStructureEventKey, marketStructurePolicy, writeMarketStructureSchedule } from '@capabilities/event-watch'
 import type { MarketStructureOverride } from '@capabilities/event-watch'
 
 /**

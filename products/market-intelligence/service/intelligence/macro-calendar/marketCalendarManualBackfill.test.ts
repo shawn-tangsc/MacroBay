@@ -5,9 +5,9 @@ import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabi
 import {
   calendarBackfillDayStateOf, calendarBackfillStateOf, enqueueManualBackfill, enqueueTodayMissingBackfill,
   manualBackfillItemsOf, requestCalendarBackfill, requestTodayBackfill
-} from './marketCalendarManualBackfill'
+} from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
-import { evidenceGroupPortFromAskBot } from './calendarEvidenceGroupAttach'
+import { evidenceGroupPortFromAskBot } from '@capabilities/event-watch'
 
 /**
  * **手动触发补采**（用户 2026-12-10；Chief 六条判据）。

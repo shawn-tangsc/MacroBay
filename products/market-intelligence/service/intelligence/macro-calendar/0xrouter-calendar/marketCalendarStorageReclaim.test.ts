@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from '@capabilities/event-watch'
-import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
+import { createMarketCalendarPublicQueryService } from '@capabilities/event-watch'
 import { parseZeroXRouterEconomicData } from '@capabilities/event-watch'
 import { marketCalendarEffectiveLogicalBytes, prepareMarketCollection } from '@capabilities/event-watch'
 import { marketCalendarRetentionPolicy, readMarketCalendarBilling, reclaimMarketCalendarStorage } from '@capabilities/event-watch'

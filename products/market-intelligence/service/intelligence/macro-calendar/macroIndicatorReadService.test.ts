@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseSourceNumber, createMacroIndicatorReadService } from './macroIndicatorReadService'
-import { readPolymarketConsensus } from './polymarketConsensus'
+import { parseSourceNumber, createMacroIndicatorReadService } from '@capabilities/event-watch'
+import { readPolymarketConsensus } from '@capabilities/event-watch'
 import { createMacroCalendarRepository } from '@capabilities/event-watch'
 import { createMarketCalendarEventRepository } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'

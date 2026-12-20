@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
-import { writeMarketStructureSchedule } from './marketStructureWrite'
+import { writeMarketStructureSchedule } from '@capabilities/event-watch'
 
 /**
  * **黑色星期五不被半日市去重吞掉**（用户 2026-11-30）：来源在 11-27 给了 `early-close`，

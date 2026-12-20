@@ -1,9 +1,9 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { macroCalendarHealthHistoryPolicy } from '@capabilities/event-watch'
-import { createMacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
+import { createMacroCalendarProviderHealthStore } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileStore, createInMemoryMacroCalendarProviderProfileStorage, macroCalendarProviderDefinitions } from '@capabilities/event-watch'
-import { createMacroCalendarProviderRuntime } from './macroCalendarProviderRuntime'
+import { createMacroCalendarProviderRuntime } from '@capabilities/event-watch'
 
 describe('macro calendar provider state', () => {
   it('exposes exactly the three approved providers and only changes enablement', async () => {

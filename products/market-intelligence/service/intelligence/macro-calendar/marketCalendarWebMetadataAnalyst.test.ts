@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   createWebMetadataAnalystFromSearch, dateStatedIn, releaseTimeSearchKeyword, statedReleaseInstant
-} from './marketCalendarWebMetadataAnalyst'
-import { validateTimeEvidence } from './marketCalendarWebMetadataTick'
+} from '@capabilities/event-watch'
+import { validateTimeEvidence } from '@capabilities/event-watch'
 
 /**
  * 取证口（Chief 2026-12-10 判据②③）：入参只有三个字段、只回结构化四态、**不写库**。

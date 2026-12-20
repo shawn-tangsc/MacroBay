@@ -7,7 +7,7 @@ import {
   purgeOptionsExpirySnapshots,
   readLatestOptionsExpirySnapshots,
   writeOptionsExpirySnapshots
-} from './optionsExpirySnapshotStore'
+} from '@capabilities/event-watch'
 
 const snapshot = (overrides: Partial<OptionsExpirySnapshot> = {}): OptionsExpirySnapshot => Object.freeze({
   expiryDate: '2026-11-27', currency: 'BTC', observedAt: '2026-11-25T19:00:00.000Z',
