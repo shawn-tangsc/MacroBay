@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import type { SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
+import type { SentimentOptionsCardResult } from '../contracts/sentimentOptionsContracts'
 import { isModuleSignal } from '@capabilities/briefing/browser'
 import { fearGreedSignalPolicy, fearGreedTriggerPolicy, buildFearGreedSignals, createFearGreedSignalQuery, fearGreedReadingsFromCard, fearGreedUnavailableSignals } from '@capabilities/sentiment'
 
