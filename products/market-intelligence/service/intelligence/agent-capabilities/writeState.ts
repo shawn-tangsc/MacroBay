@@ -5,7 +5,7 @@ import {
   computeConfigurationRevision,
   computeCrossAssetRevision,
   computeTranslationRevision
-} from './configurationRevision'
+} from '@platform/ai/product-tools/configurationRevision'
 import type { WriteHandlerDeps, WriteSnapshot } from './writeAudit'
 
 export type SourceConfigurationState = {

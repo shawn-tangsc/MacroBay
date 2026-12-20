@@ -6,7 +6,7 @@ import {
   computeConfigurationRevision,
   computeCrossAssetRevision,
   computeTranslationRevision
-} from './configurationRevision'
+} from '@platform/ai/product-tools/configurationRevision'
 
 function profile(overrides: Partial<IntelligenceSourceProfile> = {}): IntelligenceSourceProfile {
   return {

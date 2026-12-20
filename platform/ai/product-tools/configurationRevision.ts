@@ -1,9 +1,19 @@
 import { createHash } from 'node:crypto'
 
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+export type ConfigurationRevisionProfile = Readonly<{
+  sourceId: string
+  enabled: boolean
+  collectionPreset: string
+  scopePolicy: string
+  rawArchiveEnabled: boolean
+  retentionMode: string
+  autoReplayAfterParserUpgrade: boolean
+  monitoredSymbols?: readonly string[]
+  updatedAt: string
+}>
 
 export type ConfigurationRevisionInput = {
-  profiles: readonly IntelligenceSourceProfile[]
+  profiles: readonly ConfigurationRevisionProfile[]
 }
 
 export type CalendarReleaseTimeValue = Readonly<{

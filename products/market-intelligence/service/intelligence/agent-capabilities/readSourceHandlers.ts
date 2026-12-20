@@ -1,6 +1,6 @@
 import { isFailingHealthState, sourceHealthState, type SourceHealthFact } from '@capabilities/data-sources'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
-import { computeConfigurationRevision } from './configurationRevision'
+import { computeConfigurationRevision } from '@platform/ai/product-tools/configurationRevision'
 import {
   projectSourceDetail,
   projectSourceSummary
