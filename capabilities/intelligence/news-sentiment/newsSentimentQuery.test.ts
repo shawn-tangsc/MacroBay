@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
+import { configureSourceRegistry } from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
 
 const ITEMS = [
   {

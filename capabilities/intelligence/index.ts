@@ -243,6 +243,22 @@ export {
   type NewsSentimentInvoke,
   type NewsSentimentInvokeText
 } from './news-sentiment/newsSentimentItemJudge'
+export { createNewsSentimentQuery } from './news-sentiment/newsSentimentQuery'
+export {
+  createNewsSentimentScoringService,
+  type NewsSentimentScoringResult
+} from './news-sentiment/newsSentimentScoringService'
+export {
+  createNewsSentimentServices,
+  type NewsSentimentPipelinePort,
+  type NewsSentimentServiceDeps,
+  type NewsSentimentServiceHooks
+} from './news-sentiment/newsSentimentServices'
+export {
+  fallbackJudgementOf,
+  postNewsReadPort,
+  type NewsPostReadPort
+} from './news-sentiment/postNewsReadPort'
 export { newsScoringMaterialRowsOf } from './news-sentiment/newsSentimentMaterialRows'
 export {
   readNewsSentimentAutoAnalysis,
