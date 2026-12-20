@@ -25,6 +25,8 @@ A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/
 - **第一批槽位**：`triggerKeys` / `readableNames` / `caveats` / `profiles` / `dialogue` / `agentRole`（exemplar：`capabilities/market-watch/analysis/hooks.ts`）；`contentChecks` / `selfReview` / `decideRun` / `contextMetrics` 随后按能力批次接；`buildPrompt` / `buildSnapshot` / `validateOutput` 仍是能力必须补齐的基础钩子。
 - **槽位消费**：触发来源由 `registry.triggerOriginOf(input)` 按 `triggerKeys` 最长前缀解析（自定义 `triggerOrigin` 优先，冲突 fail-closed）；其余槽位由运行器/读侧在调用基础钩子时从合并后的钩子读取。
 
+**到期项（2026-12-20 记录）**：能力 `readableNames` 当前尚未覆盖 `rule` / `value` 类目，`analysisConclusionPushTriggerCopy` 的产品绑定壳暂由产品表补规则名与值名（申猴 `8399c47a5` 记录）；后续各能力把 `rule` / `value` 词条补进各自 `hooks.readableNames` 后，删除产品临时表并加守卫。`AnalysisSelfReviewContext.invokeText` 已加入平台契约可选字段（寅虎 `2d93fdaf8` 已按本地交集使用，后续可直接读平台字段）。
+
 ### 第 3 批：基础钩子由能力提供
 
 能力在同一个 `AnalysisCapabilityHookContribution` 里增加可选 `base`（类型 `AnalysisCapabilityHookBase`），提供：

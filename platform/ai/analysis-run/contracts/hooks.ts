@@ -1,6 +1,7 @@
 import type { AnalysisRun } from './analysisRun'
 import type { EvidenceSnapshot } from './analysisEvidence'
 import type { AnalysisOutputRedaction, AnalysisProseLanguage } from './analysisOutput'
+import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 export type AnalysisTriggerInput = Readonly<{
   triggerKey: string
@@ -91,8 +92,19 @@ export type AnalysisSelfReviewOutcome<TOutput = unknown> = Readonly<{
   output?: TOutput
 }>
 
+export type AnalysisSelfReviewInvokeText = (
+  request: Readonly<{
+    taskId: string
+    messages: readonly StructuredModelMessage[]
+    timeoutMs?: number
+    abortSignal?: AbortSignal
+  }>
+) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
+
 export type AnalysisSelfReviewContext<TOutput = unknown> = AnalysisValidateContext<TOutput> & Readonly<{
   validated?: TOutput
+  /** 自审回合的纯文本调用面；平台装配在可用时注入，缺省时能力槽位返回 undefined（不阻断发布）。 */
+  invokeText?: AnalysisSelfReviewInvokeText
 }>
 
 /** 模块闸 / 显著性门闸的决定：不跑或跳过都要写清原因码。 */

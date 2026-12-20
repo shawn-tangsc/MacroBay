@@ -120,6 +120,22 @@ describe('按角色登记作者', () => {
  * 看到别人的署名，或者某档一直没换成自己的 agent。装配处读的就是这张表，表里少一只即红。
  */
 describe('已切的生肖档位', () => {
+  it('静态投影保持旧角色规则：宏观研究只认两条精确键，signal.ust-rates.curve 回 undefined', () => {
+    expect(dshAnalysisRoleForTrigger('signal.ust-rates.curve-shift')?.zodiacKey).toBe('macro-calendar')
+    expect(dshAnalysisRoleForTrigger('signal.ust-rates.policy-path-repricing')?.zodiacKey).toBe('macro-calendar')
+    expect(dshAnalysisRoleForTrigger('schedule.macro.daily')?.zodiacKey).toBe('macro-calendar')
+    expect(dshAnalysisRoleForTrigger('signal.ust-rates.curve')).toBeUndefined()
+    expect(dshAnalysisRoleForTrigger('signal.ust-rates.curve', 'ust-rates')?.zodiacKey).toBe('macro-calendar')
+    expect(dshAnalysisRoleForTrigger('calendar.refresh')).toBeUndefined()
+    expect(dshAnalysisRoleForTrigger('calendar.refresh', 'macro-calendar')?.zodiacKey).toBe('calendarBroadcast')
+    expect(dshAnalysisRoleForTrigger('news.manual')).toBeUndefined()
+    expect(dshAnalysisRoleForTrigger('news.manual', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
+    expect(Object.keys(MODULE_ZODIAC).sort()).toEqual([
+      'capital', 'etf-flows', 'fear-greed', 'funding-rate',
+      'macro-calendar', 'market-state', 'news-sentiment', 'open-interest'
+    ])
+  })
+
   /**
    * 2026-12-07 真机：寅虎那档报 `analysis-provider-not-ready / dialogue-previous:text-invoker-missing`。
    * 根因是这张表只登记了三档，子鼠/寅虎/未羊/戌狗没登记 → 回落产品侧作者 → 那个作者只有 `invoke`，

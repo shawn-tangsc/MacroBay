@@ -15,11 +15,13 @@ export {
 } from './validate'
 export {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityAnalysisHooksFile, renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
+  renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisRoleProjectionFile, renderCapabilityToolsFile,
+  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from './render'
 export {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
   CAPABILITY_ANALYSIS_HOOKS_PATH,
+  CAPABILITY_ANALYSIS_ROLE_PROJECTION_PATH,
   CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
   CAPABILITY_TOOLS_PATH, auditCapabilitySources, auditCapabilityTools, generateCapabilityRegistry,
   type BuildCapabilityRegistryResult, type GenerateCapabilityRegistryOptions,
