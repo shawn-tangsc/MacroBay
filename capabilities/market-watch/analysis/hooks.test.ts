@@ -188,7 +188,17 @@ describe('market-watch analysis hook contribution exemplar', () => {
     expect(intraday?.sections.map(section => section.id)).toEqual(['guide', 'profile', 'questions', 'slices'])
     expect(intraday?.sections[1]?.text).toContain('档位：market-state')
     expect(intraday?.outputContract).toBeTypeOf('string')
-    expect(intraday?.systemRules?.length).toBeGreaterThan(0)
+    // §4.1.15 ①：outputContract 只给领域扩展，不再重复平台的整份 schema 示例。
+    const extension = JSON.parse(intraday?.outputContract ?? '{}') as Record<string, unknown>
+    expect(extension).toHaveProperty('divergences')
+    expect(extension).not.toHaveProperty('conclusion')
+    expect(extension).not.toHaveProperty('knownFacts')
+    expect(extension).not.toHaveProperty('evidenceRefs')
+    // 领域规则只含市场状态自己的判据（共振顺序、价格反应准入与覆盖率、背离），
+    // 共享规则/共享骨架由平台渲染层补齐。
+    expect(intraday?.systemRules).toContain('只用本次冻结证据里的读数判断市场状态：先证共振，再判性质，同步才往下判，落到观察点；判不出就写明缺哪条腿、样本不够还是过期，不补数、不猜方向。')
+    expect(intraday?.systemRules?.some(rule => rule.includes('marketReactionEligible'))).toBe(true)
+    expect(intraday?.systemRules?.some(rule => rule.includes('divergences'))).toBe(true)
 
     const weekly = await base.buildPrompt?.(context('market-state.weekly.2026-W51'))
     expect(weekly?.profileId).toBe('market-state-weekly')

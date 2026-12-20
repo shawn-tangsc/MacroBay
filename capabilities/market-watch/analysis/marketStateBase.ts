@@ -6,9 +6,7 @@ import type {
   AnalysisValidateContext,
   AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import {
-  analysisProfilesByModuleId,
   analysisProfileTexts,
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   MARKET_ANALYSIS_ERROR_CODES,
@@ -46,6 +44,42 @@ export const MARKET_STATE_WEEKLY_PROMPT_VERSION = 'market-state-weekly-v1'
 export const MARKET_STATE_SKILL_VERSION = 'market-state-skill-v1'
 
 export const MARKET_STATE_PROMPT_RULES = '只用本次冻结证据里的读数判断市场状态：先证共振，再判性质，同步才往下判，落到观察点；判不出就写明缺哪条腿、样本不够还是过期，不补数、不猜方向。'
+
+/**
+ * 市场状态档的领域规则（§4.1.15 ①：共享骨架/共享规则归平台，领域规则退回能力 `systemRules`）。
+ *
+ * 这里只放 market-watch 自己拥有的判据：共振判读顺序、价格反应准入与覆盖率、背离解读与
+ * `divergences` 表态块。不复制平台的共享输出规则与字段骨架。
+ */
+export const MARKET_STATE_PROMPT_SYSTEM_RULES: readonly string[] = Object.freeze([
+  MARKET_STATE_PROMPT_RULES,
+  '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
+  '**覆盖率不足的价格事实可以引用，但必须说明**：一条事实若另带 `marketReactionCoverageIncomplete: true`，它那个窗口的数据有缺口、读数可能失真；引用它的那一段必须同时讲清这一点（缺的是哪一段、这个读数因此要打多少折扣），不许只贴一个数字算是交代。这是要求，不是某种句式。',
+  'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实；一条都没有时，marketReaction 必须为 []，不得改用其它 factRef 充当行情，也不得因为某条价格读数「看起来很关键」而破例——标为 false 的事实进这一块会被整份拒收。',
+  '输入里出现「需解读的背离组合」时，说明今天这条组合**为什么需要多看一眼**——当前只可能是「某条腿的读数贴在阈值上」这一类。**三对共用同一条持仓腿、判定区间互斥，不会出现几组一起成立**——所以别把几条组合写在一起当理由，那在当前阈值下永远为假。这类组合要在结论里用一句话说清为什么特殊，不要只罗列方向。',
+  '输入里 metric 以「背离」开头的事实，是两条腿方向相反的**组合判断**，不是预测：引用它必须同时给出参与比较的两个读数与各自时刻，并写清哪一侧在向反方向走；不得只写「出现背离」，也不得在没有这类事实时自行推断背离。背离的阈值是固定常量，不得改写或推测其它阈值。',
+  '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝（重写一次仍如此则本次分析失败）；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。'
+])
+
+/**
+ * 输出契约的**领域扩展**：平台按 `analysisOutputShape` 渲染通用字段骨架，能力只补本档
+ * 特有的字段与枚举约束（§4.1.15 ①），不再塞整份 schema 示例。
+ */
+export const MARKET_STATE_OUTPUT_CONTRACT_EXTENSION = JSON.stringify({
+  scenarioAssets: ['BTC', 'ETH'],
+  scenarioHorizons: analysisOutputValidationPolicy.scenarioHorizons,
+  directionHorizons: analysisOutputValidationPolicy.directionHorizons,
+  analysisDirectionKeys: analysisOutputValidationPolicy.analysisDirectionKeys,
+  directionAdviceKeys: analysisOutputValidationPolicy.directionAdviceKeys,
+  directionConfidences: analysisOutputValidationPolicy.directionConfidences,
+  modelPredictionStatus: analysisOutputValidationPolicy.modelPredictionStatus,
+  divergences: [
+    {
+      pairId: '<输入里 divergence-<pairId> 事实的 pairId 原文；整块可省略>',
+      stance: 'diverging 或 not-diverging'
+    }
+  ]
+})
 
 type MarketStateProfile = typeof marketStateProfile | typeof marketStateWeeklyProfile
 
@@ -111,7 +145,11 @@ function guideSection(): string {
   return text
 }
 
-/** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与输出契约都来自本包与 briefing 公开入口。 */
+/**
+ * 本能力 base.buildPrompt：只交 profile 文本/profileId/版本、sections、领域 systemRules、
+ * readableNames 与 outputSchemaVersion；共享骨架、共享规则与完整输出契约由平台渲染层补齐，
+ * 这里只给 `outputContract` 的领域扩展（§4.1.15 ①）。
+ */
 export async function buildMarketStatePrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const profile = marketStateProfileForTriggerKey(input.run.triggerKey)
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
@@ -123,14 +161,14 @@ export async function buildMarketStatePrompt(input: AnalysisRunContext): Promise
     promptVersion,
     skillVersion: MARKET_STATE_SKILL_VERSION,
     outputSchemaVersion: 3,
-    systemRules: Object.freeze([MARKET_STATE_PROMPT_RULES]),
+    systemRules: MARKET_STATE_PROMPT_SYSTEM_RULES,
     sections: Object.freeze([
       Object.freeze({ id: 'guide', text: guideSection() }),
       Object.freeze({ id: 'profile', text: profileSection(profile) }),
       Object.freeze({ id: 'questions', text: questionsSection(profile, language) }),
       Object.freeze({ id: 'slices', text: slicesSection(profile) })
     ]),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: MARKET_STATE_OUTPUT_CONTRACT_EXTENSION,
     readableNames: marketWatchReadableNames
   })
 }
