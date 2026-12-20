@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IntelligenceDataChangedPayload } from '@capabilities/data-sources/browser'
+import type { IntelligenceDataChangedPayload } from '../contracts/intelligenceDataChangedEvent'
 import type { JobRunRecord } from '@platform/jobs'
 import { createIntelligenceDataChangedEmitter } from './intelligenceDataChangedEmitter'
 
@@ -10,8 +10,14 @@ import { createIntelligenceDataChangedEmitter } from './intelligenceDataChangedE
  * 发射条件**只看运行记录**：`result.counts.succeeded > 0` 才发；部分成功也发；`succeeded === 0`
  * 一条都不发。去抖：trailing 2s；连续到达最长 5s 必发一次；未登记的 handler 抛错，不许静默跳过。
  */
-const PRODUCT = 'market-intelligence'
+const PRODUCT = 'example-product'
 const emit = vi.fn<(payload: IntelligenceDataChangedPayload) => void>()
+
+function resolveTarget(input: Readonly<{ handlerId: string; payload?: unknown }>) {
+  if (input.handlerId !== 'example.collectSource') return undefined
+  const sourceId = (input.payload as { sourceId?: unknown } | undefined)?.sourceId
+  return typeof sourceId === 'string' ? { panels: ['dashboard'] as const, sources: [sourceId] } : undefined
+}
 
 beforeEach(() => {
   emit.mockReset()
@@ -25,8 +31,8 @@ function run(overrides: Partial<Pick<JobRunRecord, 'productId' | 'handlerId' | '
   return {
     run: {
       productId: PRODUCT,
-      handlerId: 'market-intelligence.collectSource',
-      payload: { sourceId: 'coindesk-rss' },
+      handlerId: 'example.collectSource',
+      payload: { sourceId: 'example-source' },
       result: { counts: { total: 1, succeeded: 1, failed: 0, skipped: 0 } },
       ...overrides
     }
@@ -34,7 +40,7 @@ function run(overrides: Partial<Pick<JobRunRecord, 'productId' | 'handlerId' | '
 }
 
 function emitter() {
-  return createIntelligenceDataChangedEmitter({ emit })
+  return createIntelligenceDataChangedEmitter({ productId: PRODUCT, resolveTarget, emit })
 }
 
 describe('intelligence.dataChanged 发射器', () => {
@@ -50,7 +56,7 @@ describe('intelligence.dataChanged 发射器', () => {
     fire(run())
     vi.advanceTimersByTime(2_000)
     expect(emit).toHaveBeenCalledTimes(1)
-    expect(emit.mock.calls[0]![0]).toEqual({ panels: ['dashboard'], sources: ['coindesk-rss'] })
+    expect(emit.mock.calls[0]![0]).toEqual({ panels: ['dashboard'], sources: ['example-source'] })
   })
 
   it('emits once on partial success too (the database did change)', () => {
@@ -71,12 +77,12 @@ describe('intelligence.dataChanged 发射器', () => {
     const fire = emitter()
     fire(run())
     vi.advanceTimersByTime(1_000)
-    fire(run({ payload: { sourceId: 'sec-rss' } }))
+    fire(run({ payload: { sourceId: 'other-source' } }))
     expect(emit).not.toHaveBeenCalled()
     // 第二次写入把 trailing 重新推后：从 t=1s 起再等 2s。
     vi.advanceTimersByTime(2_000)
     expect(emit).toHaveBeenCalledTimes(1)
-    expect(emit.mock.calls[0]![0]).toEqual({ panels: ['dashboard'], sources: ['coindesk-rss', 'sec-rss'] })
+    expect(emit.mock.calls[0]![0]).toEqual({ panels: ['dashboard'], sources: ['example-source', 'other-source'] })
   })
 
   it('still emits at the 5s ceiling under a continuous stream', () => {
@@ -94,7 +100,7 @@ describe('intelligence.dataChanged 发射器', () => {
 
   it('throws for an unregistered handler instead of silently skipping it', () => {
     const fire = emitter()
-    expect(() => fire(run({ handlerId: 'market-intelligence.not-registered' }))).toThrow(/Unmapped intelligence job/u)
+    expect(() => fire(run({ handlerId: 'example.not-registered' }))).toThrow(/Unmapped intelligence job/u)
     expect(emit).not.toHaveBeenCalled()
   })
 })
