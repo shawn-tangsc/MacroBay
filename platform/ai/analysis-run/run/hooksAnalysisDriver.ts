@@ -3,6 +3,7 @@ import type { AnalysisProseLanguage } from '../contracts/analysisOutput'
 import type {
   AnalysisCapabilityHooks,
   AnalysisHookRegistry,
+  AnalysisPromptSpec,
   AnalysisValidationVerdict
 } from '../contracts/hooks'
 import type { AnalysisRun } from '../contracts/analysisRun'
