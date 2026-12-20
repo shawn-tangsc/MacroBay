@@ -443,6 +443,28 @@ export {
 } from './store/workLogLateRows'
 export * from './contracts/jobIds'
 
+// 日历域第二批实现（2026-12-20）
+export { type CalendarReleaseRow, calendarReleaseKeyOf, highestCalendarImportance, collapseCalendarReleases } from './macro-calendar/calendarReleaseAggregation'
+export { runCalendarStartupStep } from './macro-calendar/calendarStartupStep'
+export { AUTOMATIC_CALENDAR_FEED_IDS, createEnabledZeroXRouterFeeds, createEnabledCalendarFeeds } from './macro-calendar/enabledCalendarFeeds'
+export { type BriefingCatchUpJobRuntime, type MarketCalendarBriefingRefresh, MARKET_CALENDAR_BRIEFING_CATCH_UP_CEILING_MS, createMarketCalendarBriefingRefresh } from './macro-calendar/macroCalendarBriefingCatchUp'
+export { type SafeMarketQuery, MacroCalendarLinkedQueryPolicy, createMacroCalendarLinkedQueryService } from './macro-calendar/macroCalendarLinkedQueryService'
+export { type MacroCalendarReleaseTimeOverrideSource, type MacroCalendarReleaseTimeOverride, type MacroCalendarReleaseTimeOverrideStorage, type MacroCalendarReleaseTimeOverrideStore, type MacroCalendarReleaseTimeOverrideCache, macroCalendarReleaseTimeOverridePolicy, createMacroCalendarReleaseTimeOverrideStore, createMacroCalendarReleaseTimeOverrideJsonStorage, createMacroCalendarReleaseTimeOverrideCache } from './macro-calendar/macroCalendarReleaseTimeOverrideStore'
+export { type CalendarValueRevisionInventoryState, type CalendarValueRevisionInventoryStateStore, createCalendarValueRevisionInventoryStateStore } from './macro-calendar/macroCalendarValueRevisionInventoryState'
+export { type MacroIndicatorBackupExpectationSource, macroIndicatorBackupExpectationSources, backupExpectationIndicatorIdOf } from './macro-calendar/macroIndicatorBackupExpectationSources'
+export { readMacroIndicatorCardGap } from './macro-calendar/macroIndicatorCardGapRead'
+export { type MacroIndicatorPeriodValue, type MacroIndicatorCardPeriodPlan, planMacroIndicatorCardPeriods } from './macro-calendar/macroIndicatorCardPeriodGate'
+export { parseSourceNumber } from './macro-calendar/macroIndicatorSourceNumber'
+export { type StandardActual, readStandardActuals } from './macro-calendar/macroIndicatorStandardActuals'
+export { type CrossSourceMergeReport, calendarCrossSourceMergePolicy, mergeCrossSourceCalendarRows } from './macro-calendar/marketCalendarCrossSourceMerge'
+export { marketCalendarDisplayNameTally, marketCalendarDisplayTitle } from './macro-calendar/marketCalendarDisplayNames'
+export { type JobRunLike, readStandardTableLastWrittenAt, calendarCollectionJobDefinitionIds, calendarFreshnessThresholdMinutes, readCalendarFreshnessFromJobRuns } from './macro-calendar/marketCalendarFreshnessFromJobs'
+export { type CalendarIntegrityCounts, auditCalendarIntegrity, calendarIntegrityGaps } from './macro-calendar/marketCalendarIntegrityAudit'
+export { type CalendarIntegrityJobReport, type CalendarIntegrityJobDeps, CALENDAR_INTEGRITY_JOB_ID, CALENDAR_INTEGRITY_INTERVAL_MS, calendarIntegrityDefinition, registerCalendarIntegrityJob } from './macro-calendar/marketCalendarIntegrityJob'
+export { type PeriodKeyMergeReport, calendarPeriodKeyMergePolicy, mergeMPeriodStandardRows } from './macro-calendar/marketCalendarPeriodKeyMerge'
+export { type ReleaseStatusReconcileReport, reconcileExpiredReleaseStatuses } from './macro-calendar/marketCalendarReleaseStatusReconcile'
+export { type ReleaseValueBackfillReport, releaseValueBackfillPolicy, backfillExpiredReleaseValues } from './macro-calendar/marketCalendarReleaseValueBackfill'
+
 // 日历域第一批实现（2026-12-20）
 export { type CalendarCodeLookup, resolveCalendarCode, calendarCodeExists } from './macro-calendar/marketCalendarCodeLookup'
 export { type FamilyVerdict, marketCalendarFamilyVocabulary, familyVerdictFor } from './macro-calendar/marketCalendarFamilyVocabulary'

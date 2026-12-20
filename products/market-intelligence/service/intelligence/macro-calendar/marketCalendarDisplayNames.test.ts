@@ -53,7 +53,7 @@ describe('两张纯展示表', () => {
   })
 
   it('标题用的优先顺序只读契约那一份，不另抄', () => {
-    const source = readFileSync(new URL('./marketCalendarDisplayNames.ts', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../../../../../capabilities/event-watch/macro-calendar/marketCalendarDisplayNames.ts', import.meta.url), 'utf8')
     // 顺序只许来自 `POLICY_PATH_EVENT_METRIC_PRIORITY_CONCEPTS`：这里出现那四个概念的字面量就是抄了第二份。
     for (const concept of ['US.CPI.YOY', 'US.CORE_CPI.YOY', 'US.NONFARM.CHANGE', 'US.CORE_PCE.YOY']) {
       expect(source).not.toContain(concept)
