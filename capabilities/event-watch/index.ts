@@ -507,3 +507,4 @@ export {
 } from './analysis/analysisTimelineBroadcast'
 export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { configureEventWatchRuntime, eventWatchRuntimeConfigured } from './analysis/calendarSnapshot'
+export { calendarEventNarrativeSectionLabels } from './analysis/calendarProfile'

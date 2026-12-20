@@ -4,6 +4,19 @@
  */
 import { calendarEventQuestions } from './calendarQuestions'
 import { specsOf, type SessionProfile, type SessionQuestionFamily } from '@capabilities/shared-contracts'
+
+/**
+ * 日历发布那档的四段标题（用户 2026-12-07 定稿）：这场发布 / 关键变量 / 传导与定价 / 情景与动作。
+ *
+ * 2026-12-21 B4-3 领域规则回能力线：原定义在产品 `analysisSessionDialoguePrototype`，
+ * 本能力包补一份同字声明（产品旧定义待殿开发删壳/改为引用本入口）。与盘口那套不同：
+ * 日历发布没有「过去 8 小时」，顺序与 `calendarEventProfile.narrative` 一致。
+ */
+export const calendarEventNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '这场发布', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作' }),
+  'en-US': Object.freeze({ previous: 'This release', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
+})
+
 export const CALENDAR_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   event: { zh: '这场发布的读数（事件名、时刻、实际/预期/前值）', en: 'the release readings (name, time, actual, consensus, previous)' },
   variables: { zh: '利率、美元与黄金的读数', en: 'the rate, dollar and gold readings' },

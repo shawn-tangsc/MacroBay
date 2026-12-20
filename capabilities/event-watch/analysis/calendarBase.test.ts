@@ -11,7 +11,7 @@ import {
   CALENDAR_EVENT_SKILL_VERSION,
   matchCalendarEventTrigger
 } from './calendarBase'
-import { calendarEventProfile } from './calendarProfile'
+import { calendarEventNarrativeSectionLabels, calendarEventProfile } from './calendarProfile'
 
 const contextOf = (overrides: Readonly<Record<string, unknown>> = {}): AnalysisRunContext => ({
   run: {
@@ -102,5 +102,14 @@ describe('event-watch base 钩子：日历发布档的触发认领与提示词',
     const contribution = eventWatchAnalysisHookContributions[0]!
     expect(contribution.base?.matchTrigger).toBe(matchCalendarEventTrigger)
     expect(contribution.base?.buildPrompt).toBe(buildCalendarEventPrompt)
+  })
+
+  it('日历档四段标题已归本包，与产品切前同字', () => {
+    expect(calendarEventNarrativeSectionLabels['zh-CN']).toEqual({
+      previous: '这场发布', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作'
+    })
+    expect(calendarEventNarrativeSectionLabels['en-US']).toEqual({
+      previous: 'This release', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do'
+    })
   })
 })

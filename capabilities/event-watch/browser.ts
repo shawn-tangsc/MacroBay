@@ -8,7 +8,7 @@ export { BLS_RELEASE_CALENDAR_CAVEAT, resolveBlsReleaseTime } from './adapters/m
 export { registerCalendarNotificationAuthorPort, registerCalendarNotificationCopyPort, registerCalendarNotifyPort, registerEventLandedPort, registerStreamLinePort, resetCalendarPortsForTest } from './application/calendarPorts'
 export { marketCalendarReadPolicy } from './application/calendarReadPolicy'
 export { CALENDAR_EVENT_REMINDER_JOB_ID } from './application/eventWatchIdentity'
-export { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from './analysis/calendarProfile'
+export { CALENDAR_QUESTION_FAMILIES, calendarEventNarrativeSectionLabels, calendarEventProfile } from './analysis/calendarProfile'
 export { calendarEventQuestions, calendarEventQuestionSet } from './analysis/calendarQuestions'
 
 export { compareIsoTime, isVisibleAsOf, isValidIsoTime } from './application/isoTimeOrder'
