@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { IntelligenceItem } from '@capabilities/intelligence'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
 import { createPersistedNewsItemReader } from './persistedNewsItemReader'
 
 /**

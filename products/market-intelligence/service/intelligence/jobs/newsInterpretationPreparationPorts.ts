@@ -1,15 +1,14 @@
-import type { NewsInterpretationEndpointDependencies } from '@capabilities/intelligence'
+import { newsInterpretationPreparationPorts as capabilityNewsInterpretationPreparationPorts } from '@capabilities/intelligence'
 import { prepareMarketAnalysisSnapshot, type PreparationDependencies } from '../analysis/analysisSnapshotPreparation'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
- * 产品侧把冻结预计算装配进能力包读/写端点：能力只要 `prepareSnapshot` 端口与目录读口，
- * 具体依赖仍是产品快照准备那一套（同一处实现，读写共用）。
+ * 产品侧薄适配（§4.1.10）：能力包已接管端口装配；这里只交产品快照预计算与来源目录读口。
  */
 export function newsInterpretationPreparationPorts(
   deps: PreparationDependencies & Readonly<{ now: () => string }>
-): Pick<NewsInterpretationEndpointDependencies, 'prepareSnapshot' | 'pipeline' | 'readItem' | 'repository' | 'latestNewsSentiment' | 'catalog' | 'now'> {
-  return {
+) {
+  return capabilityNewsInterpretationPreparationPorts({
     prepareSnapshot: input => prepareMarketAnalysisSnapshot(deps, input),
     pipeline: deps.pipeline,
     ...(deps.readItem === undefined ? {} : { readItem: deps.readItem }),
@@ -17,5 +16,5 @@ export function newsInterpretationPreparationPorts(
     ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),
     catalog: productSourceCatalogReader,
     now: deps.now
-  }
+  })
 }

@@ -382,3 +382,17 @@ export {
   transferNewsDeepReview,
   type NewsDeepReviewRunInput
 } from './store/newsDeepReviewTransfer'
+export {
+  createPersistedNewsItemReader,
+  type PersistedNewsItemRead,
+  type PersistedNewsItemReader
+} from './store/persistedNewsItemReader'
+export {
+  createPipelineSnapshotNewsItemReader,
+  createRuntimeNewsItemReader
+} from './store/pipelineSnapshotNewsItemReader'
+export { createNewsInterpretationGroupEnsurer } from './jobs/newsInterpretationGroupEnsurer'
+export {
+  newsInterpretationPreparationPorts,
+  type NewsInterpretationPreparationInput
+} from './jobs/newsInterpretationPreparationPorts'
