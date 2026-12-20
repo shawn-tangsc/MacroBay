@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
 
-import { optionsExpirySourceState } from '../../wiring/calendarReadings'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '@capabilities/event-watch'
 import { readOptionsExpiryPageEntries } from '@capabilities/event-watch'
 import type { OptionsExpirySnapshot, OptionsExpirySourceMonth } from '@capabilities/event-watch'
 import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch'
+import { optionsExpirySourceState } from '@capabilities/event-watch'
 import type { DeribitOptionInstrument, DeribitOptionQuote } from '@capabilities/sentiment'
 import { writeOptionsExpirySnapshots, purgeOptionsExpirySnapshots, readLatestOptionsExpirySnapshots } from '@capabilities/event-watch'
 import { writeOptionsExpiryRound } from '@capabilities/event-watch'
