@@ -5,6 +5,7 @@
  * `decideRun`，由产品装配把「模块 id → 决策函数」的表注入这里。没有闸门的模块显式
  * pass-through，键形对但模块未登记返回 undefined（调用方 fail-closed）。
  */
+import type { AnalysisCapabilityHookContribution, AnalysisDecisionContext } from '../contracts/hooks'
 
 export type ModuleGateDecision = Readonly<{ decision: 'queued' }> | Readonly<{ decision: 'skipped'; reasonCode: string }>
 
@@ -21,4 +22,73 @@ export function moduleGateForTrigger<TInput>(
 ): ModuleGate<TInput> | undefined {
   const moduleId = moduleIdOf(triggerKey)
   return moduleId === undefined ? undefined : gates[moduleId]
+}
+
+export type AnalysisModuleGateInput = Readonly<{ triggerKey: string; asOf: string }>
+
+/**
+ * 按能力声明的 `decideRun` 槽位组装「模块 id → 模块闸」：
+ * - 一个贡献的 `triggerKeys` 声明了哪些 moduleId，就为这些模块提供闸门；
+ * - 没有 `decideRun` 的模块显式 pass-through；
+ * - 槽位调用只认上下文里的身份与输入原样透传，平台不写任何模块特例。
+ */
+export function createAnalysisModuleGatesFromContributions<TInput extends AnalysisModuleGateInput>(
+  input: Readonly<{
+    modules: readonly string[]
+    contributions: readonly AnalysisCapabilityHookContribution[]
+  }>
+): Readonly<Record<string, ModuleGate<TInput>>> {
+  type DecisionGate = Readonly<{
+    decideRun: NonNullable<AnalysisCapabilityHookContribution['slots']['decideRun']>
+    capabilityId: string
+    analysisKind: string
+    analysisId: string
+    moduleId: string
+  }>
+  const byModule = new Map<string, DecisionGate>()
+  for (const contribution of input.contributions) {
+    const decideRun = contribution.slots.decideRun
+    if (decideRun === undefined) continue
+    const moduleIds = new Set(
+      (contribution.slots.triggerKeys ?? [])
+        .flatMap(declaration => typeof declaration.moduleId === 'string' && declaration.moduleId !== '' ? [declaration.moduleId] : [])
+    )
+    if (moduleIds.size === 0) moduleIds.add(contribution.analysisId)
+    for (const moduleId of moduleIds) {
+      byModule.set(moduleId, {
+        decideRun,
+        capabilityId: contribution.capabilityId,
+        analysisKind: contribution.analysisKind,
+        analysisId: contribution.analysisId,
+        moduleId
+      })
+    }
+  }
+  const passThrough = createPassThroughModuleGate<TInput>()
+  return Object.freeze(Object.fromEntries(input.modules.map(moduleId => {
+    const gate = byModule.get(moduleId)
+    if (gate === undefined) return [moduleId, passThrough]
+    const gated: ModuleGate<TInput> = (value) => {
+      const verdict = gate.decideRun({
+        run: { triggerKey: value.triggerKey } as never,
+        now: value.asOf,
+        timeZone: '',
+        match: {
+          capabilityId: gate.capabilityId,
+          analysisKind: gate.analysisKind,
+          analysisId: gate.analysisId,
+          moduleId: gate.moduleId
+        },
+        ...value
+      } as unknown as AnalysisDecisionContext)
+      if (typeof (verdict as { then?: unknown }).then === 'function') {
+        throw new Error('analysis-module-gate-async-unsupported')
+      }
+      const decision = verdict as Readonly<{ kind: string; reasonCode?: string }>
+      return decision.kind === 'skip'
+        ? Object.freeze({ decision: 'skipped' as const, reasonCode: String(decision.reasonCode ?? '') })
+        : Object.freeze({ decision: 'queued' as const })
+    }
+    return [moduleId, gated]
+  })))
 }

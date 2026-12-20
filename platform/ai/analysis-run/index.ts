@@ -60,7 +60,6 @@ export type {
 } from './run/requestInitialMarketAnalysis'
 export { createSignalAnalysisEntry, signalBatchOversizedReasonCode, signalGroupMergeKey } from './run/requestSignalAnalysis'
 export type { SignalGroupMergeKeyRules } from './run/requestSignalAnalysis'
-export * from './line/registry'
 export * from './validation/shapeGuards'
 export * from './validation/printedNumbers'
 export * from './validation/outputRedaction'
