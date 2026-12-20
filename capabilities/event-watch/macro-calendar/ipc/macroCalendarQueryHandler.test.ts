@@ -6,7 +6,7 @@ import { isMarketCalendarPage, marketCalendarPublicPolicy }
   from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { createCalendarMonthLevelProviders } from '@capabilities/event-watch'
-import { resolveStandardRowTitle } from '../../../wiring/calendarReadings'
+import { resolveStandardRowTitle } from '@capabilities/event-watch'
 import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 
 /**
@@ -16,7 +16,7 @@ import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
  *
  * 本机一条命令复现：
  *   MACRO_CALENDAR_DB="$HOME/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite" \
- *   npx vitest run products/market-intelligence/service/intelligence/macro-calendar/ipc/macroCalendarQueryHandler.test.ts
+ *   npx vitest run capabilities/event-watch/macro-calendar/ipc/macroCalendarQueryHandler.test.ts
  */
 const databasePath = process.env.MACRO_CALENDAR_DB
   ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite`

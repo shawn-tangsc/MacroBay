@@ -16,7 +16,7 @@ import { parseZeroXRouterEconomicData } from '@capabilities/event-watch'
  * capacity and pagination paths stay covered without copying a provider response.
  * Nothing here touches the network or a credential.
  */
-const fixtureUrl = new URL('../../../../../../capabilities/event-watch/macro-calendar/0xrouter-calendar/fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
+const fixtureUrl = new URL('./fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
 const descriptorId = 'macro-calendar-0xrouter-economic-data' as const
 const month = '2026-10'
 // The live shared calendar file on 2026-10-14T15:50Z.

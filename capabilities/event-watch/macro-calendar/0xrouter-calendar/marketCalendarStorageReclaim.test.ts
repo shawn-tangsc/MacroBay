@@ -17,7 +17,7 @@ import { marketCalendarRetentionPolicy, readMarketCalendarBilling, reclaimMarket
  * The fixture keeps the parser and capacity paths realistic without copying a provider
  * response. No network, no credential, and the evidence archive is never opened.
  */
-const fixtureUrl = new URL('../../../../../../capabilities/event-watch/macro-calendar/0xrouter-calendar/fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
+const fixtureUrl = new URL('./fixtures/zeroxrouter-economic-data-zh-2026-10-success.json', import.meta.url)
 const descriptorId = 'macro-calendar-0xrouter-economic-data' as const
 const month = '2026-10'
 const cpiNames = ['9月未季调消费者物价指数(年率)', '9月未季调核心消费者物价指数(年率)']
