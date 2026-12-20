@@ -18,7 +18,7 @@ import {
 import { shouldBackfillOfficialSource } from './macroCalendarOfficialSourceOverrides'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 import { isRetryableAbsence } from './marketCalendarWebBackfillAbsence'
-import type { OxDivisionMemberStore } from './oxDivisionMemberStore'
+import type { OxDivisionMemberStore } from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import {
   calendarBackfillItems, type CalendarBackfillDayStateResult, type CalendarBackfillItem,

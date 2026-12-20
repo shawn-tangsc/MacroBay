@@ -1,7 +1,7 @@
-import type { OxDivisionMember } from '@capabilities/event-watch/browser'
+import type { OxDivisionMember } from './oxDivision'
 
 /**
- * 「丑牛事业部」成员名单的**只读** IPC 契约（2026-12-20 随读 client 从产品契约迁入）。
+ * 「丑牛事业部」成员名单的**只读** IPC 契约（2026-12-20 随丑牛事业部读口归位 event-watch）。
  *
  * 方法 id 只在能力包写一次；产品 id 由产品注册接线保留，能力包不写产品名。
  */

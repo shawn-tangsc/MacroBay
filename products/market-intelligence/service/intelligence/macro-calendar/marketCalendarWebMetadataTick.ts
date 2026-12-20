@@ -4,7 +4,7 @@ import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarRelea
 import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
 import type { ZodiacHallWriter } from './zodiacHallIndex'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
-import { oxDivisionMemberIdOf, type OxDivisionMemberStore } from './oxDivisionMemberStore'
+import { oxDivisionMemberIdOf, type OxDivisionMemberStore } from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import type { CalendarWebBackfillMeasure } from '@capabilities/event-watch/browser'
 import {

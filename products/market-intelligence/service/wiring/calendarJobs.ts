@@ -54,7 +54,7 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * 一边写另一边读不到，下一次写还会把对方刚落的成员盖掉；而且它要 `app.getPath('userData')`，
    * 用例里没有 Electron 就直接抛（`calendarJobs.test.ts` 因此长期红）。
    */
-  divisionMembers?: import('../intelligence/macro-calendar/oxDivisionMemberStore').OxDivisionMemberStore
+  divisionMembers?: import('@capabilities/event-watch').OxDivisionMemberStore
   /**
    * 分析库句柄（殿行住那里）：只给「解读 vs 殿行」自检用，两个库在这里交汇；
    * 日历库句柄由本文件已有的 `database` 提供。

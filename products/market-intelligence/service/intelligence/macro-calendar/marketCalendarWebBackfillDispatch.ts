@@ -219,7 +219,7 @@ export async function runWebBackfillTick(
     workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
       & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
-    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    members?: import('@capabilities/event-watch').OxDivisionMemberStore
     /** 建群口（旁路）。自动拍默认不建群：开关在 calendarEvidenceGroupPolicy 一处。 */
     requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }
@@ -300,7 +300,7 @@ async function dispatchRow(
   row: WebBackfillRow,
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
-    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    members?: import('@capabilities/event-watch').OxDivisionMemberStore
     requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps,

@@ -395,6 +395,21 @@ export {
   type EventWatchAgentDeclaration, type EventWatchCapabilityManifest
 } from './capability.manifest'
 
+export { OX_DIVISION_IPC_METHODS, type OxDivisionMembersIpcResult } from './contracts/oxDivisionIpc'
+export { createOxDivisionIpcHandler } from './ipc/oxDivisionIpc'
+export {
+  createOxDivisionMemberStore, oxDivisionFixedMembers, oxDivisionMemberForDuty,
+  oxDivisionMemberIdOf, oxDivisionMemberNameOf, oxDivisionNameTable, oxDivisionReservedNames,
+  type OxDivisionAttemptOutcome, type OxDivisionMemberStorage, type OxDivisionMemberStore,
+  type OxDivisionTaskInput
+} from './macro-calendar/oxDivisionMemberStore'
+export {
+  createOxDivisionMemberFileStorage, reviveOxDivisionMembers
+} from './macro-calendar/oxDivisionMemberStorage'
+export {
+  runDueOxDivisionTasks, type OxDivisionRunOutcome, type OxDivisionRunnerDeps
+} from './macro-calendar/oxDivisionRunner'
+
 export { eventWatchAgentRoles } from './agents/roles'
 
 export { eventWatchActorDeclaration } from './contracts/workLogActorDeclaration'

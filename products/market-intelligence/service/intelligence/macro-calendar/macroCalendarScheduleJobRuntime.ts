@@ -110,7 +110,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     database: DatabaseSync
     askAnalyst: import('./marketCalendarWebBackfillDispatch').WebBackfillAnalyst
     /** 小弟实体：派前 ensure、跑完 settle（与时间补齐那一侧同一只）。 */
-    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    members?: import('@capabilities/event-watch').OxDivisionMemberStore
     timeoutMs?: number
   }> & import('./marketCalendarWebBackfillDispatch').WebBackfillPushDeps
   /**
@@ -124,7 +124,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     store: import('./macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
     askAnalyst: import('./marketCalendarWebMetadataTick').WebMetadataAnalyst
     /** 小弟实体：**主进程那份**由装配根交进来（同一文件两个缓存会互相盖掉，见 `calendarJobs`）。 */
-    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    members?: import('@capabilities/event-watch').OxDivisionMemberStore
     timeoutMs?: number
   }>
   /**

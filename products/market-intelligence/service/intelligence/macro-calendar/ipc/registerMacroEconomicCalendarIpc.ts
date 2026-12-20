@@ -84,7 +84,7 @@ export function registerMacroEconomicCalendarIpc(
      */
     calendarBackfill?: Readonly<{ database: DatabaseSync; now: () => Date
       /** 小弟实体：派单当场建（事业部立刻看到这几条在干），跑完由 tick `settle`。 */
-      members?: Pick<import('../oxDivisionMemberStore').OxDivisionMemberStore, 'ensureTask'>
+      members?: Pick<import('@capabilities/event-watch').OxDivisionMemberStore, 'ensureTask'>
       /** 任务链写口（`calendar-evidence:<requestKey>`）。 */
       evidenceTask?: import('../../store/calendarEvidenceTaskRecord').EvidenceTaskRecorder
       log?: import('../calendarEvidenceGroupAttach').ManualBackfillLogFn }>

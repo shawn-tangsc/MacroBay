@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 
-import { deputyRoles } from '../../../contracts/agentRoleCatalog'
+import { eventWatchAgentRoles } from '../agents/roles'
 import {
   createOxDivisionMember, isOxDivisionMember, isOxDivisionMemberDispatchable, oxDivisionLastActionKeys,
   oxDivisionLifecyclePolicy, OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember
-} from '@capabilities/event-watch/browser'
+} from '../contracts/oxDivision'
 
 /**
  * **小弟实体与它的生命周期**（Chief 2026-12-10 派，用户批准）：
@@ -78,14 +78,14 @@ export const oxDivisionNameTable = Object.freeze([
 ] as const)
 
 /**
- * **保留名**（2026-12-11）：丑牛名下已注册的固定角色（`agentRoles.deputyRoles` 里跟随丑牛的那些）
+ * **保留名**（2026-12-11）：丑牛名下已注册的固定角色（本包 `agents/roles.ts` 里跟随丑牛的那些）
  * 占着的显示名——`铁角`（取证）、`弯角`（校验）。动态实例不许与它们同名，否则同一个「铁角」
  * 会有两个身份。
  *
  * 只从注册角色表派生，不在这里另写一份名单：角色改名，这里跟着改。
  */
 export const oxDivisionReservedNames: ReadonlySet<string> = new Set(
-  deputyRoles.filter((role) => role.ownerAgentId === OX_DIVISION_LEAD_AGENT_ID).map((role) => role.zh)
+  eventWatchAgentRoles.filter((role) => role.ownerAgentId === OX_DIVISION_LEAD_AGENT_ID).map((role) => role.zh)
 )
 
 /**
@@ -97,7 +97,7 @@ export const oxDivisionReservedNames: ReadonlySet<string> = new Set(
  */
 export const oxDivisionFixedMembers: readonly Readonly<{
   memberId: string; name: string; duty: string; roleAgentId: string
-}>[] = Object.freeze(deputyRoles
+}>[] = Object.freeze(eventWatchAgentRoles
   .filter((role) => role.ownerAgentId === OX_DIVISION_LEAD_AGENT_ID)
   .map((role) => Object.freeze({ memberId: `ox-role-${role.agentId}`, name: role.zh,
     // 职责取角色标题里的那半句（`铁角 · 取证` / `弯角 · 校验`）：按它挑人，不写字面量。

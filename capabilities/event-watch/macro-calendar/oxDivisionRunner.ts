@@ -1,4 +1,4 @@
-import { oxDivisionLifecyclePolicy, type OxDivisionMember } from '@capabilities/event-watch/browser'
+import { oxDivisionLifecyclePolicy, type OxDivisionMember } from '../contracts/oxDivision'
 import type { OxDivisionAttemptOutcome, OxDivisionMemberStore } from './oxDivisionMemberStore'
 
 /**

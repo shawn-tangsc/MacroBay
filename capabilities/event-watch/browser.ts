@@ -180,5 +180,6 @@ export { calendarPeriodProvenance, periodsComparableAcrossSources } from './sche
 export type { EventMatch, IntelligenceTimelineFilter, IntelligenceTimelineItem, IntelligenceTimelinePage, IntelligenceTimelineQuery, NormalizedMarketEvent } from './schema/marketEvent'
 export type { NarwhalReleaseRow, NarwhalReleaseValue } from './schema/narwhalReleaseContracts'
 export * from './contracts/oxDivision'
+export * from './contracts/oxDivisionIpc'
 export * from './contracts/oxCalendarTaskIpc'
 export * from './analysis/analysisVocabulary'

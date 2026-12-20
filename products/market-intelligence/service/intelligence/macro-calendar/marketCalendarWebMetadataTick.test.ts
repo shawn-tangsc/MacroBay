@@ -5,7 +5,7 @@ import { createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarRele
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { oxDivisionTaskKeyOf, runWebMetadataTick, storeEventKeyOf, validateTimeEvidence } from './marketCalendarWebMetadataTick'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
-import { createOxDivisionMemberStore } from './oxDivisionMemberStore'
+import { createOxDivisionMemberStore } from '@capabilities/event-watch'
 import type { OxDivisionMember } from '@capabilities/event-watch/browser'
 import { createZodiacHall, createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'

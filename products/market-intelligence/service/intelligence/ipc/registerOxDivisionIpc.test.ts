@@ -4,7 +4,7 @@ import { createOxDivisionMember, type OxDivisionMember } from '@capabilities/eve
 import { OX_DIVISION_IPC_METHODS, OX_DIVISION_PRODUCT_ID } from '../../../contracts/oxDivisionIpc'
 import {
   createOxDivisionMemberStore, oxDivisionFixedMembers, oxDivisionMemberIdOf
-} from '../macro-calendar/oxDivisionMemberStore'
+} from '@capabilities/event-watch'
 import { registerOxDivisionIpc } from './registerOxDivisionIpc'
 
 /**

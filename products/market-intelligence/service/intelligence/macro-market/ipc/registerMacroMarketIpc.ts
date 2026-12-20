@@ -25,7 +25,7 @@ import {
 } from '@capabilities/macro-research/browser'
 import { registerPostRunSourceIpc } from '../../ipc/registerPostRunSourceIpc'
 import { registerOxDivisionIpc } from '../../ipc/registerOxDivisionIpc'
-import type { OxDivisionMemberStore } from '../../macro-calendar/oxDivisionMemberStore'
+import type { OxDivisionMemberStore } from '@capabilities/event-watch'
 
 const productId = 'market-intelligence'
 
