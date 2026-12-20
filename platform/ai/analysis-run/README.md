@@ -38,3 +38,16 @@ A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/
 - 可选 `buildConclusion(input)`（`AnalysisConclusionHook`，含 `notification`、`triggerOriginCategory`）与 `buildWorkRecord(input)`（`AnalysisWorkRecordHook`），只产内容，发送/写库走平台公共 API。
 
 装配规则：产品编排器按 canonical 身份建基础钩子，若同身份贡献提供 `base`（可只提供已实现的部分方法），`selectAnalysisCapabilityHookBase` 按方法覆盖产品过渡基础钩子、未实现的方法由兜底补齐；随后用 `mergeAnalysisHookSlots` 合并槽位。这样能力可以分步交付 `matchTrigger`/`buildPrompt`/`buildSnapshot`/`validateOutput`。所有 `base` 方法仍不得 import 产品代码（能力内只走本包与 `@platform` 公开入口）。
+
+**当前过渡态（2026-12-20）**：各能力已交的 `base` 已按上述规则并入 `AnalysisHookRegistry`（方法级覆盖、槽位合并、同身份唯一、未知/重复贡献 fail-closed），但运行器尚未切到由 `base.buildPrompt`/`base.buildSnapshot`/`base.validateOutput` 驱动；运行期仍由产品 `AnalysisRunDriver` 的过渡实现执行。切换与删产品兜底按 §4.1.14 的删除顺序：八个能力四项交齐且 golden 对拍绿后，装配切能力 base，再删产品 `analysisModelPrompt`/`marketAnalysisLine`/`analysisLineRegistry` 兜底实现与 `analysisOrchestrator` 的产品 base 选择。
+
+### 能力运行时注入（`configure<Capability>Runtime`）
+
+按 §4.1.14 裁定 C，`base.buildSnapshot(context)` 不经过平台端口或新的读口注册表：
+
+- 能力只 import **本能力**与 `capability.manifest.ts.dependsOn` 中已声明依赖能力的公开入口（`index.ts` / `browser.ts`）；跨能力不得深引，依赖缺失由 `capabilityDependencyGuard` 判红。`shared-contracts` 是无依赖公共层，任何能力可引。`AnalysisRunContext` 保持 `run` / `now` / `timeZone` / `getLanguage` / `signal`，不新增领域读口字段。
+- 每个能力在包公开入口导出唯一一个运行时注入缝：`configure<CapabilityCamel>Runtime(ports | undefined): void`（`ports` 由能力自己拥有，通常含 `now` / `idFactory` 与该能力 `buildSnapshot` 所需的读服务；`undefined` 只供用例清理）。不建立第二套端口注册表。
+- **注入点**：产品/平台装配在启动时于运行时装配层调用每个能力的 `configure<Capability>Runtime` **一次**（当前市场线是 `registerMarketAnalysisRuntime` 创建运行时服务处，注入的读服务来自已装配的公共读口）；能力源码不得 import 产品，`buildSnapshot` 内不得读取产品服务或用户输入。
+- 未配置时 `buildSnapshot` 必须抛具名错误 `analysis-read-runtime-unconfigured`，绝不返回空快照、空事实或默认值；不得把未配置静默降级成「确实没有」。
+- 用例约定：测试在 `afterEach` 调用 `configure<Capability>Runtime(undefined)` 清理全局配置。
+- 守卫/到期：`analysis-run/**` 不 import 能力/产品（已有边界夹具）；`capabilityDependencyGuard` 覆盖 `buildSnapshot` 的跨能力 import 与 `dependsOn`；产品装配中每个能力的 `configure<Capability>Runtime` 调用只出现一次（C3/C7 后运行时配置改由能力注册表/平台装配接管，到期断言为能力源码不 import 产品、产品只通过公开 `configure` 注入一次）。

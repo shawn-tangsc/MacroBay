@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { createAnalysisOrchestrator, createProductAnalysisHookRegistry, marketAnalysisInvocationPolicy } from './analysisOrchestrator'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
@@ -44,6 +45,33 @@ describe('analysisOrchestrator', () => {
     expect(typeof marketOpen.buildSnapshot).toBe('function')
     expect(typeof marketOpen.validateOutput).toBe('function')
     expect(marketOpen.triggerKeys?.some(item => item.prefix === 'schedule.asia.open')).toBe(true)
+  })
+
+  it('已交贡献的身份逐个按方法采用能力 base，未交的方法保留产品过渡兜底，槽位随身份合并', () => {
+    const registry = createProductAnalysisHookRegistry()
+    createAnalysisOrchestrator({
+      repository: createRepository(),
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    }, { hookRegistry: registry })
+    const definitions = registry.definitions()
+    expect(definitions).toHaveLength(10)
+    for (const contribution of capabilityAnalysisHookContributions) {
+      const key = `${contribution.capabilityId}/${contribution.analysisKind}/${contribution.analysisId}`
+      const hook = definitions.find(item =>
+        item.capabilityId === contribution.capabilityId
+        && item.analysisKind === contribution.analysisKind
+        && item.analysisId === contribution.analysisId)
+      expect(hook, key).toBeDefined()
+      for (const method of ['matchTrigger', 'buildPrompt', 'buildSnapshot', 'validateOutput'] as const) {
+        const provided = contribution.base?.[method]
+        if (provided === undefined) expect(typeof hook![method], `${key}.${method} 兜底`).toBe('function')
+        else expect(hook![method], `${key}.${method} 能力 base`).toBe(provided)
+      }
+      if (contribution.slots.triggerKeys !== undefined) {
+        expect(hook!.triggerKeys, `${key}.triggerKeys`).toEqual(contribution.slots.triggerKeys)
+      }
+    }
   })
 
   it('does not spend a model call when no frozen fact has a matching evidence reference', async () => {
