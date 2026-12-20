@@ -3,9 +3,7 @@
  *
  * 产品身份（`productId`）与作业 id 不带进能力包，由产品壳在本文件补上；消费者这一轮一行不改。
  */
-import { optionSkewPolicy as sentimentOptionSkewPolicy } from '@capabilities/sentiment'
-
-import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
+import { OPTION_SKEW_COLLECT_JOB_ID, optionSkewPolicy as sentimentOptionSkewPolicy } from '@capabilities/sentiment'
 
 export const optionSkewPolicy = Object.freeze({
   ...sentimentOptionSkewPolicy,

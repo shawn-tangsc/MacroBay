@@ -1,10 +1,14 @@
 import { expect, it } from 'vitest'
 
-import type { FearGreedCardSection, OptionSkewCardSection, FearGreedSnapshotResult } from '@capabilities/intelligence/browser'
-import { resolveFearGreedSnapshotBucket } from '@capabilities/intelligence/browser'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import type { AgentFact, AnalysisDomain } from '@capabilities/briefing/browser'
-import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import { fact, observation, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import {
+  resolveFearGreedSnapshotBucket,
+  type FearGreedCardSection,
+  type FearGreedSnapshotResult,
+  type OptionSkewCardSection
+} from '../contracts'
 import { projectSentiment } from './sentimentFactProjection'
 
 const AS_OF = '2026-11-28T06:00:00.000Z'
@@ -59,7 +63,12 @@ function project(input: Readonly<{
   const facts: AgentFact[] = []
   const caveats = new Set<string>()
   const observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>> = {}
-  projectSentiment(input.index, input.series, input.optionSkew, undefined, AS_OF, facts, caveats, observations)
+  projectSentiment(input.index, input.series, input.optionSkew, AS_OF, facts, caveats, observations, {
+    fact,
+    pushDivergenceFacts: () => 0,
+    observation,
+    caveats: MARKET_ANALYSIS_CONTEXT_CAVEATS
+  })
   return { facts, caveats, observations }
 }
 

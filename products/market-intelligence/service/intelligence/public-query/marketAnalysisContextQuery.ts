@@ -34,15 +34,17 @@ import {
   buildMarketAnalysisDomainAccessMatrix
 } from './marketAnalysisSourceAccess'
 import {
+  fact,
   isContextInput,
   normalizeContextMaxFacts,
   observation,
   projectCrossAsset,
   projectMacroCalendar,
+  pushDivergenceFacts,
   type MarketAnalysisDomainObservation
 } from './marketAnalysisContextProjection'
 import { projectCapital } from '@capabilities/funds-ledger'
-import { projectSentiment, readSentimentLegs } from './sentimentFactProjection'
+import { projectSentiment, readSentimentLegs } from '@capabilities/sentiment'
 
 export {
   buildMarketAnalysisDomainAccessMatrix,
@@ -167,7 +169,12 @@ export async function buildMarketAnalysisContext(
 
   if (requestedDomains.includes('sentiment')) {
     const legs = await readSentimentLegs(publicQueryService, input.asOf, safeQuery)
-    safeProject(() => projectSentiment(legs.index, legs.indexSeries, legs.skew, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
+    safeProject(() => projectSentiment(legs.index, legs.indexSeries, legs.skew, input.asOf, facts, caveats, observations, {
+      fact,
+      pushDivergenceFacts: () => pushDivergenceFacts('sentiment', divergence, input.asOf, facts, ['narrative-price']),
+      observation,
+      caveats: MARKET_ANALYSIS_CONTEXT_CAVEATS
+    }), observations, 'sentiment', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
   } else observations.sentiment = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('funding')) {

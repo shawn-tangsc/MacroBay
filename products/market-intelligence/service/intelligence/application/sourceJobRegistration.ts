@@ -11,7 +11,7 @@ import {
   type SourceJobOwnership
 } from '@capabilities/data-sources'
 
-import { OPTION_SKEW_COLLECT_JOB_ID } from '../option-skew/optionSkewJobId'
+import { OPTION_SKEW_COLLECT_JOB_ID } from '@capabilities/sentiment'
 
 /**
  * Narwhal 的作业定义：**tick（30 分钟）+ 日扫（24 小时）各一条**，都由 `-economic-data` 拥有。

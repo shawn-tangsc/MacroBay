@@ -24,16 +24,15 @@ import {
   readCrossAssetSnapshots,
   writeCrossAssetDiagnostic
 } from '@capabilities/market-watch'
-import { configureSentimentRuntime } from '@capabilities/sentiment'
-import { readSentimentLegs } from '@capabilities/sentiment'
+import { configureSentimentRuntime, projectSentiment, readSentimentLegs } from '@capabilities/sentiment'
 import { projectFundingDomain } from '@capabilities/derivatives'
-import { safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import { fact, observation, safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { safeSourceHealth, toSourceHealthFlag } from '../public-query/marketAnalysisContextSupport'
-import { projectSentiment } from '../public-query/sentimentFactProjection'
+import { pushDivergenceFacts } from '../public-query/marketAnalysisContextProjection'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
 
@@ -217,7 +216,12 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       )
       const legs = await readSentimentLegs(query, asOf, safeQuery)
       safeProject(
-        () => projectSentiment(legs.index, legs.indexSeries, legs.skew, divergence, asOf, facts, caveats, observations),
+        () => projectSentiment(legs.index, legs.indexSeries, legs.skew, asOf, facts, caveats, observations, {
+          fact,
+          pushDivergenceFacts: () => pushDivergenceFacts('sentiment', divergence, asOf, facts, ['narrative-price']),
+          observation,
+          caveats: MARKET_ANALYSIS_CONTEXT_CAVEATS
+        }),
         observations, 'sentiment', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
       )
       await projectFundingDomain({ queryService: query, asOf, facts, caveats, observations })
