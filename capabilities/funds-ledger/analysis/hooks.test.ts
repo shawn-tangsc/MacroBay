@@ -48,7 +48,8 @@ afterEach(() => configureFundsLedgerRuntime(undefined))
 describe('funds-ledger analysis hook contribution', () => {
   it('在 manifest 里声明 hooks 模块与导出名，贡献身份是 funds-ledger / market / capital', () => {
     expect(fundsLedgerCapabilityManifest.analysis).toEqual({
-      hooks: { module: './analysis/hooks.ts', export: 'fundsLedgerAnalysisHookContributions' }
+      hooks: { module: './analysis/hooks.ts', export: 'fundsLedgerAnalysisHookContributions' },
+      hooksSwitch: { module: './analysis/hooksSwitch.ts', export: 'fundsLedgerAnalysisHooksSwitch' }
     })
     expect(fundsLedgerCapabilityManifest.version).toBeGreaterThanOrEqual(9)
     expect(fundsLedgerAnalysisHookContributions).toHaveLength(1)

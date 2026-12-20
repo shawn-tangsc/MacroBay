@@ -106,13 +106,14 @@ function validOutput() {
   }
 }
 
-async function validate(output: unknown) {
+async function validate(output: unknown, settleContent?: boolean) {
   return validateCapitalOutput({
     run: run(),
     now: '2026-12-20T00:00:00.000Z',
     timeZone: 'Asia/Shanghai',
     snapshot: snapshot(),
     output,
+    ...(settleContent === undefined ? {} : { settleContent }),
     getLanguage: async () => 'zh-CN'
   })
 }
@@ -132,6 +133,14 @@ describe('validateCapitalOutput', () => {
     const output = validOutput()
     output.conclusion.summary = 'ETF 三日净流出，占了 3.75% 的总量。'
     await expect(validate(output)).resolves.toMatchObject({ ok: false, rule: 'prose-number-citation' })
+  })
+
+  it('settleContent 透传：第二次校验把内容规则记进 contentNotes 并照常返回 ok', async () => {
+    const output = validOutput()
+    output.conclusion.summary = 'ETF 三日净流出，占了 3.75% 的总量。'
+    const settled = await validate(output, true)
+    expect(settled).toMatchObject({ ok: true })
+    expect((settled as Readonly<{ contentNotes?: readonly unknown[] }>).contentNotes?.length ?? 0).toBeGreaterThan(0)
   })
 
   it('sessionPlan 若出现必须两段齐全，缺一段是形状错', async () => {
