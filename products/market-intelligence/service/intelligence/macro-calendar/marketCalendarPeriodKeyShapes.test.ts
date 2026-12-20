@@ -6,7 +6,7 @@ import { zeroXRouterCanonicalIdentity, zeroXRouterIndicatorIdentities } from '@c
 import { derivePublishWindow } from '@capabilities/event-watch'
 import { backfillStandardRowsFromObservations } from '@capabilities/event-watch'
 import { zeroXRouterSourceMetricMappings } from '@capabilities/event-watch'
-import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
+import { normalizeOfficialPeriodKey } from '@capabilities/event-watch'
 import { normalizeCalendarStandardRows } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 

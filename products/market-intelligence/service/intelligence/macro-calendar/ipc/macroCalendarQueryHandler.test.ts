@@ -7,7 +7,7 @@ import { isMarketCalendarPage, marketCalendarPublicPolicy }
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { createCalendarMonthLevelProviders } from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../../wiring/calendarReadings'
-import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
+import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 
 /**
  * **真机走的是这条：IPC 处理器**（Chief 2026-11-30）。前面那条真库用例直接调读口，绕过了这一层，

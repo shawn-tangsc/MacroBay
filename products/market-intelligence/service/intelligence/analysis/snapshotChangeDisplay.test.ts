@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { computeSnapshotChange, describeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 
 const asOf = '2026-10-07T09:06:14.792Z'
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { registerMacroEconomicCalendarIpc, resetMonthFallbackGateForTests } from './registerMacroEconomicCalendarIpc'
+import { registerMacroEconomicCalendarIpc, resetMonthFallbackGateForTests } from '@capabilities/event-watch'
 
 /**
  * **标准读失败必须回落到旧数据源**（Chief 2026-11-30）：真机那次「暂时读不到」的原因一直没复现出来，

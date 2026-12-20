@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { analysisConclusionPushBadges } from '../analysis/analysisConclusionPush'
+import { analysisConclusionPushBadges } from '../notifications/analysisConclusionPush'
 import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from '@capabilities/briefing'
 import { buildBriefingNoticeRequest } from '@capabilities/briefing'
 

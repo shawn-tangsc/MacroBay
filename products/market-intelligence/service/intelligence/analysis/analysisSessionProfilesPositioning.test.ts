@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
 import { composeSessionNarrative } from './analysisSessionDialoguePrototype'
-import { positioningProfile } from './analysisSessionProfiles'
+import { positioningProfile } from '../analysis-runtime/analysisSessionProfiles'
 
 /**
  * 戌狗六问的**配置守卫**：问法点名要引用的读数，必须在该问的白名单里。

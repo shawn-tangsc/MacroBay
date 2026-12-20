@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
 import { buildSessionOpenQuestionMessage, calendarEventQuestions, type SessionOpenQuestion } from './analysisSessionDialoguePrototype'
 import { sessionOpenQuestions } from '@capabilities/market-open'
-import { SESSION_PROFILES } from './analysisSessionProfiles'
+import { SESSION_PROFILES } from '../analysis-runtime/analysisSessionProfiles'
 
 /**
  * 模型输入的文案守卫（Chief 2026-12-07）：题面自己在用「这一问」，模型就照着复述，读者看到

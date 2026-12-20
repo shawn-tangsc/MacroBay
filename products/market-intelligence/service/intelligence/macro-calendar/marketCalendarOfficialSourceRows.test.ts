@@ -5,7 +5,7 @@ import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import { officialLifecycleToReleaseStatus, officialRevisionsToSourceRows, syncOfficialStandardRows, writeOfficialSourceRows }
-  from './marketCalendarOfficialSourceRows'
+  from '@capabilities/event-watch'
 
 const revision = (over: Partial<MacroCalendarRevision> = {}): MacroCalendarRevision => ({
   revisionId: 'rev-1', eventKey: 'US.CPI.RELEASE.2026-M10', releaseGroupKey: 'US.CPI.RELEASE.2026-M10',

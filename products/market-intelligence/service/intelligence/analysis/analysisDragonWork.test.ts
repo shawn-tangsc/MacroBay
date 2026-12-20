@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { dragonGapCodes, dragonPricingOf, dragonSurpriseOf, dragonWorkOf, isDragonGapCode } from '@capabilities/macro-research'
 import { calendarEventProfile } from '@capabilities/event-watch/browser'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
 
 /**
  * 辰龙六段记录（用户 2026-12-09）：顺序由角色配置给、缺段不影响落库、缺口只接具名闭集。

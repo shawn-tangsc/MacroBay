@@ -7,7 +7,7 @@ import { oxDivisionTaskKeyOf, runWebMetadataTick, storeEventKeyOf, validateTimeE
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import { createOxDivisionMemberStore } from '@capabilities/event-watch'
 import type { OxDivisionMember } from '@capabilities/event-watch/browser'
-import { createZodiacHall, createZodiacHallWriter } from './zodiacHallIndex'
+import { createZodiacHall, createZodiacHallWriter } from '@capabilities/event-watch'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
 

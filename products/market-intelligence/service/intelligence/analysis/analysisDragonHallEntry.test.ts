@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createZodiacHall, createZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
+import { createZodiacHall, createZodiacHallWriter } from '@capabilities/event-watch'
 import { recordDragonHallEntry } from '@capabilities/macro-research'
 
 /**

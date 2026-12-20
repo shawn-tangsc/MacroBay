@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { capitalQuietQuestions } from './analysisSessionDialoguePrototype'
-import { capitalProfile, sessionProfileOf } from './analysisSessionProfiles'
+import { capitalProfile, sessionProfileOf } from '../analysis-runtime/analysisSessionProfiles'
 import { capitalQuietProfile } from '@capabilities/funds-ledger/browser'
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
 import { sessionNarrativeBodyOf } from './analysisSessionDialoguePrototype'
 
 /**

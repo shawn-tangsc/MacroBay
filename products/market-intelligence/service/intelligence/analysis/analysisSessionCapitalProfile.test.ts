@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { capitalProfile, sessionProfileIdOf } from './analysisSessionProfiles'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
+import { capitalProfile, sessionProfileIdOf } from '../analysis-runtime/analysisSessionProfiles'
 
 /**
  * 未羊（资金面）这档配置的形状（2026-12-06 规格，资金情绪 出、框架接线）。

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 
 import type { AnalysisSummary, EvidenceSnapshot, EventGroup, TimelineEntry } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisTimelineService } from './analysisTimelineService'
+import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 

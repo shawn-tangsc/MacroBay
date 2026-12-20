@@ -7,7 +7,7 @@ import {
   providerReleaseSurprises
 } from '@capabilities/macro-research/browser'
 import { createAnalysisSignificancePolicy } from '@platform/ai/analysis-run/run/analysisSignificancePolicy'
-import { isGateEligible } from './analysisTriggerSourcePolicy'
+import { isGateEligible } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 /**
  * 产品侧绑定壳：显著性判定机制在 `platform/ai/analysis-run/run/analysisSignificancePolicy`；

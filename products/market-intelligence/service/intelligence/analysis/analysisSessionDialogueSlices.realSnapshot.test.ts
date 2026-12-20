@@ -8,7 +8,7 @@ import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { calendarEventQuestionSet, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
-import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from './analysisSessionProfiles'
+import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from '../analysis-runtime/analysisSessionProfiles'
 
 type SessionDialogueDeps = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
   & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>

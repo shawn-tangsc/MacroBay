@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { isMarketCalendarFreshness } from '@capabilities/event-watch'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
-import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from './marketCalendarFreshnessFromJobs'
+import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '@capabilities/event-watch'
 
 /**
  * 公共读数的**形状守卫**：读取器真实返回值必须过 `isMarketCalendarFreshness`。

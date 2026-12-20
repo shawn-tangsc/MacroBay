@@ -17,7 +17,7 @@ import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
+import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
 
 describe('intelligencePipeline', () => {

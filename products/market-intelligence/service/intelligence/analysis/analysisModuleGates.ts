@@ -10,7 +10,7 @@ import {
   type ModuleGate as PlatformModuleGate,
   type ModuleGateDecision
 } from '@platform/ai/analysis-run/run/analysisModuleGates'
-import { signalModuleOf } from './analysisTriggerSourcePolicy'
+import { signalModuleOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 /**
  * 产品侧绑定壳：模块闸通用分派在 `platform/ai/analysis-run/run/analysisModuleGates`；

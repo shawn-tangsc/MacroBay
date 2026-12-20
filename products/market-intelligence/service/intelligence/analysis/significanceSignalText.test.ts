@@ -3,8 +3,8 @@ import {
   describeSignificanceSignal as platformDescribeSignificanceSignal,
   describeSignificanceSignals as platformDescribeSignificanceSignals
 } from '@platform/ai/analysis-run/prompt/significanceSignalText'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-import type { SignificanceSignal } from './significanceChangeMatcher'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
+import type { SignificanceSignal } from '../analysis-runtime/significanceChangeMatcher'
 
 const describeSignificanceSignal = (signal: SignificanceSignal): string =>
   platformDescribeSignificanceSignal(signal, analysisModelVocabulary)

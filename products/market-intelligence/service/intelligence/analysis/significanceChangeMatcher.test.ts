@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import {
   diffSignificance, eventKeyOfEvidenceRef, semanticKeyOf, type SignificanceBaseline
-} from './significanceChangeMatcher'
+} from '../analysis-runtime/significanceChangeMatcher'
 
 const previousAsOf = '2026-10-09T00:00:00.000Z'
 

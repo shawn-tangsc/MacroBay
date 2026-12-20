@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { readCalendarFreshnessFromJobRuns } from './marketCalendarFreshnessFromJobs'
+import { readCalendarFreshnessFromJobRuns } from '@capabilities/event-watch'
 
 /**
  * **判定现场必须留下结构化一行**（2026-11-16，用户要求「埋点也要加上」）。

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   analysisRunLineOf, analysisTriggerSourcePolicy, analysisTriggerSources, isGateEligible, isGateExempt,
   isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, signalModuleOf, type AnalysisTriggerSource
-} from './analysisTriggerSourcePolicy'
+} from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { signalModuleIdOfTriggerKey } from '@capabilities/briefing/browser'
 
 it('maps every caller to the trigger key that says who asked', () => {

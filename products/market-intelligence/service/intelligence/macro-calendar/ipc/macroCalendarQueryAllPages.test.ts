@@ -6,7 +6,7 @@ import { isMarketCalendarPage, marketCalendarPublicPolicy }
   from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../../wiring/calendarReadings'
-import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
+import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 
 /**
  * **翻完整个月、逐页校验**（Chief 2026-11-30）：之前只验首页，第 6 页上带 `hierarchy` 的四条事件

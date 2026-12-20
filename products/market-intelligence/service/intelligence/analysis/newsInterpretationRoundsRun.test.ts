@@ -6,7 +6,7 @@ import { newsRoundQuestions } from '@capabilities/intelligence'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { newsBrevityRules, runNewsInterpretationRounds as capabilityRunNewsInterpretationRounds } from '@capabilities/intelligence'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 import { newsAudienceFollowUpQuestion } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createEventBusRuntime } from '@platform/message-bus'
 import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 
-import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
+import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
 
 describe('intelligenceEventPublisher', () => {

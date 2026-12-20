@@ -5,7 +5,7 @@ import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 import { calendarEventQuestionSet, ustRatesNarrativeSectionLabels } from './analysisSessionDialoguePrototype'
 import { ustRatesProfile } from '@capabilities/macro-research'
-import { sessionProfileIdOf } from './analysisSessionProfiles'
+import { sessionProfileIdOf } from '../analysis-runtime/analysisSessionProfiles'
 
 type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
   & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>

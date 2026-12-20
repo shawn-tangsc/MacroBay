@@ -32,13 +32,13 @@ import type { AnalysisSessionInput } from './analysisSessionInput'
 import { lineOf, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { sessionBriefForTriggerKey } from '@capabilities/market-open'
 import { slotInstantAtOrBefore } from '@capabilities/market-open'
-import type { SignificanceSignal } from '../analysis/significanceChangeMatcher'
+import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { frozenRunEvidenceForRun } from '@platform/ai/analysis-run/freeze/runEvidence'
 import { resolveTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 import type { FrozenAnalysisEvidence } from '../analysis/analysisOutputValidator'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
@@ -52,7 +52,7 @@ import {
   decideAnalysisFailureNotice,
   type AnalysisFailureNoticeDecision
 } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../analysis/analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
 export type AnalysisRuntimeResult = PlatformRunResult
 import type { AnalysisOrchestratorRepository as PlatformRunRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 
@@ -68,10 +68,10 @@ import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'
-import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis/analysisSessionDialogueExecution'
-import { dialogueRecordOf } from '../analysis/analysisSessionDialogueRecord'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
-import { sessionProfileIdOf, sessionProfileOf } from '../analysis/analysisSessionProfiles'
+import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 
@@ -119,7 +119,7 @@ export type AnalysisRuntimeDeps = Readonly<{
    * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
    */
-  notifyAnalysisConclusion?: (notice: import('../analysis/analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<import('../analysis/analysisConclusionNotifier').AnalysisConclusionPushOutcome | void>
+  notifyAnalysisConclusion?: (notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<import('../notifications/analysisConclusionNotifier').AnalysisConclusionPushOutcome | void>
   /**
    * 判读推送的门槛输入（用户 2026-12-13）：评分侧 GDELT 三字段的**只读读口**。
    * 库实例由装配根传进读口（`readNewsMagnitudeOf(store, {eventGroupId, itemId})`），这里只转手；

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CALENDAR_EVENT_FACT_CAP, calendarEventFactsOf, calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 import { sessionOpenSlicesOf } from '@capabilities/market-open'
-import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile, fearGreedProfile } from './analysisSessionProfiles'
+import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile, fearGreedProfile } from '../analysis-runtime/analysisSessionProfiles'
 
 /**
  * 每问只带它需要的那几样（用户 17:3x）。最要紧的是 Q3：只取 24 小时内的在场事件，

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMacroCalendarWriteActions } from './macroCalendarWriteActions'
+import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 
 const manualBlsIcs = {
   preview: () => ({ state: 'failed', failureCode: 'invalid-file' }),

@@ -25,8 +25,8 @@ import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshot
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { createAnalysisConclusionNotifier } from './analysisConclusionNotifier'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
+import { createAnalysisConclusionNotifier } from '../notifications/analysisConclusionNotifier'
 import { marketRuntimeLine } from '../analysis-runtime/marketRuntimeLine'
 import {
   isMarketReactionFact,

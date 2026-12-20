@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
+import { isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { analysisModuleGates } from './analysisModuleGates'
 import { queuedReasonCodeOf } from '../jobs/requestSignalAnalysis'
 import {

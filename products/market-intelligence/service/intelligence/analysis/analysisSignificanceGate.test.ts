@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from './analysisSignificanceGate'
+import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
 import type { MacroRoute } from '../public-query/macroRouteQuery'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 import { analysisSignificancePolicy } from './analysisSignificancePolicy'
-import { automaticTriggerKeyRules } from './analysisTriggerSourcePolicy'
+import { automaticTriggerKeyRules } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 const asOf = '2026-10-09T12:00:00.000Z'
 const previousAsOf = '2026-10-09T00:00:00.000Z'

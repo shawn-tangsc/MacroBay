@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
-import { isGateExempt } from './analysisTriggerSourcePolicy'
+import { isGateExempt } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
@@ -50,7 +50,7 @@ const storedFingerprint = buildEvidenceFingerprint({ facts: snapshotFacts, evide
 // 「当前证据」由冻结同一条预计算给出；这里只为用例把它固定成与快照一致/不一致两档。
 const preparedFingerprint = vi.hoisted(() => ({ value: null as string | null }))
 vi.mock('./analysisSnapshotPreparation', async () => {
-  const actual = await vi.importActual<typeof import('./analysisSnapshotPreparation')>('./analysisSnapshotPreparation')
+  const actual = await vi.importActual<typeof import('../analysis-runtime/analysisSnapshotPreparation')>('./analysisSnapshotPreparation')
   return {
     ...actual,
     prepareMarketAnalysisSnapshot: async () => preparedFingerprint.value === null

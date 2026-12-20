@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../desktop/shared/i18n/productText'
-import { buildAnalysisConclusionBody } from './analysisConclusionPush'
+import { buildAnalysisConclusionBody } from '../notifications/analysisConclusionPush'
 import { composeNarrativePushBody as platformComposeNarrativePushBody, type NarrativePushInput } from '@platform/ai/analysis-run/run/conclusionPushNarrativeBody'
 import {
   analysisConclusionPushTriggerCopy,
   composePushTriggerSentence,
   conclusionPushReadableNames,
   conclusionPushTriggerLineOf
-} from './analysisConclusionPushTriggerCopy'
+} from '../notifications/analysisConclusionPushTriggerCopy'
 
 const composeNarrativePushBody = (input: Readonly<{ language: 'zh-CN' | 'en-US'; term: string }> & NarrativePushInput): string | undefined =>
   platformComposeNarrativePushBody({

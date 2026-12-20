@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createZodiacHall, createZodiacHallWriter, zodiacHallWorkIdOf, type ZodiacHallEntry } from './zodiacHallIndex'
+import { createZodiacHall, createZodiacHallWriter, zodiacHallWorkIdOf, type ZodiacHallEntry } from '@capabilities/event-watch'
 import { recordWebBackfillHallEntry } from '@capabilities/event-watch'
 
 /**

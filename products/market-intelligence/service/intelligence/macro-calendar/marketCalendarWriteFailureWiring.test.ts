@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
-import { readCalendarFreshnessFromJobRuns } from './marketCalendarFreshnessFromJobs'
+import { readCalendarFreshnessFromJobRuns } from '@capabilities/event-watch'
 import { createCalendarStandardWriteLayer } from '@capabilities/event-watch'
 import { reportWriteFailure, backfillStandardRowsFromObservations } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'

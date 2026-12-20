@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
-import { createMacroEconomicCalendarQueryService } from './macroEconomicCalendarQueryService'
+import { createMacroEconomicCalendarQueryService } from '@capabilities/event-watch'
 
 const AS_OF = '2026-11-01T00:00:00.000Z'
 const EVENT_KEY = 'US.FOMC.2026-10-28'

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
-import { createMacroCalendarScheduleBackend } from './macroCalendarScheduleBackend'
+import { createMacroCalendarScheduleBackend } from '@capabilities/event-watch'
 
 const detectedAt = '2026-08-04T00:00:00.000Z'
 

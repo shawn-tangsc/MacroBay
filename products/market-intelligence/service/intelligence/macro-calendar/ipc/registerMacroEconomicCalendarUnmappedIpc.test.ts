@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, recordCalendarUnmapped } from '@capabilities/event-watch'
-import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
+import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 
 /**
  * `intelligence.macro.marketCalendar.queryUnmappedMonth` 的形状（2026-11-16）。

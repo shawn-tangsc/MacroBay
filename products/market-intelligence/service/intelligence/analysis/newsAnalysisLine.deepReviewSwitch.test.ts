@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createNewsAnalysisLine, createNewsDeepReviewRecorder } from '@capabilities/intelligence'
 import { createNewsDeepReviewStore } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
 
 const newsAnalysisLine = createNewsAnalysisLine({

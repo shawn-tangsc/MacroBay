@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
-import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
+import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 import { marketCalendarPublicPolicy, type MarketCalendarEvent } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 

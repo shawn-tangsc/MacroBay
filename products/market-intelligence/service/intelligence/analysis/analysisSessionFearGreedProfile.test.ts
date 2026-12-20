@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { fearGreedProfile } from './analysisSessionProfiles'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
+import { fearGreedProfile } from '../analysis-runtime/analysisSessionProfiles'
 
 /**
  * 寅虎六问的**编排层**判据（用户 2026-12-07 定：四层看情绪、没读的都要读）。

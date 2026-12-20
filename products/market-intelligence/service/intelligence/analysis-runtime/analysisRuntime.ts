@@ -20,9 +20,9 @@ import { withFearGreedWork } from '@capabilities/sentiment'
 import { formatUnsafeOutputRedaction } from '../analysis/analysisOutputValidator'
 import type { AnalysisSessionInput } from './analysisSessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages } from '@capabilities/market-open'
-import type { SignificanceSignal } from '../analysis/significanceChangeMatcher'
+import type { SignificanceSignal } from './significanceChangeMatcher'
 import {
   frozenEvidenceForRun,
   type FrozenRunEvidence
@@ -40,23 +40,23 @@ import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailur
 import { dshAnalysisAuthorFor } from '@platform/ai/analysis-run/run/dshAuthors'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
-import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis/analysisSessionDialogueExecution'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
-import { dialogueRecordOf } from '../analysis/analysisSessionDialogueRecord'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from '@capabilities/intelligence'
 import { dialogueTriggerInputsOf } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
 import { parseSignalEvidence } from '../signals/moduleSignalEvidence'
-import { sessionProfileIdForRun, sessionProfileOf } from '../analysis/analysisSessionProfiles'
+import { sessionProfileIdForRun, sessionProfileOf } from './analysisSessionProfiles'
 import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai/analysis-run/run/contentNotes'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../analysis/analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
 import type { AnalysisRuntimeDeps } from './analysisRuntimeDeps'
 import {
   createProductAnalysisHookRegistry,
   createProductHooksRunDriver,
   promptInputForHooks,
   validationResultForLine
-} from '../analysis/analysisHooksAssembly'
+} from './analysisHooksAssembly'
 import { buildDshAuthorMessages } from './dshAuthorMessages'
 
 export { createProductAnalysisHookRegistry }

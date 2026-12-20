@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../application/sourceServices'
-import { createUnifiedMacroCalendarProfileStore } from './macroCalendarUnifiedProfileStore'
+import { createUnifiedMacroCalendarProfileStore } from '@capabilities/event-watch'
 
 describe('unified macro calendar profile store', () => {
   it('writes an official calendar switch into the shared source profile store', async () => {

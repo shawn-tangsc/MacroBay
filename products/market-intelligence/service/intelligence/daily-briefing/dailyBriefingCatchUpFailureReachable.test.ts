@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../macro-calendar/marketCalendarFreshnessFromJobs'
+import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '@capabilities/event-watch'
 import { briefingMacroEmptyReason } from '@capabilities/briefing'
 
 /**

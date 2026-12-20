@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMacroCalendarProviderSettingsService } from './macroCalendarProviderSettingsService'
+import { createMacroCalendarProviderSettingsService } from '@capabilities/event-watch'
 
 
 type ServiceDeps = Parameters<typeof createMacroCalendarProviderSettingsService>[0]

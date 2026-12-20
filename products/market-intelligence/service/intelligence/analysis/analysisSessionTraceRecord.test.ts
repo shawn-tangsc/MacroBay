@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketStateProfile } from './analysisSessionProfiles'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { marketStateProfile } from '../analysis-runtime/analysisSessionProfiles'
+import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
 import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
 import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
-import { runSessionOpenDialogueForRun } from './analysisSessionDialogueExecution'
+import { runSessionOpenDialogueForRun } from '../analysis-runtime/analysisSessionDialogueExecution'
 import { marketStateWeeklyProfile } from '@capabilities/market-watch'
 
 /**

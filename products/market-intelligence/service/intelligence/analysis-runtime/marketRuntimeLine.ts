@@ -7,8 +7,8 @@ import {
   sourceAgentIdOfRun as platformSourceAgentIdOfRun
 } from '@platform/ai/analysis-run/run/sourceAgent'
 import { MODULE_ZODIAC } from '../analysis/analysisDshRoles'
-import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from '../analysis/analysisConclusionPush'
-import { isGateExempt } from '../analysis/analysisTriggerSourcePolicy'
+import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from '../notifications/analysisConclusionPush'
+import { isGateExempt } from './analysisTriggerSourcePolicy'
 /** 一条推送是哪个角色发的：平台 `run/sourceAgent` 保留选择顺序，这里只注入产品角色表与模块归属表。 */
 function moduleAgentIdOf(moduleId: string): string | undefined {
   const declared = MODULE_ZODIAC[moduleId]
@@ -48,7 +48,7 @@ import {
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
 import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
-import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from '../analysis/analysisSessionProfiles'
+import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
 
 /**
  * 市场线（R39 §2）。

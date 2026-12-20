@@ -5,7 +5,7 @@ import {
   createEventGroupService,
   eventGroupMergeKey,
   type AnalysisChange
-} from './eventGroupService'
+} from '../analysis-runtime/eventGroupService'
 
 const t0 = '2026-09-27T00:00:00.000Z'
 const t20 = '2026-09-27T00:20:00.000Z'

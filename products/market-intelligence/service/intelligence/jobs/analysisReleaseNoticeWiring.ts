@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
+import { createAnalysisConclusionNotifier } from '../notifications/analysisConclusionNotifier'
 import { pushDiagnosticToAnalysisLog } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { createManualFailureNotice, type ManualFailureNotifierBindings } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 
@@ -12,7 +12,7 @@ import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
 } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 

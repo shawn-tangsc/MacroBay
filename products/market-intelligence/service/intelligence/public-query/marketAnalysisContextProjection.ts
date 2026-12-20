@@ -20,8 +20,8 @@ import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { assessMarketCalendarSurprise } from '@capabilities/event-watch/browser'
 import { calendarFactMetricNames } from '@capabilities/event-watch/browser'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
-import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
+import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
 import type {
   MacroCalendarProviderObservation,
   MacroCalendarProviderObservationSet

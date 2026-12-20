@@ -13,7 +13,7 @@ import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
 import { createMacroCalendarHttpClient } from '@capabilities/event-watch'
 import { createMacroCalendarRepository } from '@capabilities/event-watch'
-import { createMacroEconomicCalendarQueryService } from '../macroEconomicCalendarQueryService'
+import { createMacroEconomicCalendarQueryService } from '@capabilities/event-watch'
 import { createFedFomcDecisionEvidence } from '@capabilities/event-watch'
 import { createFedFomcDecisionRefreshService } from '@capabilities/event-watch'
 

@@ -11,7 +11,7 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { lineOf } from '../analysis-runtime/analysisLines'
 import { toSummaryParagraphs } from '@capabilities/intelligence'
-import { analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { analysisConclusionPushPolicy } from '../notifications/analysisConclusionPush'
 import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
 import { marketRuntimeLine } from '../analysis-runtime/marketRuntimeLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'

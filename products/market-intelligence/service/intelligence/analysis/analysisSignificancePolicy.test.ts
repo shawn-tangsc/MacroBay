@@ -5,7 +5,7 @@ import {
 } from './analysisSignificancePolicy'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { providerSurpriseBaselineKey } from '@capabilities/macro-research/browser'
-import { semanticKeyOf, type SignificanceBaseline, type SignificanceSignal } from './significanceChangeMatcher'
+import { semanticKeyOf, type SignificanceBaseline, type SignificanceSignal } from '../analysis-runtime/significanceChangeMatcher'
 
 const eventKey = 'US.CPI.RELEASE.2026-M09'
 const previousAsOf = '2026-10-09T00:00:00.000Z'

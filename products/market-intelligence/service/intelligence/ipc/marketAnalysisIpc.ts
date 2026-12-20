@@ -5,7 +5,7 @@ import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFai
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '@capabilities/event-watch'
-import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
+import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { parseSignalEvidence, signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import { getSource } from '../application/providerRegistry'
 import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/failedRunRead'
@@ -18,7 +18,7 @@ import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '
 
 const PRODUCT_ID = 'market-intelligence'
 
-import type { AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
+import type { AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import {
   ANALYSIS_WEEKLY_REGIME_RUN_TARGET, isAnalysisManualModuleId, isAnalysisManualRunTarget, type AnalysisManualModuleId

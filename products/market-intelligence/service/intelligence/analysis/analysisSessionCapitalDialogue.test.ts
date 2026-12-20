@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { capitalProfile } from './analysisSessionProfiles'
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { capitalProfile } from '../analysis-runtime/analysisSessionProfiles'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
 import { sessionNarrativeBodyOf } from './analysisSessionDialoguePrototype'
 
 /**

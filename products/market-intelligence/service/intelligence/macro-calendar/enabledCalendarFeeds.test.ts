@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { zeroXRouterCalendarSchedulerFeeds } from '@capabilities/event-watch'
 import {
   AUTOMATIC_CALENDAR_FEED_IDS, createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds
-} from './enabledCalendarFeeds'
+} from '@capabilities/event-watch'
 
 /**
  * 两个启用读取器的**语义边界**（2026-11-16 的事故判据）。

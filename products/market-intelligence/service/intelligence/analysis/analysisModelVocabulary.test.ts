@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 // vocabularies are compared, so a name added for the model cannot silently differ from the name
 // the reader sees. Production code never crosses this boundary in either direction.
 import { productText } from '../../../desktop/shared/i18n/productText'
-import { analysisModelVocabulary, analysisVocabularyRequiredIds } from './analysisModelVocabulary'
+import { analysisModelVocabulary, analysisVocabularyRequiredIds } from '../analysis-runtime/analysisModelVocabulary'
 
 const zh = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.readableNames
 const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.readableNames

@@ -14,7 +14,7 @@ import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodi
 import { configureProductWorkLogDetailProjection, ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { newsAnalysisDetailOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 import { triggerRuleNames } from '@capabilities/market-watch/browser'
 
 /**

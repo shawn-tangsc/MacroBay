@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createMarketCalendarBriefingRefresh, MARKET_CALENDAR_BRIEFING_CATCH_UP_CEILING_MS }
-  from './macroCalendarBriefingCatchUp'
+  from '@capabilities/event-watch'
 
 const DEFINITION = 'market-intelligence.refreshNarwhalCalendarTick.automatic'
 

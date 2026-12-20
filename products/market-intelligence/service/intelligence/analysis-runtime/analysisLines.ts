@@ -24,10 +24,10 @@ import type { AnalysisSessionInput } from './analysisSessionInput'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from '../analysis/analysisOutputValidator'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
-import type { SignificanceSignal } from '../analysis/significanceChangeMatcher'
-import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '../analysis/analysisConclusionNotifier'
+import type { SignificanceSignal } from './significanceChangeMatcher'
+import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '../notifications/analysisConclusionNotifier'
 import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 const newsAnalysisLine = createNewsAnalysisLine({

@@ -4,7 +4,7 @@ import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence
 import type { AgentFact } from '@capabilities/briefing/browser'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisMessages as platformBuildAnalysisMessages } from '@platform/ai/analysis-run/prompt/buildPrompt'
-import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 import { isUsEquityTradingDay } from '@capabilities/event-watch'
 import { etfFlowPolicy } from '@capabilities/funds-ledger/browser'
 import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from '@capabilities/funds-ledger'

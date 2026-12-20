@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   analysisConclusionPushBadges, analysisConclusionPushEligible, analysisConclusionPushPolicy
-} from './analysisConclusionPush'
+} from '../notifications/analysisConclusionPush'
 import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
 
 /**

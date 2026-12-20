@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { isCalendarPeriodToken } from '@capabilities/event-watch'
-import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
+import { normalizeOfficialPeriodKey } from '@capabilities/event-watch'
 import { replayOfficialHistoryIntoStandardTable } from '@capabilities/event-watch'
 import { backfillStandardRowsFromObservations } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'

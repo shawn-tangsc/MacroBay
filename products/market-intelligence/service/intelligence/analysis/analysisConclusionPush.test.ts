@@ -10,7 +10,7 @@ import {
   percentCountOf,
   sessionOpenPushBodyBudget,
   splitConclusionLines
-} from './analysisConclusionPush'
+} from '../notifications/analysisConclusionPush'
 import { analysisConclusionPushesPhone as platformConclusionPushesPhone } from '@platform/ai/analysis-run/run/conclusionPushQuota'
 // 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
 import { analysisConclusionDirectionPolicy } from '@capabilities/briefing/ui'
@@ -21,7 +21,7 @@ import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 
 const analysisConclusionPushesPhone = (input: Parameters<typeof platformConclusionPushesPhone>[0]) =>
   platformConclusionPushesPhone(input, analysisConclusionPushPolicy.perBucketDailyLimit)
-import { significanceBypassTriggerKeys } from './analysisSignificanceGate'
+import { significanceBypassTriggerKeys } from '../analysis-runtime/analysisSignificanceGate'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 
 /**

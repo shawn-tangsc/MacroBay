@@ -7,7 +7,7 @@ import { planNotificationSubmit } from '@platform/notifications/runtime/notifica
 
 import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
-import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
+import { buildAnalysisConclusionRequest } from '../notifications/analysisConclusionPush'
 
 /**
  * 「结论推送发不出去」这一层的真判据（2026-11-11 的真机缺陷）：

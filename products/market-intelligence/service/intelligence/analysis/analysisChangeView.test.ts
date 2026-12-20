@@ -13,7 +13,7 @@ import type {
 import { marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisTimelineService } from './analysisTimelineService'
+import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

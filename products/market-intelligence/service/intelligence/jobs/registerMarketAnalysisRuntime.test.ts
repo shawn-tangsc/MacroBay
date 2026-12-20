@@ -9,7 +9,7 @@ import type { JobHandler } from '@platform/jobs'
 
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
-import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
+import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import {
   buildMarketAnalysisVerificationObservations,
   registerMarketAnalysisRuntime

@@ -6,7 +6,7 @@ import type { AnalysisRun, AnalysisSummary, EvidenceSnapshot, EventGroup, Timeli
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import { sanitizePage } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisTimelineService } from './analysisTimelineService'
+import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 

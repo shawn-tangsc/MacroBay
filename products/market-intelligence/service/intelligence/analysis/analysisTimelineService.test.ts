@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {getSource } from '../application/providerRegistry'
-import { createAnalysisTimelineService } from './analysisTimelineService'
+import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 
 describe('analysisTimelineService', () => {
