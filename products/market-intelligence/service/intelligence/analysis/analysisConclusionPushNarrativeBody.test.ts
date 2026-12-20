@@ -2,8 +2,20 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { buildAnalysisConclusionBody } from './analysisConclusionPush'
-import { analysisConclusionPushTriggerCopy, composePushTriggerSentence } from './analysisConclusionPushTriggerCopy'
-import { composeNarrativePushBody } from './analysisConclusionPushNarrativeBody'
+import { composeNarrativePushBody as platformComposeNarrativePushBody, type NarrativePushInput } from '@platform/ai/analysis-run/run/conclusionPushNarrativeBody'
+import {
+  analysisConclusionPushTriggerCopy,
+  composePushTriggerSentence,
+  conclusionPushReadableNames,
+  conclusionPushTriggerLineOf
+} from './analysisConclusionPushTriggerCopy'
+
+const composeNarrativePushBody = (input: Readonly<{ language: 'zh-CN' | 'en-US'; term: string }> & NarrativePushInput): string | undefined =>
+  platformComposeNarrativePushBody({
+    ...input,
+    readableNames: conclusionPushReadableNames,
+    triggerLineOf: conclusionPushTriggerLineOf
+  })
 
 /**
  * 推送正文（用户 2026-12-08，真机 14:05 `mi-ar-2254e596…`）：

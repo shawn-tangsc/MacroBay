@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { triggerLineOf } from '@capabilities/market-watch/browser'
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
-import { composeNarrativePushBody } from './analysisConclusionPushNarrativeBody'
-import { composePushTriggerSentence } from './analysisConclusionPushTriggerCopy'
+import { composeNarrativePushBody as platformComposeNarrativePushBody, type NarrativePushInput } from '@platform/ai/analysis-run/run/conclusionPushNarrativeBody'
+import { composePushTriggerSentence, conclusionPushReadableNames, conclusionPushTriggerLineOf } from './analysisConclusionPushTriggerCopy'
 
 /**
  * 推送那句「刚刚触发」不许漏内部字段（用户 2026-12-14 真机截图）：
@@ -21,6 +21,13 @@ const readings = [
   { key: 'thresholdPercent', value: 0.75 },
   { key: 'excessPercent', value: 0.3182 }
 ]
+
+const composeNarrativePushBody = (input: Readonly<{ language: 'zh-CN' | 'en-US'; term: string }> & NarrativePushInput): string | undefined =>
+  platformComposeNarrativePushBody({
+    ...input,
+    readableNames: conclusionPushReadableNames,
+    triggerLineOf: conclusionPushTriggerLineOf
+  })
 
 const sentenceOf = (ruleId: string) =>
   composeNarrativePushBody({
