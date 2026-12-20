@@ -1,6 +1,6 @@
 import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
 
-import { createBriefingMacroWebRead, type BriefingMacroWebRead } from './daily-briefing/dailyBriefingMacroWebSource'
+import { createBriefingMacroWebRead, type BriefingMacroWebRead } from '@capabilities/briefing'
 
 /**
  * 宿主给产品侧的「联网搜索」两个口子（`A0.12` 第三步）。

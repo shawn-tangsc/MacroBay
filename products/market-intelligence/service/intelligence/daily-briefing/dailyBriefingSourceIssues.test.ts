@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
 import type { RuntimeStateRecord } from '@platform/jobs'
-import { readNewsSourceIssues } from './dailyBriefingSourceIssues'
+import { readNewsSourceIssues as capabilityRead, type BriefingSourceIssuePolicy } from '@capabilities/briefing'
+import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { decideSourceIssue, silenceWindowFor } from '../application/sourceIssueNotifier'
+
+const policy: BriefingSourceIssuePolicy = {
+  sourceDefinitionOf: (sourceId) => {
+    const definition = getIntelligenceSourceDefinition(sourceId)
+    return definition === undefined ? undefined : { category: definition.category, displayName: definition.displayName }
+  },
+  decideSourceIssue,
+  silenceWindowFor
+}
+
+const readNewsSourceIssues = (input: Omit<Parameters<typeof capabilityRead>[0], 'policy'>) =>
+  capabilityRead({ ...input, policy })
 
 /**
  * 源静默/连续失败怎么进日报（`02` v2.167）：判定复用通知那条（同一窗口、同一门槛），

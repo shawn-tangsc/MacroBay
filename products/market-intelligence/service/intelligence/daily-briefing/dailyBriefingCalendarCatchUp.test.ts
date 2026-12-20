@@ -1,14 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  briefingCalendarCatchUpSourceIds,
+  briefingCalendarCatchUpSourceIds as capabilitySourceIds,
   BRIEFING_CALENDAR_CATCH_UP_TIMEOUT_MS,
-  ensureCalendarFreshForRun,
-  isFreshAt
-} from './dailyBriefingCalendarCatchUp'
+  ensureCalendarFreshForRun as capabilityEnsure,
+  isFreshAt,
+  type BriefingCalendarCatchUpDeps
+} from '@capabilities/briefing'
+import { sourceJobIds } from '../application/sourceJobRegistration'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { calendarFeedRegistry } from '@capabilities/event-watch'
 import { getMacroCalendarEvidenceSourceDescriptor } from '@capabilities/event-watch'
+
+const briefingCalendarCatchUpSourceIds = (registeredDefinitionIds: ReadonlySet<string>): readonly string[] =>
+  capabilitySourceIds(registeredDefinitionIds, sourceJobIds)
+const ensureCalendarFreshForRun = (deps: Omit<BriefingCalendarCatchUpDeps, 'sourceJobIds'>) =>
+  capabilityEnsure({ ...deps, sourceJobIds })
 
 const dataAsOf = '2026-11-05T07:00:00.000Z'
 const twoHoursAgo = '2026-11-05T05:00:00.000Z'
