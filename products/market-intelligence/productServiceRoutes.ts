@@ -9,7 +9,7 @@ import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/brow
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
-import { provenanceMethods } from './contracts/provenanceContracts'
+import { provenanceMethods } from '../../platform/ai/analysis-run/contracts/provenanceContracts'
 
 /**
  * 市场情报产品的 IPC 路由清单（封版基线）。
