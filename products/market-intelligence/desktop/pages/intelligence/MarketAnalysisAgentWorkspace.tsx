@@ -19,7 +19,7 @@ import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
-import type { MacroCalendarEventContextResult } from '../../../service/intelligence/public-query/macroCalendarEventContextQuery'
+import type { MacroCalendarEventContextResult } from '@capabilities/event-watch'
 import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
 
 type Props = {

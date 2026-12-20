@@ -27,7 +27,7 @@ import { safeProject } from '@capabilities/shared-contracts'
 import { projectFundingDomain } from '@capabilities/derivatives'
 import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
-import { readAnalysisCalendarMonth } from './marketAnalysisCalendarReader'
+import { readAnalysisCalendarMonth } from '@capabilities/event-watch'
 import { marketCalendarObservationPolicy } from '@capabilities/event-watch'
 import {
   MATRIX_DOMAIN_ORDER,

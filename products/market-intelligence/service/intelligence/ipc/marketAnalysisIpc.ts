@@ -7,8 +7,8 @@ import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '@capabilities/event-watch'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
 import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/failedRunRead'
-import { macroCalendarEventContextReaders, type MacroCalendarEventContextQuerySources } from '../public-query/macroCalendarEventContextReaders'
-import { macroCalendarEventContextFromReads } from '../public-query/macroCalendarEventContextAdapter'
+import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
+import { projectMacroCalendar } from '../public-query/marketAnalysisContextProjection'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { readAnalysisRunRawOutput } from '@platform/ai/analysis-run/store/rawOutput'
@@ -142,7 +142,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     return { agentId: 'crypto-market-analyst', eventGroupId, analysisRunId: summary.analysisRunId, summaryId: summary.id }
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.calendarEventContext, (payload) =>
-    macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar), asCalendarEventContextInput(payload)))
+    macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar, { projectMacroCalendar }), asCalendarEventContextInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, () => {
     // 只认市场线的最近一次运行（R39 §5.3）：否则一条新闻解读会冒充「最近一次尝试」。
     // 投影在 `latestAttemptView` 一处（键集与客户端同一份，由守卫钉住）。
