@@ -3,10 +3,12 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from '@capabilities/derivatives/ui'
-import { staticCockpitRender } from '@capabilities/derivatives/ui'
+import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle } from './cockpitCardData'
+import { cockpitCardPolicy } from './cockpitCardPolicy'
+import { cockpitRenderFromView, significantPercent } from './cockpitCardRender'
+import { staticCockpitRender } from './cockpitStaticRender'
 const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
-import type { CockpitCardText } from '@capabilities/derivatives/ui'
+import type { CockpitCardText } from './cockpitText'
 
 /**
  * 卡面派生层（2026-12-08）。判据有三类：
@@ -522,7 +524,6 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
   })
 
   it('渲染层里没有 rAF、没有定时器：动画只由 CSS 驱动', () => {
-    const productDir = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit')
     // `cockpitCardApply` 已随包搬进能力层（W1）：扫描根跟着搬，否则这条守卫会找不到文件——
     // 找不到文件必须是红，不是跳过。
     const capabilityDir = resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit')

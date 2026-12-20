@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
-import { useCockpitCardSources } from '@capabilities/derivatives/ui'
+import { clearFuturesCrowdingReadGate } from '../read/futuresCrowdingReadGate'
+import { useCockpitCardSources } from './cockpitCardSources'
 
 /**
  * 卡面中表那份清算读取（2026-12-09 用户拍板，Chief 定口径）。

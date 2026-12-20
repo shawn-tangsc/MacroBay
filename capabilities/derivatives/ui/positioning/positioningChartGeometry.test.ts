@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { positioningChartGeometry } from '@capabilities/derivatives/ui'
+import { positioningChartGeometry } from './positioningLiquidationMarkers'
 
 /**
  * 图现在按**容器像素**画（用户 2026-11-24）：量到的宽高就是坐标系，字号 9px 就是 9px。
