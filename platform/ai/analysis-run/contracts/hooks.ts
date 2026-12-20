@@ -7,6 +7,22 @@ export type AnalysisTriggerInput = Readonly<{
   moduleId?: string | null
   triggerEventKey?: string | null
   analysisKind?: string
+  /** 平台按能力声明的 triggerKeys / triggerOrigin 解析出的触发来源；能力只读不写。 */
+  triggerOrigin?: AnalysisTriggerOrigin | null
+}>
+
+/** 能力对一类触发键前缀的声明：平台只按最长前缀匹配，不认识任何具体前缀。 */
+export type AnalysisTriggerKeyDeclaration = Readonly<{
+  prefix: string
+  category: string
+  moduleId?: string | null
+}>
+
+export type AnalysisTriggerOrigin = Readonly<{
+  category: string
+  matchedPrefix?: string
+  moduleId?: string | null
+  declaredBy?: Readonly<{ capabilityId: string; analysisId: string }>
 }>
 
 export type AnalysisTriggerMatch = Readonly<{
@@ -28,6 +44,11 @@ export type AnalysisRunContext = Readonly<{
 
 export type AnalysisPromptSection = Readonly<{ id: string; text: string }>
 
+/** 可读名表：类别（metric/domain/caveat…）→ 词条键 → 语言 → 读者名。平台只渲染，不认识任何词条。 */
+export type AnalysisReadableName = Readonly<Record<string, string>>
+export type AnalysisReadableNames = Readonly<Record<string, AnalysisReadableName>>
+export type AnalysisVocabulary = AnalysisReadableNames
+
 /** 能力给平台的提示词材料；共用护栏、事实/引用渲染、消息外壳由平台骨架拼。 */
 export type AnalysisPromptSpec = Readonly<{
   profileId?: string
@@ -37,6 +58,77 @@ export type AnalysisPromptSpec = Readonly<{
   systemRules?: readonly string[]
   sections: readonly AnalysisPromptSection[]
   outputContract?: string
+  /** 本能力的可读名表（领域词 → 读者名），平台只用于渲染，不内置任何词条。 */
+  readableNames?: AnalysisReadableNames
+  /** 本能力的提示词词表（形状同可读名表；扩展字段由能力定义）。 */
+  vocabulary?: AnalysisVocabulary
+}>
+
+/** 本能力可用的上下文限制与读数指标（code + 可用事实集），平台只消费声明。 */
+export type AnalysisContextCaveat = Readonly<{
+  code: string
+  availableFactIds?: readonly string[]
+}>
+
+export type AnalysisContextMetric = Readonly<{
+  code: string
+  factIds: readonly string[]
+}>
+
+/** 领域内容校验的一条结果（不判成败，只报规则与细节）。 */
+export type AnalysisContentCheckResult = Readonly<{
+  rule: string
+  detail?: string
+  notApplicable?: readonly unknown[]
+}>
+
+export type AnalysisSelfReviewVerdict = 'pass' | 'fixed' | 'unresolved'
+
+export type AnalysisSelfReviewOutcome<TOutput = unknown> = Readonly<{
+  verdict: AnalysisSelfReviewVerdict
+  issues?: readonly unknown[]
+  notes?: string
+  output?: TOutput
+}>
+
+export type AnalysisSelfReviewContext<TOutput = unknown> = AnalysisValidateContext<TOutput> & Readonly<{
+  validated?: TOutput
+}>
+
+/** 模块闸 / 显著性门闸的决定：不跑或跳过都要写清原因码。 */
+export type AnalysisRunDecision =
+  | Readonly<{ kind: 'proceed' }>
+  | Readonly<{ kind: 'skip'; reasonCode: string; detail?: string }>
+  | Readonly<{ kind: 'not-applicable'; reasonCode: string }>
+
+export type AnalysisDecisionContext = AnalysisRunContext & Readonly<{
+  match: AnalysisTriggerMatch
+}>
+
+/** 能力分析的档位声明；平台只按 id/触发键解析，不内置档位清单。 */
+export type AnalysisProfileDeclaration = Readonly<{
+  id: string
+  triggerKeys?: readonly string[]
+  moduleIds?: readonly string[]
+  promptVersion?: string
+  skillVersion?: string
+  outputSchemaVersion?: 1 | 2 | 3
+  [key: string]: unknown
+}>
+
+/** 多轮对话引擎由能力给出的钩子：平台只保留引擎与状态机，问题与切片归能力。 */
+export type AnalysisDialogueHooks = Readonly<{
+  profiles: readonly string[]
+  start?(input: AnalysisRunContext & Readonly<{ profileId: string }>): unknown | Promise<unknown>
+  answer?(input: AnalysisRunContext & Readonly<{ profileId: string; questionId: string; answer: unknown }>): unknown | Promise<unknown>
+}>
+
+/** 该分析档的署名角色与可用工具声明（不搬角色表；平台注册表按声明解析）。 */
+export type AnalysisAgentRole = Readonly<{
+  agentId: string
+  roleKey?: string
+  skillIds?: readonly string[]
+  allowedTools?: readonly string[]
 }>
 
 export type AnalysisValidateContext<TOutput = unknown> = AnalysisRunContext & Readonly<{
@@ -61,6 +153,8 @@ export type AnalysisNotificationRequest = Readonly<{
 
 export type AnalysisConclusionHook = Readonly<{
   notification?: AnalysisNotificationRequest
+  /** 触发来源类别（与 triggerKeys/triggerOrigin 同一类别词），推送文案按它归类。 */
+  triggerOriginCategory?: string
 }>
 
 export type AnalysisConclusionContext<TOutput = unknown> = AnalysisRunContext & Readonly<{
@@ -105,6 +199,34 @@ export type AnalysisCapabilityHooks<TOutput = unknown> = Readonly<{
   buildConclusion?(input: AnalysisConclusionContext<TOutput>): AnalysisConclusionHook | undefined
   /** ⑥ work record 内容（写由平台 agent-hall 做）。 */
   buildWorkRecord?(input: AnalysisWorkRecordContext<TOutput>): AnalysisWorkRecordHook | undefined
+  /** ⑦ 触发键前缀表：平台按最长前缀解析 triggerOrigin。 */
+  triggerKeys?: readonly AnalysisTriggerKeyDeclaration[]
+  /** 自定义触发来源分类（优先于 triggerKeys 声明）。 */
+  triggerOrigin?(input: AnalysisTriggerInput): AnalysisTriggerOrigin | undefined
+  /** 本能力的可读名词表。 */
+  readableNames?(input: AnalysisRunContext): AnalysisReadableNames | undefined | Promise<AnalysisReadableNames | undefined>
+  /** 本能力可声明的上下文限制（code + 可用事实集）。 */
+  caveats?(input: AnalysisRunContext): readonly AnalysisContextCaveat[] | Promise<readonly AnalysisContextCaveat[]>
+  /** 本能力上下文里的读数指标（code + 可用事实集）。 */
+  contextMetrics?(input: AnalysisRunContext): readonly AnalysisContextMetric[] | Promise<readonly AnalysisContextMetric[]>
+  /** 输出领域内容校验（在结构/语言/底线校验之后；只报规则，不判成败）。 */
+  contentChecks?(input: AnalysisValidateContext<TOutput>):
+    | readonly AnalysisContentCheckResult[]
+    | undefined
+    | Promise<readonly AnalysisContentCheckResult[] | undefined>
+  /** 自审回合（回答校验）：只产 verdict，不做发布闸门。 */
+  selfReview?(input: AnalysisSelfReviewContext<TOutput>):
+    | AnalysisSelfReviewOutcome<TOutput>
+    | undefined
+    | Promise<AnalysisSelfReviewOutcome<TOutput> | undefined>
+  /** 模块闸 / 显著性门闸：返回 proceed / skip / not-applicable。 */
+  decideRun?(input: AnalysisDecisionContext): AnalysisRunDecision | Promise<AnalysisRunDecision>
+  /** 本能力声明的档位（profile）表。 */
+  profiles?: readonly AnalysisProfileDeclaration[]
+  /** 多轮对话引擎的档位与问题钩子。 */
+  dialogue?: AnalysisDialogueHooks
+  /** 本分析档的署名角色与可用工具声明。 */
+  agentRole?(input: AnalysisRunContext): AnalysisAgentRole | undefined | Promise<AnalysisAgentRole | undefined>
 }>
 
 export type AnalysisHookMatch = Readonly<{
@@ -117,6 +239,8 @@ export interface AnalysisHookRegistry {
   definitions(): readonly AnalysisCapabilityHooks[]
   matches(input: AnalysisTriggerInput): readonly AnalysisHookMatch[]
   resolve(input: AnalysisTriggerInput): AnalysisHookMatch | undefined
+  /** 按能力声明的 triggerKeys / triggerOrigin 解析触发来源（最长前缀；冲突即 fail-closed）。 */
+  triggerOriginOf(input: AnalysisTriggerInput): AnalysisTriggerOrigin | undefined
 }
 
 /** 平台提供的运行端口形状；具体实现由装配注入。 */

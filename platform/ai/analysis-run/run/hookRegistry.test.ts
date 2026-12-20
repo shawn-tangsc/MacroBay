@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisCapabilityHooks } from '../contracts/hooks'
-import { AnalysisHookAmbiguousError, createAnalysisHookRegistry } from './hookRegistry'
+import { AnalysisHookAmbiguousError, AnalysisTriggerOriginAmbiguousError, createAnalysisHookRegistry } from './hookRegistry'
 
 const hooksOf = (analysisId: string, triggerKey: string): AnalysisCapabilityHooks => ({
   capabilityId: 'demo',
@@ -51,5 +51,56 @@ describe('AnalysisHookRegistry', () => {
     registry.register(hooksOf('one', 'manual.one'))
     expect(registry.resolve({ triggerKey: 'manual.one', analysisKind: 'news' })).toBeUndefined()
     expect(() => registry.register(hooksOf('one', 'manual.one'))).toThrow(/analysis-hook-duplicate/u)
+  })
+
+  it('按能力声明的 triggerKeys 最长前缀解析 triggerOrigin，自定义 triggerOrigin 优先', () => {
+    const registry = createAnalysisHookRegistry()
+    registry.register({
+      ...hooksOf('market', 'manual.one'),
+      triggerKeys: [
+        { prefix: 'signal.market-state.', category: 'market-state', moduleId: 'market-state' },
+        { prefix: 'signal.', category: 'signal' }
+      ]
+    })
+    registry.register({
+      ...hooksOf('custom', 'manual.custom'),
+      triggerOrigin: (input) => input.triggerKey.startsWith('signal.custom.')
+        ? { category: 'custom-signal' }
+        : undefined
+    })
+    expect(registry.triggerOriginOf({ triggerKey: 'signal.market-state.sharp-move' }))
+      .toMatchObject({ category: 'market-state', matchedPrefix: 'signal.market-state.', moduleId: 'market-state' })
+    expect(registry.triggerOriginOf({ triggerKey: 'signal.ust-rates.curve-shift' }))
+      .toMatchObject({ category: 'signal', matchedPrefix: 'signal.' })
+    expect(registry.triggerOriginOf({ triggerKey: 'signal.custom.any' }))
+      .toMatchObject({ category: 'custom-signal' })
+    expect(registry.triggerOriginOf({ triggerKey: 'manual.one' })).toBeUndefined()
+  })
+
+  it('两个能力声明同一最长前缀且类别不同时 fail-closed', () => {
+    const registry = createAnalysisHookRegistry()
+    registry.register({ ...hooksOf('one', 'manual.one'), triggerKeys: [{ prefix: 'signal.', category: 'a' }] })
+    registry.register({ ...hooksOf('two', 'manual.two'), triggerKeys: [{ prefix: 'signal.', category: 'b' }] })
+    expect(() => registry.triggerOriginOf({ triggerKey: 'signal.x' })).toThrow(AnalysisTriggerOriginAmbiguousError)
+  })
+
+  it('新槽位随注册表保留：readableNames/caveats/contextMetrics/contentChecks/selfReview/decideRun/profiles/dialogue/agentRole', () => {
+    const registry = createAnalysisHookRegistry()
+    registry.register({
+      ...hooksOf('slots', 'manual.slots'),
+      triggerKeys: [{ prefix: 'manual.', category: 'manual' }],
+      decideRun: () => ({ kind: 'skip', reasonCode: 'below-threshold' }),
+      contentChecks: () => [{ rule: 'demo-rule' }],
+      selfReview: () => ({ verdict: 'pass' }),
+      caveats: () => [{ code: 'caveat-a', availableFactIds: ['f1'] }],
+      contextMetrics: () => [{ code: 'metric-a', factIds: ['f1'] }],
+      readableNames: () => ({ domain: { 'zh-CN': '宏观', 'en-US': 'Macro' } }),
+      profiles: [{ id: 'profile-a', triggerKeys: ['manual.'] }],
+      dialogue: { profiles: ['profile-a'] },
+      agentRole: () => ({ agentId: 'agent-a', allowedTools: ['tool-a'] })
+    })
+    const found = registry.definitions()[0]!
+    expect(found.profiles).toHaveLength(1)
+    expect(found.dialogue?.profiles).toEqual(['profile-a'])
   })
 })

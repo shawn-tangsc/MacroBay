@@ -2,6 +2,7 @@ import type {
   AnalysisCapabilityHooks,
   AnalysisHookMatch,
   AnalysisHookRegistry,
+  AnalysisTriggerOrigin,
   AnalysisTriggerInput
 } from '../contracts/hooks'
 
@@ -11,6 +12,15 @@ export class AnalysisHookAmbiguousError extends Error {
     super(`analysis-hook-ambiguous: ${input.triggerKey} matched ${matches.map(match => `${match.hooks.capabilityId}/${match.hooks.analysisId}`).join(', ')}`)
     this.name = 'AnalysisHookAmbiguousError'
     this.matches = matches
+  }
+}
+
+export class AnalysisTriggerOriginAmbiguousError extends Error {
+  readonly candidates: readonly AnalysisTriggerOrigin[]
+  constructor(input: AnalysisTriggerInput, candidates: readonly AnalysisTriggerOrigin[]) {
+    super(`analysis-trigger-origin-ambiguous: ${input.triggerKey} matched ${candidates.map(item => item.category).join(', ')}`)
+    this.name = 'AnalysisTriggerOriginAmbiguousError'
+    this.candidates = candidates
   }
 }
 
@@ -27,6 +37,40 @@ export function createAnalysisHookRegistry(): AnalysisHookRegistry {
     }
     return found
   }
+  const triggerOriginOf = (input: AnalysisTriggerInput): AnalysisTriggerOrigin | undefined => {
+    const custom: AnalysisTriggerOrigin[] = []
+    const declared: Array<Readonly<{ origin: AnalysisTriggerOrigin; prefixLength: number }>> = []
+    for (const hooks of registered) {
+      const own = hooks.triggerOrigin?.(input)
+      if (own !== undefined) {
+        custom.push({ ...own, declaredBy: { capabilityId: hooks.capabilityId, analysisId: hooks.analysisId } })
+        continue
+      }
+      for (const declaration of hooks.triggerKeys ?? []) {
+        const matchesPrefix = input.triggerKey === declaration.prefix
+          || input.triggerKey.startsWith(declaration.prefix)
+        if (!matchesPrefix) continue
+        declared.push({
+          prefixLength: declaration.prefix.length,
+          origin: {
+            category: declaration.category,
+            matchedPrefix: declaration.prefix,
+            ...(declaration.moduleId === undefined ? {} : { moduleId: declaration.moduleId }),
+            declaredBy: { capabilityId: hooks.capabilityId, analysisId: hooks.analysisId }
+          }
+        })
+      }
+    }
+    const pool = custom.length > 0 ? custom : (() => {
+      if (declared.length === 0) return []
+      const longest = Math.max(...declared.map(item => item.prefixLength))
+      return declared.filter(item => item.prefixLength === longest).map(item => item.origin)
+    })()
+    if (pool.length === 0) return undefined
+    const distinct = new Map(pool.map(origin => [`${origin.category}:${origin.matchedPrefix ?? ''}`, origin]))
+    if (distinct.size > 1) throw new AnalysisTriggerOriginAmbiguousError(input, [...distinct.values()])
+    return pool[0]
+  }
   return {
     register(hooks) {
       const key = keyOf(hooks)
@@ -41,6 +85,7 @@ export function createAnalysisHookRegistry(): AnalysisHookRegistry {
       if (found.length === 0) return undefined
       if (found.length > 1) throw new AnalysisHookAmbiguousError(input, found)
       return found[0]
-    }
+    },
+    triggerOriginOf
   }
 }
