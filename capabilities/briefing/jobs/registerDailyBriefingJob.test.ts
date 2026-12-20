@@ -4,9 +4,8 @@ import type { JobRuntime } from '@platform/jobs'
 
 import type { BriefingPeriod } from '@capabilities/briefing/browser'
 import type { DailyBriefingPeriod } from '@capabilities/briefing'
-import { applyDailyBriefingSchedules, registerDailyBriefingJob } from '@capabilities/briefing'
+import { applyDailyBriefingSchedules, DAILY_BRIEFING_JOB, registerDailyBriefingJob } from '@capabilities/briefing'
 import { syncDailyBriefingSchedules } from '@capabilities/briefing'
-import { INTELLIGENCE_DAILY_BRIEFING_JOB } from './intelligenceJobIds'
 
 const flush = async (): Promise<void> => {
   for (let index = 0; index < 3; index += 1) await Promise.resolve()
@@ -62,17 +61,17 @@ describe('daily briefing schedules', () => {
     applyDailyBriefingSchedules(jobRuntime, [scheduledPeriod(), scheduledPeriod({ id: 'asia-open', generationTime: '12:30', generationTimeZone: 'Asia/Shanghai' })], 'Europe/London')
 
     expect([...definitions.keys()].sort()).toEqual([
-      `${INTELLIGENCE_DAILY_BRIEFING_JOB}.asia-open`,
-      `${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`
+      `${DAILY_BRIEFING_JOB}.asia-open`,
+      `${DAILY_BRIEFING_JOB}.default`
     ])
-    expect(definitions.get(`${INTELLIGENCE_DAILY_BRIEFING_JOB}.asia-open`)).toMatchObject({
+    expect(definitions.get(`${DAILY_BRIEFING_JOB}.asia-open`)).toMatchObject({
       // The handler id stays the base one: run history and the job copy are keyed by it.
-      handlerId: INTELLIGENCE_DAILY_BRIEFING_JOB,
+      handlerId: DAILY_BRIEFING_JOB,
       payload: { periodId: 'asia-open' },
       trigger: { kind: 'cron', expression: '30 12 * * *', timezone: 'Asia/Shanghai' }
     })
     // No zone of its own means the reader's clock.
-    expect(definitions.get(`${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`)).toMatchObject({
+    expect(definitions.get(`${DAILY_BRIEFING_JOB}.default`)).toMatchObject({
       payload: { periodId: 'default' },
       trigger: { kind: 'cron', expression: '0 8 * * *', timezone: 'Europe/London' }
     })
@@ -84,7 +83,7 @@ describe('daily briefing schedules', () => {
     const result = applyDailyBriefingSchedules(jobRuntime, [period({ id: 'asia-open', generationTime: '12:30' })], 'Asia/Shanghai')
 
     expect(result.removed).toEqual(['default'])
-    expect([...definitions.keys()]).toEqual([`${INTELLIGENCE_DAILY_BRIEFING_JOB}.asia-open`])
+    expect([...definitions.keys()]).toEqual([`${DAILY_BRIEFING_JOB}.asia-open`])
     // "Off" is a removed definition, never a handler that returns early.
     expect(jobRuntime.listSchedules()).toHaveLength(1)
   })
@@ -94,8 +93,8 @@ describe('daily briefing schedules', () => {
     applyDailyBriefingSchedules(jobRuntime, [scheduledPeriod()], 'Asia/Shanghai')
     applyDailyBriefingSchedules(jobRuntime, [scheduledPeriod({ generationTime: '09:30', generationTimeZone: 'Asia/Shanghai' })], 'Asia/Shanghai')
 
-    expect([...definitions.keys()]).toEqual([`${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`])
-    expect(definitions.get(`${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`)).toMatchObject({
+    expect([...definitions.keys()]).toEqual([`${DAILY_BRIEFING_JOB}.default`])
+    expect(definitions.get(`${DAILY_BRIEFING_JOB}.default`)).toMatchObject({
       trigger: { kind: 'cron', expression: '30 9 * * *', timezone: 'Asia/Shanghai' }
     })
   })
@@ -112,7 +111,7 @@ describe('daily briefing schedules', () => {
 
     expect(result.paused).toEqual(['asia-open'])
     expect(result.removed).toEqual(['asia-open'])
-    expect([...definitions.keys()]).toEqual([`${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`])
+    expect([...definitions.keys()]).toEqual([`${DAILY_BRIEFING_JOB}.default`])
   })
 
   it('is idempotent: the same periods twice schedule nothing new and remove nothing', () => {
@@ -235,8 +234,8 @@ describe('daily briefing job handler', () => {
     })
     await flush()
 
-    expect([...definitions.keys()]).toEqual([`${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`])
-    expect(definitions.get(`${INTELLIGENCE_DAILY_BRIEFING_JOB}.default`)).toMatchObject({
+    expect([...definitions.keys()]).toEqual([`${DAILY_BRIEFING_JOB}.default`])
+    expect(definitions.get(`${DAILY_BRIEFING_JOB}.default`)).toMatchObject({
       payload: { periodId: 'default' },
       trigger: { kind: 'cron', expression: '0 7 * * *', timezone: 'Asia/Shanghai' }
     })
@@ -266,7 +265,7 @@ describe('the diff is the only way definitions change', () => {
     )
 
     expect(sync.scheduled).toEqual(['default', 'asia-open'])
-    expect(jobRuntime.listSchedules().map((definition) => definition.id)).not.toContain(INTELLIGENCE_DAILY_BRIEFING_JOB)
+    expect(jobRuntime.listSchedules().map((definition) => definition.id)).not.toContain(DAILY_BRIEFING_JOB)
   })
 })
 
