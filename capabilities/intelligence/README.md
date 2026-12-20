@@ -335,16 +335,19 @@
     与请求结果/码表均从能力包再导出，只留入参校验）。`desktop/shared/ipc/newsSentimentClient.ts` /
     `newsInterpretationClient.ts` 已是转发壳（实现迁 `ui/read/`），`desktop/shared/i18n/newsInterpretationResultCopy.ts`
     等旧文案路径同样改为转发壳。**到期**：各文件所属收口批次删壳，消费者改直取 `@capabilities/intelligence` / `/ui` / `/browser`。
-- **产品服务与装配（装配与产品身份留产品）**：`service/intelligence/news-sentiment/` 的
-  `newsSentimentServices.ts`（评分/补正文/查询/自动分析装配）、`newsSentimentScoringService.ts`（评分编排）、
-  `newsSentimentQuery.ts`（读时聚合 `createNewsSentimentQuery`）、`newsSentimentPortAdapters.ts`
-  （源目录/覆盖/管线/信号账本/通知等端口的产品适配器）；`intelligenceModuleNewsSentiment.ts` 及
-  `intelligenceModule*.ts`、`bootstrap.ts`（模块装配、store/job/reader 接线）；`ipc/registerIntelligenceIpc.ts` /
-  `registerIntelligenceSourcesIpc.ts` 与 `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端
-  `invokeRegisteredMethod` 查生成路由表）；`service/intelligence/analysis/*` 的新闻解读请求/准入/轮次编排；
-  `contracts/newsInterpretationContracts.ts`、`newsInterpretationTemplateText.ts`（旧路径壳）与
-  `desktop/shared/i18n/newsInterpretationResultCopy.ts`（旧路径转发壳，实现随能力 `i18n/`）。**到期**：平台接管方法注册/
-  能力编排，或后续批次收口时再搬；在此之前只经端口注入能力包。
+- **产品服务与装配（实现已归本包，产品留薄壳/适配器）**：`service/intelligence/news-sentiment/` 的
+  `newsSentimentQuery.ts`（纯转发壳）、`newsSentimentScoringService.ts`（注入产品任务 id 前缀）、
+  `newsSentimentServices.ts`（注入产品源端口/轮询周期解析与任务前缀）已改为薄壳/薄装配，实现在本包
+  `news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
+  `newsSentimentPortAdapters.ts` 仍是产品适配器（源覆盖构建 `buildSourceCoverageAsOf`、源目录读口与产品通知
+  事件目录留产品，属 §4.1.4 阻塞项）；`askbot/postNewsReadAdapter.ts` 已是薄装配（只投影产品角色名册并把本包
+  `postNewsReadPort` 注册进 we-media；we-media 已 dependsOn intelligence，能力不能反向 import）。
+  `intelligenceModuleNewsSentiment.ts` 及 `intelligenceModule*.ts`、`bootstrap.ts`（模块装配、store/job/reader
+  接线）；`ipc/registerIntelligenceIpc.ts` / `registerIntelligenceSourcesIpc.ts` 与
+  `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端 `invokeRegisteredMethod` 查生成路由表）；
+  `service/intelligence/analysis/*` 的新闻解读请求/准入/轮次编排；`contracts/newsInterpretationContracts.ts`、
+  `newsInterpretationTemplateText.ts`（旧路径壳）。**到期**：平台接管方法注册/能力编排，或后续批次收口时再搬；
+  在此之前只经端口注入能力包。到期清单棘轮见本包 `expiryRegister.test.ts`。
 - **产品页面、运行时注入与文案（挂载位与产品文案表）**：
   - `MarketAnalysisAgentWorkspace.tsx` 挂 `NewsSentimentFeature` 并注入五项运行时：`text`（产品
     `resolveProductText` 同源解析器）、`sentimentClient`（`newsSentimentClient` 实现 7 方法）、
@@ -388,6 +391,24 @@
 - 仍留后续批次的真实实现（README「产品服务与装配」已列，依赖产品 pipeline/端口适配器或 we-media 端口）：
   `service/intelligence/news-sentiment/` 的 `newsSentimentServices/ScoringService/Query/PortAdapters`、
   `askbot/postNewsReadAdapter.ts`。
+
+### B4/A9 续收（2026-12-21）
+
+- 删除 11 个本地消费的产品转发壳（已随 `7f4ad06cb` 入库）：`zodiacHall/newsAnalysisDetail/{NewsAnalysisDetailContent,NewsAnalysisDetailSlot,NewsAnalysisScoringBlock}.tsx`、
+  `zodiacHall/tokenCount.ts`、`desktop/shared/ipc/{newsInterpretationClient,newsSentimentClient}.ts`、
+  `desktop/shared/i18n/newsInterpretationResultCopy.ts`、`desktop/shared/i18n/text/analysisTimelineFailureReasons.ts`、
+  `askbot/newsWorkflow.ts`、`monkey-work/monkeyNewsWorkStore.ts`、`jobs/newsInterpretationPreparationPorts.ts`；
+  域内页面/测试改直引 `@capabilities/intelligence` / `/ui` / `/browser`。
+- 仍留共享装配/共享文案消费的 5 个壳（到期随共享装配/产品读模型收口删除）：
+  `jobs/newsInterpretationGroupEnsurer.ts`（`registerMarketAnalysisRuntime`）、
+  `signals/newsSentimentEscalationHandoff.ts` 与 `signals/newsSentimentSignalReaders.ts`（`intelligenceModuleRuntimes`）、
+  `public-query/sentimentFactProjection.ts`（产品读模型封装 `fact`/`pushDivergenceFacts`）、
+  `desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts`（`productText` 在途改动落库后随 import 改指一起删）。
+- 迁入 4 个真实实现（已随 `a7a1af04f` 入库）：`news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
+  产品旧路径保留薄壳/薄装配，`askbot/postNewsReadAdapter.ts` 只留角色名册投影与 we-media 端口登记。
+  阻塞项：`newsSentimentPortAdapters.ts` 依赖产品侧 `sourceCoverageAsOf`/源目录读口/通知事件目录（产品适配器，留产品）。
+- 到期登记棘轮：`capabilities/intelligence/expiryRegister.test.ts` 钉住已删壳不存在、共享壳仍指向能力入口、
+  实现已在能力包且产品旧路径只留薄壳/适配器、README 登记齐。
 
 ## 守卫与验证
 
