@@ -44,7 +44,7 @@ import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from './wi
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
-import { wireMacroIndicatorReadings } from './wiring/macroIndicatorReadings'
+import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
 import { wireCrossAsset } from './wiring/crossAsset'
 import { registerTranslationRecordsCache } from './wiring/translation'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
@@ -498,7 +498,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_READ_DIAGNOSTIC', state: 'failed', errorCode: error instanceof Error ? error.message : 'unknown' }))
   }
   registerPolicyPathIpc(register, policyPathQueryService)
-  // 三张指标卡的只读接线整段在 `wiring/macroIndicatorReadings.ts`：这里只给出口与库。
+  // 三张指标卡的只读接线整段在能力包 `@capabilities/macro-research` 的 `wireMacroIndicatorReadings`：这里只给出口与库。
   const { fredObservations } = wireMacroIndicatorReadings({
     register,
     repository: macroCalendarBackend.repository,
