@@ -250,6 +250,32 @@ export type { MacroCalendarProviderProfile } from './macro-calendar/macroCalenda
 export { createInMemoryMacroCalendarProviderProfileStorage, createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore, macroCalendarProviderDefinitions } from './macro-calendar/macroCalendarProviderProfileStore'
 export type { MacroCalendarProviderProfileStore } from './macro-calendar/macroCalendarProviderProfileStore'
 export { createMacroCalendarRepository } from './macro-calendar/macroCalendarRepository'
+export { createCalendarReleaseAnalysisEnqueue } from './macro-calendar/marketCalendarReleaseAnalysisEnqueue'
+export {
+  decideReleaseAnalysisTrigger, releaseAnalysisTriggerPolicy, scheduleLandedReleaseAnalysis,
+  scheduleReleaseAnalysisOnLanding, type LandedRelease, type LandedReleaseMeasure,
+  type LandedReleaseScheduleReport, type ReleaseAnalysisScheduleOutcome, type ReleaseAnalysisTriggerDecision
+} from './macro-calendar/marketCalendarReleaseAnalysisScheduling'
+export {
+  MARKET_CALENDAR_ANALYSIS_SCAN_INTERVAL_MS, calendarReleaseAnalysisScanDefinition,
+  registerCalendarReleaseAnalysisScanFromRuntime, registerCalendarReleaseAnalysisScanHandler,
+  scanMarketCalendarReleaseAnalysis, type CalendarReleaseAnalysisEnqueue,
+  type CalendarReleaseAnalysisEnqueueOutcome, type CalendarReleaseAnalysisRunOutcome,
+  type CalendarReleaseAnalysisScanSummary
+} from './macro-calendar/marketCalendarReleaseAnalysisScanJob'
+export {
+  createMarketCalendarAnalysisDueTable, decideDueAction, decideReviewAction, eventKeyOfReleaseKey,
+  isMarketCalendarAnalysisBudgetSkipReason, marketCalendarAnalysisBudgetSkipReasons,
+  marketCalendarAnalysisDuePolicy, marketCalendarAnalysisDueStatuses, marketCalendarAnalysisPhases,
+  marketCalendarAnalysisReleaseKey, marketCalendarAnalysisSkipReasons, marketCalendarAnalysisTriggerBasisKeys,
+  type DueDecision, type MarketCalendarAnalysisBudgetSkipReason, type MarketCalendarAnalysisDueRow,
+  type MarketCalendarAnalysisDueStatus, type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase,
+  type MarketCalendarAnalysisSkipReason, type MarketCalendarAnalysisTriggerBasis
+} from './macro-calendar/marketCalendarAnalysisDueTable'
+export {
+  calendarReleaseAnalysisDedupeKey, calendarReleaseAnalysisDueOffsetMinutesByPhase,
+  calendarReleaseAnalysisRuleIdByPhase, calendarReleaseAnalysisTriggerKeyByPhase
+} from './macro-calendar/calendarReleaseAnalysisIdentity'
 export { macroIndicatorDeviationFactOf, macroIndicatorDeviationFacts } from './macro-calendar/macroIndicatorDeviationFact'
 export type { MacroIndicatorDeviationFact } from './macro-calendar/macroIndicatorDeviationFact'
 
