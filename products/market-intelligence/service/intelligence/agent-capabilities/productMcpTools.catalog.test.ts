@@ -4,7 +4,8 @@ import { resolveProductMcpTools, setProductMcpToolSource } from '@platform/deskt
 import type { ProductAgentToolResolvedRegistration } from '@platform/ai/product-tools/productAgentToolSchemas'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import { toManifestRegistrations } from './toManifestRegistrations'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
+import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRegistrations'
 
 /**
  * 判据（架构师给的）：**删目录一条，工具自动少一条**。
@@ -18,7 +19,7 @@ import { toManifestRegistrations } from './toManifestRegistrations'
 function resolvedFromCatalog(
   capabilities: readonly (typeof intelligenceAgentCapabilities)[number][]
 ): ProductAgentToolResolvedRegistration[] {
-  return toManifestRegistrations(capabilities).map((registration) => ({
+  return toManifestRegistrations(capabilities, 'market-intelligence').map((registration) => ({
     ...registration,
     // 处理函数与「工具长什么样」无关；这一组用例只验生成，不验取数。
     handle: async () => ({ state: 'available' })
@@ -31,16 +32,16 @@ afterEach(() => {
 
 describe('MCP 工具从能力目录生成（不手写第二份）', () => {
   it('每一条只读能力都在工具表里（工具集是目录的投影）', () => {
-    setProductMcpToolSource(() => resolvedFromCatalog(intelligenceAgentCapabilities))
+    setProductMcpToolSource(() => resolvedFromCatalog(allIntelligenceAgentCapabilities))
     const names = new Set(resolveProductMcpTools().map((tool) => tool.name))
-    for (const capability of intelligenceAgentCapabilities) {
+    for (const capability of allIntelligenceAgentCapabilities) {
       if (capability.kind !== 'read') continue
       expect(names.has(capability.id), `只读能力没进 MCP：${capability.id}`).toBe(true)
     }
   })
 
   it('六条新能力都在工具表里', () => {
-    setProductMcpToolSource(() => resolvedFromCatalog(intelligenceAgentCapabilities))
+    setProductMcpToolSource(() => resolvedFromCatalog(allIntelligenceAgentCapabilities))
     const names = resolveProductMcpTools().map((tool) => tool.name)
     expect(names).toEqual(expect.arrayContaining([
       'get_capital_conditions_snapshot',
@@ -53,11 +54,11 @@ describe('MCP 工具从能力目录生成（不手写第二份）', () => {
   })
 
   it('删目录一条 → 工具自动少一条（不是手抄清单）', () => {
-    setProductMcpToolSource(() => resolvedFromCatalog(intelligenceAgentCapabilities))
+    setProductMcpToolSource(() => resolvedFromCatalog(allIntelligenceAgentCapabilities))
     const before = resolveProductMcpTools().length
 
     setProductMcpToolSource(() =>
-      resolvedFromCatalog(intelligenceAgentCapabilities.filter((capability) => capability.id !== 'get_fear_greed_snapshot'))
+      resolvedFromCatalog(allIntelligenceAgentCapabilities.filter((capability) => capability.id !== 'get_fear_greed_snapshot'))
     )
     const after = resolveProductMcpTools()
     expect(after).toHaveLength(before - 1)
@@ -65,7 +66,7 @@ describe('MCP 工具从能力目录生成（不手写第二份）', () => {
   })
 
   it('写能力一条都不进 MCP（只读到底）', () => {
-    setProductMcpToolSource(() => resolvedFromCatalog(intelligenceAgentCapabilities))
+    setProductMcpToolSource(() => resolvedFromCatalog(allIntelligenceAgentCapabilities))
     const names = resolveProductMcpTools().map((tool) => tool.name)
     // 写能力与 handoff 一条都不进：handoff 是动作邀请（请读者去填凭据），不是只读数据。
     for (const writeId of [

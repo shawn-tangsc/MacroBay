@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import { toManifestRegistrations } from './toManifestRegistrations'
+import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRegistrations'
 
 describe('catalog → manifest derivation', () => {
-  const registrations = toManifestRegistrations(intelligenceAgentCapabilities)
+  const registrations = toManifestRegistrations(intelligenceAgentCapabilities, 'market-intelligence')
 
   it('derives one registration per catalog entry with the same ids', () => {
     expect(registrations).toHaveLength(intelligenceAgentCapabilities.length)

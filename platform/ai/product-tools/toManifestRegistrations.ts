@@ -1,8 +1,6 @@
 import type { ProductAgentToolRegistration } from '@platform/product-manifest'
 
-import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
-
-const PRODUCT_ID = 'market-intelligence'
+import type { IntelligenceAgentCapability } from './capabilityTypes'
 
 /**
  * Catalog → manifest (design 152 §2). The catalog is the only hand-written list: read tools run
@@ -10,7 +8,8 @@ const PRODUCT_ID = 'market-intelligence'
  * rather than copied, so a new time-bounded read cannot claim to be a "now" snapshot by omission.
  */
 export function toManifestRegistrations(
-  capabilities: readonly IntelligenceAgentCapability[]
+  capabilities: readonly IntelligenceAgentCapability[],
+  productId: string
 ): ProductAgentToolRegistration[] {
   return capabilities.map((capability) => {
     // `readOnly` 说的是「有没有副作用」，不是「是不是 write」：
@@ -20,7 +19,7 @@ export function toManifestRegistrations(
     const readOnly = capability.kind === 'read' || capability.kind === 'discovery'
     return {
       toolName: capability.id,
-      productId: PRODUCT_ID,
+      productId,
       handlerId: capability.handlerId,
       inputSchema: capability.inputSchema,
       outputSchema: capability.outputSchema,

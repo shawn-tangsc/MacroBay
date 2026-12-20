@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { validateCapabilityInput } from '@platform/ai/product-tools/strictInputGuard'
-import { toManifestRegistrations } from './toManifestRegistrations'
+import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRegistrations'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 
 const WRITE_CAPABILITY_IDS = [
@@ -233,7 +233,7 @@ describe('write capability catalog', () => {
   })
 
   it('derives manifest approval rules: writes and handoff always ask', () => {
-    const registrations = toManifestRegistrations(intelligenceAgentCapabilities)
+    const registrations = toManifestRegistrations(intelligenceAgentCapabilities, 'market-intelligence')
     const byToolName = new Map(registrations.map((registration) => [registration.toolName, registration]))
 
     for (const id of WRITE_CAPABILITY_IDS) {
