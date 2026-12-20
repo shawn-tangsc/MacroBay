@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { intelligenceFuturesCrowdingClient } from '@capabilities/derivatives/ui'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
+import { intelligenceFuturesCrowdingClient } from './intelligenceFuturesCrowdingClient'
 
 /**
  * 渲染层 client 的形状校验（2026-12-07 真机：库里 190 行足迹数据齐全，界面却说「没读到」，
@@ -17,7 +17,7 @@ const band = (lowPrice: number, highPrice: number) => ({ lowPrice, highPrice, bu
 
 function stub(payload: unknown): void {
   ;(globalThis as unknown as { window: { platform: unknown } }).window.platform = {
-    products: { invoke: async (_product: string, method: string) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity ? payload : undefined }
+    products: { invoke: async (_product: string, method: string) => method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity ? payload : undefined }
   }
 }
 

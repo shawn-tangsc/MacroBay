@@ -5,7 +5,7 @@
  * 不写死任何产品路径、能力层路径与 id。
  */
 export const PRODUCT_SKILLS_DEV_DIRS = [
-  'products/market-intelligence/skills'
+
 ] as const
 
 export const SHARED_SKILLS_DEV_DIR = 'capabilities/shared-skills'
