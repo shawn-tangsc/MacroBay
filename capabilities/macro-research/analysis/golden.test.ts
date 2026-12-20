@@ -9,6 +9,7 @@ import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import {
   buildMacroResearchPrompt,
   MACRO_RESEARCH_OUTPUT_CONTRACT,
+  MACRO_RESEARCH_PROMPT_SYSTEM_RULES,
   validateMacroResearchOutput
 } from './macroBase'
 import { ustRatesProfile } from './ustRatesProfile'
@@ -109,6 +110,18 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(spec.outputContract).not.toContain('"knownFacts"')
     expect(spec.outputContract).not.toContain('"transmissionHypotheses"')
     expect(spec.outputContract).not.toContain('"evidenceRefs"')
+  })
+
+  it('旧领域规则逐行照搬切前 messages.json 的 system 行，并保持原拼接顺序', async () => {
+    const spec = await buildMacroResearchPrompt(runContext())
+    const preSystemLines = messagesFixture[0]!.content.split('\n')
+    expect(MACRO_RESEARCH_PROMPT_SYSTEM_RULES).toHaveLength(8)
+    for (const rule of MACRO_RESEARCH_PROMPT_SYSTEM_RULES) {
+      expect(preSystemLines).toContain(rule)
+    }
+    const indexes = MACRO_RESEARCH_PROMPT_SYSTEM_RULES.map(rule => preSystemLines.indexOf(rule))
+    expect(indexes).toEqual([...indexes].sort((left, right) => left - right))
+    expect(spec.systemRules).toEqual(MACRO_RESEARCH_PROMPT_SYSTEM_RULES)
   })
 
   it('validateOutput 与切前产品结果逐项相等（合格、领域拒收、形状拒收）', async () => {

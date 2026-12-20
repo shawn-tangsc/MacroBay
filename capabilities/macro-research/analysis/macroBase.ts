@@ -50,9 +50,22 @@ import { ustRatesProfile } from './ustRatesProfile'
  */
 export const MACRO_RESEARCH_PROMPT_VERSION = '02-ust-rates-policy-path@1'
 export const MACRO_RESEARCH_SKILL_VERSION = 'macro-event-analysis-skill-v1'
-export const MACRO_RESEARCH_PROMPT_RULES = '只用本次冻结证据里的读数判断利率与政策路径：先分清发布读数与市场定价，'
-  + '市场定价不是官方预期；不把单日几个基点当趋势，不把美债收益率方向直接等同于币的方向；'
-  + '缺哪一路就写明是哪一路、什么原因，不补数、不猜方向。'
+
+/**
+ * 旧产品 system 中带领域名的规则原文（§4.1.15 ①）：逐字照搬切前 golden `messages.json`
+ * 的 system 行（1 起算的第 62、71、74、75、76、77、78、79 行），不改写、不删词、保持原拼接
+ * 顺序。平台 `buildLegacySystemRules` 按旧位置把这些原文拼回；共享骨架/通用规则仍归平台。
+ */
+export const MACRO_RESEARCH_PROMPT_SYSTEM_RULES: readonly string[] = Object.freeze([
+  '**权衡的形状是引用**：只要你在论证里用到舆情（说它支持或相反），就必须带上那条事实的 factRef／evidenceRef 句柄（例如 f22、e2）；只写「舆情偏空」「情绪偏谨慎」而点不到具体哪一条，不算权衡，整份输出会被拒绝。',
+  '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
+  'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
+  '输入里有「政策与市场定价」事实：概率是预测市场盘口，不是官方预期。引用概率时必须同时写「市场定价」和截至时刻（该事实的 observedAt，格式 YYYY-MM-DD HH:mm UTC），例如「市场定价 X%，截至 YYYY-MM-DD HH:mm UTC」（X 换成输入里那条事实的值，不要照抄这里的占位符）；正文里的概率写**约数**：输入 X%（可能带小数）写「约 round(X)%」，或直接写取整后的整数；更精确的值留在记录里，不在正文重复；不得换档或编造（不足一档的差距也不许写成别的档位）；概率写成**水平值**，不要和变化量混在一句里（水平值不带正负号，变化量单独一句写清楚「较上一日 +3 个百分点」）；水平值写整百分点的约数，变化量只在快照给了这条变化时写，没有就写「24 小时变化尚未可得」，不要自己算。每提到一个不同会议的概率，就要各自写出那条概率自己的截至时刻——两个会议只写一个时刻、或把一个人说的时刻套到另一个概率上，都算不合规；不得写成「官方预期」，也不得与联邦基金期货混称。政策目标区间、SEP 中位数这类读数不是概率，照常写数值即可，不要给它们补「市场定价」或截至时刻。正文里的**数值必须带符号**：收益、变化、净流入这类有方向的数写「-2.92%」，不要写「下跌 2.92%」——方向用句子说，数字本身仍带号，读者与校验器都按同一个数读它；数字要么写**完整小数**，要么**四舍五入到整数**，不许截断（输入 X.YZ 时不要只留一位小数）；不要照抄本提示词里的任何示例数字，示例里的数都不是本次数据。',
+  '输入里的 SEP 中位数事实属于最近一次发布预测材料的会议：引用时必须写明该会议日期（observedAt 的日期），例如「SEP 中位 4.1%（YYYY-MM-DD 那场）」，不得当作当前委员会共识或下一次会议的预测。',
+  '输入里有政策路径事实时，conclusion.macro 必须以「政策与市场定价：」开头写一段，逐项给出下次会议日期、概率与档位、24 小时变化、政策目标区间、SEP 中位与会议日、上次票型；**至少要写出一条概率**——整段回避概率、只写目标区间和会议日，会被判为不合规；缺失的项写明缺口，不得用「政策不确定」「政策中性」带过。',
+  '概率的 24 小时变化缺失时，写「24 小时变化尚未可得」，不得写 0 或省略成没有变化。',
+  '分析顺序必须是：先判断宏观经济日历事件及其实际值、前值、市场预期值的缺口，再判断外部市场反应，然后判断 BTC/ETH 反应，最后结合资金面、情绪、资金费率。conclusion.summary 必须先给出明确判断并写清机制，不得只罗列数据或把字段名当作结论。conclusion.direction 只能取这五个 key：bullish、bearish、range、undecided、mixed；界面会按读者语言取标签，正文里不要再写任何方向标记或段落标签。'
+])
 
 type VocabularyFragment = Readonly<Record<string, string>>
 
@@ -137,7 +150,7 @@ export async function buildMacroResearchPrompt(input: AnalysisRunContext): Promi
     promptVersion: MACRO_RESEARCH_PROMPT_VERSION,
     skillVersion: MACRO_RESEARCH_SKILL_VERSION,
     outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
-    systemRules: Object.freeze([MACRO_RESEARCH_PROMPT_RULES]),
+    systemRules: MACRO_RESEARCH_PROMPT_SYSTEM_RULES,
     sections: Object.freeze([
       Object.freeze({ id: 'guide', text: guideSection() }),
       Object.freeze({ id: 'profile', text: profileSection() }),

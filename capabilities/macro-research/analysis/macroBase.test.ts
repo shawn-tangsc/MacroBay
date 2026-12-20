@@ -21,7 +21,7 @@ import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/shared-contracts'
 import {
   buildMacroResearchPrompt,
   MACRO_RESEARCH_OUTPUT_CONTRACT,
-  MACRO_RESEARCH_PROMPT_RULES,
+  MACRO_RESEARCH_PROMPT_SYSTEM_RULES,
   MACRO_RESEARCH_PROMPT_VERSION,
   MACRO_RESEARCH_SKILL_VERSION,
   macroResearchReadableNames,
@@ -190,7 +190,8 @@ describe('macro-research base 钩子：题面与切片', () => {
     expect(spec.outputContract).toBe(MACRO_RESEARCH_OUTPUT_CONTRACT)
     expect(spec.outputContract).toContain('领域扩展')
     expect(spec.outputContract).not.toContain('"knownFacts"')
-    expect(spec.systemRules).toContain(MACRO_RESEARCH_PROMPT_RULES)
+    expect(spec.systemRules).toEqual(MACRO_RESEARCH_PROMPT_SYSTEM_RULES)
+    expect(spec.systemRules?.some(rule => rule.includes('输入里有「政策与市场定价」事实'))).toBe(true)
     expect(spec.readableNames).toEqual(macroResearchReadableNames)
     expect(spec.readableNames?.metric?.['us-10y-yield']?.['zh-CN']).toBe('美债 10 年期收益率')
 
