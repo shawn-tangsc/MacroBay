@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { canonicalizeAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
-import { projectCrossAsset } from '../public-query/crossAssetFactProjection'
+import { projectCrossAsset } from '@capabilities/market-watch'
 
 /**
  * 冻结前的最后一道关：**市场状态这条线产出的每一份事实与引用，都必须能被 `canonicalize` 序列化**。

@@ -1,5 +1,5 @@
 import { marketStateRuleNamesOf, scenarioNamesOf, triggerLegNamesOf } from './analysisTriggerNoteNames'
-import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
+import { readingScenarioIds } from '@capabilities/market-watch/browser'
 import { Button } from 'antd'
 import { localizeAnalysisMagnitudeUnits, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'

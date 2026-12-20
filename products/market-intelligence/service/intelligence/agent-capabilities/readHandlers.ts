@@ -1,7 +1,7 @@
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { canonicalAsOfOf } from '@platform/ai/product-tools/readAsOfTool'
-import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
+import { readCrossAssetFailure } from '@capabilities/market-watch'
 import { getIntelligenceProductDataDir, type IntelligenceModule } from '../intelligenceModule'
 import type { CapabilityDomain } from '@platform/ai/product-tools/capabilityTypes'
 import { projectTimelineRow } from './projections'

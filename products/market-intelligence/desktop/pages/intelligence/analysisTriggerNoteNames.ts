@@ -1,5 +1,5 @@
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
-import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
+import { readingScenarioIds } from '@capabilities/market-watch/browser'
 import type { TriggerNoteNames } from './AnalysisConclusionSessionNarrative'
 
 /**

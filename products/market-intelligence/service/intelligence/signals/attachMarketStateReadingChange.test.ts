@@ -8,8 +8,8 @@ import type { EventGroup } from '@capabilities/briefing/browser'
 import type { CrossAssetReading } from '@capabilities/market-watch/browser'
 import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { attachMarketStateReadingChangeSignals, readingStateOf } from './attachMarketStateReadingChange'
-import { readingScenarioIds } from './marketStateReadingChange'
+import { attachMarketStateReadingChangeSignals, readingStateOf } from '@capabilities/market-watch'
+import { readingScenarioIds } from '@capabilities/market-watch/browser'
 
 /**
  * 「上一个已落地判读」必须能跨重启：它取自账本，不取自进程内存。

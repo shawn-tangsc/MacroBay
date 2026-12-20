@@ -21,7 +21,7 @@ vi.mock('@capabilities/derivatives/ui', () => ({
   }
 }))
 
-vi.mock('../../../shared/ipc/crossAssetObservationClient', () => ({
+vi.mock('@capabilities/market-watch/ui', () => ({
   createCrossAssetObservationClient: () => state.defaultClient
 }))
 

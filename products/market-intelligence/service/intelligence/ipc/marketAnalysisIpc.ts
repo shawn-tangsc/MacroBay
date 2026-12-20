@@ -22,7 +22,7 @@ import {
   ANALYSIS_WEEKLY_REGIME_RUN_TARGET, isAnalysisManualModuleId, isAnalysisManualRunTarget, type AnalysisManualModuleId
 } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { marketStateWeeklyPolicy, marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
-import { createWeeklyRegimeStarter, weeklyRegimeMergeKeyOf } from '../jobs/marketStateWeeklyRegimeTrigger'
+import { createWeeklyRegimeStarter, weeklyRegimeMergeKeyOf } from '@capabilities/market-watch'
 import type { MarketAnalysisSettings } from '@platform/settings/store/marketAnalysisSettings'
 
 /** 重发目标只有两个字段：发布时刻（规范 ISO）与哪一路（手动/自动）。缺一个就整条拒绝。 */

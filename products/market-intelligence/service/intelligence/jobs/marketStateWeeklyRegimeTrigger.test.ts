@@ -5,7 +5,7 @@ import { analysisConclusionPushEligible } from '../analysis/analysisConclusionPu
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { analysisSignificancePolicy } from '../analysis/analysisSignificancePolicy'
 import { sessionProfileIdForRun } from '../analysis/analysisSessionProfiles'
-import { startScheduledWeeklyRegime, weeklyRegimeMergeKeyOf, type WeeklyRegimeRequest } from './marketStateWeeklyRegimeTrigger'
+import { startScheduledWeeklyRegime, weeklyRegimeMergeKeyOf, type WeeklyRegimeRequest } from '@capabilities/market-watch'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

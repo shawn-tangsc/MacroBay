@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { derivativesText } from '@capabilities/derivatives'
-import { marketStateSharpMoveRuleIds } from './marketStateSignals'
-import { rangeBreakRuleIds } from './marketStateRangeBreak'
-import { readingChangeRuleIds } from './marketStateReadingChange'
+import { marketStateSharpMoveRuleIds } from '@capabilities/market-watch'
+import { rangeBreakRuleIds } from '@capabilities/market-watch'
+import { readingChangeRuleIds } from '@capabilities/market-watch/browser'
 import { marketStateRuleFamilyPhrases, marketStateRuleNames } from '@capabilities/market-watch/browser'
 
 const languages = ['zh-CN', 'en-US'] as const

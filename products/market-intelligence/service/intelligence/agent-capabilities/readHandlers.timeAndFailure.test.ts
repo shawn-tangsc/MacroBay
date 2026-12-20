@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { dailyPulseFailureOf, handleGetCrossAssetSnapshot, handleGetDailyPulse } from './readHandlers'
-import { recordCrossAssetFailure } from '../public-query/crossAssetFailureReason'
+import { recordCrossAssetFailure } from '@capabilities/market-watch'
 
 /**
  * 工具边界的两件事（用户 2026-12-13）：

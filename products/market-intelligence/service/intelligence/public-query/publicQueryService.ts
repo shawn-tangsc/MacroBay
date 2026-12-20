@@ -16,7 +16,7 @@ import {
   normalizeTimeWindow,
   VISIBLE_AT
 } from './asOfVisibility'
-import { crossAssetNotWired, crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from './crossAssetFailureReason'
+import { crossAssetNotWired, crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetRange, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { buildEvidenceRef } from './evidenceSnapshotBuilder'
 import { buildEvidenceExcerpt } from './evidenceSnapshotBuilder'

@@ -5,7 +5,7 @@
  * 旧壳调用方没传 `client` 时仍由产品侧 `createCrossAssetObservationClient()` 兜底，
  * 不把「没传」变成静默返回 `undefined`；生产页显式传入的客户端原样透传。
  */
-import { createCrossAssetObservationClient } from '../../../shared/ipc/crossAssetObservationClient'
+import { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
 import { useCockpitQuote as useCapabilityCockpitQuote } from '@capabilities/derivatives/ui'
 
 const defaultClient = createCrossAssetObservationClient()

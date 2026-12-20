@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { crossAssetReadingStoryIds } from '@capabilities/market-watch/browser'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { marketStateRegimeChangedNotificationEvent } from '@capabilities/market-watch/capability.manifest'
-import { readingScenarioIds } from '../service/intelligence/signals/marketStateReadingChange'
+import { readingScenarioIds } from '@capabilities/market-watch/browser'
 
 /**
  * 盘中环境通知的声明（用户 2026-12-13 放行；需求稿 183 / 方案 184）。

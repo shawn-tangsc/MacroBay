@@ -10,7 +10,7 @@ import { registerHallDetailContent, resolveHallDetailDefault } from '@platform/a
 import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
 
 import { registerMarketStateHallDetail } from '@capabilities/market-watch/ui'
-import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from './newsAnalysisDetail/NewsAnalysisDetailSlot'
+import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from '@capabilities/intelligence/ui'
 
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 

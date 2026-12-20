@@ -12,7 +12,7 @@ import {
   MARKET_STATE_NOTIFICATION_AGENT_ID,
   notifyMarketStateLegStatuses,
   produceMarketStateNotifications
-} from './marketStateNotifiers'
+} from '@capabilities/market-watch'
 
 /**
  * 市场状态通知的生产者：**接在判据的产出口，不重算阈值**。

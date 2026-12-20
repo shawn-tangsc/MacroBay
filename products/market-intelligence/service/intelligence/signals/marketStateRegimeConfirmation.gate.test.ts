@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { createReadingChangeSignalsQuery, type ReadingChangeTick } from './marketStateReadingChange'
+import { createReadingChangeSignalsQuery, type ReadingChangeTick } from '@capabilities/market-watch/browser'
 import { createMarketStateRegimeEventStore } from '@capabilities/market-watch'
 import { marketStateRegimeEventPolicy } from '@capabilities/market-watch'
 

@@ -6,7 +6,7 @@ import type { SignalWithWindow } from '@products/market-intelligence/service/int
 import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
 import type { MarketStateLegState } from '@capabilities/market-watch'
 import { judgeMarketStateLegRecovery, type MarketStateLegAvailability, type MarketStateLegRead } from '@capabilities/market-watch/browser'
-import { produceMarketStateNotifications } from './marketStateNotifiers'
+import { produceMarketStateNotifications } from '@capabilities/market-watch'
 import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from '@capabilities/market-watch/browser'
 import { planSignalScan } from './signalScan'
 

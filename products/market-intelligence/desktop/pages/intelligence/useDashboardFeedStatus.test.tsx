@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 
-import { useDashboardFeedStatus } from './useDashboardFeedStatus'
+import { useDashboardFeedStatus } from '@capabilities/market-watch/ui'
 
 const available = (sourceId: string) => ({ state: 'available' as const, sources: [{ sourceId, enabled: true, hasCredential: true }] })
 const unavailable = { state: 'unavailable' as const }

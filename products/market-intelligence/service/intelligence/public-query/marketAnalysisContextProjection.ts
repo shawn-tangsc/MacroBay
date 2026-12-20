@@ -32,7 +32,7 @@ import { crossAssetAnalysisWindowPolicy } from '@capabilities/market-watch/brows
 import { hashSafeEvidenceIdentity } from './marketAnalysisContextSupport'
 import { observation, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 // 公开面照旧从这里出去：跨资产投影搬了家，调用方不必改。
-export { projectCrossAsset } from './crossAssetFactProjection'
+export { projectCrossAsset } from '@capabilities/market-watch'
 
 export { observation }
 export type { MarketAnalysisDomainObservation }
