@@ -22,8 +22,8 @@ import { validateNewsInterpretation } from './newsValidation'
  * intelligence 第 3 批 base 钩子的已实现部分：
  * `matchTrigger` / `buildPrompt` / `validateOutput`（身份 `intelligence/news/news-sentiment`）。
  *
- * `buildSnapshot` 仍走架构师 §4.1.14 的 C 口径补齐前的产品过渡基座：等本能力的
- * `configureIntelligenceRuntime`（或同形注册函数）接上自有新闻读口后再交。
+ * `buildSnapshot` 在 `newsSentimentSnapshot.ts`（§4.1.14 裁定 C，运行时由
+ * `configureIntelligenceRuntime(ports)` 注入一次）。
  */
 
 export const INTELLIGENCE_NEWS_PROFILE_ID = 'news-sentiment'

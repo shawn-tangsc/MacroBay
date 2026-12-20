@@ -137,13 +137,13 @@ describe('intelligence base：输出领域校验', () => {
     expect(verdict.rule).toBe('news-shape:top-level')
   })
 
-  it('hooks 贡献的 base 已挂上三个方法，buildSnapshot 仍留产品兜底', async () => {
+  it('hooks 贡献的 base 四个方法齐（§4.1.14 C）', async () => {
     const base = intelligenceAnalysisHookContributions[0]?.base
     expect(base).toMatchObject({})
     expect(typeof base?.matchTrigger).toBe('function')
     expect(typeof base?.buildPrompt).toBe('function')
     expect(typeof base?.validateOutput).toBe('function')
-    expect((base as Readonly<Record<string, unknown>> | undefined)?.buildSnapshot).toBeUndefined()
+    expect(typeof base?.buildSnapshot).toBe('function')
     // 校验走能力实现：同一个非法输出在两个入口得出同一条规则。
     await expect(base?.validateOutput?.({ ...runContext(), snapshot: snapshot as never, output: { what: {} } }))
       .resolves.toMatchObject({ ok: false, rule: 'news-shape:top-level' })

@@ -6,8 +6,10 @@
  * 状态（2026-12-19，W4 收口）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
  *   漂移由产品侧 `intelligencePackageManifest.test.ts` 钉住。
- * - `dependsOn`：`briefing`（分析契约/可读文本与词表形状）、`market-open`（时段时刻）；采集管线
- *   归站点底座 `data-sources`（排除目录，写进来会被校验判红）。到期：A9/B4 收口前随
+ * - `dependsOn`：`briefing`（分析契约/可读文本与词表形状）、`market-open`（时段时刻）、
+ *   `market-watch`（跨资产事实投影）、`event-watch`（日历月读口与日历指标名）、`sentiment`
+ *   （恐贪/偏斜投影）、`funds-ledger`（ETF 累计窗口）、`derivatives`（资金费率/持仓投影）；
+ *   采集管线归站点底座 `data-sources`（排除目录，写进来会被校验判红）。到期：A9/B4 收口前随
  *   briefing/market-open 的契约归位收回，收口后应不再需要这两条。
  * - `entrypoints` 已落：包内可按 id 触达的只有 `get_square_hot_topics`（工具 id，不是 handlerId——
  *   handlerId 带产品前缀，写进能力包就是 G2 红）。`newsSentimentSignals`、到达提醒与判读层是编排
@@ -74,9 +76,11 @@ export type IntelligenceCapabilityManifest = Readonly<{
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   id: 'intelligence',
-  version: 7,
+  version: 8,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
-  dependsOn: Object.freeze(['briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives']),
+  dependsOn: Object.freeze([
+    'briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
+  ]),
   sources: intelligenceSourceEntries,
   settings: Object.freeze([
     Object.freeze({

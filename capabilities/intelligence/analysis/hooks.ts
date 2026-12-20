@@ -22,6 +22,7 @@ import {
   newsSentimentReadableNames,
   validateNewsSentimentOutput
 } from './newsSentimentBase'
+import { buildNewsSentimentSnapshot } from './newsSentimentSnapshot'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
 import {
   decideNewsSentimentEscalation,
@@ -35,9 +36,10 @@ import {
  * intelligence（申猴 · 情报黑市）的能力分析钩子贡献（第 2 类，身份 intelligence / news / news-sentiment）。
  *
  * 本文件交付槽位（触发键声明、可读名词表、上下文缺口与读数指标、新闻领域内容校验、
- * 新闻模块闸 `decideRun`、新闻档位与多轮对话档位、署名角色）与第 3 批 base 的已实现部分
- * （matchTrigger / buildPrompt / validateOutput，见 `newsSentimentBase.ts`）。
- * buildSnapshot 等 §4.1.14 C 口径的运行时读口配置接上后补齐，今天由产品过渡基座兜底。
+ * 新闻模块闸 `decideRun`、新闻档位与多轮对话档位、署名角色）与第 3 批 base 的全部四个方法：
+ * `matchTrigger` / `buildPrompt` / `validateOutput`（`newsSentimentBase.ts`）与 `buildSnapshot`
+ * （`newsSentimentSnapshot.ts`，§4.1.14 C：运行时经 `configureIntelligenceRuntime(ports)` 注入，
+ * 未配置抛 `analysis-read-runtime-unconfigured`）。
  *
  * 故意留空的槽位：
  * - `selfReview`：复核产品 `analysisSelfReview` 后确认它只有寅虎（恐惧贪婪）六路 legs + 四段的
@@ -235,13 +237,11 @@ export const intelligenceAnalysisHookContributions = Object.freeze([
         roleKey: 'news-sentiment'
       })
     }),
-    /**
-     * 第 3 批 base：先交 matchTrigger / buildPrompt / validateOutput 三项；
-     * buildSnapshot 按 §4.1.14 的 C 口径等读口运行时配置接上后再补，由产品过渡基座兜底。
-     */
+    /** 第 3 批 base：四个基础钩子齐（§4.1.14 裁定 C）。 */
     base: Object.freeze({
       matchTrigger: matchNewsSentimentTrigger,
       buildPrompt: buildNewsSentimentPrompt,
+      buildSnapshot: buildNewsSentimentSnapshot,
       validateOutput: validateNewsSentimentOutput
     })
   })

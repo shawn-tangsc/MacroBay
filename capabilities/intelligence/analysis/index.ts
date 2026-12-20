@@ -75,6 +75,15 @@ export {
   newsSentimentTriggerFactVerdict,
   type NewsSentimentTriggerFactVerdict
 } from './newsSentimentTriggerFactValidation'
+export {
+  buildNewsSentimentSnapshot,
+  configureIntelligenceRuntime,
+  intelligenceRuntimeConfigured,
+  type IntelligenceNewsReadPorts,
+  type IntelligenceRuntimePorts,
+  type IntelligenceRuntimeReads,
+  type NewsSentimentSnapshotWebEvidence
+} from './newsSentimentSnapshot'
 export { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 export { newsReadingLabelOf } from './newsReadingLabel'
 export {

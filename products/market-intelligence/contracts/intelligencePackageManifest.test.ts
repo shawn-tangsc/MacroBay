@@ -52,7 +52,9 @@ describe('intelligence 包声明：与产品角色表一致', () => {
     expect(intelligenceCapabilityManifest.version).toBeGreaterThanOrEqual(1)
     expect(intelligenceCapabilityManifest.name['zh-CN']).toBe('情报黑市')
     expect(intelligenceCapabilityManifest.name['en-US']).toBe('Intelligence')
-    expect(intelligenceCapabilityManifest.dependsOn).toEqual(['briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives'])
+    expect(intelligenceCapabilityManifest.dependsOn).toEqual([
+      'briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
+    ])
   })
 
   it('舆情技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {
