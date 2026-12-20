@@ -2,6 +2,7 @@
  * Public Market Intelligence event contracts.
  * Producers and cross-product consumers must import from this module only.
  */
+import { INTELLIGENCE_PRODUCT_ID } from './intelligenceIdentity'
 
 export const INTELLIGENCE_EVENT_SCHEMA_VERSION = 1
 
@@ -87,9 +88,9 @@ export type IntelligenceSourceHealthChangedEvent = {
 }
 
 export const INTELLIGENCE_EVENT_TOPICS = {
-  itemCreated: 'market-intelligence.item.created',
-  clusterUpdated: 'market-intelligence.cluster.updated',
-  impactCreated: 'market-intelligence.impact.created',
-  sentimentUpdated: 'market-intelligence.sentiment.updated',
-  sourceHealthChanged: 'market-intelligence.source.health.changed'
+  itemCreated: `${INTELLIGENCE_PRODUCT_ID}.item.created`,
+  clusterUpdated: `${INTELLIGENCE_PRODUCT_ID}.cluster.updated`,
+  impactCreated: `${INTELLIGENCE_PRODUCT_ID}.impact.created`,
+  sentimentUpdated: `${INTELLIGENCE_PRODUCT_ID}.sentiment.updated`,
+  sourceHealthChanged: `${INTELLIGENCE_PRODUCT_ID}.source.health.changed`
 } as const

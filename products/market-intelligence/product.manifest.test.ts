@@ -11,7 +11,7 @@ import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegist
 import { DAILY_BRIEFING_IPC_METHODS } from './service/intelligence/ipc/registerDailyBriefingIpc'
 import { registerIntelligenceIpc } from './service/intelligence/ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
-import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
+import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 
 describe('market-intelligence product manifest', () => {
   it('localizes the module display name shown by the shell', () => {

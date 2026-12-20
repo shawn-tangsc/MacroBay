@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as publicContracts from './intelligenceEvents'
+import * as publicContracts from '@capabilities/intelligence/browser'
 import * as serviceContracts from '../service/intelligence/schema/intelligenceEvents'
 
 describe('market intelligence public event contracts', () => {

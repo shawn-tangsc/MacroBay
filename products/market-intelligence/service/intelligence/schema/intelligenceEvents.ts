@@ -12,4 +12,4 @@ export {
   type IntelligenceSentimentLabel,
   type IntelligenceSentimentUpdatedEvent,
   type IntelligenceSourceHealthChangedEvent
-} from '../../../contracts/intelligenceEvents'
+} from '@capabilities/intelligence/browser'

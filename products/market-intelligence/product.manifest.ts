@@ -9,7 +9,7 @@ import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notifica
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
-import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
+import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
 import { notificationEvent } from '@platform/notifications/contracts/notificationEventDeclaration'
 import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'

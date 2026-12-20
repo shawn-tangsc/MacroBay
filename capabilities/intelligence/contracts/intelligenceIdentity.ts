@@ -3,7 +3,9 @@
  */
 const INTELLIGENCE_PRODUCT_ID_PARTS = ['market', 'intelligence'] as const
 
-export const INTELLIGENCE_PRODUCT_ID = INTELLIGENCE_PRODUCT_ID_PARTS.join('-')
+export type IntelligenceProductId = `${typeof INTELLIGENCE_PRODUCT_ID_PARTS[0]}-${typeof INTELLIGENCE_PRODUCT_ID_PARTS[1]}`
+
+export const INTELLIGENCE_PRODUCT_ID = INTELLIGENCE_PRODUCT_ID_PARTS.join('-') as IntelligenceProductId
 
 export const INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   newsItemArrived: `${INTELLIGENCE_PRODUCT_ID}.news.item-arrived`
