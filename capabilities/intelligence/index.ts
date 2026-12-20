@@ -363,3 +363,22 @@ export {
 } from './store/newsAnalysisDetailExtras'
 export { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './store/newsAnalysisIoReader'
 export { newsScoringCompositionOf, type NewsScoringComposition } from './store/newsScoringComposition'
+export {
+  NEWS_DEEP_REVIEW_TRANSFER_ENABLED,
+  createNewsDeepReviewRecorder,
+  type NewsDeepReviewRecorderPayload
+} from './store/newsDeepReviewRecorder'
+export {
+  createNewsDeepReviewStore,
+  createNewsDeepReviewStoreOrUndefined,
+  deepReviewDayKeyOf,
+  type NewsDeepReviewPending,
+  type NewsDeepReviewStore,
+  type NewsDeepReviewTransferResult,
+  type NewsDeepReviewTransferState
+} from './store/newsDeepReviewStore'
+export {
+  newsDeepReviewPackageOfRun,
+  transferNewsDeepReview,
+  type NewsDeepReviewRunInput
+} from './store/newsDeepReviewTransfer'
