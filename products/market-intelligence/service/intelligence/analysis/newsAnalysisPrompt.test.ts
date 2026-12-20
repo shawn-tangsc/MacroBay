@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
+import { buildNewsAnalysisMessages } from '@capabilities/intelligence'
 
 /**
  * 新闻线提示词的「读者可见」约束：校验判不了的东西（偏向用词、缺口时不给方向）只能写在提示词里，

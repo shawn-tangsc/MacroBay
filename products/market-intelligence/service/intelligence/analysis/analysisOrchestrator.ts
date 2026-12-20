@@ -38,7 +38,7 @@ import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
 import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
-import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
+import type { AnalysisCapabilityHookBase, AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AnalysisValidationVerdict } from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
@@ -51,7 +51,7 @@ import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
+import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from '@capabilities/intelligence'
 import { dialogueTriggerInputsOf } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
 import { parseSignalEvidence } from '../signals/moduleSignalEvidence'
@@ -88,10 +88,8 @@ function productAnalysisHooksOf(driver: ProductAnalysisDriver): readonly Analysi
   const hooksFor = (
     identity: AnalysisCapabilityIdentity,
     contribution: AnalysisCapabilityHookContribution | undefined
-  ): AnalysisCapabilityHooks => ({
-    capabilityId: identity.capabilityId,
-    analysisKind: identity.analysisKind,
-    analysisId: identity.analysisId,
+  ): AnalysisCapabilityHooks => {
+    const productBase: AnalysisCapabilityHookBase = {
     matchTrigger: (input) => isAnalysisCapabilityIdentityMatch(identity, input, contribution)
       ? {
         capabilityId: identity.capabilityId,
@@ -153,7 +151,15 @@ function productAnalysisHooksOf(driver: ProductAnalysisDriver): readonly Analysi
         ...(verdict.detail === undefined ? {} : { detail: verdict.detail })
       }
     }
-  })
+    }
+    const selected = contribution?.base ?? productBase
+    return {
+      capabilityId: identity.capabilityId,
+      analysisKind: identity.analysisKind,
+      analysisId: identity.analysisId,
+      ...selected
+    }
+  }
   const base = ANALYSIS_CAPABILITY_IDENTITIES.map((identity) =>
     hooksFor(identity, analysisCapabilityContributionFor(identity, capabilityAnalysisHookContributions)))
   return mergeAnalysisCapabilityHookContributions(base, capabilityAnalysisHookContributions)

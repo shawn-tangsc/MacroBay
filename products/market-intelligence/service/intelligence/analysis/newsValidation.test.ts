@@ -137,7 +137,7 @@ function uncheckedOf(mutate: (output: Record<string, unknown>) => void): readonl
 
 it('asks for as many checks as the evidence supports, not a fixed two', async () => {
   // 2026-12-09 拍板：题面从「至少两条」改成「有几条写几条」——逼它凑第二条才是造假。
-  const { buildNewsAnalysisMessages } = await import('./newsAnalysisPrompt')
+  const { buildNewsAnalysisMessages } = await import('@capabilities/intelligence')
   const messages = buildNewsAnalysisMessages({ facts: [], evidenceRefs: [], asOf: '2026-12-09T00:00:00.000Z' } as never, [], undefined, { timeZone: 'UTC' })
   // 题面里那句必须还在：改成「至少两条」就红。
   expect(messages.map(message => String(message.content)).join('\n')).toContain('有几条写几条')

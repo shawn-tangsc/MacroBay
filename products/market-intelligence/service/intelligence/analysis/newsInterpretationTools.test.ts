@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { analysisDshAllowedToolsFor, newsSentimentAllowedToolsOfRole } from './analysisDshAllowedTools'
+import { analysisDshAllowedToolsFor, newsSentimentAllowedToolsOfRole } from '@capabilities/intelligence'
 import {
   logNewsToolAudit, newsToolAuditOf, newsVerificationInstruction, newsVerificationToolNames,
   newsVerificationWriteToolsOf

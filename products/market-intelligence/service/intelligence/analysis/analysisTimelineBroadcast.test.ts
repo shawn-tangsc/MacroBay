@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { sanitizeBroadcastAttemptEntries, sanitizeBroadcastEntries } from '../../../desktop/shared/ipc/marketAnalysisBroadcastSanitizer'
-import { createCalendarBroadcastReader, calendarBroadcastAttemptOf, calendarBroadcastRecordOf, rendererBroadcastEntryOf } from './analysisTimelineBroadcast'
+import { createCalendarBroadcastReader, calendarBroadcastAttemptOf, calendarBroadcastRecordOf, rendererBroadcastEntryOf } from '@capabilities/event-watch'
 
 /**
  * 殿上那一栏的数据源接线（用户 2026-12-04 20:36：手机上两条丑牛，殿上一条都没有）。

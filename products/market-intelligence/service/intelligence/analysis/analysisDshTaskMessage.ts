@@ -10,7 +10,7 @@ import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/refe
 import { newsQualityCriteria } from '@capabilities/intelligence'
 import { newsInterpretationShapeRule } from '@capabilities/intelligence'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
-import { newsPromptSchemaExample } from './newsAnalysisPrompt'
+import { newsPromptSchemaExample } from '@capabilities/intelligence'
 
 /**
  * 发给**生肖 bot**的任务消息（用户 2026-12-06：「酉鸡应该有自己的人设，而且它只做自己人设内的任务」）。

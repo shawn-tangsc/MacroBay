@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { newsRoundQuestions } from '@capabilities/intelligence'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { newsBrevityRules, runNewsInterpretationRounds as capabilityRunNewsInterpretationRounds } from './newsInterpretationRoundsRun'
+import { newsBrevityRules, runNewsInterpretationRounds as capabilityRunNewsInterpretationRounds } from '@capabilities/intelligence'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { newsAudienceFollowUpQuestion } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
@@ -249,7 +249,7 @@ describe('唯一的失败条件是「没有输出」', () => {
 
   it('never parses JSON on the new path (no validation import)', () => {
     // 新路径不经过 `newsValidation`：JSON 解析与为 JSON 服务的形状校验随 JSON 一起退役。
-    const source = readFileSync(new URL('./newsInterpretationRoundsRun.ts', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../../../../../capabilities/intelligence/analysis/newsInterpretationRoundsRun.ts', import.meta.url), 'utf8')
     expect(source).not.toContain('validateNewsInterpretation')
     expect(source).not.toContain('JSON.parse')
     expect(source).not.toContain('invalid-json')

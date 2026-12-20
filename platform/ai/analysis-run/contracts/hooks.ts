@@ -214,10 +214,8 @@ export type AnalysisCapabilityHookSlots<TOutput = unknown> = Readonly<{
   agentRole?(input: AnalysisRunContext): AnalysisAgentRole | undefined | Promise<AnalysisAgentRole | undefined>
 }>
 
-export type AnalysisCapabilityHooks<TOutput = unknown> = AnalysisCapabilityHookSlots<TOutput> & Readonly<{
-  capabilityId: string
-  analysisKind: string
-  analysisId: string
+/** 第 3 批：能力提供的四个基础钩子（加可选结论/work record），平台运行器只调它们。 */
+export type AnalysisCapabilityHookBase<TOutput = unknown> = Readonly<{
   /** ① 触发门闸：不认领返回 undefined。 */
   matchTrigger(input: AnalysisTriggerInput): AnalysisTriggerMatch | undefined
   /** ② profile / 题面 / 切片 / skill 材料。 */
@@ -232,6 +230,12 @@ export type AnalysisCapabilityHooks<TOutput = unknown> = AnalysisCapabilityHookS
   buildWorkRecord?(input: AnalysisWorkRecordContext<TOutput>): AnalysisWorkRecordHook | undefined
 }>
 
+export type AnalysisCapabilityHooks<TOutput = unknown> = AnalysisCapabilityHookSlots<TOutput> & AnalysisCapabilityHookBase<TOutput> & Readonly<{
+  capabilityId: string
+  analysisKind: string
+  analysisId: string
+}>
+
 /**
  * 能力侧先交付的槽位贡献（第 2 类批次）：平台不 import 能力，能力在
  * `capabilities/<name>/analysis/hooks.ts` 导出 `readonly AnalysisCapabilityHookContribution[]`，
@@ -243,6 +247,11 @@ export type AnalysisCapabilityHookContribution<TOutput = unknown> = Readonly<{
   analysisKind: string
   analysisId: string
   slots: AnalysisCapabilityHookSlots<TOutput>
+  /**
+   * 第 3 批：能力提供基础钩子（matchTrigger/buildPrompt/buildSnapshot/validateOutput，
+   * 以及可选 buildConclusion/buildWorkRecord）。给了它就替代产品过渡基础钩子；未给时由产品装配兜底。
+   */
+  base?: AnalysisCapabilityHookBase<TOutput>
 }>
 
 /** 能力 `analysis/hooks.ts` 导出数组的统一形状。 */

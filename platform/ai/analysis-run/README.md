@@ -24,3 +24,15 @@ A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/
 - **平台不 import 能力/产品**：`AnalysisHookRegistry` 只接收完整 `AnalysisCapabilityHooks`。产品装配读生成物，用 `mergeAnalysisHookSlots(base, contribution)` 把同身份的槽位并入对应基础钩子后再 `register`；身份不一致直接拒绝。平台注册表不内置能力清单，也不读生成物。
 - **第一批槽位**：`triggerKeys` / `readableNames` / `caveats` / `profiles` / `dialogue` / `agentRole`（exemplar：`capabilities/market-watch/analysis/hooks.ts`）；`contentChecks` / `selfReview` / `decideRun` / `contextMetrics` 随后按能力批次接；`buildPrompt` / `buildSnapshot` / `validateOutput` 仍是能力必须补齐的基础钩子。
 - **槽位消费**：触发来源由 `registry.triggerOriginOf(input)` 按 `triggerKeys` 最长前缀解析（自定义 `triggerOrigin` 优先，冲突 fail-closed）；其余槽位由运行器/读侧在调用基础钩子时从合并后的钩子读取。
+
+### 第 3 批：基础钩子由能力提供
+
+能力在同一个 `AnalysisCapabilityHookContribution` 里增加可选 `base`（类型 `AnalysisCapabilityHookBase`），提供：
+
+- `matchTrigger(input)`：返回 `{ capabilityId, analysisKind, analysisId, profileId?, moduleId?, triggerEventKey? }`；不认领返回 `undefined`。
+- `buildPrompt(input)`：返回 `AnalysisPromptSpec`（`promptVersion`、`outputSchemaVersion`、`sections`、可选 `systemRules` / `outputContract` / `readableNames` / `vocabulary`）。
+- `buildSnapshot(input)`：经本能力公开读口组装并返回 `EvidenceSnapshot`；冻结、哈希、落库归平台。
+- `validateOutput(input)`：返回 `AnalysisValidationVerdict`（结构/领域校验与证据引用规则）；不判发布闸门。
+- 可选 `buildConclusion(input)`（`AnalysisConclusionHook`，含 `notification`、`triggerOriginCategory`）与 `buildWorkRecord(input)`（`AnalysisWorkRecordHook`），只产内容，发送/写库走平台公共 API。
+
+装配规则：产品编排器按 canonical 身份建基础钩子，若同身份贡献提供 `base` 就以它替换产品过渡基础钩子，再用 `mergeAnalysisHookSlots` 合并槽位；未提供 `base` 的身份继续走产品过渡基础钩子。所有 `base` 方法仍不得 import 产品代码（能力内只走本包与 `@platform` 公开入口）。

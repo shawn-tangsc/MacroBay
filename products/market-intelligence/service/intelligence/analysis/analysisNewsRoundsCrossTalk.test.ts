@@ -47,7 +47,7 @@ vi.mock('@capabilities/intelligence/analysis/newsInterpretationRoundsRun', () =>
 }))
 
 import { createDshAnalysisInvocation } from '@platform/ai/analysis-run/run/dshInvocation'
-import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
+import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 type RecordedCall = Readonly<{ runId: string; question: number; subject: string }>

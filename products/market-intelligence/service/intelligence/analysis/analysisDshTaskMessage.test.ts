@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { validateNewsInterpretation } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
+import { buildNewsAnalysisMessages } from '@capabilities/intelligence'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 
 /**

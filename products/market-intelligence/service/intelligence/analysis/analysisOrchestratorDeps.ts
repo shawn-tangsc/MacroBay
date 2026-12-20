@@ -70,7 +70,7 @@ import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
+import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type {
@@ -141,7 +141,7 @@ export type AnalysisOrchestratorDeps = Readonly<{
    * 上一期的历史库读口（用户 2026-12-14 批）：**运行时建一次**、随 deps 传给判读链，判读链自己不开库。
    * 缺省＝只在当次快照里找同期观测（老行为，退回去也不报错）。
    */
-  readingHistory?: import('./newsReadingBaseline').NewsReadingHistoryLookup
+  readingHistory?: import('@capabilities/intelligence').NewsReadingHistoryLookup
   /**
    * 这条新闻在评分阶段判出的事件类（`event_kind`）：时效线的放宽判断只用它（policy/enforcement/
    * corporate 是 7 天）。读不到就当未知——那时走默认 72 小时，不猜类别。
