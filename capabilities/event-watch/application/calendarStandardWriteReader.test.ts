@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { readStandardWriteFailures, writeFailureStateOf, STANDARD_WRITER_SOURCES } from './calendarStandardWriteReader'
-import type { CalendarStandardWriteLayer } from '@capabilities/event-watch'
+import type { CalendarStandardWriteLayer } from '../macro-calendar/calendarStandardWriteLayer'
 
 /**
  * 「写库这一列」的四态（用户 2026-11-19）：读失败 / 还没写过 / 没失败 / 有当前失败。

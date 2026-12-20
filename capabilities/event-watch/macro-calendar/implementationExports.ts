@@ -1,4 +1,5 @@
 /** 日历域近期迁入实现的集中转出（根 index.ts 只保留一行 export *，避免超出 500 行门禁）。 */
+export { STANDARD_WRITER_SOURCES, readStandardWriteFailures, writeFailureStateOf, type SourceWriteFailureState, type SourceWriteFailureView } from '../application/calendarStandardWriteReader'
 // 日历域第三批实现（2026-12-20）
 export { type MacroCalendarCollectionInput, type MacroCalendarCollectionResult, type MacroCalendarCollectionService, createMacroCalendarCollectionService } from './macroCalendarCollectionService'
 export { type MacroCalendarHttpResult, fedFomcStatementTransportPolicy, beaOfficialReleaseTransportPolicy, macroCalendarConnectionTestPolicy, createMacroCalendarHttpClient } from './macroCalendarHttpClient'

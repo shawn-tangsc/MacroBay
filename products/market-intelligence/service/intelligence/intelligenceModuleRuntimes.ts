@@ -99,7 +99,7 @@ export function createIntelligenceRuntimes(input: {
   /** 殿写入（辰龙）：装配层传进来的写入口；写失败只记日志，不影响结论。 */
   recordDragonHall?: import('./analysis/analysisOrchestratorDeps').AnalysisOrchestratorDeps['recordDragonHall']
   /** 标准表写库失败的四态读口（写入层）；没绑定就不出现写失败字段。 */
-  readStandardWriteFailures?: () => import('./application/calendarStandardWriteReader').SourceWriteFailureView | undefined
+  readStandardWriteFailures?: () => import('@capabilities/event-watch').SourceWriteFailureView | undefined
   hooks: IntelligenceModulePlatformHooks
 }) {
   const {

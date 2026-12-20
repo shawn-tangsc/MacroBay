@@ -10,7 +10,7 @@ import { productSourceProjectionInputWithCalendar as productSourceProjectionInpu
 import { productSourceCatalogReader } from './sourceRegistryPorts'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { SourceWriteFailureView } from './calendarStandardWriteReader'
+import type { SourceWriteFailureView } from '@capabilities/event-watch'
 import { readHealth, type SourceHealthView } from './sourceHealthReader'
 import {canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from '@capabilities/data-sources'
 import {isCollectionPresetValue, isExactProfile, isOptionalString, isOptionalStringArray } from '@capabilities/data-sources'

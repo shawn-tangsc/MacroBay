@@ -1,6 +1,6 @@
-import { readStandardWriteFailures } from './application/calendarStandardWriteReader'
+import { readStandardWriteFailures } from '@capabilities/event-watch'
 import type { CalendarStandardWriteLayer } from '@capabilities/event-watch'
-import type { SourceWriteFailureView } from './application/calendarStandardWriteReader'
+import type { SourceWriteFailureView } from '@capabilities/event-watch'
 
 /**
  * 标准表**写库失败**的 late-bound 读口（用户 2026-11-19/20）。

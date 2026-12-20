@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readStandardWriteFailures, writeFailureStateOf } from './calendarStandardWriteReader'
+import { readStandardWriteFailures, writeFailureStateOf } from '@capabilities/event-watch'
 import { settingsView } from './sourceServices'
 
 /**
