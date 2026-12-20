@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry, mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
+import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { createAnalysisHookRegistry, mergeAnalysisHookSlots, selectAnalysisCapabilityHookBase } from '@platform/ai/analysis-run/run/hookRegistry'
 
 import { SENTIMENT_TIGER_AGENT_ID } from '../agents/roles'
 import { sentimentAnalysisVocabulary } from './analysisVocabulary'
+import { configureSentimentRuntime } from './fearGreedSnapshot'
 import { fearGreedProfile } from './fearGreedProfile'
 import { FEAR_GREED_SIGNAL_TRIGGER_PREFIX, sentimentAnalysisHookContributions } from './hooks'
 
@@ -100,4 +101,67 @@ describe('sentiment analysis hook contribution', () => {
       validateOutput: expect.any(Function)
     })
   })
+
+  it('运行期：base 四方法经合并进 AnalysisHookRegistry，身份/认领/snapshot/validate 都由能力实现接管', async () => {
+    const contribution: AnalysisCapabilityHookContribution = sentimentAnalysisHookContributions[0]!
+    const registry = createAnalysisHookRegistry()
+    const base = baseHook()
+    const mergedBase: AnalysisCapabilityHooks = { ...base, ...selectAnalysisCapabilityHookBase(base, contribution) }
+    registry.register(mergeAnalysisHookSlots(mergedBase, contribution))
+    const registered = registry.definitions()
+    expect(registered).toHaveLength(1)
+    expect(registered[0]).toMatchObject({
+      capabilityId: 'sentiment',
+      analysisKind: 'market',
+      analysisId: 'fear-greed'
+    })
+
+    // 认领：本模块信号/偏斜与带本模块 moduleId 的触发归本能力；其它模块不认领。
+    const matched = registry.resolve({ triggerKey: 'signal.fear-greed.fear-greed-index-move', moduleId: 'fear-greed' })
+    expect(matched?.match).toMatchObject({
+      capabilityId: 'sentiment', analysisKind: 'market', analysisId: 'fear-greed', profileId: 'fear-greed'
+    })
+    expect(registry.resolve({ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })).toBeUndefined()
+
+    const hooks = registered[0]!
+    const context: AnalysisRunContext = {
+      run: {
+        id: 'mi-ar-1', eventGroupId: 'mi-eg-1', triggerKey: 'signal.fear-greed.fear-greed-index-move',
+        moduleId: 'fear-greed', analysisKind: 'market', queuedAt: '2026-12-20T00:00:00.000Z'
+      } as never,
+      now: '2026-12-20T00:00:00.000Z',
+      timeZone: 'Asia/Shanghai'
+    }
+
+    // snapshot：未配置运行时抛具名错；配置后走能力 buildFearGreedSnapshot。
+    await expect(hooks.buildSnapshot(context)).rejects.toThrow('analysis-read-runtime-unconfigured')
+    configureSentimentRuntime({
+      now: () => context.now,
+      idFactory: () => 'mi-es-runtime-1',
+      schemaVersion: 3,
+      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+      reads: {
+        queryFearGreedSnapshot: async () => ({ state: 'unavailable', failureCode: 'fear-greed-query-unavailable' }),
+        queryCrossAssetSnapshot: async () => undefined,
+        funding: {
+          queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
+          queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
+          hasFuturesCrowding: () => false
+        },
+        queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
+      }
+    })
+    const snapshot = await hooks.buildSnapshot(context)
+    expect(snapshot).toMatchObject({ id: 'mi-es-runtime-1', eventGroupId: 'mi-eg-1', profileId: 'crypto-market-analysis-v1' })
+    expect(snapshot.facts).toEqual([])
+    expect(snapshot.missingDomains).toContain('sentiment')
+
+    // validate：能力 validateFearGreedOutput 接到注册表；空输出按平台形状拒。
+    await expect(hooks.validateOutput({ ...context, snapshot, output: {} })).resolves.toMatchObject({
+      ok: false,
+      errorCode: 'analysis-invalid-output-schema'
+    })
+  })
 })
+
+afterEach(() => configureSentimentRuntime(undefined))
