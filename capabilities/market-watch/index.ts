@@ -178,6 +178,18 @@ export {
   setMarketDivergenceToolReader
 } from './tools/marketDivergenceTool'
 export {
+  crossAssetSnapshotTool,
+  handleGetCrossAssetSnapshot,
+  setCrossAssetSnapshotToolPort,
+  type CrossAssetSnapshotToolPort
+} from './tools/crossAssetSnapshotTool'
+export {
+  handleGetMarketAnalysisContext,
+  marketAnalysisContextTool,
+  setMarketAnalysisContextToolReader,
+  withoutSourceUrlsForModel
+} from './tools/marketAnalysisContextTool'
+export {
   handleConfigureCrossAssetInterface,
   type CrossAssetWriteHandlerDeps
 } from './tools/crossAssetWriteHandlers'
