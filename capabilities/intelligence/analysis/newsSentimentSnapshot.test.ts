@@ -172,7 +172,7 @@ const runContext = (): Parameters<typeof buildNewsSentimentSnapshot>[0] => ({
   timeZone: 'UTC'
 })
 
-const golden = JSON.parse(readFileSync(new URL('./__fixtures__/newsSentimentSnapshot.golden.json', import.meta.url), 'utf8')) as Record<string, unknown>
+const golden = JSON.parse(readFileSync(new URL('./__fixtures__/golden/snapshot.golden.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
 afterEach(() => configureIntelligenceRuntime(undefined))
 

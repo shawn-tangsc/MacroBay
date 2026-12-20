@@ -97,19 +97,27 @@ describe('intelligence base：触发认领', () => {
 })
 
 describe('intelligence base：提示词材料', () => {
-  it('给出新闻档的版本/规则/切片/输出契约，不依赖产品 prompt 模块', async () => {
+  it('给出新闻档 profile/版本/领域规则/切片/领域契约扩展，不依赖产品 prompt 模块', async () => {
     const spec = await buildNewsSentimentPrompt(runContext())
     expect(spec.profileId).toBe('news-sentiment')
     expect(spec.promptVersion).toBe(NEWS_ANALYSIS_PROMPT_VERSION)
     expect(spec.skillVersion).toBe(NEWS_ANALYSIS_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(1)
-    expect(spec.outputContract).toContain('"what"')
+    // outputContract 只交领域扩展：不再是整份 schema JSON（完整字段示例在 sections.output）。
+    expect(spec.outputContract).toContain('新闻解读输出领域扩展')
+    expect(spec.outputContract).not.toContain('"evidenceRef"')
+    expect(spec.outputContract).not.toContain('"reading"')
+    expect(spec.systemRules?.length ?? 0).toBeGreaterThan(0)
+    expect(spec.systemRules?.some(rule => rule.includes('引用规则'))).toBe(true)
     expect(spec.readableNames?.metric?.['news-sentiment']?.['zh-CN']).toBeTruthy()
 
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
-    expect(Object.keys(sections)).toEqual(expect.arrayContaining(['profile', 'system', 'slices']))
+    expect(Object.keys(sections)).toEqual(expect.arrayContaining(['guide', 'profile', 'output', 'slices']))
+    expect(sections.guide).toContain('重点舆情')
+    expect(sections.guide).toContain('必答三问')
     expect(sections.profile).toContain('news-sentiment')
-    expect(sections.system).toContain('发生了什么')
+    expect(sections.output).toContain('"what"')
+    expect(sections.output).toContain('"reading"')
     expect(sections.slices).toContain(String(newsPromptSlicePolicy.maximumMarketFacts))
   })
 

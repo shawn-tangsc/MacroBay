@@ -1,4 +1,6 @@
 import type { SourceCatalogReader } from '@capabilities/data-sources'
+import { createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import type {
   AnalysisPromptSpec,
   AnalysisReadableName,
@@ -14,7 +16,11 @@ import { INTELLIGENCE_MONKEY_AGENT_ID } from '../agents/roles'
 import type { NewsLanguage } from '../contracts/newsLanguage'
 import { intelligenceAnalysisVocabulary } from './analysisVocabulary'
 import { NEWS_ANALYSIS_PROMPT_VERSION, NEWS_ANALYSIS_SKILL_VERSION } from './newsAnalysisLine'
-import { newsAnalysisSystemContent, newsPromptSchemaExample } from './newsAnalysisPrompt'
+import {
+  newsOutputContractExtension,
+  newsOutputShapeSection,
+  newsSentimentDomainRules
+} from './newsAnalysisPrompt'
 import { newsPromptSlicePolicy } from './newsPromptSlice'
 import { validateNewsInterpretation } from './newsValidation'
 
@@ -75,21 +81,31 @@ function profileSection(): string {
   ].join('\n')
 }
 
-/** 提示词材料：版本/档位 + 领域规则 + 切片口径 + 输出契约；事实由平台提示词骨架按快照渲染。 */
+/**
+ * 提示词材料：档位/版本 + profile 导读 + 领域规则 + 领域输出扩展 + 切片口径。
+ *
+ * §4.1.15 S2 收口：不复制平台共享骨架/角色声明/输出语言指令；不把整份 schema JSON 再塞进
+ * `outputContract`（只交新闻领域扩展；字段结构示例在 sections 的 `output` 段）。
+ */
 export async function buildNewsSentimentPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language: NewsLanguage = (await input.getLanguage?.()) ?? 'zh-CN'
+  const profileGuide = analysisProfileTexts['07-news-sentiment.md']
+  if (profileGuide === undefined || profileGuide.trim().length === 0) {
+    throw new Error('analysis-profile-text-missing')
+  }
   return Object.freeze({
     profileId: INTELLIGENCE_NEWS_PROFILE_ID,
     promptVersion: NEWS_ANALYSIS_PROMPT_VERSION,
     skillVersion: NEWS_ANALYSIS_SKILL_VERSION,
     outputSchemaVersion: 1,
-    systemRules: Object.freeze([]),
+    systemRules: Object.freeze([...newsSentimentDomainRules(language)]),
     sections: Object.freeze([
+      Object.freeze({ id: 'guide', text: profileGuide }),
       Object.freeze({ id: 'profile', text: profileSection() }),
-      Object.freeze({ id: 'system', text: newsAnalysisSystemContent(language) }),
+      Object.freeze({ id: 'output', text: newsOutputShapeSection() }),
       Object.freeze({ id: 'slices', text: sliceSection() })
     ]),
-    outputContract: JSON.stringify(newsPromptSchemaExample()),
+    outputContract: newsOutputContractExtension(language),
     readableNames: newsSentimentReadableNames
   })
 }
@@ -107,12 +123,29 @@ function snapshotSourceCatalog(snapshot: AnalysisValidateContext['snapshot']): S
   for (const ref of snapshot.evidenceRefs ?? []) {
     if (ref.sourceLabel && ref.sourceLabel !== ref.sourceId) labels.set(ref.sourceId, ref.sourceLabel)
   }
+  let registryCatalog: ReturnType<typeof createSourceCatalog> | undefined
   return {
     get: (sourceId: string) => {
       const displayName = labels.get(sourceId)
-      return displayName === undefined ? undefined : ({ displayName } as never)
+      if (displayName !== undefined) return { displayName } as never
+      // 快照只带来源 id 时按 data-sources 已配置的源注册表取展示名（与产品旧校验同一份目录；
+      // 未配置（独立单测）就退回 undefined，行为与旧路径一致）。
+      try {
+        registryCatalog ??= createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+        const entry = registryCatalog.get(sourceId)
+        return entry === undefined ? undefined : ({ ...entry, displayName: entry.displayName } as never)
+      } catch {
+        return undefined
+      }
     },
-    list: () => []
+    list: () => {
+      try {
+        registryCatalog ??= createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+        return registryCatalog.list() as never
+      } catch {
+        return []
+      }
+    }
   }
 }
 

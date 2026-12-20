@@ -1,0 +1,626 @@
+[
+  {
+    "name": "valid",
+    "raw": {
+      "what": {
+        "evidenceRef": "e3",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRef": "e2",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": []
+    },
+    "verdict": {
+      "ok": true,
+      "value": {
+        "analysisKind": "news",
+        "schemaVersion": 1,
+        "what": {
+          "evidenceRefId": "news:item-golden-1",
+          "actor": "CoinDesk",
+          "action": "报道称比特币 ETF 资金流出加速。",
+          "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+          "stance": "bearish"
+        },
+        "reading": {
+          "checks": [
+            {
+              "evidenceRefId": "ev-A",
+              "effect": "supports",
+              "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+            },
+            {
+              "evidenceRefId": "ev-B",
+              "effect": "supports",
+              "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+            }
+          ],
+          "contradiction": false,
+          "verdict": "supports"
+        },
+        "outlook": {
+          "direction": "bearish",
+          "mechanism": "资金流出与低费率令短期偏空。",
+          "watchFor": [
+            {
+              "refKind": "fact",
+              "ref": "fact-A"
+            }
+          ],
+          "invalidation": {
+            "refKind": "fact",
+            "factId": "fact-B"
+          }
+        },
+        "gaps": []
+      },
+      "redactions": [],
+      "identityLine": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative",
+      "paragraphs": {
+        "summary": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk报道称比特币 ETF 资金流出加速。这会压低风险偏好，对 BTC 偏空。",
+        "change": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。资金费率 0.01%（2026-11-17 19:40 GMT+8）。",
+        "causalChain": "资金流出与低费率令短期偏空。"
+      },
+      "unchecked": [],
+      "droppedReadings": []
+    }
+  },
+  {
+    "name": "missing-what-action",
+    "raw": {
+      "what": {
+        "evidenceRef": "e3",
+        "actor": "CoinDesk",
+        "action": "",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRef": "e2",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": []
+    },
+    "verdict": {
+      "ok": true,
+      "value": {
+        "analysisKind": "news",
+        "schemaVersion": 1,
+        "what": {
+          "evidenceRefId": "news:item-golden-1",
+          "actor": "CoinDesk",
+          "action": "",
+          "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+          "stance": "bearish"
+        },
+        "reading": {
+          "checks": [
+            {
+              "evidenceRefId": "ev-A",
+              "effect": "supports",
+              "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+            },
+            {
+              "evidenceRefId": "ev-B",
+              "effect": "supports",
+              "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+            }
+          ],
+          "contradiction": false,
+          "verdict": "supports"
+        },
+        "outlook": {
+          "direction": "bearish",
+          "mechanism": "资金流出与低费率令短期偏空。",
+          "watchFor": [
+            {
+              "refKind": "fact",
+              "ref": "fact-A"
+            }
+          ],
+          "invalidation": {
+            "refKind": "fact",
+            "factId": "fact-B"
+          }
+        },
+        "gaps": []
+      },
+      "redactions": [],
+      "identityLine": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative",
+      "paragraphs": {
+        "summary": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk这会压低风险偏好，对 BTC 偏空。",
+        "change": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。资金费率 0.01%（2026-11-17 19:40 GMT+8）。",
+        "causalChain": "资金流出与低费率令短期偏空。"
+      },
+      "unchecked": [
+        {
+          "rule": "news-what-missing"
+        }
+      ],
+      "droppedReadings": []
+    }
+  },
+  {
+    "name": "invalid-stance",
+    "raw": {
+      "what": {
+        "evidenceRef": "e3",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "偏空"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRef": "e2",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": []
+    },
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-missing-evidence",
+      "rule": "news-stance-invalid",
+      "detail": null,
+      "detailCode": "news-stance-invalid"
+    }
+  },
+  {
+    "name": "news-citation-missing",
+    "raw": {
+      "what": {
+        "evidenceRef": "e1",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRef": "e2",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": []
+    },
+    "verdict": {
+      "ok": true,
+      "value": {
+        "analysisKind": "news",
+        "schemaVersion": 1,
+        "what": {
+          "evidenceRefId": "ev-A",
+          "actor": "CoinDesk",
+          "action": "报道称比特币 ETF 资金流出加速。",
+          "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+          "stance": "bearish"
+        },
+        "reading": {
+          "checks": [
+            {
+              "evidenceRefId": "ev-A",
+              "effect": "supports",
+              "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+            },
+            {
+              "evidenceRefId": "ev-B",
+              "effect": "supports",
+              "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+            }
+          ],
+          "contradiction": false,
+          "verdict": "supports"
+        },
+        "outlook": {
+          "direction": "bearish",
+          "mechanism": "资金流出与低费率令短期偏空。",
+          "watchFor": [
+            {
+              "refKind": "fact",
+              "ref": "fact-A"
+            }
+          ],
+          "invalidation": {
+            "refKind": "fact",
+            "factId": "fact-B"
+          }
+        },
+        "gaps": []
+      },
+      "redactions": [],
+      "identityLine": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative",
+      "paragraphs": {
+        "summary": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk报道称比特币 ETF 资金流出加速。这会压低风险偏好，对 BTC 偏空。",
+        "change": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。资金费率 0.01%（2026-11-17 19:40 GMT+8）。",
+        "causalChain": "资金流出与低费率令短期偏空。"
+      },
+      "unchecked": [
+        {
+          "rule": "news-citation-missing",
+          "detail": "ev-A"
+        }
+      ],
+      "droppedReadings": []
+    }
+  },
+  {
+    "name": "checks-too-few",
+    "raw": {
+      "what": {
+        "evidenceRef": "e3",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": []
+    },
+    "verdict": {
+      "ok": true,
+      "value": {
+        "analysisKind": "news",
+        "schemaVersion": 1,
+        "what": {
+          "evidenceRefId": "news:item-golden-1",
+          "actor": "CoinDesk",
+          "action": "报道称比特币 ETF 资金流出加速。",
+          "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+          "stance": "bearish"
+        },
+        "reading": {
+          "checks": [
+            {
+              "evidenceRefId": "ev-A",
+              "effect": "supports",
+              "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+            }
+          ],
+          "contradiction": false,
+          "verdict": "supports"
+        },
+        "outlook": {
+          "direction": "bearish",
+          "mechanism": "资金流出与低费率令短期偏空。",
+          "watchFor": [
+            {
+              "refKind": "fact",
+              "ref": "fact-A"
+            }
+          ],
+          "invalidation": {
+            "refKind": "fact",
+            "factId": "fact-B"
+          }
+        },
+        "gaps": []
+      },
+      "redactions": [],
+      "identityLine": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative",
+      "paragraphs": {
+        "summary": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk报道称比特币 ETF 资金流出加速。这会压低风险偏好，对 BTC 偏空。",
+        "change": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。",
+        "causalChain": "资金流出与低费率令短期偏空。"
+      },
+      "unchecked": [
+        {
+          "rule": "news-checks-too-few",
+          "detail": "1"
+        }
+      ],
+      "droppedReadings": []
+    }
+  },
+  {
+    "name": "number-not-in-snapshot",
+    "raw": {
+      "what": {
+        "evidenceRef": "e3",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRef": "e2",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "预计下跌 37.5%。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": []
+    },
+    "verdict": {
+      "ok": true,
+      "value": {
+        "analysisKind": "news",
+        "schemaVersion": 1,
+        "what": {
+          "evidenceRefId": "news:item-golden-1",
+          "actor": "CoinDesk",
+          "action": "报道称比特币 ETF 资金流出加速。",
+          "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+          "stance": "bearish"
+        },
+        "reading": {
+          "checks": [
+            {
+              "evidenceRefId": "ev-A",
+              "effect": "supports",
+              "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+            },
+            {
+              "evidenceRefId": "ev-B",
+              "effect": "supports",
+              "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+            }
+          ],
+          "contradiction": false,
+          "verdict": "supports"
+        },
+        "outlook": {
+          "direction": "bearish",
+          "mechanism": "预计下跌 37.5%。",
+          "watchFor": [
+            {
+              "refKind": "fact",
+              "ref": "fact-A"
+            }
+          ],
+          "invalidation": {
+            "refKind": "fact",
+            "factId": "fact-B"
+          }
+        },
+        "gaps": []
+      },
+      "redactions": [],
+      "identityLine": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative",
+      "paragraphs": {
+        "summary": "11-17 19:59 收到 CoinDesk RSS：Bitcoin ETF flows turn negative\n\nCoinDesk报道称比特币 ETF 资金流出加速。这会压低风险偏好，对 BTC 偏空。",
+        "change": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。资金费率 0.01%（2026-11-17 19:40 GMT+8）。",
+        "causalChain": "预计下跌 37.5%。"
+      },
+      "unchecked": [
+        {
+          "rule": "news-number-not-in-snapshot",
+          "detail": "prose-number-not-in-snapshot"
+        }
+      ],
+      "droppedReadings": []
+    }
+  },
+  {
+    "name": "invalid-top-level",
+    "raw": {
+      "what": {}
+    },
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-invalid-output-schema",
+      "rule": "news-shape:top-level",
+      "detail": null,
+      "detailCode": "news-shape:top-level"
+    }
+  },
+  {
+    "name": "invalid-gaps",
+    "raw": {
+      "what": {
+        "evidenceRef": "e3",
+        "actor": "CoinDesk",
+        "action": "报道称比特币 ETF 资金流出加速。",
+        "whyRelated": "这会压低风险偏好，对 BTC 偏空。",
+        "stance": "bearish"
+      },
+      "reading": {
+        "checks": [
+          {
+            "evidenceRef": "e1",
+            "effect": "supports",
+            "statement": "ETF 净流出 -2.92%（2026-11-17 19:30 GMT+8）。"
+          },
+          {
+            "evidenceRef": "e2",
+            "effect": "supports",
+            "statement": "资金费率 0.01%（2026-11-17 19:40 GMT+8）。"
+          }
+        ],
+        "contradiction": false,
+        "verdict": "supports"
+      },
+      "outlook": {
+        "direction": "bearish",
+        "mechanism": "资金流出与低费率令短期偏空。",
+        "watchFor": [
+          {
+            "refKind": "fact",
+            "ref": "f1"
+          }
+        ],
+        "invalidation": {
+          "refKind": "fact",
+          "factRef": "f2"
+        }
+      },
+      "gaps": [
+        {
+          "item": "bogus",
+          "state": "bogus",
+          "note": "x"
+        }
+      ]
+    },
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-invalid-output-schema",
+      "rule": "news-shape:gaps",
+      "detail": null,
+      "detailCode": "news-shape:gaps"
+    }
+  },
+  {
+    "name": "invalid-json",
+    "raw": "{not-json",
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-invalid-json",
+      "rule": null,
+      "detail": null,
+      "detailCode": "analysis-invalid-json"
+    }
+  }
+]

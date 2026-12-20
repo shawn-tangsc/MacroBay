@@ -410,6 +410,24 @@
 - 到期登记棘轮：`capabilities/intelligence/expiryRegister.test.ts` 钉住已删壳不存在、共享壳仍指向能力入口、
   实现已在能力包且产品旧路径只留薄壳/适配器、README 登记齐。
 
+### S2 切前准备（2026-12-21）
+
+- `analysis/newsSentimentBase.ts` 的 `base.buildPrompt` 按 §4.1.15① 收口：`profileId: 'news-sentiment'`、
+  `promptVersion`/`skillVersion`、`outputSchemaVersion: 1`、`readableNames`；`sections` 交 `guide`
+  （`07-news-sentiment.md` profile 文本，经 briefing 公开表）、`profile`（档位/版本/署名）、`output`
+  （新闻四块字段结构示例）、`slices`（切片口径）；领域规则（引用/数字/事件时间/缺口语义/合格判据/
+  五段模板）进 `systemRules`；`outputContract` 只留新闻领域扩展（顶层四块与枚举闭集），不再把整份
+  schema JSON 塞进去；不复制平台共享角色声明/语言指令/输出骨架。
+- S2 切前实跑 golden 落 `analysis/__fixtures__/golden/`（由产品真实 `createAnalysisOrchestrator` +
+  新闻线跑出，不手写）：`input.golden.json`、`messages.golden.json`（逐字节）、`validate.golden.json`
+  （接受/拒绝与 errorCode/detailCode/rule/detail 逐项）、`persist.golden.json`（summary/predictions/
+  timeline/recordGroupPointer）、`notices.golden.json`（推送/到达/深评/素材回执）、`workRecord.golden.json`
+  （殿行内容）与 `snapshot.golden.json`（`buildNewsSentimentSnapshot` 字段与哈希，由
+  `newsSentimentSnapshot.test.ts` 对拍）；对拍用例 `analysis/newsGolden.test.ts`。
+- `service/wiring/newsLanguageMapping.ts` 的实现迁入 `contracts/newsLanguage.ts` 的 `toNewsLanguage`
+  （按平台 `AnalysisProseLanguage` 穷尽映射，不 import `@platform/settings`，G14 保持绿）；
+  产品旧路径留薄转发壳，调用方未改。
+
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G2（能力不 import 产品、不点名产品 id）、
