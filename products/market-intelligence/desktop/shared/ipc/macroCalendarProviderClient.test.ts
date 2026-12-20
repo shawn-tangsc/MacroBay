@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 
-import { macroCalendarProviderClient } from './macroCalendarProviderClient'
+import { macroCalendarProviderClient } from '@capabilities/event-watch/ui'
 
 describe('macroCalendarProviderClient', () => {
   it('rebuilds the fixed provider page state and redacts runtime extension fields', async () => {

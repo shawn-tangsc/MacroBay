@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { eventIndexReadOf } from './marketCalendarClient'
+import { eventIndexReadOf } from '@capabilities/event-watch/ui'
 
 /**
  * 事件目录读口的边界：**空数组只表示「没有匹配」，不表示读不到**。

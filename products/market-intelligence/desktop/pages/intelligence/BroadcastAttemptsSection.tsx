@@ -2,7 +2,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import type { MarketAnalysisBroadcastAttempt, MarketAnalysisBroadcastTier } from '../../shared/ipc/marketAnalysisTimelineViews'
-import { calendarBroadcastRetryClient } from '../../shared/ipc/calendarBroadcastRetryClient'
+import { calendarBroadcastRetryClient } from '@capabilities/event-watch/ui'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { BroadcastAttemptsGroup, type BroadcastAttemptsText } from './BroadcastAttemptsGroup'
 

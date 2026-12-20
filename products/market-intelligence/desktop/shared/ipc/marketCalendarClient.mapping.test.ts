@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { mappingRulesReadOf } from './marketCalendarClient'
+import { mappingRulesReadOf } from '@capabilities/event-watch/ui'
 
 /** 形状不合判「读不到」：一份缺字段的规则表会让读者以为「没有这条规则」。 */
 const ok = {

@@ -5,7 +5,7 @@ import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
+import type { MacroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { useBlsIcsImport } from '@capabilities/event-watch/ui'
 
 let root: Root | undefined

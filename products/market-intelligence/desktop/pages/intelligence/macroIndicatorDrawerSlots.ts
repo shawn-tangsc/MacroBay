@@ -18,7 +18,6 @@ import {
   type OptionsExpiryTierCopy as DrawerOptionsExpiryTierCopy
 } from '@capabilities/macro-research/ui'
 
-import { MiniReleaseCalendar } from './calendarMinicalWithPush'
 import { MappingRulesPanel } from './MappingRulesPanel'
 import type { MappingRulesText } from './MappingRulesDialog'
 import {
@@ -26,18 +25,20 @@ import {
   CalendarDayDetailLayers as CapabilityCalendarDayDetailLayers,
   CalendarDayEventList as CapabilityCalendarDayEventList,
   CalendarTextProvider,
+  MiniReleaseCalendarWithPush as CapabilityMiniReleaseCalendarWithPush,
   macroEconomicCalendarClient,
   marketCalendarClient,
   mergeCalendarDaySources,
   useCalendarDayBackfillEntry as useCapabilityCalendarDayBackfillEntry,
+  useUnmappedMonthObservations as useCapabilityUnmappedMonthObservations,
   type EconomicCalendarText
 } from '@capabilities/event-watch/ui'
 import { DayStatusRows } from './DayStatusRows'
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { OxDivisionBlock as ProductOxDivisionBlock } from './OxDivisionBlock'
 import { useCalendarDrawerPosition } from '@capabilities/event-watch/ui'
-import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
 import { resolveProductTextKey, useProductTextKey } from '../../shared/i18n/productTextKey'
+import { useAnalysisConclusionSendReadiness } from './useAnalysisConclusionSendReadiness'
 import { productText } from '../../shared/i18n/productText'
 import { holidayMarkersCopy } from './macroIndicatorDrawerText'
 import { optionsExpiryCopyForDay } from '@capabilities/event-watch/ui'
@@ -91,6 +92,21 @@ const CalendarDayDetailLayers: MacroIndicatorDrawerSlots['components']['Calendar
     })
   })
 }
+
+const MiniReleaseCalendar: MacroIndicatorDrawerSlots['components']['MiniReleaseCalendar'] = (props) => {
+  const readiness = useAnalysisConclusionSendReadiness({ open: true })
+  return createElement(CapabilityMiniReleaseCalendarWithPush, {
+    ...props,
+    readiness,
+    pushUpcoming: () => macroEconomicCalendarClient.pushUpcomingToPhone()
+  })
+}
+
+const useUnmappedMonthObservations: MacroIndicatorDrawerSlots['hooks']['useUnmappedMonthObservations'] = (input) =>
+  useCapabilityUnmappedMonthObservations({
+    ...input,
+    read: (month, locale) => marketCalendarClient.queryUnmappedMonth({ month, locale })
+  })
 
 const OxDivisionBlock: MacroIndicatorDrawerSlots['components']['OxDivisionBlock'] = (props) =>
   createElement(ProductOxDivisionBlock, { ...props, backfillText: props.backfillText as EconomicCalendarText })

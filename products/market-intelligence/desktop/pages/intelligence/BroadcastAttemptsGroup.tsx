@@ -9,7 +9,7 @@ import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 import type { MarketAnalysisBroadcastAttempt, MarketAnalysisBroadcastTier } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { broadcastAttemptBatches, broadcastAttemptsHaveFailure, type BroadcastAttemptBatch, type BroadcastAttemptInBatch } from './broadcastAttemptsModel'
 
-import type { CalendarBroadcastRetryOutcome } from '../../shared/ipc/calendarBroadcastRetryClient'
+import type { CalendarBroadcastRetryOutcome } from '@capabilities/event-watch/ui'
 
 import './broadcastAttempts.css'
 

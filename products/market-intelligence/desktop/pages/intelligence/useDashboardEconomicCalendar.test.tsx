@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
+import { useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
 
 const asOf = '2026-08-05T00:00:00.000Z'
 let root: Root | undefined

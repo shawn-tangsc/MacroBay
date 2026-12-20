@@ -7,7 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { calendarValueKey, resolveCalendarManualValues } from '@capabilities/event-watch/browser'
 import { productText } from '../../shared/i18n/productText'
-import { CalendarDayDetailLayers } from './CalendarDayDetailLayers'
+import { CalendarDayDetailLayers } from '../../features/macro/economic-calendar/calendarTestWrappers'
 
 /**
  * 指标抽屉里那本迷你日历的详情：**与日历页那面是同一个能力**（用户 2026-11-28：两处都开）。

@@ -10,7 +10,7 @@ import {
   OX_CALENDAR_TASK_KEYS, OX_CALENDAR_TASK_LABEL_KEY_PREFIX,
   type OxCalendarTaskKey, type OxCalendarTaskRunResult
 } from '@capabilities/event-watch/browser'
-import { createOxCalendarTaskClient } from '../../shared/ipc/oxCalendarTaskClient'
+import { createOxCalendarTaskClient } from '@capabilities/event-watch/ui'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from './analysisPosterBadges'
 
 /**

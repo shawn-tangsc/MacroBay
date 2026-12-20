@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { useCalendarCardData } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from './calendarCardDataRuntime'
+import { calendarCardDataRuntime } from '../../features/macro/economic-calendar/calendarTestWrappers'
 import type { CalendarCardReaction } from '@capabilities/event-watch/ui'
 
 /**

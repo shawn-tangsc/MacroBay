@@ -2,7 +2,7 @@ import type { ComponentProps, ReactElement } from 'react'
 
 import { MappingRulesPanel as PackageMappingRulesPanel } from '@capabilities/macro-research/ui'
 import { MetricNameText } from '../../shared/MetricNameText'
-import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 
 /**
  * 搬迁适配壳（桌面残留 UI 批）：本体在 `capabilities/macro-research/ui/mapping-rules/`；

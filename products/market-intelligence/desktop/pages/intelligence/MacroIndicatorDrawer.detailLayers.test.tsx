@@ -7,7 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { productText } from '../../shared/i18n/productText'
-import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import type { MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 
 /**

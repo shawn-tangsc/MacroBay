@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createOxDivisionMember, type OxDivisionMember } from '@capabilities/event-watch/browser'
-import type { CalendarBackfillClient } from '../../shared/ipc/macroCalendarBackfillClient'
+import type { CalendarBackfillClient } from '@capabilities/event-watch/ui'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { productText } from '../../shared/i18n/productText'
 import { OxDivisionBlock } from './OxDivisionBlock'

@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import type { MacroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import type { MacroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
-import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
+import { renderSelectedCalendarEventBody } from '../../features/macro/economic-calendar/calendarTestWrappers'
 
 /**
  * The dashboard's event detail.

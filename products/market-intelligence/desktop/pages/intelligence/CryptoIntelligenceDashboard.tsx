@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Info } from 'lucide-react'
 
-import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
+import type { MacroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { CockpitCardSlot, CockpitDrawer } from '@capabilities/derivatives/ui'
 import {
   positioningDefaultWindow,
@@ -41,7 +41,6 @@ import {
   type CellReadDecision,
   type SourceEnabledMap
 } from './dashboardCellEnabled'
-import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
 
 import './cryptoDashboard.css'
 import { CrossAssetObservationPanel } from '@capabilities/market-watch/ui'
@@ -67,7 +66,7 @@ import { createPortal } from 'react-dom'
 
 import { MacroIndicatorDrawer, type CalendarDrawerRequest } from '@capabilities/macro-research/ui'
 import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
-import { useCurveReleaseEvents } from './useCurveReleaseEvents'
+import { useCurveReleaseEvents, useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
 import { DashboardMacroRow } from './DashboardMacroRow'
 import { SentimentOptionsCard, intelligenceSentimentOptionsCardClient, useDashboardSentimentOptionsCard, type IntelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
 import { cardZodiacIdentityFor } from './cardZodiacIdentity'
@@ -170,7 +169,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
     sourceName: (sourceId) => resolveProductKey(`settings.intelligenceSources.sourceNames.${sourceId}`)
   })
   const firstDisabledQuotesCell = firstDisabledQuotesCellKey(rowStates)
-  const calendarState = useDashboardEconomicCalendar({ client, now })
+  const calendarRevision = useDataChangeRevision({ panel: 'economic-calendar' })
+  const calendarState = useDashboardEconomicCalendar({ client, now, revision: calendarRevision })
   const timeZone = useShellTimeZone()
   /**
    * 恐惧与防跌溢价卡：两半走**同一条**复合查询，刷新与数据事件都从这一个口进。启用表没读完之前

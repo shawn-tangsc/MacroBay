@@ -7,7 +7,7 @@ import {
   testSourceConnection as testConnection,
   type SourceConnectionResult
 } from '@capabilities/data-sources/ui'
-import { macroCalendarProviderClient } from './ipc/macroCalendarProviderClient'
+import { macroCalendarProviderClient } from '@capabilities/event-watch/ui'
 
 export { isNetworkConnectionFailure, type SourceConnectionResult }
 

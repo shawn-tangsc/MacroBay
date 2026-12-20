@@ -1,8 +1,10 @@
 /** 转发壳（2026-12-20）：日历域 UI 已搬进 `capabilities/event-watch/ui/calendar-page/`。 */
 import type { ReactElement } from 'react'
 import {
-  AnalysisDashboardCalendarCard as CapabilityAnalysisDashboardCalendarCard, type CalendarCardReactionReader
+  AnalysisDashboardCalendarCard as CapabilityAnalysisDashboardCalendarCard, createCalendarCardDataRuntime,
+  macroEconomicCalendarClient, marketCalendarClient, type CalendarCardReactionReader
 } from '@capabilities/event-watch/ui'
+import { intelligenceSourcesClient } from '@capabilities/data-sources/ui'
 import type { productText } from '../../shared/i18n/productText'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
@@ -10,8 +12,13 @@ import { formatReadableAnalysisValue, readableAnalysisName } from '@capabilities
 import { crossAssetSignedValue } from '@capabilities/market-watch/ui'
 import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import type { CalendarCardFormat } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from './calendarCardDataRuntime'
 import { useDataChangeRevision } from './useDataChangeRevision'
+
+const calendarCardDataRuntime = createCalendarCardDataRuntime({
+  official: macroEconomicCalendarClient,
+  market: marketCalendarClient,
+  readPanelView: () => intelligenceSourcesClient.getPanelView('economic-calendar')
+})
 
 const cardFormat: CalendarCardFormat = {
   readableName: (names, kind, id) => readableAnalysisName(names as never, kind, id),

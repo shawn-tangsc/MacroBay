@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 
 import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { macroEconomicCalendarClient, marketCalendarClient } from '../../features/macro/economic-calendar'
 import { intelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
 import { intelligenceFundingRateHistoryClient, intelligenceOpenInterestClient } from '@capabilities/derivatives/ui'
 import { collectCapitalConditionsSources, intelligenceCapitalConditionsClient } from '@capabilities/funds-ledger/ui'
@@ -22,14 +21,14 @@ import { DailyBriefingGeneratedBanner } from '@capabilities/briefing/ui'
 import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
-import { renderSelectedCalendarEventBody } from './selectedCalendarEventBody'
 import { readMonthOnce } from '@capabilities/event-watch/ui'
 import {
   createMacroRatesSnapshotClient,
   intelligenceMacroSeriesReadingsClient,
   type CalendarDrawerRequest
 } from '@capabilities/macro-research/ui'
-import { createCalendarCardReactionReader } from './calendarCardReaction'
+import { CalendarClientsProvider, CalendarTextProvider, createCalendarCardReactionReader, macroEconomicCalendarClient, marketCalendarClient, renderSelectedCalendarEventBody as renderCapabilitySelectedCalendarEventBody } from '@capabilities/event-watch/ui'
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
 import './intelligence.css'
 import {
@@ -38,6 +37,19 @@ import {
   createMacroMarketSnapshotClient,
   marketDivergenceClient
 } from '@capabilities/market-watch/ui'
+
+function SelectedCalendarEventBodyShell({ input }: {
+  input: Parameters<typeof renderCapabilitySelectedCalendarEventBody>[0]
+}): ReactElement {
+  const resolveText = useProductTextKey()
+  return <CalendarClientsProvider macro={macroEconomicCalendarClient} market={marketCalendarClient}>
+    <CalendarTextProvider resolveText={resolveText}>{renderCapabilitySelectedCalendarEventBody(input)}</CalendarTextProvider>
+  </CalendarClientsProvider>
+}
+
+function renderSelectedCalendarEventBody(input: Parameters<typeof renderCapabilitySelectedCalendarEventBody>[0]): ReactElement {
+  return <SelectedCalendarEventBodyShell input={input} />
+}
 
 const crossAssetClient = createCrossAssetObservationClient()
 /**

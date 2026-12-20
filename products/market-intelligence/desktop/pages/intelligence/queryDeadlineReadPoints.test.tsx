@@ -10,11 +10,11 @@ import { useMacroMarketSnapshot } from '@capabilities/market-watch/ui'
 import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
 import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
 import { useDashboardDivergence } from '@capabilities/market-watch/ui'
-import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
+import { useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
 import { useDashboardSentimentOptionsCard } from '@capabilities/sentiment/ui'
 import { useDashboardFundingRateHistory, useDashboardOpenInterest } from '@capabilities/derivatives/ui'
 import { useCalendarCardData } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from './calendarCardDataRuntime'
+import { calendarCardDataRuntime } from '../../features/macro/economic-calendar/calendarTestWrappers'
 
 /**
  * 每个读口一条：**桩永不返回**（模拟 IPC 挂起）时，过了同一 deadline 必须落终态，
