@@ -193,3 +193,5 @@ export { dataSourcesNotificationEvents } from './notifications/events'
 export { planIntelligenceReevaluation, type IntelligenceReevaluationPlan, type IntelligenceReevaluationTrigger } from './application/intelligenceReevaluation'
 export { createIntelligenceReplayService, type IntelligenceReplayPipeline, type IntelligenceReplayService, type IntelligenceReplaySummary } from './application/intelligenceReplayService'
 export { readHealth, type SourceHealthReaderDeps, type SourceHealthView } from './application/sourceHealthReader'
+
+export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
