@@ -1,6 +1,6 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { latestAttemptView } from '@platform/ai/analysis-run/run/latestAttemptView'
-import { analysisRunDisplayStatusOf } from '../analysis/analysisRunFailureDisplay'
+import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
