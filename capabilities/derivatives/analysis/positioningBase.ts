@@ -8,7 +8,6 @@ import type {
   AnalysisValidateContext,
   AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import {
   validateAnalysisOutput,
   type OutputValidatorConfig
@@ -40,9 +39,10 @@ import { positioningProfile } from './positioningProfile'
  * derivatives 第 3 批 base 钩子的已实现部分（matchTrigger / buildPrompt）。
  *
  * 只走能力内公开内容与平台契约：档位取 `positioningProfile`（六问题面、切片白名单、
- * 四段顺序），导读正文取 briefing 生成表里的 `06-positioning.md`（唯一正文来源仍是
+ * 四段顺序），profile 正文取 briefing 生成表里的 `06-positioning.md`（唯一正文来源仍是
  * `capabilities/derivatives/analysis/profiles/06-positioning.md`，此处只按公开入口读常量，
- * 不抄第二份）。共享规则/消息外壳由平台骨架拼，能力只给材料。
+ * 不抄第二份）。共享规则/消息外壳/输出契约骨架由平台渲染层拼；能力只给 profile 文本、
+ * 题面切片、领域 systemRules 与领域 outputContract 扩展（§4.1.15）。
  *
  * `validateOutput` 接平台形状/引用/脱敏/百分数引用骨架；derivatives 专属领域内容判据
  * 目前为空（产品侧也没有 derivatives 专属 contentChecks），这里不造空规则、不写句式/词表闸。
@@ -160,6 +160,21 @@ function guideSection(): string {
   return text
 }
 
+/**
+ * 持仓与费率的领域规则（§4.1.15：带领域词的规则退回能力 systemRules，平台只留共享骨架/规则）。
+ * 文本与产品旧提示词里的组合态规则同字，不改判据。
+ */
+export const POSITIONING_PROMPT_RULES = '输入里 metric 为「持仓与费率组合态」的事实，是按固定阈值给出的档位，不是因果判断：引用它时必须同时给出「持仓名义额」与「资金费率」两个数，不得只写档位名称，也不得把它当作结论的原因。持仓数据只代表 Binance USDT-M 永续单一交易所，禁止写成「全网」「全市场」；持仓下降 + 费率回落才是去杠杆，持仓上升 + 费率转负才是空头拥挤，两者不得混用。'
+
+/**
+ * 领域输出契约扩展（§4.1.15）：只交本档特有的约束，不复制平台通用 schema 骨架。
+ */
+export const POSITIONING_OUTPUT_CONTRACT = [
+  '领域扩展（持仓与费率）：',
+  '- positioning-state 只作档位说明，引用时必须同时给出 open-interest-notional-usd 与 funding-rate-percent，不得当作结论的因果，也不得把持仓来源写成「全网」「全市场」；BTC、ETH 各自陈述，不合并、不取平均。',
+  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。'
+].join('\n')
+
 export async function buildPositioningPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   const sections = [
@@ -173,9 +188,9 @@ export async function buildPositioningPrompt(input: AnalysisRunContext): Promise
     promptVersion: POSITIONING_PROMPT_VERSION,
     skillVersion: POSITIONING_SKILL_VERSION,
     outputSchemaVersion: 3,
-    systemRules: Object.freeze([]),
+    systemRules: Object.freeze([POSITIONING_PROMPT_RULES]),
     sections: Object.freeze(sections),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: POSITIONING_OUTPUT_CONTRACT,
     readableNames: derivativesReadableNames
   })
 }

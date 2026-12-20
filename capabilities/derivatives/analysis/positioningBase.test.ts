@@ -10,6 +10,7 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 
 import { derivativesAnalysisHookContributions } from './hooks'
 import {
+  POSITIONING_OUTPUT_CONTRACT,
   buildPositioningPrompt,
   matchPositioningTrigger,
   POSITIONING_PROMPT_VERSION,
@@ -109,7 +110,14 @@ describe('derivatives base 钩子：提示词材料', () => {
     expect(spec.skillVersion).toBe(POSITIONING_SKILL_VERSION)
     expect(spec.skillVersion).toBe('positioning-skill-v1')
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.outputContract).toContain('"sessionPlan"')
+    // §4.1.15：outputContract 只交领域扩展，不再复制平台整份 schema 骨架。
+    expect(spec.outputContract).toBe(POSITIONING_OUTPUT_CONTRACT)
+    expect(spec.outputContract).toContain('领域扩展')
+    expect(spec.outputContract).not.toContain('"knownFacts"')
+    expect(spec.outputContract).not.toContain('"conclusion"')
+    expect(spec.outputContract).toContain('positioning-state')
+    expect(spec.outputContract).toContain('divergences')
+    expect(spec.systemRules?.join('\n')).toContain('持仓与费率组合态')
     expect(spec.readableNames?.metric?.['funding-rate-percent']?.['zh-CN']).toBe('资金费率')
 
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
