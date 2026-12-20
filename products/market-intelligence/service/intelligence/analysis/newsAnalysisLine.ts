@@ -1,13 +1,7 @@
-import { createNewsAnalysisLine } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { sourceAgentIdOfRun } from './analysisSourceAgent'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-
-export type { NewsAnalysisLine, NewsAnalysisLineOptions, NewsAnalysisPersistDeps } from '@capabilities/intelligence'
-
-/** 产品装配侧注入完整词表、来源目录与角色映射；能力包只接收端口。 */
-export const newsAnalysisLine = createNewsAnalysisLine({
-  catalog: productSourceCatalogReader,
-  vocabulary: analysisModelVocabulary,
-  sourceAgentIdOfRun
-})
+/** 产品旧路径转发壳（§4.1.11 第 3 类）：新闻分析线构造器已迁 `capabilities/intelligence/analysis/newsAnalysisLine.ts`，经 `@capabilities/intelligence` 转出；产品装配在 `analysisLineRegistry.ts` 注入资源；到期随旧路径清理批删除。 */
+export {
+  createNewsAnalysisLine,
+  type NewsAnalysisLine,
+  type NewsAnalysisLineOptions,
+  type NewsAnalysisPersistDeps
+} from '@capabilities/intelligence'
