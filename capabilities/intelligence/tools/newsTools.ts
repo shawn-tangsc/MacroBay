@@ -1,7 +1,9 @@
 import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 
-import type { NewsMaterials } from '../news-sentiment/newsMaterialStore'
-import type { NewsMaterialReadResult } from '../news-sentiment/newsMaterialRead'
+import type { NewsMaterials } from '../store/newsMaterialStore'
+import type { NewsMaterialReadResult } from '../store/newsMaterialReadAccess'
+import type { NewsSentimentQuery } from '../schema/newsSentiment'
+import type { NewsSentimentView, NewsSentimentItemDetail } from '../contracts/newsSentimentUiContracts'
 
 const newsSentimentWindowSchema = {
   type: 'string',
@@ -172,8 +174,8 @@ export const newsMaterialTool: CapabilityToolDeclaration = Object.freeze({
 })
 
 export type NewsSentimentQueryPort = Readonly<{
-  query: (input: unknown) => Promise<unknown>
-  getItem: (input: { itemId: string; asOf: string }) => Promise<unknown>
+  query: (input: NewsSentimentQuery) => Promise<NewsSentimentView>
+  getItem: (input: { itemId: string; asOf: string }) => Promise<NewsSentimentItemDetail | undefined>
 }>
 
 let boundNewsQueryPort: (() => NewsSentimentQueryPort | undefined) | undefined
@@ -208,7 +210,7 @@ export async function handleQueryNewsSentiment(input: unknown): Promise<unknown>
       caveats: ['news-sentiment-unavailable']
     }
   }
-  return query.query(parsed)
+  return query.query(parsed as NewsSentimentQuery)
 }
 
 export async function handleGetNewsSentimentItem(input: unknown): Promise<unknown> {
