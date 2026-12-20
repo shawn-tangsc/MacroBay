@@ -14,6 +14,9 @@ import { ensureProductActorDirectory } from './actorDirectory'
 import { currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 import { registerWorkLogRunContentProviders, type WorkLogRunContentInput } from '@platform/agent-hall/contracts/workLogRunContent'
+import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { dshAnalysisRoleForTrigger } from '../analysis/analysisDshRoles'
 import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 import { capitalWorkLogContentOfRun } from '@capabilities/funds-ledger'
@@ -121,6 +124,22 @@ function registerProductWorkLogRunContent(): void {
     }
   ])
 }
+
+/** 触发键 → 生肖 → actorId 的产品映射：平台只认端口，不 import 角色表或分析契约。 */
+export function registerProductWorkLogActorResolver(): void {
+  const actorOfZodiacKey = (zodiacKey: string | undefined): string | undefined => {
+    if (zodiacKey === undefined) return undefined
+    const role = agentRoles.find((candidate) => candidate.zodiacKey === zodiacKey)
+    if (role === undefined) return undefined
+    return role.agentId.startsWith('zodiac-') ? role.agentId : undefined
+  }
+  registerWorkLogActorResolver({
+    actorOfZodiacKey,
+    actorForTrigger: (triggerKey, moduleId) => actorOfZodiacKey(dshAnalysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
+  })
+}
+
+registerProductWorkLogActorResolver()
 
 export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>

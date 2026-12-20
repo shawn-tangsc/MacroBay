@@ -17,13 +17,14 @@ import { briefingWriteDecision, type WorkLogBriefingContent } from '@capabilitie
 import { runContentOf } from '@platform/agent-hall/contracts/workLogRunContent'
 import { workLogObjectOf, workLogSummaryOf } from '@capabilities/market-watch'
 import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'
-import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
+import { titleKeyOf, workLogActorForTrigger } from '@platform/agent-hall/contracts/workLogActorResolution'
+import '../agent-hall/registerProductAgentHallPorts'
 import { withWorkLogActivity } from '@platform/agent-hall/runtime/workLogActivityWindow'
 import { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/workLogHelpers'
 import { writeInterpretationRow, writeWebBackfillRow } from '@capabilities/event-watch'
 
 /** 「谁」的推导与核对留在 `workLogActorResolution`：调用方还在按老路径取，这里只转出去。 */
-export { workLogActorForTrigger, workLogActorOfZodiacKey } from './workLogActorResolution'
+export { workLogActorForTrigger, workLogActorOfZodiacKey } from '@platform/agent-hall/contracts/workLogActorResolution'
 
 /**
  * 归属（B3-3，2026-12-20 定）：产品暂留（写点编排）。判据：W1–W8 直接读写产品分析库表
@@ -333,7 +334,7 @@ export function createWorkLogWritePoints(input: Readonly<{
   }
 
   function triggerDecided(value: Parameters<WorkLogWritePoints['triggerDecided']>[0]): boolean {
-    const actorKey = workLogActorForTrigger(value.triggerKey, value.moduleId)
+    const actorKey = workLogActorForTrigger(value.triggerKey, value.moduleId) as ZodiacActorKey | undefined
     if (actorKey === undefined) return false
     const workKey = `trigger:${value.ledgerRowId}`
     // 账本行会被改写（queued → skipped）：同一个结论重复写不追加，换了结论才追加一行。
@@ -355,7 +356,7 @@ export function createWorkLogWritePoints(input: Readonly<{
   function runLogRowFor(runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned'): RunLogRow | undefined {
     const run = runFacts(runId)
     if (run === undefined) return undefined
-    const actorKey = workLogActorForTrigger(run.triggerKey, run.moduleId)
+    const actorKey = workLogActorForTrigger(run.triggerKey, run.moduleId) as ZodiacActorKey | undefined
     if (actorKey === undefined) return undefined
     const workKey = workKeyFor(runId)
     const titleKey = titleKeyOf(actorKey, '.aiAction')
@@ -424,7 +425,7 @@ export function createWorkLogWritePoints(input: Readonly<{
     triggerDecided,
     runLogRowFor,
     refusalRecorded: (value) => {
-      const actorKey = workLogActorForTrigger(value.triggerKey, value.moduleId)
+      const actorKey = workLogActorForTrigger(value.triggerKey, value.moduleId) as ZodiacActorKey | undefined
       if (actorKey === undefined) return false
       const workKey = `refused:${value.refusalId}`
       return appendAction({
