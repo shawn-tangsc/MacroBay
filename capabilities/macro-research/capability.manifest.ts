@@ -63,7 +63,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
   id: 'macro-research',
   version: 2,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
-  dependsOn: Object.freeze(['event-watch', 'intelligence', 'market-watch']),
+  dependsOn: Object.freeze(['briefing', 'event-watch', 'intelligence', 'market-watch']),
   agents: macroResearchAgentDeclarations,
   entrypoints: Object.freeze([
     Object.freeze({

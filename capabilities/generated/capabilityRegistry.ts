@@ -658,6 +658,7 @@ export const capabilityRegistry = [
         "en-US": "Macro research"
       },
       "dependsOn": [
+        "briefing",
         "event-watch",
         "intelligence",
         "market-watch"

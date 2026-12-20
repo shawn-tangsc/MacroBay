@@ -116,3 +116,10 @@ export {
   probeFredRatesConnection,
   type FredRatesProbeDeps
 } from './application/fredRatesConnectionProbe'
+
+export * from './public-query/policyPathFactProjection'
+export * from './public-query/macroMarketFactProjection'
+export * from './public-query/macroRatesFactProjection'
+export * from './public-query/macroRouteQuery'
+export * from './jobs/manualDailyMacro'
+export * from './jobs/manualMacroRead'
