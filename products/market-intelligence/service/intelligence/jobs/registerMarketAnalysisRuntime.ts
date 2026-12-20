@@ -38,7 +38,7 @@ import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPrepa
 import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
 import { createNewsInterpretationGroupEnsurer } from './newsInterpretationGroupEnsurer'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
-import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationPorts'
+import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationWiring'
 import { ensureBodyOf, type NewsBodyEnrichment } from '../analysis/analysisNewsBodyEnsure'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
