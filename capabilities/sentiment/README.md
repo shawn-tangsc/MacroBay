@@ -123,7 +123,9 @@
   `@capabilities/shared-contracts` 引，不走产品 `moduleSignal`。
 - `fearGreedBase.ts` + `fearGreedBase.test.ts`：第 3 批 base 钩子的 `matchTrigger`（本模块信号 / 带本模块
   moduleId 的触发）、`buildPrompt`（§4.1.15 收口：导读/档位/题面/切片四段、profile 与版本、
-  `outputSchemaVersion`、领域 `systemRules`、`readableNames`，`outputContract` 只交领域扩展）
+  `outputSchemaVersion`、领域 `systemRules`（4 段逐字照搬切前 golden `messages.json` 的
+  `FEAR_GREED_PROMPT_SYSTEM_RULES` 旧领域规则，按原拼接顺序）、`readableNames`，
+  `outputContract` 只交领域扩展）
   与 `validateOutput`（平台校验骨架 + 情绪领域规则）。
 - `golden.test.ts` + `__fixtures__/golden/`：S2 切前实跑夹具（产品 `marketAnalysisLine` 的
   buildMessages / validate / persist、结论 notifier、`recordDragonHallEntry` 与
@@ -145,7 +147,12 @@
   `contracts/fearGreedWorkRecord.ts`，caveat 码取 `@capabilities/briefing/browser`；同目录 `fearGreedWork.test.ts`。
 - `fearGreedWorkLogContent.ts`：工作记录里寅虎那一行的标题/摘要/字段内容（一条记录一个读数，五档词来自包内）。
 - `fearGreedWorkLogContentOfRun.ts`：运行级入口（从 `mi_analysis_runs`/摘要读本跑内容；只认
-  `module_id = 'fear-greed'`，其它模块返回 `undefined`；依赖 `node:sqlite` 的只读连接）。
+  `module_id = 'fear-greed'`，其它模块返回 `undefined`；依赖 `node:sqlite` 的只读连接）；
+  同文件转出平台 `WorkLogRunContentProvider` 规范入参的 `fearGreedWorkLogRunContentProvider`
+  与纯投影 `fearGreedWorkLogContentOfSummary`（`base.buildWorkRecord` 共用这一份）。
+- `fearGreedWorkRecord.ts` + `fearGreedWorkRecord.test.ts`：W2 的 `base.buildWorkRecord`
+  （`buildFearGreedWorkRecord`）：只产 `actorKey`/`workKey`/`titleKey`/`titleParams`/`moduleId`/
+  `detailRef`/`payload`，不写库；只认 `moduleId = 'fear-greed'`，与运行级内容读口同源。
 - 其余 `.test.ts` 为规则、工作记录内容与上述 base/自审/快照用例。
 
 ### `jobs/`
@@ -250,7 +257,7 @@
 | 产品旧路径转发壳：`public-query/{sentimentOptionsCardQuery,fearGreedSnapshotQuery,fearGreedDailyPoints,sentimentOptionsCardPolicy,sentimentFactProjection}.ts`、`ipc/sentimentOptionsCardSanitizer.ts` | 读口/整形本体已进包；`sentimentOptionsCardQuery` 壳注入产品源目录的 `deribit-options` readiness，`sentimentFactProjection` 壳注入产品展示读模型的 `fact`/`pushDivergenceFacts`/`observation`/caveat 码，其余三件直接转出包入口；产品调用方这一轮一行不改 | C8 删旧路径时删壳并改产品消费者直引包入口 |
 | `products/market-intelligence/service/intelligence/option-skew/{optionSkewPolicy,optionSkewWiring}.ts` | 产品薄壳只补 `productId: 'market-intelligence'` 与包内 `OPTION_SKEW_COLLECT_JOB_ID`，保持 `bootstrap` 调用签名（`optionSkewJobId` 本体已在包内） | 平台按启用清单装配作业、身份/job id 由平台注入时删除薄壳（C 阶段） |
 | `products/market-intelligence/service/intelligence/application/optionSkewPortBindings.ts` + 本包 `contracts/optionsExpiryWritePort.ts` | options-expiry 写实现仍归 `event-watch` + 产品过渡期旧表 store；绑定逻辑在本包 `application/optionSkewPortBindings.ts`，产品旧路径壳只把具体写函数注入进来，未绑抛 `options-expiry-write-port-unregistered` | `@capabilities/event-watch` 运行时入口公开 options-expiry 写口后：sentiment 直引并加 `dependsOn: ['event-watch']`，删端口、产品绑定壳与未绑用例 |
-| 通用分析运行/编排：`analysisSessionProfiles.ts` 聚合器、`analysisOrchestrator*`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 对包内 `fearGreedWorkLogContentOfRun` 的调用 | 2026-12-20 §4.1 新口径：通用运行机制下沉平台 `platform/ai/analysis-run`，产品只留展示/挂载；本包已提供 fear-greed profile、work、规则与信号 | 平台通用运行器 A0/A9 收口后产品编排删净；本包不再搬 |
+| 通用分析运行/编排：`analysisSessionProfiles.ts` 聚合器、`analysisOrchestrator*`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 对包内 `fearGreedWorkLogContentOfRun` 的调用（W2 起可直用 `fearGreedWorkLogRunContentProvider`，切换归殿开发） | 2026-12-20 §4.1 新口径：通用运行机制下沉平台 `platform/ai/analysis-run`，产品只留展示/挂载；本包已提供 fear-greed profile、work、规则与信号 | 平台通用运行器 A0/A9 收口后产品编排删净；本包不再搬 |
 | 产品旧路径转发壳：`analysis/analysisFearGreedWork.ts`、`analysis/analysisSessionProfiles.fearGreed.ts` | 产品消费者（orchestrator/dialogue execution/聚合器）这一轮一行不改；壳分别转出 `@capabilities/sentiment` 的 work 与 `@capabilities/sentiment/browser` 的 profile | C8 删旧路径时删壳并改产品消费者直引包入口 |
 | `products/market-intelligence/desktop/shared/i18n/productText.ts` 的 `analysisWorkspace.triggerOrigin.zodiac.fear-greed`、产品 `analysisConclusionPushBadges` 对应词 | 产品结论详情的触发来源行与十二徽记表读**整张**干支名表，分析推送测试逐项对它；其余 sentiment 专属键已删 | C3/结论详情收口时改读包内码表或统一到名册 |
 | `products/market-intelligence/desktop/settings/intelligence-sources/dashboardSourceModules.ts` 的 `fear-greed` 模块行 | 旧业务设置/源详情按模块排顺序仍由产品持有；格→源绑定与设置模型已在包内 | S10 设置抽屉收口后按能力 `settings` 声明取用 |

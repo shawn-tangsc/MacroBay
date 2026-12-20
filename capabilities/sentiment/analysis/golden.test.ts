@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AnalysisRunContext, AnalysisValidateContext } from '@platform/ai/analysis-run/contracts/hooks'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { buildAnalysisMessages as buildPlatformMessages } from '@platform/ai/analysis-run/prompt/buildPrompt'
+import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
+import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
 import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from '@capabilities/market-watch'
 
 import {
@@ -184,7 +186,18 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(spec.readableNames?.metric?.['fear-greed-index']?.['zh-CN']).toBe('恐惧与贪婪指数')
   })
 
-  it('messages：user 载荷切前/切后逐字节相等，system 行级差异与对照表逐行相等', async () => {
+  it('旧领域规则逐行照搬切前 messages.json 的 system 行，并保持原拼接顺序', async () => {
+    const spec = await buildFearGreedPrompt(runContext())
+    const preSystemLines = preMessages[0]!.content.split('\n')
+    expect(FEAR_GREED_PROMPT_SYSTEM_RULES).toHaveLength(8)
+    expect(spec.systemRules).toEqual(FEAR_GREED_PROMPT_SYSTEM_RULES)
+    const presentInPre = FEAR_GREED_PROMPT_SYSTEM_RULES.filter(rule => preSystemLines.includes(rule))
+    expect(presentInPre).toHaveLength(4)
+    const indexes = presentInPre.map(rule => preSystemLines.indexOf(rule))
+    expect(indexes).toEqual([...indexes].sort((left, right) => left - right))
+  })
+
+  it('messages：system 与 user 切前/切后逐字节相等，差异对照表为空', async () => {
     const spec = await buildFearGreedPrompt(runContext())
     const post = buildPlatformMessages({
       spec,
@@ -195,12 +208,20 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
         isMarketReactionFact: fact => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),
         marketReactionFactCoverageIncomplete: fact => marketReactionFactCoverageIncomplete({ comparability: fact.comparability ?? '' }),
         calendarEventKeyOfEvidenceRef: () => null
+      },
+      extras: { profile: input.profile },
+      profileLabels: { triggerMacro: '宏观', triggerSentiment: '舆情', holdings: '持仓', funding: '费率' },
+      outputPolicy: { ...analysisOutputValidationPolicy, ...marketAnalysisDirectionCopy },
+      outputSchemaOptions: {
+        assetPlaceholder: 'BTC 或 ETH',
+        eventKeyDescription: '<可选：输入里那条日历事实的 calendarEventKey 原文；不指向具体某一场就删掉这个键>'
       }
     })
     expect(post).toHaveLength(2)
     expect(post[0]!.role).toBe('system')
     expect(post[1]!.role).toBe('user')
     expect(String(post[1]!.content)).toBe(preMessages[1]!.content)
+    expect(String(post[0]!.content)).toBe(preMessages[0]!.content)
     const caseFixture = comparison.cases['fear-greed']!
     expect(caseFixture.userPayloadByteEqual).toBe(true)
     const preLines = preMessages[0]!.content.split('\n')
@@ -210,8 +231,9 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
     expect(preLines.filter(line => !postSet.has(line))).toEqual(caseFixture.removedSystemLines)
     expect(postLines.filter(line => !preSet.has(line))).toEqual(caseFixture.addedSystemLines)
     const system = String(post[0]!.content)
-    for (const section of spec.sections) expect(system).toContain(section.text)
-    for (const rule of spec.systemRules ?? []) expect(system).toContain(rule)
+    for (const rule of FEAR_GREED_PROMPT_SYSTEM_RULES.filter(rule => preLines.includes(rule))) {
+      expect(system).toContain(rule)
+    }
     expect(system).toContain('字段结构如下')
   })
 

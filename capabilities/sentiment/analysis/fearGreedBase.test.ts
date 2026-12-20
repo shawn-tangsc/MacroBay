@@ -6,7 +6,6 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import {
   buildFearGreedPrompt,
   FEAR_GREED_OUTPUT_CONTRACT,
-  FEAR_GREED_PROMPT_RULES,
   FEAR_GREED_PROMPT_SYSTEM_RULES,
   FEAR_GREED_PROMPT_VERSION,
   FEAR_GREED_SKILL_VERSION,
@@ -60,7 +59,8 @@ describe('sentiment base buildPrompt', () => {
     expect(spec.skillVersion).toBe(FEAR_GREED_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(3)
     expect(spec.systemRules).toEqual(FEAR_GREED_PROMPT_SYSTEM_RULES)
-    expect(spec.systemRules).toContain(FEAR_GREED_PROMPT_RULES)
+    expect(spec.systemRules?.[0]).toContain('**权衡的形状是引用**')
+    expect(spec.systemRules?.[spec.systemRules.length - 1]).toContain('分析顺序必须是')
     expect(spec.outputContract).toBe(FEAR_GREED_OUTPUT_CONTRACT)
     expect(spec.outputContract).toContain('领域扩展')
     expect(spec.outputContract).not.toContain('"knownFacts"')
