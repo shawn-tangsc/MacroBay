@@ -5,7 +5,7 @@ import type { NotificationRuntimeSettings } from '@platform/notifications/contra
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { notificationEventBodyKey } from '@platform/notifications/contracts/platformNotificationEvents'
 import { buildBriefingNoticeRequest, monthDay, notifyDailyBriefing } from '@capabilities/briefing'
 import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
@@ -43,7 +43,7 @@ function createRuntime(subscriptions: Record<string, unknown> = {}) {
       // 断的是产品的批准值 → 读产品自己的签署文件（平台侧只给自己的）。
       sources: [
         { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-        { productId: 'market-intelligence', events: marketIntelligenceProductManifest.notificationEvents, approval: marketIntelligenceProductManifest.notificationApproval }
+        { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
       ]
     }),
     diagnostics: () => undefined,
@@ -58,7 +58,7 @@ describe('daily briefing notifier', () => {
   it('declares the completion notice the reader asked back, keyed by edition, and allowed on the desktop', () => {
     // 声明在表里才是可提交的前提；键带日期、期号与语言——同一天两期各一条。
     // 版本号或生成时刻仍不许混进去，否则同一版次重新生成会被当成新事件重推。
-    const ready = marketIntelligenceProductManifest.notificationEvents.find((event) => event.id === READY_EVENT_ID)
+    const ready = marketIntelligenceProductNotifications.events.find((event) => event.id === READY_EVENT_ID)
     expect(ready).toMatchObject({
       dedupeKeyTemplate: 'briefing-ready:{date}:{periodId}:{locale}',
       dedupeUnit: 'occurrence',
@@ -67,7 +67,7 @@ describe('daily briefing notifier', () => {
     })
 
     const catalog = createNotificationEventCatalog({
-      sources: [{ productId: 'market-intelligence', events: marketIntelligenceProductManifest.notificationEvents, approval: marketIntelligenceProductManifest.notificationApproval }]
+      sources: [{ productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }]
     })
     expect(catalog.has(READY_EVENT_ID)).toBe(true)
     expect(catalog.get(READY_EVENT_ID)?.approvedDisruptionLevels).toContain('center')
@@ -376,7 +376,7 @@ describe('the completion notice carries the edition’s own lede', () => {
       catalog: createNotificationEventCatalog({
         sources: [
           { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-          { productId: 'market-intelligence', events: marketIntelligenceProductManifest.notificationEvents, approval: marketIntelligenceProductManifest.notificationApproval }
+          { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
         ]
       }),
       diagnostics: () => undefined,

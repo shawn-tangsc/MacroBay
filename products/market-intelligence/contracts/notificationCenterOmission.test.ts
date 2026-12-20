@@ -9,7 +9,7 @@ import {
   PLATFORM_NOTIFICATION_EVENTS
 } from '@platform/notifications/contracts/platformNotificationEvents'
 
-import { marketIntelligenceProductManifest as manifest } from '../product.manifest'
+import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
 
 /**
  * 本产品「哪几条可以不写中心」（方案 §4，2026-11-18）。
@@ -26,8 +26,8 @@ const catalog = createNotificationEventCatalog({
     { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
     {
       productId: 'market-intelligence',
-      events: manifest.notificationEvents,
-      approval: manifest.notificationApproval
+      events: notifications.events,
+      approval: notifications.approval
     }
   ]
 })

@@ -25,8 +25,7 @@ describe('get_square_hot_topics 的接线', () => {
   })
 
   it('is no longer listed as a product tool; the capability declaration owns it', () => {
-    const tool = marketIntelligenceProductManifest.tools?.find((entry) => (entry.id as string) === 'get_square_hot_topics')
-    expect(tool).toBeUndefined()
+    expect('tools' in marketIntelligenceProductManifest).toBe(false)
     expect(intelligenceAgentCapabilities.some((entry) => entry.id === 'get_square_hot_topics')).toBe(false)
     expect(marketIntelligenceProductManifest.productAgentTools?.some((entry) => entry.toolName === 'get_square_hot_topics')).toBe(false)
   })

@@ -237,7 +237,7 @@ export interface ProductManifest {
   navigation?: readonly ProductNavigationItem[]
   settingsSections?: readonly unknown[]
   serviceRoutes: readonly ProductServiceRoute[]
-  tools: readonly ProductToolRegistration[]
+  tools?: readonly ProductToolRegistration[]
   skills?: readonly ProductSkillRegistration[]
   /**
    * 产品级（非能力包）智能体。
@@ -306,13 +306,6 @@ export interface ProductManifest {
    */
   notificationProducerPlatformDelivers?: readonly string[]
   productAgentTools?: readonly ProductAgentToolRegistration[]
-  /**
-   * 该产品**声明**的工具审批字段文案（契约见 `ProductApprovalFieldLabelTable`）。
-   *
-   * 生成物 `products/generated/shellRegistry.ts` 把它汇总成一张表交给壳层；同一个工具名
-   * 只能由一个产品声明（生成期校验），否则同一个字段会有两种叫法。
-   */
-  agentApprovalFieldLabels?: ProductApprovalFieldLabelTable
   migrations?: readonly unknown[]
 }
 
@@ -426,7 +419,7 @@ export function summarizeProductManifests(
       version: manifest.version,
       description: manifest.description,
       routeCount: manifest.routes?.length ?? 0,
-      toolCount: manifest.tools.length + capabilityToolCount,
+      toolCount: (manifest.tools?.length ?? 0) + capabilityToolCount,
       skillCount: manifest.skills?.length ?? 0,
       agentCount: productKnownAgents(manifest, capabilityRegistry).length,
       workflowCount: manifest.workflows?.length ?? 0

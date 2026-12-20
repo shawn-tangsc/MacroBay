@@ -10,7 +10,7 @@ import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignalRequest } from './etfFlowAnomalyNotifier'
@@ -28,7 +28,7 @@ const catalog = createNotificationEventCatalog({
   // 断的是产品事件（信号文案）的批准值 -> 产品读自己那份；平台读平台自己的。
   sources: [
     { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-    { productId: 'market-intelligence', events: marketIntelligenceProductManifest.notificationEvents, approval: marketIntelligenceProductManifest.notificationApproval }
+    { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
   ]
 })
 

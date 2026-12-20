@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 
-import { marketIntelligenceProductManifest as manifest } from '../../product.manifest'
+import { marketIntelligenceProductNotifications as notifications } from '../../productNotifications'
 
 /**
  * **行为快照**（用户 2026-11-08：「不希望改着改着把原本的功能改坏了」）。
@@ -35,9 +35,9 @@ const catalog = createNotificationEventCatalog({
   sources: [
     { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
     {
-      productId: manifest.id,
-      events: manifest.notificationEvents ?? [],
-      ...(manifest.notificationApproval === undefined ? {} : { approval: manifest.notificationApproval })
+      productId: notifications.productId,
+      events: notifications.events,
+      ...(notifications.approval === undefined ? {} : { approval: notifications.approval })
     }
   ]
 })
@@ -82,7 +82,7 @@ describe('批准值搬迁：读者拿到的行为不变', () => {
     // 归属拆开：这份快照住在产品侧，只比自己前缀的 id；平台那 13 条另有平台侧证人
     // （删掉产品，产品侧的证人会跟着消失，那不是平台事件的证人）。
     const drifted = Object.keys(snapshot)
-      .filter((id) => id.startsWith(`${manifest.id}.`))
+      .filter((id) => id.startsWith(`${notifications.productId}.`))
       .map(driftOf)
       .filter((line): line is string => line !== undefined)
     expect(drifted).toEqual([])

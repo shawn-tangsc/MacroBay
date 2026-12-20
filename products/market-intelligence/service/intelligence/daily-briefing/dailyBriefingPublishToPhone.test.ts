@@ -11,7 +11,7 @@ import type { NotificationRuntimeSettings } from '@platform/notifications/contra
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { briefingTimeLabel, notifyDailyBriefing } from '@capabilities/briefing'
 import { briefingPushEditionId, publishBriefingToPhone } from '@capabilities/briefing'
 
@@ -68,7 +68,7 @@ function runtimeWithPush(options: { channels?: 'one' | 'none' } = {}) {
       // 产品事件（日报已生成）的批准值：各读各的。
       sources: [
         { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-        { productId: 'market-intelligence', events: marketIntelligenceProductManifest.notificationEvents, approval: marketIntelligenceProductManifest.notificationApproval }
+        { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
       ]
     }),
     diagnostics: () => undefined,

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { resolveDedupeKey } from '@platform/notifications/runtime/notificationSubmitValidation'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '@capabilities/event-watch'
 import { CALENDAR_EVENT_UPCOMING_EVENT_ID, registerCalendarEventReminderJob }
   from '@capabilities/event-watch'
@@ -59,7 +59,7 @@ function harness(events: readonly CalendarBroadcastEvent[]) {
 
 /** 用**声明里真实的模板**展开键：不在用例里抄一遍模板，否则模板改了用例还是绿。 */
 function dedupeKeyOf(request: NotificationSubmitRequest): string | undefined {
-  const declaration = marketIntelligenceProductManifest.notificationEvents
+  const declaration = marketIntelligenceProductNotifications.events
     .find((entry) => entry.id === CALENDAR_EVENT_UPCOMING_EVENT_ID)
   return resolveDedupeKey(declaration as never, request.dedupeVars as never)
 }

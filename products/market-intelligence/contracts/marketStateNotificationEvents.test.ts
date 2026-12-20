@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketIntelligenceProductManifest as manifest } from '../product.manifest'
+import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
 import { marketIntelligenceNotificationCopy } from '../desktop/shared/i18n/text/notifications'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
@@ -35,7 +35,7 @@ const EVENTS = [
 describe('market-state notification events', () => {
   it('declares the leg-status event with the signed request values', () => {
     for (const event of EVENTS) {
-      const declared = (manifest.notificationEvents ?? []).find(candidate => candidate.id === event.id)
+      const declared = notifications.events.find(candidate => candidate.id === event.id)
       expect(declared, event.id).toBeDefined()
       expect(declared!.category).toBe('reminder')
       expect(declared!.requiresUserAction).toBe(false)
@@ -49,7 +49,7 @@ describe('market-state notification events', () => {
   })
 
   it('keys a leg-status push on the state and its start, not on the current tick', () => {
-    const leg = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateLegStatus)!
+    const leg = notifications.events.find(candidate => candidate.id === IDS.marketStateLegStatus)!
     /**
      * 腿状态的键是「腿 + 这一状态 + 它开始的那一拍」：同一状态持续时不重复推，状态变了才推
      * （产品经理 2026-11-30 的签署条件）。按**当前拍**做键就是「按拍算」——一段中断每拍一条，
@@ -64,7 +64,7 @@ describe('market-state notification events', () => {
   it('keeps the same key while a leg stays in one state, and changes it when the state does', () => {
     // 这条钉的是「按状态变化算」这条口径：键里只有 `{variant}`（状态）与 `{sinceBucket}`（起点），
     // 没有当前拍。同一段中断换任何一拍填进去，键都一样；状态一变，变体与起点一起变。
-    const leg = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateLegStatus)!
+    const leg = notifications.events.find(candidate => candidate.id === IDS.marketStateLegStatus)!
     const template = leg.dedupeKeyTemplate ?? ''
     expect(template).toContain('{variant}')
     expect(template).toContain('{sinceBucket}')

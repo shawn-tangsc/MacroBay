@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import type { NotificationRuntimeSettings } from '@platform/notifications/contracts/notificationContracts'
 import { planNotificationSubmit } from '@platform/notifications/runtime/notificationSubmitPlan'
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
 
 import {
@@ -59,7 +59,7 @@ describe('the source refusal notice', () => {
     const catalog = createNotificationEventCatalog({
       sources: [{
         productId: 'market-intelligence',
-        events: marketIntelligenceProductManifest.notificationEvents,
+        events: marketIntelligenceProductNotifications.events,
         approval: MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS
       }]
     })

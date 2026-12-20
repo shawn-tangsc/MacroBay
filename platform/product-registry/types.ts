@@ -121,7 +121,7 @@ export interface GeneratedProductRegistry {
    */
   approvalFieldLabels: Readonly<Record<string, Readonly<Record<string, LocalizedText>>>>
   /**
-   * 产品声明的事件文案表（`manifest.notificationCopy`），按 productId 汇总。
+   * 产品通知目录里的事件文案表，按 productId 汇总。
    * 平台通知设置页用 `entry.titleKey` 查它显示事件名；平台不 import 产品代码。
    */
   notificationCopy: Readonly<Record<string, NotificationCopyTableSet>>

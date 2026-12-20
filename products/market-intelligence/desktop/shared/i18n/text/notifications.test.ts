@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { findMissingNotificationEventCopy } from '@platform/notifications/contracts/notificationEventCopyGate'
 
 import { OPEN_BRIEFING_ACTION_KEY } from '../../../../contracts/notificationEventKeys'
-import { marketIntelligenceProductManifest } from '../../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../../productNotifications'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
   notificationEventBodyKey,
@@ -52,12 +52,12 @@ describe('market intelligence notification copy', () => {
 
   it('has every sentence the 8 declarations point at, in both languages', () => {
     // 缺键的界面直接把键名印给读者，而且不报错——所以这条断言按事件 id + 键 + 语言点名。
-    expect(findMissingNotificationEventCopy(marketIntelligenceProductManifest.notificationEvents, lookup)).toEqual([])
+    expect(findMissingNotificationEventCopy(marketIntelligenceProductNotifications.events, lookup)).toEqual([])
   })
 
   it('declares the completion notice the reader asked back, with all its sentences', () => {
     // 翻案前这条被整条移除；现在它回来了，声明与句子必须同时在——少一边，界面就会印键名或静默不推。
-    expect(marketIntelligenceProductManifest.notificationEvents.map((event) => event.id)).toContain(READY_EVENT_ID)
+    expect(marketIntelligenceProductNotifications.events.map((event) => event.id)).toContain(READY_EVENT_ID)
     for (const language of ['zh-CN', 'en-US'] as const) {
       const keys = Object.keys(marketIntelligenceNotificationCopy[language]).filter((key) => key.includes(READY_EVENT_ID))
       // 标题 + 正文 + 理由，三格。
@@ -80,7 +80,7 @@ describe('market intelligence notification copy', () => {
      * 所以只取属于这条假事件的缺口——既保住「必须点名」，又不会被别人的缺口顶红
      * （2026-12-13 实测：日历与殿开发三条旧缺口 24 格把它顶红，与这条用例无关）。
      */
-    const gaps = findMissingNotificationEventCopy([...marketIntelligenceProductManifest.notificationEvents, undeclared], lookup)
+    const gaps = findMissingNotificationEventCopy([...marketIntelligenceProductNotifications.events, undeclared], lookup)
       .filter(gap => gap.eventTypeId === undeclared.id)
 
     // 标题 / 正文 / 理由 × 中英两套 = 6 格全空。
@@ -99,19 +99,19 @@ describe('market intelligence notification copy', () => {
 
   it('is carried by the manifest, so the platform resolves these keys without importing this file', () => {
     // 少这一行不会报错，只会让每条事件文案回退成兜底句并记 copy-unresolved——所以用断言钉住。
-    expect(marketIntelligenceProductManifest.notificationCopy).toBe(marketIntelligenceNotificationCopy)
+    expect(marketIntelligenceProductNotifications.copy).toBe(marketIntelligenceNotificationCopy)
   })
 
   it('claims exactly the two job handlers whose failures this product reports', () => {
     // 少一个 → 一次坏源收两条（平台任务失败 + 本产品来源事件）；多一个 → 平台静默丢一条别人的通知。
-    expect([...marketIntelligenceProductManifest.notificationProducerClaims].sort()).toEqual([
+    expect([...marketIntelligenceProductNotifications.producerClaims!].sort()).toEqual([
       'market-intelligence.collectSource',
       'market-intelligence.dailyBriefing'
     ])
   })
 
   it('keeps the body variants in step with the declaration', () => {
-    const failed = marketIntelligenceProductManifest.notificationEvents.find(
+    const failed = marketIntelligenceProductNotifications.events.find(
       (event) => event.id === IDS.briefingFailed
     )
     expect(Object.keys(failed?.bodyKeyByVariant ?? {})).toEqual(['not-generated', 'editorial-missing'])

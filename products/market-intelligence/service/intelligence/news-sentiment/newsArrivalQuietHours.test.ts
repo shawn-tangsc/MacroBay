@@ -7,7 +7,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { isCenterRecord } from '@platform/notifications/runtime/notificationRuntimeQuery'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from '@capabilities/intelligence'
 import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapters'
 
@@ -24,7 +24,7 @@ import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapter
 const catalog = createNotificationEventCatalog({
   sources: [{
     productId: 'market-intelligence',
-    events: marketIntelligenceProductManifest.notificationEvents ?? [],
+    events: marketIntelligenceProductNotifications.events,
     approval: MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS
   }]
 })

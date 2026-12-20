@@ -2,16 +2,24 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import type { LocalizedText, ProductManifest } from '../product-manifest'
+import type { ProductManifest } from '../product-manifest'
+import type { ProductNotificationCatalog } from '../notifications/contracts/productNotificationCatalog'
 import type { GeneratedProductRegistry } from './types'
-import { renderProductManifestsFile, renderProductNotificationCopyFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
+import { renderProductManifestsFile, renderProductNotificationCatalogsFile, renderProductNotificationCopyFile, renderProductServiceRoutesFile, renderShellRegistryFile } from './renderArtifacts'
 import { toProductPanelRegistration } from '../workspace/registry/panelRegistry'
 import { resolveMenuPageWorkspaceCapability } from '../workspace/registry/workspacePageRegistry'
+import { agentApprovalFieldLabels } from '../ai/product-tools/i18n/agentApprovalFields'
+import {
+  assertNotificationEvents,
+  assertNotificationProducerClaims,
+  assertNotificationProducerPlatformDelivers
+} from './notificationManifest'
 import {
   normalizeShellContributions,
   ProductRegistryValidationError,
   toGlobalContributionId,
   toManifestExportName,
+  toNotificationCatalogExportName,
   toProductRoutePath,
   validateDiscoveredProductManifest
 } from './validate'
@@ -27,6 +35,21 @@ export interface DiscoveredProduct {
   manifestPath: string
   exportName: string
   manifest: ProductManifest
+  notificationCatalog?: ProductNotificationCatalog
+}
+
+function assertNotificationCatalog(product: DiscoveredProduct): void {
+  const catalog = product.notificationCatalog
+  if (catalog === undefined) return
+  const source = {
+    notificationEvents: catalog.events,
+    notificationApproval: catalog.approval,
+    notificationProducerClaims: catalog.producerClaims,
+    notificationProducerPlatformDelivers: catalog.producerPlatformDelivers
+  } as unknown as ProductManifest
+  assertNotificationEvents(source, product.productId)
+  assertNotificationProducerClaims(source, product.productId)
+  assertNotificationProducerPlatformDelivers(source, product.productId)
 }
 
 export async function discoverProductManifests(workspaceRoot: string): Promise<DiscoveredProduct[]> {
@@ -66,6 +89,38 @@ export async function discoverProductManifests(workspaceRoot: string): Promise<D
   return discovered.sort((left, right) => left.productId.localeCompare(right.productId))
 }
 
+/**
+ * 通知目录可能把各能力 manifest 与文案一起拉进来（比 manifest 本身重得多），
+ * 只在真正生成注册表时加载，避免发现 manifest 的调用方多背一次模块初始化。
+ */
+export async function withProductNotificationCatalogs(
+  products: readonly DiscoveredProduct[]
+): Promise<DiscoveredProduct[]> {
+  const attached: DiscoveredProduct[] = []
+  for (const product of products) {
+    const notificationCatalogPath = resolve(product.productDir, 'productNotifications.ts')
+    if (!existsSync(notificationCatalogPath)) {
+      attached.push(product)
+      continue
+    }
+    const notificationExportName = toNotificationCatalogExportName(product.productId)
+    const notificationModule = (await import(pathToFileURL(notificationCatalogPath).href)) as Record<string, ProductNotificationCatalog | undefined>
+    const notificationCatalog = notificationModule[notificationExportName]
+    if (notificationCatalog === undefined) {
+      throw new ProductRegistryValidationError(
+        `Missing notification catalog export "${notificationExportName}" in products/${product.productId}/productNotifications.ts`
+      )
+    }
+    if (notificationCatalog.productId !== product.productId) {
+      throw new ProductRegistryValidationError(
+        `Notification catalog in products/${product.productId}/productNotifications.ts declares productId "${notificationCatalog.productId}"`
+      )
+    }
+    attached.push({ ...product, notificationCatalog })
+  }
+  return attached
+}
+
 export function buildGeneratedProductRegistry(products: readonly DiscoveredProduct[]): GeneratedProductRegistry {
   const globalMenuIds = new Set<string>()
   const globalSettingsIds = new Set<string>()
@@ -80,6 +135,9 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       globalSettingsIds,
       routePaths
     )
+    if (product.notificationCatalog !== undefined) {
+      assertNotificationCatalog(product)
+    }
   }
   assertUniqueServiceRouteMethods(products)
   assertCrossProductEventTopics(products)
@@ -157,11 +215,11 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
     }))
   })
 
-  const approvalFieldLabels = collectApprovalFieldLabels(products)
+  const approvalFieldLabels = agentApprovalFieldLabels
   const notificationCopy = Object.fromEntries(
     products
-      .filter((product) => product.manifest.notificationCopy !== undefined)
-      .map((product) => [product.productId, product.manifest.notificationCopy!])
+      .filter((product) => product.notificationCatalog !== undefined)
+      .map((product) => [product.productId, product.notificationCatalog!.copy])
   )
 
   return {
@@ -210,34 +268,6 @@ function assertValidSettingsDrawer(
     }
     seen.add(menu.id)
   }
-}
-
-/**
- * 汇总各产品声明的工具审批字段文案。
- *
- * 同一个工具名由两个产品声明时直接报错：那意味着同一个字段会有两种叫法，而壳层只按工具名取一次。
- */
-function collectApprovalFieldLabels(
-  products: readonly DiscoveredProduct[]
-): Readonly<Record<string, Readonly<Record<string, LocalizedText>>>> {
-  const collected: Record<string, Readonly<Record<string, LocalizedText>>> = {}
-  const owner = new Map<string, string>()
-  for (const product of products) {
-    const table = product.manifest.agentApprovalFieldLabels
-    if (!table) continue
-    for (const [toolName, fields] of Object.entries(table)) {
-      const existing = owner.get(toolName)
-      if (existing && existing !== product.productId) {
-        throw new ProductRegistryValidationError(
-          `Approval field labels for tool "${toolName}" are declared by both "${existing}" and "${product.productId}"; ` +
-            'one tool name may only have one declaration because the shell resolves labels by tool name alone.'
-        )
-      }
-      owner.set(toolName, product.productId)
-      collected[toolName] = fields
-    }
-  }
-  return collected
 }
 
 /**
@@ -362,7 +392,7 @@ ${registrations || '  // No product services registered.'}
 
 export async function generateProductRegistry(options: GenerateProductRegistryOptions): Promise<GeneratedProductRegistry> {
   const outputDir = options.outputDir ?? resolve(options.workspaceRoot, 'products/generated')
-  const products = await discoverProductManifests(options.workspaceRoot)
+  const products = await withProductNotificationCatalogs(await discoverProductManifests(options.workspaceRoot))
   const registry = buildGeneratedProductRegistry(products)
 
   mkdirSync(outputDir, { recursive: true })
@@ -370,6 +400,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
   writeFileSync(join(outputDir, 'productServiceRoutes.ts'), renderProductServiceRoutesFile(products), 'utf8')
   writeFileSync(join(outputDir, 'shellRegistry.ts'), renderShellRegistryFile(products, registry), 'utf8')
   writeFileSync(join(outputDir, 'productNotificationCopy.ts'), renderProductNotificationCopyFile(registry), 'utf8')
+  writeFileSync(join(outputDir, 'productNotificationCatalogs.ts'), renderProductNotificationCatalogsFile(products), 'utf8')
   writeFileSync(join(outputDir, 'productServices.ts'), renderProductServicesFile(products), 'utf8')
 
   return registry
@@ -377,7 +408,7 @@ export async function generateProductRegistry(options: GenerateProductRegistryOp
 
 export function assertGeneratedArtifactsExist(workspaceRoot: string): void {
   const outputDir = resolve(workspaceRoot, 'products/generated')
-  for (const fileName of ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productServices.ts']) {
+  for (const fileName of ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productNotificationCatalogs.ts', 'productServices.ts']) {
     const filePath = resolve(outputDir, fileName)
     if (!existsSync(filePath)) {
       throw new ProductRegistryValidationError(

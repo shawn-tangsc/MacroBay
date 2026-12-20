@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { surfaceGroupMismatches } from '@platform/notifications/contracts/notificationSurfaceSelection'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from './notificationApprovals'
-import { marketIntelligenceProductManifest as manifest } from '../product.manifest'
+import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
 
 /**
  * 情报模块**自己**签过的批准值（契约 §4.1）。这里断的全是本产品的事：
@@ -11,7 +11,7 @@ import { marketIntelligenceProductManifest as manifest } from '../product.manife
  * 从平台那张表搬到这里，事实与期望值逐字不变。
  */
 const ids = Object.keys(approvals)
-const declared = (manifest.notificationEvents ?? []).map((event) => event.id)
+const declared = notifications.events.map((event) => event.id)
 const levelsOf = (id: string) => approvals[id]!.approvedDisruptionLevels
 
 describe('market-intelligence approvals', () => {
@@ -50,7 +50,7 @@ describe('market-intelligence approvals', () => {
   it('requests every surface the finished briefing was approved for, so no signed level is dead', () => {
     // 2026-11-04 用户翻案恢复「日报完成推手机」，11-06 又加了桌面档；批准表两档都批了。
     // 声明若仍写 []，运行时只会投中心——提交发生、读者收不到，正是这条要钉住的假实现。
-    const ready = (manifest.notificationEvents ?? [])
+    const ready = notifications.events
       .find((event) => event.id === 'market-intelligence.briefing.ready')
     expect(ready?.requestedDisruptionLevels).toEqual(['channel', 'desktop'])
   })

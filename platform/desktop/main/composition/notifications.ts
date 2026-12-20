@@ -1,5 +1,6 @@
 import type { AppLanguage, AppSettings } from '@platform/settings/schema/appSettings'
 import type { ProductManifest } from '@platform/product-manifest'
+import type { ProductNotificationCatalog } from '@platform/notifications/contracts/productNotificationCatalog'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 import { createNotificationCopyPort, type JobTitleResolver } from '@platform/notifications/contracts/notificationCopyPort'
 import { productNotificationCopyTables } from './notificationCopyTables'
@@ -19,6 +20,7 @@ import { getChannelPosterPushSource } from '@platform/channels/channelPosterPush
 import { resolvePushChannels, type PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import { createNotificationProducerOwnership } from '@platform/notifications/contracts/notificationProducerOwnership'
 import type { DeliveryHooks } from '@platform/notifications/runtime/notificationRouting'
+import { productNotificationCatalogs } from '@products/generated/productNotificationCatalogs'
 
 /**
  * 通知运行时的装配。
@@ -37,6 +39,8 @@ export type NotificationCompositionPorts = Readonly<{
   timeZone: () => string
   /** 装配期注入的产品 manifest：平台只读它们的 `notificationEvents`，不 import 产品代码。 */
   manifests: readonly ProductManifest[]
+  /** 产品通知目录：事件声明、批准、文案与生产者认领由产品装配后注入。 */
+  notificationCatalogs: readonly ProductNotificationCatalog[]
   /** 写提示开关 / 通道选择；由 app.ts 接到设置 store。 */
   updateSettings?: (patch: Partial<NotificationRuntimeSettings>) => Promise<void>
   /** 诊断出口（runtime §2）：**必传**，装配层接到 AppLog、测试给 recorder；缺了运行时一律编译不过。 */
@@ -78,18 +82,24 @@ export function composeNotificationRuntime(ports: NotificationCompositionPorts):
     sources: [
       // b1：平台事件也带自己的批准段（值逐字抄自平台表）；本步目录仍读表，行为不变。
       { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-      ...ports.manifests
-        .filter((manifest) => (manifest.notificationEvents?.length ?? 0) > 0)
-        .map((manifest) => ({
-          productId: manifest.id,
-          events: manifest.notificationEvents ?? [],
+      ...ports.notificationCatalogs
+        .filter((catalog) => catalog.events.length > 0)
+        .map((catalog) => ({
+          productId: catalog.productId,
+          events: catalog.events,
           // 批准值随声明走（契约 §7.1b）：迁移期与平台表并存，兜底仍在，行为不变。
-          ...(manifest.notificationApproval === undefined ? {} : { approval: manifest.notificationApproval })
+          ...(catalog.approval === undefined ? {} : { approval: catalog.approval })
         }))
     ]
   })
 
-  const producerOwnership = createNotificationProducerOwnership({ manifests: ports.manifests })
+  const producerOwnership = createNotificationProducerOwnership({
+    manifests: ports.notificationCatalogs.map((catalog) => ({
+      id: catalog.productId,
+      notificationProducerClaims: catalog.producerClaims,
+      notificationProducerPlatformDelivers: catalog.producerPlatformDelivers
+    }))
+  })
   configureNotificationRuntime({
     getSettings: async () => (await ports.getSettings()).notifications,
     producerOwnership,
@@ -103,7 +113,7 @@ export function composeNotificationRuntime(ports: NotificationCompositionPorts):
     // 装配层注入产品文案表：运行时/契约不 import 产品，平台根只按 manifest 声明的表收（契约 §3.3）。
     copy: createNotificationCopyPort({
       platform: notificationCopy,
-      products: productNotificationCopyTables(ports.manifests),
+      products: productNotificationCopyTables(ports.notificationCatalogs),
       ...(ports.jobTitle === undefined ? {} : { jobTitle: ports.jobTitle })
     }),
     ...(ports.updateSettings === undefined ? {} : { updateSettings: ports.updateSettings }),
@@ -126,7 +136,7 @@ export function composeNotificationRuntime(ports: NotificationCompositionPorts):
  *
  * 适配器放这里而不是 app.ts：`app.ts` 是「只减不增」的基线文件，每加一行都要先抽离。
  */
-export type AppNotificationCompositionPorts = Omit<NotificationCompositionPorts, 'diagnostics' | 'resolvePushChannels'> & {
+export type AppNotificationCompositionPorts = Omit<NotificationCompositionPorts, 'diagnostics' | 'resolvePushChannels' | 'notificationCatalogs'> & {
   /** 通道侧的只读投影 + 投递入口；只有 app 组合根有这两样。 */
   channels: ChannelPushPortDeps['channels']
   deliver: ChannelPushPortDeps['deliver']
@@ -206,6 +216,7 @@ export function composeNotificationRuntimeForApp(ports: AppNotificationCompositi
     getSettings: ports.getSettings,
     timeZone: ports.timeZone,
     manifests: ports.manifests,
+    notificationCatalogs: productNotificationCatalogs,
     push,
     ...(pushImage === undefined ? {} : { pushImage }),
     resolvePushChannels: pushTarget,

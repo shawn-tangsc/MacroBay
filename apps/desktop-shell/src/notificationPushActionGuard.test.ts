@@ -20,7 +20,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { productManifests } from '@products/generated/productManifests'
+import { productNotificationCatalogs } from '@products/generated/productNotificationCatalogs'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 import { formatPushText } from '@platform/notifications/delivery/channelPushPort'
 import { createNotificationCopyPort } from '@platform/notifications/contracts/notificationCopyPort'
@@ -36,8 +36,8 @@ type Scanned = { id: string; key: string; language: 'zh-CN' | 'en-US'; text: str
 function declarationsById(): Map<string, NotificationEventDeclaration> {
   const byId = new Map<string, NotificationEventDeclaration>()
   for (const declaration of PLATFORM_NOTIFICATION_EVENTS) byId.set(declaration.id, declaration)
-  for (const manifest of productManifests) {
-    for (const declaration of manifest.notificationEvents ?? []) byId.set(declaration.id, declaration)
+  for (const catalog of productNotificationCatalogs) {
+    for (const declaration of catalog.events) byId.set(declaration.id, declaration)
   }
   return byId
 }
@@ -61,17 +61,17 @@ function refFor(id: string, key: string): NotificationCopyRef {
 describe('手机推送不带动作指令（契约 v2.50）', () => {
   const port = createNotificationCopyPort({
     platform: notificationCopy,
-    products: productNotificationCopyTables(productManifests)
+    products: productNotificationCopyTables(productNotificationCatalogs)
   })
   const byId = declarationsById()
   // 「全部已批准事件」用合并批准视图算，不在这里再写一套合并逻辑（b3-1）：
   // 批准随声明走，平台一份、每个产品各一份，视图是唯一的合并实现。
   const approvedIds = Object.keys(mergeApprovalView([
     { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-    ...productManifests.map((manifest) => ({
-      productId: manifest.id,
-      events: manifest.notificationEvents ?? [],
-      ...(manifest.notificationApproval === undefined ? {} : { approval: manifest.notificationApproval })
+    ...productNotificationCatalogs.map((catalog) => ({
+      productId: catalog.productId,
+      events: catalog.events,
+      ...(catalog.approval === undefined ? {} : { approval: catalog.approval })
     }))
   ]))
 

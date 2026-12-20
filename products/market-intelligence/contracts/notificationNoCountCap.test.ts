@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 
-import { marketIntelligenceProductManifest } from '../product.manifest'
+import { marketIntelligenceProductNotifications } from '../productNotifications'
 
 /**
  * 「不要有任何额度」的守卫（用户 2026-12-13，第二次明确）。
@@ -81,7 +81,7 @@ describe('no notification declaration caps how many can be sent', () => {
   })
 
   it('keeps every market-intelligence declaration free of count caps', () => {
-    const events = (marketIntelligenceProductManifest.notificationEvents ?? []) as readonly CountCapDeclaration[]
+    const events = marketIntelligenceProductNotifications.events as readonly CountCapDeclaration[]
     // 空表会让上面那条断言假绿（没有声明当然没有上限），所以先钉住这条产品确实在声明事件。
     expect(events.length).toBeGreaterThan(0)
     expect(countCapped(events)).toEqual([])

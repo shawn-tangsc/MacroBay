@@ -1,18 +1,4 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
-import { briefingNotificationEvents } from '@capabilities/briefing/capability.manifest'
-import { eventWatchNotificationEvents } from '@capabilities/event-watch/capability.manifest'
-import { fundsLedgerNotificationEvents } from '@capabilities/funds-ledger/capability.manifest'
-import { intelligenceNotificationEvents } from '@capabilities/intelligence/capability.manifest'
-import { marketWatchNotificationEvents } from '@capabilities/market-watch/capability.manifest'
-import { weMediaNotificationEvents } from '@capabilities/we-media/capability.manifest'
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
-import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
-import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
-import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
-import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
-import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/notifications'
-import { notificationEvent } from '@platform/notifications/contracts/notificationEventDeclaration'
-import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'
 import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
 import { marketIntelligenceAgents } from './contracts/productAgents'
@@ -72,10 +58,6 @@ export const marketIntelligenceProductManifest = {
     settingsSections: [] as readonly ProductSettingsSectionContribution[],
   },
   serviceRoutes: marketIntelligenceServiceRoutes,
-  tools: [
-    { id: 'get_market_analysis_context', title: '市场分析上下文', description: '读取带时间边界的市场分析事实。', module: './tools/market-analysis-context' },
-    { id: 'explain_figure', title: '数字来源与算式', description: '读取某个数的来源、观测时刻与算式（不带参数则列出可查的族）。', module: './tools/provenance-explain' }
-  ],
   capabilities: [
     'briefing',
     'derivatives',
@@ -91,77 +73,5 @@ export const marketIntelligenceProductManifest = {
     'we-media'
   ],
   agents: marketIntelligenceAgents,
-  /**
-   * 本产品**发布**的话题（`MI-11-R22` A1）：定时任务从这里选订阅目标。
-   * 五个 topic 都有真实生产者（`intelligenceEventPublisher`），与 `INTELLIGENCE_EVENT_TOPICS` 同源。
-   */
-  eventTopics: [
-    'market-intelligence.item.created',
-    'market-intelligence.cluster.updated',
-    'market-intelligence.impact.created',
-    'market-intelligence.sentiment.updated',
-    'market-intelligence.source.health.changed'
-  ],
-  /**
-   * 通知事件声明（契约 §3）。**只声明「这条事件存不存在、能不能发、怎么去重」**，
-   * 不声明怎么触发（触发点在运行时，节奏由产品另定）；批准档位在平台批准表里，这里只写申请。
-   *
-   * 文案只填键、不填句子（句子归营销）：`notification.event.<完整事件 id>.<title|body|reason>`，四个键都由平台生成函数产出，这里不手拼。
-   * 去重粒度的出处是情报通知目录 §四之一（`intelligence-notification-catalog.md`），
-   * 键形状的出处是契约 §7 / §7.1；这里两处都只引用，不重写清单。
-   *
-   * **N8 不声明**（2026-11-04 撤回，编号不复用）：判定账本结算不产生通知。留着就是「生产一个没有
-   * 批准的事件」，运行时只会以 `unknown-event-type` 拒收。完成类（日报已完成）是读者翻案恢复的，
-   * 见下：只进中心、读者在情报页勾了才推手机、桌面不弹。
-   */
-  // 批准值在独立文件里（「申请」与「批准」两份数据分开）：这里只 import 引用，不内联。
-  notificationApproval: MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS,
-  notificationEvents: [
-    // 能力包声明的通知事件（声明源在各能力 notifications/events.ts）；产品这里只做过渡聚合。
-    ...briefingNotificationEvents,
-    ...eventWatchNotificationEvents,
-    ...fundsLedgerNotificationEvents,
-    ...intelligenceNotificationEvents,
-    ...marketWatchNotificationEvents,
-    ...weMediaNotificationEvents,
-    // data-sources 无能力 manifest：来源健康两条事件暂留产品目录，待 data-sources 声明通道落地后迁出。
-    notificationEvent('market-intelligence.source.consecutive-failed', {
-      category: 'needs-action',
-      body: true,
-      requiresUserAction: true,
-      requestedDisruptionLevels: ['desktop'],
-      dedupeKeyTemplate: 'source-consecutive-failed:{sourceId}',
-      dedupeUnit: 'condition',
-      conditionWindowMs: 86_400_000,
-      requestedBypassQuietHours: false
-    }),
-    notificationEvent('market-intelligence.source.stale', {
-      category: 'needs-action',
-      body: true,
-      requiresUserAction: true,
-      requestedDisruptionLevels: ['desktop'],
-      dedupeKeyTemplate: 'source-stale:{sourceId}',
-      dedupeUnit: 'condition',
-      conditionWindowMs: 86_400_000,
-      requestedBypassQuietHours: false
-    })
-  ],
-  /**
-   * 让渡给本产品的 producerId（契约 §14）：日报 job 的终态失败由本产品发
-   * `market-intelligence.briefing.failed`，来源采集 job 的失败由本产品发
-   * `source.consecutive-failed` / `source.stale`，平台不再为它们发任务失败事件。
-   * 键是稳定的 job handler id，不是带期号的 definitionId；两个 handler 各管一类，
-   * 采集是所有来源共用同一个 handler。
-   */
-  notificationProducerClaims: ['market-intelligence.dailyBriefing', 'market-intelligence.collectSource'],
-  /** 7 条事件的句子（含「日报已完成」）；平台的装配从这里收表，不 import 本文件（契约 §3.3）。 */
-  notificationCopy: marketIntelligenceNotificationCopy,
-  // 工具审批卡片的字段名是产品词，住在这里；壳层只按工具名 + 字段名 + 语言取。
-  agentApprovalFieldLabels: marketIntelligenceAgentApprovalFieldLabels,
   productAgentTools: toManifestRegistrations(intelligenceAgentCapabilities)
 } as const satisfies ProductManifest
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
-import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
-import { provenanceMethods } from '../../platform/ai/analysis-run/contracts/provenanceContracts'

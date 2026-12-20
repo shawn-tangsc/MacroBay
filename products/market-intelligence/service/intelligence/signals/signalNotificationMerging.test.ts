@@ -5,7 +5,7 @@ import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@
 import type { NotificationRuntimeSettings } from '@platform/notifications/contracts/notificationContracts'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
 
@@ -38,7 +38,7 @@ function createRuntime(clock: { now: string }) {
       // 断的是产品事件（信号合并）的批准值 -> 各读各的。
       sources: [
         { productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS },
-        { productId: 'market-intelligence', events: marketIntelligenceProductManifest.notificationEvents, approval: marketIntelligenceProductManifest.notificationApproval }
+        { productId: 'market-intelligence', events: marketIntelligenceProductNotifications.events, approval: marketIntelligenceProductNotifications.approval }
       ]
     }),
     // 诊断出口是 runtime 的必传依赖（漏传＝「能记但没人接」），这一条只测合并结果，不接诊断。

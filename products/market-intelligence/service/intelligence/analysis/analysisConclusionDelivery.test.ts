@@ -5,7 +5,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { resolveDedupeKey } from '@platform/notifications/runtime/notificationSubmitValidation'
 import { planNotificationSubmit } from '@platform/notifications/runtime/notificationSubmitPlan'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
+import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
 
@@ -19,10 +19,10 @@ import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
  */
 const catalog = createNotificationEventCatalog({
   sources: [{
-    productId: marketIntelligenceProductManifest.id,
-    events: marketIntelligenceProductManifest.notificationEvents ?? [],
-    ...(marketIntelligenceProductManifest.notificationApproval === undefined
-      ? {} : { approval: marketIntelligenceProductManifest.notificationApproval })
+    productId: marketIntelligenceProductNotifications.productId,
+    events: marketIntelligenceProductNotifications.events,
+    ...(marketIntelligenceProductNotifications.approval === undefined
+      ? {} : { approval: marketIntelligenceProductNotifications.approval })
   }]
 })
 

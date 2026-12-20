@@ -94,8 +94,7 @@ describe('market-intelligence product manifest', () => {
     // 说明里必须交代两件事，否则模型会编：数字是回答时现读的；有一族不在本进程。
     expect(tool?.description).toContain('现读')
     expect(tool?.description).toContain('不在这一侧')
-    expect(marketIntelligenceProductManifest.tools?.find(item => item.id === 'explain_figure')?.module)
-      .toBe('./tools/provenance-explain')
+    expect(marketIntelligenceProductManifest.productAgentTools?.some(item => item.toolName === 'explain_figure')).toBe(true)
   })
 
   it('allows only the approved read-only IPC clients in page composition and keeps portal components isolated', () => {
@@ -145,12 +144,15 @@ describe('market-intelligence product manifest', () => {
  * 不报错、不报警，只有这条守卫能立刻发现。
  */
 describe('market-intelligence publishable event topics', () => {
-  it('declares every topic the product publishes', () => {
-    const declared = new Set(marketIntelligenceProductManifest.eventTopics ?? [])
-
-    for (const topic of Object.values(INTELLIGENCE_EVENT_TOPICS)) {
-      expect(declared.has(topic)).toBe(true)
-    }
+  it('keeps the published topics owned by the intelligence capability', () => {
+    expect('eventTopics' in marketIntelligenceProductManifest).toBe(false)
+    expect(Object.values(INTELLIGENCE_EVENT_TOPICS)).toEqual([
+      'market-intelligence.item.created',
+      'market-intelligence.cluster.updated',
+      'market-intelligence.impact.created',
+      'market-intelligence.sentiment.updated',
+      'market-intelligence.source.health.changed'
+    ])
   })
 
   it('consumes no event topic: the item-triggered analysis entry was withdrawn', () => {

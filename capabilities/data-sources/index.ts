@@ -188,6 +188,7 @@ export {
   DATA_SOURCES_NOTIFICATION_EVENT_IDS,
   DATA_SOURCES_PRODUCT_ID
 } from './contracts/notificationEventIds'
+export { dataSourcesNotificationEvents } from './notifications/events'
 
 export { planIntelligenceReevaluation, type IntelligenceReevaluationPlan, type IntelligenceReevaluationTrigger } from './application/intelligenceReevaluation'
 export { createIntelligenceReplayService, type IntelligenceReplayPipeline, type IntelligenceReplayService, type IntelligenceReplaySummary } from './application/intelligenceReplayService'

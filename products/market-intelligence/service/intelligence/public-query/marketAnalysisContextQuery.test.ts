@@ -377,11 +377,7 @@ describe('market analysis data-access matrix', () => {
     expect(allIntelligenceAgentCapabilities.map(capability => capability.id)).toEqual(expect.arrayContaining([
       'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'get_square_hot_topics'
     ]))
-    // 顺序与 manifest 一致；`get_square_hot_topics` 是 350366b0f 加的，本用例的期望当时没跟上
-    // （2026-12-07 在 HEAD 上是红的）。补的是期望，不是行为——manifest 本身没动。
-    expect(marketIntelligenceProductManifest.tools.map(tool => tool.id)).toEqual([
-      'get_market_analysis_context', 'explain_figure'
-    ])
+    expect('tools' in marketIntelligenceProductManifest).toBe(false)
     // 断言写成**集合内容与顺序**而不是条数：以后悄悄加一个或删一个都要在这里改一次。
     // 2026-12-07 补：这份期望停在 5 个技能，而 manifest 早已随各档智能体扩到 13 个
     //（各生肖一份 skill）。补的是期望，不是行为——manifest 本身没动。

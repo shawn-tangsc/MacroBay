@@ -9,7 +9,7 @@ import { ProductRegistryValidationError } from '../platform/product-registry/val
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outputDir = resolve(workspaceRoot, 'products/generated')
-const ARTIFACTS = ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productNotificationCopy.ts', 'productServices.ts'] as const
+const ARTIFACTS = ['productManifests.ts', 'productServiceRoutes.ts', 'shellRegistry.ts', 'productNotificationCopy.ts', 'productNotificationCatalogs.ts', 'productServices.ts'] as const
 
 /**
  * 生成到临时目录，再只把**内容变了**的文件落到 `products/generated`。

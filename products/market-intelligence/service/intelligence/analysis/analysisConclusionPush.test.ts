@@ -541,8 +541,8 @@ describe('额度与观察窗整体退役（2026-12-15 `8b2181361`）', () => {
 
 describe('频道日额度已撤（用户 2026-12-09「频道要个毛线额度？？」）', () => {
   it('结论事件不再声明 dailyLimit——留着它，下一个人就会把它当额度加回判断里', async () => {
-    const { marketIntelligenceProductManifest } = await import('../../../product.manifest')
-    const event = marketIntelligenceProductManifest.notificationEvents
+    const { marketIntelligenceProductNotifications } = await import('../../../productNotifications')
+    const event = marketIntelligenceProductNotifications.events
       .find(candidate => candidate.id === 'market-intelligence.analysis.conclusion')
     expect(event).toBeDefined()
     // 省略 = 不限（平台 `notificationSubmitPlan.ts:188` 判的是 `dailyLimit !== undefined`，
