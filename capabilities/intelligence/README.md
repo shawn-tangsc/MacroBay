@@ -330,13 +330,13 @@
   - `desktop/pages/intelligence/ProcessingSettingsPanel.tsx`、`ProcessingEntryRow.tsx` 只转发
     `@capabilities/intelligence/ui`（旧看板设置抽屉 `DashboardSettingsDrawer.tsx` /
     `CryptoIntelligenceDashboard.tsx` / 看板页接线仍用旧容器，S10 才切入口并删旧抽屉）。**到期**：S10 切换后删壳与旧调用；
-  - 类型再导出（消费者零改动、不留第二份定义）：`service/intelligence/news-sentiment/newsSentimentQuery.ts`
-    （三个视图形状）、`contracts/marketAnalysisIpcContracts.ts`（`NewsInterpretationEvidenceScope/LastRun/ReadResult`
+  - 类型再导出（消费者零改动、不留第二份定义）：`contracts/marketAnalysisIpcContracts.ts`（`NewsInterpretationEvidenceScope/LastRun/ReadResult`
     与请求结果/码表均从能力包再导出，只留入参校验）。`desktop/shared/ipc/newsSentimentClient.ts` /
     `newsInterpretationClient.ts` 已是转发壳（实现迁 `ui/read/`），`desktop/shared/i18n/newsInterpretationResultCopy.ts`
     等旧文案路径同样改为转发壳。**到期**：各文件所属收口批次删壳，消费者改直取 `@capabilities/intelligence` / `/ui` / `/browser`。
+    `service/intelligence/news-sentiment/newsSentimentQuery.ts` 的转发壳已在 B4-4 删除（消费者直取能力根入口）。
 - **产品服务与装配（实现已归本包，产品留薄壳/适配器）**：`service/intelligence/news-sentiment/` 的
-  `newsSentimentQuery.ts`（纯转发壳）、`newsSentimentScoringService.ts`（注入产品任务 id 前缀）、
+  `newsSentimentScoringService.ts`（注入产品任务 id 前缀）、
   `newsSentimentServices.ts`（注入产品源端口/轮询周期解析与任务前缀）已改为薄壳/薄装配，实现在本包
   `news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
   `newsSentimentPortAdapters.ts` 仍是产品适配器（源覆盖构建 `buildSourceCoverageAsOf`、源目录读口与产品通知

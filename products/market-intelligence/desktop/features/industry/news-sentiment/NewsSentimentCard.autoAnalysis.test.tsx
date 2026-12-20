@@ -6,7 +6,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentItemView, NewsSentimentView } from '@capabilities/intelligence'
 import {
   NewsSentimentCard,
   NewsSentimentUiProvider,

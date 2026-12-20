@@ -77,7 +77,7 @@ import type { ModuleSignal, ModuleSignalModuleId } from '@capabilities/briefing/
 import type { ModuleSignalProducer as SharedModuleSignalProducer } from '@capabilities/shared-contracts'
 import { createPriceLegReader } from '@capabilities/market-watch/browser'
 type ModuleSignalProducer = SharedModuleSignalProducer<ModuleSignalModuleId>
-import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
+import type { NewsSentimentView } from '@capabilities/intelligence'
 import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'
 import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from './queryScopeResolver'

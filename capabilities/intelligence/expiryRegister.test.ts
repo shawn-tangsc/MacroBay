@@ -16,6 +16,7 @@ const ROOT = join(import.meta.dirname, '../..')
 const read = (relative: string): string => readFileSync(join(ROOT, relative), 'utf8')
 
 const DELETED_SHELLS = [
+  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentQuery.ts',
   'products/market-intelligence/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx',
   'products/market-intelligence/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailSlot.tsx',
   'products/market-intelligence/desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/NewsAnalysisScoringBlock.tsx',
@@ -41,7 +42,6 @@ const CAPABILITY_IMPLEMENTATIONS = [
 ] as const
 
 const PRODUCT_THIN_PATHS = [
-  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentQuery.ts',
   'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentScoringService.ts',
   'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentServices.ts',
   'products/market-intelligence/service/intelligence/askbot/postNewsReadAdapter.ts'

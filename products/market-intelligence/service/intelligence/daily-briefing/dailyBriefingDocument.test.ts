@@ -9,7 +9,7 @@ import type {
 import type { AnalysisSummary, Prediction } from '@capabilities/briefing/browser'
 import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
 import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'
-import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
+import type { NewsSentimentItemView } from '@capabilities/intelligence'
 import { dailyBriefingPolicy } from '@capabilities/briefing/browser'
 import { buildDailyBriefingDocument, scoreBriefingNextRelevance, selectMacroFloorItem } from '@capabilities/briefing'
 import { briefingMacroCategoryVisible } from '@capabilities/briefing'
