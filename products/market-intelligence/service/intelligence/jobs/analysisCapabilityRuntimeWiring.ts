@@ -53,6 +53,8 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
   newsSentimentQuery?: AnalysisNewsSentimentQuery
   latestNewsSentiment?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
+  /** 殿行判定读口（评分库）；缺省＝不知道，能力不写内容、不造字。 */
+  newsJudgementOf: ((itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined) | undefined
   webEvidence?: Readonly<{
     lookup: WebEvidenceLookup
     now: () => string
@@ -146,6 +148,7 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
         itemId: revision.itemId, detectedAt: revision.detectedAt
       })),
       latestNewsSentiment: (itemId, asOf) => input.latestNewsSentiment?.(itemId, asOf),
+      newsJudgementOf: input.newsJudgementOf,
       ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
       evidence: query,
       repository: {

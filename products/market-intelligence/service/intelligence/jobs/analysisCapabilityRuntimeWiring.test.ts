@@ -58,7 +58,8 @@ describe('analysis capability runtime wiring', () => {
       idFactory: () => 'mi-es-1',
       publicQueryService: {} as never,
       pipeline: {} as never,
-      repository: {} as never
+      repository: {} as never,
+      newsJudgementOf: undefined
     })
     expect(marketOpenRuntimeConfigured()).toBe(true)
     expect(marketWatchRuntimeConfigured()).toBe(true)

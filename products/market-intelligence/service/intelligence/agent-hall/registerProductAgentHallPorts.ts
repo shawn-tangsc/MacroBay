@@ -13,7 +13,7 @@ import { ensureProductActorDirectory } from './actorDirectory'
 
 import { currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
-import { registerWorkLogRunContentProviders, type WorkLogRunContentInput } from '@platform/agent-hall/contracts/workLogRunContent'
+import { registerWorkLogRunContentProviders } from '@platform/agent-hall/contracts/workLogRunContent'
 import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { dshAnalysisRoleForTrigger } from '../analysis/analysisDshRoles'
@@ -22,7 +22,7 @@ import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'
 import { analysisWorkLogContentOfRun } from '@capabilities/derivatives'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
-import { newsWorkLogContentOfRun, type NewsWorkLogJudgement } from '@capabilities/intelligence'
+import { newsWorkLogRunContentProvider } from '@capabilities/intelligence'
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { sessionOpenWorkLogRunContentProvider } from '@capabilities/market-open'
 import type { DatabaseSync } from 'node:sqlite'
@@ -38,8 +38,6 @@ import { createHallRecordVerdictPort } from './hallVerdict'
 
 // 流水行文案的产品解析器在装配期注入（平台读口只认端口）。
 configureHallStreamTextResolvers({ productOrSentiment: resolveProductOrSentimentTextKey, product: resolveProductTextKey })
-
-type NewsJudgementLookup = (itemId: string) => NewsWorkLogJudgement | undefined
 
 /** 正文保留天数（产品策略一处定义；读口按它判「正文过期」）。 */
 export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)
@@ -108,11 +106,7 @@ function registerProductWorkLogRunContent(): void {
     },
     sessionOpenWorkLogRunContentProvider,
     (input) => fearGreedWorkLogContentOfRun(input.database, input.runId),
-    (input) => newsWorkLogContentOfRun(
-      input.database,
-      input.runId,
-      input.newsJudgementOf as NewsJudgementLookup | undefined
-    ),
+    newsWorkLogRunContentProvider,
     (input) => {
       if (input.status !== 'failed' && input.status !== 'abandoned' && input.status !== 'skipped') return undefined
       const row = input.database
