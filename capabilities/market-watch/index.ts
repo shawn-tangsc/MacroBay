@@ -161,6 +161,10 @@ export {
   marketDivergenceTool,
   setMarketDivergenceToolReader
 } from './tools/marketDivergenceTool'
+export {
+  handleConfigureCrossAssetInterface,
+  type CrossAssetWriteHandlerDeps
+} from './tools/crossAssetWriteHandlers'
 
 export {
   isSafeRealMarketApiKey,
