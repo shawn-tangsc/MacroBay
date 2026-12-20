@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * 跨层字号 token 守卫：产品页 `cryptoDashboard.css` 定义 `--mi-chart-label-size`，
- * 能力包 `PositioningPanel.css` 的字号全部引用它。属于产品展示层样式约定，测试留在产品侧。
+ * 能力包 `PositioningPanel.css` 的字号全部引用它。跨层约定随 derivatives UI 收在能力包，
+ * 产品页 CSS 路径按仓库根读取。
  */
 const token = readFileSync(
   resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
