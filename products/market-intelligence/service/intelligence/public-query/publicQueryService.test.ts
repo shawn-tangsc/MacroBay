@@ -11,7 +11,7 @@ import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '@capabilities/intelligence/browser'
 import { createMarketIntelligencePublicQueryService } from './publicQueryService'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { resolveRuntimeStatesAsOf } from '../store/intelligenceRuntimeStateHistory'
+import { resolveRuntimeStatesAsOf } from '@platform/ai/analysis-run/store/runtimeStateHistory'
 
 const AS_OF = '2026-07-08T10:30:00.000Z'
 

@@ -1,6 +1,6 @@
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import { compareIsoTime, isVisibleAsOf } from '../public-query/asOfVisibility'
+import { compareIsoTime, isVisibleAsOf } from '../contracts/isoTimeOrder'
 
 export function resolveRuntimeStatesAsOf(revisions: RuntimeStateRecord[], asOf: string): RuntimeStateRecord[] {
   const byResource = new Map<string, RuntimeStateRecord>()

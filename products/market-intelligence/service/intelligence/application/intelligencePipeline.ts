@@ -28,7 +28,7 @@ import { createEmptyIntelligencePipelineSnapshot } from '@capabilities/intellige
 import type {IntelligenceRuntimeStateStorage } from '@capabilities/data-sources'
 import type {IntelligenceRuntimeStateHistoryStorage } from '@capabilities/data-sources'
 import { appendRuntimeStateRevision, resolveRuntimeStatesAsOf, seedRuntimeStateRevisions
-} from '../store/intelligenceRuntimeStateHistory'
+} from '@platform/ai/analysis-run/store/runtimeStateHistory'
 import type { IntelligenceItemRevision, SafeRawRecordSummary } from '@capabilities/data-sources'
 import type { IntelligenceEventCluster } from '@capabilities/intelligence'
 import { IntelligenceItem } from '@capabilities/intelligence'

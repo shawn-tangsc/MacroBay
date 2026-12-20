@@ -6,7 +6,7 @@ import {
   appendRuntimeStateRevision,
   resolveRuntimeStatesAsOf,
   seedRuntimeStateRevisions
-} from './intelligenceRuntimeStateHistory'
+} from './runtimeStateHistory'
 
 function revision(overrides: Partial<RuntimeStateRecord> = {}): RuntimeStateRecord {
   return {
