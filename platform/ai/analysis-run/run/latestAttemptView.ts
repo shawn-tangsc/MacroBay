@@ -1,5 +1,4 @@
-import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun } from '@capabilities/briefing/browser'
-import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+import type { AnalysisRun } from '../contracts/analysisRun'
 
 /**
  * 「最近一次尝试」读口的服务端固定投影。
@@ -16,20 +15,35 @@ export type LatestAttemptView = Readonly<{
   evidenceCount: number
 }>
 
+/**
+ * 失败码闭集与读侧状态归类由调用方注入：
+ * - `errorCodes`：能力/产品声明的失败码表（未知码归一为其中的 `providerError`）；
+ * - `displayStatusOf`：历史 failed 行恢复旧语义（如过时效 → stale、合法低分 → skipped）。
+ */
+export type LatestAttemptViewPolicy = Readonly<{
+  errorCodes: Readonly<Record<string, string>> & Readonly<{ providerError: string }>
+  displayStatusOf: (run: Readonly<{
+    status: AnalysisRun['status']
+    failureCode?: string | null
+    failureDetailCode?: string | null
+  }>) => AnalysisRun['status']
+}>
+
 export function latestAttemptView(
   run: Readonly<Pick<AnalysisRun, 'id' | 'status' | 'failureCode' | 'queuedAt'> & { failureDetailCode?: string | null }>,
-  evidenceCount: number
+  evidenceCount: number,
+  policy: LatestAttemptViewPolicy
 ): LatestAttemptView {
-  const knownCode = Object.values(MARKET_ANALYSIS_ERROR_CODES).find(code => code === run.failureCode)
+  const knownCode = Object.values(policy.errorCodes).find(code => code === run.failureCode)
   return {
     id: run.id,
     // 历史行不改写：旧的 failed + event-stale / 合法低分读成 stale / skipped，别让它们再以 failed 进来。
-    status: analysisRunDisplayStatusOf({
+    status: policy.displayStatusOf({
       status: run.status,
       failureCode: run.failureCode,
       failureDetailCode: run.failureDetailCode ?? null
     }),
-    failureCode: run.failureCode ? knownCode ?? MARKET_ANALYSIS_ERROR_CODES.providerError : null,
+    failureCode: run.failureCode ? knownCode ?? policy.errorCodes.providerError : null,
     queuedAt: run.queuedAt,
     evidenceCount
   }

@@ -11,8 +11,8 @@ import { createFearGreedSignalQuery } from '@capabilities/sentiment'
 import { createUstRatesSignalQuery } from '@capabilities/macro-research/browser'
 import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
-import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
-import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
+import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
+import type { SignalTriggerLedgerState } from '@platform/ai/analysis-run/run/signalAnalysisState'
 import { attachModuleSignalDispatch } from '@platform/ai/analysis-run/run/attachModuleSignalDispatch'
 
 /**

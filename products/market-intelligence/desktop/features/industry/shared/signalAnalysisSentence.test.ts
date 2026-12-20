@@ -6,7 +6,7 @@ import { SIGNAL_ANALYSIS_STOP_REASONS, signalAnalysisBadgePolicy, toSignalAnalys
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { SIGNAL_ANALYSIS_UNRECORDED_REASON } from '@capabilities/shared-contracts'
-import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import type { SignalAnalysisStateView } from '@platform/ai/analysis-run/run/signalAnalysisState'
 import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 
 /**

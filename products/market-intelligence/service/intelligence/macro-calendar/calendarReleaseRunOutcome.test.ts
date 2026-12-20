@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun } from '@capabilities/briefing/browser'
-import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
+import type { SignalTriggerLedgerState } from '@platform/ai/analysis-run/run/signalAnalysisState'
 import { calendarReleaseRunOutcome } from './calendarReleaseRunOutcome'
 
 /**

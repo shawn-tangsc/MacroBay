@@ -73,7 +73,7 @@ import { openInterestUnavailable, type OpenInterestHistoryResult } from '@capabi
 import { divergenceUnavailable, type MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
 import { attachModuleSignals, type SignalAnalysisReader } from '../signals/attachModuleSignals'
-import type { ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
+import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { ModuleSignal } from '@capabilities/briefing/browser'
 import type { ModuleSignalProducer } from '../signals/moduleSignalQuery'

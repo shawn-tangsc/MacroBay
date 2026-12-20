@@ -1,5 +1,6 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import { latestAttemptView } from '../analysis/latestAttemptView'
+import { latestAttemptView } from '@platform/ai/analysis-run/run/latestAttemptView'
+import { analysisRunDisplayStatusOf } from '../analysis/analysisRunFailureDisplay'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
@@ -147,7 +148,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     // 投影在 `latestAttemptView` 一处（键集与客户端同一份，由守卫钉住）。
     const run = repository.records.latestAttempt({ analysisKind: 'market' })
     if (!run) return null
-    return latestAttemptView(run, repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0)
+    return latestAttemptView(run, repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0, {
+      errorCodes: MARKET_ANALYSIS_ERROR_CODES,
+      displayStatusOf: analysisRunDisplayStatusOf
+    })
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.retryCalendarBroadcast, async (payload) => {
     const retry = sessions.retryCalendarBroadcast

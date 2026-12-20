@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
+import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
 import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
 import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capabilities/funds-ledger/ui'

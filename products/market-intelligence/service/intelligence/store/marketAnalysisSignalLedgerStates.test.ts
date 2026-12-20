@@ -6,7 +6,7 @@ import { queuedSignalEvidence } from '@products/market-intelligence/service/inte
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { projectSignalAnalysisStates } from '../analysis/signalAnalysisState'
+import { projectSignalAnalysisStates } from '@platform/ai/analysis-run/run/signalAnalysisState'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 
 const at = '2026-11-06T10:30:00.000Z'

@@ -1,13 +1,42 @@
-import { SIGNAL_ANALYSIS_STOP_REASONS } from '@capabilities/shared-contracts'
-import type { SignalAnalysisStateView } from '@capabilities/shared-contracts'
+/**
+ * 运行中止原因的闭集：与共享契约 `SIGNAL_ANALYSIS_STOP_REASONS` 同值。
+ * 平台不 import 能力层，本文件保留同一组常量供信号分析状态投射使用。
+ */
+const SIGNAL_ANALYSIS_STOP_REASONS = Object.freeze([
+  'run-cancelled',
+  'run-superseded',
+  'run-unrecognized',
+  'run-expired'
+] as const)
 
 /** 四个中止码按闭集顺序取名：投射器只用这些常量，拼错或新增域外码都编译不过。 */
 const [RUN_CANCELLED, RUN_SUPERSEDED, RUN_UNRECOGNIZED, RUN_EXPIRED] = SIGNAL_ANALYSIS_STOP_REASONS
 
-import type { SignalSeverity } from '@capabilities/briefing/browser'
+export type SignalSeverity = 'low' | 'medium' | 'high'
 
-/** 牌子字段的形状在共享契约；本文件保留账本/运行的服务侧投射器与中止原因闭集。 */
-export type { SignalAnalysisStateView } from '@capabilities/shared-contracts'
+/**
+ * 「这条信号的分析走到哪一步」——牌子上的字段。
+ *
+ * 两件事必须分开，因为它们对应两种不同的读者动作：**你关掉了**（去设置打开）、**系统跑出来的
+ * 结果**（等它跑完，或者看它为什么没成）。合成一句，读者就不知道该开还是该等。
+ *
+ * 状态只从账本来，且只取该 `changeHash` 的最新一行：先被冷却挡下、后来分析成功，显示的是成功
+ * 那次，不回退。没有行不等于「没分析」——低档信号按设计永不写行（每个 tick 一行会把读口淹掉），
+ * 它必须判成 `skipped` 并给一个固定原因，否则读者会一直等一条永远不会来的分析。
+ */
+export type SignalAnalysisStateView = Readonly<{
+  /** 读者自己在设置里关了自动分析。读设置，不读账本——账本清空后它也不能变。 */
+  analysisOffByReader: boolean
+  analysisState: 'not-triggered' | 'queued' | 'published' | 'skipped' | 'failed' | 'stopped'
+  /**
+   * `skipped` / `failed` / `stopped` 必填。
+   *
+   * 停下来的运行不是失败：读者关窗、被更新的一次取代，都不是「它坏了」。第六态只加一个，
+   * 原因分四句：`run-cancelled` / `run-superseded` / `run-unrecognized` / `run-expired`
+   *（最后一句是「跑过但超过保存期」，别再按三句写）。
+   */
+  analysisReason?: string
+}>
 
 /** One latest ledger row per change hash, as the store returns it. */
 export type SignalTriggerLedgerState = Readonly<{

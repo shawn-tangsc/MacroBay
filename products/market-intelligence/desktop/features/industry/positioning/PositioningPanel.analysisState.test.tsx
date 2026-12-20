@@ -10,7 +10,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import type { SignalAnalysisStateView } from '@platform/ai/analysis-run/run/signalAnalysisState'
 import { toSignalAnalysisBadge } from '@capabilities/shared-contracts'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 

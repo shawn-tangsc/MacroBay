@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { marketAnalysisLatestAttemptFields } from '../../../desktop/shared/ipc/marketAnalysisLatestAttemptFields'
-import { latestAttemptView } from './latestAttemptView'
+import { latestAttemptView as platformLatestAttemptView } from '@platform/ai/analysis-run/run/latestAttemptView'
+import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+
+const latestAttemptView = (run: Parameters<typeof platformLatestAttemptView>[0], count: number) =>
+  platformLatestAttemptView(run, count, {
+    errorCodes: MARKET_ANALYSIS_ERROR_CODES,
+    displayStatusOf: analysisRunDisplayStatusOf
+  })
 
 /**
  * 「最近一次尝试」读口：服务端投影的键集必须与客户端认的键集**集合相等**。

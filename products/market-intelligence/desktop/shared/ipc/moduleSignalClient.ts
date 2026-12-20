@@ -1,8 +1,8 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import { isModuleSignalRead } from '@capabilities/briefing/browser'
-import type { ModuleSignalAnalysisRead } from '../../../service/intelligence/analysis/signalAnalysisRead'
-import type { SignalAnalysisStateView } from '../../../service/intelligence/analysis/signalAnalysisState'
+import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
+import type { SignalAnalysisStateView } from '@platform/ai/analysis-run/run/signalAnalysisState'
 
 /**
  * The renderer's door to the module signals the chips read, **together with their analysis state**.
