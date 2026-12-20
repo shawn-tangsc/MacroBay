@@ -4,7 +4,7 @@ import { indicatorNames } from '@capabilities/event-watch/browser'
 import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
 import { newsArrivalTemplates } from '@capabilities/intelligence'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
-import { crossAssetReadingStoryCopy as storyCopy } from '@capabilities/market-watch/browser'
+import { marketStateNotificationCopy } from '@capabilities/market-watch/browser'
 import {
   ACKNOWLEDGE_ACTION_KEY,
   ANALYSIS_CHECK_MODEL_ACTION_KEY,
@@ -90,22 +90,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.signalTriggered, 'oiShort')]: zh.signal.body.oiShort,
     [notificationEventVariantKey(IDS.signalTriggered, 'oiShortAggravated')]: zh.signal.body.oiShortAggravated,
     [REASON(IDS.signalTriggered)]: zh.signal.reason,
-    // 市场状态两条（产品经理 2026-11-30 签）。腿状态三条正文：`gap` 一刻没交易、`failed` 这次没读上来、
-    // `recovered` 读数回来了——原因不同，读者要做的事不同，所以写成分开的变体，不靠参数拼半句。
-    [TITLE(IDS.marketStateLegStatus)]: '市场状态 · 一条线的状态变了',
-    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg}这次没有交易，先不判；其余线照判。',
-    [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg}这次没读上来，先不判；其余线照判。',
-    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，从现在起重新判。',
-    [REASON(IDS.marketStateLegStatus)]: '缺读数的那条腿不判，状态变化照实报给你。',
-    // 盘中环境通知（用户 2026-12-13）：第二行就是新档自己的描述句——与跨资产卡判读读**同一份**
-    // （`crossAssetReadingStoryCopy`），不复制、不另写；标题与理由是平台结构要求的另外两句。
-    [TITLE(IDS.marketStateRegimeChanged)]: '市场状态 · 环境变了',
-    [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['zh-CN']['risk-off'],
-    [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['zh-CN']['discount-rate'],
-    [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['zh-CN']['risk-on'],
-    [BODY(IDS.marketStateRegimeChanged, 'risk-on-recovery')]: storyCopy['zh-CN']['risk-on-recovery'],
-    [BODY(IDS.marketStateRegimeChanged, 'crypto-specific')]: storyCopy['zh-CN']['crypto-specific'],
-    [REASON(IDS.marketStateRegimeChanged)]: '市场状态变了才发这一条。',
+    // 市场状态两条通知的句子归能力包 i18n（`capabilities/market-watch/i18n/marketStateNotificationCopy.ts`）。
+    ...marketStateNotificationCopy['zh-CN'],
 
     // 与源头拼成品**共用同一份字符串**（`contracts/macroEventNotificationSentences.ts`）；
     // 这几条只服务已落库的旧记录——新记录存的是成品，平台不再读这张表。
@@ -253,19 +239,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.signalTriggered, 'oiShort')]: en.signal.body.oiShort,
     [notificationEventVariantKey(IDS.signalTriggered, 'oiShortAggravated')]: en.signal.body.oiShortAggravated,
     [REASON(IDS.signalTriggered)]: en.signal.reason,
-    // Market state, two events (signed 2026-11-30).
-    [TITLE(IDS.marketStateLegStatus)]: "Market state · A line's status changed",
-    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg} had no trade this time, so that line is not judged; the others still are.',
-    [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg} could not be read this time, so that line is not judged; the others still are.',
-    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from now on.',
-    [REASON(IDS.marketStateLegStatus)]: 'A line with no reading is not judged; the change itself is reported.',
-    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · Environment changed',
-    [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['en-US']['risk-off'],
-    [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['en-US']['discount-rate'],
-    [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['en-US']['risk-on'],
-    [BODY(IDS.marketStateRegimeChanged, 'risk-on-recovery')]: storyCopy['en-US']['risk-on-recovery'],
-    [BODY(IDS.marketStateRegimeChanged, 'crypto-specific')]: storyCopy['en-US']['crypto-specific'],
-    [REASON(IDS.marketStateRegimeChanged)]: 'Sent only when the market state changes.',
+    // 市场状态两条通知的句子归能力包 i18n。
+    ...marketStateNotificationCopy['en-US'],
 
     [TITLE(IDS.calendarEventUpcoming)]: 'A calendar event starts soon',
     [BODY(IDS.calendarEventUpcoming)]: 'A reminder at the lead time you set: a calendar event is about to start.',
