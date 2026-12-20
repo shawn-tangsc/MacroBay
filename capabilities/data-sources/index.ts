@@ -72,6 +72,12 @@ export { normalizePublishedAt, stripCdata, stripHtmlFragments } from './applicat
 export { createRawRecordStore } from './application/rawRecordStore'
 export type { SourceCollectionCounts, SourceCollectionDeps, SourceCollectionResult } from './application/sourceCollectionRun'
 export { EMPTY_SOURCE_COLLECTION_COUNTS, collectSourceOnce } from './application/sourceCollectionRun'
+export type { IntelligencePipelineEnqueueIdentity } from './application/enqueueIntelligencePipelineJobs'
+export { enqueueIntelligencePipelineJobs } from './application/enqueueIntelligencePipelineJobs'
+export type { JobAwareSource, SourceJobOwnership } from './application/sourceJobRegistration'
+export { EMPTY_SOURCE_JOB_OWNERSHIP, needsSourceJob, projectJobRegistration, sourceJobIds } from './application/sourceJobRegistration'
+export type { SourceOwnedJobDefinition, SourceOwnedJobOwnership } from './application/sourceOwnedJobSchedules'
+export { createSourceOwnedJobDefinitions, sourceOwnedJobSourceId, syncSourceOwnedJobSchedules } from './application/sourceOwnedJobSchedules'
 export { resolveRevision } from './application/revisionResolver'
 export { canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from './application/runtimeFingerprint'
 export { resolveSourceCapabilities } from './application/sourceCapabilities'
@@ -143,6 +149,7 @@ export {
   type RawRecordRetentionRun
 } from './retention/rawRecordRetention'
 export type { MarketHistoryRetentionResult, RetainedStore } from './retention/retainedStore'
+export { createMarketHistoryRetention, MARKET_HISTORY_RETENTION_JOB_ID, marketHistoryRetentionPolicy, registerMarketHistoryRetentionJob, type MarketHistoryRetentionSummary } from './retention/marketHistoryRetentionJob'
 
 export * from './contracts/syncRunRecords'
 

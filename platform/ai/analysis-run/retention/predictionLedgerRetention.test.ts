@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { PREDICTION_LEDGER_SHAPE_POLICY, type PredictionLedgerEntry } from '@capabilities/briefing/browser'
+import { PREDICTION_LEDGER_SHAPE_POLICY, type PredictionLedgerEntry } from '../contracts/analysisOutput'
 import { predictionLedgerBudget, predictionLedgerCutoffIso, predictionLedgerRetentionPolicy } from './predictionLedgerRetention'
 
 const dayMs = 24 * 3_600_000

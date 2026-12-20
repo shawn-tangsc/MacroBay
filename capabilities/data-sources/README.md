@@ -138,7 +138,7 @@ capabilities/data-sources/
   `intelligenceRuntimeStateHistoryStorage.ts`（运行态及历史）、`intelligenceTranslationStorage.ts`（翻译存储）、
   `legacyTableRetirement.ts`（旧表退役与对账）；
 - `retention/`：`barRetention.ts`（行情 bar 保留期与截止）、`rawRecordRetention.ts`（原始记录保留目标/日志）、
-  `retainedStore.ts`（可保留存储形状）。
+  `retainedStore.ts`（可保留存储形状）、`marketHistoryRetentionJob.ts`（市场历史保留期执行与唯一每日作业注册）。
 
 ### `ui/`（站点页 + 通用展示件）
 
