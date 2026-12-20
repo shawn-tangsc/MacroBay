@@ -11,7 +11,7 @@
  * - `settings`（S6 quotes 美元/黄金主备格）与 `cards` 随对应批次补；本批不改行为。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { marketWatchSourceEntries } from './sources/entries'
 import { marketWatchNotificationEvents } from './notifications/events'
 export { marketStateRegimeChangedNotificationEvent, marketWatchNotificationEvents } from './notifications/events'
@@ -34,6 +34,7 @@ export type MarketWatchCapabilityManifest = Readonly<{
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
+  analysis?: CapabilityAnalysisDeclaration
 }>
 
 export type MarketWatchSettingDeclaration = Readonly<{
@@ -52,12 +53,16 @@ export type MarketWatchSourceDeclaration = CapabilitySourceEntry
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   id: 'market-watch',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: marketWatchAgentDeclarations,
   notifications: Object.freeze({ events: marketWatchNotificationEvents }),
+  /** 分析钩子槽位贡献（`analysis/hooks.ts`）；第 2 类各批次按能力填入槽位。 */
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketWatchAnalysisHookContributions' })
+  }),
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
     Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const }),

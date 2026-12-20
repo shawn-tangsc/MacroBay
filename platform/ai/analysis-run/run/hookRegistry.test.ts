@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisCapabilityHooks } from '../contracts/hooks'
-import { AnalysisHookAmbiguousError, AnalysisTriggerOriginAmbiguousError, createAnalysisHookRegistry } from './hookRegistry'
+import { AnalysisHookAmbiguousError, AnalysisTriggerOriginAmbiguousError, createAnalysisHookRegistry, mergeAnalysisHookSlots } from './hookRegistry'
 
 const hooksOf = (analysisId: string, triggerKey: string): AnalysisCapabilityHooks => ({
   capabilityId: 'demo',
@@ -94,7 +94,7 @@ describe('AnalysisHookRegistry', () => {
       selfReview: () => ({ verdict: 'pass' }),
       caveats: () => [{ code: 'caveat-a', availableFactIds: ['f1'] }],
       contextMetrics: () => [{ code: 'metric-a', factIds: ['f1'] }],
-      readableNames: () => ({ domain: { 'zh-CN': '宏观', 'en-US': 'Macro' } }),
+      readableNames: () => ({ domain: { macro: { 'zh-CN': '宏观', 'en-US': 'Macro' } } }),
       profiles: [{ id: 'profile-a', triggerKeys: ['manual.'] }],
       dialogue: { profiles: ['profile-a'] },
       agentRole: () => ({ agentId: 'agent-a', allowedTools: ['tool-a'] })
@@ -102,5 +102,27 @@ describe('AnalysisHookRegistry', () => {
     const found = registry.definitions()[0]!
     expect(found.profiles).toHaveLength(1)
     expect(found.dialogue?.profiles).toEqual(['profile-a'])
+  })
+
+  it('能力贡献的槽位按同身份并入基础钩子；身份不一致拒绝', () => {
+    const base = hooksOf('market-state', 'signal.market-state.x')
+    const merged = mergeAnalysisHookSlots(base, {
+      capabilityId: 'demo',
+      analysisKind: 'market',
+      analysisId: 'market-state',
+      slots: {
+        triggerKeys: [{ prefix: 'signal.market-state.', category: 'market-state' }],
+        caveats: () => [{ code: 'demo-caveat' }]
+      }
+    })
+    expect(merged.triggerKeys).toEqual([{ prefix: 'signal.market-state.', category: 'market-state' }])
+    expect(merged.capabilityId).toBe('demo')
+    expect(merged.capabilityId === 'demo' && merged.analysisId).toBe('market-state')
+    expect(() => mergeAnalysisHookSlots(base, {
+      capabilityId: 'demo',
+      analysisKind: 'market',
+      analysisId: 'other',
+      slots: {}
+    })).toThrow(/analysis-hook-contribution-mismatch/u)
   })
 })

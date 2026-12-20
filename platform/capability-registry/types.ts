@@ -124,6 +124,14 @@ export type CapabilityTextsDeclaration = Readonly<{
 }>
 
 /**
+ * 能力分析钩子声明：包的 `analysis/hooks.ts` 导出 `readonly AnalysisCapabilityHookContribution[]`，
+ * 生成器按此聚合出 `capabilities/generated/capabilityAnalysisHooks.ts`（平台不 import 能力）。
+ */
+export type CapabilityAnalysisDeclaration = Readonly<{
+  hooks: CapabilityModuleRef
+}>
+
+/**
  * 能力包设置界面的声明（设计 §3.4.4）：
  * - `component` 必须位于本包 `./settings/` 下且文件真实存在；
  * - `sources` 可选：缺省＝非源项类设置（AI/处理设置、提醒、日报设置等）；给了则只能引用
@@ -152,6 +160,7 @@ export interface CapabilityManifest {
   jobs?: readonly CapabilityJobDeclaration[]
   texts?: CapabilityTextsDeclaration
   notifications?: CapabilityNotificationsDeclaration
+  analysis?: CapabilityAnalysisDeclaration
 }
 
 /**

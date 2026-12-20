@@ -16,3 +16,11 @@
 ## 过渡态（到期 A9）
 
 A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts`）改为向 `createAnalysisRunEngine` 注入 `AnalysisRunDriver` 领域回调（运行生命周期/认领/车道/失败收尾/持久化壳都在平台），并由产品装配把当前 `market`/`news` 适配 hooks 真实注册进 `AnalysisHookRegistry`；产品侧只剩领域回调。该适配器**是过渡态**，必须在 **A9 收口前删干净**，产品最终只留展示/读投影与公共入口挂载（§4.1 最终守卫：产品 `service/intelligence/analysis/` 不存在、`service/**` 不出现 `analysisOrchestrator`/`analysisRun*`/`*Trigger*.ts`）。到期断言：`boundary.test.ts` 断言产品适配器仍走平台引擎并注册 hooks；A9 删除整个产品 `analysis/` 目录后此断言随之失效、由最终守卫改为 0。
+
+## 能力钩子交付契约（第 2 类）
+
+- **能力侧文件**：`capabilities/<name>/analysis/hooks.ts` 导出 `readonly AnalysisCapabilityHookContribution[]`（建议命名 `<camel>AnalysisHookContributions`）。每条贡献的身份是 `{ capabilityId, analysisKind, analysisId }`，槽位在 `slots` 里按 `AnalysisCapabilityHookSlots` 填写。
+- **公开声明**：能力在 `capability.manifest.ts` 写 `analysis: { hooks: { module: './analysis/hooks.ts', export: '<导出名>' } }`，并在包公开入口 `index.ts` 转出该数组。生成器校验模块存在并生成 `capabilities/generated/capabilityAnalysisHooks.ts`（`capabilityAnalysisHookContributions`）。
+- **平台不 import 能力/产品**：`AnalysisHookRegistry` 只接收完整 `AnalysisCapabilityHooks`。产品装配读生成物，用 `mergeAnalysisHookSlots(base, contribution)` 把同身份的槽位并入对应基础钩子后再 `register`；身份不一致直接拒绝。平台注册表不内置能力清单，也不读生成物。
+- **第一批槽位**：`triggerKeys` / `readableNames` / `caveats` / `profiles` / `dialogue` / `agentRole`（exemplar：`capabilities/market-watch/analysis/hooks.ts`）；`contentChecks` / `selfReview` / `decideRun` / `contextMetrics` 随后按能力批次接；`buildPrompt` / `buildSnapshot` / `validateOutput` 仍是能力必须补齐的基础钩子。
+- **槽位消费**：触发来源由 `registry.triggerOriginOf(input)` 按 `triggerKeys` 最长前缀解析（自定义 `triggerOrigin` 优先，冲突 fail-closed）；其余槽位由运行器/读侧在调用基础钩子时从合并后的钩子读取。

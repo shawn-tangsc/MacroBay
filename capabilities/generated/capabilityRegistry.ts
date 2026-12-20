@@ -832,7 +832,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 6,
+      "version": 7,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -958,6 +958,12 @@ export const capabilityRegistry = [
       ],
       "texts": {
         "module": "./i18n/index.ts"
+      },
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "marketWatchAnalysisHookContributions"
+        }
       }
     }
   },

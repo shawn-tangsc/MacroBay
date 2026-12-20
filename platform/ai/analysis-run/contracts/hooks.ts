@@ -46,7 +46,7 @@ export type AnalysisPromptSection = Readonly<{ id: string; text: string }>
 
 /** 可读名表：类别（metric/domain/caveat…）→ 词条键 → 语言 → 读者名。平台只渲染，不认识任何词条。 */
 export type AnalysisReadableName = Readonly<Record<string, string>>
-export type AnalysisReadableNames = Readonly<Record<string, AnalysisReadableName>>
+export type AnalysisReadableNames = Readonly<Record<string, Readonly<Record<string, AnalysisReadableName>>>>
 export type AnalysisVocabulary = AnalysisReadableNames
 
 /** 能力给平台的提示词材料；共用护栏、事实/引用渲染、消息外壳由平台骨架拼。 */
@@ -183,22 +183,7 @@ export type AnalysisWorkRecordContext<TOutput = unknown> = AnalysisRunContext & 
  *
  * 平台运行器只调用这些方法，不 import 能力/产品、不内置能力清单；领域规则与文案都留在钩子实现里。
  */
-export type AnalysisCapabilityHooks<TOutput = unknown> = Readonly<{
-  capabilityId: string
-  analysisKind: string
-  analysisId: string
-  /** ① 触发门闸：不认领返回 undefined。 */
-  matchTrigger(input: AnalysisTriggerInput): AnalysisTriggerMatch | undefined
-  /** ② profile / 题面 / 切片 / skill 材料。 */
-  buildPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec>
-  /** ③ 调本能力公开读口组装证据；冻结/哈希/落库归平台。 */
-  buildSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot>
-  /** ④ 输出领域校验 + 证据引用规则。 */
-  validateOutput(input: AnalysisValidateContext): AnalysisValidationVerdict<TOutput> | Promise<AnalysisValidationVerdict<TOutput>>
-  /** ⑤ 结论与推送文案（只产内容，不发送）。 */
-  buildConclusion?(input: AnalysisConclusionContext<TOutput>): AnalysisConclusionHook | undefined
-  /** ⑥ work record 内容（写由平台 agent-hall 做）。 */
-  buildWorkRecord?(input: AnalysisWorkRecordContext<TOutput>): AnalysisWorkRecordHook | undefined
+export type AnalysisCapabilityHookSlots<TOutput = unknown> = Readonly<{
   /** ⑦ 触发键前缀表：平台按最长前缀解析 triggerOrigin。 */
   triggerKeys?: readonly AnalysisTriggerKeyDeclaration[]
   /** 自定义触发来源分类（优先于 triggerKeys 声明）。 */
@@ -228,6 +213,40 @@ export type AnalysisCapabilityHooks<TOutput = unknown> = Readonly<{
   /** 本分析档的署名角色与可用工具声明。 */
   agentRole?(input: AnalysisRunContext): AnalysisAgentRole | undefined | Promise<AnalysisAgentRole | undefined>
 }>
+
+export type AnalysisCapabilityHooks<TOutput = unknown> = AnalysisCapabilityHookSlots<TOutput> & Readonly<{
+  capabilityId: string
+  analysisKind: string
+  analysisId: string
+  /** ① 触发门闸：不认领返回 undefined。 */
+  matchTrigger(input: AnalysisTriggerInput): AnalysisTriggerMatch | undefined
+  /** ② profile / 题面 / 切片 / skill 材料。 */
+  buildPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec>
+  /** ③ 调本能力公开读口组装证据；冻结/哈希/落库归平台。 */
+  buildSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot>
+  /** ④ 输出领域校验 + 证据引用规则。 */
+  validateOutput(input: AnalysisValidateContext): AnalysisValidationVerdict<TOutput> | Promise<AnalysisValidationVerdict<TOutput>>
+  /** ⑤ 结论与推送文案（只产内容，不发送）。 */
+  buildConclusion?(input: AnalysisConclusionContext<TOutput>): AnalysisConclusionHook | undefined
+  /** ⑥ work record 内容（写由平台 agent-hall 做）。 */
+  buildWorkRecord?(input: AnalysisWorkRecordContext<TOutput>): AnalysisWorkRecordHook | undefined
+}>
+
+/**
+ * 能力侧先交付的槽位贡献（第 2 类批次）：平台不 import 能力，能力在
+ * `capabilities/<name>/analysis/hooks.ts` 导出 `readonly AnalysisCapabilityHookContribution[]`，
+ * 由生成物 `capabilityAnalysisHooks.ts` 汇总，产品装配在得到对应基础钩子后合并。
+ * 贡献对象身份必须与基础钩子一致，合并后身份与基础钩子以基础为准。
+ */
+export type AnalysisCapabilityHookContribution<TOutput = unknown> = Readonly<{
+  capabilityId: string
+  analysisKind: string
+  analysisId: string
+  slots: AnalysisCapabilityHookSlots<TOutput>
+}>
+
+/** 能力 `analysis/hooks.ts` 导出数组的统一形状。 */
+export type AnalysisCapabilityHookSet<TOutput = unknown> = readonly AnalysisCapabilityHookContribution<TOutput>[]
 
 export type AnalysisHookMatch = Readonly<{
   hooks: AnalysisCapabilityHooks

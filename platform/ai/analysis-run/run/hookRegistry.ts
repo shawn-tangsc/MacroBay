@@ -1,5 +1,6 @@
 import type {
   AnalysisCapabilityHooks,
+  AnalysisCapabilityHookContribution,
   AnalysisHookMatch,
   AnalysisHookRegistry,
   AnalysisTriggerOrigin,
@@ -22,6 +23,22 @@ export class AnalysisTriggerOriginAmbiguousError extends Error {
     this.name = 'AnalysisTriggerOriginAmbiguousError'
     this.candidates = candidates
   }
+}
+
+/** 把能力贡献的槽位并入同身份的基础钩子；身份不一致直接拒绝，防止挂错档。 */
+export function mergeAnalysisHookSlots<TOutput>(
+  base: AnalysisCapabilityHooks<TOutput>,
+  contribution: AnalysisCapabilityHookContribution<TOutput>
+): AnalysisCapabilityHooks<TOutput> {
+  if (base.capabilityId !== contribution.capabilityId
+    || base.analysisKind !== contribution.analysisKind
+    || base.analysisId !== contribution.analysisId) {
+    throw new Error(
+      `analysis-hook-contribution-mismatch: ${contribution.capabilityId}/${contribution.analysisKind}/${contribution.analysisId}`
+      + ` vs ${base.capabilityId}/${base.analysisKind}/${base.analysisId}`
+    )
+  }
+  return { ...base, ...contribution.slots }
 }
 
 export function createAnalysisHookRegistry(): AnalysisHookRegistry {

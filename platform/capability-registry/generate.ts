@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
 import {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
-  renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
+  renderCapabilityAnalysisHooksFile, renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from './render'
 import { CapabilityRegistryValidationError, validateCapabilityManifests } from './validate'
 import { auditSourceRegistries, type CalendarFeedView, type CatalogView, type ProviderSourceView } from './sourceAudit'
@@ -18,6 +18,8 @@ export const CAPABILITY_SETTINGS_LOADERS_PATH = 'capabilities/generated/capabili
 export const CAPABILITY_SURFACE_LOADERS_PATH = 'capabilities/generated/capabilitySurfaceLoaders.ts'
 /** 能力包工作记录 actor 声明汇总（按主代理人顺序排）。 */
 export const CAPABILITY_WORK_LOG_ACTORS_PATH = 'capabilities/generated/capabilityWorkLogActors.ts'
+/** 能力分析钩子贡献汇总（各能力 `analysis.hooks` 声明）。 */
+export const CAPABILITY_ANALYSIS_HOOKS_PATH = 'capabilities/generated/capabilityAnalysisHooks.ts'
 /** 源项条目聚合（各能力 manifest.sources 投影出 catalog 与 provider 源项段）。 */
 export const CAPABILITY_SOURCE_REGISTRY_PATH = 'capabilities/generated/sourceRegistry.ts'
 /** 能力工具元数据与懒加载 handler 的生成物（§4.1.4.1）。 */
@@ -29,6 +31,7 @@ export interface BuildCapabilityRegistryResult {
   settingsLoadersContent: string
   surfaceLoadersContent: string
   workLogActorsContent: string
+  analysisHooksContent: string
   sourceRegistryContent: string
   capabilityToolsContent: string
 }
@@ -43,6 +46,7 @@ export interface GenerateCapabilityRegistryResult {
   settingsLoadersFilePath: string
   surfaceLoadersFilePath: string
   workLogActorsFilePath: string
+  analysisHooksFilePath: string
   sourceRegistryFilePath: string
   capabilityToolsFilePath: string
   changed: boolean
@@ -162,6 +166,7 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     settingsLoadersContent: renderCapabilitySettingsLoadersFile(capabilities),
     surfaceLoadersContent: renderCapabilitySurfaceLoadersFile(capabilities),
     workLogActorsContent: renderCapabilityWorkLogActorsFile(capabilities),
+    analysisHooksContent: renderCapabilityAnalysisHooksFile(capabilities),
     sourceRegistryContent: renderSourceRegistryFile(capabilities),
     capabilityToolsContent: renderCapabilityToolsFile(capabilities)
   }
@@ -175,12 +180,13 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
 export async function generateCapabilityRegistry(
   options: GenerateCapabilityRegistryOptions
 ): Promise<GenerateCapabilityRegistryResult> {
-  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(options.workspaceRoot)
+  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, analysisHooksContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(options.workspaceRoot)
   const outputDir = options.outputDir ?? join(options.workspaceRoot, 'capabilities/generated')
   const filePath = resolve(outputDir, 'capabilityRegistry.ts')
   const settingsLoadersFilePath = resolve(outputDir, 'capabilitySettingsLoaders.ts')
   const surfaceLoadersFilePath = resolve(outputDir, 'capabilitySurfaceLoaders.ts')
   const workLogActorsFilePath = resolve(outputDir, 'capabilityWorkLogActors.ts')
+  const analysisHooksFilePath = resolve(outputDir, 'capabilityAnalysisHooks.ts')
   const sourceRegistryFilePath = resolve(outputDir, 'sourceRegistry.ts')
   const capabilityToolsFilePath = resolve(outputDir, 'capabilityTools.ts')
   mkdirSync(dirname(filePath), { recursive: true })
@@ -194,6 +200,7 @@ export async function generateCapabilityRegistry(
   const loadersChanged = writeIfChanged(settingsLoadersFilePath, settingsLoadersContent)
   const surfaceLoadersChanged = writeIfChanged(surfaceLoadersFilePath, surfaceLoadersContent)
   const workLogActorsChanged = writeIfChanged(workLogActorsFilePath, workLogActorsContent)
+  const analysisHooksChanged = writeIfChanged(analysisHooksFilePath, analysisHooksContent)
   const sourceRegistryChanged = writeIfChanged(sourceRegistryFilePath, sourceRegistryContent)
   const capabilityToolsChanged = writeIfChanged(capabilityToolsFilePath, capabilityToolsContent)
   return {
@@ -201,9 +208,10 @@ export async function generateCapabilityRegistry(
     settingsLoadersFilePath,
     surfaceLoadersFilePath,
     workLogActorsFilePath,
+    analysisHooksFilePath,
     sourceRegistryFilePath,
     capabilityToolsFilePath,
-    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged || sourceRegistryChanged || capabilityToolsChanged,
+    changed: registryChanged || loadersChanged || surfaceLoadersChanged || workLogActorsChanged || analysisHooksChanged || sourceRegistryChanged || capabilityToolsChanged,
     capabilityIds: capabilities.map((entry) => entry.capabilityId)
   }
 }

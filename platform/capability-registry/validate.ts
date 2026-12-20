@@ -341,6 +341,20 @@ export function validateCapabilityManifests(
       }
     }
 
+    if (manifest.analysis !== undefined) {
+      if (!isRecord(manifest.analysis) || !isRecord(manifest.analysis.hooks)) {
+        add(`${label}: analysis 必须是 { hooks: { module, export } }`)
+      } else {
+        const hooksRef = manifest.analysis.hooks
+        if (!nonEmptyString(hooksRef.module) || !hooksRef.module.startsWith('./') || hooksRef.module.includes('..')) {
+          add(`${label}: analysis.hooks.module 必须是包内相对路径（./...）`)
+        }
+        if (!nonEmptyString(hooksRef.export)) add(`${label}: analysis.hooks.export 不能为空`)
+        const problem = moduleFileProblem(directory, hooksRef, `${label} analysis.hooks`)
+        if (problem !== undefined) add(problem)
+      }
+    }
+
     if (manifest.settings !== undefined) {
       if (!Array.isArray(manifest.settings)) {
         add(`${label}: settings 必须是数组`)
