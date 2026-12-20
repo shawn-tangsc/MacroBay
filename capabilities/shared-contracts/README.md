@@ -36,6 +36,8 @@
 | `analysisDomainObservation.ts` | 公共只读语义：查询状态闭集、分析域闭集、单域观测与合并/兜底（briefing 契约与各能力/产品域投影共用） | `MARKET_ANALYSIS_QUERY_STATES`、`MarketAnalysisQueryState`、`AnalysisDomain`、`MarketAnalysisDomainObservation`、`observation`、`mergeDomainObservation`、`safeProject` |
 | `analysisFact.ts` | 不绑定产品域的分析事实构造器（domain 参数化，全仓唯一实现） | `fact` |
 | `safeQuery.ts` | 只读查询的安全包装：读失败收敛为 `undefined` | `safeQuery` |
+| `asOfVisibility.ts` | 公共只读「截至」语义：可见性判据、时间窗归一化与上限裁剪；ISO 时刻判据转出平台 `isoTimeOrder`，caveat 词表由调用方注入（不内置能力词表） | `compareIsoTime`、`isVisibleAsOf`、`isValidIsoTime`、`normalizeTimeWindow`、`normalizeMaxItems`、`isWithinEventTimeWindow`、`VISIBLE_AT`、`TimeBoundQueryInput`、`TimeWindowCaveatCodes`、`NormalizedTimeWindow` |
+| `evidenceSnapshotBuilder.ts` | 公共只读「证据组装」：按 `asOf` 可见性组装证据引用与摘录；读口契约版本号与摘录哈希由调用方注入（不引 `node:crypto`，保持渲染层可引） | `buildEvidenceRef`、`buildEvidenceExcerpt`、`EvidenceRefInput`、`EvidenceExcerptInput` |
 | `analysisSessionProfile.test.ts` | 档位形状守卫 | — |
 | `signalAnalysisBadge.test.ts` | 徽章状态/原因域与闭集守卫 | — |
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { canonicalJsonHash } from '@platform/ai/product-tools/productAgentToolHash'
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '@capabilities/intelligence/browser'
+import { MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION } from '@capabilities/intelligence/browser'
 import { buildEvidenceExcerpt, buildEvidenceRef } from './evidenceSnapshotBuilder'
 
 function sampleItem(overrides: Partial<IntelligenceItem> = {}): IntelligenceItem {
@@ -23,27 +24,25 @@ function sampleItem(overrides: Partial<IntelligenceItem> = {}): IntelligenceItem
   }
 }
 
-describe('evidenceSnapshotBuilder', () => {
-  it('builds stable evidence refs with renderer-safe summaries', () => {
+/**
+ * 旧路径是兼容薄壳：组装/脱敏/可见性行为断言已随机制迁到
+ * `capabilities/shared-contracts/evidenceSnapshotBuilder.test.ts`（夹具绑定）；这里只核对壳注入了
+ * 本读口的契约版本号与 `node:crypto` 规范化哈希。
+ */
+describe('evidenceSnapshotBuilder shell binds schema version and excerpt hashing', () => {
+  it('stamps the read-model schema version and hashes the rendered summary', () => {
     const ref = buildEvidenceRef({ item: sampleItem(), asOf: '2026-07-08T10:00:00.000Z' })
-    expect(ref).toMatchObject({
-      evidenceRefId: 'item-1',
-      sourceId: 'binance-announcements',
-      visibleAt: '2026-07-08T09:00:00.000Z',
-      rendererSafeSummary: expect.stringContaining('[REDACTED]')
-    })
-    expect(ref?.rendererSafeSummary).not.toContain('secret-value')
+    expect(ref?.schemaVersion).toBe(MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION)
+    expect(ref?.excerptHash).toBe(
+      canonicalJsonHash({
+        summary: ref!.rendererSafeSummary,
+        detectedAt: ref!.detectedAt,
+        sourceId: ref!.sourceId
+      }).sha256
+    )
   })
 
-  it('rejects evidence with visibleAt after asOf', () => {
-    const ref = buildEvidenceRef({
-      item: sampleItem({ detectedAt: '2026-07-08T11:00:00.000Z' }),
-      asOf: '2026-07-08T10:00:00.000Z'
-    })
-    expect(ref).toBeNull()
-  })
-
-  it('bounds excerpt length and omits raw payload fields', () => {
+  it('forwards the excerpt query with the same binding', () => {
     const excerpt = buildEvidenceExcerpt({
       item: sampleItem({ summary: 'x'.repeat(800) }),
       asOf: '2026-07-08T10:00:00.000Z',
@@ -51,6 +50,7 @@ describe('evidenceSnapshotBuilder', () => {
     })
 
     expect(excerpt?.excerpt?.length).toBeLessThanOrEqual(100)
-    expect(excerpt?.evidenceRef.caveats).not.toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.evidenceNotVisibleAsOf)
+    expect(excerpt?.evidenceRef.schemaVersion).toBe(MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION)
+    expect(excerpt?.evidenceRef.excerptHash).toEqual(expect.any(String))
   })
 })
