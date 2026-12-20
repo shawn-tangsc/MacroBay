@@ -21,10 +21,10 @@ import {
   createFundingRateHistoryRefreshService,
   createFundingRateHistorySqliteStore,
   createOpenInterestRefreshService,
-  createPerpetualPositioningSqliteStore
+  createPerpetualPositioningSqliteStore,
+  createSignalledFundingSignFlipRefresh,
+  createSignalledOpenInterestRefresh
 } from '@capabilities/derivatives'
-import { createSignalledOpenInterestRefresh } from './signals/openInterestSignalNotifier'
-import { createSignalledFundingSignFlipRefresh } from './signals/fundingSignFlipNotifier'
 import { queryOpenInterestHistoryAsync } from './public-query/openInterestHistoryQuery'
 import { queryFundingRateHistoryAsync } from './public-query/fundingRateHistoryQuery'
 import { etfFlowAnomalyHandoff, notifyEtfCapitalFlowUpdates, notifyStablecoinCapitalUpdate } from '@capabilities/funds-ledger'

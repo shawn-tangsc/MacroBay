@@ -7,7 +7,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 
 import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
-import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
+import { buildOpenInterestSignalRequest } from '@capabilities/derivatives'
 
 /**
  * 合并的**结果**，不是参数：同一规则、时间不同 → 一条记录；窗口外 → 新开一行。

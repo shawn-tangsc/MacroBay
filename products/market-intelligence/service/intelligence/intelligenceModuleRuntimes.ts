@@ -37,9 +37,7 @@ import { createNewsSentimentAnalysisPorts } from './news-sentiment/newsSentiment
 import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
 import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from '@capabilities/intelligence'
 import { newsSentimentEventTriggers } from '@capabilities/intelligence'
-import { createNewsSentimentSignalQuery } from '@capabilities/intelligence'
-import { newsSentimentSignalReaders } from './signals/newsSentimentSignalReaders'
-import { newsSentimentEscalationHandoff } from './signals/newsSentimentEscalationHandoff'
+import { createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSentimentSignalReaders } from '@capabilities/intelligence'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from './application/intelligencePipeline'

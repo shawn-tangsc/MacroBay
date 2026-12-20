@@ -90,6 +90,7 @@ export * from './divergence/marketDivergenceQuery'
 export * from './divergence/priceLegReading'
 export * from './signals/marketStateRelativeStrength'
 export * from './signals/marketStateSharpMove'
+export * from './signals/marketStateOutsideState'
 export * from './analysis/analysisSchedulePolicy'
 export * from './analysis/marketReactionEvidencePolicy'
 
@@ -105,6 +106,7 @@ export * from './store/marketStateStepNames'
 export * from './store/marketStateWorkLogContentOfRun'
 export * from './store/marketStateRuleWorkLogContent'
 export * from './jobs/marketStateWeeklyRegimeJob'
+export * from './jobs/marketStateWeeklyRegimeRuntime'
 
 /* A4（分析归能力包）：子鼠两档题面与 profile、背离一致性、预测核验服务、周档到期与预测。
  * 均可纯函数执行，不依赖产品编排；渲染侧同一份经 `browser.ts` 转出。 */
@@ -145,6 +147,7 @@ export * from './signals/attachMarketStateSignals'
 export * from './signals/marketStateNotifiers'
 export * from './signals/marketStateRegimeNotification'
 export * from './signals/marketStateNotificationWiring'
+export * from './signals/marketStateNotificationPhase'
 
 export { marketWatchAgentRoles } from './agents/roles'
 

@@ -75,9 +75,10 @@ import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader 
 import { attachModuleSignals, type SignalAnalysisReader } from '../signals/attachModuleSignals'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import type { ModuleSignal } from '@capabilities/briefing/browser'
-import type { ModuleSignalProducer } from '../signals/moduleSignalQuery'
+import type { ModuleSignal, ModuleSignalModuleId } from '@capabilities/briefing/browser'
+import type { ModuleSignalProducer as SharedModuleSignalProducer } from '@capabilities/shared-contracts'
 import { createPriceLegReader } from '@capabilities/market-watch/browser'
+type ModuleSignalProducer = SharedModuleSignalProducer<ModuleSignalModuleId>
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
 import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'

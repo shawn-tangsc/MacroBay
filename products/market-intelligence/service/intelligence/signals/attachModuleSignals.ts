@@ -1,9 +1,12 @@
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/browser'
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '@capabilities/intelligence/browser'
-import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
+import { isCanonicalSignalTime, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCardPolicy'
-import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
+import { createFundingSignFlipSignalQuery, createOpenInterestSignalQuery } from '@capabilities/derivatives/browser'
+import { createEtfFlowAnomalySignalQuery } from '@capabilities/funds-ledger/browser'
+import { createCalendarSignalQuery } from '@capabilities/event-watch/browser'
+import type { ModuleSignalProducer as SharedModuleSignalProducer } from '@capabilities/shared-contracts'
 import { createCapitalStablecoinSignalQuery } from '@capabilities/funds-ledger'
 import { createFearGreedSignalQuery } from '@capabilities/sentiment'
 import { createUstRatesSignalQuery } from '@capabilities/macro-research/browser'
@@ -21,6 +24,8 @@ import {
 } from '@platform/ai/analysis-run/run/attachModuleSignals'
 
 export type { SignalAnalysisReader }
+
+type ModuleSignalProducer = SharedModuleSignalProducer<ModuleSignalModuleId>
 
 /**
  * The two readers behind `queryModuleSignals`, kept out of the public-query file.

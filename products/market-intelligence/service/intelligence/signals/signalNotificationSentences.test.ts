@@ -14,7 +14,7 @@ import { marketIntelligenceProductNotifications } from '../../../productNotifica
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignalRequest } from '@capabilities/funds-ledger'
-import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
+import { buildOpenInterestSignalRequest } from '@capabilities/derivatives'
 import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 
 /**

@@ -1,18 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const { judgeSpy } = vi.hoisted(() => ({ judgeSpy: vi.fn() }))
-
-// 判据本体替身：**只为数调用次数**，判定逻辑仍走真的那一份（不复制阈值）。
-vi.mock('@capabilities/market-watch/browser', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@capabilities/market-watch/browser')>()
-  return {
-    ...actual,
-    judgeMarketStateLegRecovery: (tick: Parameters<typeof actual.judgeMarketStateLegRecovery>[0]) => {
-      judgeSpy(tick)
-      return actual.judgeMarketStateLegRecovery(tick)
-    }
-  }
-})
+import { describe, expect, it } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
@@ -25,9 +11,10 @@ import {
 /**
  * 一拍的通知相位：腿状态与相对强弱换人从**同一个 tick**、经同一次胶水出去。
  *
- * 用例守四件事（缺一件这条相位就是「写了、没人调」）：
+ * 判据调用次数由能力包 `marketStateNotificationPhase.test.ts` 守（相位本体在 `market-watch`）；
+ * 这里守接线后的结果（缺一件这条相位就是「写了、没人调」）：
  *
- * 1. **每拍调判据一次**——判据不是死代码，tick 到它就调它；
+ * 1. **每拍判一次并落地**——落到库里的腿状态与桶是这一拍；
  * 2. **两条键形**与平台声明逐字一致：`market-state-leg:{leg}:{variant}:{sinceBucket}`、
  *    `relative-strength:{a}-{b}@{bucket}`；
  * 3. 同一批喂两遍只提交一次（进程内 `seen`），跨重启由平台键兜住；
@@ -64,19 +51,13 @@ function runner(options: Readonly<{
   return { run: createSignalScanRunner(deps), submitted, landed }
 }
 
-beforeEach(() => judgeSpy.mockClear())
-
 describe('market-state notification phase', () => {
-  it('calls the leg-status judge once per tick and lands what it judged', async () => {
+  it('lands what the judge judged with this tick’s bucket', async () => {
     const { run, landed } = runner()
     await run()
-    expect(judgeSpy).toHaveBeenCalledTimes(1)
     // 五条腿都在这一拍判了 → 五条都落 readable，桶是这一拍。
     expect(landed).toHaveLength(5)
     expect(landed.every(entry => entry.bucket === BUCKET && entry.updatedAt === ASOF)).toBe(true)
-    await run()
-    // 第二拍再调一次：判据跟着 tick 走，不是只跑一次就停。
-    expect(judgeSpy).toHaveBeenCalledTimes(2)
   })
 
   it('lands a missing leg with its reason, and never lands the real index as a missing leg', async () => {
@@ -125,7 +106,6 @@ describe('market-state notification phase', () => {
       }
     })
     await run()
-    expect(judgeSpy).not.toHaveBeenCalled()
     expect(submitted).toEqual([])
   })
 })
