@@ -32,6 +32,18 @@ const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
   { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
 ])
+/**
+ * 戌狗的四段标题（用户 2026-12-07 定稿）：持仓与价格 / 费率与拥挤 / 环境与接下来盯什么 / 操作建议。
+ *
+ * 2026-12-21 B4-3 领域规则回能力线：原定义在产品 `analysisSessionDialoguePrototype`，
+ * 本能力包补一份同字声明（产品旧定义待殿开发删壳/改为引用本入口）。与盘口那套不同：
+ * 持仓看 24 小时变化、费率看结算点到下一个，第一段开头要答「谁在推」。
+ */
+export const positioningNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '持仓与价格', judgement: '费率与拥挤', expectation: '环境与接下来盯什么', plan: '操作建议' }),
+  'en-US': Object.freeze({ previous: 'Open interest and price', judgement: 'Funding and crowding', expectation: 'Backdrop and what to watch', plan: 'What to do' })
+})
+
 export const positioningProfile: SessionProfile = Object.freeze({
   id: 'positioning',
   // `subjects`：持仓与价格这两条腿只许引用 BTC / ETH——同一族 metric 还有代币化纳指（QQQUSDT）。

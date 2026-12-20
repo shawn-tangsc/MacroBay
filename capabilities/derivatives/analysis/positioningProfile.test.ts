@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { positioningProfile } from './positioningProfile'
+import { positioningNarrativeSectionLabels, positioningProfile } from './positioningProfile'
 
 /**
  * A5：持仓 profile 随包后的包内守卫（配置不变式）。
@@ -44,5 +44,12 @@ describe('derivatives positioning profile (A5)', () => {
     expect(positioningProfile.planQuestionId).toBe('plan')
     expect(positioningProfile.chipQuestionId).toBe('chip')
     expect(positioningProfile.summaryFrom).toBe('previous')
+  })
+
+  it('keeps the domain-owned four section labels in both languages (B4-3)', () => {
+    expect(positioningNarrativeSectionLabels).toEqual({
+      'zh-CN': { previous: '持仓与价格', judgement: '费率与拥挤', expectation: '环境与接下来盯什么', plan: '操作建议' },
+      'en-US': { previous: 'Open interest and price', judgement: 'Funding and crowding', expectation: 'Backdrop and what to watch', plan: 'What to do' }
+    })
   })
 })
