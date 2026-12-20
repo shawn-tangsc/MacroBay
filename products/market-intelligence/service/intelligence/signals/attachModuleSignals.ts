@@ -2,7 +2,7 @@ import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilitie
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '@capabilities/intelligence/browser'
 import { isCanonicalSignalTime, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from './moduleSignalEvidence'
-import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCardPolicy'
+import { sentimentOptionsCardPolicy } from '@capabilities/sentiment'
 import { createFundingSignFlipSignalQuery, createOpenInterestSignalQuery } from '@capabilities/derivatives/browser'
 import { createEtfFlowAnomalySignalQuery } from '@capabilities/funds-ledger/browser'
 import { createCalendarSignalQuery } from '@capabilities/event-watch'

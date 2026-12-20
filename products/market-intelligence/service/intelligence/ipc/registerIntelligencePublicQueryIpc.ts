@@ -36,7 +36,7 @@ import {
 import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives'
 import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '@capabilities/market-watch/browser'
-import { isValidTimeZone } from '../public-query/sentimentOptionsCardPolicy'
+import { isValidTimeZone } from '@capabilities/sentiment'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import type { ModuleSignalRead } from '@capabilities/briefing/browser'
 import {
