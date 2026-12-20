@@ -1,10 +1,10 @@
 import { describeRequestRefusal } from './marketAnalysisRequestRefusal'
-import { marketAnalysisLatestAttemptFields } from './marketAnalysisLatestAttemptFields'
+import { marketAnalysisLatestAttemptFields } from '@platform/ai/analysis-run/read/marketAnalysisLatestAttemptFields'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
-import { pageRejectionDetail } from './marketAnalysisTimelinePageRejection'
+import { pageRejectionDetail } from '@platform/ai/analysis-run/read/marketAnalysisTimelinePageRejection'
 import { sanitizeDetail, sanitizePage, sanitizeSettings } from './marketAnalysisTimelineSanitizers'
-import { isCanonicalTime, isExactRecord, isText } from './marketAnalysisSanitizerPrimitives'
-import { listUnavailable, readFailureReason, unavailable, type MarketAnalysisTimelineListUnavailable, type MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
+import { isCanonicalTime, isExactRecord, isText } from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
+import { listUnavailable, readFailureReason, unavailable, type MarketAnalysisTimelineListUnavailable, type MarketAnalysisTimelineReadFailure } from '@platform/ai/analysis-run/read/marketAnalysisTimelineReadFailure'
 import type { MarketAnalysisAttempt, MarketAnalysisTimelineClient } from './marketAnalysisTimelineViews'
 
 // 「渲染层能认哪些触发原因码」随校验器一起搬进了 `marketAnalysisTimelineSanitizers`；

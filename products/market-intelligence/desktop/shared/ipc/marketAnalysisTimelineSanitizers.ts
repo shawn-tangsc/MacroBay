@@ -8,8 +8,8 @@
  */
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '@capabilities/briefing/browser'
-import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
-import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
+import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from '@platform/ai/analysis-run/read/marketAnalysisSummaryWhitelist'
+import { marketAnalysisRunViewFields } from '@platform/ai/analysis-run/read/marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '@capabilities/briefing/browser'
 import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
 import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
@@ -20,10 +20,10 @@ import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } 
 import {
   isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isNullableScalar, isText, isTextArray,
   MAX_TEXT_LENGTH, readReferenceList, readStringList
-} from './marketAnalysisSanitizerPrimitives'
+} from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
 import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
-import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
-import { marketAnalysisTimelinePageFields } from './marketAnalysisTimelinePageFields'
+import { marketAnalysisTimelineEntryFields } from '@platform/ai/analysis-run/read/marketAnalysisTimelineEntryFields'
+import { marketAnalysisTimelinePageFields } from '@platform/ai/analysis-run/read/marketAnalysisTimelinePageFields'
 import { sanitizeBriefingEntries } from './marketAnalysisBriefingSanitizer'
 import { sanitizeBroadcastAttemptEntries, sanitizeBroadcastEntries } from './marketAnalysisBroadcastSanitizer'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
@@ -59,7 +59,7 @@ const MAX_MODEL_LIST_ITEMS = MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionIt
 const MAX_CHANGE_FACTS = 200
 
 /** 设置那一块的判据搬到 `marketAnalysisSettingsSanitizer`（这份文件贴着行数门禁）；调用点不变。 */
-export { sanitizeSettings } from './marketAnalysisSettingsSanitizer'
+export { sanitizeSettings } from '@platform/ai/analysis-run/read/marketAnalysisSettingsSanitizer'
 
 /** 时间轴一页。可选键（如 `briefings`）由 `marketAnalysisTimelinePageFields` 一处登记。 */
 /**

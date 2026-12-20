@@ -1,5 +1,5 @@
 import { marketAnalysisBroadcastTiers, type MarketAnalysisBroadcastAttempt, type MarketAnalysisBroadcastEntry } from './marketAnalysisTimelineViews'
-import { isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isText, isTextArray } from './marketAnalysisSanitizerPrimitives'
+import { isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isText, isTextArray } from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
 
 /**
  * 日历播报那一栏的形状校验：不合法就整体读失败（不静默丢一条）。

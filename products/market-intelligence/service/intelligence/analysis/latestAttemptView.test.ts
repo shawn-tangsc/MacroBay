@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import { marketAnalysisLatestAttemptFields } from '../../../desktop/shared/ipc/marketAnalysisLatestAttemptFields'
+import { marketAnalysisLatestAttemptFields } from '@platform/ai/analysis-run/read/marketAnalysisLatestAttemptFields'
 import { latestAttemptView as platformLatestAttemptView } from '@platform/ai/analysis-run/run/latestAttemptView'
 import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 

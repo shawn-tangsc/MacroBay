@@ -6,7 +6,7 @@ import type { AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry } from '@
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from './analysisTimelineService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { marketAnalysisTimelineEntryFields } from '../../../desktop/shared/ipc/marketAnalysisTimelineEntryFields'
+import { marketAnalysisTimelineEntryFields } from '@platform/ai/analysis-run/read/marketAnalysisTimelineEntryFields'
 import { sanitizePage } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 
 /**

@@ -19,7 +19,7 @@ import {
   type MarketAnalysisTimelineDetail,
   type MarketAnalysisRequestRefusalView, type MarketAnalysisTimelineEntry
 } from '../../shared/ipc/marketAnalysisTimelineClient'
-import type { MarketAnalysisTimelineReadFailure } from '../../shared/ipc/marketAnalysisTimelineReadFailure'
+import type { MarketAnalysisTimelineReadFailure } from '@platform/ai/analysis-run/read/marketAnalysisTimelineReadFailure'
 import { listFailedRuns } from '../../shared/ipc/marketAnalysisFailedRunClient'
 import { requestNewsInterpretation, type NewsInterpretationRequestClientView as NewsInterpretationRequestView } from '@capabilities/intelligence/ui'
 

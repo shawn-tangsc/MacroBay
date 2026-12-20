@@ -1,5 +1,5 @@
 import type { MarketAnalysisBriefingEntry } from './marketAnalysisTimelineViews'
-import { isExactRecord, isExactRecordWithOptionals, isText } from './marketAnalysisSanitizerPrimitives'
+import { isExactRecord, isExactRecordWithOptionals, isText } from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
 
 /** 日报那一栏的形状校验：不合法就整体读失败（不静默丢一条）。 */
 export function sanitizeBriefingEntries(value: unknown): readonly MarketAnalysisBriefingEntry[] | undefined {

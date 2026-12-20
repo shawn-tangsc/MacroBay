@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketAnalysisTimelinePageFields } from './marketAnalysisTimelinePageFields'
+import { marketAnalysisTimelinePageFields } from '@platform/ai/analysis-run/read/marketAnalysisTimelinePageFields'
 
 /**
  * 时间轴一页的键集对齐（2026-12-04 现场）。

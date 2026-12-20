@@ -11,7 +11,7 @@
  */
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 
-import { listUnavailable, readFailureReason, type MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
+import { listUnavailable, readFailureReason, type MarketAnalysisTimelineReadFailure } from '@platform/ai/analysis-run/read/marketAnalysisTimelineReadFailure'
 import type { MarketAnalysisTimelinePage } from './marketAnalysisTimelineClient'
 import { sanitizePage } from './marketAnalysisTimelineSanitizers'
 

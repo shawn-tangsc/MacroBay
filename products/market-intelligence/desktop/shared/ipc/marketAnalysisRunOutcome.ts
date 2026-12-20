@@ -1,5 +1,5 @@
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
-import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
+import { marketAnalysisRunViewFields } from '@platform/ai/analysis-run/read/marketAnalysisRunViewFields'
 import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 const PRODUCT_ID = 'market-intelligence'
