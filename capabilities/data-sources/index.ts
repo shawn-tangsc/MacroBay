@@ -221,3 +221,5 @@ export {
   type SourceIssueSnapshot
 } from './application/sourceIssueNotifier'
 export { createSourceIssueWiring } from './application/sourceIssueWiring'
+
+export { buildSourceCoverage, type IntelligenceSourceCoverageAction, type IntelligenceSourceCoverageView, type IntelligenceSourceProductionState } from './application/intelligenceSourceCoverage'
