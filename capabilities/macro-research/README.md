@@ -88,6 +88,9 @@
 - `coreIndicatorSourcePreferenceKey.ts`：核心指标「指标 × 源」偏好键（`metricKey` + `providerId`）。
 - `coreIndicatorSourcePrefsStore.ts`（+ `.test.ts`）：核心指标源偏好的 JSON 存储（创建、读、写）与
   `enabledValueSources` 派生。
+- `macroIndicatorReadings.ts`：三张关键指标卡的只读接线（`wireMacroIndicatorReadings`）：FRED 观测 fetcher、
+  排期/标准表/预测市场/缺值读口与 `registerMacroIndicatorIpc`；产品旧路径 `service/wiring/macroIndicatorReadings.ts`
+  为薄转发壳，`bootstrap.ts` 调用不变。
 
 ### `contracts/`
 
@@ -141,6 +144,9 @@
   `selfReview` / `decideRun` 明确未接，理由写在文件头。
 - `macroBase.ts`（+ `.test.ts`）：base 的 `matchTrigger` / `buildPrompt` / `validateOutput`（平台校验骨架 +
   政策路径概率引用与散文百分数规则）。
+  `buildPrompt` 的 `outputContract` 只交领域扩展（`MACRO_RESEARCH_OUTPUT_CONTRACT`：政策路径 `conclusion.macro`
+  与可选 `divergences` 约束），不再整份复制平台 schema；`golden.test.ts` 与 `__fixtures__/golden/`
+  钉住 S2 切前实跑冻结夹具（`snapshot.json`、`run.json`、`messages.json`、`validateOutput.json`、`records.json`）。
 - `macroSnapshot.ts`（+ `.test.ts` 与 `__fixtures__/macroSnapshot.golden.json`）：`buildMacroResearchSnapshot`
   与 `configureMacroResearchRuntime(ports)`（§4.1.14 裁定 C，未配置抛 `analysis-read-runtime-unconfigured`）；
   `macroSnapshotPorts.ts` 定读口形状，`macroSnapshotContext.ts` 按产品同一顺序组装五域事实/缺口/证据/来源
