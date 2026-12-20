@@ -9,6 +9,7 @@ export * from './contracts/intelligenceDataChangedEvent'
 export * from './contracts/sourceConnection'
 export type { CellEnabledClient } from './contracts/cellEnabled'
 export { intelligenceSourcesText } from './i18n/intelligenceSources'
+export { sourceNotificationCopy } from './i18n/sourceNotificationCopy'
 export {
   SOURCE_UNAVAILABLE_FALLBACK_KEY,
   looksLikeReasonCode,

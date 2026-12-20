@@ -57,4 +57,5 @@ export * from './store/marketStateStepNames'
 /* A4 信号 producer 中渲染层可达的纯模块（`readingScenarioIds` 用在结论详情与触发说明）。 */
 export * from './signals/marketStateReadingChange'
 export { marketStateNotificationCopy } from './i18n/marketStateNotificationCopy'
+export { sourceSymbolRefusedNotificationCopy } from './i18n/sourceSymbolRefusedNotificationCopy'
 export * from './analysis/analysisVocabulary'

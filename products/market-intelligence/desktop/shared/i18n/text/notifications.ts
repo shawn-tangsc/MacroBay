@@ -15,6 +15,9 @@ import {
 } from '@capabilities/derivatives/browser'
 import { newsArrivalTemplates } from '@capabilities/intelligence'
 import { marketStateNotificationCopy } from '@capabilities/market-watch/browser'
+import { sourceSymbolRefusedNotificationCopy } from '@capabilities/market-watch/browser'
+import { briefingNotificationCopy } from '@capabilities/briefing/browser'
+import { sourceNotificationCopy } from '@capabilities/data-sources/browser'
 import type { SignalNotificationLanguageSheet } from '@platform/notifications/contracts/signalNotificationSentence'
 import {
   ACKNOWLEDGE_ACTION_KEY,
@@ -23,7 +26,6 @@ import {
   ANALYSIS_RETRY_ACTION_KEY,
   ANALYSIS_TIMELINE_ACTION_KEY,
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
-  OPEN_BRIEFING_ACTION_KEY,
   OPEN_SENTIMENT_ACTION_KEY,
   notificationEventBodyKey,
   notificationEventNamedKey,
@@ -84,9 +86,10 @@ const REASON = notificationEventReasonKey
 
 export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationCopy = Object.freeze({
   'zh-CN': Object.freeze({
-    [TITLE(IDS.briefingFailed)]: '日报没生成出来',
+    ...briefingNotificationCopy['zh-CN'],
+    ...sourceNotificationCopy['zh-CN'],
+    ...sourceSymbolRefusedNotificationCopy['zh-CN'],
     // 产品动作的标签（v2.58）：与正文同一条解析链路。句子与搬家前逐字相同。
-    [OPEN_BRIEFING_ACTION_KEY]: '打开日报',
     // R40：这一版**只到舆情页、不定位到某一条**，所以只能写「打开舆情」——写「查看这条」就是撒谎。
     [OPEN_SENTIMENT_ACTION_KEY]: '打开舆情',
     [ACKNOWLEDGE_ACTION_KEY]: '知道了',
@@ -94,10 +97,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [ANALYSIS_TIMELINE_ACTION_KEY]: '查看时间轴',
     [ANALYSIS_CHECK_MODEL_ACTION_KEY]: '检查模型连接',
     [ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY]: '检查模型设置',
-    [notificationEventVariantKey(IDS.briefingFailed, 'not-generated')]: '{date} {time} {language}这一期没有生成出来。',
-    [notificationEventVariantKey(IDS.briefingFailed, 'editorial-missing')]: '{date} {time} {language}这一期数据齐了，但解读没出来。',
-    [REASON(IDS.briefingFailed)]: '这一期跑完了仍然失败。',
-
     // 句子与源头拼成品**共用同一份字符串**（各能力 `notificationSentences`）：
     // 标题以资产名开头；正文四个变体是规则 × 档位，模板里不写任何阈值。
     // 这几条只服务已经落库的旧记录——新记录存的是成品，平台不再读这张表。
@@ -158,21 +157,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventNamedKey(IDS.macroEventLanded, 'periodicity.mom')]: zh.macro.periodicity.mom,
     [REASON(IDS.macroEventLanded)]: zh.macro.reason,
 
-    [TITLE(IDS.sourceConsecutiveFailed)]: '{sourceName} 连续失败 {failures} 次',
-    [BODY(IDS.sourceConsecutiveFailed)]: '这个来源一直取不到数据，去设置检查密钥或代理。',
-    [REASON(IDS.sourceConsecutiveFailed)]: '同一个来源连续三次失败，提醒一次。',
-
-    [TITLE(IDS.sourceStale)]: '{sourceName} 这段时间没有新内容',
-    [BODY(IDS.sourceStale)]: '这个源在它的静默窗口内没有带来新条目。去设置里检查它的开关和连接。',
-    [REASON(IDS.sourceStale)]: '最后一条新内容出现在这个窗口之前，之后的采集都没有带来新条目。',
-
-    [TITLE(IDS.sourceSymbolRefused)]: '{sourceName} 不再提供 {symbols}',
-    [BODY(IDS.sourceSymbolRefused)]: '{sourceName} 把这几个品种列为「不受支持」：{symbols}。这部分数据会一直是空白，重试不会恢复；续费套餐、换品种或换源后自动恢复。',
-    [REASON(IDS.sourceSymbolRefused)]: '供应商以「品种不受支持」拒绝请求；这是永久状态，不是这一次没读到。',
-
-    [TITLE(IDS.briefingReady)]: '日报已完成',
-    [BODY(IDS.briefingReady)]: '{date} {time} {language}这一期已经生成。',
-    [REASON(IDS.briefingReady)]: '你订阅了日报完成提醒。',
     // 「生成帖子」（用户 2026-12-13 定为标准流程，不再是测试链路）：
     // 标题不带任何测试标记；正文一律由业务线拼好（成功＝「结论：…」+帖子本身，失败＝卡在谁第几棒），
     // 这一格只原样承接。中性的「结果」二字同时覆盖成功与失败。
@@ -199,25 +183,18 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
 
-    [TITLE(IDS.timezoneInvalid)]: '时区无效，自动生成已暂停',
-    [BODY(IDS.timezoneInvalid)]: '去设置里改成有效的时区，日报会恢复自动生成。',
-    [REASON(IDS.timezoneInvalid)]: '设置里的时区读不出来。',
-
     // R42：资金面读数变了。成品句由源头拼（改数那条要同时给旧值与新值），这里是回退句。
   }),
   'en-US': Object.freeze({
-    [TITLE(IDS.briefingFailed)]: 'The daily briefing did not generate',
-    [OPEN_BRIEFING_ACTION_KEY]: 'Open briefing',
+    ...briefingNotificationCopy['en-US'],
+    ...sourceNotificationCopy['en-US'],
+    ...sourceSymbolRefusedNotificationCopy['en-US'],
     [OPEN_SENTIMENT_ACTION_KEY]: 'Open news',
     [ACKNOWLEDGE_ACTION_KEY]: 'Got it',
     [ANALYSIS_RETRY_ACTION_KEY]: 'Retry',
     [ANALYSIS_TIMELINE_ACTION_KEY]: 'View timeline',
     [ANALYSIS_CHECK_MODEL_ACTION_KEY]: 'Check model connection',
     [ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY]: 'Check model settings',
-    [notificationEventVariantKey(IDS.briefingFailed, 'not-generated')]: 'The {date} {time} {language} edition failed to generate.',
-    [notificationEventVariantKey(IDS.briefingFailed, 'editorial-missing')]: 'The {date} {time} {language} edition has its data ready but no interpretation.',
-    [REASON(IDS.briefingFailed)]: 'This edition finished its run and still failed.',
-
     [TITLE(IDS.signalTriggered)]: en.signal.title,
     [notificationEventHeadlineKey(IDS.signalTriggered, 'etfOutflow')]: en.signal.headline.etfOutflow,
     [notificationEventHeadlineKey(IDS.signalTriggered, 'oiDrop')]: en.signal.headline.oiDrop,
@@ -267,21 +244,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventNamedKey(IDS.macroEventLanded, 'periodicity.mom')]: en.macro.periodicity.mom,
     [REASON(IDS.macroEventLanded)]: en.macro.reason,
 
-    [TITLE(IDS.sourceConsecutiveFailed)]: '{sourceName} failed {failures} times in a row',
-    [BODY(IDS.sourceConsecutiveFailed)]: 'This source keeps returning nothing. Check its key or proxy in settings.',
-    [REASON(IDS.sourceConsecutiveFailed)]: 'The same source failed three times in a row, so it is mentioned once.',
-
-    [TITLE(IDS.sourceStale)]: '{sourceName} has had no new items',
-    [BODY(IDS.sourceStale)]: 'This source brought no new items for longer than its silence window. Check its switch and connection in settings.',
-    [REASON(IDS.sourceStale)]: 'The last new item arrived before this window; collections since then brought nothing new.',
-
-    [TITLE(IDS.sourceSymbolRefused)]: '{sourceName} no longer carries {symbols}',
-    [BODY(IDS.sourceSymbolRefused)]: '{sourceName} lists these instruments as unsupported: {symbols}. That data stays blank, and retrying will not restore it; a different plan, instrument, or source will.',
-    [REASON(IDS.sourceSymbolRefused)]: 'The provider refused the request as an unsupported instrument — a permanent state, not a one-off read failure.',
-
-    [TITLE(IDS.briefingReady)]: 'Daily brief is ready',
-    [BODY(IDS.briefingReady)]: 'The {date} {time} {language} edition is ready.',
-    [REASON(IDS.briefingReady)]: 'You subscribed to briefing-ready notices.',
     // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
     [TITLE(IDS.postGenerationResult)]: 'Post generation result · {title}',
     [BODY(IDS.postGenerationResult)]: '{body}',
@@ -304,10 +266,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',
     'notification.analysis-line.market-intelligence.calendar': 'calendar-event analysis',
-
-    [TITLE(IDS.timezoneInvalid)]: 'Invalid time zone, automatic generation paused',
-    [BODY(IDS.timezoneInvalid)]: 'Set a valid time zone in settings and the briefing will generate automatically again.',
-    [REASON(IDS.timezoneInvalid)]: 'The configured time zone cannot be read.',
 
     // R42: the capital readings changed. The source composes the finished sentence; this is the fallback.
   })
