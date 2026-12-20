@@ -7,16 +7,17 @@ import { assembleAnalysisCapabilityHooks, createAnalysisHookRegistry } from '@pl
 import { createHooksAnalysisRunDriver } from '@platform/ai/analysis-run/run/hooksAnalysisDriver'
 
 import { intelligenceAnalysisHookContributions } from './hooks'
+import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { buildNewsSentimentPrompt } from './newsSentimentBase'
+import { selectNewsPromptFacts } from './newsPromptSlice'
+import { newsObservedAtText } from './newsTimeText'
 
 /**
  * S2 切前独立对拍（§4.1.15）：走平台 `createHooksAnalysisRunDriver`，而不是直接调能力/旧渲染函数。
  *
- * `messages.comparison.json` 记录当前差异（news 身份旧 system 骨架与 market 线不同，平台侧尚无
- * news 分支）：能力 30 行 systemRules 已逐行等于切前 golden 第 5–34 行并在 driver 实际 system
- * 里连续出现；平台实际还差 2 行（新闻角色声明、新闻四块 schema JSON），且多出 market 骨架行，
- * user 载荷也还是 market 形状。平台 `platform/ai/analysis-run/prompt/buildPrompt.ts` 补 news
- * 分支后，本对照表应清空并改 exact=true。快照对拍见 `newsSentimentSnapshot.test.ts`。
+ * 平台 `platform/ai/analysis-run/prompt/buildPrompt.ts` 已按 `outputSchemaVersion: 1` 补 news 分支；
+ * `messages.comparison.json` 的切前差异已清零（exact/systemEqual/userPayloadEqual 全为 true）。
+ * 快照对拍见 `newsSentimentSnapshot.test.ts`。
  */
 
 const GOLDEN = new URL('./__fixtures__/golden/', import.meta.url)
@@ -64,6 +65,20 @@ function createDriver() {
         isMarketReactionFact: () => false,
         marketReactionFactCoverageIncomplete: () => false,
         calendarEventKeyOfEvidenceRef: () => null
+      },
+      news: {
+        facts: selectNewsPromptFacts({
+          facts: input.snapshot.facts ?? [],
+          asOf: input.snapshot.asOf,
+          ...(input.snapshot.trigger === undefined ? {} : { trigger: input.snapshot.trigger }),
+          citableEvidenceRefIds: (input.snapshot.evidenceRefs ?? []).map((ref: { evidenceRefId: string }) => ref.evidenceRefId)
+        }).facts,
+        isMarketFact: isMarketReading,
+        isCalendarFact,
+        observedAtText: (fact: Readonly<{ observedAt: string | null }>) => newsObservedAtText(fact, {
+          timeZone: input.timeZone,
+          language: input.proseLanguage
+        })
       }
     }),
     validationResultOf: ({ verdict }: Readonly<{ verdict: unknown }>) => verdict,
@@ -77,7 +92,7 @@ function createDriver() {
 }
 
 describe('intelligence S2 切前独立对拍（createHooksAnalysisRunDriver）', () => {
-  it('buildMessages：user/system 当前差异与对照表逐项一致，能力 systemRules 连续原文出现', async () => {
+  it('buildMessages：system/user 与切前 golden 逐字节相等，能力 systemRules 连续原文出现', async () => {
     const { driver } = createDriver()
     const messages = await driver.buildMessages({ run: input.run, frozen: {}, context: {} } as never)
     const report = compareGoldenMessages(messages as never, messagesGolden)
