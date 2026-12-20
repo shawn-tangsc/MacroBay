@@ -9,6 +9,7 @@ import type { ReactElement } from 'react'
 
 import {
   CalendarClientsProvider,
+  CalendarDayDetailLayers as CapabilityCalendarDayDetailLayers,
   CalendarDayEventList as CapabilityCalendarDayEventList,
   CalendarEventRow as CapabilityCalendarEventRow,
   CalendarInspector as CapabilityCalendarInspector,
@@ -17,11 +18,13 @@ import {
   DivisionBackfillAction as CapabilityDivisionBackfillAction,
   EconomicCalendarEventDetail as CapabilityEconomicCalendarEventDetail,
   EventValueRevisions as CapabilityEventValueRevisions,
+  createCalendarCardDataRuntime,
   MarketCalendarInspector as CapabilityMarketCalendarInspector,
   MarketCalendarSourceStatus as CapabilityMarketCalendarSourceStatus,
   MarketValueRows as CapabilityMarketValueRows,
   macroEconomicCalendarClient,
   marketCalendarClient,
+  renderSelectedCalendarEventBody as CapabilityRenderSelectedCalendarEventBody,
   useCalendarBackfill as useCapabilityCalendarBackfill,
   useCalendarBackfillDay as useCapabilityCalendarBackfillDay,
   useCalendarDayBackfillEntry as useCapabilityCalendarDayBackfillEntry,
@@ -30,6 +33,7 @@ import {
   type CalendarReleaseTimeClientPort,
   type CalendarReleaseTimeValue
 } from '@capabilities/event-watch/ui'
+import { intelligenceSourcesClient } from '@capabilities/data-sources/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 export {
@@ -47,6 +51,34 @@ export function CalendarDayEventList(props: Parameters<typeof CapabilityCalendar
   const resolveText = useProductTextKey()
   return <CalendarTextProvider resolveText={resolveText}><CapabilityCalendarDayEventList {...props} /></CalendarTextProvider>
 }
+
+export function CalendarDayDetailLayers(props: Parameters<typeof CapabilityCalendarDayDetailLayers>[0]): ReactElement {
+  const resolveText = useProductTextKey()
+  return <CalendarClientsProvider macro={macroEconomicCalendarClient} market={marketCalendarClient}>
+    <CalendarTextProvider resolveText={resolveText}><CapabilityCalendarDayDetailLayers {...props} /></CalendarTextProvider>
+  </CalendarClientsProvider>
+}
+
+function SelectedCalendarEventBodyShell({ input }: {
+  input: Parameters<typeof CapabilityRenderSelectedCalendarEventBody>[0]
+}): ReactElement {
+  const resolveText = useProductTextKey()
+  return <CalendarClientsProvider macro={macroEconomicCalendarClient} market={marketCalendarClient}>
+    <CalendarTextProvider resolveText={resolveText}>{CapabilityRenderSelectedCalendarEventBody(input)}</CalendarTextProvider>
+  </CalendarClientsProvider>
+}
+
+export function renderSelectedCalendarEventBody(
+  input: Parameters<typeof CapabilityRenderSelectedCalendarEventBody>[0]
+): ReactElement {
+  return <SelectedCalendarEventBodyShell input={input} />
+}
+
+export const calendarCardDataRuntime = createCalendarCardDataRuntime({
+  official: macroEconomicCalendarClient,
+  market: marketCalendarClient,
+  readPanelView: () => intelligenceSourcesClient.getPanelView('economic-calendar')
+})
 
 export function CalendarEventRow(props: Parameters<typeof CapabilityCalendarEventRow>[0]): ReactElement {
   const resolveText = useProductTextKey()
@@ -129,4 +161,3 @@ export function useMarketCalendar(
 ): ReturnType<typeof useCapabilityMarketCalendar> {
   return useCapabilityMarketCalendar({ ...input, client: input.client ?? marketCalendarClient })
 }
-
