@@ -85,9 +85,9 @@ describe('sentiment analysis hook contribution', () => {
     })
   })
 
-  it('恐贪专属 contentChecks/selfReview 尚未交付，明确留空而不是造规则', () => {
+  it('恐贪专属 contentChecks 仍留空（无领域规则）；selfReview 槽位已接上领域实现', () => {
     const contribution: AnalysisCapabilityHookContribution = sentimentAnalysisHookContributions[0]!
     expect(contribution.slots.contentChecks).toBeUndefined()
-    expect(contribution.slots.selfReview).toBeUndefined()
+    expect(contribution.slots.selfReview).toBeTypeOf('function')
   })
 })

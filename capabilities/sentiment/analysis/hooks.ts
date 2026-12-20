@@ -7,6 +7,7 @@ import type {
 import { SENTIMENT_TIGER_AGENT_ID } from '../agents/roles'
 import { sentimentAnalysisVocabulary } from './analysisVocabulary'
 import { fearGreedProfile } from './fearGreedProfile'
+import { fearGreedSelfReview } from './selfReview'
 
 /**
  * sentiment（寅虎 · 恐惧贪婪）的能力分析钩子贡献。
@@ -18,8 +19,8 @@ import { fearGreedProfile } from './fearGreedProfile'
  * 故意留空的槽位：
  * - `contentChecks`：产品 `analysisContentChecks` 目前没有恐贪专属判据（`sentimentNotWeighed` 属舆情线），
  *   不造空规则；
- * - `selfReview`：产品 `analysisSelfReview` 的四段/六路自审仍依赖产品 `invokeText` 模型调用面，
- *   当前 `AnalysisSelfReviewContext` 没有模型调用入口，等平台自审机制落库后再迁。
+ * - `selfReview`：恐贪自审的领域实现已迁入 `./selfReview`，槽位接在其上；当前
+ *   `AnalysisSelfReviewContext` 没有模型调用字段，没有调用面时按旧行为返回 undefined，不改发布闸门。
  */
 type VocabularyFragment = Readonly<Record<string, string>>
 
@@ -64,6 +65,7 @@ export const sentimentAnalysisHookContributions = Object.freeze([
       readableNames: () => sentimentReadableNames,
       caveats: () => contextCaveats,
       contextMetrics: () => contextMetrics,
+      selfReview: fearGreedSelfReview,
       profiles: Object.freeze([
         Object.freeze({
           id: fearGreedProfile.id,
