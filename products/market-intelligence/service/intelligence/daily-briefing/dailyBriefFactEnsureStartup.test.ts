@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { DailyBriefingDocument, DailyBriefingLocale } from '@capabilities/briefing/browser'
-import type { DailyBriefingStoredEdition } from '@capabilities/briefing'
-import { buildDailyBriefingDocument } from '@capabilities/briefing'
-import type { DailyBriefCoreFactEnsureResult } from './dailyBriefFactEnsure'
-import { ensureDailyBriefFactsAtStartup } from './dailyBriefFactEnsureStartup'
+import { buildDailyBriefingDocument, ensureDailyBriefFactsAtStartup, type DailyBriefCoreFactEnsureResult, type DailyBriefingStoredEdition } from '@capabilities/briefing'
 
 const now = '2026-10-30T09:00:00.000Z'
 

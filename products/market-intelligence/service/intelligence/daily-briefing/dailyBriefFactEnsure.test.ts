@@ -3,13 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BriefingPulseRow, BriefingMarketRow, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import type { DailyBriefBackfillFact, DailyBriefBackfillResult } from '@capabilities/briefing'
 import type { DailyBriefingFactPacket } from '@capabilities/briefing'
-import { buildDailyBriefingDocument } from '@capabilities/briefing'
+import { buildDailyBriefingDocument, createInMemoryDailyBriefFactEnsureCache } from '@capabilities/briefing'
 import {
   createDailyBriefFactEnsure,
   dailyBriefCoreFactEnsurePolicy,
   type DailyBriefCoreFactMetric
 } from './dailyBriefFactEnsure'
-import { createInMemoryDailyBriefFactEnsureCache } from './dailyBriefFactEnsureCache'
 
 const asOf = '2026-10-30T00:00:00.000Z'
 const now = '2026-10-30T00:30:00.000Z'

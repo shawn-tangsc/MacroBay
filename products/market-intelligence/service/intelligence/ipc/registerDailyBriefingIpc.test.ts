@@ -8,7 +8,7 @@ import {
   createChannelPosterOutbox,
   MAX_CHANNEL_POSTER_BYTES
 } from '@platform/storage/channelPosterOutbox'
-import { DAILY_BRIEFING_IPC_METHODS, registerDailyBriefingIpc } from './registerDailyBriefingIpc'
+import { DAILY_BRIEFING_IPC_METHODS, registerDailyBriefingIpc } from '@capabilities/briefing'
 
 const service = {
   getToday: vi.fn(), list: vi.fn(), regenerate: vi.fn(), getProgress: vi.fn(), get: vi.fn(),

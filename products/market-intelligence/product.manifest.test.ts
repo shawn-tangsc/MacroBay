@@ -8,7 +8,7 @@ vi.mock('electron', () => ({ app: { getPath: () => resolve(process.cwd(), '.tmp-
 
 import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { DAILY_BRIEFING_IPC_METHODS } from './service/intelligence/ipc/registerDailyBriefingIpc'
+import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
 import { registerIntelligenceIpc } from './service/intelligence/ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
 import { marketIntelligenceProductAgentTools } from './productAgentTools'
@@ -117,7 +117,6 @@ describe('market-intelligence product manifest', () => {
       // 资金费率历史与永续持仓历史都只有一个只读 query（带入参校验，无写口）。
       '../../shared/ipc/intelligenceFundingRateHistoryClient',
       '../../shared/ipc/intelligenceOpenInterestClient',
-      '../../shared/ipc/intelligenceCapitalConditionsClient',
       '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
       '../../shared/ipc/cellEnabledClient',
       '../../shared/ipc/crossAssetObservationClient',

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { createBriefingPeriodStore, type BriefingPeriodStorage } from '@capabilities/briefing'
-import { registerDailyBriefingPeriodIpc } from './registerDailyBriefingPeriodIpc'
+import { registerDailyBriefingPeriodIpc } from '@capabilities/briefing'
 
 /** Captures the four methods the module registers, so they can be called like the renderer would. */
 function registrar() {
