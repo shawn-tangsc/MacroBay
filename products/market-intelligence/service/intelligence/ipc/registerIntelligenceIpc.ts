@@ -26,13 +26,19 @@ import { parseIntelligenceTestRequest } from '@platform/notifications/contracts/
 import { sendIntelligenceTestNotification } from '../sendIntelligenceTestNotification'
 import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
 import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'
-import { getCellEnabledStore, registerCellEnabledIpc } from './registerCellEnabledIpc'
+import { createCellEnabledStore, registerCellEnabledIpc, type CellEnabledStore } from '@capabilities/data-sources'
 import { getCoreIndicatorSourcePrefsStore, registerCoreIndicatorSourcePrefsIpc } from './registerCoreIndicatorSourcePrefsIpc'
 import { registerOxCalendarTaskIpc } from '@capabilities/event-watch'
 import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/browser'
 import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCalendarScheduleJobRuntime'
 
 const PRODUCT_ID = 'market-intelligence'
+
+let sharedCellEnabledStore: CellEnabledStore | undefined
+function getCellEnabledStore(): CellEnabledStore {
+  sharedCellEnabledStore ??= createCellEnabledStore(join(getProductDataDir(), 'intelligence-cell-enabled.json'))
+  return sharedCellEnabledStore
+}
 
 let intelligenceService: ReturnType<typeof createIntelligenceService> | null = null
 
@@ -94,7 +100,7 @@ export function registerIntelligenceIpc(
   /* 格级启用：一份存储 + 两个动作（读显式写过的格子 / 写一个格子）。
      之前这里只 import 了 `registerCellEnabledIpc` 却没调用它——渲染层拿到的是「方法不存在」，
      真机日志里就是 `Unknown product IPC method "market-intelligence.intelligence.readCellEnabled"`。 */
-  registerCellEnabledIpc(register, getCellEnabledStore())
+  registerCellEnabledIpc(PRODUCT_ID, register, getCellEnabledStore())
   /* 「指标 × 源」第二层配置：与格级开关同一个装配点，两个存储互不相干。 */
   registerCoreIndicatorSourcePrefsIpc(register, getCoreIndicatorSourcePrefsStore())
 

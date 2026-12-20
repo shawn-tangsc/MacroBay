@@ -123,6 +123,7 @@ export type { CredentialProbeOutcome } from './contracts/credentialProbe'
 export type { IntelligenceSourceFreshnessStatus, SafeConnectionTestResult, SafeCredentialProviderConnectionResult, SafeCredentialSaveResult, SafeCredentialTestResult, SafeIntelligenceSourceDefinition, SafeIntelligenceSourceDetailView, SafeIntelligenceSourceHealthView, SafeIntelligenceSourcesPageState, SafeReplayWindowResult, SafeRunNowResult, SafeSourceScheduleRule, SafeZeroXRouterConnectionResult, SaveIntelligenceSourceProfileInput } from './schema/intelligenceSourcesContracts'
 export { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD, dashboardSourceSurfacePolicy, resolveConnectivityStatus, resolveSourceFreshnessStatus, sanitizeSafeView, toSafeHealthView } from './schema/intelligenceSourcesContracts'
 export { registerDashboardSourceConnectionIpc } from './ipc/registerDashboardSourceConnectionIpc'
+export { registerCellEnabledIpc, parseCellEnabledWrite, parseCellSelectionWrite } from './ipc/registerCellEnabledIpc'
 
 export type { SourceProfileStore } from './application/sourceProfileStore'
 export { INTELLIGENCE_DEFAULT_USER_AGENT, IntelligenceSourceFetchError, applySourceCredential, createIntelligenceFetchText, executeIntelligenceFetchTarget } from './adapters/intelligenceHttpFetch'

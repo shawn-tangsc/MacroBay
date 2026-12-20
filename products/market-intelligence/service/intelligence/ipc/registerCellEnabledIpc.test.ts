@@ -9,7 +9,7 @@ import type { ProductIpcHandler, ProductIpcRegistrar } from '@platform/desktop/i
 
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import { createCellEnabledStore, type CellEnabledStore } from '@capabilities/data-sources'
-import { registerCellEnabledIpc } from './registerCellEnabledIpc'
+import { registerCellEnabledIpc } from '@capabilities/data-sources'
 
 // 模块加载时会取 `app.getPath`：注册器只跑注册、不碰磁盘。
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() } }))
@@ -35,7 +35,7 @@ afterEach(() => {
 function capture(store: CellEnabledStore): Map<string, ProductIpcHandler> {
   const handlers = new Map<string, ProductIpcHandler>()
   const register: ProductIpcRegistrar = (_productId, method, handler) => { handlers.set(method, handler) }
-  registerCellEnabledIpc(register, store)
+  registerCellEnabledIpc('market-intelligence', register, store)
   return handlers
 }
 
@@ -99,6 +99,6 @@ describe('the cell-enabled IPC bridge', () => {
 describe('the aggregated registrar actually registers the cell-enabled methods', () => {
   it('calls registerCellEnabledIpc from registerIntelligenceIpc', () => {
     const source = readFileSync(new URL('./registerIntelligenceIpc.ts', import.meta.url), 'utf8')
-    expect(source).toContain('registerCellEnabledIpc(register, getCellEnabledStore())')
+    expect(source).toContain('registerCellEnabledIpc(PRODUCT_ID, register, getCellEnabledStore())')
   })
 })
