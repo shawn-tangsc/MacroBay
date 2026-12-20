@@ -3,16 +3,14 @@ import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisT
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { AnalysisKind, AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
-import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { parseSignalEvidence as parseSharedSignalEvidence, type ModuleSignalEvidenceOptions, type SignalEvidence } from '@capabilities/shared-contracts'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from '@capabilities/market-open'
-import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import type { AnalysisTriggerNewsResolution } from '@capabilities/intelligence'
 import { withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { AnalysisRecordReader } from '@platform/ai/analysis-run/store/recordReader'
 import { predictionView, type PredictionView } from '@platform/ai/analysis-run/run/predictionView'
 import { triggerSubjectLabel } from '@platform/ai/analysis-run/run/timelineSubject'
-import {getSource } from '../application/providerRegistry'
 import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
@@ -126,6 +124,13 @@ export function createAnalysisTimelineService(deps: Readonly<{
    * 不传时（headless/测试装配）这一项不出现——「没装配」与「认不出」分开。
    */
   readTriggerNews?: (run: AnalysisRun) => AnalysisTriggerNewsResolution
+  /** 账本证据的解析与校验口径（模块闭集、成员上限）：由装配注入；缺省用共享契约宽松形状解析。 */
+  evidence?: Readonly<{
+    parse: (decision: string, raw: string | null | undefined) => SignalEvidence | null
+    options: ModuleSignalEvidenceOptions
+  }>
+  /** 来源显示名由装配从来源注册表注入；缺省按「未登记」显示（仍保留 ref 自带的 sourceLabel）。 */
+  sourceNameOf?: (sourceId: string) => string | undefined
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
@@ -133,6 +138,8 @@ export function createAnalysisTimelineService(deps: Readonly<{
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly PredictionView[]
 }> {
+  const evidence = deps.evidence ?? { parse: parseSharedSignalEvidence, options: {} }
+
   function listTimeline(input: { eventGroupId?: string; cursor?: string | null; limit?: number }): RendererTimelinePage {
     const page = deps.repository.listTimeline(input)
     // One group can own several rows on a page (an analysis and its review, an event and its
@@ -145,7 +152,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
       groups.set(eventGroupId, resolved)
       return resolved
     }
-    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry, { parseSignalEvidence, signalBasisOfKey })))
+    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry, evidence.options), groupFor(entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry, { parseSignalEvidence: evidence.parse, signalBasisOfKey })))
     // 翻页不注入：正在跑的运行永远属于最新那一屏，往历史页里塞反而会让游标对不上。
     if (input.cursor) return { schemaVersion: 1, items, nextCursor: page.nextCursor }
     const represented = new Set(items.flatMap(item => item.analysisRunId ? [item.analysisRunId] : []))
@@ -160,7 +167,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
   function getTimelineEntry(id: string): RendererTimelineEntry {
     const entry = deps.repository.getTimelineEntry?.(id)
     if (!entry) throw new Error('analysis-timeline-entry-not-found')
-    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry, { parseSignalEvidence, signalBasisOfKey }))
+    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry, evidence.options), readGroup(deps, entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry, { parseSignalEvidence: evidence.parse, signalBasisOfKey }))
   }
 
   function getAnalysisRun(id: string) {
@@ -205,15 +212,15 @@ export function createAnalysisTimelineService(deps: Readonly<{
     }
     for (const row of [...rows].reverse()) {
       if (row.analysisRunId !== runId) continue
-      const evidence = parseSignalEvidence(row.decision, row.evidenceJson ?? null)
-      if (evidence === null) continue
+      const parsed = evidence.parse(row.decision, row.evidenceJson ?? null)
+      if (parsed === null) continue
       // 一批信号里第一条就是被判成主因的那条（严重度最高），与提示词的截断顺序一致。
-      if ('signals' in evidence) {
-        const entry = evidence.signals[0]
+      if ('signals' in parsed) {
+        const entry = parsed.signals[0]
         if (entry === undefined) continue
         return { ruleId: entry.ruleId, values: { ...entry.values } }
       }
-      return { values: { ...evidence.values } }
+      return { values: { ...parsed.values } }
     }
     return undefined
   }
@@ -232,7 +239,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
       // 来源 id 不给人看（2026-12-02 用户：「详情的数据来源不许出现内部 id」）：
       // 名字从**来源注册表**取，不另造一张表；注册表里没有的老 id 原样给出，
       // 由界面标「未登记的来源」——不静默丢，也不假造一个名字。
-      const displayName = getSource(sourceId)?.displayName
+      const displayName = deps.sourceNameOf?.(sourceId)
       seen.set(sourceId, {
         label: displayName ?? String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId),
         // 注册表里有这个源才算「登记过」：没有的不静默丢、也不假造名字，界面据此标「未登记的来源」。
@@ -339,10 +346,10 @@ function readSummary(deps: { repository: Repository }, entry: TimelineEntry): An
  * "nothing to say". Attributing the group's newest decision to every row is what made a reader's
  * 重新分析 row carry the staleness floor's wording.
  */
-function readTriggerStatus(deps: { repository: Repository; timeZone: () => string }, entry: TimelineEntry): TriggerStatus | null {
+function readTriggerStatus(deps: { repository: Repository; timeZone: () => string }, entry: TimelineEntry, evidenceOptions: ModuleSignalEvidenceOptions): TriggerStatus | null {
   try {
     const run = entry.analysisRunId ? deps.repository.getRun(entry.analysisRunId) : undefined
-    return projectTriggerStatus(deps.repository.listTriggerLedger?.(entry.eventGroupId), run, deps.timeZone(), signalEvidenceOptions())
+    return projectTriggerStatus(deps.repository.listTriggerLedger?.(entry.eventGroupId), run, deps.timeZone(), evidenceOptions)
   } catch {
     return null
   }

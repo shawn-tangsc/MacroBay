@@ -6,6 +6,8 @@ import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInter
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '@capabilities/event-watch'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
+import { parseSignalEvidence, signalEvidenceOptions } from '../signals/moduleSignalEvidence'
+import { getSource } from '../application/providerRegistry'
 import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/failedRunRead'
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
 import { projectMacroCalendar } from '../public-query/marketAnalysisContextProjection'
@@ -94,7 +96,9 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   const failedRuns = createAnalysisFailedRunReader(repository, { errorCodes: MARKET_ANALYSIS_ERROR_CODES })
   const service = createAnalysisTimelineService({
     repository,
-    timeZone: sessions.timeZone ?? (() => 'UTC')
+    timeZone: sessions.timeZone ?? (() => 'UTC'),
+    evidence: { parse: parseSignalEvidence, options: signalEvidenceOptions() },
+    sourceNameOf: sourceId => getSource(sourceId)?.displayName
   })
   // 时间轴 = 分析行（`items`）＋日报行（`briefings`）。日报行不在分析库里：走日报线的只读投影。
   // **入参校验与分页仍在同步段里抛**（坏输入不该变成一个 rejected promise——那会让调用方把

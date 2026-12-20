@@ -364,6 +364,7 @@ describe('analysisTimelineService group identity', () => {
     expect(registered?.displayName).toBeTruthy()
     const service = createAnalysisTimelineService({
       timeZone: () => 'Asia/Shanghai',
+      sourceNameOf: sourceId => getSource(sourceId)?.displayName,
       repository: {
         getRun: vi.fn(() => ({ id: 'mi-ar-src', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null, queuedAt: '2026-09-28T00:00:00.000Z', startedAt: null, completedAt: null, snapshotId: 'mi-es-src' })),
         getSnapshot: vi.fn(() => ({ id: 'mi-es-src', eventGroupId: 'mi-eg-1', createdAt: '2026-09-28T00:00:00.000Z', asOf: '2026-09-28T00:00:00.000Z', dataCutoff: '2026-09-28T00:00:00.000Z', snapshotHash: 'h', facts: [], missingDomains: [], caveats: [], change: undefined,
