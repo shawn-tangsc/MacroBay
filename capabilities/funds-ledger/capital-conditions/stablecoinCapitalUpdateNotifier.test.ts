@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { FUNDS_LEDGER_NOTIFICATION_EVENT_IDS } from '../contracts/fundsLedgerIdentity'
 import { buildStablecoinCapitalUpdateRequest, notifyStablecoinCapitalUpdate } from './stablecoinCapitalUpdateNotifier'
 
 describe('the stablecoin capital update notice', () => {
   it('states the total supply and the one-day change, with the direction as a word', () => {
     const request = buildStablecoinCapitalUpdateRequest({ totalSupplyUsd: 244_700_000_000, change1dUsd: 58_200_000 }, '2026-11-18T00:30:00.000Z', 'Asia/Shanghai')
     expect(request).toMatchObject({
-      eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.capitalFlowStablecoinUpdated,
+      eventTypeId: FUNDS_LEDGER_NOTIFICATION_EVENT_IDS.capitalFlowStablecoinUpdated,
       // 键里是**读者日**：上海 08:30 收到的那条归 11-18。
       dedupeVars: { builder: 'template', vars: { day: '2026-11-18' } },
       occurredAt: '2026-11-18T00:30:00.000Z'

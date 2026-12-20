@@ -49,13 +49,13 @@ export {
   type CapitalFlowNotificationSentences,
   type CapitalFlowSentenceLanguage,
   type NetFlowDirection
-} from './contracts/capitalFlowNotificationSentences'
+} from './i18n/capitalFlowNotificationSentences'
 export {
   etfFlowNotificationSentences,
   renderEtfFlowAnomalySentence,
   type EtfFlowAnomalySentenceInput,
   type EtfFlowNotificationVariant
-} from './contracts/etfFlowNotificationSentences'
+} from './i18n/etfFlowNotificationSentences'
 export {
   capitalConditionsDailyFlowPolicy,
   capitalConditionsSnapshotPolicy,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { FUNDS_LEDGER_NOTIFICATION_EVENT_IDS } from '../contracts/fundsLedgerIdentity'
 import {
   buildEtfCapitalFlowUpdateRequest,
   notifyEtfCapitalFlowUpdates,
@@ -46,7 +46,7 @@ describe('the ETF capital-flow update notice', () => {
   it('lets the platform build the dedupe key from asset and trading day', () => {
     const request = buildEtfCapitalFlowUpdateRequest({ kind: 'arrived', asset: 'BTC', tradingDate: '2026-11-16', netFlowUsd: 1, occurredAt: '2026-11-17T00:03:53.833Z' }, 'UTC')
     expect(request).toMatchObject({
-      eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.capitalFlowEtfUpdated,
+      eventTypeId: FUNDS_LEDGER_NOTIFICATION_EVENT_IDS.capitalFlowEtfUpdated,
       // arrived 的 `day` 取交易日本身（恒定）：新的一天永久只报一次。
       dedupeVars: { builder: 'template', vars: { asset: 'BTC', tradingDate: '2026-11-16', kind: 'arrived', day: '2026-11-16' } },
       // 发生时间 = 本轮采集时刻，不是交易日零点（产品 2026-11-18 的要求）。
