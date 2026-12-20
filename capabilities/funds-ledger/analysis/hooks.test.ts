@@ -114,6 +114,7 @@ describe('funds-ledger analysis hook contribution', () => {
     expect(contribution.base?.buildPrompt).toBeDefined()
     expect(contribution.base?.validateOutput).toBeDefined()
     expect(contribution.base?.buildSnapshot).toBeDefined()
+    expect(contribution.base?.buildWorkRecord).toBeDefined()
 
     const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
     expect(selected.matchTrigger({ triggerKey: 'signal.capital.stablecoin-flow-7d' })).toMatchObject({
@@ -125,6 +126,7 @@ describe('funds-ledger analysis hook contribution', () => {
     expect(selected.matchTrigger({ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })).toBeUndefined()
     expect(selected.buildSnapshot).not.toBe(fallback.buildSnapshot)
     expect(selected.validateOutput).not.toBe(fallback.validateOutput)
+    expect(selected.buildWorkRecord).toBe(contribution.base?.buildWorkRecord)
     const merged = mergeAnalysisHookSlots({ ...fallback, ...selected }, contribution)
     const spec = await merged.buildPrompt({
       run: {

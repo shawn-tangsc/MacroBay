@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
 
 import { capitalWorkLogContent, type CapitalWorkLogFact } from './capitalWorkLogContent'
 import { CAPITAL_SIGNAL_TRIGGER_PREFIX } from './capitalTriggerKeys'
@@ -24,9 +25,7 @@ export function capitalWorkLogContentOfRun(
   if (row === undefined) return undefined
   const triggerKey = typeof row.trigger_key === 'string' ? row.trigger_key : ''
   const moduleId = typeof row.module_id === 'string' ? row.module_id : ''
-  // 资金面这条线：模块是 capital / etf-flows，或触发键是 signal.capital.*（规则与到货都走它）。
-  const isCapital = moduleId === 'capital' || moduleId === 'etf-flows' || triggerKey.startsWith(CAPITAL_SIGNAL_TRIGGER_PREFIX)
-  if (!isCapital) return undefined
+  if (!isCapitalWorkLogRun(moduleId, triggerKey)) return undefined
   const snapshotId = typeof row.snapshot_id === 'string' ? row.snapshot_id : ''
   if (snapshotId.length === 0) return undefined
   const snapshot = database.prepare('select facts_json from mi_analysis_snapshots where id = ? limit 1').get(snapshotId) as Record<string, unknown> | undefined
@@ -36,18 +35,36 @@ export function capitalWorkLogContentOfRun(
   return capitalWorkLogContent({ facts, triggerKey })
 }
 
+/** 资金面这条线：模块是 capital / etf-flows，或触发键是 signal.capital.*（规则与到货都走它）。 */
+export function isCapitalWorkLogRun(
+  moduleId: string | null | undefined,
+  triggerKey: string | null | undefined
+): boolean {
+  const module = moduleId ?? ''
+  const key = triggerKey ?? ''
+  return module === 'capital' || module === 'etf-flows' || key.startsWith(CAPITAL_SIGNAL_TRIGGER_PREFIX)
+}
+
+/** 平台 `WorkLogRunContentProvider` 规范入参（W2）：写点只把它放进 provider 列表，能力不感知产品。 */
+export const capitalWorkLogRunContentProvider: WorkLogRunContentProvider = (input) =>
+  capitalWorkLogContentOfRun(input.database, input.runId)
+
 /** 快照事实 → 内容函数要的两格。解不出来返回 `undefined`（不拿半份数据编摘要）。 */
 export function parseFacts(raw: string): readonly CapitalWorkLogFact[] | undefined {
   try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return undefined
-    return parsed.flatMap((entry): CapitalWorkLogFact[] => {
-      if (entry === null || typeof entry !== 'object') return []
-      const fact = entry as Record<string, unknown>
-      if (typeof fact.metric !== 'string') return []
-      return [{ metric: fact.metric, value: typeof fact.value === 'number' && Number.isFinite(fact.value) ? fact.value : null }]
-    })
+    return capitalWorkLogFactsOf(JSON.parse(raw))
   } catch {
     return undefined
   }
+}
+
+/** 快照事实数组 → 内容函数要的两格；不是数组返回 `undefined`。 */
+export function capitalWorkLogFactsOf(entries: unknown): readonly CapitalWorkLogFact[] | undefined {
+  if (!Array.isArray(entries)) return undefined
+  return entries.flatMap((entry): CapitalWorkLogFact[] => {
+    if (entry === null || typeof entry !== 'object') return []
+    const fact = entry as Record<string, unknown>
+    if (typeof fact.metric !== 'string') return []
+    return [{ metric: fact.metric, value: typeof fact.value === 'number' && Number.isFinite(fact.value) ? fact.value : null }]
+  })
 }

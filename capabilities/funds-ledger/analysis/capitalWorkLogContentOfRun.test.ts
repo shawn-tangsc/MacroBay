@@ -2,7 +2,11 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { capitalWorkLogContentOfRun, parseFacts } from './capitalWorkLogContentOfRun'
+import {
+  capitalWorkLogContentOfRun,
+  capitalWorkLogRunContentProvider,
+  parseFacts
+} from './capitalWorkLogContentOfRun'
 
 /**
  * 殿上「未羊 · 资金账房」运行行的内容（Chief 2026-12-11）。
@@ -63,5 +67,20 @@ describe('资金面运行行的对象与摘要', () => {
     })
     const object = capitalWorkLogContentOfRun(db, 'run-3')!.titleParams.object
     expect(object.split('·')).toHaveLength(2)
+  })
+
+  it('平台 WorkLogRunContentProvider 规范入参：直接复用 OfRun，不感知产品', () => {
+    const db = database()
+    seed(db, {
+      id: 'run-4', triggerKey: 'signal.capital.stablecoin-flow-7d', moduleId: 'capital',
+      facts: [{ metric: 'current-usd', value: 282_000_000_000 }, { metric: 'change-7d-usd', value: -1_200_000_000 }]
+    })
+    expect(capitalWorkLogRunContentProvider({
+      database: db,
+      runId: 'run-4',
+      status: 'succeeded',
+      triggerKey: 'signal.capital.stablecoin-flow-7d',
+      queuedAt: '2026-12-20T00:00:00.000Z'
+    })).toEqual(capitalWorkLogContentOfRun(db, 'run-4'))
   })
 })

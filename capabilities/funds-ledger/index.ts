@@ -165,6 +165,7 @@ export * from './analysis/capitalQuietProfile'
 export * from './analysis/stablecoinTriggerPolicy'
 export * from './analysis/capitalWorkGaps'
 export * from './analysis/capitalWorkRecordWriter'
+export { buildCapitalWorkRecord } from './analysis/capitalWorkRecord'
 export * from './analysis/capitalStablecoinSignal'
 export { fundsLedgerAnalysisHookContributions } from './analysis/hooks'
 export {

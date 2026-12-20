@@ -9,6 +9,7 @@ import { fundsLedgerAnalysisVocabulary } from './analysisVocabulary'
 import { buildCapitalPrompt, fundsLedgerReadableNames, matchCapitalTrigger } from './capitalBase'
 import { buildCapitalSnapshot } from './capitalSnapshot'
 import { validateCapitalOutput } from './capitalValidation'
+import { buildCapitalWorkRecord } from './capitalWorkRecord'
 import { capitalProfile } from './capitalProfile'
 import { capitalQuietProfile } from './capitalQuietProfile'
 import {
@@ -124,12 +125,13 @@ export const fundsLedgerAnalysisHookContributions = Object.freeze([
         roleKey: 'capital'
       })
     }),
-    /** 第 3 批 base：四项齐（matchTrigger / buildPrompt / buildSnapshot / validateOutput）。 */
+    /** 第 3 批 base：四项齐 + 可选 buildWorkRecord（W2，只产内容不写库）。 */
     base: Object.freeze({
       matchTrigger: matchCapitalTrigger,
       buildPrompt: buildCapitalPrompt,
       buildSnapshot: buildCapitalSnapshot,
-      validateOutput: validateCapitalOutput
+      validateOutput: validateCapitalOutput,
+      buildWorkRecord: buildCapitalWorkRecord
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])

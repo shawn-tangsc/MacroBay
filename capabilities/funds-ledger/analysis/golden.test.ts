@@ -139,6 +139,12 @@ describe('S2 切前 golden 夹具（§4.1.15）', () => {
       expect(spec.systemRules?.join('\n')).toContain('单日不算趋势')
       expect(spec.systemRules?.join('\n')).toContain('两条腿分开')
       expect(spec.systemRules?.some(rule => rule.includes('共享硬规则'))).toBe(false)
+      // 旧领域规则 6 段逐字照搬切前 golden（旧 system 第 71/72/73/75/76/77 行），顺序不变。
+      const oldSystem = read<readonly Readonly<{ role: string; content: string }>[]>(`${testCase.id}.messages.json`)[0]!.content.split('\n')
+      const oldRules = [71, 72, 73, 75, 76, 77].map(lineNumber => oldSystem[lineNumber - 1]!)
+      const positions = oldRules.map(rule => (spec.systemRules ?? []).indexOf(rule))
+      expect(positions.every(position => position >= 0)).toBe(true)
+      expect([...positions].sort((left, right) => left - right)).toEqual(positions)
       const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
       expect(Object.keys(sections).sort()).toEqual(['guide', 'profile', 'questions', 'slices'])
       expect(sections.guide).toBe(fundsLedgerProfileTexts[testCase.guideFile])
