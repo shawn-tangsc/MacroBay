@@ -12,7 +12,7 @@ import { createAskBotPlatformTool } from '@platform/desktop/main/mcp/tools/askBo
 import { createReportFinishedTool } from '@platform/desktop/main/mcp/tools/reportFinishedTool'
 
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
-import { createGroupWithProbes } from './groupCreate'
+import { createGroupWithProbes } from '@platform/ai/agent/capabilities/group'
 
 /**
  * 小道童（`chief`）日常动作接入统一工作记录（§9.10 必补③）：
