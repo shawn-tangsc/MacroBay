@@ -5,7 +5,7 @@ import {
 } from './queryContracts'
 import { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch/browser'
 
-export { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch/browser'
+export { compareIsoTime, isVisibleAsOf, isValidIsoTime } from '@capabilities/event-watch/browser'
 
 export type NormalizedTimeWindow = {
   asOf: string
@@ -15,10 +15,6 @@ export type NormalizedTimeWindow = {
   caveats: MarketIntelligenceQueryCaveat[]
 }
 
-export function isVisibleAsOf(visibleAt: string | undefined, asOf: string): boolean {
-  if (!isValidIsoTime(visibleAt) || !isValidIsoTime(asOf)) return false
-  return compareIsoTime(visibleAt, asOf) <= 0
-}
 
 export function normalizeMaxItems(
   maxItems: unknown,

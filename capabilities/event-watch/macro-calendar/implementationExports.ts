@@ -98,3 +98,8 @@ export { type WebBackfillAnalystRequest, type WebBackfillAnalystReply, type WebB
 export { type ManualBackfillItem, type ManualBackfillFacts, type ManualBackfillQueuedEntry, type ManualBackfillEnqueueResult, type ManualBackfillState, manualBackfillItems, manualBackfillItemsOf, manualBackfillFactsOf, enqueueManualBackfill, enqueueTodayMissingBackfill, manualBackfillStateOf, calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill, calendarBackfillDayStateOf } from './marketCalendarManualBackfill'
 export { type WebBackfillLookupPolicy, webBackfillLookupPolicy, createWebBackfillAnalystFromLookup } from './marketCalendarWebBackfillLookup'
 export { type WebMetadataAnalystDeps, webMetadataAnalystPolicy, releaseTimeSearchKeyword, dateStatedIn, statedReleaseInstant, createWebMetadataAnalystFromSearch } from './marketCalendarWebMetadataAnalyst'
+
+// 日历域调度/健康（2026-12-20）
+export { type MacroCalendarProviderHealthStore, type MacroCalendarProviderHealthSnapshot, type MacroCalendarProviderHealthStorage, createMacroCalendarProviderHealthStore, createInMemoryMacroCalendarProviderHealthStorage, createMacroCalendarProviderHealthJsonStorage } from './macroCalendarProviderHealthStore'
+export { type MacroCalendarScheduleHealthService, type MacroCalendarScheduleHealthResult, type MacroCalendarScheduleHealthWorkflow, macroCalendarScheduleHealthPolicy, createMacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
+export { createMacroCalendarScheduleBackend } from './macroCalendarScheduleBackend'

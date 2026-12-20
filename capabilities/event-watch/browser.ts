@@ -11,7 +11,7 @@ export { CALENDAR_EVENT_REMINDER_JOB_ID } from './application/eventWatchIdentity
 export { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from './analysis/calendarProfile'
 export { calendarEventQuestions, calendarEventQuestionSet } from './analysis/calendarQuestions'
 
-export { compareIsoTime, isValidIsoTime } from './application/isoTimeOrder'
+export { compareIsoTime, isVisibleAsOf, isValidIsoTime } from './application/isoTimeOrder'
 export { CALENDAR_BROADCAST_RETRY_IPC_METHODS, CALENDAR_REMINDER_IPC_METHODS, MACRO_INDICATOR_IPC_METHODS } from './contracts/eventWatchIpcMethodContracts'
 export { macroCalendarText } from './i18n/macroCalendar'
 export { macroEventNotificationSentences } from './i18n/macroEventNotificationSentences'

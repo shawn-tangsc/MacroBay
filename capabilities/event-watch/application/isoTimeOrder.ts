@@ -23,3 +23,8 @@ export function compareIsoTime(left: string | undefined, right: string | undefin
   if (rightMs === null) return -1
   return leftMs - rightMs
 }
+
+export function isVisibleAsOf(visibleAt: string | undefined, asOf: string): boolean {
+  if (!isValidIsoTime(visibleAt) || !isValidIsoTime(asOf)) return false
+  return compareIsoTime(visibleAt, asOf) <= 0
+}
