@@ -112,6 +112,15 @@ export * from './analysis/analysisSessionMarketStateQuestions'
 export * from './analysis/analysisSessionMarketStateWeeklyQuestions'
 export * from './analysis/analysisSessionProfiles.marketState'
 export * from './analysis/analysisSessionProfiles.marketStateWeekly'
+export {
+  buildMarketStateSnapshot,
+  configureMarketWatchRuntime,
+  marketStateSnapshotDomains,
+  marketStateSnapshotReadCapabilities,
+  marketWatchRuntimeConfigured,
+  type MarketStateReadPorts,
+  type MarketStateRuntimePorts
+} from './analysis/marketStateSnapshot'
 export * from './analysis/marketStateTriggerKeys'
 export * from './analysis/predictionVerificationService'
 export * from './analysis/weeklyRegimeDueAt'

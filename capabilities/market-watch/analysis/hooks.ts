@@ -9,6 +9,7 @@ import type {
 import { MARKET_WATCH_RAT_AGENT_ID } from '../agents/roles'
 import { marketWatchAnalysisVocabulary } from './analysisVocabulary'
 import { buildMarketStatePrompt, matchMarketStateTrigger, validateMarketStateOutput } from './marketStateBase'
+import { buildMarketStateSnapshot } from './marketStateSnapshot'
 import { marketStateContentChecks } from './marketStateContentChecks'
 import { marketWatchReadableNames } from './marketStateReadableNames'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
@@ -111,12 +112,12 @@ export const marketWatchAnalysisHookContributions = Object.freeze([
       })
     }),
     /**
-     * 第 3 批 base：本批交 matchTrigger / buildPrompt / validateOutput；
-     * `buildSnapshot` 按裁定 C 单独再补，暂由产品过渡基座兜底（按方法合并）。
+     * 第 3 批 base：四项都从本能力公开入口提供（§4.1.14 裁定 C）。
      */
     base: Object.freeze({
       matchTrigger: matchMarketStateTrigger,
       buildPrompt: buildMarketStatePrompt,
+      buildSnapshot: buildMarketStateSnapshot,
       validateOutput: validateMarketStateOutput
     })
   })

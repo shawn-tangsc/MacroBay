@@ -164,7 +164,7 @@ describe('market-watch analysis hook contribution exemplar', () => {
       buildPrompt: expect.any(Function),
       validateOutput: expect.any(Function)
     })
-    expect(base.buildSnapshot).toBeUndefined()
+    expect(base.buildSnapshot).toEqual(expect.any(Function))
 
     expect(base.matchTrigger?.({ triggerKey: 'signal.market-state.sharp-move-btc' })).toMatchObject({
       capabilityId: 'market-watch', analysisKind: 'market', analysisId: 'market-state', profileId: 'market-state'
@@ -207,11 +207,11 @@ describe('market-watch analysis hook contribution exemplar', () => {
     expect(verdict).toMatchObject({ ok: false, errorCode: 'analysis-invalid-output-schema' })
   })
 
-  it('三项先交时，合并后 buildSnapshot 仍是产品基座，给了的取代产品基座', () => {
+  it('四项交齐后全部取代产品过渡基座', () => {
     const fallback = baseHook()
     const contribution = marketWatchAnalysisHookContributions[0]!
     const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
-    expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
+    expect(selected.buildSnapshot).toBe(contribution.base?.buildSnapshot)
     expect(selected.validateOutput).toBe(contribution.base?.validateOutput)
     expect(selected.matchTrigger).toBe(contribution.base?.matchTrigger)
     expect(selected.buildPrompt).toBe(contribution.base?.buildPrompt)

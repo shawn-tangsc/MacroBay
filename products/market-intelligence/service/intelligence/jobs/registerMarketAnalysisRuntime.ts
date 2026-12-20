@@ -60,6 +60,7 @@ import { createPredictionVerificationService } from '@capabilities/market-watch'
 import type { PredictionVerificationObservation } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
+import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
 import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
@@ -75,7 +76,6 @@ import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initi
 import { startScheduledDailyMacro } from './manualDailyMacro'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
-
 export type MarketAnalysisRuntime = Readonly<{
   repository: MarketAnalysisRepository
   /**
@@ -196,6 +196,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now
   })
   const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({ now, idFactory: () => `mi-es-${randomUUID()}`, schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' })
+  configureMarketWatchAnalysisRuntime({ now, idFactory: () => `mi-es-${randomUUID()}`, publicQueryService: input.publicQueryService })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
