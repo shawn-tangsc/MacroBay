@@ -23,13 +23,22 @@ import { lineFor, type AnalysisLine, type AnalysisLineContext, type AnalysisLine
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from './significanceChangeMatcher'
-import { frozenEvidenceForRun, type FrozenRunEvidence } from './analysisFrozenEvidence'
+import {
+  ANALYSIS_CAPABILITY_IDENTITIES,
+  analysisCapabilityContributionFor,
+  frozenEvidenceForRun,
+  isAnalysisCapabilityIdentityMatch,
+  mergeAnalysisCapabilityHookContributions,
+  type AnalysisCapabilityIdentity,
+  type FrozenRunEvidence
+} from './analysisOrchestratorDeps'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
-import type { AnalysisOrchestratorResult } from './analysisRunTermination'
+import type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
 import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
-import type { AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
+import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AnalysisValidationVerdict } from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
@@ -58,7 +67,7 @@ type ReadyFrozen = Extract<FrozenRunEvidence, { state: 'ready' }>
 export { analysisModelResolutionPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 export { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 
-export type { AnalysisOrchestratorResult } from './analysisRunTermination'
+export type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
 
 type OrchestratorRunContext = Readonly<{
   line: AnalysisLine
@@ -76,12 +85,20 @@ type OrchestratorRunContext = Readonly<{
 type ProductAnalysisDriver = AnalysisRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
 
 function productAnalysisHooksOf(driver: ProductAnalysisDriver): readonly AnalysisCapabilityHooks[] {
-  const hooksFor = (analysisKind: 'market' | 'news'): AnalysisCapabilityHooks => ({
-    capabilityId: 'market-intelligence',
-    analysisKind,
-    analysisId: analysisKind,
-    matchTrigger: (input) => input.analysisKind === undefined || input.analysisKind === analysisKind
-      ? { capabilityId: 'market-intelligence', analysisKind, analysisId: analysisKind }
+  const hooksFor = (
+    identity: AnalysisCapabilityIdentity,
+    contribution: AnalysisCapabilityHookContribution | undefined
+  ): AnalysisCapabilityHooks => ({
+    capabilityId: identity.capabilityId,
+    analysisKind: identity.analysisKind,
+    analysisId: identity.analysisId,
+    matchTrigger: (input) => isAnalysisCapabilityIdentityMatch(identity, input, contribution)
+      ? {
+        capabilityId: identity.capabilityId,
+        analysisKind: identity.analysisKind,
+        analysisId: identity.analysisId,
+        ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId })
+      }
       : undefined,
     async buildSnapshot(input) {
       const frozen = await driver.freezeEvidence({ run: input.run })
@@ -137,7 +154,9 @@ function productAnalysisHooksOf(driver: ProductAnalysisDriver): readonly Analysi
       }
     }
   })
-  return [hooksFor('market'), hooksFor('news')]
+  const base = ANALYSIS_CAPABILITY_IDENTITIES.map((identity) =>
+    hooksFor(identity, analysisCapabilityContributionFor(identity, capabilityAnalysisHookContributions)))
+  return mergeAnalysisCapabilityHookContributions(base, capabilityAnalysisHookContributions)
 }
 
 export function createAnalysisOrchestrator(

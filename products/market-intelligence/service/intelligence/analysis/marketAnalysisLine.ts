@@ -1,7 +1,41 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY, type AnalysisRun, type AnalysisSummary, type Prediction, type TimelineEntry } from '@capabilities/briefing/browser'
+import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import {
+  sourceAgentIdOfBot as platformSourceAgentIdOfBot,
+  sourceAgentIdOfModule as platformSourceAgentIdOfModule,
+  sourceAgentIdOfRun as platformSourceAgentIdOfRun
+} from '@platform/ai/analysis-run/run/sourceAgent'
+import { MODULE_ZODIAC } from './analysisDshRoles'
 import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
-import { sourceAgentIdOfRun } from './analysisSourceAgent'
+/** 一条推送是哪个角色发的：平台 `run/sourceAgent` 保留选择顺序，这里只注入产品角色表与模块归属表。 */
+function moduleAgentIdOf(moduleId: string): string | undefined {
+  const declared = MODULE_ZODIAC[moduleId]
+  if (declared !== undefined) return agentRoles.find((role) => role.zodiacKey === declared)?.agentId
+  return agentRoles.find((role) => role.zodiacKey === moduleId)?.agentId
+}
+
+export function sourceAgentIdOfModule(moduleId: ModuleSignalModuleId | string | null | undefined): string | undefined {
+  return platformSourceAgentIdOfModule(moduleId, moduleAgentIdOf)
+}
+
+export function sourceAgentIdOfBot(
+  botId: string | null | undefined,
+  resolveRoleKey?: (botId: string) => string | undefined
+): string | undefined {
+  return platformSourceAgentIdOfBot(botId, resolveRoleKey)
+}
+
+export function sourceAgentIdOfRun(
+  run: Readonly<{ authorBotId?: string | null; moduleId?: ModuleSignalModuleId | null }>,
+  resolveRoleKey?: (botId: string) => string | undefined
+): string | undefined {
+  return platformSourceAgentIdOfRun(run, {
+    resolveModuleAgent: moduleAgentIdOf,
+    ...(resolveRoleKey === undefined ? {} : { resolveRoleKey })
+  })
+}
 import type { AnalysisLine } from './analysisLineRegistry'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'

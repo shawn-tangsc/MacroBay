@@ -9,10 +9,12 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import {
   MARKET_ANALYSIS_ERROR_CODES,
+  type AgentFact,
   type AnalysisRun,
   type AnalysisSummary,
   type EvidenceSnapshot,
   type Prediction,
+  type SnapshotChange,
   type TimelineEntry
 } from '@capabilities/briefing/browser'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
@@ -31,12 +33,27 @@ import { lineFor, type AnalysisLineContext, type AnalysisLineValidationResult } 
 import { sessionBriefForTriggerKey } from '@capabilities/market-open'
 import { slotInstantAtOrBefore } from '@capabilities/market-open'
 import type { SignificanceSignal } from './significanceChangeMatcher'
-import { frozenEvidenceForRun } from './analysisFrozenEvidence'
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { frozenRunEvidenceForRun } from '@platform/ai/analysis-run/freeze/runEvidence'
+import { resolveTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
+import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
+import type { FrozenAnalysisEvidence } from './analysisOutputValidator'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from './snapshotChange'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
-import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
-import type { AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
+import {
+  createRunTermination as createPlatformRunTermination,
+  type AnalysisOrchestratorResult
+} from '@platform/ai/analysis-run/run/termination'
+import {
+  analysisRunOutcomesOf,
+  decideAnalysisFailureNotice,
+  type AnalysisFailureNoticeDecision
+} from '@platform/ai/analysis-run/run/failureNotices'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
+export type { AnalysisOrchestratorResult }
 import type { AnalysisOrchestratorRepository as PlatformAnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 
 export type AnalysisOrchestratorRepository = PlatformAnalysisOrchestratorRepository<
@@ -56,6 +73,12 @@ import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import type {
+  AnalysisCapabilityHookContribution,
+  AnalysisCapabilityHooks,
+  AnalysisTriggerInput
+} from '@platform/ai/analysis-run/contracts/hooks'
+import { mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
 
 
 export type AnalysisOrchestratorDeps = Readonly<{
@@ -179,3 +202,223 @@ export type AnalysisOrchestratorDeps = Readonly<{
    */
   sessionDialogue?: boolean
 }>
+
+export type FrozenRunEvidence =
+  | Readonly<{
+    state: 'ready'
+    snapshot: EvidenceSnapshot
+    withChange: EvidenceSnapshot & { change: SnapshotChange }
+    facts: readonly AgentFact[]
+    frozenEvidence: FrozenAnalysisEvidence
+    triggerFocus: TriggerFocus
+    proseLanguage: AppLanguage | undefined
+  }>
+  | Readonly<{ state: 'failed'; failureCode: 'analysis-snapshot-changed' | 'analysis-missing-evidence' }>
+
+export async function frozenEvidenceForRun(input: Readonly<{
+  run: Readonly<{ snapshotId: string; snapshotHash: string; eventGroupId: string }>
+  repository: Readonly<{
+    getSnapshot?: (id: string) => EvidenceSnapshot | undefined
+    listSnapshots?: (eventGroupId: string) => readonly EvidenceSnapshot[]
+  }>
+  getLanguage?: () => Promise<AppLanguage> | AppLanguage
+}>): Promise<FrozenRunEvidence> {
+  const result = await frozenRunEvidenceForRun<EvidenceSnapshot, TriggerFocus>(input, {
+    withSnapshotChange: (snapshot, previous) => withSnapshotChange(snapshot, previous),
+    changeValuesForPrompt: (change, language) => changeValuesForPrompt(change as SnapshotChange | undefined, language as AppLanguage, {
+      isUnchanged: isUnchangedSnapshot,
+      printedValuePairs: (value, locale) => printedChangeValuePairs(value, analysisModelVocabulary, locale)
+    }),
+    resolveTriggerFocus: (snapshot) => resolveTriggerFocus(snapshot)
+  })
+  if (result.state === 'failed') return result
+  return {
+    state: 'ready',
+    snapshot: result.snapshot,
+    withChange: result.withChange,
+    facts: result.facts,
+    frozenEvidence: {
+      facts: result.facts,
+      evidenceRefs: result.withChange.evidenceRefs,
+      ...(result.frozenEvidence.changeValues === undefined ? {} : { changeValues: result.frozenEvidence.changeValues }),
+      ...(result.frozenEvidence.trigger === undefined ? {} : { trigger: result.frozenEvidence.trigger })
+    },
+    triggerFocus: result.triggerFocus,
+    proseLanguage: result.proseLanguage as AppLanguage | undefined
+  }
+}
+
+export type RunTerminationDeps = Readonly<{
+  repository: Readonly<{
+    updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
+    getRun: (id: string) => AnalysisRun | undefined
+    listRuns?: () => readonly AnalysisRun[]
+  }>
+  now: () => string
+  notifyManualFailure?: (input: Omit<AnalysisManualFailure, 'language'>) => Promise<void>
+  notifyAnalysisNotice?: (input: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) => Promise<void>
+}>
+
+export function createRunTermination(deps: RunTerminationDeps): Readonly<{
+  cancel: (id: string) => AnalysisOrchestratorResult
+  fail: (id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode?: string) => Promise<AnalysisOrchestratorResult>
+  announceRunOutcome: (triggerKey: string) => Promise<void>
+}> {
+  const platform = createPlatformRunTermination({
+    repository: deps.repository,
+    now: deps.now,
+    isGateExempt,
+    runLineOf: analysisRunLineOf,
+    cancelledCode: MARKET_ANALYSIS_ERROR_CODES.cancelled,
+    decideNotice: ({ runs, line }) => decideAnalysisFailureNotice({
+      runs: analysisRunOutcomesOf(runs, analysisRunLineOf),
+      line: line as AnalysisRunLine
+    }),
+    ...(deps.notifyManualFailure === undefined
+      ? {}
+      : {
+        notifyManualFailure: (input) => deps.notifyManualFailure!({
+          runId: input.runId,
+          analysisKind: input.analysisKind as AnalysisRun['analysisKind'],
+          failureCode: input.failureCode,
+          failureDetailCode: input.failureDetailCode,
+          occurredAt: input.occurredAt
+        })
+      }),
+    ...(deps.notifyAnalysisNotice === undefined
+      ? {}
+      : { notifyAnalysisNotice: (input) => deps.notifyAnalysisNotice!({ decision: input.decision as AnalysisFailureNoticeDecision, occurredAt: input.occurredAt }) })
+  })
+  const nonFailureTerminalOf = (errorCode: string, detail: string | undefined): 'stale' | 'skipped' | undefined => {
+    if (errorCode === MARKET_ANALYSIS_ERROR_CODES.eventStale) return 'stale'
+    if (errorCode === MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold
+      && detail !== undefined && /^score=\d+$/u.test(detail)) return 'skipped'
+    return undefined
+  }
+  return Object.freeze({
+    cancel: platform.cancel,
+    announceRunOutcome: platform.announceRunOutcome,
+    fail: async (id, status, errorCode, failureDetailCode) => {
+      const detail = failureDetailCode ?? errorCode
+      const terminal = nonFailureTerminalOf(errorCode, detail)
+      if (terminal === undefined) return platform.fail(id, status, errorCode, failureDetailCode)
+      deps.repository.updateRunStatus({
+        id, status: terminal, completedAt: deps.now(), failureCode: errorCode, failureDetailCode: detail
+      })
+      return { status: terminal, errorCode }
+    }
+  })
+}
+
+/** 各能力分析的 canonical 身份（capabilityId / analysisKind / analysisId）；产品装配按它建基础钩子。 */
+export type AnalysisCapabilityIdentity = Readonly<{
+  capabilityId: string
+  analysisKind: 'market' | 'news'
+  analysisId: string
+}>
+
+const identityOf = (
+  capabilityId: string,
+  analysisKind: 'market' | 'news',
+  analysisId: string
+): AnalysisCapabilityIdentity => Object.freeze({ capabilityId, analysisKind, analysisId })
+
+export const ANALYSIS_CAPABILITY_IDENTITIES: readonly AnalysisCapabilityIdentity[] = Object.freeze([
+  identityOf('market-open', 'market', 'session-open'),
+  identityOf('market-watch', 'market', 'market-state'),
+  identityOf('funds-ledger', 'market', 'capital'),
+  identityOf('derivatives', 'market', 'open-interest'),
+  identityOf('derivatives', 'market', 'funding-rate'),
+  identityOf('sentiment', 'market', 'fear-greed'),
+  identityOf('macro-research', 'market', 'ust-rates'),
+  identityOf('event-watch', 'market', 'macro-calendar'),
+  identityOf('intelligence', 'market', 'news-sentiment'),
+  identityOf('intelligence', 'news', 'news-sentiment')
+])
+
+function identityKey(identity: AnalysisCapabilityIdentity): string {
+  return `${identity.capabilityId}/${identity.analysisKind}/${identity.analysisId}`
+}
+
+const IDENTITY_BY_KEY = new Map(ANALYSIS_CAPABILITY_IDENTITIES.map(identity => [identityKey(identity), identity]))
+
+const MODULE_IDENTITY_KEY: Readonly<Record<string, string>> = Object.freeze({
+  'market-state': 'market-watch/market/market-state',
+  'ust-rates': 'macro-research/market/ust-rates',
+  'macro-calendar': 'event-watch/market/macro-calendar',
+  'fear-greed': 'sentiment/market/fear-greed',
+  capital: 'funds-ledger/market/capital',
+  'etf-flows': 'funds-ledger/market/capital',
+  'open-interest': 'derivatives/market/open-interest',
+  'funding-rate': 'derivatives/market/funding-rate',
+  'news-sentiment': 'intelligence/market/news-sentiment'
+})
+
+/** 触发输入 → canonical 身份；认不出返回 undefined（不猜）。 */
+export function analysisCapabilityIdentityOfTrigger(input: AnalysisTriggerInput): AnalysisCapabilityIdentity | undefined {
+  if (input.analysisKind === 'news' || input.triggerKey.startsWith('news.')) {
+    return IDENTITY_BY_KEY.get('intelligence/news/news-sentiment')
+  }
+  const triggerKey = input.triggerKey
+  const moduleId = input.moduleId
+    ?? (triggerKey.startsWith('signal.') ? triggerKey.split('.')[1] : undefined)
+  if (moduleId !== undefined) {
+    const mapped = MODULE_IDENTITY_KEY[moduleId]
+    if (mapped !== undefined) return IDENTITY_BY_KEY.get(mapped)
+  }
+  if (triggerKey.startsWith('schedule.')) return IDENTITY_BY_KEY.get('market-open/market/session-open')
+  if (triggerKey.startsWith('calendar.')) return IDENTITY_BY_KEY.get('event-watch/market/macro-calendar')
+  if (triggerKey.startsWith('manual.')) return IDENTITY_BY_KEY.get('market-open/market/session-open')
+  return undefined
+}
+
+/** 这个基础钩子的身份是否承接本次触发（canonical 表优先，能力声明的前缀/自定义分类补充）。 */
+export function isAnalysisCapabilityIdentityMatch(
+  identity: AnalysisCapabilityIdentity,
+  input: AnalysisTriggerInput,
+  contribution: AnalysisCapabilityHookContribution | undefined
+): boolean {
+  const resolved = analysisCapabilityIdentityOfTrigger(input)
+  if (resolved !== undefined && identityKey(resolved) === identityKey(identity)) return true
+  if (contribution?.slots.triggerKeys?.some(declaration =>
+    input.triggerKey === declaration.prefix || input.triggerKey.startsWith(declaration.prefix))) return true
+  if (contribution?.slots.triggerOrigin?.(input) !== undefined) return true
+  return false
+}
+
+/** 同身份的贡献只有一条；重复即装配错，直接拒绝。 */
+export function analysisCapabilityContributionFor(
+  identity: AnalysisCapabilityIdentity,
+  contributions: readonly AnalysisCapabilityHookContribution[]
+): AnalysisCapabilityHookContribution | undefined {
+  const matching = contributions.filter(item =>
+    item.capabilityId === identity.capabilityId
+    && item.analysisKind === identity.analysisKind
+    && item.analysisId === identity.analysisId)
+  if (matching.length > 1) {
+    throw new Error(`analysis-hook-contribution-duplicate: ${identityKey(identity)}`)
+  }
+  return matching[0]
+}
+
+/** 把各能力贡献合并进同身份的基础钩子；贡献指向未知身份即 fail-closed。 */
+export function mergeAnalysisCapabilityHookContributions(
+  baseHooks: readonly AnalysisCapabilityHooks[],
+  contributions: readonly AnalysisCapabilityHookContribution[]
+): readonly AnalysisCapabilityHooks[] {
+  const known = new Set(baseHooks.map(hooks => `${hooks.capabilityId}/${hooks.analysisKind}/${hooks.analysisId}`))
+  for (const contribution of contributions) {
+    const key = `${contribution.capabilityId}/${contribution.analysisKind}/${contribution.analysisId}`
+    if (!known.has(key)) throw new Error(`analysis-hook-contribution-unknown-identity: ${key}`)
+    if (contributions.filter(item => `${item.capabilityId}/${item.analysisKind}/${item.analysisId}` === key).length > 1) {
+      throw new Error(`analysis-hook-contribution-duplicate: ${key}`)
+    }
+  }
+  return baseHooks.map((hooks) => {
+    const contribution = contributions.find(item =>
+      item.capabilityId === hooks.capabilityId
+      && item.analysisKind === hooks.analysisKind
+      && item.analysisId === hooks.analysisId)
+    return contribution === undefined ? hooks : mergeAnalysisHookSlots(hooks, contribution)
+  })
+}

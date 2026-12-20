@@ -1,6 +1,6 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 
-import type { AnalysisRunModelRef, AnalysisRunService } from '../analysis/analysisRunService'
+import type { AnalysisRunModelRef, AnalysisRunService } from '../analysis/analysisLineRegistry'
 import { freezeFailureReasonCodeOf, signalFreezeFailureCodes } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 

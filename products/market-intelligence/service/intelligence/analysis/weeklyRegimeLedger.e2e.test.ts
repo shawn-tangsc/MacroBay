@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AnalysisSummary, EvidenceSnapshot, EventGroup, Prediction, PredictionVerification } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisRunService } from '../analysis/analysisRunService'
+import { createAnalysisRunService } from '../analysis/analysisLineRegistry'
 import { createPredictionVerificationService } from '@capabilities/market-watch'
 import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
 import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'

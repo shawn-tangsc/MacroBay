@@ -8,11 +8,11 @@ import type {
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisRunService } from './analysisRunService'
+import { createAnalysisRunService } from './analysisLineRegistry'
 import { lineFor } from './analysisLineRegistry'
 import { toSummaryParagraphs } from '@capabilities/intelligence'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
-import { sourceAgentIdOfRun } from './analysisSourceAgent'
+import { sourceAgentIdOfRun } from './marketAnalysisLine'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 

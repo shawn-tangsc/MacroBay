@@ -44,7 +44,7 @@ export function mergeAnalysisHookSlots<TOutput>(
 export function createAnalysisHookRegistry(): AnalysisHookRegistry {
   const registered: AnalysisCapabilityHooks[] = []
   const keys = new Set<string>()
-  const keyOf = (hooks: AnalysisCapabilityHooks): string => `${hooks.capabilityId}:${hooks.analysisId}`
+  const keyOf = (hooks: AnalysisCapabilityHooks): string => `${hooks.capabilityId}:${hooks.analysisKind}:${hooks.analysisId}`
   const matches = (input: AnalysisTriggerInput): readonly AnalysisHookMatch[] => {
     const found: AnalysisHookMatch[] = []
     for (const hooks of registered) {

@@ -7,7 +7,7 @@ import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run/run/toolBudg
 import { createNewsAnalysisLine } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { sourceAgentIdOfRun } from './analysisSourceAgent'
+import { sourceAgentIdOfRun } from './marketAnalysisLine'
 
 const newsAnalysisLine = createNewsAnalysisLine({
   catalog: productSourceCatalogReader,

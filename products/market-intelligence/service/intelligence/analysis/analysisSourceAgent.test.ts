@@ -5,7 +5,7 @@ import {
   sourceAgentIdOfBot,
   sourceAgentIdOfModule,
   sourceAgentIdOfRun
-} from './analysisSourceAgent'
+} from './marketAnalysisLine'
 
 /**
  * 手机上「回复这条推送」要落到那条推送的角色上（用户 2026-12-06）。

@@ -15,8 +15,8 @@ const ROOT = join(import.meta.dirname, '../../..')
 const FILES = [
   'service/intelligence/store/marketAnalysisRepository.ts',
   'service/intelligence/analysis/analysisOrchestrator.ts',
-  'service/intelligence/analysis/analysisRunTermination.ts',
-  'service/intelligence/analysis/analysisRunService.ts'
+  'service/intelligence/analysis/analysisOrchestratorDeps.ts',
+  'service/intelligence/analysis/analysisLineRegistry.ts'
 ]
 
 function read(path: string): string {
@@ -43,9 +43,10 @@ describe('分析运行留痕：调用方不写、写点已删', () => {
     expect(offenders).toEqual([])
   })
 
-  it('唯一调用 beginAgentTask 的地方是分析编排', () => {
-    expect(read(FILES[1]!)).toContain('beginAgentTask(')
-    for (const file of [FILES[0]!, FILES[2]!, FILES[3]!]) {
+  it('唯一调用 beginAgentTask 的地方是平台运行生命周期，调用方不自己开分段句柄', () => {
+    const lifecycle = read('../../platform/ai/analysis-run/run/lifecycle.ts')
+    expect(lifecycle).toContain('beginAgentTask(')
+    for (const file of FILES) {
       expect(read(file)).not.toContain('beginAgentTask(')
     }
   })

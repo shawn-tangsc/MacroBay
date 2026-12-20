@@ -6,7 +6,7 @@ import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browse
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createNewsInterpretationReader } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { createAnalysisRunService } from './analysisRunService'
+import { createAnalysisRunService } from './analysisLineRegistry'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**

@@ -7,7 +7,7 @@ import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisT
 import { sanitizePage } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from './analysisTimelineService'
-import { createAnalysisRunService } from './analysisRunService'
+import { createAnalysisRunService } from './analysisLineRegistry'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 const asOf = '2026-11-17T12:00:00.000Z'

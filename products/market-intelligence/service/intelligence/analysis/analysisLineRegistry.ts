@@ -5,6 +5,14 @@ import type {
 } from '@capabilities/briefing/browser'
 import { createNewsAnalysisLine, type NewsMagnitude, type NewsMaterialRow } from '@capabilities/intelligence'
 import { createAnalysisLineRegistry } from '@platform/ai/analysis-run/line/registry'
+import {
+  createAnalysisRunService as createPlatformRunService,
+  type AnalysisRunDispatch as PlatformAnalysisRunDispatch,
+  type AnalysisRunEnqueueInput as PlatformAnalysisRunEnqueueInput,
+  type AnalysisRunModelRef as PlatformAnalysisRunModelRef,
+  type AnalysisRunRecovery as PlatformAnalysisRunRecovery,
+  type AnalysisRunService as PlatformAnalysisRunService
+} from '@platform/ai/analysis-run/run/service'
 import type {
   AnalysisLine as PlatformAnalysisLine,
   AnalysisLineContext as PlatformAnalysisLineContext,
@@ -19,9 +27,8 @@ import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentN
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './analysisConclusionNotifier'
-import { marketAnalysisLine } from './marketAnalysisLine'
+import { marketAnalysisLine, sourceAgentIdOfRun } from './marketAnalysisLine'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 const newsAnalysisLine = createNewsAnalysisLine({
@@ -194,4 +201,23 @@ const registry = createAnalysisLineRegistry<AnalysisLine>(Object.freeze({
  */
 export function lineFor(analysisKind: AnalysisKind): AnalysisLine {
   return registry.lineFor(analysisKind)
+}
+
+/** 本产品的运行行策略（版本、账本前缀、重启窗口）。平台服务的内核不写死这些产品值。 */
+export const analysisRunPolicy = Object.freeze({
+  version: 'cryptoMarketAnalysisTriggerPolicy.v1',
+  triggerLedgerIdPrefix: 'mi-ledger-',
+  restartInitialWindowMs: 30 * 60 * 1_000
+})
+
+export type AnalysisRunDispatch = PlatformAnalysisRunDispatch
+export type AnalysisRunRecovery = PlatformAnalysisRunRecovery
+export type AnalysisRunModelRef = PlatformAnalysisRunModelRef
+export type AnalysisRunEnqueueInput = PlatformAnalysisRunEnqueueInput
+export type AnalysisRunService = PlatformAnalysisRunService<AnalysisRun>
+
+export function createAnalysisRunService(
+  deps: Parameters<typeof createPlatformRunService<AnalysisRun>>[0]
+): AnalysisRunService {
+  return createPlatformRunService<AnalysisRun>(deps, { policy: analysisRunPolicy, lineFor })
 }

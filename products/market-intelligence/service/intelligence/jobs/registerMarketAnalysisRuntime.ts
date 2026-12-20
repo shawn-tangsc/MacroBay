@@ -17,7 +17,7 @@ import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '..
 import { createAnalysisSlotTick, type SessionSlotInstant } from '@capabilities/market-open'
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
-import { createAnalysisRunService } from '../analysis/analysisRunService'
+import { createAnalysisRunService } from '../analysis/analysisLineRegistry'
 import { createEventGroupService } from '../analysis/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotService'

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   analysisConclusionPushBadges, analysisConclusionPushEligible, analysisConclusionPushPolicy
 } from './analysisConclusionPush'
-import { sourceAgentIdOfRun } from './analysisSourceAgent'
+import { sourceAgentIdOfRun } from './marketAnalysisLine'
 
 /**
  * 辰龙的自动结论要能进推送（2026-12-10 真机核出「18 条结论推送没有一条来自辰龙」）。
