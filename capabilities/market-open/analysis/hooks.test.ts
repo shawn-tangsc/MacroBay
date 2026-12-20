@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type {
+  AnalysisCapabilityHookContribution,
   AnalysisCapabilityHooks,
   AnalysisCapabilityHookSlots,
   AnalysisCapabilityPartialHookBase
@@ -112,14 +113,14 @@ describe('market-open 能力分析钩子贡献', () => {
     expect(slots.selfReview).toBeUndefined()
   })
 
-  it('base 先交 matchTrigger/buildPrompt，快照与校验由平台兜底', async () => {
+  it('base 四个基础钩子都从本能力公开入口提供', async () => {
     const base: AnalysisCapabilityPartialHookBase = marketOpenAnalysisHookContributions[0]!.base ?? {}
     expect(base).toMatchObject({
       matchTrigger: expect.any(Function),
-      buildPrompt: expect.any(Function)
+      buildPrompt: expect.any(Function),
+      buildSnapshot: expect.any(Function),
+      validateOutput: expect.any(Function)
     })
-    expect(base?.buildSnapshot).toBeUndefined()
-    expect(base?.validateOutput).toBeUndefined()
     expect(base?.matchTrigger?.({ triggerKey: 'schedule.europe.open' })).toMatchObject({
       capabilityId: 'market-open',
       analysisKind: 'market',
@@ -141,21 +142,21 @@ describe('market-open 能力分析钩子贡献', () => {
 
   it('只给两个方法时，合并后 buildSnapshot/validateOutput 仍是产品基座', () => {
     const fallback = baseHook()
-    const contribution = marketOpenAnalysisHookContributions[0]!
-    const contributionBase: AnalysisCapabilityPartialHookBase = contribution.base ?? {}
-    const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
+    const full = marketOpenAnalysisHookContributions[0]!
+    const partial: AnalysisCapabilityHookContribution = { ...full, base: { matchTrigger: full.base?.matchTrigger, buildPrompt: full.base?.buildPrompt } }
+    const selected = selectAnalysisCapabilityHookBase(fallback, partial)
     expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
     expect(selected.validateOutput).toBe(fallback.validateOutput)
-    expect(contributionBase.buildSnapshot).toBeUndefined()
-    expect(contributionBase.validateOutput).toBeUndefined()
   })
 
-  it('给了的 matchTrigger/buildPrompt 取代产品基座', () => {
+  it('给了的四个方法都取代产品基座', () => {
     const fallback = baseHook()
     const contribution = marketOpenAnalysisHookContributions[0]!
     const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
     expect(selected.matchTrigger).toBe(contribution.base?.matchTrigger)
     expect(selected.buildPrompt).toBe(contribution.base?.buildPrompt)
+    expect(selected.buildSnapshot).toBe(contribution.base?.buildSnapshot)
+    expect(selected.validateOutput).toBe(contribution.base?.validateOutput)
     expect(selected.matchTrigger({ triggerKey: 'schedule.asia.open' })).toMatchObject({
       capabilityId: 'market-open',
       analysisKind: 'market',

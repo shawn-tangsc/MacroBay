@@ -14,6 +14,8 @@ import {
   matchSessionOpenTrigger
 } from './sessionOpenBase'
 import { sessionOpenProfile } from './sessionOpenProfile'
+import { buildSessionOpenSnapshot } from './sessionOpenSnapshot'
+import { validateSessionOpenOutput } from './sessionOpenValidate'
 
 /**
  * market-open 的能力分析钩子贡献（第 2 类契约，见 platform/ai/analysis-run/README.md）。
@@ -22,13 +24,12 @@ import { sessionOpenProfile } from './sessionOpenProfile'
  * `market-open / market / session-open`（装配处按身份合并，差一个字都会 fail-closed）。
  *
  * 本文件交付槽位（触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色）与
- * 第 3 批 base 钩子的已实现部分：`matchTrigger` / `buildPrompt`（见 `sessionOpenBase.ts`）。
- * `buildSnapshot` / `validateOutput` 由平台框架接入五个读数能力公开读口后补齐，今天由产品
- * 过渡基座兜底（`selectAnalysisCapabilityHookBase` 按方法覆盖）：所需读口为
- * market-watch `createCrossAssetSnapshotQuery`、derivatives `createPerpetualPositioningSqliteStore`
- * / `projectFundingDomain`、funds-ledger `createCapitalConditionsSnapshotQueryService`、
- * sentiment `createOptionSkewPointStore` / `queryFearGreedSnapshot`、event-watch
- * `readStandardCalendarMonth`（归属登记在 `sessionOpenReadings.ts`）。
+ * 第 3 批 base 钩子：`matchTrigger` / `buildPrompt`（`sessionOpenBase.ts`）、
+ * `validateOutput`（`sessionOpenValidate.ts`，平台校验骨架 + 盘口 `sessionPlanDefect`）。
+ * `buildSnapshot` 走 `sessionOpenSnapshot.ts`：按 §4.1.14 裁定的 C 案，从 `configureMarketOpenRuntime`
+ * 注入的五个读数能力公开读口取数，用平台 `prepareSnapshot` / `freezeAsOf` /
+ * `buildAnalysisSnapshotHash` 装订；未配置运行时抛具名错误 `analysis-read-runtime-unconfigured`。
+ * 所需读口归属登记在 `sessionOpenReadings.ts`。
  *
  * 故意留空的槽位：
  * - `contentChecks`：产品 `analysisContentChecks` 目前没有开盘专属判据（盘口第二轮两段齐是
@@ -82,13 +83,12 @@ export const marketOpenAnalysisHookContributions = Object.freeze([
         roleKey: 'scheduledOpen'
       })
     }),
-    /**
-     * 第 3 批 base：只交已实现的两项；buildSnapshot / validateOutput 仍由产品过渡基座兜底，
-     * 等平台框架接能力公开读口的机制落库后由本文件补齐（不在这里造端口/中间态）。
-     */
+    /** 第 3 批 base：四个基础钩子都从本能力公开入口提供（§4.1.14 裁定 C）。 */
     base: Object.freeze({
       matchTrigger: matchSessionOpenTrigger,
-      buildPrompt: buildSessionOpenPrompt
+      buildPrompt: buildSessionOpenPrompt,
+      buildSnapshot: buildSessionOpenSnapshot,
+      validateOutput: validateSessionOpenOutput
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])
