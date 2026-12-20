@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { capitalWorkLogContent, type CapitalWorkLogFact } from './capitalWorkLogContent'
+import { CAPITAL_SIGNAL_TRIGGER_PREFIX } from './capitalTriggerKeys'
 
 /**
  * 殿上「未羊 · 资金面」运行行（`ai-action`）的对象与摘要（Chief 2026-12-11）。
@@ -24,7 +25,7 @@ export function capitalWorkLogContentOfRun(
   const triggerKey = typeof row.trigger_key === 'string' ? row.trigger_key : ''
   const moduleId = typeof row.module_id === 'string' ? row.module_id : ''
   // 资金面这条线：模块是 capital / etf-flows，或触发键是 signal.capital.*（规则与到货都走它）。
-  const isCapital = moduleId === 'capital' || moduleId === 'etf-flows' || triggerKey.startsWith('signal.capital.')
+  const isCapital = moduleId === 'capital' || moduleId === 'etf-flows' || triggerKey.startsWith(CAPITAL_SIGNAL_TRIGGER_PREFIX)
   if (!isCapital) return undefined
   const snapshotId = typeof row.snapshot_id === 'string' ? row.snapshot_id : ''
   if (snapshotId.length === 0) return undefined

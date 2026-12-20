@@ -18,7 +18,11 @@
  *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import type {
+  CapabilityAnalysisDeclaration,
+  CapabilityEntrypointDeclaration,
+  CapabilityNotificationsDeclaration
+} from '@platform/capability-registry/types'
 import { fundsLedgerSourceEntries } from './sources/entries'
 import { fundsLedgerNotificationEvents } from './notifications/events'
 export { fundsLedgerNotificationEvents } from './notifications/events'
@@ -41,6 +45,7 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   texts?: Readonly<{ module: string }>
   notifications?: CapabilityNotificationsDeclaration
+  analysis?: CapabilityAnalysisDeclaration
 }>
 
 export type FundsLedgerSettingDeclaration = Readonly<{
@@ -65,12 +70,16 @@ export type FundsLedgerSourceDeclaration = CapabilitySourceEntry
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 8,
+  version: 9,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
   /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
   dependsOn: Object.freeze(['event-watch']),
   agents: fundsLedgerAgentDeclarations,
   notifications: Object.freeze({ events: fundsLedgerNotificationEvents }),
+  /** 能力分析钩子贡献（第 2 类）：触发键 / 可读名 / 缺口与读数词 / 两档 profile / 对话 / 署名。 */
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'fundsLedgerAnalysisHookContributions' })
+  }),
   /** 资金卡两语文案表（T1）：manifest 的 `texts.module` 指向包内 i18n 入口。 */
   texts: Object.freeze({ module: './i18n/index.ts' }),
   internalTools: Object.freeze([

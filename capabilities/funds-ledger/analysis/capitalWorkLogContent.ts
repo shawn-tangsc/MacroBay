@@ -1,4 +1,5 @@
 import { decideCapitalQuietDay } from './capitalQuietDay'
+import { CAPITAL_SIGNAL_TRIGGER_PREFIX } from './capitalTriggerKeys'
 
 /**
  * 殿上「未羊·资金面」那一行的内容：**一条记录一个指标**（用户 2026-12-11 定）。
@@ -96,8 +97,8 @@ export function capitalWorkLogContent(input: CapitalWorkLogInput): CapitalWorkLo
 
 /** `signal.capital.stablecoin-flow-7d` → `change-7d-usd`；别的模块/未知规则不猜。 */
 function ruleMetricOf(triggerKey: string | null | undefined): string | undefined {
-  if (typeof triggerKey !== 'string' || !triggerKey.startsWith('signal.capital.')) return undefined
-  return RULE_METRIC[triggerKey.slice('signal.capital.'.length)]
+  if (typeof triggerKey !== 'string' || !triggerKey.startsWith(CAPITAL_SIGNAL_TRIGGER_PREFIX)) return undefined
+  return RULE_METRIC[triggerKey.slice(CAPITAL_SIGNAL_TRIGGER_PREFIX.length)]
 }
 
 /** 资金松紧：**复用平静日判据**，不另造阈值（架构师 2026-12-11）。 */
