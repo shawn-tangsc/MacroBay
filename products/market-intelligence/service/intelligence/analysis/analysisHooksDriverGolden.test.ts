@@ -32,6 +32,14 @@ const golden: AnalysisGoldenFixture = {
   input: { run: runJson.run, snapshot, proseLanguage: runJson.proseLanguage },
   expected: { messages, validateOutput: validateCases.cases }
 }
+const messageComparison = JSON.parse(readFileSync(join(
+  process.cwd(),
+  'platform/ai/analysis-run/prompt/__fixtures__/golden/derivatives-open-interest.messages.comparison.json'
+), 'utf8')) as Readonly<{
+  userPayloadByteEqual: boolean
+  removedSystemLines: readonly string[]
+  addedSystemLines: readonly string[]
+}>
 const run = runJson.run
 const asOf = String(run.queuedAt)
 const snapshotWithChange = {
@@ -85,7 +93,10 @@ describe('S2 derivatives hooks 驱动 golden 对拍', () => {
     })
     expect(report.messages.userPayloadEqual).toBe(true)
     expect(report.validateOutput.every(item => item.equal)).toBe(true)
-    // S1 平台渲染层的中性角色声明/通用骨架与切前产品 system 段仍有差异，待共享规则迁完后再锁逐字节相等。
+    // S1 平台渲染层的中性角色声明/通用骨架与切前产品 system 段仍有差异，逐行差异按对照表固定，待架构师签。
     expect(report.messages.systemEqual).toBe(false)
+    expect(report.messages.removedSystemLines).toEqual(messageComparison.removedSystemLines)
+    expect(report.messages.addedSystemLines).toEqual(messageComparison.addedSystemLines)
+    expect(messageComparison.userPayloadByteEqual).toBe(true)
   })
 })
