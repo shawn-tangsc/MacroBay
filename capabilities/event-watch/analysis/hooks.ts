@@ -12,6 +12,7 @@ import { calendarEventQuestionSet } from './calendarQuestions'
 import { calendarContentChecks } from './calendarContentChecks'
 import { buildCalendarEventSnapshot } from './calendarSnapshot'
 import { calendarSelfReview, validateCalendarEventOutput } from './calendarValidate'
+import { buildCalendarEventWorkRecord } from './calendarWorkRecord'
 import {
   buildCalendarEventPrompt,
   CALENDAR_ANALYSIS_MODULE_ID,
@@ -61,7 +62,7 @@ const calendarContextMetrics: readonly AnalysisContextMetric[] = Object.freeze(
  * 槽位：触发键声明、可读名词表、上下文限制/读数指标、日历发布内容校验、档位表、
  * 对话档位与署名角色；base 交齐 `matchTrigger` / `buildPrompt`（`calendarBase.ts`）、
  * `buildSnapshot`（`calendarSnapshot.ts`，未配置运行时抛 `analysis-read-runtime-unconfigured`）与
- * `validateOutput` / `selfReview`（`calendarValidate.ts`）。
+ * `validateOutput` / `selfReview`（`calendarValidate.ts`）、`buildWorkRecord`（`calendarWorkRecord.ts`）。
  *
  * 未接的槽位：
  * - `selfReview`：日历档没有专属自审回合，槽位显式返回 undefined（不阻断发布）；
@@ -110,6 +111,7 @@ export const eventWatchAnalysisHookContributions = Object.freeze([
       matchTrigger: matchCalendarEventTrigger,
       buildPrompt: buildCalendarEventPrompt,
       buildSnapshot: buildCalendarEventSnapshot,
+      buildWorkRecord: buildCalendarEventWorkRecord,
       validateOutput: validateCalendarEventOutput
     })
   })

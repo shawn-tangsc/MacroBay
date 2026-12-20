@@ -436,6 +436,18 @@ export {
 } from './application/eventWatchIdentity'
 
 export { interpretationBodyResolverOf, wireInterpretationBodyReader } from './store/workLogInterpretationBody'
+export { buildCalendarEventWorkRecord } from './analysis/calendarWorkRecord'
+
+export {
+  eventWatchWorkLogWritePoints,
+  buildEventWatchBroadcastWorkRecord,
+  buildEventWatchWebBackfillWorkRecord,
+  buildEventWatchInterpretationWorkRecord,
+  type CalendarBroadcastWorkLogEntry,
+  type CalendarBroadcastBackfillEntry,
+  type CalendarBroadcastBackfillWindow,
+  type EventWatchWorkLogWritePoints
+} from './store/eventWatchWorkLogWritePoints'
 
 export { currentHallStreamLanguage, setHallStreamLanguage, resetHallStreamLanguageForTests, type HallStreamLanguage } from './store/workLogStreamLanguage'
 
