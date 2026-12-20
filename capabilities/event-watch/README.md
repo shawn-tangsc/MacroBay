@@ -196,6 +196,13 @@
   - `marketAnalysisCalendarReader.ts`：分析侧读一个月日历（翻页、额度、估算去重）的唯一入口。
 - `exports.ts`：以上读口的集中转出，根入口只加一行 `export *`。
 
+### `analysis/`
+
+- 日历线分析相关口径：`calendarProfile.ts` / `calendarQuestions.ts`（日历解读档位与题面）、
+  `macroReleaseTriggerFacts.ts`（发布解读触发事实）、`marketAnalysisCalendarUpdateTrigger.ts`
+  （日历更新→分析触发策略）、`analysisVocabulary.ts`（本包分析词表片段）、
+  `analysisTimelineBroadcast.ts`（日历播报时间轴行：已发布/复盘尝试两把读口的映射与读取，旧路径为转发壳）。
+
 ### `store/`
 
 - `workLogLateRows.ts`：W7 上网取证 / W8 发布解读的晚到工作记录行（标题键取本包角色声明）；
