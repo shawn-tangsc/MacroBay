@@ -58,7 +58,8 @@ export function compareGoldenMessages(
   const diff = lineDiff(actualSystem, expectedSystem)
   return {
     exact: actual.length === expected.length
-      && expected.every(message => actualByRole.get(message.role as string) === message.content),
+      && actual.every((message, index) =>
+        message.role === expected[index]?.role && String(message.content) === expected[index]?.content),
     userPayloadEqual: actualUser === expectedUser,
     systemEqual: actualSystem === expectedSystem,
     removedSystemLines: diff.removed,
