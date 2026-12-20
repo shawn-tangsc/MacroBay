@@ -1,7 +1,7 @@
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
-import type { SessionSliceFamily } from './analysisSessionDialogueSlices'
+import type { SessionSliceFamily } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 
 import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
 import { sessionOpenQuestionSet } from '@capabilities/market-open'

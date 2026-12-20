@@ -46,7 +46,7 @@ vi.mock('@capabilities/intelligence/analysis/newsInterpretationRoundsRun', () =>
   }
 }))
 
-import { createDshAnalysisInvocation } from './analysisDshInvocation'
+import { createDshAnalysisInvocation } from '@platform/ai/analysis-run/run/dshInvocation'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
@@ -137,7 +137,8 @@ describe('新闻多问链走会话车道', () => {
         botId: 'session-monkey',
         port: { invoke: session.invoke } as never
       }),
-      timeoutMs: 1_000
+      timeoutMs: 1_000,
+      buildTaskMessages: () => []
     })
 
     const [first, second] = await Promise.all([

@@ -44,7 +44,8 @@ import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/anal
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from '@capabilities/intelligence'
-import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
+import { dialogueTriggerInputsOf } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
+import { parseSignalEvidence } from '../signals/moduleSignalEvidence'
 import { sessionProfileIdForRun, sessionProfileOf } from './analysisSessionProfiles'
 import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai/analysis-run/run/contentNotes'
 import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
@@ -356,7 +357,7 @@ export function createAnalysisOrchestrator(
       const profile = sessionProfileOf(context.sessionProfileId)
       const invoking = authorInvocation ?? deps.structuredModelInvocation
       const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
-      const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, context.isCalendarEventRun, profile.triggerBrief === true)
+      const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, context.isCalendarEventRun, parseSignalEvidence, profile.triggerBrief === true)
       const dialogue = await runSessionOpenDialogueForRun({
         runId: runRecord.id,
         asOf: withChange.asOf,

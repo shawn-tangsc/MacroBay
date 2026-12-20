@@ -1,4 +1,5 @@
-import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
+import type { AnalysisRun } from '../contracts/analysisRun'
+import type { AnalysisSummary } from '../contracts/analysisOutput'
 
 /**
  * 「这次分析写了什么、为什么跑」的读口（Chief 2026-12-12）。
@@ -140,7 +141,8 @@ export function analysisBodyOf(
    * 顺序就是读者读的顺序（结论 → 论据 → 判断 → 操作建议）；`conclusion.change/causalChain`
    * 只是其中两段的副本，只读它会把后半篇丢掉。
    */
-  const narrative = summary.sessionNarrative as Readonly<Record<string, unknown>> | undefined
+  // `sessionNarrative` 是能力扩展字段，平台摘要信封不声明它：只读存在性，不把它写进平台契约。
+  const narrative = (summary as AnalysisSummary & Readonly<{ sessionNarrative?: Readonly<Record<string, unknown>> }>).sessionNarrative
   const hasNarrative = narrative !== undefined && ['previous', 'judgement', 'expectation', 'plan'].some(key => typeof narrative[key] === 'string' && String(narrative[key]).trim() !== '')
   if (hasNarrative) {
     for (const key of ['previous', 'judgement', 'expectation', 'plan'] as const) push(narrative[key])

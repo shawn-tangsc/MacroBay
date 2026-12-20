@@ -1,10 +1,11 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
 import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
-import { createDshAnalysisInvocation } from './analysisDshInvocation'
+import { createDshAnalysisInvocation } from '@platform/ai/analysis-run/run/dshInvocation'
+import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import { analysisDshAllowedToolsFor } from './analysisDshAllowedTools'
 import { newsFreshPartEnabled } from '@platform/ai/agent/capabilities/runtime'
-import type { DshAnalysisRuntime } from './analysisDshInvocation'
+import type { DshAnalysisRuntime } from '@platform/ai/analysis-run/run/dshInvocation'
 
 /**
  * 已切到生肖 bot 的模块，作者从这里取（用户 2026-12-06：分析按模块拆到预制的生肖 bot）。
@@ -91,6 +92,7 @@ export function registerDshAnalysisAuthorForRole(input: Readonly<{
     author: createDshAnalysisInvocation({
       resolveRuntime: async () => input.resolveRuntime(role).catch(() => undefined),
       timeoutMs: input.timeoutMs,
+      buildTaskMessages: buildDshAnalysisTaskMessages,
       // 只有宏观那档拿到联网两件；其余档不传，行为与加这个位置之前一字不变。
       ...(analysisDshAllowedToolsFor(role.zodiacKey) === undefined ? {} : { allowedTools: analysisDshAllowedToolsFor(role.zodiacKey)! }),
       // 新闻线：每单第一问前换一次干净 part（**默认关**；显式 MACROBAY_FRESH_PART_AFTER_NEWS=1/

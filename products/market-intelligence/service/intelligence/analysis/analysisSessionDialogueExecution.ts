@@ -9,7 +9,7 @@ import { capitalQuietProfile, decideCapitalQuietDay } from '@capabilities/funds-
 import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
-import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
+import { renderSessionSliceLines, profileSlicesOf } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 import { runSelfReview, type SelfReviewRecord } from './analysisSelfReview'
 import { fearGreedLegsOf } from '@capabilities/sentiment'
 import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/macro-research'

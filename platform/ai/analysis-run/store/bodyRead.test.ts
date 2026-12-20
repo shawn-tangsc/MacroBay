@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
-import { analysisBodyOf, analysisTriggerReasonOf } from './analysisBodyRead'
+import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
+import type { AnalysisSummary } from '@platform/ai/analysis-run/contracts/analysisOutput'
+import { analysisBodyOf, analysisTriggerReasonOf } from './bodyRead'
 
 /**
  * 「这次分析写了什么、为什么跑」的读口（Chief 2026-12-12）。

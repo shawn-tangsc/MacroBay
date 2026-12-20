@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
-import { renderSessionSliceLines } from './analysisSessionDialogueSlices'
+import { renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 
 /**

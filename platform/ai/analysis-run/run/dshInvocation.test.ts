@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
-import { createDshAnalysisInvocation, dshPromptOf } from './analysisDshInvocation'
+import { createDshAnalysisInvocation as createDshAnalysisInvocationWithDeps, dshPromptOf } from './dshInvocation'
+
+/** 这一组只测一次调用的形状（JSON 解析、失败码、工具位、埋点），不测任务消息拼装。 */
+const createDshAnalysisInvocation = (deps: Omit<Parameters<typeof createDshAnalysisInvocationWithDeps>[0], 'buildTaskMessages'>) =>
+  createDshAnalysisInvocationWithDeps({ buildTaskMessages: () => [], ...deps })
 
 /**
  * 生肖 bot 当分析作者：复用平台结构化调用契约，只换「谁产出这段 JSON」。
@@ -11,7 +15,7 @@ const runtimeOf = (outcome: InvocationOutcome) => ({
   port: {
     /**
      * 这一段只管「一次调用的形状」（提示词、JSON、失败码），不测分片：分片那三条在
-     * `analysisDshInvocationFreshPart.test.ts`。所以这里给「开不了新分片」，把这一跑的调用
+     * `dshInvocationFreshPart.test.ts`。所以这里给「开不了新分片」，把这一跑的调用
      * 维持成前台会话——这个用例组的断言因此一条都不用改。
      */
     startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),

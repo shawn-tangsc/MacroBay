@@ -23,7 +23,7 @@ import {
 import type { DatabaseSync } from 'node:sqlite'
 
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
-import type { AnalysisBody } from '../analysis/analysisBodyRead'
+import type { AnalysisBody } from '@platform/ai/analysis-run/store/bodyRead'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'

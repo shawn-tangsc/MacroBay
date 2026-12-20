@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentFact, SnapshotChange } from '@capabilities/briefing/browser'
-import { changeValuesForPrompt } from './analysisChangeValues'
-import { computeSnapshotChange } from './snapshotChange'
+import { changeValuesForPrompt as platformChangeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { computeSnapshotChange, isUnchangedSnapshot, printedChangeValuePairs } from './snapshotChange'
+
+const changeValuesForPrompt = (change: SnapshotChange | undefined, language: 'zh-CN' | 'en-US') =>
+  platformChangeValuesForPrompt(change, language, {
+    isUnchanged: isUnchangedSnapshot,
+    printedValuePairs: (value, locale) => printedChangeValuePairs(value, analysisModelVocabulary, locale)
+  })
 
 /**
  * 变更摘要里「印给模型看过的百分数」：正文出处规则的第二个集合。

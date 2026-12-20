@@ -4,8 +4,9 @@ import { frozenEvidenceForRun as frozenEvidenceForRunOnPlatform } from '@platfor
 import type { FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
-import { withSnapshotChange } from './snapshotChange'
-import { changeValuesForPrompt } from './analysisChangeValues'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from './snapshotChange'
+import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 
 export type FrozenRunEvidence =
   | Readonly<{
@@ -29,7 +30,10 @@ export async function frozenEvidenceForRun(input: Readonly<{
 }>): Promise<FrozenRunEvidence> {
   const result = await frozenEvidenceForRunOnPlatform<EvidenceSnapshot, TriggerFocus>(input, {
     withSnapshotChange: (snapshot, previous) => withSnapshotChange(snapshot, previous),
-    changeValuesForPrompt: (change, language) => changeValuesForPrompt(change as SnapshotChange | undefined, language as AppLanguage),
+    changeValuesForPrompt: (change, language) => changeValuesForPrompt(change as SnapshotChange | undefined, language as AppLanguage, {
+      isUnchanged: isUnchangedSnapshot,
+      printedValuePairs: (value, locale) => printedChangeValuePairs(value, analysisModelVocabulary, locale)
+    }),
     resolveTriggerFocus: (snapshot) => resolveTriggerFocus(snapshot)
   })
   if (result.state === 'failed') return result

@@ -1,9 +1,26 @@
-import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
-import { CALENDAR_QUESTION_FAMILIES, type SessionProfile } from './analysisSessionProfiles'
-
 type Fact = Readonly<{
   metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string
   subject?: string; sourceLabel?: string; factId?: string; evidenceRefId?: string | null
+}>
+
+/** 按档位切读数的输入形状：问题与白名单由调用方传入，平台不持有领域档位配置。 */
+export type SessionSliceQuestion<TQuestionId extends string = string> = Readonly<{
+  id: TQuestionId
+  metrics: readonly string[]
+  subjects?: readonly string[]
+  recentEvents?: boolean
+  family?: SessionSliceFamily
+}>
+
+export type SessionSliceProfile<TQuestionId extends string = string> = Readonly<{
+  id: string
+  questions: readonly SessionSliceQuestion<TQuestionId>[]
+}>
+
+export type SessionSlice<TQuestionId extends string = string> = Readonly<{
+  id: TQuestionId
+  facts: readonly Fact[]
+  family?: SessionSliceFamily
 }>
 
 /**
@@ -103,8 +120,6 @@ function withinLastDay(fact: Fact, nowIso: string): boolean {
 /** 这一问要的是哪一族读数：切出 0 条时用来说「缺的是哪一族」，不许画成空段落。 */
 export type SessionSliceFamily = Readonly<{ zh: string; en: string }>
 
-/** 族名只有一份（在档位配置里）：旧切片函数也读它，两处各写一句必然会漂。 */
-const CALENDAR_SLICE_FAMILY = CALENDAR_QUESTION_FAMILIES
 /**
  * 「这场发布」这一问的硬上限（用户 2026-12-07：正文把当天所有指标一条条列出来，读起来像对账）。
  *
@@ -171,12 +186,14 @@ const CALENDAR_PRICING_METRICS: ReadonlySet<string> = new Set([
 export function calendarEventSlicesOf(input: Readonly<{
   facts: readonly Fact[]
   asOf: string
+  /** 问题 id → 族名：字句由档位配置一处定义，平台不持有领域文案。 */
+  families: Readonly<Record<string, SessionSliceFamily>>
 }>): readonly Readonly<{ id: 'event' | 'variables' | 'transmission' | 'pricing' | 'scenarios' | 'plan' | 'chip'; facts: readonly Fact[]; family?: SessionSliceFamily }>[] {
   return [
-    { id: 'event', family: CALENDAR_SLICE_FAMILY.event, facts: calendarEventFactsOf(input.facts) },
-    { id: 'variables', family: CALENDAR_SLICE_FAMILY.variables, facts: input.facts.filter(fact => CALENDAR_VARIABLE_METRICS.has(fact.metric)) },
-    { id: 'transmission', family: CALENDAR_SLICE_FAMILY.transmission, facts: input.facts.filter(fact => CALENDAR_TRANSMISSION_METRICS.has(fact.metric)) },
-    { id: 'pricing', family: CALENDAR_SLICE_FAMILY.pricing, facts: input.facts.filter(fact => CALENDAR_PRICING_METRICS.has(fact.metric)) },
+    { id: 'event', family: input.families.event, facts: calendarEventFactsOf(input.facts) },
+    { id: 'variables', family: input.families.variables, facts: input.facts.filter(fact => CALENDAR_VARIABLE_METRICS.has(fact.metric)) },
+    { id: 'transmission', family: input.families.transmission, facts: input.facts.filter(fact => CALENDAR_TRANSMISSION_METRICS.has(fact.metric)) },
+    { id: 'pricing', family: input.families.pricing, facts: input.facts.filter(fact => CALENDAR_PRICING_METRICS.has(fact.metric)) },
     { id: 'scenarios', facts: [] },
     { id: 'plan', facts: [] },
     { id: 'chip', facts: [] }
@@ -187,11 +204,11 @@ export function calendarEventSlicesOf(input: Readonly<{
  * 按**档位配置**切片（2026-12-06 23:0x 参数化）：每一问只带它自己白名单里的读数，
  * 24 小时事件那条照旧按事实自己的时刻过滤。新增一档＝新增一份配置，不改这里。
  */
-export function profileSlicesOf(input: Readonly<{
-  profile: SessionProfile
+export function profileSlicesOf<TQuestionId extends string>(input: Readonly<{
+  profile: SessionSliceProfile<TQuestionId>
   facts: readonly Fact[]
   asOf: string
-}>): readonly Readonly<{ id: SessionOpenQuestionId; facts: readonly Fact[]; family?: SessionSliceFamily }>[] {
+}>): readonly SessionSlice<TQuestionId>[] {
   return input.profile.questions.map((question) => {
     const wanted = new Set(question.metrics)
     let facts = input.facts.filter(fact => wanted.has(fact.metric))

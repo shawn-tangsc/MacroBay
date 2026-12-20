@@ -6,8 +6,8 @@ import type { SessionProfile } from './analysisSessionProfiles'
 import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 
-import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
-import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { readRunTriggerEvidence } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
+import { parseSignalEvidence, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { decideSignalRevision } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { signalBasisOfKey } from './triggerStatusProjection'
@@ -155,7 +155,7 @@ function narrativeTriggerBasisOf(
   if (repository === undefined || run === undefined) return undefined
   const triggerKey = run.triggerKey ?? ''
   if (!triggerKey.startsWith('signal.')) return undefined
-  const evidence = readRunTriggerEvidence(repository, run)
+  const evidence = readRunTriggerEvidence(repository, run, parseSignalEvidence)
   const basis = signalBasisOfKey(triggerKey, evidence)
   if (basis === undefined) return undefined
   return { ...basis, ...revisionOf(repository, run, evidence) }
@@ -169,7 +169,7 @@ function narrativeTriggerBasisOf(
 function revisionOf(
   repository: AnalysisOrchestratorRepository,
   run: Readonly<{ id: string; eventGroupId: string }>,
-  evidence: ReturnType<typeof readRunTriggerEvidence>
+  evidence: SignalEvidence | null
 ): Readonly<{ revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }> {
   if (evidence === null || !('signals' in evidence)) return {}
   const rows = repository.listTriggerLedger?.(run.eventGroupId) ?? []

@@ -1,5 +1,6 @@
 import type { AnalysisRun } from '@capabilities/briefing/browser'
-import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
+import { readRunTriggerEvidence } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
+import { parseSignalEvidence } from '../signals/moduleSignalEvidence'
 import { signalBasisOfKey } from './triggerStatusProjection'
 
 /**
@@ -24,7 +25,7 @@ export function readRunTriggerBasis(
   try {
     const run = entry.analysisRunId === null ? undefined : repository.getRun(entry.analysisRunId)
     if (run === undefined) return undefined
-    return signalBasisOfKey(run.triggerKey, readRunTriggerEvidence(repository as never, run))
+    return signalBasisOfKey(run.triggerKey, readRunTriggerEvidence(repository as never, run, parseSignalEvidence))
   } catch {
     return undefined
   }

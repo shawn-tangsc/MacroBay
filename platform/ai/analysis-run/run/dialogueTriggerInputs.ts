@@ -1,7 +1,3 @@
-import type { SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
-
 /**
  * 多轮问答开始前，这次运行自己带的「触发输入」（2026-12-07 从编排器抽出来）。
  *
@@ -14,8 +10,25 @@ import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepos
  * 抽出来的理由不是「编排器太长」：这三种输入各自有出处（账本 / 快照 / 无），放在一起读，
  * 谁在什么条件下注入就是一处判据；散在调用处写会变成两三种写法。
  */
-export type DialogueTriggerInputs = Readonly<{
-  triggerEvidence?: SignalEvidence
+/** 触发证据账本行：平台只认这几格，领域仓储由调用方传入。 */
+export type TriggerLedgerEvidenceRow = Readonly<{
+  analysisRunId?: string | null
+  decision: string
+  evidenceJson?: string | null
+}>
+
+export type TriggerLedgerReadable = Readonly<{
+  listTriggerLedger?: (eventGroupId: string) => readonly TriggerLedgerEvidenceRow[] | undefined
+}>
+
+/** 触发证据的解析由调用方注入：证据形状与模块闭集归共享契约/产品，平台不 import 能力或产品。 */
+export type SignalEvidenceParser<TEvidence> = (
+  decision: string,
+  raw: string | null | undefined
+) => TEvidence | null
+
+export type DialogueTriggerInputs<TEvidence = unknown> = Readonly<{
+  triggerEvidence?: TEvidence
   triggerBriefRequired?: true
   manualRatesBrief?: true
   /**
@@ -45,10 +58,11 @@ function kindOf(triggerKey: string): Readonly<{ triggerKind: 'signal' | 'manual'
   return { triggerKind: 'manual' }
 }
 
-export function dialogueTriggerInputsOf(
-  repository: AnalysisOrchestratorRepository,
+export function dialogueTriggerInputsOf<TEvidence>(
+  repository: TriggerLedgerReadable,
   run: Readonly<{ id: string; eventGroupId: string; triggerKey?: string; moduleId?: string | null }>,
   calendarEvent: boolean,
+  parseEvidence: SignalEvidenceParser<TEvidence>,
   /**
    * 这一档要不要账本触发读数（`SessionProfile.triggerBrief`）。
    *
@@ -58,12 +72,12 @@ export function dialogueTriggerInputsOf(
    * 「这次是你手动发起的」这类内部过程话一个字都不进正文（判据行已经写了谁触发，用户 2026-12-07）。
    */
   wantsTriggerBrief = false
-): DialogueTriggerInputs {
+): DialogueTriggerInputs<TEvidence> {
   const kind = kindOf(run.triggerKey ?? '')
   if (calendarEvent) {
     if (isManualMacroRun(run)) return { manualRatesBrief: true, ...kind }
     if ((run.triggerKey ?? '').startsWith('signal.ust-rates.')) {
-      const evidence = readRunTriggerEvidence(repository, run)
+      const evidence = readRunTriggerEvidence(repository, run, parseEvidence)
       return evidence === null ? { triggerBriefRequired: true, ...kind } : { triggerEvidence: evidence, ...kind }
     }
     return { ...kind }
@@ -71,7 +85,7 @@ export function dialogueTriggerInputsOf(
   if (!wantsTriggerBrief) return { ...kind }
   // 手动发起（含读者重跑这一档）：没有账本行，什么都不带——不给读数。
   if ((run.triggerKey ?? '').startsWith('manual.')) return { ...kind }
-  const evidence = readRunTriggerEvidence(repository, run)
+  const evidence = readRunTriggerEvidence(repository, run, parseEvidence)
   return evidence === null ? { triggerBriefRequired: true, ...kind } : { triggerEvidence: evidence, ...kind }
 }
 
@@ -79,14 +93,15 @@ export function dialogueTriggerInputsOf(
  * 这次运行自己的触发证据（账本那一行）：`queued` 行的 `evidence_json` 里就有规则 id、
  * 触发值与阈值、观测时刻。读不到返回 `null`——调用方据此写具名缺口，**不重算、不补默认值**。
  */
-export function readRunTriggerEvidence(
-  repository: AnalysisOrchestratorRepository,
-  run: Readonly<{ id: string; eventGroupId: string }>
-): SignalEvidence | null {
+export function readRunTriggerEvidence<TEvidence>(
+  repository: TriggerLedgerReadable,
+  run: Readonly<{ id: string; eventGroupId: string }>,
+  parseEvidence: SignalEvidenceParser<TEvidence>
+): TEvidence | null {
   const rows = repository.listTriggerLedger?.(run.eventGroupId)
   const row = rows?.find(candidate => candidate.analysisRunId === run.id && candidate.decision === 'queued')
   if (row === undefined) return null
-  return parseSignalEvidence('queued', row.evidenceJson ?? null)
+  return parseEvidence('queued', row.evidenceJson ?? null)
 }
 
 /**

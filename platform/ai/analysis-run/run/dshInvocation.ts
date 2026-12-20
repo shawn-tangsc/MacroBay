@@ -3,7 +3,6 @@ import { analysisToolAuditOf } from '@platform/ai/analysis-run/run/toolBudget'
 import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
-import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import { claimFreshPartForNewsRun } from '@platform/ai/agent/capabilities/runtime'
 import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
@@ -66,6 +65,10 @@ export function dshPromptOf(messages: readonly StructuredModelMessage[]): string
 export function createDshAnalysisInvocation(deps: Readonly<{
   resolveRuntime: () => Promise<DshAnalysisRuntime | undefined>
   timeoutMs: number
+  /**
+   * 任务消息拼装（题面与输出契约归能力/产品）：平台只调用，不认识具体档位的提示词。
+   */
+  buildTaskMessages: (input: DshTaskMessageInput) => readonly StructuredModelMessage[]
   /**
    * 这条分析档允许自动放行的工具（缺省不传＝沿用该 bot 自己那套，行为一字不变）。
    * 名单由 `analysisDshAllowedTools.ts` 一处决定：今天只有宏观那档（辰龙）拿到联网两件。
@@ -257,7 +260,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   }
 
   return Object.freeze({
-    buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...buildDshAnalysisTaskMessages(input)],
+    buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...deps.buildTaskMessages(input)],
     invokeText: sendText,
     runInConversationLane,
     invoke: async <TOutput>(request: StructuredModelTaskRequest<TOutput>): Promise<StructuredModelTaskResult<TOutput>> => {

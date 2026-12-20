@@ -14,7 +14,8 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { createSquareHotTopicsCollector, type PlatformPageRead } from '@capabilities/intelligence'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabilities/intelligence'
-import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
+import { createDshAnalysisInvocation } from '@platform/ai/analysis-run/run/dshInvocation'
+import { buildDshAnalysisTaskMessages } from './analysis/analysisDshTaskMessage'
 import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
@@ -137,7 +138,8 @@ export function createIntelligenceNewsSentiment(input: {
   const hotTopicsRole = dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
   const hotTopicsInvocation = createDshAnalysisInvocation({
     resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveDshRuntimeForRole(hotTopicsRole.agentId),
-    timeoutMs: 90_000
+    timeoutMs: 90_000,
+    buildTaskMessages: buildDshAnalysisTaskMessages
   })
   // 封闭字段（币种/事件类/重要性/受众）走本地评分模型，复用评分链同一份模型解析与 invokeText；
   // 「为什么值得看」与三段解读是判断，走申猴。用户 2026-12-09：不许让分类问题占申猴。

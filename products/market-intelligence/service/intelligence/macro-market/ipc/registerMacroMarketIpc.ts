@@ -16,7 +16,7 @@ import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { WorkLogStore } from '../../store/workLogStore'
 import { wireInterpretationBodyReader } from '@capabilities/event-watch'
 import { wireWorkLogBodyReader } from '@platform/agent-hall/read/workLogBodyResolver'
-import { analysisBodyOf, type AnalysisBodyReader } from '../../analysis/analysisBodyRead'
+import { analysisBodyOf, type AnalysisBodyReader } from '@platform/ai/analysis-run/store/bodyRead'
 import { createMacroSeriesReadingsQuery } from '@capabilities/macro-research'
 import {
   isMacroSeriesReadingsInput,

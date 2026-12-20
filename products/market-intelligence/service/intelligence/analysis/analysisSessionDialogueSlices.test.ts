@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { CALENDAR_EVENT_FACT_CAP, calendarEventFactsOf, calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from './analysisSessionDialogueSlices'
+import { CALENDAR_EVENT_FACT_CAP, calendarEventFactsOf, calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 import { sessionOpenSlicesOf } from '@capabilities/market-open'
-import { calendarEventProfile, fearGreedProfile } from './analysisSessionProfiles'
+import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile, fearGreedProfile } from './analysisSessionProfiles'
 
 /**
  * 每问只带它需要的那几样（用户 17:3x）。最要紧的是 Q3：只取 24 小时内的在场事件，
@@ -108,6 +108,7 @@ describe('发布解读七问的切片', () => {
   it('splits the release facts, the rate variables, the transmission and the pricing', () => {
     const slices = calendarEventSlicesOf({
       asOf: '2026-12-06T14:00:00.000Z',
+      families: CALENDAR_QUESTION_FAMILIES,
       facts: [
         fact('event-name', '2026-12-06T14:00:00.000Z', 'CPI'),
         fact('actual', '2026-12-06T14:00:00.000Z', 3.3),
@@ -195,7 +196,7 @@ describe('这场发布只取这一场，且条数有上限', () => {
     // 主线是那场 high 的发布：名字与实际值都在里面。
     expect(viaProfile.facts.some(fact => fact.metric === 'event-name' && fact.value === '指标 7')).toBe(true)
     // 旧切片函数同样受限。
-    const legacy = calendarEventSlicesOf({ facts: calendarFacts as never, asOf: '2026-12-07T23:00:00.000Z' })
+    const legacy = calendarEventSlicesOf({ facts: calendarFacts as never, asOf: '2026-12-07T23:00:00.000Z', families: CALENDAR_QUESTION_FAMILIES })
       .find(slice => slice.id === 'event')!
     expect(legacy.facts.length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)
     expect(calendarEventFactsOf(calendarFacts as never).length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)

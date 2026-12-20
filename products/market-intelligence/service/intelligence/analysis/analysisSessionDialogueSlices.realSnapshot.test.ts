@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { calendarEventQuestionSet, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { runSessionOpenDialogue, type SessionDialogueDeps } from './analysisSessionDialogueRun'
-import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from './analysisSessionDialogueSlices'
-import { calendarEventProfile } from './analysisSessionProfiles'
+import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
+import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from './analysisSessionProfiles'
 
 /**
  * 用**本机真实库导出的那一档快照**证明 Q2「关键变量」不是空的——词表说过「键都在」，那不算证据。
@@ -33,7 +33,7 @@ const AS_OF = fixture.meta.snapshot.asOf
 
 /** 切片 + 读数行：读数原样渲染成一行人话，与运行那条路用的是同一个渲染器。 */
 function slicesOf(facts: readonly FixtureFact[]) {
-  return calendarEventSlicesOf({ facts: facts as never, asOf: AS_OF }).map(slice => ({
+  return calendarEventSlicesOf({ facts: facts as never, asOf: AS_OF, families: CALENDAR_QUESTION_FAMILIES }).map(slice => ({
     ...slice,
     lines: renderSessionSliceLines({
       facts: slice.facts as never,
@@ -113,7 +113,7 @@ describe('真实发布快照：Q2 关键变量非空', () => {
     const withoutVariables = fixture.facts.filter(fact => !familyMetrics.has(fact.metric))
     expect(withoutVariables.length).toBeLessThan(fixture.facts.length)
 
-    const slices = calendarEventSlicesOf({ facts: withoutVariables as never, asOf: AS_OF })
+    const slices = calendarEventSlicesOf({ facts: withoutVariables as never, asOf: AS_OF, families: CALENDAR_QUESTION_FAMILIES })
     const emptyVariables = slices.find(slice => slice.id === 'variables')!
     expect(emptyVariables.facts).toEqual([])
     expect(emptyVariables.family?.zh).toBe('利率、美元与黄金的读数')
