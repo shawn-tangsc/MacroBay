@@ -15,14 +15,14 @@ import type {
   TimelineEntry
 } from '@capabilities/briefing/browser'
 import { PREDICTION_LEDGER_SHAPE_POLICY } from '@capabilities/briefing/browser'
-import { recordRunAuthor as recordRunAuthorIn } from './marketAnalysisRunAuthor'
-import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from './marketAnalysisPushRecord'
+import { recordRunAuthor as recordRunAuthorIn } from '@platform/ai/analysis-run/store/runAuthor'
+import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from '@platform/ai/analysis-run/store/pushRecord'
 import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
-import { legsFromPredictionPayload } from './predictionPayloadLegs'
+import { legsFromPredictionPayload } from '@platform/ai/analysis-run/store/predictionPayloadLegs'
 import { canonicalizeAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
@@ -234,7 +234,7 @@ function createRepository(
     recordRunModel(id: string, model: Readonly<{ providerId: string; modelId: string }>) {
       return Number(sqlite.database.prepare('update mi_analysis_runs set model_provider_id=coalesce(model_provider_id,?), model_id=coalesce(model_id,?) where id=?').run(model.providerId, model.modelId, id).changes) === 1
     },
-    recordRunAuthor: (id: string, botId: string) => recordRunAuthorIn(sqlite.database, id, botId), // 谁写的（实现见 marketAnalysisRunAuthor）
+    recordRunAuthor: (id: string, botId: string) => recordRunAuthorIn(sqlite.database, id, botId), // 谁写的（实现见 platform/ai/analysis-run/store/runAuthor）
     /**
      * 写入一条成功记录。
      *
