@@ -7,6 +7,7 @@ import type {
 import { FUNDS_LEDGER_GOAT_AGENT_ID } from '../agents/roles'
 import { fundsLedgerAnalysisVocabulary } from './analysisVocabulary'
 import { buildCapitalPrompt, fundsLedgerReadableNames, matchCapitalTrigger } from './capitalBase'
+import { buildCapitalSnapshot } from './capitalSnapshot'
 import { validateCapitalOutput } from './capitalValidation'
 import { capitalProfile } from './capitalProfile'
 import { capitalQuietProfile } from './capitalQuietProfile'
@@ -19,9 +20,10 @@ import {
  * funds-ledger 的能力分析钩子贡献（第 2 类批次，身份 `funds-ledger / market / capital`）。
  *
  * 本文件给槽位（触发键前缀、可读名词表、资金面缺口与读数词、两份档位
- * `capital` 与 `capital-quiet`、多轮对话档位与署名角色）与第 3 批 base 的已实现方法
- * （`matchTrigger` / `buildPrompt` / `validateOutput`）。`buildSnapshot` 按裁定 C 单独再补，
- * 装配按方法合并，缺的方法仍由产品过渡基座兜底。
+ * `capital` 与 `capital-quiet`、多轮对话档位与署名角色）与第 3 批 base 的四项方法
+ * （`matchTrigger` / `buildPrompt` / `buildSnapshot` / `validateOutput`）。`buildSnapshot` 走
+ * `capitalSnapshot.ts`：按 §4.1.14 裁定 C 从 `configureFundsLedgerRuntime` 注入的本能力与
+ * dependsOn 公开读口取数；未配置运行时抛具名错误 `analysis-read-runtime-unconfigured`。
  *
  * 本笔**不声明**的槽位，以及为什么：
  * - `contentChecks` / `selfReview`：当前 `analysisContentChecks` / `analysisSelfReview` 里
@@ -122,13 +124,11 @@ export const fundsLedgerAnalysisHookContributions = Object.freeze([
         roleKey: 'capital'
       })
     }),
-    /**
-     * 第 3 批 base：本批交 matchTrigger / buildPrompt / validateOutput；
-     * `buildSnapshot` 按裁定 C 单独再补，暂由产品过渡基座兜底（按方法合并）。
-     */
+    /** 第 3 批 base：四项齐（matchTrigger / buildPrompt / buildSnapshot / validateOutput）。 */
     base: Object.freeze({
       matchTrigger: matchCapitalTrigger,
       buildPrompt: buildCapitalPrompt,
+      buildSnapshot: buildCapitalSnapshot,
       validateOutput: validateCapitalOutput
     })
   })

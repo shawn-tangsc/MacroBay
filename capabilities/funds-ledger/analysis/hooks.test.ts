@@ -105,12 +105,12 @@ describe('funds-ledger analysis hook contribution', () => {
     expect(slots.agentRole?.({} as never)).toMatchObject({ agentId: 'zodiac-goat', roleKey: 'capital' })
   })
 
-  it('base 已交 matchTrigger/buildPrompt/validateOutput：合并后取代基础钩子，buildSnapshot 仍走兜底', async () => {
+  it('base 四项齐：合并后取代基础钩子，全部方法都来自能力贡献', async () => {
     const fallback = baseHook()
     expect(contribution.base?.matchTrigger).toBeDefined()
     expect(contribution.base?.buildPrompt).toBeDefined()
     expect(contribution.base?.validateOutput).toBeDefined()
-    expect(contribution.base?.buildSnapshot).toBeUndefined()
+    expect(contribution.base?.buildSnapshot).toBeDefined()
 
     const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
     expect(selected.matchTrigger({ triggerKey: 'signal.capital.stablecoin-flow-7d' })).toMatchObject({
@@ -120,7 +120,7 @@ describe('funds-ledger analysis hook contribution', () => {
       profileId: 'capital'
     })
     expect(selected.matchTrigger({ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })).toBeUndefined()
-    expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
+    expect(selected.buildSnapshot).not.toBe(fallback.buildSnapshot)
     expect(selected.validateOutput).not.toBe(fallback.validateOutput)
     const merged = mergeAnalysisHookSlots({ ...fallback, ...selected }, contribution)
     const spec = await merged.buildPrompt({

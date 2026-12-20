@@ -167,6 +167,15 @@ export * from './analysis/capitalWorkRecordWriter'
 export * from './analysis/capitalStablecoinSignal'
 export { fundsLedgerAnalysisHookContributions } from './analysis/hooks'
 export {
+  buildCapitalSnapshot,
+  capitalSnapshotDomains,
+  capitalSnapshotReadCapabilities,
+  configureFundsLedgerRuntime,
+  fundsLedgerRuntimeConfigured,
+  type CapitalSnapshotReadPorts,
+  type FundsLedgerRuntimePorts
+} from './analysis/capitalSnapshot'
+export {
   capitalWorkGapReasons,
   capitalWorkRecordPolicy,
   createCapitalWorkRecordStore,
