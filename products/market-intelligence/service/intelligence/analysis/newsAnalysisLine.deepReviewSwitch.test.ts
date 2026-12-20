@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { newsAnalysisLine } from './newsAnalysisLine'
-import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
-import { createNewsDeepReviewStore } from '../store/newsDeepReviewStore'
+import { createNewsDeepReviewRecorder } from '@capabilities/intelligence'
+import { createNewsDeepReviewStore } from '@capabilities/intelligence'
 
 /**
  * 深评实质转出开关在**一次判读跑完**这一层的效果（用户 2026-12-13：

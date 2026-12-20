@@ -56,7 +56,7 @@ export type PreparationDependencies = Readonly<{
    * 快照里那条 `triggered-news:<itemId>` 事实就是从这里取的；按内存取不到时，冻结会以
    * 「建不出触发证据」失败——读者看到的正是「这条新闻的引用建不出来」。
    */
-  readItem?: import('../store/persistedNewsItemReader').PersistedNewsItemReader
+  readItem?: import('@capabilities/intelligence').PersistedNewsItemReader
   /**
    * 冻结前联网取证（用户 2026-12-06 23:3x，A 方案）：只补非数值细节。
    * 没装配就不查；装配了但抓不到，也只是少一条 fact + 一条具名缺口。
