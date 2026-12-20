@@ -58,6 +58,7 @@
 | `triggerStatusProjection.ts` | `triggerStatusPolicy`（可解释原因码与可解释触发键闭集）、`isExplainableTriggerKey`、`projectTriggerStatus`（按本跑归属选账本判定并给 `signalBasis`、`slotOpenAt`/`slotDelayed`）、`signalBasisOfKey`、`TriggerStatus*` 形状；证据解析选项（模块闭集/成员上限）由调用方注入 | 产品时间轴 `analysisTimelineService`（旧路径壳绑定产品选项）、`analysisTimelineTriggerBasis`、`analysisSessionDialogueRecord`（`signalBasisOfKey`） |
 | `analysisVocabulary.ts` | `marketOpenAnalysisVocabulary`：开盘场次与盘口叫法（`term`）、开盘缺口词（`caveat`）；开盘读数指标名归各自数据系列能力，这里不抄第二份 | 包内 `hooks.ts` 的可读名与缺口槽位 |
 | `hooks.ts` | `marketOpenAnalysisHookContributions`（身份 `market-open / market / session-open`）：`triggerKeys` 三条 `schedule.<slot>.open` 精确键（category `scheduledOpen`、`moduleId: null`）、`readableNames`、`caveats`、`contextMetrics`（取 `sessionOpenProfile` 各问 metric 白名单）、`profiles`（`sessionOpenProfile`，promptVersion `09-session-open@1`）、`dialogue`、`agentRole`（酉鸡 lead）；未造 `contentChecks`/`selfReview` 空槽 | 生成物 `capabilities/generated/capabilityAnalysisHooks.ts` 聚合；产品装配 `analysisOrchestrator` 用 `mergeAnalysisHookSlots` 并入同身份基础钩子 |
+| `sessionOpenBase.ts` | 第 3 批 base 已实现的两项：`matchSessionOpenTrigger`（三场开盘/无模块手动认领）、`buildSessionOpenPrompt`（档位/题面/切片/盘口常态四段 prompt 材料 + 输出契约 + 可读名），以及 `marketOpenReadableNames` | 包内 `hooks.ts` 的 `base`；`buildSnapshot`/`validateOutput` 等平台框架接公开读口后补 |
 | `sessionOpenReadings.ts` | `sessionOpenReadingOwners`（读数 → 归属能力）、`sessionOpenReadingCapabilities`、`sessionOpenReadingOwnerOf`；`dependsOn` 与它一致 | 守卫 `sessionOpenReadings.test.ts`；供后续接线查归属 |
 | `sessionOpenContext.test.ts` | 对应 `sessionOpenContext.ts`：三场常态逐场有值且三场措辞不同；只从槽位触发键解析，手动/日历/空键返回 null | 随包 |
 | `previousSession.test.ts` | 对应 `previousSession.ts`：手动无名模块的「立即分析」算上一盘；带模块的重跑不算 | 随包 |
@@ -65,6 +66,7 @@
 | `sessionOpenPlanRound.test.ts` | 对应 `sessionOpenPlanRound.ts`：两段齐合入 / 抛错或返回失败写缺口（errorCode 透传）/ 缺段拒收；`sessionPlanFrom` 解析字符串与对象 | 随包 |
 | `triggerStatusProjection.test.ts` | 对应 `triggerStatusProjection.ts`：可解释码/键闭集、按本跑归属取判定、盘口开盘与迟到补跑、规则信号 `signalBasis`（读不出证据只给规则 id）、注入的模块闭集选项 | 随包 |
 | `hooks.test.ts` | 对应 `hooks.ts`：身份与 canonical 一致、三条开盘触发键经注册表解析且不占手动/其他 schedule 键、可读名/缺口/读数指标/档位/对话档/署名角色、不造内容检查与自审空槽 | 随包 |
+| `sessionOpenBase.test.ts` | 对应 `sessionOpenBase.ts`：触发认领边界（三场开盘/无模块手动，不认别档）、提示词四段（档位/题面/切片/盘口常态）、英文题面与手动无盘口块、输出版本/契约/可读名 | 随包 |
 
 ## jobs/ —— 盘口节奏（到点 / 覆盖窗 / 补跑 / 次数）
 
@@ -142,7 +144,7 @@
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，11 个文件 51 条）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，12 个文件 55 条）。
 - 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）、
   `products/market-intelligence/agents/agents/sessionOpenSkillDataSources.test.ts`（skill ↔ 只读工具目录）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。

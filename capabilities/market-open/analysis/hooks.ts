@@ -1,15 +1,18 @@
 import type {
   AnalysisCapabilityHookContribution,
   AnalysisContextCaveat,
-  AnalysisContextMetric,
-  AnalysisReadableName,
-  AnalysisReadableNames
+  AnalysisContextMetric
 } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { analysisSessionSlots, triggerKeyForSlot } from '@capabilities/shared-contracts'
 
 import { MARKET_OPEN_ROOSTER_AGENT_ID } from '../agents/roles'
 import { marketOpenAnalysisVocabulary } from './analysisVocabulary'
+import {
+  buildSessionOpenPrompt,
+  marketOpenReadableNames,
+  matchSessionOpenTrigger
+} from './sessionOpenBase'
 import { sessionOpenProfile } from './sessionOpenProfile'
 
 /**
@@ -18,9 +21,14 @@ import { sessionOpenProfile } from './sessionOpenProfile'
  * 身份与产品 `analysisOrchestratorDeps.ts` 的 canonical 身份一致：
  * `market-open / market / session-open`（装配处按身份合并，差一个字都会 fail-closed）。
  *
- * 本文件只交付槽位：触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色。
- * 完整基础钩子（matchTrigger/buildPrompt/buildSnapshot/validateOutput）待后续批次补齐后，
- * 由装配处 `mergeAnalysisHookSlots` 并入同身份基础钩子。
+ * 本文件交付槽位（触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色）与
+ * 第 3 批 base 钩子的已实现部分：`matchTrigger` / `buildPrompt`（见 `sessionOpenBase.ts`）。
+ * `buildSnapshot` / `validateOutput` 由平台框架接入五个读数能力公开读口后补齐，今天由产品
+ * 过渡基座兜底（`selectAnalysisCapabilityHookBase` 按方法覆盖）：所需读口为
+ * market-watch `createCrossAssetSnapshotQuery`、derivatives `createPerpetualPositioningSqliteStore`
+ * / `projectFundingDomain`、funds-ledger `createCapitalConditionsSnapshotQueryService`、
+ * sentiment `createOptionSkewPointStore` / `queryFearGreedSnapshot`、event-watch
+ * `readStandardCalendarMonth`（归属登记在 `sessionOpenReadings.ts`）。
  *
  * 故意留空的槽位：
  * - `contentChecks`：产品 `analysisContentChecks` 目前没有开盘专属判据（盘口第二轮两段齐是
@@ -28,18 +36,6 @@ import { sessionOpenProfile } from './sessionOpenProfile'
  * - `selfReview`：产品 `analysisSelfReview` 当前只对 fear-greed 档启用，盘口没有自审回合，
  *   不造空壳。
  */
-type VocabularyFragment = Readonly<Record<string, string>>
-
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const marketOpenReadableNames: AnalysisReadableNames = Object.freeze({
-  term: localizedZh(marketOpenAnalysisVocabulary.term),
-  caveat: localizedZh(marketOpenAnalysisVocabulary.caveat)
-})
-
 /** 三场开盘的精确触发键（`schedule.<slot>.open`）；只声明这三条，不占手动键与其他 schedule 键。 */
 const SESSION_OPEN_TRIGGER_KEYS: readonly string[] = Object.freeze(
   analysisSessionSlots.map(triggerKeyForSlot)
@@ -85,6 +81,14 @@ export const marketOpenAnalysisHookContributions = Object.freeze([
         agentId: MARKET_OPEN_ROOSTER_AGENT_ID,
         roleKey: 'scheduledOpen'
       })
+    }),
+    /**
+     * 第 3 批 base：只交已实现的两项；buildSnapshot / validateOutput 仍由产品过渡基座兜底，
+     * 等平台框架接能力公开读口的机制落库后由本文件补齐（不在这里造端口/中间态）。
+     */
+    base: Object.freeze({
+      matchTrigger: matchSessionOpenTrigger,
+      buildPrompt: buildSessionOpenPrompt
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisCapabilityHooks, AnalysisCapabilityHookSlots } from '@platform/ai/analysis-run/contracts/hooks'
+import type {
+  AnalysisCapabilityHooks,
+  AnalysisCapabilityHookSlots,
+  AnalysisCapabilityPartialHookBase
+} from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry, mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
 
 import { MARKET_OPEN_ROOSTER_AGENT_ID } from '../agents/roles'
@@ -102,5 +106,32 @@ describe('market-open 能力分析钩子贡献', () => {
     const slots: AnalysisCapabilityHookSlots = marketOpenAnalysisHookContributions[0]!.slots
     expect(slots.contentChecks).toBeUndefined()
     expect(slots.selfReview).toBeUndefined()
+  })
+
+  it('base 先交 matchTrigger/buildPrompt，快照与校验由平台兜底', async () => {
+    const base: AnalysisCapabilityPartialHookBase = marketOpenAnalysisHookContributions[0]!.base ?? {}
+    expect(base).toMatchObject({
+      matchTrigger: expect.any(Function),
+      buildPrompt: expect.any(Function)
+    })
+    expect(base?.buildSnapshot).toBeUndefined()
+    expect(base?.validateOutput).toBeUndefined()
+    expect(base?.matchTrigger?.({ triggerKey: 'schedule.europe.open' })).toMatchObject({
+      capabilityId: 'market-open',
+      analysisKind: 'market',
+      analysisId: 'session-open',
+      profileId: sessionOpenProfile.id
+    })
+    const spec = await base?.buildPrompt?.({
+      run: {
+        id: 'mi-ar-1', analysisKind: 'market', triggerKey: 'schedule.asia.open',
+        queuedAt: '2026-10-14T00:09:00.000Z', eventGroupId: 'mi-eg-1'
+      } as never,
+      now: '2026-10-14T00:09:00.000Z',
+      timeZone: 'Asia/Shanghai',
+      getLanguage: async () => 'zh-CN'
+    })
+    expect(spec?.profileId).toBe(sessionOpenProfile.id)
+    expect(spec?.sections?.map(section => section.id)).toContain('slices')
   })
 })
