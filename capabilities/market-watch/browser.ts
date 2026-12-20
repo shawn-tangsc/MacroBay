@@ -7,6 +7,7 @@
  */
 export * from './analysis/analysisSchedulePolicy'
 export * from './analysis/marketReactionEvidencePolicy'
+export * from './analysis/marketStateSignificance'
 export * from './contracts/crossAssetObservationContracts'
 export * from './contracts/crossAssetSnapshotValidation'
 export * from './contracts/dashboardFeedStatusContracts'

@@ -125,6 +125,7 @@ export {
   type MarketStateReadPorts,
   type MarketStateRuntimePorts
 } from './analysis/marketStateSnapshot'
+export * from './analysis/marketStateSignificance'
 export * from './analysis/marketStateTriggerKeys'
 export * from './analysis/predictionVerificationService'
 export * from './analysis/weeklyRegimeDueAt'
