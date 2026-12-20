@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMarketAnalysisSettingsService } from './marketAnalysisSettingsService'
-import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from './marketAnalysisSettingsStore'
+import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
+import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 
 const NOW = '2026-10-22T15:00:00.000Z'
 
