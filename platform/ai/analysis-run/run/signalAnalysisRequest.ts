@@ -29,7 +29,7 @@ export type SignalAnalysisEntryLike = Readonly<{ signal: SignalAnalysisSignal }>
  * 平台只认信号形状与批次结构；产品/能力的领域类型由泛型参数传入。
  */
 export type SignalAnalysisRequest<
-  TEntry extends SignalAnalysisEntryLike = SignalAnalysisEntryLike,
+  TEntry = SignalAnalysisEntryLike,
   TGroupType extends string = string
 > = Readonly<{
   signals: readonly TEntry[]
@@ -45,7 +45,7 @@ export type SignalAnalysisOutcome =
   | Readonly<{ state: 'duplicate'; groupId: string; attemptLedgerId: string }>
 
 export type SignalAnalysisService<
-  TEntry extends SignalAnalysisEntryLike = SignalAnalysisEntryLike,
+  TEntry = SignalAnalysisEntryLike,
   TGroupType extends string = string
 > = (request: SignalAnalysisRequest<TEntry, TGroupType>) => Promise<SignalAnalysisOutcome>
 
