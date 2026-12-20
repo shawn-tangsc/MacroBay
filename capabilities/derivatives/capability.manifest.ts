@@ -12,7 +12,7 @@
  *   （两语码表，manifest 只声明模块路径）。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
+import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { derivativesSourceEntries } from './sources/entries'
 import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
@@ -33,6 +33,7 @@ export type DerivativesCapabilityManifest = Readonly<{
   texts?: Readonly<{ module: string }>
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
+  analysis?: CapabilityAnalysisDeclaration
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
@@ -58,11 +59,15 @@ export type DerivativesSettingDeclaration = Readonly<{
 
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
   id: 'derivatives',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /** 驾驶舱现价复用 market-watch 的跨资产行情公开读口（`useCockpitQuote` → `useCrossAssetObservation`）。 */
   dependsOn: Object.freeze(['market-watch']),
   agents: derivativesAgentDeclarations,
+  /** 分析钩子槽位贡献（`analysis/hooks.ts`）：持仓 / 费率两条。 */
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'derivativesAnalysisHookContributions' })
+  }),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_open_interest_history',

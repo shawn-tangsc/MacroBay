@@ -65,6 +65,7 @@ export * from './contracts/sentimentBucketPort'
 export * from './contracts/publicQueryMethods'
 /* A5：持仓分析档位（题面/白名单/narrative 配置）随包；渲染层经 `browser.ts` 取同一份。 */
 export { positioningProfile } from './analysis/positioningProfile'
+export { derivativesAnalysisHookContributions } from './analysis/hooks'
 /* A5：持仓/费率两条信号 producer（纯规则拼装；产品旧 signals 路径为转发壳）。 */
 export * from './analysis/openInterestSignals'
 export * from './analysis/fundingSignFlipSignals'
