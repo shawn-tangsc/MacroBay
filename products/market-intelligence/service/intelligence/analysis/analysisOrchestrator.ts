@@ -31,7 +31,8 @@ import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEngine
 import type { AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AnalysisValidationVerdict } from '@platform/ai/analysis-run/contracts/hooks'
 import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
-import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'
+import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
+import { workLogActorForTrigger } from '../store/workLogWritePoints'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
 import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
@@ -141,6 +142,7 @@ export function createAnalysisOrchestrator(
   deps: Readonly<AnalysisOrchestratorDeps>,
   options: Readonly<{ hookRegistry?: AnalysisHookRegistry }> = {}
 ): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
+  const runActivity = createRunActivity(workLogActorForTrigger)
   const ports: AnalysisRunEnginePorts = {
     repository: deps.repository,
     invoke: deps.structuredModelInvocation,
@@ -152,9 +154,9 @@ export function createAnalysisOrchestrator(
     ...(deps.recordRunModel === undefined ? {} : { recordRunModel: deps.recordRunModel }),
     ...(deps.recordRunAuthor === undefined ? {} : { recordRunAuthor: deps.recordRunAuthor }),
     activity: {
-      begin: beginRunActivity,
-      beat: (runId, step) => beatRun(runId, step as WorkLogActivityStep),
-      end: endRunActivity
+      begin: runActivity.begin,
+      beat: (runId, step) => runActivity.beat(runId, step as WorkLogActivityStep),
+      end: runActivity.end
     },
     termination: {
       isGateExempt,
