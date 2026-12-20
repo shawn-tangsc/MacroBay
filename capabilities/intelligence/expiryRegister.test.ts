@@ -31,7 +31,6 @@ const DELETED_SHELLS = [
 
 const SHARED_SHELLS = [
   'products/market-intelligence/service/intelligence/jobs/newsInterpretationGroupEnsurer.ts',
-  'products/market-intelligence/service/intelligence/public-query/sentimentFactProjection.ts',
   'products/market-intelligence/desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts'
 ] as const
 

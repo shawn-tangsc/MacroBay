@@ -399,11 +399,14 @@
   `desktop/shared/i18n/newsInterpretationResultCopy.ts`、`desktop/shared/i18n/text/analysisTimelineFailureReasons.ts`、
   `askbot/newsWorkflow.ts`、`monkey-work/monkeyNewsWorkStore.ts`、`jobs/newsInterpretationPreparationPorts.ts`；
   域内页面/测试改直引 `@capabilities/intelligence` / `/ui` / `/browser`。
-- 仍留共享装配/共享文案消费的 5 个壳（到期随共享装配/产品读模型收口删除）：
+- 仍留共享装配/共享文案消费的 2 个壳（到期随共享装配/产品读模型收口删除）：
   `jobs/newsInterpretationGroupEnsurer.ts`（`registerMarketAnalysisRuntime`）、
-  `signals/newsSentimentEscalationHandoff.ts` 与 `signals/newsSentimentSignalReaders.ts`（`intelligenceModuleRuntimes`）、
-  `public-query/sentimentFactProjection.ts`（产品读模型封装 `fact`/`pushDivergenceFacts`）、
   `desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts`（`productText` 在途改动落库后随 import 改指一起删）。
+  原列的 `signals/newsSentimentEscalationHandoff.ts`、`signals/newsSentimentSignalReaders.ts` 与
+  `public-query/sentimentFactProjection.ts` 已随 signals/能力迁移（`140f33770`、`2d76df9f5`）不在产品。
+- B4-4 已删 `service/intelligence/schema/intelligenceEvents.ts`（导出已在 `@capabilities/intelligence/browser`，
+  3 个产品用例改直引能力入口，只比对转发壳的 `intelligenceEventContracts.test.ts` 随壳删）与
+  `desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/newsAnalysisDetail.css`（无产品消费方）。
 - 迁入 4 个真实实现（已随 `a7a1af04f` 入库）：`news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
   产品旧路径保留薄壳/薄装配，`askbot/postNewsReadAdapter.ts` 只留角色名册投影与 we-media 端口登记。
   阻塞项：`newsSentimentPortAdapters.ts` 依赖产品侧 `sourceCoverageAsOf`/源目录读口/通知事件目录（产品适配器，留产品）。
