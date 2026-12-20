@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { derivativesAnalysisHookContributions } from '@capabilities/derivatives'
+import {
+  configureDerivativesRuntime,
+  derivativesAnalysisHookContributions,
+  derivativesWorkLogRunContentProvider,
+  type DerivativesRuntimePorts
+} from '@capabilities/derivatives'
+import { recordDragonHallEntry } from '@capabilities/macro-research'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import {
   createAnalysisHookRegistry,
@@ -19,6 +26,8 @@ import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRu
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 
 import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { createAnalysisConclusionNotifier } from './analysisConclusionNotifier'
+import { marketAnalysisLine } from './marketAnalysisLine'
 import {
   isMarketReactionFact,
   marketAnalysisValidationPolicy,
@@ -31,10 +40,16 @@ const runJson = readJson<Readonly<{ run: AnalysisRun; proseLanguage?: 'zh-CN' | 
 const snapshot = readJson<EvidenceSnapshot>('snapshot.json')
 const messages = readJson<readonly Readonly<{ role: string; content: string }>[]>('messages.json')
 const validateCases = readJson<Readonly<{ cases: readonly Readonly<{ name: string; raw: string; verdict: unknown }>[] }>>('validateOutput.json')
+const records = readJson<Readonly<Record<string, unknown>>>('records.json')
 const golden: AnalysisGoldenFixture = {
   identity: { capabilityId: 'derivatives', analysisKind: 'market', analysisId: 'open-interest' },
   input: { run: runJson.run, snapshot, proseLanguage: runJson.proseLanguage },
-  expected: { messages, validateOutput: validateCases.cases }
+  expected: {
+    messages,
+    validateOutput: validateCases.cases,
+    snapshot: { id: snapshot.id, snapshotHash: snapshot.snapshotHash, fields: snapshot },
+    persistence: records
+  }
 }
 const run = runJson.run
 const asOf = String(run.queuedAt)
@@ -43,8 +58,130 @@ const snapshotWithChange = {
   change: computeSnapshotChange({ current: snapshot })
 }
 
-describe('S2 derivatives hooks 驱动 golden 对拍', () => {
-  it('createHooksAnalysisRunDriver 的 user 载荷与 validateOutput 与切前 golden 相等（system 段差异见报告）', async () => {
+/** buildSnapshot 的读入夹具：与 capability `positioningSnapshot.test.ts` 同一组投影输入。 */
+const snapshotRuntimeData = JSON.parse(readFileSync(
+  join(process.cwd(), 'capabilities/derivatives/analysis/__fixtures__/positioningSnapshotRuntime.json'),
+  'utf8'
+)) as Readonly<{
+  asOf: string
+  calendarPage: unknown
+  capital: unknown
+  divergence: unknown
+  crossAssetSnapshots: Readonly<Record<string, unknown>>
+  fundingResult: unknown
+  openInterestResult: unknown
+  crowdingSnapshot: unknown
+}>
+
+function snapshotRuntimePorts(): DerivativesRuntimePorts {
+  return {
+    now: () => snapshotRuntimeData.asOf,
+    idFactory: () => snapshot.id,
+    schemaVersion: 3,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+    reads: {
+      queryMarketCalendarMonth: () => snapshotRuntimeData.calendarPage as never,
+      queryCapitalConditionsSnapshot: async () => snapshotRuntimeData.capital as never,
+      queryMarketDivergence: async () => snapshotRuntimeData.divergence as never,
+      queryCrossAssetSnapshot: async ({ range }) => snapshotRuntimeData.crossAssetSnapshots[range] as never,
+      funding: {
+        queryFundingRateHistory: async () => snapshotRuntimeData.fundingResult as never,
+        queryOpenInterestHistory: async () => snapshotRuntimeData.openInterestResult as never,
+        hasFuturesCrowding: () => true,
+        queryFuturesCrowdingSnapshot: async () => snapshotRuntimeData.crowdingSnapshot as never
+      }
+    }
+  }
+}
+
+/**
+ * records 对拍：用 hooks 校验后的输出走产品仍保留的 persist 路径（S2 切装配后
+ * `persist` 端口仍由产品/平台装配注入），连同 capability 的 workLogContent provider，
+ * 复现 golden `records.json` 的 committed / push / workRecord。
+ */
+async function recordsFromHooks(validatedOutput: unknown): Promise<unknown> {
+  const now = asOf
+  let sequence = 0
+  const idFactory = () => `golden-${++sequence}`
+  const commits: unknown[] = []
+  const pushOutcomes: unknown[] = []
+  const hallEntries: Array<{ entry: unknown; attempt?: number }> = []
+  const repository = {
+    getEventGroup: () => ({ id: run.eventGroupId, currentSummaryId: null }),
+    commitSuccessfulAnalysis: (value: unknown) => { commits.push(value) },
+    triggerReasonOf: () => undefined,
+    recordPushOutcome: (value: unknown) => { pushOutcomes.push(value) }
+  }
+  let notice: unknown
+  let request: unknown
+  const notifier = createAnalysisConclusionNotifier({
+    submit: async (value) => {
+      request = value
+      return { kind: 'accepted' as const }
+    },
+    now: () => now,
+    timeZone: () => 'Asia/Shanghai',
+    log: () => {}
+  })
+  await marketAnalysisLine.persist(run, validatedOutput as never, {
+    repository: repository as never,
+    snapshot: snapshot as never,
+    now,
+    idFactory,
+    proseLanguage: 'zh-CN',
+    timeZone: 'Asia/Shanghai',
+    recordDragonHall: (input: Readonly<{
+      run: Parameters<typeof recordDragonHallEntry>[0]['run']
+      summary: Parameters<typeof recordDragonHallEntry>[0]['summary']
+    }>) => {
+      recordDragonHallEntry({
+        writer: {
+          record: (entry: unknown, attempt?: number) => {
+            hallEntries.push({ entry, ...(attempt === undefined ? {} : { attempt }) })
+          }
+        },
+        run: input.run,
+        summary: input.summary
+      })
+    },
+    notifyAnalysisConclusion: async (value: Parameters<ReturnType<typeof createAnalysisConclusionNotifier>>[0]) => {
+      notice = value
+      return notifier(value)
+    },
+    logPushDiagnostic: () => {}
+  } as never)
+  const database = new DatabaseSync(':memory:')
+  database.exec(`
+    create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
+    create table mi_analysis_snapshots (id text primary key, facts_json text);
+    create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text);
+  `)
+  const summary = (validatedOutput as { conclusion: { summary: string } }).conclusion.summary
+  database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
+    .run(String(run.id), String(run.moduleId ?? 'open-interest'), snapshot.id, String(run.triggerKey))
+  database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
+    .run(snapshot.id, JSON.stringify(snapshot.facts))
+  database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at) values (?, ?, ?)')
+    .run(String(run.id), JSON.stringify({ conclusion: { summary } }), now)
+  const workLogContent = derivativesWorkLogRunContentProvider({
+    database,
+    runId: String(run.id),
+    status: 'succeeded',
+    triggerKey: String(run.triggerKey),
+    queuedAt: now
+  }) ?? null
+  database.close()
+  return {
+    committed: commits[0],
+    push: { notice, request, outcome: pushOutcomes[0] ?? null },
+    workRecord: { hallEntries, workLogContent }
+  }
+}
+
+afterEach(() => configureDerivativesRuntime(undefined))
+
+describe('S2 derivatives hooks 驱动 golden 四项对拍', () => {
+  it('messages 逐字节、validateOutput 逐项、snapshot、records 全等', async () => {
     const registry = createAnalysisHookRegistry()
     for (const hook of assembleAnalysisCapabilityHooks(derivativesAnalysisHookContributions)) registry.register(hook)
     const driver = createHooksAnalysisRunDriver(registry, {
@@ -99,11 +236,38 @@ describe('S2 derivatives hooks 驱动 golden 对拍', () => {
         context: {} as never,
         raw,
         settleContent: false
-      })
+      }),
+      snapshot: async () => {
+        configureDerivativesRuntime(snapshotRuntimePorts())
+        const resolved = registry.resolve({
+          triggerKey: run.triggerKey,
+          moduleId: run.moduleId ?? null,
+          triggerEventKey: run.triggerEventKey ?? null,
+          analysisKind: run.analysisKind
+        })
+        if (resolved === undefined) throw new Error('analysis-hooks-not-found')
+        const actual = await resolved.hooks.buildSnapshot({ run, now: asOf, timeZone: 'Asia/Shanghai' })
+        return { id: actual.id, snapshotHash: actual.snapshotHash, fields: actual }
+      },
+      persistence: async () => {
+        const accepted = validateCases.cases.find(item => (item.verdict as { ok?: boolean }).ok === true)
+        if (accepted === undefined) throw new Error('golden-accepted-output-missing')
+        const verdict = await driver.validateOutput({
+          run,
+          frozen: {} as never,
+          context: {} as never,
+          raw: accepted.raw,
+          settleContent: false
+        })
+        if (!verdict.ok) throw new Error('golden-accepted-output-rejected')
+        return recordsFromHooks(verdict.output)
+      }
     })
     expect(report.messages.userPayloadEqual).toBe(true)
     expect(report.messages.systemEqual).toBe(true)
     expect(report.messages.exact).toBe(true)
     expect(report.validateOutput.every(item => item.equal)).toBe(true)
+    expect(report.snapshot).toEqual({ checked: true, equal: true })
+    expect(report.persistence).toEqual({ checked: true, equal: true })
   })
 })
