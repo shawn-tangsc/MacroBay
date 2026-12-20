@@ -1,6 +1,5 @@
-import type { RawIntelligenceRecord } from '@capabilities/data-sources'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
-import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
+import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import { isDefillamaStablecoinRetiredPath } from './sourceRetirementPolicy'
 
 /**
  * 一轮归一化取哪些待办记录（2026-11-21 事故后定，实测数据见下）。
@@ -51,7 +50,7 @@ export type NormalizationBatchSource = Readonly<{
 
 export function selectNormalizationBatch(
   source: NormalizationBatchSource,
-  input: Readonly<{ sourceId?: string; limit?: number }>
+  input: Readonly<{ sourceId?: string; limit?: number; newsSourceIds: readonly string[] }>
 ): RawIntelligenceRecord[] {
   const limit = input.limit ?? normalizationBatchPolicy.roundSize
   const candidates = source
@@ -70,7 +69,7 @@ export function selectNormalizationBatch(
     ? ordered.slice(-normalizationBatchPolicy.oldestGuaranteedPerRound).reverse()
     : []
 
-  const newsSources: readonly string[] = NEWS_SENTIMENT_SOURCE_IDS
+  const newsSources = input.newsSourceIds
   const selected: RawIntelligenceRecord[] = []
   const chosen = new Set<string>()
   const perSource = new Map<string, number>()

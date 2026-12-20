@@ -1,7 +1,10 @@
-import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
-import type { IgnoredRawRecordAudit, RawIntelligenceRecord } from '@capabilities/data-sources'
-import { SOURCE_CLASSIFIER_VERSION } from '@capabilities/intelligence'
-import type { ClassifiedSourceEvent } from '@capabilities/intelligence'
+import type { IgnoredRawRecordAudit, RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import {
+  INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
+  INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
+  INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
+  INTELLIGENCE_TRANSLATE_ITEMS_JOB
+} from '../contracts/jobIds'
 
 /** 一条原始记录归一化的落点：产出了条目、被判忽略、或解析完什么也没产出。 */
 export type NormalizedRecordOutcome = 'processed' | 'ignored' | 'normalized'
@@ -20,23 +23,28 @@ export function settleNormalizedRecord(input: Readonly<{
     markIgnored: (rawRecordId: string, audit: IgnoredRawRecordAudit) => unknown
   }>
   recordProcessed: boolean
-  ignoredAudit?: Pick<ClassifiedSourceEvent, 'ignoredReasonCode' | 'eventSubtype'>
+  ignoredAudit?: Readonly<{
+    ignoredReasonCode?: IgnoredRawRecordAudit['ignoredReasonCode']
+    eventSubtype?: string
+  }>
+  newsSourceIds: readonly string[]
+  classifierVersion: string
   enqueue: (jobId: string) => void
 }>): NormalizedRecordOutcome {
   if (input.recordProcessed) {
     input.store.markNormalized(input.rawRecord.rawRecordId)
-    input.enqueue('market-intelligence.assessChangedItems')
-    input.enqueue('market-intelligence.refreshSentimentAggregates')
-    input.enqueue('market-intelligence.translateItems')
-    if ((NEWS_SENTIMENT_SOURCE_IDS as readonly string[]).includes(input.rawRecord.sourceId)) {
-      input.enqueue('market-intelligence.enrichNewsDocuments')
+    input.enqueue(INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB)
+    input.enqueue(INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB)
+    input.enqueue(INTELLIGENCE_TRANSLATE_ITEMS_JOB)
+    if (input.newsSourceIds.includes(input.rawRecord.sourceId)) {
+      input.enqueue(INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB)
     }
     return 'processed'
   }
   if (input.ignoredAudit?.ignoredReasonCode) {
     input.store.markIgnored(input.rawRecord.rawRecordId, {
       ignoredReasonCode: input.ignoredAudit.ignoredReasonCode,
-      classifierVersion: SOURCE_CLASSIFIER_VERSION,
+      classifierVersion: input.classifierVersion,
       classifierNotes: input.ignoredAudit.eventSubtype
     })
     return 'ignored'

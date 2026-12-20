@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { RawIntelligenceRecord } from '@capabilities/data-sources'
+import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
 import { normalizationBatchPolicy, selectNormalizationBatch } from './normalizationBatchSelection'
+
+const NEWS_SOURCE_IDS = ['coindesk-rss', 'binance-announcements', 'okx-latest-announcements', 'sec-rss'] as const
 
 function record(input: Readonly<{
   sourceId: string
@@ -44,7 +46,7 @@ describe('normalizationBatchSelection', () => {
         record({ sourceId: 'coindesk-rss', detectedAt: '2026-11-21T06:16:42.000Z', id: 'today' }),
         record({ sourceId: 'binance-spot-market', detectedAt: '2026-11-21T07:50:00.000Z', id: 'bar-latest' })
       ]),
-      { limit: 2 }
+      { limit: 2, newsSourceIds: NEWS_SOURCE_IDS }
     )
 
     expect(batch.map((entry) => entry.rawRecordId)).toEqual(['bar-latest', 'today'])
@@ -69,7 +71,7 @@ describe('normalizationBatchSelection', () => {
       }))
     }
 
-    const batch = selectNormalizationBatch(store(records), {})
+    const batch = selectNormalizationBatch(store(records), { newsSourceIds: NEWS_SOURCE_IDS })
     const fromBars = batch.filter((entry) => entry.sourceId === 'binance-spot-market')
     const fromNews = batch.filter((entry) => entry.sourceId === 'coindesk-rss')
 
@@ -90,7 +92,7 @@ describe('normalizationBatchSelection', () => {
       }
     }
 
-    const batch = selectNormalizationBatch(store(records), {})
+    const batch = selectNormalizationBatch(store(records), { newsSourceIds: NEWS_SOURCE_IDS })
 
     expect(batch).toHaveLength(normalizationBatchPolicy.newsPerRound)
   })
@@ -106,7 +108,7 @@ describe('normalizationBatchSelection', () => {
       })
     )
 
-    const batch = selectNormalizationBatch(store(records), { sourceId: 'coindesk-rss' })
+    const batch = selectNormalizationBatch(store(records), { sourceId: 'coindesk-rss', newsSourceIds: NEWS_SOURCE_IDS })
 
     expect(batch).toHaveLength(normalizationBatchPolicy.newsPerRound)
   })
@@ -120,7 +122,7 @@ describe('normalizationBatchSelection', () => {
       })
     )
 
-    const batch = selectNormalizationBatch(store(records), { sourceId: 'binance-spot-market', limit: 50 })
+    const batch = selectNormalizationBatch(store(records), { sourceId: 'binance-spot-market', limit: 50, newsSourceIds: NEWS_SOURCE_IDS })
 
     expect(batch).toHaveLength(50)
   })
@@ -132,7 +134,7 @@ describe('normalizationBatchSelection', () => {
         record({ sourceId: 'coindesk-rss', detectedAt: '2026-11-21T07:00:00.000Z', id: 'b' }),
         record({ sourceId: 'coindesk-rss', detectedAt: '2026-11-21T07:00:00.000Z', id: 'a' })
       ]),
-      {}
+      { newsSourceIds: NEWS_SOURCE_IDS }
     )
 
     expect(batch.map((entry) => entry.rawRecordId)).toEqual(['a', 'b'])
@@ -158,7 +160,7 @@ describe('normalizationBatchSelection', () => {
       }))
     }
 
-    const batch = selectNormalizationBatch(store(records), {})
+    const batch = selectNormalizationBatch(store(records), { newsSourceIds: NEWS_SOURCE_IDS })
 
     // 最旧的那条（old-news-19）在池外，只有保底名额能把它带进来。
     expect(batch.map((entry) => entry.rawRecordId)).toContain('old-news-19')
@@ -179,7 +181,7 @@ describe('normalizationBatchSelection', () => {
     const oldest = record({ sourceId: 'coindesk-rss', detectedAt: '2026-10-01T00:00:00.000Z', id: 'old-news' })
     records.push(oldest)
 
-    const batch = selectNormalizationBatch(store(records), { limit: 20 })
+    const batch = selectNormalizationBatch(store(records), { limit: 20, newsSourceIds: NEWS_SOURCE_IDS })
 
     expect(batch).toHaveLength(20)
     // 20 条上限被最新的 20 条行情占满，最旧那条这轮不插队（它是下一轮的事，不是永远轮不到）。

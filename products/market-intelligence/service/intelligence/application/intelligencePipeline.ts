@@ -3,7 +3,7 @@ import type { RuntimeStateRecord } from '@platform/jobs'
 
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import {normalizeEventType } from '@capabilities/data-sources'
-import { isBackfillItem, resolveIsBackfillLabel, mergeProcessingLabels, parseProcessingLabels, serializeProcessingLabels } from '@capabilities/intelligence'
+import { isBackfillItem, resolveIsBackfillLabel, mergeProcessingLabels, parseProcessingLabels, serializeProcessingLabels, NEWS_SENTIMENT_SOURCE_IDS, SOURCE_CLASSIFIER_VERSION } from '@capabilities/intelligence'
 import {buildSourceCollectionCheckpoint, formatSourceCheckpointPreview } from '@capabilities/data-sources'
 import {normalizePublishedAt } from '@capabilities/data-sources'
 import { resolveCluster } from '@capabilities/intelligence'
@@ -11,9 +11,7 @@ import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {getIntelligenceSourceDefinition } from './sourceCatalog'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import {parseRecordForNormalization } from '@capabilities/data-sources'
-import { describeNormalizeQueue } from './normalizeQueueDiagnostics'
-import { selectNormalizationBatch } from './normalizationBatchSelection'
-import { settleNormalizedRecord } from './normalizeRecordOutcome'
+import { describeNormalizeQueue, selectNormalizationBatch, settleNormalizedRecord } from '@capabilities/data-sources'
 import {buildPipelineHealthSnapshot } from '@capabilities/data-sources'
 import {lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
 import {resolveRevision } from '@capabilities/data-sources'
@@ -457,7 +455,8 @@ export function createIntelligencePipeline(deps?: {
       const backfillItemIds: string[] = []
       const pending = selectNormalizationBatch(rawRecordStore, {
         ...(sourceId === undefined ? {} : { sourceId }),
-        limit
+        limit,
+        newsSourceIds: NEWS_SENTIMENT_SOURCE_IDS
       })
 
       for (const rawRecord of pending) {
@@ -560,6 +559,8 @@ export function createIntelligencePipeline(deps?: {
           store: rawRecordStore,
           recordProcessed,
           ...(recordIgnored && ignoredAudit !== undefined ? { ignoredAudit } : {}),
+          newsSourceIds: NEWS_SENTIMENT_SOURCE_IDS,
+          classifierVersion: SOURCE_CLASSIFIER_VERSION,
           enqueue: (jobId) => queueJob(queuedJobs, jobId)
         })
         if (settled === 'processed') processedCount += 1
@@ -588,7 +589,7 @@ export function createIntelligencePipeline(deps?: {
 
       // 饿死诊断：新原始记录进来、却超过一天没有归一化出来的新闻条目——这次就是它被静默盖住的。
       // 第二个数字不分来源，盯的是「队列整体还在不在动」：那次连 730 条行情记录也一起卡住了。
-      const queueDiagnostics = describeNormalizeQueue(rawRecordStore.listUnprocessed())
+      const queueDiagnostics = describeNormalizeQueue(rawRecordStore.listUnprocessed(), { newsSourceIds: NEWS_SENTIMENT_SOURCE_IDS })
       return { processedCount, failedCount, ...queueDiagnostics, queuedJobs: [...queuedJobs], newItemIds, backfillItemIds }
     },
 

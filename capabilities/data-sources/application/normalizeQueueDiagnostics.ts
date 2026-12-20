@@ -1,5 +1,4 @@
-import type { RawIntelligenceRecord } from '@capabilities/data-sources'
-import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
+import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
 
 /**
  * 饿死诊断：新闻原始记录进来、却超过一天还没归一化出来。
@@ -11,11 +10,11 @@ export const staleNewsRecordPolicy = Object.freeze({ staleAfterMs: 24 * 60 * 60 
 
 export function countStaleNewsRecords(
   records: readonly RawIntelligenceRecord[],
+  newsSourceIds: readonly string[],
   nowMs: number = Date.now()
 ): number {
-  const newsSources: readonly string[] = NEWS_SENTIMENT_SOURCE_IDS
   return records
-    .filter(record => newsSources.includes(record.sourceId))
+    .filter(record => newsSourceIds.includes(record.sourceId))
     .filter(record => nowMs - Date.parse(record.detectedAt) > staleNewsRecordPolicy.staleAfterMs)
     .length
 }
@@ -38,10 +37,11 @@ export type NormalizeQueueDiagnostics = Readonly<{
 
 export function describeNormalizeQueue(
   records: readonly RawIntelligenceRecord[],
-  nowMs: number = Date.now()
+  input: Readonly<{ newsSourceIds: readonly string[]; nowMs?: number }>
 ): NormalizeQueueDiagnostics {
+  const nowMs = input.nowMs ?? Date.now()
   return {
-    staleNewsCount: countStaleNewsRecords(records, nowMs),
+    staleNewsCount: countStaleNewsRecords(records, input.newsSourceIds, nowMs),
     staleReceivedCount: records
       .filter(record => record.processingState === 'received')
       .filter(record => nowMs - Date.parse(record.detectedAt) > staleReceivedRecordPolicy.staleAfterMs)

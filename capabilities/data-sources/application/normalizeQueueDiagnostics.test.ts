@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { RawIntelligenceRecord } from '@capabilities/data-sources'
+import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
 import { describeNormalizeQueue, staleReceivedRecordPolicy } from './normalizeQueueDiagnostics'
+
+const NEWS_SOURCE_IDS = ['coindesk-rss', 'binance-announcements', 'okx-latest-announcements', 'sec-rss'] as const
 
 const NOW = Date.parse('2026-11-21T16:00:00.000Z')
 const OLD = '2026-11-19T20:14:59.000Z'
@@ -44,7 +46,7 @@ describe('normalizeQueueDiagnostics', () => {
         // 已经处理掉的记录不算积压：判的是「还没动」的那部分。
         record({ sourceId: 'binance-spot-market', detectedAt: OLD, state: 'normalized' })
       ],
-      NOW
+      { newsSourceIds: NEWS_SOURCE_IDS, nowMs: NOW }
     )
 
     expect(diagnostics.staleNewsCount).toBe(1)
@@ -54,7 +56,7 @@ describe('normalizeQueueDiagnostics', () => {
   it('does not count a record that is still inside the one-day window', () => {
     const diagnostics = describeNormalizeQueue(
       [record({ sourceId: 'binance-spot-market', detectedAt: new Date(NOW - staleReceivedRecordPolicy.staleAfterMs + 60_000).toISOString() })],
-      NOW
+      { newsSourceIds: NEWS_SOURCE_IDS, nowMs: NOW }
     )
 
     expect(diagnostics.staleReceivedCount).toBe(0)
