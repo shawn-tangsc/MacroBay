@@ -71,6 +71,7 @@ export { parseRecordForNormalization } from './application/normalizeRecordParsin
 export { normalizationBatchPolicy, selectNormalizationBatch, type NormalizationBatchSource } from './application/normalizationBatchSelection'
 export { countStaleNewsRecords, describeNormalizeQueue, staleNewsRecordPolicy, staleReceivedRecordPolicy, type NormalizeQueueDiagnostics } from './application/normalizeQueueDiagnostics'
 export { settleNormalizedRecord, type NormalizedRecordOutcome } from './application/normalizeRecordOutcome'
+export { probeSourceConnection, type SourceConnectionProbeDeps, type SourceConnectionProbePorts, type SourceConnectionTestResult } from './application/sourceConnectivity'
 export { normalizePublishedAt, stripCdata, stripHtmlFragments } from './application/publishedAtNormalizer'
 export { createRawRecordStore } from './application/rawRecordStore'
 export type { SourceCollectionCounts, SourceCollectionDeps, SourceCollectionResult } from './application/sourceCollectionRun'
