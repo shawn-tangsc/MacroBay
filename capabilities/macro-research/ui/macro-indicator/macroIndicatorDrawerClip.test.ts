@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
  */
 describe('plot never clips or traps the readout panel', () => {
   // 注释先剥掉再断言：注释里会写着「不要用 will-change」这种句子，留着会把守卫自己弄红。
-  const css = readFileSync(new URL('../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readFileSync(new URL('./macroIndicatorDrawer.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const ruleOf = (selector: string): string =>
     new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
 

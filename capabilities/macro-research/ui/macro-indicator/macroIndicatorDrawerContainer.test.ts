@@ -19,9 +19,9 @@ import { describe, expect, it } from 'vitest'
  * 拿不到样式表里的值，写「断言列宽小于 X」只会是假绿。行为证据要无头 Chrome 加载两份真样式表量
  * 计算值，那一步归界面设计在真机上看（本轮改动已报给 Chief 转界面设计）。
  */
-const drawerCss = readFileSync(new URL('../../../../../capabilities/macro-research/ui/macro-indicator/macroIndicatorDrawer.css', import.meta.url), 'utf8')
+const drawerCss = readFileSync(new URL('./macroIndicatorDrawer.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
-const calendarCss = readFileSync(new URL('../../../../../capabilities/event-watch/ui/economic-calendar/economicCalendar.css', import.meta.url), 'utf8')
+const calendarCss = readFileSync(new URL('../../../event-watch/ui/economic-calendar/economicCalendar.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
 
 const rules = (css: string): readonly Readonly<{ selector: string; body: string }>[] =>

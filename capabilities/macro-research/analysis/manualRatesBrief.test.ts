@@ -8,13 +8,13 @@ import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/mac
 /**
  * 手动宏观解读的「当前读数与门槛」对照（Chief 2026-12-07 拍板）。
  *
- * 用本机真实库导出的那份夹具（`fixtures/calendar-release-snapshot-2026-12-01.json`）当读数来源：
+ * 用本机真实库导出的那份夹具（`__fixtures__/calendar-release-snapshot-2026-12-01.json`）当读数来源：
  * 10 年期 −1bp、2 年期 +5bp、实际利率 −1bp、利差 19bp，观测日一律 2026-11-30。
  * 门槛数字必须是 policy 里的那一份，不是这里再写一遍。
  */
 type FixtureFact = Readonly<{ metric: string; value: unknown; observedAt: string | null }>
 const here = dirname(fileURLToPath(import.meta.url))
-const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'calendar-release-snapshot-2026-12-01.json'), 'utf8')) as Readonly<{ facts: readonly FixtureFact[] }>
+const fixture = JSON.parse(readFileSync(join(here, '__fixtures__', 'calendar-release-snapshot-2026-12-01.json'), 'utf8')) as Readonly<{ facts: readonly FixtureFact[] }>
 
 describe('手动运行：当前读数与门槛（未越线）', () => {
   it('读真实快照，把每条读数与 policy 里的门槛并排写出来', () => {
