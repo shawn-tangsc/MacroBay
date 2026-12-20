@@ -1,7 +1,6 @@
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
-import { resolveFundsLedgerText } from '@capabilities/funds-ledger/browser'
+import { resolveFundsLedgerText } from '../i18n/tables'
 
 /**
  * 「连续 净流出 · 7 日」在读者眼里是「最近 7 个日历日都有数」，而它数的是**交易日**。

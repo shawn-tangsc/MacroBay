@@ -1,12 +1,11 @@
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
 
 import {
   projectDashboardCapitalConditionsSnapshot,
   projectEtfFlowAnomalyChip
-} from '@capabilities/funds-ledger/ui'
-import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from '@capabilities/funds-ledger/ui'
-import type { ModuleSignal } from '@capabilities/briefing/browser'
+} from './capitalConditionsModel'
+import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from './capitalConditionsPresentation'
+import type { ModuleSignal } from '@capabilities/shared-contracts'
 import { isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay } from '@capabilities/event-watch/browser'
 
 const asOf = '2026-08-18T08:00:00.000Z'
