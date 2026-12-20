@@ -1,17 +1,24 @@
-import { appendHallLine, hallLinePartsWithFailure } from '@platform/agent-hall'
+/**
+ * 产品薄装配：定时采集 zsh 流水的写入机制已迁入 `@capabilities/data-sources`
+ * （`sourceCollectionStreamLine`）。这里只注入「源 → 主代理人名字」与「源 → 展示名」——
+ * 角色与源名都是产品/能力数据，不写进机制。
+ */
+import {
+  beginSourceCollectionStreamLine as beginBase,
+  type SourceCollectionStreamLine,
+  type SourceCollectionStreamOutcome
+} from '@capabilities/data-sources'
+import type { HallStreamLanguage } from '@platform/agent-hall'
 
 import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import type { SourceCollectionCounts } from '../application/sourceCollectionRun'
-import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { currentHallStreamLanguage } from '@capabilities/event-watch'
+
+export type { SourceCollectionStreamLine, SourceCollectionStreamOutcome }
 
 /**
- * 定时采集的 zsh 流水（§9.5 + 用户 2026-12-18 口径）：**不进工作记录/任务列表**，
- * 只落一行「现在正在发生什么」的逐行流水；每源每轮一条，由采集 job handler 写一次。
- *
- * 源 → 该能力主代理人只用来取角色名（C 阶段能力 manifest 落地后以 manifest 为准）。
+ * 源 → 该能力主代理人（只用来取角色名）。
+ * 角色归属是源的数据，跟着源与角色登记走，不放进流水机制。
  */
 const ACTOR_BY_SOURCE_ID: Readonly<Record<string, ZodiacActorKey>> = Object.freeze({
   'alternative-fear-greed': 'zodiac-tiger',
@@ -61,108 +68,22 @@ export function sourceCollectionActorOf(sourceId: string): ZodiacActorKey | unde
   return ACTOR_BY_SOURCE_GROUP[definition.sourceGroup]
 }
 
-function actorNameOf(actorKey: ZodiacActorKey, language: 'zh-CN' | 'en-US'): string {
+function actorNameOf(sourceId: string, language: HallStreamLanguage): string | undefined {
+  const actorKey = sourceCollectionActorOf(sourceId)
+  if (actorKey === undefined) return undefined
   const role = agentRoles.find((candidate) => candidate.agentId === actorKey)
   return role === undefined ? '' : language === 'en-US' ? role.en : role.zh
 }
 
-function sourceNameOf(sourceId: string, language: 'zh-CN' | 'en-US', override?: string): string {
-  if (override !== undefined && override.trim() !== '') return override.trim()
+function sourceNameOf(sourceId: string, language: HallStreamLanguage): string {
   const definition = getIntelligenceSourceDefinition(sourceId)
   if (definition === undefined) return sourceId
   return language === 'en-US' ? definition.displayName : definition.displayNameZh ?? definition.displayName
 }
 
-const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
-const FAILURE_CODES = 'settings.intelligenceSources.syncRun.failureCodes'
-
-/** 定时采集整行一律例行灰（routine）；失败词按生命周期词单独标红，理由里出现同词不误染。 */
-function appendLine(text: string, failureWord?: string): void {
-  if (text.trim() === '') return
-  const parts = hallLinePartsWithFailure(text, failureWord, 'first')
-  appendHallLine({
-    text,
-    routine: true,
-    ...(parts === undefined ? {} : { parts })
-  })
-}
-
-export type SourceCollectionStreamOutcome = Readonly<{
-  counts?: Pick<SourceCollectionCounts, 'appended'>
-  reason?: string
-  reasonCode?: string
-}>
-
-export type SourceCollectionStreamLine = Readonly<{
-  finish: (outcome?: SourceCollectionStreamOutcome) => void
-  fail: (outcome: SourceCollectionStreamOutcome) => void
-  skip: (outcome?: SourceCollectionStreamOutcome) => void
-}>
-
-const NOOP: SourceCollectionStreamLine = Object.freeze({ finish: () => undefined, fail: () => undefined, skip: () => undefined })
-
-const STREAM = 'pages.intelligence.portal.dashboard.workLog.hall.stream'
-
-function reasonTextOf(
-  language: 'zh-CN' | 'en-US',
-  outcome: SourceCollectionStreamOutcome,
-  aliases: Readonly<Record<string, string>> = {}
-): string {
-  if (outcome.reason !== undefined && outcome.reason.trim() !== '') return outcome.reason
-  if (outcome.reasonCode === undefined) return ''
-  if (outcome.reasonCode === 'collect.empty') return resolveProductTextKey(language, `${STREAM}.sourceCollectionEmptyReason`)
-  const code = aliases[outcome.reasonCode] ?? outcome.reasonCode
-  return resolveProductTextKey(language, `${FAILURE_CODES}.${code}`)
-}
-
 /**
  * 采集一轮开始时调用，返回结算函数；终态只写**一行** zsh 流水（不写工作记录）。
- * 成功：谁 · 定时采集 · 源名 · 完成（有计数时带新增条数）；失败：谁 · 定时采集 · 源名 · 失败 · 原因；
- * 跳过/停用：谁 · 定时采集 · 源名 · 已跳过（有原因时带原因）。
  */
 export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: string; sourceName?: string }>): SourceCollectionStreamLine {
-  const actorKey = sourceCollectionActorOf(input.sourceId)
-  if (actorKey === undefined) return NOOP
-  const language = currentHallStreamLanguage()
-  const actor = actorNameOf(actorKey, language)
-  const source = sourceNameOf(input.sourceId, language, input.sourceName)
-  const base = { actor, source }
-  let settled = false
-  return Object.freeze({
-    finish: (outcome = {}) => {
-      if (settled) return
-      settled = true
-      if (outcome.counts === undefined) {
-        appendLine(resolveProductTextKey(language, `${STREAM}.sourceCollectionDone`, base))
-        return
-      }
-      appendLine(resolveProductTextKey(language, `${STREAM}.sourceCollectionDoneWithCount`, {
-        ...base,
-        added: outcome.counts.appended
-      }))
-    },
-    fail: (outcome) => {
-      if (settled) return
-      settled = true
-      const reason = reasonTextOf(language, outcome)
-      appendLine(
-        resolveProductTextKey(language, `${STREAM}.sourceCollectionFailed`, {
-          ...base,
-          reason: reason === '' ? resolveProductTextKey(language, `${STREAM}.sourceCollectionUnknownReason`) : reason
-        }),
-        resolveProductTextKey(language, `${STATUS}.failed`)
-      )
-    },
-    skip: (outcome = {}) => {
-      if (settled) return
-      settled = true
-      const reason = reasonTextOf(language, outcome, { 'reader-disabled': 'provider-disabled' })
-      appendLine(resolveProductTextKey(
-        language,
-        reason === '' ? `${STREAM}.sourceCollectionSkipped` : `${STREAM}.sourceCollectionSkippedWithReason`,
-        reason === '' ? base : { ...base, reason }
-      ))
-    }
-  })
+  return beginBase(input, { actorNameOf, sourceNameOf })
 }
-
