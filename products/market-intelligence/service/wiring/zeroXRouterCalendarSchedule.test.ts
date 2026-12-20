@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobHandler } from '@platform/jobs'
 
-import { createEnabledZeroXRouterFeeds } from '../intelligence/macro-calendar/enabledCalendarFeeds'
+import { createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { narwhalSourceEventIdForIdentity } from '@capabilities/event-watch'
-import { wireZeroXRouterCalendarSchedule } from './zeroXRouterCalendarSchedule'
+import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 
 /**
  * 0xrouter 三路日历的两件接线（2026-11-16）：

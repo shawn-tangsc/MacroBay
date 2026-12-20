@@ -85,7 +85,7 @@ import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type Resolve
 import { buildQueryResultHash } from './resultHash'
 import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCoverageAsOf'
 import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
-import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
+import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
 import type {
   MacroHistoryDailyClosesRequest,
   MacroHistoryDailyClosesResult,

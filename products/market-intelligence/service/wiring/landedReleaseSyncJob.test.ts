@@ -10,8 +10,8 @@ import { createMacroCalendarRepository } from '@capabilities/event-watch'
 import { createMacroCalendarSqlite } from '@capabilities/event-watch'
 import { landedReleaseScope } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
-import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
-import { scheduleLandedReleaseAlignment } from './calendarStandardRows'
+import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from '@capabilities/event-watch'
+import { scheduleLandedReleaseAlignment } from '@capabilities/event-watch'
 
 /**
  * 发布落地后的一次性同步（架构师 2026-11-25）：**别靠重启**。

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { listCrossSourceConflicts } from '@capabilities/event-watch'
-import { syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { syncOfficialStandardRowsAtStartup } from '@capabilities/event-watch'
 
 const sourceRow = () => ({
   countryCode: 'JP', metricKey: '["206580",1]', periodKey: '2026-10', scheduledDate: '2026-11-18',

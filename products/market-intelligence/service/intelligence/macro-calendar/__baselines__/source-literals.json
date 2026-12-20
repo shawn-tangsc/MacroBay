@@ -69,6 +69,14 @@
       "count": 3,
       "why": "写入方身份：`CalendarStandardWriter` 联合里有 `'narwhal'`，以及 `writerOf` 映射按写入方归类（reader/collector）；回答的是「谁写进了标准表」，不参与读数分支"
     },
+    "capabilities/event-watch/macro-calendar/calendarStandardRowsNarwhal.ts": {
+      "count": 2,
+      "why": "Narwhal 标准行 writer 与启动首帧 defer（2026-12-21 随序列化迁移进能力包后补登记）；Narwhal 是该写入器的源名事实，不是按源分支的判读"
+    },
+    "capabilities/event-watch/macro-calendar/zeroXRouterCalendarSchedule.ts": {
+      "count": 1,
+      "why": "0xrouter 三路日历的调度接线：观测 provider id 的默认值 `'0xrouter'`（迁移期兼容），不是按源分支的判读"
+    },
     "capabilities/event-watch/macro-calendar/coreIndicatorValueSources.ts": {
       "count": 3,
       "why": "「指标 → 取值源」的唯一派生点：providerId 联合 + 每层总闸的 sourceId 映射（narwhal / fred-rates-liquidity / bls）。只声明「哪个源供这个指标、它的总闸是哪个源」，不参与取数、排序、筛选"

@@ -21,8 +21,8 @@ import { describe, expect, it } from 'vitest'
  *    「在跑的采集作业」，是为了迁移期不误报）。
  */
 const GUARDED = [
-  'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarManualRuntime.ts',
-  'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarFreshnessFromJobs.ts',
+  'capabilities/event-watch/macro-calendar/0xrouter-calendar/zeroXRouterCalendarManualRuntime.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarFreshnessFromJobs.ts',
   'products/market-intelligence/service/wiring/calendarReadings.ts',
   'capabilities/briefing/service/dailyBriefingCalendarCatchUp.ts'
 ]

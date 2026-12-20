@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { resetRendererFirstFrameForTests } from '@platform/desktop/window/rendererFirstFrame'
-import { calendarStartupFirstFrameTimeoutMs, startCalendarStandardRows } from './calendarStandardRowsNarwhal'
+import { calendarStartupFirstFrameTimeoutMs, startCalendarStandardRows } from '@capabilities/event-watch'
 
 /**
  * 启动迁移不许压在首帧之前（2026-12-04 真机：`first-frame` 68.4 秒）。
