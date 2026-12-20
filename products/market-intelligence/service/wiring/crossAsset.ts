@@ -21,10 +21,14 @@ import { attachMarketStateReadingChangeSignals } from '@capabilities/market-watc
 import { createMarketStateRegimeEventStore } from '@capabilities/market-watch'
 import { buildRegimeChangeRequest } from '@capabilities/market-watch'
 import { analysisSchedulePolicy } from '@capabilities/market-watch/browser'
-import { registerMarketStateWeeklyJob } from '@capabilities/market-watch'
+import { createMarketStateOutsideStateStore } from '@capabilities/market-watch'
+import {
+  MARKET_STATE_RANGE_BREAK_OUTSIDE_KEY,
+  MARKET_STATE_SHARP_MOVE_EXCEEDED_KEY,
+  startMarketStateWeeklyRegime,
+  type SharpMoveLeg
+} from '@capabilities/market-watch'
 import { createMacroLegSessionOf } from '@capabilities/market-watch/browser'
-import { createWeeklyRegimeStarter } from '@capabilities/market-watch'
-import { decideWeeklyCatchUp } from '@capabilities/market-watch'
 import { crossAssetReadingPolicy } from '@capabilities/market-watch/browser'
 import { readingChangeRuleIds, readingScenarioIds } from '@capabilities/market-watch/browser'
 import { attachMarketStateSignals } from '@capabilities/market-watch'
@@ -47,32 +51,6 @@ const readingChangeTriggerKeys = Object.freeze([
   `signal.market-state.${readingChangeRuleIds.flip}`,
   `signal.market-state.${readingChangeRuleIds.noMatch}`
 ])
-
-/** 两个状态机各一个键：同一份「是否仍在外面」的语义，但互不覆盖。 */
-const SHARP_MOVE_EXCEEDED_KEY = 'market-state.sharp-move.exceeded'
-
-/**
- * 读状态机上一拍的状态：**只认「正好上一拍」**。
- *
- * 中间漏了一拍、或重启后桶对不上，都当「没有历史」（见到即新）——不拿几小时前的状态冒充上一拍，
- * 否则重启后的第一次会永远不报。读坏了也当没有历史：宁可多报一次，不要让一条坏记录把状态机卡死。
- */
-function readOutsideState(
-  raw: string | undefined,
-  previousTickBucketStart: string
-): Readonly<Partial<Record<string, boolean>>> {
-  if (raw === undefined) return {}
-  try {
-    const parsed = JSON.parse(raw) as { bucket?: string; outside?: Record<string, boolean> }
-    if (parsed.bucket !== previousTickBucketStart || parsed.outside === undefined) return {}
-    return parsed.outside
-  } catch {
-    return {}
-  }
-}
-
-/** 区间突破状态机的持久键：值是 `{ bucket, outside: { btc: true, … } }`。 */
-const RANGE_BREAK_OUTSIDE_KEY = 'market-state.range-break.outside'
 
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
@@ -146,57 +124,14 @@ export function wireCrossAsset(input: Readonly<{
         platformWebSocket: createPlatformWebSocketFactory({ getNetworkSettings: input.deps.getNetworkSettings }) })
     }
   }) : undefined
-  /**
-   * 周档作业（用户 2026-12-13 拍板；方案 184 §1.1）：handler 在这里注册一次，
-   * 排期由 `apply(true)` 挂上（cron 0 8 * * 1 + 读者时区）——关掉就 `removeSchedule`，不留常驻定义。
-   *
-   * `enqueue` 用分析侧给的 `createWeeklyRegimeStarter`（造组 → 造运行，带 `moduleId: 'market-state'`）；
-   * 触发键不是周档形态时它返回 `invalid-trigger-key`，不抛。
-   */
-  /** 周档那一跳只造一份：定时与补跑共用，键、模块、原因码因此不可能分叉。 */
-  const startWeeklyRegime = createWeeklyRegimeStarter({
-    log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) }),
+  // 周档作业与启动补跑：领域段在能力包，组合根只传端口（作业注册、排期、补跑一跳）。
+  startMarketStateWeeklyRegime({
+    jobRuntime: input.deps.jobRuntime,
     repository: input.intelligenceModule.marketAnalysisRuntime.repository,
     requestGroupCorrection: () => input.intelligenceModule.marketAnalysisRuntime.requestGroupCorrection,
-    now: () => new Date().toISOString()
+    ...(input.readerTimeZone === undefined ? {} : { readerTimeZone: input.readerTimeZone }),
+    ...(input.deps.log === undefined ? {} : { log: input.deps.log })
   })
-  const readTimeZone = () => input.readerTimeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  const weeklyRegimeJob = registerMarketStateWeeklyJob(input.deps.jobRuntime, {
-    enqueue: async request => {
-      const outcome = await startWeeklyRegime(request)
-      // 结果留痕：queued / not-due / invalid-trigger-key 三种都要能事后查到（静默跳过最难查）。
-      input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY', { triggerKey: request.triggerKey, outcome })
-    },
-    timeZone: readTimeZone,
-    log: line => input.deps.log?.(line.level, 'MI_MARKET_STATE_WEEKLY', { message: line.message, ...(line.metadata ?? {}) })
-  })
-  weeklyRegimeJob.apply(true)
-  /**
-   * 启动补跑（Chief 2026-12-14）：周一 08:00 那一刻程序不在，这一周不该凭空少一份判断。
-   * 同一个键、同一个 moduleId、同一个原因码，走已有的那一跳，不新开分析路径；同一周靠键去重。
-   */
-  void (async () => {
-    try {
-      const decision = decideWeeklyCatchUp({
-        now: new Date(),
-        timeZone: readTimeZone(),
-        hasRunThisWeek: triggerKey => input.intelligenceModule.marketAnalysisRuntime.repository.listRuns().some(run => run.triggerKey === triggerKey)
-      })
-      if (decision.action !== 'enqueue') {
-        input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY_CATCH_UP', { action: 'skip', reason: decision.reason, triggerKey: decision.triggerKey })
-        return
-      }
-      const outcome = await startWeeklyRegime({
-        triggerKey: decision.triggerKey, moduleId: 'market-state',
-        reasonCode: 'market-state-weekly', requestedAt: new Date().toISOString()
-      })
-      input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY_CATCH_UP', {
-        action: 'enqueue', outcome, triggerKey: decision.triggerKey, weekDueAt: decision.weekDueAt, reason: decision.reason
-      })
-    } catch (error) {
-      input.deps.log?.('warn', 'MI_MARKET_STATE_WEEKLY_CATCH_UP', { action: 'failed', error: error instanceof Error ? error.message : String(error) })
-    }
-  })()
   // 采集不再要求「有人打开面板」：模块启用即由服务侧持有租约（面板只是消费者）。
   // 这一行把监督节拍启起来；失败留痕走模块自己的日志出口。
   crossAssetRuntime?.start()
@@ -258,16 +193,20 @@ export function wireCrossAsset(input: Readonly<{
    * 库或快照查询没装起来就不挂：那条腿读不到，扫描记 `unreadable`，不会被画成「市场很安静」。
    */
   if (crossAssetStore && crossAssetQuery) {
+    const sharpMoveState = createMarketStateOutsideStateStore<SharpMoveLeg>(
+      crossAssetStore, MARKET_STATE_SHARP_MOVE_EXCEEDED_KEY
+    )
+    const rangeBreakState = createMarketStateOutsideStateStore<SharpMoveLeg>(
+      crossAssetStore, MARKET_STATE_RANGE_BREAK_OUTSIDE_KEY
+    )
     input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateSignals({
       readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
       readMacroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
       readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource,
       // 急动的状态机：与区间突破同一套「上一拍是否已超阈」，但**各自的键**，互不覆盖。
-      readPreviousExceeded: ({ previousTickBucketStart }) =>
-        readOutsideState(crossAssetStore.readNote(SHARP_MOVE_EXCEEDED_KEY), previousTickBucketStart),
-      writeExceeded: ({ tickBucketStart, exceeded }) => {
-        crossAssetStore.note(SHARP_MOVE_EXCEEDED_KEY, JSON.stringify({ bucket: tickBucketStart, outside: exceeded }))
-      }
+      readPreviousExceeded: query => sharpMoveState.readPrevious(query),
+      writeExceeded: ({ tickBucketStart, exceeded }) =>
+        sharpMoveState.write({ tickBucketStart, outside: exceeded })
     }))
     // 区间突破：同一份 5 分钟存量与同一个 indexSource，但读法是「三个完整日的盘中高低」，
     // 日界/交易日/当日桶不进区间都在它自己的读取口里定。
@@ -281,11 +220,9 @@ export function wireCrossAsset(input: Readonly<{
        * 「有分析就卡」那天反复收到的那类通知。键里带拍桶：只有**正好上一拍**的记录才算数，
        * 中间漏了一拍就按「没有历史」处理（见到即新），不拿几小时前的状态冒充上一拍。
        */
-      readPreviousPassed: ({ previousTickBucketStart }) =>
-        readOutsideState(crossAssetStore.readNote(RANGE_BREAK_OUTSIDE_KEY), previousTickBucketStart),
-      writeOutside: ({ tickBucketStart, outside }) => {
-        crossAssetStore.note(RANGE_BREAK_OUTSIDE_KEY, JSON.stringify({ bucket: tickBucketStart, outside }))
-      }
+      readPreviousPassed: query => rangeBreakState.readPrevious(query),
+      writeOutside: ({ tickBucketStart, outside }) =>
+        rangeBreakState.write({ tickBucketStart, outside })
     }))
     /*
      * 判读变化：读的是面板快照里现成的那份判读，比的是账本里最近一次**已落地**的判读。
