@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 import {

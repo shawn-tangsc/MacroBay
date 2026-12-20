@@ -1,6 +1,6 @@
 import type { MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createAnalysisIoStore } from '@platform/ai/analysis-run/store/ioStore'
-import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
 import { createAnalysisRetryStore } from '@platform/ai/analysis-run/store/retry'
 import type { AnalysisKind, AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 import type { AnalysisRecordReader } from '@platform/ai/analysis-run/store/recordReader'

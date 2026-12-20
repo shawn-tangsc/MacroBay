@@ -32,7 +32,7 @@ import {
 } from '@platform/ai/analysis-run/store/retention'
 import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from '@platform/ai/analysis-run/store/runLinks'
 import { runsByIds } from '@platform/ai/analysis-run/store/runsByIds'
-import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
 import { createRequestRefusalStore } from '@platform/ai/analysis-run/store/requestRefusalStore'
 import { createSignalLedgerWrites } from './signalLedgerStore'
 import { createWorkLogWritePoints, withWorkLogTransaction } from './workLogWritePoints'

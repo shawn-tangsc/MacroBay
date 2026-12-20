@@ -5,7 +5,6 @@ import { resolveProductOrSentimentTextKey as resolveOrSentimentTextKey, resolveP
 import type { AgentHallAppendedPayload as WorkLogAppendedPayload } from '@platform/agent-hall/runtime/events'
 import { createWorkLogActorPolicy, type WorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import { appendWorkLogEntry } from '@platform/agent-hall/store/workLogAppend'
-import { ensureWorkLogSchema } from '@platform/agent-hall/store/workLogStore'
 
 import {
   workLogPolicy,
@@ -62,9 +61,8 @@ import type {
  */
 // 流水行文案的产品解析器由装配注入（平台只认端口）。
 configureHallStreamTextResolvers({ productOrSentiment: resolveOrSentimentTextKey, product: resolveProductTextKey })
-export function createWorkLogSchema(database: DatabaseSync): void {
-  ensureWorkLogSchema(database, agentHallActorPolicy())
-}
+import { createWorkLogSchema } from '@platform/agent-hall/store/workLogSchema'
+export { createWorkLogSchema }
 
 /**
  * 12 只生肖的 actor 声明由各能力包携带、平台从生成汇总里注册（C8）；模块求值即注册一次。

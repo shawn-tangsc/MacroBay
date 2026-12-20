@@ -660,7 +660,7 @@ describe('v5 旧行回归（阻断 5）', () => {
  */
 describe('请求被拒留痕', () => {
   it('round-trips a refusal and keeps reading rows written before the schema bump', async () => {
-    const { migrateAnalysisSchema } = await import('./marketAnalysisMigration')
+    const { migrateAnalysisSchema } = await import('@platform/ai/analysis-run/store/migration')
     const file = join(tmpdir(), `mi-refusal-${randomUUID()}.sqlite`)
     // 先用**上一版**（6）建库，并写一行「旧数据」。
     const legacy = createMarketAnalysisSqlite(file)

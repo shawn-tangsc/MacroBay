@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { workLogPolicy, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
 import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { capabilityWorkLogActorDeclarations, capabilityWorkLogActorOf } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
-import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
 import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 

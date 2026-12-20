@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { ensureRunColumns } from '@platform/ai/analysis-run/store/columns'
 import { migrateAnalysisIo } from '@platform/ai/analysis-run/store/ioStore'
-import { createWorkLogSchema } from './workLogStore'
+import { createWorkLogSchema } from '@platform/agent-hall/store/workLogSchema'
 
 /**
  * 分析库的建表与增量迁移（R43/A 笔的 `analysis_kind` 也在这里）。
