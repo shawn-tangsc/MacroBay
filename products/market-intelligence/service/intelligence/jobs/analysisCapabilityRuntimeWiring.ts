@@ -1,6 +1,14 @@
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
+import {
+  MARKET_ANALYSIS_CONTRACT_POLICY,
+  type AgentEvidenceRef,
+  type AgentFact,
+  type AnalysisDomain
+} from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { configureDerivativesRuntime } from '@capabilities/derivatives'
+import { configureEventWatchRuntime } from '@capabilities/event-watch'
 import { configureFundsLedgerRuntime } from '@capabilities/funds-ledger'
+import { projectCapital } from '@capabilities/funds-ledger'
 import {
   configureIntelligenceRuntime,
   type AnalysisNewsSentimentQuery,
@@ -9,12 +17,23 @@ import {
 } from '@capabilities/intelligence'
 import { configureMacroResearchRuntime } from '@capabilities/macro-research'
 import { configureMarketOpenRuntime } from '@capabilities/market-open'
+import {
+  crossAssetAnalysisRanges,
+  crossAssetCaveatsOf,
+  projectCrossAsset,
+  readCrossAssetSnapshots,
+  writeCrossAssetDiagnostic
+} from '@capabilities/market-watch'
 import { configureSentimentRuntime } from '@capabilities/sentiment'
+import { readSentimentLegs } from '@capabilities/sentiment'
+import { projectFundingDomain } from '@capabilities/derivatives'
+import { safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { safeSourceHealth, toSourceHealthFlag } from '../public-query/marketAnalysisContextSupport'
+import { projectSentiment } from '../public-query/sentimentFactProjection'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
 
@@ -174,6 +193,66 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
         itemId: revision.itemId, detectedAt: revision.detectedAt
       })),
       latestNewsSentiment: (itemId, asOf) => input.latestNewsSentiment?.(itemId, asOf),
+      ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
+    }
+  })
+
+  const projectOtherDomains = async (domainInput: Readonly<{
+    asOf: string
+    facts: AgentFact[]
+    evidenceRefs: Map<string, AgentEvidenceRef>
+    caveats: Set<string>
+    observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
+  }>): Promise<void> => {
+      const { asOf, facts, caveats, observations } = domainInput
+      const divergence = await safeQuery(() => query.queryMarketDivergence({ asOf }))
+      const capital = await safeQuery(() => query.queryCapitalConditionsSnapshot({ asOf }))
+      safeProject(
+        () => projectCapital(capital, divergence, asOf, facts, caveats, observations),
+        observations, 'capital', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+      )
+      const legs = await readSentimentLegs(query, asOf, safeQuery)
+      safeProject(
+        () => projectSentiment(legs.index, legs.indexSeries, legs.skew, divergence, asOf, facts, caveats, observations),
+        observations, 'sentiment', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+      )
+      await projectFundingDomain({ queryService: query, asOf, facts, caveats, observations })
+      const read = await readCrossAssetSnapshots({
+        ranges: crossAssetAnalysisRanges,
+        asOf,
+        query: range => query.queryCrossAssetSnapshot({ range, asOf, knowledgeAt: asOf })
+      })
+      const snapshots = read.snapshots
+      safeProject(
+        () => projectCrossAsset(snapshots, asOf, facts, caveats, observations),
+        observations, 'cross-asset', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+      )
+      crossAssetCaveatsOf({
+        caveats,
+        snapshots: [...snapshots.values()],
+        asOf,
+        failure: query.getCrossAssetQueryFailure?.() ?? read.failure,
+        log: writeCrossAssetDiagnostic
+      })
+  }
+
+  configureEventWatchRuntime({
+    ...common,
+    reads: {
+      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
+      queryMacroMarketSnapshot: () => query.queryMacroMarketSnapshot(),
+      queryMacroRatesSnapshot: () => query.queryMacroRatesSnapshot(),
+      queryPolicyPath: queryInput => query.queryPolicyPath(queryInput),
+      projectOtherDomains,
+      getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId),
+      evidence: query,
+      ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
+      listRevisions: () => input.pipeline.listRevisions().map(revision => ({
+        itemId: revision.itemId, detectedAt: revision.detectedAt
+      })),
+      listRuns: () => input.repository.listRuns(),
+      listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId),
+      getSourceHealth: queryInput => query.getSourceHealth(queryInput),
       ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
     }
   })

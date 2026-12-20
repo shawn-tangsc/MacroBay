@@ -5,6 +5,10 @@ import {
   derivativesRuntimeConfigured
 } from '@capabilities/derivatives'
 import {
+  configureEventWatchRuntime,
+  eventWatchRuntimeConfigured
+} from '@capabilities/event-watch'
+import {
   configureFundsLedgerRuntime,
   fundsLedgerRuntimeConfigured
 } from '@capabilities/funds-ledger'
@@ -37,6 +41,7 @@ function resetAll(): void {
   configureMarketOpenRuntime(undefined)
   configureMarketWatchRuntime(undefined)
   configureDerivativesRuntime(undefined)
+  configureEventWatchRuntime(undefined)
   configureSentimentRuntime(undefined)
   configureFundsLedgerRuntime(undefined)
   configureIntelligenceRuntime(undefined)
@@ -58,6 +63,7 @@ describe('analysis capability runtime wiring', () => {
     expect(marketOpenRuntimeConfigured()).toBe(true)
     expect(marketWatchRuntimeConfigured()).toBe(true)
     expect(derivativesRuntimeConfigured()).toBe(true)
+    expect(eventWatchRuntimeConfigured()).toBe(true)
     expect(sentimentRuntimeConfigured()).toBe(true)
     expect(fundsLedgerRuntimeConfigured()).toBe(true)
     expect(intelligenceRuntimeConfigured()).toBe(true)

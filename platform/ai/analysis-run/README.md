@@ -52,4 +52,4 @@ A0-3 已让产品适配器（`products/market-intelligence/service/intelligence/
 - 用例约定：测试在 `afterEach` 调用 `configure<Capability>Runtime(undefined)` 清理全局配置。
 - 守卫/到期：`analysis-run/**` 不 import 能力/产品（已有边界夹具）；`capabilityDependencyGuard` 覆盖 `buildSnapshot` 的跨能力 import 与 `dependsOn`；产品装配中每个能力的 `configure<Capability>Runtime` 调用只出现一次（C3/C7 后运行时配置改由能力注册表/平台装配接管，到期断言为能力源码不 import 产品、产品只通过公开 `configure` 注入一次）。
 
-**接线现状（2026-12-20 实测）**：产品装配经 `analysisCapabilityRuntimeWiring` 对已交 `buildSnapshot` 的 `market-open`、`market-watch`、`sentiment`、`funds-ledger`、`intelligence`、`macro-research`、`derivatives` 各调用一次其公开 `configure<Capability>Runtime`；`event-watch` 需要装配注入 `projectOtherDomains`（其余域的产品投影组合），尚未接入。运行期仍走产品 `AnalysisRunDriver`，`base` 尚未接管运行。
+**接线现状（2026-12-20 实测）**：产品装配经 `analysisCapabilityRuntimeWiring` 对 8 个能力各调用一次其公开 `configure<Capability>Runtime`；`event-watch` 的 `projectOtherDomains` 由 market-watch / derivatives / funds-ledger / sentiment 的公开投影组合而成。运行期仍走产品 `AnalysisRunDriver`，`base` 尚未接管运行。
