@@ -2,8 +2,6 @@ import type {
   AnalysisCapabilityHookContribution,
   AnalysisContextCaveat,
   AnalysisContextMetric,
-  AnalysisReadableName,
-  AnalysisReadableNames,
   AnalysisTriggerOrigin
 } from '@platform/ai/analysis-run/contracts/hooks'
 
@@ -14,23 +12,28 @@ import {
   MACRO_RESEARCH_TRIGGER_KEYS
 } from '../contracts/analysisTrigger'
 import { macroResearchAnalysisVocabulary } from './analysisVocabulary'
+import {
+  buildMacroResearchPrompt,
+  MACRO_RESEARCH_PROMPT_VERSION,
+  macroResearchReadableNames,
+  matchMacroResearchTrigger,
+  validateMacroResearchOutput
+} from './macroBase'
 import { ustRatesProfile } from './ustRatesProfile'
 
 /**
  * macro-research（辰龙 · 宏观研究所）的能力分析钩子贡献（第 2 类契约，见
  * platform/ai/analysis-run/README.md「能力钩子交付契约」）。
  *
- * 本文件只交付可先接的槽位：触发键声明与来源分类、可读名词表、上下文缺口/读数、档位、
- * 对话档位与署名角色。完整基础钩子（matchTrigger/buildPrompt/buildSnapshot/validateOutput）
- * 由本能力在后续批次补齐后，再由装配处用 `mergeAnalysisHookSlots` 合并到对应基础钩子上。
+ * 槽位：触发键声明与来源分类、可读名词表、上下文缺口/读数、档位、对话档位与署名角色。
+ * 第 3 批 base 已交 `matchTrigger` / `buildPrompt` / `validateOutput`（见 `macroBase.ts`）；
+ * `buildSnapshot` 等读口接线批次补齐，未交时由产品过渡基座兜底（按方法合并）。
  *
  * 本批不声明的槽位及理由：
  * - `contentChecks`：产品 `analysisContentChecks` 里属宏观域的只有政策路径概率引用与散文百分数
- *   出处两条（`analysisProbabilityCitation` 注入 `MARKET_ANALYSIS_POLICY_PATH_METRICS`），按设计
- *   §4.1.11 由本能力在基础钩子的 `validateOutput` 引用规则里给；而 `AnalysisValidateContext.output`
- *   在平台契约里仍是 `unknown`，冻结输出形状与 `changeValues` 尚未进槽位入参，此处不造空壳；
- *   其余内容判据分属 event-watch（发布锚点）/intelligence（舆情）/market-watch（背离）/sentiment，
- *   不归本能力。
+ *   出处两条（`analysisProbabilityCitation` 注入 `MARKET_ANALYSIS_POLICY_PATH_METRICS`），
+ *   按设计 §4.1.11 已由本能力在 `base.validateOutput` 的引用规则里给；其余内容判据分属
+ *   event-watch（发布锚点）/intelligence（舆情）/market-watch（背离）/sentiment，不归本能力。
  * - `selfReview`：产品 `analysisSelfReview` 只服务寅虎（fear-greed）档，本能力没有自审回合；
  *   且 `AnalysisSelfReviewContext` 目前没有模型调用面，等平台自审机制落库后再看。
  * - `decideRun`：`analysisSignificance*` 里本能力的纯判据（`providerReleaseSurprises`、
@@ -39,18 +42,6 @@ import { ustRatesProfile } from './ustRatesProfile'
  *   基线、也没有宏观路由读口，`decideRun` 今天做不出与产品闸门等价的判定。模块闸 `ust-rates`
  *   在产品侧是显式 pass-through。留待平台补齐槽位入参后接入。
  */
-type VocabularyFragment = Readonly<Record<string, string>>
-
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const macroResearchReadableNames: AnalysisReadableNames = Object.freeze({
-  metric: localizedZh(macroResearchAnalysisVocabulary.metric),
-  subject: localizedZh(macroResearchAnalysisVocabulary.subject),
-  caveat: localizedZh(macroResearchAnalysisVocabulary.caveat)
-})
 
 /** 宏观域缺口：美债/美元/黄金读数的时效与口径，以及政策路径的不可用/截断/口径。 */
 const macroResearchContextCaveats: readonly AnalysisContextCaveat[] = Object.freeze(
@@ -68,11 +59,6 @@ const macroResearchContextMetrics: readonly AnalysisContextMetric[] = Object.fre
     ...Object.values(MARKET_ANALYSIS_POLICY_PATH_METRICS)
   ])].map((code) => Object.freeze({ code, factIds: Object.freeze([code]) }))
 )
-
-/**
- * 与 briefing 分析导读表 `analysisProfilesByModuleId['ust-rates'].id` 同字。
- */
-const UST_RATES_PROMPT_VERSION = '02-ust-rates-policy-path@1'
 
 /**
  * 触发来源分类沿用产品 `triggerOrigin` 的类别词：`treasuryYield`（美债利率）、`ratePath`
@@ -139,7 +125,7 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
           id: ustRatesProfile.id,
           triggerKeys: Object.freeze([MACRO_RESEARCH_TRIGGER_KEYS.ustRatesPrefix]),
           moduleIds: Object.freeze([MACRO_RESEARCH_MODULE_ID]),
-          promptVersion: UST_RATES_PROMPT_VERSION
+          promptVersion: MACRO_RESEARCH_PROMPT_VERSION
         })
       ]),
       dialogue: Object.freeze({
@@ -151,6 +137,14 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
         // 运行时按这个键解析 DSH 角色；分析档 id 仍是 `ust-rates`。
         roleKey: 'macro-calendar'
       })
+    }),
+    /**
+     * 第 3 批 base：先交这三项；`buildSnapshot` 等读口接线后补（按方法合并，未交时产品兜底）。
+     */
+    base: Object.freeze({
+      matchTrigger: matchMacroResearchTrigger,
+      buildPrompt: buildMacroResearchPrompt,
+      validateOutput: validateMacroResearchOutput
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])
