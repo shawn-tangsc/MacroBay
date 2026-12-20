@@ -67,7 +67,7 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
@@ -171,6 +171,12 @@ export const capabilityRegistry = [
       ],
       "texts": {
         "module": "./i18n/index.ts"
+      },
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "derivativesAnalysisHookContributions"
+        }
       }
     }
   },
@@ -178,7 +184,7 @@ export const capabilityRegistry = [
     id: "event-watch",
     declaration: {
       "id": "event-watch",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "事件监听台",
         "en-US": "Event Watch"
@@ -333,14 +339,20 @@ export const capabilityRegistry = [
         {
           "id": "market-intelligence.calendarReleaseAnalysis"
         }
-      ]
+      ],
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "eventWatchAnalysisHookContributions"
+        }
+      }
     }
   },
   {
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 8,
+      "version": 9,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
@@ -418,6 +430,12 @@ export const capabilityRegistry = [
       ],
       "texts": {
         "module": "./i18n/index.ts"
+      },
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "fundsLedgerAnalysisHookContributions"
+        }
       }
     }
   },
@@ -425,7 +443,7 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 6,
+      "version": 7,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
@@ -645,14 +663,20 @@ export const capabilityRegistry = [
           "id": "news-sentiment",
           "component": "./ui/news-sentiment/NewsSentimentCard"
         }
-      ]
+      ],
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "intelligenceAnalysisHookContributions"
+        }
+      }
     }
   },
   {
     id: "macro-research",
     declaration: {
       "id": "macro-research",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "宏观研究所",
         "en-US": "Macro research"
@@ -770,6 +794,12 @@ export const capabilityRegistry = [
       ],
       "texts": {
         "module": "./i18n/index.ts"
+      },
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "macroResearchAnalysisHookContributions"
+        }
       }
     }
   },
@@ -777,7 +807,7 @@ export const capabilityRegistry = [
     id: "market-open",
     declaration: {
       "id": "market-open",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "开盘钟楼",
         "en-US": "Market bell"
@@ -825,7 +855,13 @@ export const capabilityRegistry = [
           ],
           "description": "三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。"
         }
-      ]
+      ],
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "marketOpenAnalysisHookContributions"
+        }
+      }
     }
   },
   {
@@ -1023,7 +1059,7 @@ export const capabilityRegistry = [
     id: "sentiment",
     declaration: {
       "id": "sentiment",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "情绪交易所",
         "en-US": "Sentiment exchange"
@@ -1115,6 +1151,12 @@ export const capabilityRegistry = [
       ],
       "texts": {
         "module": "./i18n/index.ts"
+      },
+      "analysis": {
+        "hooks": {
+          "module": "./analysis/hooks.ts",
+          "export": "sentimentAnalysisHookContributions"
+        }
       }
     }
   },
