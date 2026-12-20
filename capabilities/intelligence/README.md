@@ -152,7 +152,10 @@
 - **触发、升级、信号与自动分析**：`newsSentimentTriggerPolicy.ts`（触发/升级策略、键与防重键、可触发判据）、
   `newsSentimentEventTriggers.ts`（事件触发判定）、`newsSentimentSignals.ts`（最近舆情读口与
   `newsSentimentSignalOf` / 窗口/升级信号构造）、`newsSentimentAutoAnalysis.ts`（自动分析视图解析）、
-  `newsSentimentAutoAnalysisReader.ts`（端口注册与触发入口、待分析计数）。
+  `newsSentimentAutoAnalysisReader.ts`（端口注册与触发入口、待分析计数）、
+  `newsSentimentEscalationHandoff.ts`（入队后按条目把待升级行标为已处理，失败/关闭不标）、
+  `newsSentimentSignalReaders.ts`（判定行与待升级行两个读口；库打不开就抛）。产品旧路径
+  `signals/newsSentimentEscalationHandoff.ts`、`signals/newsSentimentSignalReaders.ts` 为薄转发壳。
 - **到达提醒与产品衔接件**：`newsArrivalNotice.ts`（到达通知判据、请求构造、提交）、
   `newsSentimentNotificationPort.ts`（通知端口形状）、`newsSentimentPatrolView.ts`（巡榜视图类型）、
   `workLogNewsJudgementInjection.ts`（工作记录注入申猴的记录库口径）。
@@ -284,7 +287,11 @@
 - `analysisNewsInterpretationResult.ts`（按条解读结果条两语文案，含 `status` 词）、`analysisTimelineFailureReasons.ts`（两条新闻原因句）、`newsInterpretationResultCopy.ts`（结果码 → 文案键与动作 token）；`i18n/index.ts` 汇总。
 - 纯文案经 `browser.ts` 转出给渲染层与产品 `productText`；产品旧路径 `desktop/shared/i18n/newsInterpretationResultCopy.ts`、`text/pages/analysisNewsInterpretationResult.ts`、`text/analysisTimelineFailureReasons.ts` 是转发壳，现网文案键不丢；到期随旧路径清理批删除。
 
-## `tools/` —— 可重跑运维脚本（1 个 .mts，不进产品运行时）
+## `tools/` —— 能力工具与可重跑运维脚本
+
+- `newsTools.ts`：`query_news_sentiment`、`get_news_sentiment_item`、`get_news_material` 三个只读工具的声明、输出契约与 `handle*` 端口实现。
+- `readNewsHandlers.ts`：新闻读工具的能力侧依赖装配（`NewsReadHandlerDeps`，只接收结构化窄口；素材默认读口的数据目录由装配注入；handler 仍走 `newsTools.ts` 端口）。
+- `squareHotTopicsTool.ts`：广场热点只读工具（`handleGetSquareHotTopics` / `squareHotTopicsTool`）与读口注册。
 
 - `export-news-story-fixture.mts`：只读导出库里已评分条目（实体集、归并键、`why`、`prompt_version`、
   `model_ref`）成夹具 JSON，给 `news-sentiment/newsSentimentStoryKey.fixture.test.ts` 钉真实运行产出；
