@@ -16,7 +16,8 @@ import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { OPTION_SKEW_COLLECT_JOB_ID } from '../option-skew/optionSkewJobId'
 import { MARKET_HISTORY_RETENTION_JOB_ID } from '../retention/marketHistoryRetentionJob'
-import { INTELLIGENCE_COLLECT_SOURCE_JOB, INTELLIGENCE_JOB_IDS, INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB } from './intelligenceJobIds'
+import { INTELLIGENCE_COLLECT_SOURCE_JOB, INTELLIGENCE_DATA_SOURCE_JOB_IDS, INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB } from '@capabilities/data-sources'
+import { DAILY_BRIEFING_JOB } from '@capabilities/briefing'
 
 export type { DataChangedTarget }
 
@@ -76,7 +77,8 @@ export const intelligenceDataChangedTarget = createIntelligenceDataChangedTarget
 
 /** 守卫用：所有静态登记的 handler id（动态前缀另测）。 */
 export const REGISTERED_DATA_CHANGED_HANDLER_IDS: readonly string[] = [
-  ...INTELLIGENCE_JOB_IDS,
+  ...INTELLIGENCE_DATA_SOURCE_JOB_IDS,
+  DAILY_BRIEFING_JOB,
   CALENDAR_EVENT_REMINDER_JOB_ID,
   MACRO_MARKET_COLLECT_JOB_ID,
   REAL_MARKET_API_DXY_COLLECT_JOB_ID,
