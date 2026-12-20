@@ -11,7 +11,9 @@
 
 /* 卡头 22 高、gap 4（§5：徽记 → 灯 → 卡名各 6 = gap 4 + 灯左右各 2）。
    灯与姓名的视觉顺序由 cardZodiacMark.css 的 order 给，这里只给容器。 */
-.mi-positioning-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; }
+.mi-positioning-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; position: relative; }
+/* 有读失败标记时给右上角让出 24px；没有标记时这条规则不生效。 */
+.mi-positioning-panel__head:has(.signal-read-issue) { padding-inline-end: 24px; }
 .mi-positioning-panel h2 { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650; }
 /* 两段时刻同一档 meta（`--font-meta` / `--line-meta` / 400 / `--muted`）；数字对齐靠 `tabular-nums`，
    不是靠 monospace 字族——对齐是数字的事（界面设计 2026-11-10）。 */

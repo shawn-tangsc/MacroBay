@@ -68,7 +68,7 @@ describe('the liquidation note when the rule could not be read', () => {
     expect(markup).not.toContain(text.liquidationNoteNoHit)
     expect(markup).not.toContain(text.liquidationNoteInsufficient)
     // 那枚感叹号标记换成了这一行。
-    expect(markup).not.toContain('mi-signal-read-issue')
+    expect(markup).not.toContain('signal-read-issue')
   })
 
   it('keeps the internal vocabulary off the line', () => {
@@ -81,8 +81,8 @@ describe('the liquidation note when the rule could not be read', () => {
 
 describe('making room for the marker', () => {
   it('reserves a corner only while the marker is there', () => {
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/shared/SignalReadIssue.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
     // 有标记才让位：`:has(...)` 让这条规则在没有标记时不生效，布局与改动前完全一样；只挪横向。
-    expect(css).toMatch(/:has\(\.mi-signal-read-issue\)[\s\S]*padding-inline-end: 24px/)
+    expect(css).toMatch(/:has\(\.signal-read-issue\)[\s\S]*padding-inline-end: 24px/)
   })
 })

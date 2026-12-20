@@ -275,6 +275,8 @@
 .mi-capital-conditions__flow-title .mi-capital-conditions__chart-window { flex: none; }
 /* 读数徽标跟着分区标题：它讲的是右列这份数据，不挂在卡头。 */
 .mi-capital-conditions__flow-signal { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
+/* 有读失败标记时给右上角让出 24px；没有标记时这条规则不生效。 */
+.mi-capital-conditions__flow-signal:has(.signal-read-issue) { padding-inline-end: 24px; }
 .mi-capital-conditions__content-row { display: grid; grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation)); gap: var(--mi-dashboard-capital-content-column-gap); min-width: 0; align-items: stretch; }
 .mi-capital-conditions__summary { display: grid; align-content: start; gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
 /* A grid item stretches to its column by default, which would give the refresh control the

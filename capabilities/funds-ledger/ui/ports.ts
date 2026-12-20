@@ -24,5 +24,5 @@ export type FundsLedgerMacroSeriesClient = Readonly<{
   recent: (input: Readonly<{ series: string; limit?: number }>) => Promise<MacroSeriesReadingsResult>
 }>
 
-/** 一格的「没启用」：有值 = 这一格被读者关掉了（与产品 `shared/sourceCellOff` 同形）。 */
-export type SourceCellOff = Readonly<{ sourceLabel: string; onOpenSources: () => void }>
+/** 一格的「没启用」：有值 = 这一格被读者关掉了（类型归平台公共 UI）。 */
+export type { SourceCellOff } from '@platform/ui/components/sourceCellOff'

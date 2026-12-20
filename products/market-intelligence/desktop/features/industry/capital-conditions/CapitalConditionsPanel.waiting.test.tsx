@@ -123,13 +123,13 @@ describe('a capital card whose reads are still in flight', () => {
       await flush()
       expect(container.querySelector('[data-live-row]')?.textContent).toContain('$282.9B')
       expect(container.querySelectorAll('[data-status-row="waiting"]')).toHaveLength(0)
-      expect(container.querySelector('.mi-signal-read-issue')).toBeNull()
+      expect(container.querySelector('.signal-read-issue')).toBeNull()
 
       // 信号那一路失败：行照旧在，只有「市场资金流」那块留下失败标记。
       await act(async () => signalRead.reject(new Error('signal down')))
       await flush()
       expect(container.querySelector('[data-live-row]')?.textContent).toContain('$282.9B')
-      expect(container.querySelector('.mi-signal-read-issue')).not.toBeNull()
+      expect(container.querySelector('.signal-read-issue')).not.toBeNull()
     } finally {
       vi.useRealTimers()
     }

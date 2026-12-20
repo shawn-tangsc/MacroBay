@@ -8,13 +8,14 @@ import {
 } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
+import { SignalReadIssue } from '@platform/ui/components/signal-read-issue'
 import { SignalDetail } from '@platform/ui/components/signal-detail'
+import { moduleSignalReadCopyBase } from '../../../shared/i18n/productText'
 import { cardZodiacIdentityFor } from '../../../pages/intelligence/cardZodiacIdentity'
-import { SignalReadIssue } from '../shared/SignalReadIssue'
 
 /**
  * 资金卡片的产品侧槽位实现（生产页与集成测试共用）：
- * 卡头徽记与卡名、分析状态那句白话、信号详情/读失败两个产品共享组件。
+ * 卡头徽记与卡名、分析状态那句白话、信号详情/读失败两个平台共享组件（文案键归本产品解析）。
  */
 export function useProductFundsLedgerChrome(): FundsLedgerUiChrome {
   const resolveText = useProductTextKey()
@@ -39,6 +40,10 @@ export function useProductFundsLedgerChrome(): FundsLedgerUiChrome {
       signalAnalysisBadgeSentence(toSignalAnalysisBadge(view), signalAnalysisCopyLookup(resolveAnyText)),
     renderSignalDetail: (props) => createElement(SignalDetail, { ...props, resolveText: resolveAnyText }),
     renderSignalReadIssue: ({ failureCode }) =>
-      createElement(SignalReadIssue, { failureCode, resolveText: resolveAnyText })
+      createElement(SignalReadIssue, {
+        messageKey: `${moduleSignalReadCopyBase}.${failureCode}`,
+        ariaLabelKey: `${moduleSignalReadCopyBase}.ariaLabel`,
+        resolveText: resolveAnyText
+      })
   }), [resolveText, resolveAnyText])
 }
