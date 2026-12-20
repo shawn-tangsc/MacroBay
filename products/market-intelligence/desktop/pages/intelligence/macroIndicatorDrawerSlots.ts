@@ -1,17 +1,23 @@
 import { createElement } from 'react'
 
-import type {
-  CalendarDayBackfillEntryInput,
-  EconomicCalendarText as DrawerEconomicCalendarText,
-  ExpectationPoint as DrawerExpectationPoint,
-  MacroIndicatorDrawerSlots,
-  MappingRulesText as DrawerMappingRulesText,
-  OptionsExpiryDayCopy as DrawerOptionsExpiryDayCopy,
-  OptionsExpiryTierCopy as DrawerOptionsExpiryTierCopy
+import {
+  comparisonTextOf,
+  ExpectationChart,
+  ExpectationMarketLink,
+  expectationChartText,
+  mappingRulesTextFrom,
+  useDrawerPlotMeasure,
+  useExpectationSeries,
+  type CalendarDayBackfillEntryInput,
+  type EconomicCalendarText as DrawerEconomicCalendarText,
+  type ExpectationPoint,
+  type ExpectationPoint as DrawerExpectationPoint,
+  type MacroIndicatorDrawerSlots,
+  type MappingRulesText as DrawerMappingRulesText,
+  type OptionsExpiryDayCopy as DrawerOptionsExpiryDayCopy,
+  type OptionsExpiryTierCopy as DrawerOptionsExpiryTierCopy
 } from '@capabilities/macro-research/ui'
 
-import { ExpectationChart, type ExpectationPoint } from './ExpectationChart'
-import { ExpectationMarketLink } from './ExpectationMarketLink'
 import { MiniReleaseCalendar } from './calendarMinicalWithPush'
 import { MappingRulesPanel } from './MappingRulesPanel'
 import type { MappingRulesText } from './MappingRulesDialog'
@@ -22,15 +28,12 @@ import { DayStatusRows } from './DayStatusRows'
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { OxDivisionBlock as ProductOxDivisionBlock } from './OxDivisionBlock'
 import { useCalendarDrawerPosition } from './useCalendarDrawerPosition'
-import { useDrawerPlotMeasure } from './useDrawerPlotMeasure'
 import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
 import { useCalendarDayBackfillEntry as useProductCalendarDayBackfillEntry } from '../../features/macro/economic-calendar/CalendarDayBackfillEntry'
-import { comparisonTextOf, expectationChartText, useExpectationSeries } from './useExpectationSeries'
 import { resolveProductTextKey, useProductTextKey } from '../../shared/i18n/productTextKey'
 import { productText } from '../../shared/i18n/productText'
-import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { mergeCalendarDaySources } from '../../features/macro/economic-calendar/unmappedCalendarMerge'
-import { mappingRulesTextFrom } from './mappingRulesCopy'
 import { holidayMarkersCopy } from './macroIndicatorDrawerText'
 import { optionsExpiryCopyForDay } from './optionsExpiryForDay'
 import {

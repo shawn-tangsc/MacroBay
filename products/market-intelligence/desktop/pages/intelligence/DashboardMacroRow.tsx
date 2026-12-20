@@ -5,8 +5,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarDisplayDate } from '@capabilities/event-watch/ui'
 import { ClockCardSlot } from './ClockCardSlot'
 import { clockCardGeometry } from '@capabilities/event-watch/ui'
-import { ExpectationPanel } from './ExpectationPanel'
-import type { ExpectationSeriesEvent } from './useExpectationSeries'
+import { ExpectationPanel, type ExpectationSeriesEvent } from '@capabilities/macro-research/ui'
 
 type DashboardText = Readonly<{ policyPath: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']['policyPath'] }>
 

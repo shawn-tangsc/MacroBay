@@ -9,7 +9,7 @@ import type { MacroEconomicCalendarClient } from '../../features/macro/economic-
 import { CockpitCardSlot, CockpitDrawer } from '@capabilities/derivatives/ui'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '@capabilities/derivatives/ui'
-import { useDashboardDivergence } from './useDashboardDivergence'
+import { useDashboardDivergence } from '@capabilities/market-watch/ui'
 import { useCockpitCardSources } from '@capabilities/derivatives/ui'
 import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
@@ -23,10 +23,9 @@ import { CapitalConditionsCardHost } from '../../features/industry/capital-condi
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
-import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 
 import { projectPositioningCells } from '@capabilities/derivatives/ui'
-import { useDashboardFeedStatus } from './useDashboardFeedStatus'
+import { useDashboardFeedStatus } from '@capabilities/market-watch/ui'
 import {
   cellLabel,
   cellSourceChoices,
@@ -44,19 +43,23 @@ import { useDashboardFundingRateHistory } from './useDashboardFundingRateHistory
 
 import './cryptoDashboard.css'
 import { CrossAssetObservationPanel } from '@capabilities/market-watch/ui'
-import { UstYieldCurveSection } from '../../features/industry/ust-curve/UstYieldCurveSection'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import { useMacroMarketSnapshot } from '@capabilities/market-watch/ui'
 import { useMacroRatesSnapshot } from '@capabilities/market-watch/ui'
-import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
-import type { DashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'
-import type { MacroMarketSnapshotClient } from '../../shared/ipc/macroMarketSnapshotClient'
-import type { MacroRatesSnapshotClient } from '../../shared/ipc/macroRatesSnapshotClient'
+import type { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
+import type { DashboardFeedStatusClient } from '@capabilities/market-watch/ui'
+import type { MacroMarketSnapshotClient } from '@capabilities/market-watch/ui'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import { PolicyPathDrawer, PolicyPathTextProvider } from '@capabilities/macro-research/ui'
-import { policyPathClient } from '../../shared/ipc/policyPathClient'
+import {
+  PolicyPathDrawer,
+  PolicyPathTextProvider,
+  policyPathReadingClient as policyPathClient,
+  UstYieldCurveSection,
+  type IntelligenceMacroSeriesReadingsClient,
+  type MacroRatesSnapshotClient
+} from '@capabilities/macro-research/ui'
 import { usePolicyDrawerOverlay } from './usePolicyDrawerOverlay'
 import { createPortal } from 'react-dom'
 
