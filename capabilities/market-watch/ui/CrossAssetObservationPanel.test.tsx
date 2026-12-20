@@ -6,13 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CrossAssetObservationPanel } from '@capabilities/market-watch/ui'
 import { EVENT_LABEL_FONT_PX } from '@capabilities/market-watch/ui'
 import { crossAssetRowSources } from '@capabilities/market-watch/ui'
-import { productText } from '../../../shared/i18n/productText'
 import { parseCrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browser'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { resolveStateViewText, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
-import { marketWatchText } from '@capabilities/market-watch/ui'
+import { marketWatchText, resolveMarketWatchText } from '@capabilities/market-watch/ui'
 
 /**
  * 每个用例之后都把时钟还回去。
@@ -221,7 +220,7 @@ describe('cross-asset observation workspace', () => {
           .toBe(text.rowSourceLinkAria.replace('{site}', source.site).replace('{name}', name))
       }
       // 组件里没有第二份 URL 字面量：换页面只改来源表一处。
-      const rows = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/crossAssetStatusRows.tsx', 'utf8')
+      const rows = readFileSync('capabilities/market-watch/ui/crossAssetStatusRows.tsx', 'utf8')
       expect(rows).not.toMatch(/https?:\/\//)
     } finally { await act(async () => root.unmount()); host.remove() }
   })
@@ -762,7 +761,7 @@ describe('首次进入的状态顺序', () => {
       expect(host.querySelectorAll('tr[data-status-row]')).toHaveLength(5)
       expect(host.querySelector('tbody[data-channel-state="unavailable"] td .mi-source-state[data-state="unreadable"]')).not.toBeNull()
       // 重试只有一颗，在标题行；图区不再自己画一块带重试的状态面。
-      const retryLabel = productText['zh-CN'].pages.intelligence.portal.data.retry
+      const retryLabel = resolveMarketWatchText('zh-CN', 'pages.intelligence.portal.data.retry')
       const actions = [...host.querySelectorAll('button')].map(button => button.textContent).filter(label => label === retryLabel)
       expect(actions).toHaveLength(1)
       expect(host.querySelector('.mi-cross-asset__header')?.textContent).toContain(retryLabel)

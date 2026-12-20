@@ -5,7 +5,6 @@ import { createRoot } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 
 import type { CrossAssetReading } from '@capabilities/market-watch/browser'
-import { productText } from '../../../shared/i18n/productText'
 import { CrossAssetReadingLine } from '@capabilities/market-watch/ui'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 
@@ -154,7 +153,7 @@ it('is one footnote spanning the panel, not a card, and the correlation closes i
 })
 
 it('keeps every word in the product text, so no sentence is baked into the component', () => {
-  const source = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetReadingLine.tsx', 'utf8')
+  const source = readFileSync('capabilities/market-watch/ui/CrossAssetReadingLine.tsx', 'utf8')
   // The component may not contain Chinese literals: the copy lives in `productText`, both locales.
   expect(source.replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')).not.toMatch(/[\u4e00-\u9fa5]/)
 })
