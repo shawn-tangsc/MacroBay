@@ -19,7 +19,7 @@ import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCata
 import { dshAnalysisRoleForTrigger } from '../analysis/analysisDshRoles'
 import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
-import { capitalWorkLogContentOfRun } from '@capabilities/funds-ledger'
+import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'
 import { analysisWorkLogContentOfRun } from '@capabilities/derivatives'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun, type NewsWorkLogJudgement } from '@capabilities/intelligence'
@@ -96,7 +96,7 @@ export function configureProductWorkLogDetailProjection(database: DatabaseSync):
 function registerProductWorkLogRunContent(): void {
   registerWorkLogRunContentProviders([
     (input) => dragonWorkLogContentOfRun(input.database, input.runId),
-    (input) => capitalWorkLogContentOfRun(input.database, input.runId),
+    capitalWorkLogRunContentProvider,
     (input) => analysisWorkLogContentOfRun(input.database, input.runId),
     (input) => {
       const content = marketStateWorkLogContentOfRun(input.database, input.runId)
