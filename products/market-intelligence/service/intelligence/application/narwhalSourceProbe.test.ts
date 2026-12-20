@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCredentialedProviderProbes, narwhalOutcome } from './credentialedProviderProbes'
-import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from '@capabilities/data-sources'
+import { createCredentialedProviderProbes, narwhalCalendarProbeUrl, narwhalOutcome, narwhalSourcePolicy } from '@capabilities/data-sources'
 
 /**
  * Narwhal 探针只回答一件事：这个 key 现在能不能用。

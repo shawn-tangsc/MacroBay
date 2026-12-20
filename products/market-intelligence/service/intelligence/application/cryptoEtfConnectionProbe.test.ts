@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createCredentialedProviderProbes } from './credentialedProviderProbes'
+import { createCredentialedProviderProbes } from '@capabilities/data-sources'
 import { cryptoEtfSourcePolicy, probeCryptoEtfConnection } from '@capabilities/funds-ledger'
 
 /**
