@@ -11,6 +11,17 @@
  */
 
 import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
+import {
+  answerShapeOf as engineAnswerShapeOf,
+  buildSessionQuestionMessage,
+  failurePolicyOf as engineFailurePolicyOf,
+  parseSessionChip,
+  parseSessionPlanLines,
+  sessionGapReasonText as engineSessionGapReasonText,
+  untracedProseNumber as engineUntracedProseNumber,
+  type SessionAnswerFailurePolicy,
+  type SessionDialogueAnswerShape
+} from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
 
 import type { SessionOpenQuestion, SessionOpenQuestionId, SessionOpenQuestionSet } from '@capabilities/shared-contracts'
 export type { SessionOpenQuestion, SessionOpenQuestionId, SessionOpenQuestionSet } from '@capabilities/shared-contracts'
@@ -37,12 +48,10 @@ export {
 } from '@capabilities/funds-ledger/browser'
 
 /** 每问的返回形状：前四问是人话，第五问是唯一的结构化一行。 */
-export type SessionOpenAnswerShape = 'prose' | 'prose-plus-two-lines' | 'chip-line'
+export type SessionOpenAnswerShape = SessionDialogueAnswerShape
 
-export function answerShapeOf(id: SessionOpenQuestionId): SessionOpenAnswerShape {
-  if (id === 'chip') return 'chip-line'
-  if (id === 'plan') return 'prose-plus-two-lines'
-  return 'prose'
+export function answerShapeOf(id: SessionOpenQuestionId, shape?: SessionOpenAnswerShape): SessionOpenAnswerShape {
+  return engineAnswerShapeOf(id, shape)
 }
 
 /**
@@ -51,11 +60,10 @@ export function answerShapeOf(id: SessionOpenQuestionId): SessionOpenAnswerShape
  * - Q1/Q2 是这条结论的骨架：拿不到就**整条失败**，不发布半截；
  * - Q3/Q4/Q5 是该段的补充：失败就**该段写缺口**，其余照常发布。
  */
-export type SessionAnswerFailurePolicy = 'fail-run' | 'gap-section'
+export type { SessionAnswerFailurePolicy }
 
 export function failurePolicyOf(id: SessionOpenQuestionId): SessionAnswerFailurePolicy {
-  // 两套问题的**前两问**都是骨架：盘口是「上一段 / 原因」，发布解读是「这场发布 / 关键变量」。
-  return id === 'previous' || id === 'judgement' || id === 'event' || id === 'variables' ? 'fail-run' : 'gap-section'
+  return engineFailurePolicyOf(id)
 }
 
 /**
@@ -223,13 +231,7 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
  *   写一句「没能拆出这一行」的具名缺口，而不是说「没有可用的回答」。
  */
 export function parsePlanLines(text: string): Readonly<{ suggested?: string; avoid?: string }> {
-  const lineOf = (label: string): string | undefined => {
-    const pattern = new RegExp(`^[\\s>*#]*${label}[^\\n：:]{0,4}?[：:、—–-]?\\s*(.+)$`, 'mu')
-    return pattern.exec(text)?.[1]?.trim()
-  }
-  const suggested = lineOf('建议')
-  const avoid = lineOf('避免')
-  return { ...(suggested === undefined || suggested === '' ? {} : { suggested }), ...(avoid === undefined || avoid === '' ? {} : { avoid }) }
+  return parseSessionPlanLines(text)
 }
 
 /** 每轮消息：只问一件，附该问自己的输出约定。 */
@@ -243,114 +245,31 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   /** 前面几问一共确认过多少条读数（只用来写「无新增」那一句，不重印内容）。 */
   priorConfirmedCount?: number
 }>): readonly Readonly<{ role: 'user'; content: string }>[] {
-  const ask = input.language === 'zh-CN' ? input.question.zh : input.question.en
-  /**
-   * 前面几问回灌什么：**只灌事实，不灌原句**（Chief 2026-12-08）。
-   *
-   * 原句回灌会让模型照着学措辞——第一问写了「这一拍」，后面每一问都跟着写。所以这里优先用
-   * `priorFacts`（前面几问已经确认的读数行），没有它才退回原句（老调用方）。
-   */
-  /**
-   * 前面几问的读数**只发新增**（用户 2026-12-13：会话里每问重印一遍是纯重复，白烧 token）。
-   *
-   * 模型上一轮已经在会话历史里看过那些行；再贴一遍，读者看到的是题面墙，模型也不多拿到任何信息。
-   * 一条新增都没有时只写一句「已确认 N 条，无新增」——既说清上下文还在，又不重印清单。
-   */
-  const newFacts = input.priorFacts ?? []
-  const prior = newFacts.length > 0
-    ? newFacts.map(fact => `- ${fact}`).join('\n')
-    : (input.priorFacts !== undefined && (input.priorConfirmedCount ?? 0) > 0
-      ? `（已确认 ${input.priorConfirmedCount} 条读数，这一问没有新增）`
-      : (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n'))
-  const priorHeading = input.priorFacts !== undefined && (newFacts.length > 0 || (input.priorConfirmedCount ?? 0) > 0)
-    ? '## 前面几问已经确认的读数'
-    : '## 前面几问的答案'
-  const shape = answerShapeOf(input.question.id)
-  const contract = shape === 'chip-line'
-    ? '**只回一行**：`方向：偏多/偏空/震荡`，不要别的字。'
-    : shape === 'prose-plus-two-lines'
-      ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
-      /**
-       * 散文那一支**不再写任何写法要求**（用户 2026-12-13 真机：这些句子被原样贴进读者会话）。
-       *
-       * 「2–4 句」「不要以『依据』开头」「引用只用时间窗口」这类是写给模型的行为约束，
-       * 已经写进 `capabilities/market-watch/skills/market-state/SKILL.md`——那里读者看不到，而且模型每次都会读到。
-       * 题面只留「这一问答什么」。
-       */
-      : ''
-  const lines = [
-    ...(prior === '' ? [] : [priorHeading, prior, '']),
-    `## ${ask}`,
-    ...(contract === '' ? [] : ['', contract])
-  ]
-  return [{ role: 'user', content: lines.join('\n') }]
+  return buildSessionQuestionMessage(input)
 }
 
 export type SessionOpenChip = Readonly<{
-  /** 方向词取共用渲染契约的闭集（`ANALYSIS_DIRECTION_TERMS`）：五个词，不是一个三元组。 */
+  /** 方向词取共用渲染契约的闭集（`ANALYSIS_DIRECTION_TERMS`）：五个词。 */
   direction?: AnalysisDirectionTerm
   confidence?: '高' | '中' | '低'
   /** 这一次有没有下判断（模型标，不由方向推断）。 */
   judged?: 'judged' | 'undecided'
 }>
 
-/** 从一段人话里抽末尾那行芯片；没有就返回空对象（不猜方向）。 */
+/** 从一段人话里抽末尾那行芯片；词表由能力按共用闭集注入，没有就返回空对象（不猜方向）。 */
 export function parseSessionOpenChip(text: string): SessionOpenChip {
-  /**
-   * 「判定：有判断/判不出」是**模型自己标的**（2026-12-15）：方向与「这次有没有下判断」是两件事，
-   * 22:55 那次方向给的是偏空、正文却写着判不出。所以这一格单独解析，不由方向推断。
-   */
-  const judgedMatch = /判定[：:]\s*(有判断|判不出)/u.exec(text)
-  const judged = judgedMatch === null ? undefined : judgedMatch[1] === '判不出' ? 'undecided' as const : 'judged' as const
-  // 词表与题面同源：模型照题面写的五档都要认，否则「暂不判断」与「信号冲突」一起落空。
-  const match = new RegExp(`方向[：:]\\s*(${ANALYSIS_DIRECTION_TERMS.join('|')})(?:\\s*[｜|]\\s*置信度[：:]\\s*(高|中|低))?`, 'u').exec(text)
-  if (match === null) return judged === undefined ? {} : { judged }
-  return {
-    direction: match[1] as SessionOpenChip['direction'],
-    ...(match[2] === undefined ? {} : { confidence: match[2] as SessionOpenChip['confidence'] }),
-    ...(judged === undefined ? {} : { judged })
-  }
+  return parseSessionChip(text, ANALYSIS_DIRECTION_TERMS) as SessionOpenChip
 }
 
-/**
- * 散文里的百分比必须能在本次快照里找到出处；找不到就点名「哪一句、哪个数」。
- *
- * **这是事实核对，不是写法判定**（用户 2026-12-09：不许拿规则卡 AI 的正文）。
- * 判据只有一条：这个数在本次冻结快照里有没有出处。它写几位小数、用哪种说法，都不是罪——
- * 所以要拿「正文写的那个数」和「快照值按同样位数舍入后的数」比：相等就说明它是某个真实读数
- * 的写法，放行；快照里根本没有这个量级的数才入缺口。
- *
- * 只核**百分比**（`12.4%` 这种）：整数金额、点位、条数不是判据，误杀比漏判更贵。
- */
+/** 散文里的百分比必须能在本次快照里找到出处；找不到就点名「哪一句、哪个数」。 */
 export function untracedProseNumber(input: Readonly<{
   text: string
-  /** 本次快照里所有数值（facts 的 value，字符串里的百分数已抽出）。 */
   snapshotNumbers: readonly number[]
 }>): Readonly<{ sentence: string; number: string }> | undefined {
-  const sentences = input.text.split(/(?<=[。！？!?])|\n/u).map(part => part.trim()).filter(part => part !== '')
-  const candidates = input.snapshotNumbers.map(value => Math.abs(value))
-  for (const sentence of sentences) {
-    for (const match of sentence.matchAll(/(-?\d+(?:\.\d+)?)%/gu)) {
-      const written = match[1]!
-      const value = Math.abs(Number(written))
-      // 小数位取自**正文自己写的那个数**：写几位就按几位比，多写一位就不算同一次读数。
-      const decimals = (written.split('.')[1] ?? '').length
-      if (candidates.some(candidate => Number(candidate.toFixed(decimals)) === value)) continue
-      return { sentence, number: match[0] }
-    }
-  }
-  return undefined
+  return engineUntracedProseNumber(input)
 }
 
 /** 缺口原因的人话：兜底句要说得清「为什么没给」，不许只写「依据不足」。 */
 export function sessionGapReasonText(reason: string): string {
-  const copy: Readonly<Record<string, string>> = {
-    'number-not-traced': '里面的数字在本次读数里找不到出处',
-    'empty-answer': '模型没有给出回答',
-    timeout: '没等到回答，超时了',
-    'text-invoker-missing': '调用通路没接上',
-    'model-not-ready': '模型还没就绪',
-    threw: '调用中断了'
-  }
-  return copy[reason] ?? '这次没有完成'
+  return engineSessionGapReasonText(reason)
 }
