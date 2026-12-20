@@ -31,6 +31,15 @@ export {
 export { isSessionOpenTrigger, isSessionPlanBlock, sessionPlanDefect } from './analysis/sessionOpenPlanRule'
 export { previousSessionOf, type PreviousSession, type PreviousSessionReading } from './analysis/previousSession'
 export { slotCatchUpOf, sessionSlotCatchUpOf } from './analysis/slotCatchUp'
+export {
+  isExplainableTriggerKey,
+  projectTriggerStatus,
+  signalBasisOfKey,
+  triggerStatusPolicy,
+  type TriggerStatus,
+  type TriggerStatusRow,
+  type TriggerStatusRun
+} from './analysis/triggerStatusProjection'
 
 /* ③ jobs：盘口节奏（到点/覆盖窗/补跑/次数）。 */
 export { marketOpenSchedulePolicy } from './jobs/sessionSlotSchedule'

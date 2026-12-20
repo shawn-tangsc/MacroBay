@@ -54,11 +54,13 @@
 | `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `analysisOutputValidator`；包内 `sessionOpenWorkLog`、`sessionOpenPlanRound` 同判据 |
 | `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `analysisOrchestrator`（上一盘的读数） |
 | `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 产品时间轴 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
+| `triggerStatusProjection.ts` | `triggerStatusPolicy`（可解释原因码与可解释触发键闭集）、`isExplainableTriggerKey`、`projectTriggerStatus`（按本跑归属选账本判定并给 `signalBasis`、`slotOpenAt`/`slotDelayed`）、`signalBasisOfKey`、`TriggerStatus*` 形状；证据解析选项（模块闭集/成员上限）由调用方注入 | 产品时间轴 `analysisTimelineService`（旧路径壳绑定产品选项）、`analysisTimelineTriggerBasis`、`analysisSessionDialogueRecord`（`signalBasisOfKey`） |
 | `sessionOpenReadings.ts` | `sessionOpenReadingOwners`（读数 → 归属能力）、`sessionOpenReadingCapabilities`、`sessionOpenReadingOwnerOf`；`dependsOn` 与它一致 | 守卫 `sessionOpenReadings.test.ts`；供后续接线查归属 |
 | `sessionOpenContext.test.ts` | 对应 `sessionOpenContext.ts`：三场常态逐场有值且三场措辞不同；只从槽位触发键解析，手动/日历/空键返回 null | 随包 |
 | `previousSession.test.ts` | 对应 `previousSession.ts`：手动无名模块的「立即分析」算上一盘；带模块的重跑不算 | 随包 |
 | `sessionOpenReadings.test.ts` | 对应 `sessionOpenReadings.ts`：profile 的 metric 集合 = 归属表 = `dependsOn`；五个归属能力公开入口确实导出对应读口 | 随包 |
 | `sessionOpenPlanRound.test.ts` | 对应 `sessionOpenPlanRound.ts`：两段齐合入 / 抛错或返回失败写缺口（errorCode 透传）/ 缺段拒收；`sessionPlanFrom` 解析字符串与对象 | 随包 |
+| `triggerStatusProjection.test.ts` | 对应 `triggerStatusProjection.ts`：可解释码/键闭集、按本跑归属取判定、盘口开盘与迟到补跑、规则信号 `signalBasis`（读不出证据只给规则 id）、注入的模块闭集选项 | 随包 |
 
 ## jobs/ —— 盘口节奏（到点 / 覆盖窗 / 补跑 / 次数）
 

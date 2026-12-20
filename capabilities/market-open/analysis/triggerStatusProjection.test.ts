@@ -173,3 +173,24 @@ it('ignores codes the panel cannot translate rather than showing a raw token', (
 it('says nothing when the entry\u2019s run cannot be read', () => {
   expect(projectTriggerStatus([row()], undefined, TIME_ZONE)).toBeNull()
 })
+
+it('applies the evidence options the caller injects (module closed set and member cap)', () => {
+  const key = 'signal.etf-flows.etf-flow-anomaly'
+  const signalRun = run({ triggerKey: key, queuedAt: '2026-12-07T06:25:00.000Z', completedAt: null })
+  const evidenceJson = JSON.stringify({
+    signalCount: 1,
+    signals: [{
+      severity: 'medium', observedAt: '2026-12-04T00:00:00.000Z',
+      window: { unit: 'trading-days', amount: 3, upperBoundMs: null },
+      values: { netFlowUsd: -480_000_000 },
+      moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', asset: 'btc'
+    }]
+  })
+  const ledger = [row({ triggerKey: key, reasonCode: 'signal-medium-triggered', decision: 'queued', createdAt: '2026-12-07T06:25:00.000Z', evidenceJson })]
+  // 注入闭集里没有这个模块：证据判读不出，只给规则 id（不补读数）。
+  expect(projectTriggerStatus(ledger, signalRun, TIME_ZONE, { allowedModules: ['open-interest'] })?.signalBasis)
+    .toEqual({ ruleId: 'etf-flow-anomaly', readings: [] })
+  // 注入闭集里认得它：照常读出数据日与读数。
+  expect(projectTriggerStatus(ledger, signalRun, TIME_ZONE, { allowedModules: ['etf-flows'] })?.signalBasis)
+    .toEqual({ ruleId: 'etf-flow-anomaly', dataDay: '2026-12-04', readings: [{ key: 'netFlowUsd', value: -480_000_000 }] })
+})

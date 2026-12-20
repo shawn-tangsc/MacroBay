@@ -28,8 +28,13 @@ export const moduleSignalEvidencePolicy = Object.freeze({
 export type SignalWithWindow = SharedSignalWithWindow<ModuleSignalModuleId>
 export type { QueuedSignalEvidence, QueuedSignalEvidenceEntry, SignalEvidence, SkippedSignalEvidence }
 
-function evidenceOptions(): ModuleSignalEvidenceOptions {
+/** 证据解析的领域选项（模块闭集 + 一批成员上限）：由产品装配/调用方传给需要同一口径的能力。 */
+export function signalEvidenceOptions(): ModuleSignalEvidenceOptions {
   return { maximumMemberKeys: newsBudgetLimits().memberKeys, allowedModules: moduleSignalPolicy.modules }
+}
+
+function evidenceOptions(): ModuleSignalEvidenceOptions {
+  return signalEvidenceOptions()
 }
 
 export function skippedSignalEvidence(input: SignalWithWindow): SkippedSignalEvidence {
