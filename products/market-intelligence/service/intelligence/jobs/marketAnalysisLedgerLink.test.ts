@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
+import { analysisLedgerRowForRun as marketAnalysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 
 /**
  * 盘口/日历的那一笔链接（2026-12-01）。
