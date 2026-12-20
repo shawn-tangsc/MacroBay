@@ -103,3 +103,9 @@ export { type WebMetadataAnalystDeps, webMetadataAnalystPolicy, releaseTimeSearc
 export { type MacroCalendarProviderHealthStore, type MacroCalendarProviderHealthSnapshot, type MacroCalendarProviderHealthStorage, createMacroCalendarProviderHealthStore, createInMemoryMacroCalendarProviderHealthStorage, createMacroCalendarProviderHealthJsonStorage } from './macroCalendarProviderHealthStore'
 export { type MacroCalendarScheduleHealthService, type MacroCalendarScheduleHealthResult, type MacroCalendarScheduleHealthWorkflow, macroCalendarScheduleHealthPolicy, createMacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 export { createMacroCalendarScheduleBackend } from './macroCalendarScheduleBackend'
+
+// 日历域调度运行时/设置/写动作（2026-12-20）
+export { type CalendarCollectionStreamLine, type CalendarCollectionStreamLineDeps, beginCalendarCollectionStreamLine, failCollectionStream, settleOfficialScheduleStream } from './macroCalendarCollectionStreamLine'
+export { type MacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntimePorts, macroCalendarScheduleJobPolicy, createMacroCalendarScheduleJobRuntime } from './macroCalendarScheduleJobRuntime'
+export { type MacroCalendarProviderSettingsService, macroCalendarProviderSchedulePolicy, macroCalendarProviderSettingsServicePolicy, createMacroCalendarProviderSettingsService } from './macroCalendarProviderSettingsService'
+export { type MacroCalendarWriteActions, type MacroCalendarWriteConnection, type MacroCalendarWriteDependencies, createMacroCalendarWriteActions } from './macroCalendarWriteActions'
