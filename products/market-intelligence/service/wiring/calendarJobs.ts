@@ -10,9 +10,11 @@ import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoin
 import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { createWebBackfillAnalystFromLookup }
   from '@capabilities/event-watch'
-import { createCalendarValueFilledJudge } from '@capabilities/event-watch'
-import type { WebBackfillPushDeps }
-  from '@capabilities/event-watch'
+import {
+  calendarValueFilledPushDepsOf,
+  releaseTimeOverrideStoreWithCache,
+  resolveCalendarJobWorkLogWrites
+} from '@capabilities/event-watch'
 import type { CalendarReleaseValueLookup }
   from '@capabilities/event-watch'
 
@@ -76,65 +78,18 @@ export type MacroCalendarJobsWiringInput = Readonly<{
   }>
 }>
 
-/**
- * 「该不该推」那一问的接线：判断、提交、硬闸事实三样一起给（缺的就不给，等于不推）。
- *
- * 每小时上限只在这里算：**事实从平台记录数**，不在产品侧维护第二份计数——
- * 两份计数一旦不同步，「为什么这条被挡」就说不清。同值与免打扰由平台的去重键与免打扰档判。
- */
-function valueFilledPushOf(
-  input: MacroCalendarJobsWiringInput['valueFilledPush'],
-  log: MacroCalendarJobsWiringInput['log']
-): WebBackfillPushDeps {
-  if (input === undefined) return {}
-  const judge = createCalendarValueFilledJudge({
-    invoke: input.invoke,
-    ...(log === undefined ? {} : { log })
-  })
-  return Object.freeze({
-    judgeValueFilled: judge,
-    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
-    ...(input.recentNotifications === undefined ? {} : {
-      pushGate: async () => {
-        const recent = await input.recentNotifications!().catch(() => [] as const)
-        const cutoff = Date.now() - 3_600_000
-        const pushesThisHour = recent.filter((item) => item.eventTypeId === 'market-intelligence.calendar.value-filled'
-          && Date.parse(item.createdAt) > cutoff).length
-        // 同值重复由平台的去重键判（请求里就带着 `事件键 + 测度=值`）；免打扰由平台投递档判。
-        return { quietHours: false, pushesThisHour, duplicate: false }
-      }
-    })
-  })
-}
-
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
-  /**
-   * 殿读的那个库的写点（2026-12-11）：优先用装配处直接给的；没给就用 `hallDatabase` 自己建一份
-   * （同一个库、同一个 DatabaseSync，不新增 bootstrap 行）。**绝不用 `input.database`（日历库）**。
-   */
   const workLogWritesOf = (): Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites'] =>
-    input.workLogWrites ?? (input.hallDatabase === undefined ? undefined
-      : createWorkLogWritePoints({ database: input.hallDatabase, workLog: createWorkLogStore(input.hallDatabase) }))
+    resolveCalendarJobWorkLogWrites(input, (database) =>
+      createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) }))
   const askAnalyst = createWebBackfillAnalystFromLookup({
     lookup: input.releaseValueLookup,
     ...(input.log === undefined ? {} : { onUnavailable: ({ reason }) => input.log?.('warn', 'macro-calendar.web-backfill.lookup-unavailable', { reason }) })
   })
   const overrideStore = input.releaseTimeOverrides
-  /**
-   * 写覆盖层时同时推内存视图：写入口仍是那一处 `store.set`，这里只多做一步 `apply`——
-   * 与读者手填那条路同款（`macroCalendarWriteActions.setReleaseTime`），避免两套写法。
-   */
   const storeWithCache: import('@capabilities/event-watch')
-    .MacroCalendarReleaseTimeOverrideStore | undefined = overrideStore === undefined ? undefined : {
-      list: () => overrideStore.list(),
-      get: (eventKey: string) => overrideStore.get(eventKey),
-      set: async (entry) => {
-        const saved = await overrideStore.set(entry)
-        if (saved !== undefined) input.releaseTimeOverrideCache?.apply(saved)
-        return saved
-      },
-      clear: (eventKey: string) => overrideStore.clear(eventKey)
-    }
+    .MacroCalendarReleaseTimeOverrideStore | undefined = overrideStore === undefined ? undefined
+      : releaseTimeOverrideStoreWithCache(overrideStore, input.releaseTimeOverrideCache)
   return createMacroCalendarScheduleJobRuntime({
     jobRuntime: input.jobRuntime,
     profiles: input.profiles,
@@ -151,7 +106,7 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,
       ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }),
-      ...valueFilledPushOf(input.valueFilledPush, input.log) },
+      ...calendarValueFilledPushDepsOf(input.valueFilledPush, input.log) },
     ...(input.hallDatabase === undefined ? {} : {
       interpretationAudit: { calendarDatabase: input.database, hallDatabase: input.hallDatabase } }),
     ...(input.webMetadataAnalyst === undefined || storeWithCache === undefined

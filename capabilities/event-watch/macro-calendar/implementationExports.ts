@@ -114,3 +114,12 @@ export { type MacroCalendarWriteActions, type MacroCalendarWriteConnection, type
 // 日历域 IPC 注册（2026-12-20）
 export { registerMacroIndicatorIpc, MACRO_INDICATOR_IPC_METHODS } from './ipc/registerMacroIndicatorIpc'
 export { resetMonthFallbackGateForTests, registerMacroEconomicCalendarIpc } from './ipc/registerMacroEconomicCalendarIpc'
+
+// 日历域组合根迁入（2026-12-21）
+export { type NarwhalStandardRowsAppend, calendarStartupFirstFrameTimeoutMs, createNarwhalStandardRowsWriter, startCalendarStandardRows } from './calendarStandardRowsNarwhal'
+export { type LandedReleaseSyncReport, createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
+export { type ZeroXRouterCalendarSchedule, type ZeroXRouterCalendarScheduleLog, wireZeroXRouterCalendarSchedule } from './zeroXRouterCalendarSchedule'
+export { scheduleHistoricalValueFill, scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStartupMigration'
+export { type CalendarInterpretationWiringDeps, type CalendarInterpretationWorkLogWrites, interpretationObjectOf, wireMacroCalendarEventInterpretation } from './calendarInterpretationWiring'
+export { type CalendarJobsValueFilledPushInput, calendarValueFilledPushDepsOf, releaseTimeOverrideStoreWithCache, resolveCalendarJobWorkLogWrites } from './calendarJobsDomain'
+export { resolveStandardRowTitle } from './calendarStandardRowTitle'

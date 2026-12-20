@@ -164,6 +164,14 @@
   `oxDivisionRunner.ts`（执行层：并发上限下领活、60 秒超时与结局回写）；对应测试
   `oxDivisionMemberStore.test.ts` / `oxDivisionRunner.test.ts` 就近同目录。
 - **期权到期**：`options-expiry/`（见下）。
+- **组合根实现（2026-12-21 从产品 `service/wiring/` 迁入）**：`calendarStartupMigration.ts`（启动迁移、
+  落地对齐与历史补值编排）、`calendarStandardRowsNarwhal.ts`（Narwhal 标准行 writer 与启动首帧 defer）、
+  `landedReleaseSyncJob.ts`（官方落地一次性同步 job 定义与 `runOnce`）、`zeroXRouterCalendarSchedule.ts`
+  （0xRouter 自动刷新→标准行回填的水位线/单飞编排）、`calendarInterpretationWiring.ts`（解读装配、
+  onReady 推送/回执/作者、DSH 运行时与发布到点 runner；WorkLog 写点工厂与 DSH 运行时解析经端口注入）、
+  `calendarJobsDomain.ts`（value-filled 推送闸、发布时刻覆盖层缓存包装、殿写点 fallback）、
+  `calendarStandardRowTitle.ts`（标准表行标题三档取名）。产品旧路径为薄转发/薄装配壳；`calendarReadings`
+  的其余装配与 `calendarJobs` 的其余注入保留在产品。
 
 ### `ipc/`
 
@@ -327,7 +335,7 @@
 | 留产品的部分 | 在哪 | 到期条件 |
 |---|---|---|
 | 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |
-| 装配与作业/IPC 注册接线 | `service/wiring/calendar*`、`service/bootstrap.ts`、`service/intelligence/application/calendarPortBindings.ts`；`macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts` 等旧路径为转发壳 | 作业/端口随平台注册表切换（C4/C5/C7）；**handler 本体在能力包 `ipc/`，产品只留 productId 绑定的注册调用；能力侧客户端走 `invokeRegisteredMethod`** |
+| 装配与作业/IPC 注册接线 | `service/wiring/calendar*`（组合根实现已迁入本包 `macro-calendar/calendarStartupMigration.ts`、`calendarStandardRowsNarwhal.ts`、`landedReleaseSyncJob.ts`、`zeroXRouterCalendarSchedule.ts`、`calendarInterpretationWiring.ts`、`calendarJobsDomain.ts`、`calendarStandardRowTitle.ts`；产品只剩 `calendarReadings.ts` 的其余装配、`calendarJobs.ts` 的注入壳与各旧路径转发壳）、`service/bootstrap.ts`、`service/intelligence/application/calendarPortBindings.ts`；`macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts` 等旧路径为转发壳 | 作业/端口随平台注册表切换（C4/C5/C7）；**handler 本体在能力包 `ipc/`，产品只留 productId 绑定的注册调用；能力侧客户端走 `invokeRegisteredMethod`** |
 | 日历域旧路径转发壳与产品侧小件 | B4/A9 已删完可删的 163 个壳（`macro-calendar/**`、`features/macro/economic-calendar/**`、`pages/intelligence`、`desktop/shared`、`release-lookup/**`、`signals/macroEvent*`、`public-query/macroCalendar*` 等）；剩余 15 个壳仍被共享装配 `service/bootstrap.ts` / `ipc/registerIntelligenceIpc.ts` 消费（`marketAnalysisCalendarUpdateTrigger`、`storedCalendarComposition`、`enabledCalendarFeeds`、`registerMacroEconomicCalendarIpc`、`macroCalendarBriefingCatchUp`、`macroCalendarProviderAutoEnrollment`、`macroCalendarProviderSettingsService`、`macroCalendarScheduleBackend`、`macroCalendarScheduleJobRuntime`、`macroCalendarUnifiedProfileStore`、`macroCalendarWriteActions`、`macroEconomicCalendarQueryService`、`marketCalendarFreshnessFromJobs`、`marketCalendarOfficialSourceRows`、`zodiacHallIndex`），另有页面挂载组件 `pages/intelligence/AnalysisDashboardCalendarCard.tsx` 因布局文件 500 行上限暂留；产品侧 `jobs/sourceCollectionStreamLine.ts`、`public-query/asOfVisibility.ts`（能力通过端口/再导出复用） | 共享装配改引能力入口后删剩余 15 壳；`AnalysisDashboardCalendarCard` 随布局拆块后并入挂载位；产品工作日志/采集流水迁移后，能力端口换成平台实现 |
 | 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`macroIndicatorDrawerSlots`、`CryptoIntelligenceDashboard`、`calendarDashboardInjectedProps` 等）及产品看板行；日历域 UI（含 `CalendarDayDetailLayers`、`calendarMinicalWithPush`、看板日历卡）的实现已搬进 `ui/`，旧路径为转发壳 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
 | 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |

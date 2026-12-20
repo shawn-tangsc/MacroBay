@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
 import { runCalendarStartupStep } from '@capabilities/event-watch'
 
@@ -41,7 +41,7 @@ describe('启动链单步兜错', () => {
    */
   it('启动链每一步都包在 step(...) 里，没有裸调用', () => {
     const wiring = readFileSync(
-      fileURLToPath(new URL('../../wiring/calendarStandardRows.ts', import.meta.url)), 'utf8')
+      resolve(process.cwd(), 'capabilities/event-watch/macro-calendar/calendarStartupMigration.ts'), 'utf8')
     for (const label of ['官方历史回放', '跨源合并', '事件国家修正', '同源中英合并', '事件类型回填',
       '期次归一（按身份）', '期次归一（按形状）', '国家码归一']) {
       expect(wiring).toContain(`step('${label}'`)
