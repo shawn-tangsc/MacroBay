@@ -1,17 +1,24 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { EvidenceSnapshot, SnapshotChange } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import type { AnalysisCapabilityHooks } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AnalysisRunDriver } from '@platform/ai/analysis-run/run/engine'
-import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
+import { assembleAnalysisCapabilityHooks, createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
 import type { MarketAnalysisReadableNames } from '@platform/ai/analysis-run/contracts/analysisReadableText'
+import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
+import { derivativesAnalysisHookContributions } from '@capabilities/derivatives'
+import { analysisProfileTexts, resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 
 import {
   buildSwitchedAnalysisSnapshot,
   createProductHooksRunDriver,
   promptInputForHooks,
-  validationResultForLine
+  validationResultForLine,
+  type HooksPromptFrozen
 } from './analysisHooksAssembly'
 
 const asOf = '2026-12-20T00:00:00.000Z'
@@ -211,5 +218,52 @@ describe('S2 assembly adapters', () => {
     })
     expect(unmatched).toBeUndefined()
     expect(buildSnapshot).toHaveBeenCalledTimes(1)
+  })
+
+  it('production switch routes derivatives open-interest messages through the real assembly and matches golden', async () => {
+    const goldenDir = join(process.cwd(), 'capabilities/derivatives/analysis/__fixtures__/golden')
+    const runJson = JSON.parse(readFileSync(join(goldenDir, 'run.json'), 'utf8')) as Readonly<{
+      run: AnalysisRun
+      proseLanguage?: 'zh-CN' | 'en-US'
+    }>
+    const goldenSnapshot = JSON.parse(readFileSync(join(goldenDir, 'snapshot.json'), 'utf8')) as EvidenceSnapshot
+    const goldenMessages = JSON.parse(readFileSync(join(goldenDir, 'messages.json'), 'utf8')) as readonly unknown[]
+    const withChange = { ...goldenSnapshot, change: computeSnapshotChange({ current: goldenSnapshot }) }
+    const registry = createAnalysisHookRegistry()
+    for (const hook of assembleAnalysisCapabilityHooks(derivativesAnalysisHookContributions)) registry.register(hook)
+    const productDriver = fakeProductDriver() as unknown as AnalysisRunDriver<
+      HooksPromptFrozen & { snapshot: EvidenceSnapshot },
+      { mark: string },
+      { ok: boolean; errorCode?: string }
+    >
+    const driver = createProductHooksRunDriver({
+      registry,
+      productDriver,
+      now: () => String(runJson.run.queuedAt),
+      timeZone: () => 'Asia/Shanghai',
+      snapshotOf: frozen => frozen.snapshot,
+      promptInputOf: ({ frozen, significanceSignals }) => promptInputForHooks({
+        frozen,
+        context: {
+          profile: resolveAnalysisProfileForTrigger(
+            runJson.run.triggerKey,
+            analysisProfileTexts,
+            (runJson.run.moduleId ?? null) as never
+          )
+        },
+        ...(significanceSignals === undefined ? {} : { significanceSignals })
+      }),
+      validationResultOf: ({ verdict }) => validationResultForLine(verdict)
+    })
+    const messages = await driver.buildMessages({
+      run: runJson.run,
+      frozen: {
+        snapshot: goldenSnapshot,
+        withChange,
+        proseLanguage: runJson.proseLanguage ?? 'zh-CN'
+      },
+      context: { mark: 'hook' }
+    })
+    expect(messages).toEqual(goldenMessages)
   })
 })
