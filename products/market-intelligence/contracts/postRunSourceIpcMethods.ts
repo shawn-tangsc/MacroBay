@@ -1,12 +1,9 @@
 /**
- * 发帖记录（只读）IPC 方法名，属发帖能力（we-media）的业务读口。
+ * 发帖记录（只读）IPC 的产品侧接线常量（2026-12-20 方法名契约随能力迁入 we-media）。
  *
- * 殿的五个通用读口已走平台通道 `window.platform.agentHall.*`；产品只保留这一件只读业务口：
- * 殿行指回的那一单在帖子库里的正文、这一版留痕与投递尝试。
- * 方法无条件登记（少一条会撞启动基线）；没注入读口回 unavailable，「帖子库没有这一单」才是 source: null。
+ * 方法名只在能力包 `capabilities/we-media/contracts/postRunSourceIpcMethods.ts` 写一次；
+ * 产品 id 属于产品注册接线，留在这里。
  */
-export const POST_RUN_SOURCE_PRODUCT_ID = 'market-intelligence'
+export { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 
-export const POST_RUN_SOURCE_IPC_METHODS = Object.freeze({
-  postRunSource: 'intelligence.postRunSource'
-})
+export const POST_RUN_SOURCE_PRODUCT_ID = 'market-intelligence'

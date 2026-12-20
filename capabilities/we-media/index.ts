@@ -128,3 +128,5 @@ export { createPublishBoardStoreIfAvailable, wirePostBoard } from './entry/wireP
 export { wirePostRevise } from './entry/wirePostRevise'
 export { wirePostGenerationStack } from './entry/wirePostGenerationStack'
 export { createPostRunSourceIpcHandler } from './ipc/postRunSourceIpc'
+export * from './contracts/postRunSourceIpcMethods'
+export * from './contracts/oxDivisionIpc'

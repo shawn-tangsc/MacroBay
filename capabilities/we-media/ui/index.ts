@@ -51,3 +51,5 @@ export { PostGenerationDetailContent, type PostGenerationPayload } from './postG
 export { registerSnakeHallDetailContent } from './postRunDetail/registerSnakeHallDetail'
 export { setPostDetailClient, currentPostDetailClient, type PostDetailClient } from './postDetailClient'
 export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, isPostAgentName, type PostAgentInfo } from '../agents/agentDirectory'
+export { createPostRunSourceClient, type PostRunSourceClient } from './read/postRunSourceClient'
+export { createOxDivisionClient, type OxDivisionClient } from './read/oxDivisionClient'

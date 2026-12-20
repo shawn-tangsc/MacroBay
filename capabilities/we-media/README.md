@@ -42,6 +42,8 @@
 | `postRunOutcome.ts` | 「这一单成没成」的唯一投影（殿列表那一行与抽屉结论同源） |
 | `postRunSource.ts` | 发帖记录的只读快照（帖子、这一版留痕、投递尝试），两库合并读、不复制 |
 | `postRunSourceReader.ts` | 发帖记录读口 `requestKey → PostRunSource` 的登记与读取 |
+| `postRunSourceIpcMethods.ts` | 发帖记录只读 IPC 的方法名契约（只写方法 id，实际路由由平台查生成表） |
+| `oxDivisionIpc.ts` | 丑牛事业部成员名单只读 IPC 的方法名与结果类型（成员类型借用 `@capabilities/event-watch/browser`） |
 | `workLogPort.ts` | 工作记录端口声明（写一版／读一条链／翻一页），行形状取自 `@platform/agent-hall` |
 | `versionedAppend.ts` | 写下一版的薄壳：直接从 `@platform/agent-hall/runtime/versionedAppend` 转出 |
 | `postBoardPort.ts` | 帖子库只读端口：读口形状与包内 `store/publishBoardStore.ts` 结构匹配，不把整只 store 暴露给只读调用方 |
@@ -149,6 +151,8 @@
 |---|---|
 | `ui/index.ts` | **渲染层唯一公开入口**（`@capabilities/we-media/ui`）：转出纯形状/纯解析（项名表、结论投影、解析器）、两个详情内容组件、`registerSnakeHallDetailContent`、`registerPostAgentDirectory` 与读口注入端口；不转出 node-only 模块 |
 | `ui/postDetailClient.ts` | 详情页的发帖记录读口（渲染层端口）：产品页面模块挂载时 `setPostDetailClient(...)` 注入；没注入＝读不到，走 `unavailable` 分支 |
+| `ui/read/postRunSourceClient.ts` | 发帖记录只读渲染层客户端：走平台 `invokeRegisteredMethod`，方法名取 `postRunSourceIpcMethods.ts`；读不到抛具名原因 |
+| `ui/read/oxDivisionClient.ts` | 丑牛事业部成员名单渲染层读客户端：方法名取 `oxDivisionIpc.ts`，成员类型取 `@capabilities/event-watch/browser`；读不到抛具名原因 |
 | `ui/postRunDetail/PostRunDetailBody.tsx` | 老发稿单（`askbot:`）的殿详情页；**设计定稿**，哈希钉在 `postRunDesignFreeze.test.ts` |
 | `ui/postRunDetail/postRunDetailModel.ts` | 抽屉数据模型：把殿记录与帖子库记录合成一屏要画的东西（未记录分 `field`／`run` 两种） |
 | `ui/postRunDetail/postRunDetailText.ts` | 详情页文案表（`POST_RUN_TEXT`、`RECEIPT_ITEMS`） |
