@@ -38,7 +38,7 @@ import { createNotificationTestWiring } from './intelligence/ipc/notificationTes
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from './intelligence/macro-calendar/enabledCalendarFeeds'
 import { registerIntelligencePublicQueryIpc } from './intelligence/ipc/registerIntelligencePublicQueryIpc'
 import { registerIntelligenceSourcesIpc } from './intelligence/ipc/registerIntelligenceSourcesIpc'
-import { registerDashboardSourceConnectionIpc } from './intelligence/ipc/registerDashboardSourceConnectionIpc'
+import { registerDashboardSourceConnectionIpc } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from './intelligence/ipc/registerIntelligenceTranslationIpc'
 import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from './wiring/calendarReadings'
 import { wireZeroXRouterCalendarSchedule } from './wiring/zeroXRouterCalendarSchedule'
@@ -461,7 +461,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   }), () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   registerIntelligenceSourcesIpc(auditedRegister, deps.jobRuntime, intelligenceModule, { onProfilesChanged: async () => { await zeroXRouterSchedule.syncSchedule(); await narwhalCalendarAssembly.syncSchedule() } })
-  registerDashboardSourceConnectionIpc(register, createDashboardSourceConnectionService())
+  registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService())
   registerIntelligenceTranslationIpc(register, deps.jobRuntime, intelligenceModule)
   registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.

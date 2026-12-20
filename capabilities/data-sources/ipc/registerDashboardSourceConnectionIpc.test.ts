@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DashboardSourceConnectionResult } from '@capabilities/event-watch'
+import type { DashboardSourceConnectionResult } from '../contracts/sourceConnection'
 import type { DashboardSourceConnectionService } from '../application/dashboardSourceConnectionService'
 import { registerDashboardSourceConnectionIpc } from './registerDashboardSourceConnectionIpc'
 
@@ -13,7 +13,7 @@ describe('registerDashboardSourceConnectionIpc', () => {
   it('registers one Dashboard-only connection IPC and rebuilds an exact result', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const service = serviceReturning({ state: 'succeeded' })
-    registerDashboardSourceConnectionIpc((_productId, method, handler) => handlers.set(method, handler), service)
+    registerDashboardSourceConnectionIpc('sample-product', (_productId, method, handler) => handlers.set(method, handler), service)
 
     await expect(handlers.get('intelligence.dashboardSourceConnection.test')?.({ sourceId: 'binance-futures-positioning' })).resolves.toEqual({ state: 'succeeded' })
     await expect(handlers.get('intelligence.dashboardSourceConnection.test')?.({ sourceId: 'binance-futures-positioning', extra: true })).resolves.toEqual({ state: 'failed', failureCode: 'response-unavailable' })
@@ -23,7 +23,7 @@ describe('registerDashboardSourceConnectionIpc', () => {
   it('allows only the exact fixed DeFiLlama probe input', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const service = serviceReturning({ state: 'succeeded' })
-    registerDashboardSourceConnectionIpc((_productId, method, handler) => handlers.set(method, handler), service)
+    registerDashboardSourceConnectionIpc('sample-product', (_productId, method, handler) => handlers.set(method, handler), service)
 
     await expect(handlers.get('intelligence.dashboardSourceConnection.test')?.({ sourceId: 'defillama-stablecoins' })).resolves.toEqual({ state: 'succeeded' })
     await expect(handlers.get('intelligence.dashboardSourceConnection.test')?.({ sourceId: 'defillama-stablecoins', extra: true })).resolves.toEqual({ state: 'failed', failureCode: 'response-unavailable' })
@@ -33,7 +33,7 @@ describe('registerDashboardSourceConnectionIpc', () => {
   it('rejects a non-plain input before calling the Dashboard connection service', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const service = serviceReturning({ state: 'succeeded' })
-    registerDashboardSourceConnectionIpc((_productId, method, handler) => handlers.set(method, handler), service)
+    registerDashboardSourceConnectionIpc('sample-product', (_productId, method, handler) => handlers.set(method, handler), service)
     const payload = Object.assign(Object.create({ inherited: 'foreign' }), { sourceId: 'alternative-fear-greed' })
 
     await expect(handlers.get('intelligence.dashboardSourceConnection.test')?.(payload)).resolves.toEqual({ state: 'failed', failureCode: 'response-unavailable' })
@@ -47,7 +47,7 @@ describe('registerDashboardSourceConnectionIpc', () => {
   ])('fails closed for hostile service results', async (result) => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const service = serviceReturning(result)
-    registerDashboardSourceConnectionIpc((_productId, method, handler) => handlers.set(method, handler), service)
+    registerDashboardSourceConnectionIpc('sample-product', (_productId, method, handler) => handlers.set(method, handler), service)
 
     await expect(handlers.get('intelligence.dashboardSourceConnection.test')?.({ sourceId: 'alternative-fear-greed' })).resolves.toEqual({
       state: 'failed', failureCode: 'response-unavailable'

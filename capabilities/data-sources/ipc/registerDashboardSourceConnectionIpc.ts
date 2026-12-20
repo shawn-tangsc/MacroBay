@@ -1,12 +1,14 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import type { DashboardSourceConnectionResult } from '@capabilities/event-watch/browser'
-import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
+import type { DashboardSourceConnectionResult } from '../contracts/sourceConnection'
+import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '../schema/intelligenceSourcesContracts'
 import { dashboardSourceConnectionPolicy, type DashboardSourceConnectionService } from '../application/dashboardSourceConnectionService'
 
-const productId = 'market-intelligence'
-
-export function registerDashboardSourceConnectionIpc(register: ProductIpcRegistrar, service: DashboardSourceConnectionService): void {
+export function registerDashboardSourceConnectionIpc(
+  productId: string,
+  register: ProductIpcRegistrar,
+  service: DashboardSourceConnectionService
+): void {
   register(productId, DASHBOARD_SOURCE_CONNECTION_IPC_METHOD, async (payload) => {
     if (!isInput(payload)) return responseUnavailable()
     return safeResult(() => service.testConnection(payload.sourceId))
