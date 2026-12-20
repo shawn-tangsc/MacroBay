@@ -144,7 +144,7 @@
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，12 个文件 55 条）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，12 个文件 57 条）。
 - 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）、
   `products/market-intelligence/agents/agents/sessionOpenSkillDataSources.test.ts`（skill ↔ 只读工具目录）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。

@@ -5,7 +5,11 @@ import type {
   AnalysisCapabilityHookSlots,
   AnalysisCapabilityPartialHookBase
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry, mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
+import {
+  createAnalysisHookRegistry,
+  mergeAnalysisHookSlots,
+  selectAnalysisCapabilityHookBase
+} from '@platform/ai/analysis-run/run/hookRegistry'
 
 import { MARKET_OPEN_ROOSTER_AGENT_ID } from '../agents/roles'
 import { marketOpenAnalysisHookContributions } from './hooks'
@@ -133,5 +137,30 @@ describe('market-open 能力分析钩子贡献', () => {
     })
     expect(spec?.profileId).toBe(sessionOpenProfile.id)
     expect(spec?.sections?.map(section => section.id)).toContain('slices')
+  })
+
+  it('只给两个方法时，合并后 buildSnapshot/validateOutput 仍是产品基座', () => {
+    const fallback = baseHook()
+    const contribution = marketOpenAnalysisHookContributions[0]!
+    const contributionBase: AnalysisCapabilityPartialHookBase = contribution.base ?? {}
+    const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
+    expect(selected.buildSnapshot).toBe(fallback.buildSnapshot)
+    expect(selected.validateOutput).toBe(fallback.validateOutput)
+    expect(contributionBase.buildSnapshot).toBeUndefined()
+    expect(contributionBase.validateOutput).toBeUndefined()
+  })
+
+  it('给了的 matchTrigger/buildPrompt 取代产品基座', () => {
+    const fallback = baseHook()
+    const contribution = marketOpenAnalysisHookContributions[0]!
+    const selected = selectAnalysisCapabilityHookBase(fallback, contribution)
+    expect(selected.matchTrigger).toBe(contribution.base?.matchTrigger)
+    expect(selected.buildPrompt).toBe(contribution.base?.buildPrompt)
+    expect(selected.matchTrigger({ triggerKey: 'schedule.asia.open' })).toMatchObject({
+      capabilityId: 'market-open',
+      analysisKind: 'market',
+      analysisId: 'session-open'
+    })
+    expect(selected.buildPrompt).not.toBe(fallback.buildPrompt)
   })
 })
