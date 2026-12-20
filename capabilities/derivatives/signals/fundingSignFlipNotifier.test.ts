@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
-import { moduleSignalNotificationMergeWindowMs } from '../../../product.manifest'
-import type { FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import { moduleSignalContract, type ModuleSignal } from '@capabilities/shared-contracts'
+import type { FundingRateHistoryResult } from '../contracts/fundingRateHistoryContracts'
 import {
   buildFundingSignFlipNotificationRequest,
   createFundingSignFlipNotifier,
@@ -16,9 +15,11 @@ import {
 const accepted: NotificationSubmitOutcome = { kind: 'accepted', recordId: 'record-1', levels: ['channel'], suppressedLevels: [] }
 const settlementAt = '2026-11-28T00:00:00.000Z'
 const asOf = '2026-11-28T00:10:00.000Z'
+/** 与产品 manifest 的通知合并窗同值（2 小时）；能力测试不 import 产品，用本地常量钉住这条不变式。 */
+const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 
 const signal = (overrides: Partial<ModuleSignal> = {}): ModuleSignal => ({
-  version: moduleSignalPolicy.version,
+  version: moduleSignalContract.version,
   moduleId: 'funding-rate',
   ruleId: 'funding-sign-flip',
   asset: 'eth',
@@ -84,7 +85,6 @@ describe('funding sign flip notification', () => {
     // 8 小时桶照抄 `2×桶` 会变 16 小时，比合并窗还长——同一结算点每 2 小时会再落一条新记录。
     expect(fundingSignalNotificationPolicy.freshnessMs).toBe(30 * 60 * 1_000)
     expect(fundingSignalNotificationPolicy.freshnessMs).toBeLessThan(moduleSignalNotificationMergeWindowMs)
-    expect(moduleSignalNotificationMergeWindowMs).toBe(2 * 60 * 60 * 1_000)
   })
 
   it('refuses to render when the direction disagrees with the reading', () => {

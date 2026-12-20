@@ -2,16 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { OpenInterestHistoryResult, OpenInterestLiquidationHint } from '@capabilities/derivatives/browser'
-import type { SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
-import { signalTriggerKey } from '@capabilities/briefing/browser'
+import type { OpenInterestHistoryResult, OpenInterestLiquidationHint } from '../contracts/openInterestHistory'
 import {
   createOpenInterestSignalNotifier,
   createSignalledOpenInterestRefresh,
   openInterestSignalNotificationPolicy,
   selectSignalNotificationCandidates
 } from './openInterestSignalNotifier'
-import { openInterestSignalsFromHistory } from './openInterestSignals'
+import { openInterestSignalsFromHistory } from '../analysis/openInterestSignals'
 
 const bucketMs = 15 * 60_000
 const bucketAt = '2026-11-03T10:15:00.000Z'
