@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { intelligenceFearGreedClient } from '@capabilities/sentiment/ui'
+import { SENTIMENT_PUBLIC_QUERY_METHODS as INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
+import { intelligenceFearGreedClient } from './intelligenceFearGreedClient'
 
 const asOf = '2026-08-06T12:00:00.000Z'
 

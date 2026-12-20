@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { intelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
+import { SENTIMENT_PUBLIC_QUERY_METHODS as INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
+import { intelligenceSentimentOptionsCardClient } from './intelligenceSentimentOptionsCardClient'
 
 const input = { asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30 as const }
 
