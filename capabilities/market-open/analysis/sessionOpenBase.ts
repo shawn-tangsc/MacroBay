@@ -6,26 +6,26 @@ import type {
   AnalysisTriggerInput,
   AnalysisTriggerMatch
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 
 import {
-  analysisOutputValidationPolicy,
+  MARKET_ANALYSIS_CONTRACT_POLICY,
   isScheduledSlotTriggerKey
 } from '@capabilities/shared-contracts'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
 
 import { MARKET_OPEN_ROOSTER_AGENT_ID } from '../agents/roles'
 import { marketOpenAnalysisVocabulary } from './analysisVocabulary'
 import { analysisSessionPromptRules, sessionBriefForTriggerKey } from './sessionOpenContext'
 import { sessionOpenProfile } from './sessionOpenProfile'
-import { slotCatchUpOf } from './slotCatchUp'
 
 /**
  * market-open 第 3 批 base 钩子的最小 exemplar（matchTrigger / buildPrompt）。
  *
- * 只走能力内公开内容与平台契约：档位取 `sessionOpenProfile`，题面取其中的 `questions`
- * （来自 `sessionOpenQuestions`），切片口径取每问的 metric 白名单 / 家族 / 24 小时窗，
- * 盘口常态取 `analysisSessionContext`，开盘时刻与迟到补跑取 `slotCatchUpOf`。
- * 快照组装与输出校验分别由平台框架接五个读数能力公开读口后补上（见 hooks.ts）。
+ * 只走能力内公开内容、已声明 dependsOn 的 briefing 公开入口与平台契约：导读正文取
+ * `analysisProfileTexts['09-session-open.md']`，档位取 `sessionOpenProfile`，题面取其中的
+ * `questions`（来自 `sessionOpenQuestions`），切片口径取每问的 metric 白名单 / 家族 / 24 小时窗。
+ * 盘口常态与开盘时刻属于运行载荷（`afterChange.session`），由装配方注入，不放进能力题面。
+ * 共享骨架、共享规则与通用输出契约由平台渲染层补齐；能力只交领域规则与领域契约扩展。
  */
 type VocabularyFragment = Readonly<Record<string, string>>
 
@@ -70,6 +70,13 @@ function questionsSection(language: string): string {
     .join('\n')
 }
 
+/** 本档导读正文：唯一正文来源是 `analysis/profiles/09-session-open.md`，此处读 briefing 生成表。 */
+function guideSection(): string {
+  const text = analysisProfileTexts['09-session-open.md']
+  if (text === undefined || text.trim().length === 0) throw new Error('analysis-profile-text-missing')
+  return text
+}
+
 /** 切片口径：每问带哪些读数、是否只看最近 24 小时、切空时点名的家族。 */
 function slicesSection(): string {
   return sessionOpenProfile.questions
@@ -91,41 +98,34 @@ function profileSection(): string {
   ].join('\n')
 }
 
-/** 盘口常态块：只在这次确实服务某个开盘时出现；算不出开盘时刻就明说，不写成准时。 */
-function sessionSection(input: AnalysisRunContext): string | undefined {
-  const brief = sessionBriefForTriggerKey(input.run.triggerKey)
-  if (brief === null) return undefined
-  const catchUp = slotCatchUpOf(input.run.triggerKey, input.run.queuedAt, input.timeZone)
-  const openLine = catchUp === undefined
-    ? '本次服务开盘：开盘时刻算不出（不写成准时）'
-    : `本次服务开盘：${catchUp.slotOpenAt}；迟到补跑：${catchUp.slotDelayed ? '是' : '否'}`
-  return [
-    `场次：${brief.label}（${brief.slot}，本机开盘 ${brief.localTime}）`,
-    openLine,
-    `流动性：${brief.liquidity}；典型波动：${brief.typicalVolatility}`,
-    `主导变量：${brief.dominantDrivers.join('、')}`,
-    `典型交易方式：${brief.typicalTradingStyle}`,
-    `盘口检查点：\n- ${brief.checkpoints.join('\n- ')}`
-  ].join('\n')
-}
+/**
+ * 领域输出契约扩展（§4.1.15）：平台负责通用字段骨架与共享规则，能力只交盘口特有约束，
+ * 不再整份复制 `analysisPromptSchemaExample`。
+ */
+export const MARKET_OPEN_OUTPUT_CONTRACT = [
+  '领域扩展（定时盘口）：',
+  '- sessionPlan 分两段 { avoid, suggested }，由第二轮补齐：第一轮可缺席，第二轮两段都必须有内容。',
+  '- sessionPlan 两段只写具体动作与条件（不追 / 减半 / 分批 / 等确认再进），不写目标价、不写数字、百分比与价位；写了也照发，不改写、不拦截。',
+  '- 不把「开盘」当事件：没有发布、没有新闻就不编事件反应；盘口常态只是待检验的先验，不是结论。'
+].join('\n')
 
 export async function buildSessionOpenPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
-  const session = sessionSection(input)
+  const brief = sessionBriefForTriggerKey(input.run.triggerKey)
   const sections = [
+    Object.freeze({ id: 'guide', text: guideSection() }),
     Object.freeze({ id: 'profile', text: profileSection() }),
     Object.freeze({ id: 'questions', text: questionsSection(language) }),
-    Object.freeze({ id: 'slices', text: slicesSection() }),
-    ...(session === undefined ? [] : [Object.freeze({ id: 'session', text: session })])
+    Object.freeze({ id: 'slices', text: slicesSection() })
   ]
   return Object.freeze({
     profileId: sessionOpenProfile.id,
     promptVersion: MARKET_OPEN_PROMPT_VERSION,
     skillVersion: MARKET_OPEN_SKILL_VERSION,
-    outputSchemaVersion: 3,
-    systemRules: Object.freeze([analysisSessionPromptRules]),
+    outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
+    systemRules: Object.freeze(brief === null ? [] : [analysisSessionPromptRules]),
     sections: Object.freeze(sections),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: MARKET_OPEN_OUTPUT_CONTRACT,
     readableNames: marketOpenReadableNames
   })
 }

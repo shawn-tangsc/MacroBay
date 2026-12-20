@@ -1,0 +1,236 @@
+{
+  "committed": {
+    "runId": "mi-ar-golden-1",
+    "summary": {
+      "id": "mi-as-golden-1",
+      "schemaVersion": 3,
+      "analysisKind": "market",
+      "analysisRunId": "mi-ar-golden-1",
+      "eventGroupId": "mi-eg-golden-1",
+      "version": 1,
+      "proseLanguage": "zh-CN",
+      "conclusion": {
+        "direction": "range",
+        "summary": "BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。",
+        "change": "较上一个盘口，8 小时价格收益仍为正，费率接近零。",
+        "causalChain": "价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。",
+        "conditions": [
+          "8 小时价格收益维持正值。"
+        ],
+        "macro": null,
+        "evidenceStrength": "支持证据来自行情窗口与费率读数。",
+        "dataGaps": []
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h",
+          "statement": "BTC 8 小时价格收益 0.96%。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [
+        {
+          "statement": "费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12"
+          ]
+        }
+      ],
+      "marketReaction": [
+        {
+          "statement": "BTC 8 小时价格收益为正。",
+          "factIds": [
+            "mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h"
+          ],
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          ]
+        }
+      ],
+      "supportingEvidence": [
+        {
+          "statement": "行情窗口与费率读数同向偏稳。",
+          "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+        }
+      ],
+      "counterEvidence": [
+        {
+          "statement": "单个 8 小时窗口不足以确认趋势。",
+          "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+        }
+      ],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "8 小时收益维持正值则区间上沿仍可测试。",
+          "conditions": [
+            "8 小时价格收益维持正值。"
+          ],
+          "invalidation": {
+            "kind": "instant",
+            "at": "2026-12-20T00:09:00.000Z",
+            "statement": "若 8 小时收益转负则判断失效。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "range",
+          "rationale": "8 小时收益为正但费率接近零。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期方向取决于后续资金面。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期证据不足。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          ]
+        }
+      ],
+      "nextCatalysts": [
+        {
+          "statement": "关注 24 小时内的宏观日程。",
+          "evidenceRefIds": [
+            "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          ]
+        }
+      ],
+      "dataCaveats": [
+        "盘口常态只是先验，按本次读数判断。"
+      ],
+      "evidenceRefs": [
+        "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+      ],
+      "sessionPlan": {
+        "avoid": "不要在薄流动性里追第一根放量。",
+        "suggested": "等回踩确认后再分批处理。"
+      },
+      "sessionNarrative": {
+        "previous": "过去 8 小时 BTC 价格收益 0.96%，ETH 0.48%，BTC 相对更强。",
+        "judgement": "是谁在推：BTC 资金费率 0.0062%，持仓 24 小时下降 6.5%，更像去杠杆而不是新空。",
+        "expectation": "后面 8 小时关注美国核心CPI年率，只等确认。",
+        "plan": "建议等回踩确认再分批处理，避免在薄流动性里追第一根放量。",
+        "confidence": "中"
+      },
+      "createdAt": "2026-12-20T00:10:00.000Z"
+    },
+    "predictions": [
+      {
+        "id": "mi-pr-golden-2",
+        "schemaVersion": 1,
+        "summaryId": "mi-as-golden-1",
+        "asset": "BTC",
+        "horizonStart": "2026-12-20T00:10:00.000Z",
+        "horizonEnd": "2026-12-20T00:25:00.000Z",
+        "baseCase": "8 小时收益维持正值则区间上沿仍可测试。",
+        "conditions": [
+          "8 小时价格收益维持正值。"
+        ],
+        "nextCatalyst": "关注 24 小时内的宏观日程。",
+        "status": "pending",
+        "verificationDueAt": "2026-12-20T00:25:00.000Z",
+        "createdAt": "2026-12-20T00:10:00.000Z",
+        "invalidation": "若 8 小时收益转负则判断失效。"
+      }
+    ],
+    "timeline": {
+      "id": "mi-tl-golden-3",
+      "schemaVersion": 1,
+      "eventGroupId": "mi-eg-golden-1",
+      "analysisRunId": "mi-ar-golden-1",
+      "kind": "analysis",
+      "status": "published",
+      "occurredAt": "2026-12-20T00:10:00.000Z",
+      "summaryRef": "mi-as-golden-1",
+      "safeTitle": "市场分析已生成",
+      "safeExcerpt": "BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。",
+      "direction": "range",
+      "version": 1
+    }
+  },
+  "push": {
+    "notice": {
+      "runId": "mi-ar-golden-1",
+      "triggerKey": "schedule.asia.open",
+      "bucket": "session-slot-asia:mi-eg-golden-1",
+      "moduleId": null,
+      "cutoff": "2026-12-20T00:09:00.000Z",
+      "summary": "BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。",
+      "sessionPlan": {
+        "avoid": "不要在薄流动性里追第一根放量。",
+        "suggested": "等回踩确认后再分批处理。"
+      },
+      "narrativeSections": [
+        "过去 8 小时 BTC 价格收益 0.96%，ETH 0.48%，BTC 相对更强。",
+        "是谁在推：BTC 资金费率 0.0062%，持仓 24 小时下降 6.5%，更像去杠杆而不是新空。",
+        "后面 8 小时关注美国核心CPI年率，只等确认。",
+        "建议等回踩确认再分批处理，避免在薄流动性里追第一根放量。"
+      ],
+      "conclusionDirection": "range",
+      "occurredAt": "2026-12-20T00:10:00.000Z"
+    },
+    "request": {
+      "eventTypeId": "market-intelligence.analysis.conclusion",
+      "dedupeVars": {
+        "builder": "template",
+        "vars": {
+          "triggerKey": "schedule.asia.open",
+          "cutoff": "2026-12-20T00:09:00.000Z"
+        }
+      },
+      "rendered": {
+        "zh-CN": {
+          "title": "🐔 酉鸡 · 开盘钟楼",
+          "reason": "这条提醒来自你正在等的这次分析。",
+          "reasonKind": "internal",
+          "body": "过去 8 小时 BTC 价格收益 0.96%，ETH 0.48%，BTC 相对更强。\n\n是谁在推：BTC 资金费率 0.0062%，持仓 24 小时下降 6.5%，更像去杠杆而不是新空。\n\n后面 8 小时关注美国核心CPI年率，只等确认。\n\n建议等回踩确认再分批处理，避免在薄流动性里追第一根放量。"
+        },
+        "en-US": {
+          "title": "🐔 Rooster · Session open",
+          "reason": "This notice comes from the analysis you were waiting for.",
+          "reasonKind": "internal",
+          "body": "过去 8 小时 BTC 价格收益 0.96%，ETH 0.48%，BTC 相对更强。\n\n是谁在推：BTC 资金费率 0.0062%，持仓 24 小时下降 6.5%，更像去杠杆而不是新空。\n\n后面 8 小时关注美国核心CPI年率，只等确认。\n\n建议等回踩确认再分批处理，避免在薄流动性里追第一根放量。"
+        }
+      },
+      "actions": [],
+      "occurredAt": "2026-12-20T00:10:00.000Z"
+    },
+    "outcome": {
+      "state": "pushed"
+    },
+    "recordedOutcome": {
+      "runId": "mi-ar-golden-1",
+      "state": "pushed",
+      "recordedAt": "2026-12-20T00:10:00.000Z"
+    }
+  },
+  "workRecord": {
+    "actorKey": "zodiac-rooster",
+    "rowContent": {
+      "payload": {
+        "summary": "过去 8 小时 BTC 价格收益 0.96%，ETH 0.48%，BTC 相对更强。\n是谁在推：BTC 资金费率 0.0062%，持仓 24 小时下降 6.5%，更像去杠杆而不是新空。",
+        "session": "asia",
+        "queuedAt": "2026-12-20T00:09:00.000Z"
+      }
+    }
+  }
+}

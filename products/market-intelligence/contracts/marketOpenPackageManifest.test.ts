@@ -41,11 +41,11 @@ describe('market-open 包声明：与产品角色表一致', () => {
 
   it('id、版本、名、依赖齐全，且不含设置面与假入口', () => {
     expect(marketOpenCapabilityManifest.id).toBe('market-open')
-    expect(marketOpenCapabilityManifest.version).toBe(2)
+    expect(marketOpenCapabilityManifest.version).toBe(4)
     expect(marketOpenCapabilityManifest.name['zh-CN']).toBe('开盘钟楼')
     expect(marketOpenCapabilityManifest.name['en-US']).toBe('Market bell')
     expect([...marketOpenCapabilityManifest.dependsOn].sort()).toEqual(
-      ['market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch'].sort()
+      ['briefing', 'market-watch', 'derivatives', 'funds-ledger', 'sentiment', 'event-watch'].sort()
     )
     expect(marketOpenCapabilityManifest).not.toHaveProperty('settings')
     expect(marketOpenCapabilityManifest).not.toHaveProperty('cards')

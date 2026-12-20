@@ -15,8 +15,8 @@ import {
 } from './sessionOpenReadings'
 
 /**
- * ⑥ 读口接线守卫：盘口五问的每条读数都必须有归属能力，能力包的 `dependsOn` 必须与归属一致，
- * 且每个归属能力包的公开入口确实导出对应的读口（不是只写了 dependsOn）。
+ * ⑥ 读口接线守卫：盘口五问的每条读数都必须有归属能力，能力包的 `dependsOn` 必须与归属一致
+ * （另有 `briefing` 供本档导读正文），且每个归属能力包的公开入口确实导出对应的读口（不是只写了 dependsOn）。
  */
 describe('盘口读数的归属与读口接线', () => {
   it('profile 的每一条 metric 都有归属能力，不多不少', () => {
@@ -29,8 +29,9 @@ describe('盘口读数的归属与读口接线', () => {
     expect(sessionOpenReadingOwnerOf('not-a-metric')).toBeUndefined()
   })
 
-  it('dependsOn 与读数归属的能力集合一致', () => {
-    expect([...marketOpenCapabilityManifest.dependsOn].sort()).toEqual([...sessionOpenReadingCapabilities].sort())
+  it('dependsOn = 五个读数归属能力 + briefing（导读正文）', () => {
+    expect([...marketOpenCapabilityManifest.dependsOn].sort())
+      .toEqual([...sessionOpenReadingCapabilities, 'briefing'].sort())
   })
 
   it('每个归属能力的公开入口都导出对应的读口', () => {

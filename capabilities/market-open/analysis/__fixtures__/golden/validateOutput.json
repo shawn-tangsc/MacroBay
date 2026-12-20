@@ -1,0 +1,279 @@
+{
+  "valid": {
+    "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。\",\"change\":\"较上一个盘口，8 小时价格收益仍为正，费率接近零。\",\"causalChain\":\"价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"macro\":null,\"evidenceStrength\":\"支持证据来自行情窗口与费率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\",\"statement\":\"BTC 8 小时价格收益 0.96%。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"transmissionHypotheses\":[{\"statement\":\"费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12\"]}],\"marketReaction\":[{\"statement\":\"BTC 8 小时价格收益为正。\",\"factIds\":[\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\"],\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"supportingEvidence\":[{\"statement\":\"行情窗口与费率读数同向偏稳。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"counterEvidence\":[{\"statement\":\"单个 8 小时窗口不足以确认趋势。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"8 小时收益维持正值则区间上沿仍可测试。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:09:00.000Z\",\"statement\":\"若 8 小时收益转负则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"8 小时收益为正但费率接近零。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续资金面。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"nextCatalysts\":[{\"statement\":\"关注 24 小时内的宏观日程。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"dataCaveats\":[\"盘口常态只是先验，按本次读数判断。\"],\"evidenceRefs\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"],\"sessionPlan\":{\"avoid\":\"不要在薄流动性里追第一根放量。\",\"suggested\":\"等回踩确认后再分批处理。\"}}",
+    "verdict": {
+      "ok": true,
+      "value": {
+        "conclusion": {
+          "direction": "range",
+          "summary": "BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。",
+          "change": "较上一个盘口，8 小时价格收益仍为正，费率接近零。",
+          "causalChain": "价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。",
+          "conditions": [
+            "8 小时价格收益维持正值。"
+          ],
+          "macro": null,
+          "evidenceStrength": "支持证据来自行情窗口与费率读数。",
+          "dataGaps": []
+        },
+        "knownFacts": [
+          {
+            "factId": "mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h",
+            "statement": "BTC 8 小时价格收益 0.96%。",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "transmissionHypotheses": [
+          {
+            "statement": "费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12"
+            ]
+          }
+        ],
+        "marketReaction": [
+          {
+            "statement": "BTC 8 小时价格收益为正。",
+            "factIds": [
+              "mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h"
+            ],
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "supportingEvidence": [
+          {
+            "statement": "行情窗口与费率读数同向偏稳。",
+            "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          }
+        ],
+        "counterEvidence": [
+          {
+            "statement": "单个 8 小时窗口不足以确认趋势。",
+            "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          }
+        ],
+        "scenarios": [
+          {
+            "asset": "BTC",
+            "horizon": "0-15m",
+            "baseCase": "8 小时收益维持正值则区间上沿仍可测试。",
+            "conditions": [
+              "8 小时价格收益维持正值。"
+            ],
+            "invalidation": {
+              "kind": "instant",
+              "at": "2026-12-20T00:09:00.000Z",
+              "statement": "若 8 小时收益转负则判断失效。"
+            },
+            "status": "pending"
+          }
+        ],
+        "directions": [
+          {
+            "horizon": "short",
+            "direction": "range",
+            "rationale": "8 小时收益为正但费率接近零。",
+            "confidence": "low",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          },
+          {
+            "horizon": "medium",
+            "direction": "range",
+            "rationale": "中期方向取决于后续资金面。",
+            "confidence": "low",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          },
+          {
+            "horizon": "long",
+            "direction": "range",
+            "rationale": "长期证据不足。",
+            "confidence": "low",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "nextCatalysts": [
+          {
+            "statement": "关注 24 小时内的宏观日程。",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "dataCaveats": [
+          "盘口常态只是先验，按本次读数判断。"
+        ],
+        "evidenceRefs": [
+          "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+        ],
+        "sessionPlan": {
+          "avoid": "不要在薄流动性里追第一根放量。",
+          "suggested": "等回踩确认后再分批处理。"
+        }
+      },
+      "redactions": []
+    }
+  },
+  "missingSessionPlan": {
+    "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。\",\"change\":\"较上一个盘口，8 小时价格收益仍为正，费率接近零。\",\"causalChain\":\"价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"macro\":null,\"evidenceStrength\":\"支持证据来自行情窗口与费率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\",\"statement\":\"BTC 8 小时价格收益 0.96%。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"transmissionHypotheses\":[{\"statement\":\"费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12\"]}],\"marketReaction\":[{\"statement\":\"BTC 8 小时价格收益为正。\",\"factIds\":[\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\"],\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"supportingEvidence\":[{\"statement\":\"行情窗口与费率读数同向偏稳。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"counterEvidence\":[{\"statement\":\"单个 8 小时窗口不足以确认趋势。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"8 小时收益维持正值则区间上沿仍可测试。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:09:00.000Z\",\"statement\":\"若 8 小时收益转负则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"8 小时收益为正但费率接近零。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续资金面。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"nextCatalysts\":[{\"statement\":\"关注 24 小时内的宏观日程。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"dataCaveats\":[\"盘口常态只是先验，按本次读数判断。\"],\"evidenceRefs\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}",
+    "verdict": {
+      "ok": true,
+      "value": {
+        "conclusion": {
+          "direction": "range",
+          "summary": "BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。",
+          "change": "较上一个盘口，8 小时价格收益仍为正，费率接近零。",
+          "causalChain": "价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。",
+          "conditions": [
+            "8 小时价格收益维持正值。"
+          ],
+          "macro": null,
+          "evidenceStrength": "支持证据来自行情窗口与费率读数。",
+          "dataGaps": []
+        },
+        "knownFacts": [
+          {
+            "factId": "mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h",
+            "statement": "BTC 8 小时价格收益 0.96%。",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "transmissionHypotheses": [
+          {
+            "statement": "费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12"
+            ]
+          }
+        ],
+        "marketReaction": [
+          {
+            "statement": "BTC 8 小时价格收益为正。",
+            "factIds": [
+              "mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h"
+            ],
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "supportingEvidence": [
+          {
+            "statement": "行情窗口与费率读数同向偏稳。",
+            "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          }
+        ],
+        "counterEvidence": [
+          {
+            "statement": "单个 8 小时窗口不足以确认趋势。",
+            "evidenceRefId": "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+          }
+        ],
+        "scenarios": [
+          {
+            "asset": "BTC",
+            "horizon": "0-15m",
+            "baseCase": "8 小时收益维持正值则区间上沿仍可测试。",
+            "conditions": [
+              "8 小时价格收益维持正值。"
+            ],
+            "invalidation": {
+              "kind": "instant",
+              "at": "2026-12-20T00:09:00.000Z",
+              "statement": "若 8 小时收益转负则判断失效。"
+            },
+            "status": "pending"
+          }
+        ],
+        "directions": [
+          {
+            "horizon": "short",
+            "direction": "range",
+            "rationale": "8 小时收益为正但费率接近零。",
+            "confidence": "low",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          },
+          {
+            "horizon": "medium",
+            "direction": "range",
+            "rationale": "中期方向取决于后续资金面。",
+            "confidence": "low",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          },
+          {
+            "horizon": "long",
+            "direction": "range",
+            "rationale": "长期证据不足。",
+            "confidence": "low",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "nextCatalysts": [
+          {
+            "statement": "关注 24 小时内的宏观日程。",
+            "evidenceRefIds": [
+              "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+            ]
+          }
+        ],
+        "dataCaveats": [
+          "盘口常态只是先验，按本次读数判断。"
+        ],
+        "evidenceRefs": [
+          "query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2"
+        ]
+      },
+      "redactions": []
+    }
+  },
+  "halfSessionPlan": {
+    "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。\",\"change\":\"较上一个盘口，8 小时价格收益仍为正，费率接近零。\",\"causalChain\":\"价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"macro\":null,\"evidenceStrength\":\"支持证据来自行情窗口与费率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\",\"statement\":\"BTC 8 小时价格收益 0.96%。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"transmissionHypotheses\":[{\"statement\":\"费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12\"]}],\"marketReaction\":[{\"statement\":\"BTC 8 小时价格收益为正。\",\"factIds\":[\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\"],\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"supportingEvidence\":[{\"statement\":\"行情窗口与费率读数同向偏稳。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"counterEvidence\":[{\"statement\":\"单个 8 小时窗口不足以确认趋势。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"8 小时收益维持正值则区间上沿仍可测试。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:09:00.000Z\",\"statement\":\"若 8 小时收益转负则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"8 小时收益为正但费率接近零。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续资金面。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"nextCatalysts\":[{\"statement\":\"关注 24 小时内的宏观日程。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"dataCaveats\":[\"盘口常态只是先验，按本次读数判断。\"],\"evidenceRefs\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"],\"sessionPlan\":{\"avoid\":\"别追高\",\"suggested\":\"\"}}",
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-invalid-output-schema",
+      "rule": "shape:sessionPlan"
+    }
+  },
+  "prosePercentage": {
+    "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 8 小时价格收益 9.99%，资金费率 0.0062%，盘口仍在区间里。\",\"change\":\"较上一个盘口，8 小时价格收益仍为正，费率接近零。\",\"causalChain\":\"价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"macro\":null,\"evidenceStrength\":\"支持证据来自行情窗口与费率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\",\"statement\":\"BTC 8 小时价格收益 0.96%。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"transmissionHypotheses\":[{\"statement\":\"费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12\"]}],\"marketReaction\":[{\"statement\":\"BTC 8 小时价格收益为正。\",\"factIds\":[\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\"],\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"supportingEvidence\":[{\"statement\":\"行情窗口与费率读数同向偏稳。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"counterEvidence\":[{\"statement\":\"单个 8 小时窗口不足以确认趋势。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"8 小时收益维持正值则区间上沿仍可测试。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:09:00.000Z\",\"statement\":\"若 8 小时收益转负则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"8 小时收益为正但费率接近零。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续资金面。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"nextCatalysts\":[{\"statement\":\"关注 24 小时内的宏观日程。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"dataCaveats\":[\"盘口常态只是先验，按本次读数判断。\"],\"evidenceRefs\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"],\"sessionPlan\":{\"avoid\":\"不要在薄流动性里追第一根放量。\",\"suggested\":\"等回踩确认后再分批处理。\"}}",
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-missing-evidence",
+      "rule": "prose-number-citation",
+      "detail": "prose-number-not-in-snapshot"
+    }
+  },
+  "unknownReference": {
+    "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。\",\"change\":\"较上一个盘口，8 小时价格收益仍为正，费率接近零。\",\"causalChain\":\"价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"macro\":null,\"evidenceStrength\":\"支持证据来自行情窗口与费率读数。\",\"dataGaps\":[]},\"knownFacts\":[{\"factId\":\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\",\"statement\":\"BTC 8 小时价格收益 0.96%。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"transmissionHypotheses\":[{\"statement\":\"费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12\"]}],\"marketReaction\":[{\"statement\":\"BTC 8 小时价格收益为正。\",\"factIds\":[\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\"],\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"supportingEvidence\":[{\"statement\":\"不存在的证据。\",\"evidenceRefId\":\"mi-ev-missing\"}],\"counterEvidence\":[{\"statement\":\"单个 8 小时窗口不足以确认趋势。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"8 小时收益维持正值则区间上沿仍可测试。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:09:00.000Z\",\"statement\":\"若 8 小时收益转负则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"8 小时收益为正但费率接近零。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续资金面。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"nextCatalysts\":[{\"statement\":\"关注 24 小时内的宏观日程。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"dataCaveats\":[\"盘口常态只是先验，按本次读数判断。\"],\"evidenceRefs\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"],\"sessionPlan\":{\"avoid\":\"不要在薄流动性里追第一根放量。\",\"suggested\":\"等回踩确认后再分批处理。\"}}",
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-missing-evidence",
+      "rule": "unknown-reference"
+    }
+  },
+  "shapeMissingKnownFacts": {
+    "raw": "{\"conclusion\":{\"direction\":\"range\",\"summary\":\"BTC 8 小时价格收益 0.96%，资金费率 0.0062%，盘口仍在区间里。\",\"change\":\"较上一个盘口，8 小时价格收益仍为正，费率接近零。\",\"causalChain\":\"价格窗口小幅为正 → 费率接近零 → 盘口仍按区间对待 → 成立条件是 8 小时价格收益维持正值。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"macro\":null,\"evidenceStrength\":\"支持证据来自行情窗口与费率读数。\",\"dataGaps\":[]},\"transmissionHypotheses\":[{\"statement\":\"费率接近零时，价格窗口的正收益更像区间内波动，不足以确认趋势。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:funding:BTC:funding-rate-percent:2026-12-19T00:00:00.000Z:12\"]}],\"marketReaction\":[{\"statement\":\"BTC 8 小时价格收益为正。\",\"factIds\":[\"mi-fact-cross-asset-BTC-price-return-8h-2026-12-20T00-09-00-000Z-24h-8h\"],\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"supportingEvidence\":[{\"statement\":\"行情窗口与费率读数同向偏稳。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"counterEvidence\":[{\"statement\":\"单个 8 小时窗口不足以确认趋势。\",\"evidenceRefId\":\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"}],\"scenarios\":[{\"asset\":\"BTC\",\"horizon\":\"0-15m\",\"baseCase\":\"8 小时收益维持正值则区间上沿仍可测试。\",\"conditions\":[\"8 小时价格收益维持正值。\"],\"invalidation\":{\"kind\":\"instant\",\"at\":\"2026-12-20T00:09:00.000Z\",\"statement\":\"若 8 小时收益转负则判断失效。\"},\"status\":\"pending\"}],\"directions\":[{\"horizon\":\"short\",\"direction\":\"range\",\"rationale\":\"8 小时收益为正但费率接近零。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"medium\",\"direction\":\"range\",\"rationale\":\"中期方向取决于后续资金面。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]},{\"horizon\":\"long\",\"direction\":\"range\",\"rationale\":\"长期证据不足。\",\"confidence\":\"low\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"nextCatalysts\":[{\"statement\":\"关注 24 小时内的宏观日程。\",\"evidenceRefIds\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"]}],\"dataCaveats\":[\"盘口常态只是先验，按本次读数判断。\"],\"evidenceRefs\":[\"query:binance-futures-positioning:cross-asset:BTC:price-return-8h:2026-12-20T00:09:00.000Z:2\"],\"sessionPlan\":{\"avoid\":\"不要在薄流动性里追第一根放量。\",\"suggested\":\"等回踩确认后再分批处理。\"}}",
+    "verdict": {
+      "ok": false,
+      "errorCode": "analysis-invalid-output-schema",
+      "rule": "shape:top-level:missing-knownFacts"
+    }
+  }
+}

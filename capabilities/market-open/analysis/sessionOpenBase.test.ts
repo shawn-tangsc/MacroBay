@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { analysisProfileTexts } from '@capabilities/briefing/browser'
 
-import { buildSessionOpenPrompt, matchSessionOpenTrigger } from './sessionOpenBase'
+import {
+  MARKET_OPEN_OUTPUT_CONTRACT,
+  buildSessionOpenPrompt,
+  matchSessionOpenTrigger
+} from './sessionOpenBase'
 import { analysisSessionPromptRules } from './sessionOpenContext'
 import { sessionOpenProfile } from './sessionOpenProfile'
 
@@ -40,27 +45,31 @@ describe('market-open base 钩子：触发认领与提示词', () => {
     expect(matchSessionOpenTrigger({ triggerKey: 'news.manual' })).toBeUndefined()
   })
 
-  it('给出档位/题面/切片/盘口常态四段提示词材料，输出版本与契约齐全', async () => {
+  it('给出导读/档位/题面/切片四段提示词材料，输出版本与领域契约扩展齐全', async () => {
     const spec = await buildSessionOpenPrompt(contextOf())
     expect(spec.profileId).toBe(sessionOpenProfile.id)
     expect(spec.promptVersion).toBe('09-session-open@1')
     expect(spec.skillVersion).toBe('session-open-skill-v1')
     expect(spec.outputSchemaVersion).toBe(3)
     expect(spec.systemRules).toContain(analysisSessionPromptRules)
-    expect(spec.outputContract).toContain('"sessionPlan"')
+    expect(spec.outputContract).toBe(MARKET_OPEN_OUTPUT_CONTRACT)
+    expect(spec.outputContract).toContain('领域扩展')
+    expect(spec.outputContract).not.toContain('"knownFacts"')
+    expect(spec.outputContract).not.toContain('"transmissionHypotheses"')
+    expect(spec.outputContract).not.toContain('"evidenceRefs"')
     expect(spec.readableNames?.term?.['asia']?.['zh-CN']).toBe('亚洲盘')
 
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
-    expect(Object.keys(sections)).toEqual(expect.arrayContaining(['profile', 'questions', 'slices', 'session']))
+    expect(Object.keys(sections)).toEqual(['guide', 'profile', 'questions', 'slices'])
+    expect(sections.guide).toBe(analysisProfileTexts['09-session-open.md'])
+    expect(sections.guide).toContain('定时盘口')
     expect(sections.questions).toContain('过去 8 小时这一盘是怎么走的')
     expect(sections.slices).toContain('price-return-8h')
     expect(sections.slices).toContain('scheduled-at')
-    expect(sections.session).toContain('亚洲盘')
-    expect(sections.session).toContain('迟到补跑')
     expect(sections.profile).toContain('session-open')
   })
 
-  it('英文读者拿英文题面；手动跑没有盘口常态块', async () => {
+  it('英文读者拿英文题面；手动跑不挂盘口先验规则', async () => {
     const spec = await buildSessionOpenPrompt({
       ...contextOf({ triggerKey: 'manual.refresh', queuedAt: '2026-10-14T00:09:00.000Z' }),
       getLanguage: async () => 'en-US'
@@ -68,5 +77,6 @@ describe('market-open base 钩子：触发认领与提示词', () => {
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(sections.questions).toContain('How did the last 8 hours go?')
     expect(sections).not.toHaveProperty('session')
+    expect(spec.systemRules).not.toContain(analysisSessionPromptRules)
   })
 })

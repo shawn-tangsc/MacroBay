@@ -815,7 +815,7 @@ export const capabilityRegistry = [
     id: "market-open",
     declaration: {
       "id": "market-open",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "开盘钟楼",
         "en-US": "Market bell"
@@ -825,6 +825,7 @@ export const capabilityRegistry = [
         "en-US": "The call at each of the three session opens: the last eight hours, who is driving it, what to watch next, and what to do."
       },
       "dependsOn": [
+        "briefing",
         "market-watch",
         "derivatives",
         "funds-ledger",
