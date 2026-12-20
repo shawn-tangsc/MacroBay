@@ -4,7 +4,7 @@ import type { EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
-import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createInitialMarketAnalysisRequest } from './requestInitialMarketAnalysis'
 

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from './analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from './analysisTimelineService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { marketAnalysisTimelineEntryFields } from '../../../desktop/shared/ipc/marketAnalysisTimelineEntryFields'

@@ -4,17 +4,17 @@ import {
   buildAnalysisSnapshotHash,
   snapshotHashInput,
   buildAnalysisIdempotencyKey,
-  canonicalizeMarketAnalysisJson,
-  hashMarketAnalysisJson
-} from './analysisHash'
+  canonicalizeAnalysisJson,
+  hashAnalysisJson
+} from '@platform/ai/analysis-run/freeze/hash'
 
 describe('analysisHash', () => {
   it('canonicalizes object keys before hashing', () => {
     const left = { eventGroupId: 'mi-eg-1', snapshotHash: 'abc', analysisPhase: 'initial', triggerKey: 'first' }
     const right = { triggerKey: 'first', analysisPhase: 'initial', snapshotHash: 'abc', eventGroupId: 'mi-eg-1' }
 
-    expect(canonicalizeMarketAnalysisJson(left)).toBe(canonicalizeMarketAnalysisJson(right))
-    expect(hashMarketAnalysisJson(left)).toBe(hashMarketAnalysisJson(right))
+    expect(canonicalizeAnalysisJson(left)).toBe(canonicalizeAnalysisJson(right))
+    expect(hashAnalysisJson(left)).toBe(hashAnalysisJson(right))
   })
 
   /**
@@ -24,22 +24,22 @@ describe('analysisHash', () => {
    * 快照没写、库里没有运行行），下拉里四档点下去全部失败。
    */
   it('canonicalizes -0 to 0 instead of rejecting a formatting edge', () => {
-    expect(canonicalizeMarketAnalysisJson({ value: -0 })).toBe(canonicalizeMarketAnalysisJson({ value: 0 }))
-    expect(hashMarketAnalysisJson({ value: -0 })).toBe(hashMarketAnalysisJson({ value: 0 }))
+    expect(canonicalizeAnalysisJson({ value: -0 })).toBe(canonicalizeAnalysisJson({ value: 0 }))
+    expect(hashAnalysisJson({ value: -0 })).toBe(hashAnalysisJson({ value: 0 }))
   })
 
   it('rejects the values JSON cannot represent, and names the path', () => {
-    expect(() => canonicalizeMarketAnalysisJson({ value: Number.NaN })).toThrow('analysis-invalid-output-schema')
-    expect(() => canonicalizeMarketAnalysisJson({ value: Number.POSITIVE_INFINITY })).toThrow('analysis-invalid-output-schema')
+    expect(() => canonicalizeAnalysisJson({ value: Number.NaN })).toThrow('analysis-invalid-output-schema')
+    expect(() => canonicalizeAnalysisJson({ value: Number.POSITIVE_INFINITY })).toThrow('analysis-invalid-output-schema')
     // 只说一个码，事后要翻多久日志才找得到是哪条读数——路径与值必须一起带出来。
-    expect(() => canonicalizeMarketAnalysisJson({ facts: [{ unit: Number.NaN }] }))
+    expect(() => canonicalizeAnalysisJson({ facts: [{ unit: Number.NaN }] }))
       .toThrow(/analysis-invalid-output-schema:facts\[0\]\.unit=NaN/u)
   })
 
   /** 显式写成 `undefined` 的字段与「没这个字段」在 JSON 里是同一件事：哈希只认落库后能读到的形状。 */
   it('drops fields written as undefined, exactly like persistence does', () => {
-    expect(canonicalizeMarketAnalysisJson({ unit: undefined, value: 1 }))
-      .toBe(canonicalizeMarketAnalysisJson({ value: 1 }))
+    expect(canonicalizeAnalysisJson({ unit: undefined, value: 1 }))
+      .toBe(canonicalizeAnalysisJson({ value: 1 }))
   })
 
   it('builds the same idempotency key for semantically identical inputs', () => {

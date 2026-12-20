@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
-import { buildAnalysisSnapshotHash } from './analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 
 /**

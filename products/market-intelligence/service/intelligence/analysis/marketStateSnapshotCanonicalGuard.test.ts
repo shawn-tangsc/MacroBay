@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { canonicalizeMarketAnalysisJson } from './analysisHash'
+import { canonicalizeAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { projectCrossAsset } from '../public-query/crossAssetFactProjection'
 
 /**
@@ -45,7 +45,7 @@ function canonicalOf(snapshotForRange: CrossAssetSnapshot): string {
   const facts: never[] = []
   const caveats = new Set<string>()
   projectCrossAsset(new Map([['24h', snapshotForRange]]), AS_OF, facts as never, caveats, {})
-  return canonicalizeMarketAnalysisJson({ facts, caveats: [...caveats] })
+  return canonicalizeAnalysisJson({ facts, caveats: [...caveats] })
 }
 
 describe('市场状态的事实集合必须先能过 hash', () => {
@@ -87,9 +87,9 @@ describe('市场状态的事实集合必须先能过 hash', () => {
       value: Number.NaN, unit: 'percent', sourceId: 's', sourceLabel: 's', observedAt: AS_OF,
       asOf: AS_OF, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: null
     }]
-    expect(() => canonicalizeMarketAnalysisJson({ facts })).toThrow(/invalid-output-schema:facts\[0\]\.value=NaN/u)
+    expect(() => canonicalizeAnalysisJson({ facts })).toThrow(/invalid-output-schema:facts\[0\]\.value=NaN/u)
     facts[0]!.value = 1.23
-    expect(() => canonicalizeMarketAnalysisJson({ facts })).not.toThrow()
+    expect(() => canonicalizeAnalysisJson({ facts })).not.toThrow()
   })
 
   it('treats an explicit undefined as absent, because that is what the stored row will say', () => {
@@ -98,12 +98,12 @@ describe('市场状态的事实集合必须先能过 hash', () => {
     // 但**别因此就写 undefined**：读者看到的是落库后的形状，写成 undefined 只是让本地与库里两样。
     const withKey = [{ factId: 'f', value: 1, observedAt: undefined }]
     const withoutKey = [{ factId: 'f', value: 1 }]
-    expect(canonicalizeMarketAnalysisJson({ facts: withKey })).toBe(canonicalizeMarketAnalysisJson({ facts: withoutKey }))
+    expect(canonicalizeAnalysisJson({ facts: withKey })).toBe(canonicalizeAnalysisJson({ facts: withoutKey }))
   })
 
   it('normalises negative zero, the boundary value that killed every dropdown run on 2026-12-07', () => {
     // `-0` 与 `0` 在 `Object.is` 下不同、在 JSON 里相同：读数经取负/四舍五入很容易得到 -0，
     // 把它当成「输出结构不合规」会让整条分析在冻结这一步死掉（快照一个字节没写、库里无运行行）。
-    expect(canonicalizeMarketAnalysisJson({ value: -0 })).toBe(canonicalizeMarketAnalysisJson({ value: 0 }))
+    expect(canonicalizeAnalysisJson({ value: -0 })).toBe(canonicalizeAnalysisJson({ value: 0 }))
   })
 })

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from './analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from './analysisRunService'
 import { createAnalysisFailedRunReader } from './analysisFailedRunRead'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'

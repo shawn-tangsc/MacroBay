@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
 import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'

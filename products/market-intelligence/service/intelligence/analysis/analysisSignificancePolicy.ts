@@ -1,5 +1,5 @@
 import type { AnalysisPhase } from '@capabilities/briefing/browser'
-import { hashMarketAnalysisJson } from './analysisHash'
+import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { decideBudget, type BudgetDecision, type DailyQuota } from '@platform/ai/analysis-run/run/budgetPolicy'
 import { isScheduledSlotTriggerKey, slotForTriggerKey, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { slotDedupeDay } from '@capabilities/market-open'
@@ -79,7 +79,7 @@ export type SignificanceEvaluationInput = Readonly<{
 export function significanceChangeHash(signals: readonly SignificanceSignal[]): string {
   // Content only: no `asOf`, so the same movement keeps the same hash across ticks and the
   // ledger's (group, triggerKey, changeHash) dedupe holds.
-  return hashMarketAnalysisJson(signals
+  return hashAnalysisJson(signals
     .map(signal => [signal.kind, signal.eventKey, signal.metric, signal.previousValue, signal.value])
     .sort((left, right) => left.join('\u0000').localeCompare(right.join('\u0000'))))
 }

@@ -23,7 +23,7 @@ import {
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
 import { legsFromPredictionPayload } from './predictionPayloadLegs'
-import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'
+import { canonicalizeAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
 import {
@@ -497,4 +497,4 @@ function insertLedgerEntry(database: MarketAnalysisSqlite['database'], value: Pr
   )
 }
 function exists(sqlite: MarketAnalysisSqlite, table: string, id: string): boolean { return Boolean(sqlite.database.prepare(`select 1 from ${table} where id=?`).get(id)) }
-function json(value: unknown): string { return canonicalizeMarketAnalysisJson(value) }
+function json(value: unknown): string { return canonicalizeAnalysisJson(value) }

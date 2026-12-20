@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildAnalysisIdempotencyKey } from './analysisHash'
+import { buildAnalysisIdempotencyKey } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from './analysisRunService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { buildAnalysisSnapshotHash } from './analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 
 const asOf = '2026-09-27T00:00:00.000Z'

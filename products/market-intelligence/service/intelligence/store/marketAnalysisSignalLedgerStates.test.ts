@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { projectSignalAnalysisStates } from '../analysis/signalAnalysisState'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 

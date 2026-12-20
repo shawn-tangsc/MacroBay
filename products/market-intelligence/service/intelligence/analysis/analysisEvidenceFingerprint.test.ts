@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAnalysisSnapshotHash, buildEvidenceFingerprint } from './analysisHash'
+import { buildAnalysisSnapshotHash, buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 
 /**
  * 两个指纹回答两个问题（R37 §9.2）：

@@ -3,7 +3,7 @@ import { createJobRuntime } from '@platform/jobs'
 import type { EventGroup } from '@capabilities/briefing/browser'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
-import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest } from './requestInitialMarketAnalysis'
 

@@ -8,7 +8,7 @@ import { createJobRuntime } from '@platform/jobs'
 import type { JobHandler } from '@platform/jobs'
 
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import { buildEvidenceFingerprint } from '../analysis/analysisHash'
+import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
 import {
   buildMarketAnalysisVerificationObservations,
@@ -255,7 +255,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
         sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' as const
       }
       runtime.repository.appendEventGroup(eventGroup)
-      const { buildAnalysisSnapshotHash: hash } = await import('../analysis/analysisHash')
+      const { buildAnalysisSnapshotHash: hash } = await import('@platform/ai/analysis-run/freeze/hash')
       const { createAnalysisRunService: createRuns } = await import('../analysis/analysisRunService')
       const snapshotHash = hash(snapshot)
       runtime.repository.appendSnapshot({ ...snapshot, snapshotHash })
@@ -300,7 +300,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({ handlerId: 'market-intelligence.freezeMarketAnalysisSnapshot', payload: expect.objectContaining({ eventGroupId: 'mi-eg-existing', analysisPhase: 'initial' }) }))
       expect(existing).toBeUndefined()
       const snapshot = { id: 'mi-es-retry', schemaVersion: 1 as const, eventGroupId: 'mi-eg-existing', asOf: '2026-09-28T00:01:00.000Z', dataCutoff: '2026-09-28T00:01:00.000Z', profileId: 'crypto-market-analysis-v1' as const, facts: [], missingDomains: [], caveats: [], evidenceRefs: [], sourceHealth: [], createdAt: '2026-09-28T00:01:00.000Z', policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' as const }
-      const { buildAnalysisSnapshotHash } = await import('../analysis/analysisHash')
+      const { buildAnalysisSnapshotHash } = await import('@platform/ai/analysis-run/freeze/hash')
       const { createAnalysisRunService } = await import('../analysis/analysisRunService')
       const snapshotHash = buildAnalysisSnapshotHash(snapshot)
       runtime.repository.appendSnapshot({ ...snapshot, snapshotHash })

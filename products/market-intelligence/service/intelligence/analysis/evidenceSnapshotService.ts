@@ -1,6 +1,6 @@
 import type { EvidenceSnapshot, MarketAnalysisContextAvailable, SnapshotTrigger } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from './analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { computeSnapshotChange } from './snapshotChange'
 
 export type EvidenceSnapshotService = Readonly<{

@@ -7,7 +7,7 @@ import type {
 } from '@capabilities/briefing/browser'
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from './analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'
 import { toSummaryParagraphs } from '@capabilities/intelligence'

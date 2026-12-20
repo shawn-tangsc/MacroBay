@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
-import { buildEvidenceFingerprint } from './analysisHash'
+import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

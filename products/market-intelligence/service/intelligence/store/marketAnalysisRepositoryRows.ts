@@ -17,7 +17,7 @@ import {
 import {
   ANALYSIS_KIND_INVALID_ERROR, ANALYSIS_KIND_MISSING_ERROR, analysisKindOf, isAnalysisKind, type AnalysisKind
 } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash, snapshotHashInput } from '../analysis/analysisHash'
+import { buildAnalysisSnapshotHash, snapshotHashInput } from '@platform/ai/analysis-run/freeze/hash'
 
 /**
  * 一行存储记录与一条领域记录之间的换算，以及「这个记录根本说不出口」的拒绝。

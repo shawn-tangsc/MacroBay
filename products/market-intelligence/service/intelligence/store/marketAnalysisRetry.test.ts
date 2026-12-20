@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import { signalModuleIdOfTriggerKey } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
+import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 
 const asOf = '2026-11-06T10:00:00.000Z'

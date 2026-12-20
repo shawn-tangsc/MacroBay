@@ -1,11 +1,11 @@
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { AnalysisChange } from '../analysis/eventGroupService'
-import { hashMarketAnalysisJson } from '../analysis/analysisHash'
+import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import {
   decideItemTriggerSeverity, isNewsSeveritySource, readLatestNewsSentiment
 } from '@capabilities/intelligence'
 import { readString, resolveItemDomain, safeJson } from './analysisRuntimePayload'
-import type { PersistedNewsItemRead, PersistedNewsItemReader } from '../store/persistedNewsItemReader'
+import type { PersistedNewsItemRead, PersistedNewsItemReader } from '@capabilities/intelligence'
 
 /**
  * 这次解析是替谁问的。
@@ -129,8 +129,8 @@ export function createAnalysisChangeResolver(deps: Readonly<{
     subject: item.title,
     severity,
     changedFields: ['item'],
-    previousHash: previousRevision ? hashMarketAnalysisJson({ itemId: item.itemId, title: previousRevision.title ?? null, summary: previousRevision.summary ?? null, publishedAt: previousRevision.publishedAt ?? null }) : null,
-    nextHash: hashMarketAnalysisJson({ itemId: item.itemId, title: item.title, summary: item.summary ?? null, publishedAt: item.publishedAt ?? null }),
+    previousHash: previousRevision ? hashAnalysisJson({ itemId: item.itemId, title: previousRevision.title ?? null, summary: previousRevision.summary ?? null, publishedAt: previousRevision.publishedAt ?? null }) : null,
+    nextHash: hashAnalysisJson({ itemId: item.itemId, title: item.title, summary: item.summary ?? null, publishedAt: item.publishedAt ?? null }),
     observedAt: item.detectedAt,
     publishedAt: item.publishedAt ?? null,
     confirmed: item.sourceTrust === 'high' && Boolean(item.publishedAt),
