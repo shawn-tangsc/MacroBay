@@ -4,8 +4,8 @@ import {
   EconomicCalendarEventDetail as CapabilityEconomicCalendarEventDetail
 } from '@capabilities/event-watch/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-import { marketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 
 export { EconomicCalendarEventDetailState } from '@capabilities/event-watch/ui'
 export type {

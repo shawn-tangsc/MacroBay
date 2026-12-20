@@ -358,7 +358,8 @@ it('shows the indicator level for a child and for a parent, and no row when ther
 it('asks for the per-source writes only when it has both identity and period, and renders them apart', async () => {
   vi.resetModules()
   const calls: { metricKey: string; scheduledDate: string }[] = []
-  vi.doMock('../../../shared/ipc/marketCalendarClient', () => ({
+  vi.doMock('@capabilities/event-watch/ui', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@capabilities/event-watch/ui')>()),
     marketCalendarClient: {
       queryEventSourceWrites: async (input: { metricKey: string; scheduledDate: string }) => {
         calls.push(input)
@@ -399,7 +400,7 @@ it('asks for the per-source writes only when it has both identity and period, an
     expect(host.querySelector('[data-source-writes]')).toBeNull()
   } finally {
     await act(async () => root.unmount())
-    vi.doUnmock('../../../shared/ipc/marketCalendarClient')
+    vi.doUnmock('@capabilities/event-watch/ui')
     vi.resetModules()
   }
 })
@@ -410,7 +411,8 @@ it('asks for the per-source writes only when it has both identity and period, an
  */
 it('drops the surprise sentence when the sources disagree on consensus', async () => {
   vi.resetModules()
-  vi.doMock('../../../shared/ipc/marketCalendarClient', () => ({
+  vi.doMock('@capabilities/event-watch/ui', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@capabilities/event-watch/ui')>()),
     marketCalendarClient: {
       queryEventSourceWrites: async (input: { metricKey: string }) => ({
         state: 'available' as const, metricKey: input.metricKey, providerCount: 2, hasRevisionChain: false,
@@ -444,7 +446,7 @@ it('drops the surprise sentence when the sources disagree on consensus', async (
     expect(surprise.textContent).toContain('暂不比较')
   } finally {
     await act(async () => root.unmount())
-    vi.doUnmock('../../../shared/ipc/marketCalendarClient')
+    vi.doUnmock('@capabilities/event-watch/ui')
     vi.resetModules()
   }
 })

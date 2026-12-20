@@ -3,7 +3,7 @@
  * 旧 hook 不传 client 时，仍用产品当前这一个 IPC 客户端。
  */
 import { useCalendarBackfill as useCapabilityCalendarBackfill } from '@capabilities/event-watch/ui'
-import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 
 export { calendarBackfillPoll } from '@capabilities/event-watch/ui'
 export type { CalendarBackfillController, CalendarBackfillItemView } from '@capabilities/event-watch/ui'

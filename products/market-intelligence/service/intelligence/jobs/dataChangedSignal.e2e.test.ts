@@ -35,11 +35,11 @@ import { registerProductIpcEventSender } from '@platform/desktop/ipc/productIpcE
 import {
   INTELLIGENCE_DATA_CHANGED_EVENT,
   parseIntelligenceDataChanged,
+  subscribeIntelligenceDataChanged,
   type IntelligenceDataChangedPayload
 } from '@capabilities/data-sources/browser'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
 import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDataChanged'
-import { subscribeIntelligenceDataChanged } from '../../../desktop/shared/ipc/intelligenceDataChangedClient'
 
 const PRODUCT_ID = 'market-intelligence'
 /** 真渲染层订阅：产品侧把自己的产品 id 绑到平台事件通道上，能力包只认事件名与载荷。 */

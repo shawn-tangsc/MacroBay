@@ -47,7 +47,8 @@ const events = vi.hoisted(() => ({
     counts: { mapped: 85, unmapped: 249, unmappedRows: 833, eventIdentities: 99 }
   })
 }))
-vi.mock('../../shared/ipc/marketCalendarClient', () => ({
+vi.mock('@capabilities/event-watch/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/event-watch/ui')>()),
   // 抽屉同时用着未映射月读：那个读口在这里给「读不到」，不影响这一条要验的东西。
   marketCalendarClient: { ...events, queryUnmappedMonth: async () => ({ state: 'unavailable' as const }) },
   eventIndexReadOf: (value: unknown) => value

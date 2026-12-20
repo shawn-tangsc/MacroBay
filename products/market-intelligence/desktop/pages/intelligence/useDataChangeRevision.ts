@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
 
 import type { PanelId } from '@capabilities/data-sources'
-import type { IntelligenceDataChangedPayload } from '@capabilities/data-sources/browser'
-import { subscribeIntelligenceDataChanged, type IntelligenceDataChangedSubscribe, type ProductEventSubscribe } from '../../shared/ipc/intelligenceDataChangedClient'
+import {
+  subscribeIntelligenceDataChanged,
+  type IntelligenceDataChangedPayload,
+  type IntelligenceDataChangedSubscribe
+} from '@capabilities/data-sources/browser'
+import type { ProductEventSubscribe } from '../../shared/ipc/productsInvoke'
 import { useVisibleInterval } from '../../shared/useVisibleInterval'
 
 /** 兜底轮询的间隔：信号全丢时的最坏陈旧上限（这些数据都是分钟级事实）。 */

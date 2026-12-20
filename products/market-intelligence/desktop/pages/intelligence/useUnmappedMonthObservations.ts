@@ -3,7 +3,7 @@ import {
   useUnmappedMonthObservations as useCapabilityUnmappedMonthObservations,
   type UnmappedMonth, type UnmappedMonthView
 } from '@capabilities/event-watch/ui'
-import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 
 export type { UnmappedMonth }
 

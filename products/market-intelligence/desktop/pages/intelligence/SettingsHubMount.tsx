@@ -9,7 +9,7 @@ import {
 import { derivativesText } from '@capabilities/derivatives/ui'
 
 import { productText } from '../../shared/i18n/productText'
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
+import { intelligenceSourcesClient } from '@capabilities/data-sources/ui'
 import { useSourcesUiRuntime } from '../../settings/intelligence-sources/sourcesUiRuntime'
 
 export type SettingsHubMountProps = Readonly<{

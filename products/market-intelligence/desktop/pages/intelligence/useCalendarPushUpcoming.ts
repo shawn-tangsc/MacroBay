@@ -3,7 +3,7 @@ import {
   useCalendarPushUpcoming as useCapabilityCalendarPushUpcoming, type CalendarPushUpcomingState
 } from '@capabilities/event-watch/ui'
 import { useAnalysisConclusionSendReadiness } from './useAnalysisConclusionSendReadiness'
-import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 
 export type { CalendarPushUpcomingState }
 

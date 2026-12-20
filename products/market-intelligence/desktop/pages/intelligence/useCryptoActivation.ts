@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
+import { intelligenceSourcesClient } from '@capabilities/data-sources/ui'
 import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
 import { type AgentView } from '@capabilities/data-sources'
 import { countAgentGroups } from '@capabilities/data-sources/browser'

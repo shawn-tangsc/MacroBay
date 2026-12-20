@@ -7,7 +7,7 @@
  * 壳不 import 产品、也不替产品加载业务注册。
  */
 import { registerPostAgentDirectory, setPostDetailClient } from '@capabilities/we-media/ui'
-import { createPostRunSourceClient } from '../../../shared/ipc/postRunSourceClient'
+import { createPostRunSourceClient } from '@capabilities/we-media/ui'
 import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 import './zodiacHallDetailDefaults'

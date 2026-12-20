@@ -19,7 +19,8 @@ const spies = vi.hoisted(() => ({
   mappingRules: vi.fn(async (_input?: { locale?: string }) => ({ state: 'unavailable' as const, reasonCode: 'query-unavailable' as const })),
   eventList: vi.fn(async () => ({ state: 'unavailable' as const, reasonCode: 'query-unavailable' as const }))
 }))
-vi.mock('../../shared/ipc/marketCalendarClient', () => ({
+vi.mock('@capabilities/event-watch/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/event-watch/ui')>()),
   marketCalendarClient: { queryCodeTable: spies.codeTable, queryMappingRules: spies.mappingRules,
     queryEventList: spies.eventList, queryValueRevisions: vi.fn() }
 }))

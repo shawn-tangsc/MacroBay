@@ -3,8 +3,8 @@ import {
   CalendarClientsProvider, CalendarDayDetailLayers as CapabilityCalendarDayDetailLayers, CalendarTextProvider
 } from '@capabilities/event-watch/ui'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
-import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 
 export function CalendarDayDetailLayers(props: Parameters<typeof CapabilityCalendarDayDetailLayers>[0]) {
   const resolveText = useProductTextKey()

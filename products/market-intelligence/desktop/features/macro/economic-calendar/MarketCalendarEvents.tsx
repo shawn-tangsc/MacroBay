@@ -4,8 +4,8 @@ import {
   MarketCalendarInspector as CapabilityMarketCalendarInspector
 } from '@capabilities/event-watch/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-import { marketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 
 export { sourceLabel } from '@capabilities/event-watch/ui'
 export type { MarketValueWriteClient } from '@capabilities/event-watch/ui'

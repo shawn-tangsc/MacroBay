@@ -3,7 +3,7 @@ import type { ComponentProps, ReactElement } from 'react'
 import { MiniReleaseCalendarWithPush as CapabilityMiniReleaseCalendarWithPush } from '@capabilities/event-watch/ui'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { useAnalysisConclusionSendReadiness } from './useAnalysisConclusionSendReadiness'
-import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 
 export function MiniReleaseCalendar({
   locale, text, ...rest

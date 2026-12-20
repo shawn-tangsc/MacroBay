@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { syncRunClient } from '../../shared/ipc/syncRunClient'
+import { syncRunClient } from '@capabilities/data-sources/ui'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { SyncRunSection } from '@capabilities/data-sources/ui'
 import { derivativesText } from '@capabilities/derivatives/ui'

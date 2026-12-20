@@ -1,4 +1,4 @@
-import { intelligenceSourcesClient } from '../../../shared/ipc/intelligenceSourcesClient'
+import { intelligenceSourcesClient } from '@capabilities/data-sources/ui'
 
 /**
  * 产品侧把「手动重采这一格的源」接到通用数据源客户端。

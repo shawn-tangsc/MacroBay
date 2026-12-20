@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetAgentView } = vi.hoisted(() => ({ mockGetAgentView: vi.fn() }))
 
-vi.mock('../../shared/ipc/intelligenceSourcesClient', () => ({
+vi.mock('@capabilities/data-sources/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/data-sources/ui')>()),
   intelligenceSourcesClient: { getAgentView: mockGetAgentView }
 }))
 

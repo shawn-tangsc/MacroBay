@@ -3,7 +3,7 @@
  * 旧 hook 不传 client 时，仍用产品当前这一个 IPC 客户端。
  */
 import { useMarketCalendar as useCapabilityMarketCalendar } from '@capabilities/event-watch/ui'
-import { marketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
+import { marketCalendarClient } from '@capabilities/event-watch/ui'
 
 export { marketCalendarReadPolicy } from '@capabilities/event-watch/ui'
 

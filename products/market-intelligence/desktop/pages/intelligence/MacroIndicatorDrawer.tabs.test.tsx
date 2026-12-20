@@ -19,11 +19,11 @@ import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
  * 未映射那条读口用 `vi.mock` 给出，三档各一例：有数据 / 确实为空 / 读不到。
  */
 const unmappedView = vi.hoisted(() => ({ current: { state: 'unavailable' } as unknown as Record<string, unknown> }))
-vi.mock('../../shared/ipc/marketCalendarClient', () => ({
+vi.mock('@capabilities/event-watch/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/event-watch/ui')>()),
   marketCalendarClient: {
     queryUnmappedMonth: async () => unmappedView.current
   },
-  // 其它导出保持原样（类型擦除后不需要实现）。
   unmappedMonthViewOf: () => unmappedView.current
 }))
 
