@@ -1,8 +1,9 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
-import { marketAnalysisValidationPolicy } from './analysisConstants'
-import type { AgentFact } from '@capabilities/briefing/browser'
+import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
+import { analysisOutputValidationPolicy, type AnalysisDomain } from '@capabilities/shared-contracts'
+import type { AgentFact } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from '@capabilities/intelligence'
 import { newsObservedAtText } from '@capabilities/intelligence'
 import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSummary } from '@capabilities/intelligence'
@@ -11,6 +12,12 @@ import { newsQualityCriteria } from '@capabilities/intelligence'
 import { newsInterpretationShapeRule } from '@capabilities/intelligence'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { newsPromptSchemaExample } from '@capabilities/intelligence'
+
+/** 产出字段结构示例的公共策略：语言无关契约来自 shared-contracts，中文方向话术来自平台。 */
+const dshTaskPromptSchemaPolicy = Object.freeze({
+  ...analysisOutputValidationPolicy,
+  ...marketAnalysisDirectionCopy
+})
 
 /**
  * 发给**生肖 bot**的任务消息（用户 2026-12-06：「酉鸡应该有自己的人设，而且它只做自己人设内的任务」）。
@@ -73,7 +80,7 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
     '## 你要交什么',
     '按你自己那份 skill 的写法，把下面这份**冻结证据**写成一份结论，并且只输出一个 JSON 对象（不要 Markdown、不要额外顶层或嵌套字段）。',
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
-    JSON.stringify(analysisPromptSchemaExample(marketAnalysisValidationPolicy)),
+    JSON.stringify(analysisPromptSchemaExample(dshTaskPromptSchemaPolicy)),
     TOP_LEVEL_SIBLING_RULE,
     // 句柄规则属于契约：证据用句柄回引，别抄长 id。
     '**引用方式**：事实用 `factRef`（`f1…fN`）、证据用 `evidenceRefIds`（`e1…eM`），都从下面的证据里抄；'
@@ -125,7 +132,7 @@ function newsTaskMessages(input: Readonly<{
   // 是「本次冻结证据」——163 条事实 + 118 条证据引用全塞进一条。会话又是 append-only、0 次压缩，
   // 于是每跑一条，下一次请求把上一条的 148KB 一起带上（92k → 152k → 209k token）。
   // 只发这条新闻用得上的：触发条目、它自己的证据、有限的盘面读数与日历事实。
-  const allFacts = input.facts as readonly AgentFact[]
+  const allFacts = input.facts as readonly AgentFact<AnalysisDomain>[]
   const triggerFact = allFacts.find(fact =>
     typeof (fact as { factId?: unknown }).factId === 'string' && (fact.factId as string).startsWith('triggered-news:'))
   const slice = selectNewsPromptFacts({
