@@ -5,7 +5,7 @@ import type { SignalWithWindow } from '@products/market-intelligence/service/int
 import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCardPolicy'
 import { createFundingSignFlipSignalQuery, createOpenInterestSignalQuery } from '@capabilities/derivatives/browser'
 import { createEtfFlowAnomalySignalQuery } from '@capabilities/funds-ledger/browser'
-import { createCalendarSignalQuery } from '@capabilities/event-watch/browser'
+import { createCalendarSignalQuery } from '@capabilities/event-watch'
 import type { ModuleSignalProducer as SharedModuleSignalProducer } from '@capabilities/shared-contracts'
 import { createCapitalStablecoinSignalQuery } from '@capabilities/funds-ledger'
 import { createFearGreedSignalQuery } from '@capabilities/sentiment'

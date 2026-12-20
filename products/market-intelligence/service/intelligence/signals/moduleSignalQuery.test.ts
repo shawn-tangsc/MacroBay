@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { isModuleSignal } from '@capabilities/briefing/browser'
 import { withRuleWindow } from '@capabilities/shared-contracts'
 import { createEtfFlowAnomalySignalQuery } from '@capabilities/funds-ledger/browser'
-import { createCalendarSignalQuery } from '@capabilities/event-watch/browser'
+import { createCalendarSignalQuery } from '@capabilities/event-watch'
 import { createFundingSignFlipSignalQuery, createOpenInterestSignalQuery } from '@capabilities/derivatives/browser'
 
 const asOf = '2026-10-31T14:45:00.000Z'
