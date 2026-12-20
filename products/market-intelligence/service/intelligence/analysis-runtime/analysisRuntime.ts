@@ -17,7 +17,7 @@ import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, sett
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { withFearGreedWork } from '@capabilities/sentiment'
-import { formatUnsafeOutputRedaction } from '../analysis/analysisOutputValidator'
+import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from './analysisSessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { analysisModelVocabulary } from './analysisModelVocabulary'

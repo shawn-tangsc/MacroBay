@@ -8,7 +8,7 @@ import {
   parsePlanLines,
   parseSessionOpenChip,
   untracedProseNumber
-} from './analysisSessionDialoguePrototype'
+} from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { sessionOpenQuestions } from '@capabilities/market-open'
 
 /**

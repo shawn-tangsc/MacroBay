@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { createUnsafeOutputGuards } from '@platform/ai/analysis-run/validation/outputRedaction'
-import { validateAnalysisModelOutput } from './analysisOutputValidator'
-import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+import { validateAnalysisModelOutput } from '../analysis-runtime/analysisOutputValidator'
+import { marketAnalysisUnsafeOutputPolicy } from '../analysis-runtime/analysisConstants'
 
 const { containsUnsafeOutput, redactUnsafeOutput } = createUnsafeOutputGuards({
   ...marketAnalysisUnsafeOutputPolicy,

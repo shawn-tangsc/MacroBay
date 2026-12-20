@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { capitalQuietQuestions } from './analysisSessionDialoguePrototype'
+import { capitalQuietQuestions } from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { capitalProfile, sessionProfileOf } from '../analysis-runtime/analysisSessionProfiles'
 import { capitalQuietProfile } from '@capabilities/funds-ledger/browser'
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
 import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
-import { sessionNarrativeBodyOf } from './analysisSessionDialoguePrototype'
+import { sessionNarrativeBodyOf } from '../analysis-runtime/analysisSessionDialoguePrototype'
 
 /**
  * 平静日短版走通（用户 2026-12-08 定：**每天一次分析雷打不动，平静日只是写短**）。

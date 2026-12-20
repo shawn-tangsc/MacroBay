@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { capitalProfile } from '../analysis-runtime/analysisSessionProfiles'
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
 import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
-import { sessionNarrativeBodyOf } from './analysisSessionDialoguePrototype'
+import { sessionNarrativeBodyOf } from '../analysis-runtime/analysisSessionDialoguePrototype'
 
 /**
  * 资金面（未羊）真的能跑成多轮问答（2026-12-06 规格）。

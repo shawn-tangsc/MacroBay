@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
 import { sessionOpenQuestionSet } from '@capabilities/market-open'
-import { calendarEventQuestionSet } from './analysisSessionDialoguePrototype'
+import { calendarEventQuestionSet } from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 
 type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>

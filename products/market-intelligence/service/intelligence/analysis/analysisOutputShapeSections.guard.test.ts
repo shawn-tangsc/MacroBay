@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { analysisOutputShapeSections } from '@capabilities/briefing/browser'
 import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
-import { marketAnalysisValidationPolicy } from './analysisConstants'
+import { marketAnalysisValidationPolicy } from '../analysis-runtime/analysisConstants'
 
 /**
  * 读者看到的「这一块要求哪些键」必须与提示词给模型的那份示例逐字一致。

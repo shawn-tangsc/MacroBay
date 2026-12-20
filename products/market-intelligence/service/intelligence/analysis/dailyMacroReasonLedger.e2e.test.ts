@@ -5,7 +5,7 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { analysisConclusionPushEligible } from '../notifications/analysisConclusionPush'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
-import { analysisSignificancePolicy } from './analysisSignificancePolicy'
+import { analysisSignificancePolicy } from '../analysis-runtime/analysisSignificancePolicy'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 import { analysisLedgerRowForRun as marketAnalysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'

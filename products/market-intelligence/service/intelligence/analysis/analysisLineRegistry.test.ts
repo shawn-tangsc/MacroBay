@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup
 } from '@capabilities/briefing/browser'
-import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
+import type { ValidatedAnalysisModelOutput } from '../analysis-runtime/analysisOutputValidator'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'

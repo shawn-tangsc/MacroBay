@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 // compared, so the term a model is told to use cannot drift from the term the panel can colour.
 // Production code never crosses this boundary in either direction.
 import { analysisConclusionDirectionPolicy } from '@capabilities/briefing/ui'
-import { marketAnalysisValidationPolicy } from './analysisConstants'
+import { marketAnalysisValidationPolicy } from '../analysis-runtime/analysisConstants'
 
 it('tells the model exactly the terms the panel can colour, in the same order', () => {
   expect([...marketAnalysisValidationPolicy.directionTerms])

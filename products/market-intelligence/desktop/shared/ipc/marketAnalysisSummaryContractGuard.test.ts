@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ANALYSIS_SUMMARY_PERSISTED_KEYS } from '@capabilities/briefing/browser'
-import { analysisOutputTopLevelKeys } from '../../../service/intelligence/analysis/analysisOutputValidator'
+import { analysisOutputTopLevelKeys } from '../../../service/intelligence/analysis-runtime/analysisOutputValidator'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS, missingSummaryWhitelistKeys } from '@platform/ai/analysis-run/read/marketAnalysisSummaryWhitelist'
 import { sanitizeSummary } from './marketAnalysisTimelineSanitizers'
 

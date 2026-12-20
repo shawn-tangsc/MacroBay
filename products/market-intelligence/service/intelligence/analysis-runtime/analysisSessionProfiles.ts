@@ -1,4 +1,4 @@
-import type { SessionOpenQuestionId } from '../analysis/analysisSessionDialoguePrototype'
+import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 import { capitalProfile, capitalQuietProfile } from '@capabilities/funds-ledger/browser'
 import { sessionOpenProfile } from '@capabilities/market-open'

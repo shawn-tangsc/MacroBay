@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
 import { sessionOpenQuestionSet } from '@capabilities/market-open'
-import { calendarEventQuestionSet, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
+import { calendarEventQuestionSet, type SessionOpenQuestionId } from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from '../analysis-runtime/analysisSessionProfiles'

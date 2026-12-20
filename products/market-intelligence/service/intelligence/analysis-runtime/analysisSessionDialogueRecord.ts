@@ -3,7 +3,7 @@ import { ANALYSIS_DIRECTION_KEY_OF_TERM, type AnalysisDirectionTerm } from '@cap
 import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
-import { parseSessionOpenChip } from '../analysis/analysisSessionDialoguePrototype'
+import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 
 import { readRunTriggerEvidence } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'

@@ -51,7 +51,7 @@ import {
   isMarketReactionFact,
   marketAnalysisValidationPolicy,
   marketReactionFactCoverageIncomplete
-} from '../analysis/analysisConstants'
+} from './analysisConstants'
 import type { AnalysisLineValidationResult } from '../analysis-runtime/analysisLines'
 import type { AnalysisSessionInput } from '../analysis-runtime/analysisSessionInput'
 import { analysisModelVocabulary } from './analysisModelVocabulary'

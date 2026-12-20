@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
-import { analysisValidationRules, formatMarketAnalysisAcceptanceMarker, validateAnalysisModelOutput } from './analysisOutputValidator'
+import { marketAnalysisUnsafeOutputPolicy } from '../analysis-runtime/analysisConstants'
+import { analysisValidationRules, formatMarketAnalysisAcceptanceMarker, validateAnalysisModelOutput } from '../analysis-runtime/analysisOutputValidator'
 
 describe('analysisOutputValidator', () => {
   it.each([
@@ -584,7 +584,7 @@ describe('analysisOutputValidator', () => {
 
 })
 
-type TestSnapshot = import('./analysisOutputValidator').FrozenAnalysisEvidence & { facts: import('@capabilities/briefing/browser').AgentFact[] }
+type TestSnapshot = import('../analysis-runtime/analysisOutputValidator').FrozenAnalysisEvidence & { facts: import('@capabilities/briefing/browser').AgentFact[] }
 
 function frozenSnapshot(): TestSnapshot {
   // The fixture is wider than the validator's read-only view (it carries source/unit/confidence for

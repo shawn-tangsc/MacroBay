@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis-runtime/analysisSessionDialogueExecution'
 import { dialogueRecordOf } from '../analysis-runtime/analysisSessionDialogueRecord'
-import { composeSessionNarrative } from './analysisSessionDialoguePrototype'
+import { composeSessionNarrative } from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { positioningProfile } from '../analysis-runtime/analysisSessionProfiles'
 
 /**

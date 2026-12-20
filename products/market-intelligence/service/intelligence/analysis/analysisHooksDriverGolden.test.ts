@@ -32,7 +32,7 @@ import {
   isMarketReactionFact,
   marketAnalysisValidationPolicy,
   marketReactionFactCoverageIncomplete
-} from './analysisConstants'
+} from '../analysis-runtime/analysisConstants'
 
 /** buildSnapshot 的读入夹具：与 capability `positioningSnapshot.test.ts` 同一组投影输入。 */
 const snapshotRuntimeData = JSON.parse(readFileSync(

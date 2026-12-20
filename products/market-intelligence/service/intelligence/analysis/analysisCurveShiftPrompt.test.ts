@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ANALYSIS_DIRECTION_TERMS, renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
 import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
-import { calendarEventQuestionSet, ustRatesNarrativeSectionLabels } from './analysisSessionDialoguePrototype'
+import { calendarEventQuestionSet, ustRatesNarrativeSectionLabels } from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { ustRatesProfile } from '@capabilities/macro-research'
 import { sessionProfileIdOf } from '../analysis-runtime/analysisSessionProfiles'
 

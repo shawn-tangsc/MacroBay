@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
-import { buildSessionOpenQuestionMessage, calendarEventQuestions, type SessionOpenQuestion } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, calendarEventQuestions, type SessionOpenQuestion } from '../analysis-runtime/analysisSessionDialoguePrototype'
 import { sessionOpenQuestions } from '@capabilities/market-open'
 import { SESSION_PROFILES } from '../analysis-runtime/analysisSessionProfiles'
 

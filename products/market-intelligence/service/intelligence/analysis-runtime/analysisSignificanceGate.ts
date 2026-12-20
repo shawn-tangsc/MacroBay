@@ -12,7 +12,7 @@ import {
   type SignificanceModuleGateInput
 } from '@platform/ai/analysis-run/run/analysisSignificanceGate'
 import type { ModuleGate } from '@platform/ai/analysis-run/run/analysisModuleGates'
-import { analysisSignificancePolicy, evaluateSignificance } from '../analysis/analysisSignificancePolicy'
+import { analysisSignificancePolicy, evaluateSignificance } from './analysisSignificancePolicy'
 import { moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
 import {
   analysisRunLineOf,
