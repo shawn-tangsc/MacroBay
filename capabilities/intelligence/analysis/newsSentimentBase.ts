@@ -1,0 +1,140 @@
+import type { SourceCatalogReader } from '@capabilities/data-sources'
+import type {
+  AnalysisPromptSpec,
+  AnalysisReadableName,
+  AnalysisReadableNames,
+  AnalysisRunContext,
+  AnalysisTriggerInput,
+  AnalysisTriggerMatch,
+  AnalysisValidateContext,
+  AnalysisValidationVerdict
+} from '@platform/ai/analysis-run/contracts/hooks'
+
+import { INTELLIGENCE_MONKEY_AGENT_ID } from '../agents/roles'
+import type { NewsLanguage } from '../contracts/newsLanguage'
+import { intelligenceAnalysisVocabulary } from './analysisVocabulary'
+import { NEWS_ANALYSIS_PROMPT_VERSION, NEWS_ANALYSIS_SKILL_VERSION } from './newsAnalysisLine'
+import { newsAnalysisSystemContent, newsPromptSchemaExample } from './newsAnalysisPrompt'
+import { newsPromptSlicePolicy } from './newsPromptSlice'
+import { validateNewsInterpretation } from './newsValidation'
+
+/**
+ * intelligence 第 3 批 base 钩子的已实现部分：
+ * `matchTrigger` / `buildPrompt` / `validateOutput`（身份 `intelligence/news/news-sentiment`）。
+ *
+ * `buildSnapshot` 仍走架构师 §4.1.14 的 C 口径补齐前的产品过渡基座：等本能力的
+ * `configureIntelligenceRuntime`（或同形注册函数）接上自有新闻读口后再交。
+ */
+
+export const INTELLIGENCE_NEWS_PROFILE_ID = 'news-sentiment'
+
+type VocabularyFragment = Readonly<Record<string, string>>
+
+const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
+  Object.freeze(Object.fromEntries(
+    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
+  ))
+
+export const newsSentimentReadableNames: AnalysisReadableNames = Object.freeze({
+  metric: localizedZh(intelligenceAnalysisVocabulary.metric),
+  caveat: localizedZh(intelligenceAnalysisVocabulary.caveat)
+})
+
+/**
+ * 触发门闸：只认新闻身份（`analysisKind === 'news'` 或 `news.*` 键，与产品 canonical
+ * 身份表一致）。`signal.news-sentiment.*` 的 canonical 身份是
+ * `intelligence/market/news-sentiment`，不在这里认领。
+ */
+export function matchNewsSentimentTrigger(input: AnalysisTriggerInput): AnalysisTriggerMatch | undefined {
+  const triggerKey = input.triggerKey.trim()
+  const isNews = input.analysisKind === 'news' || triggerKey.startsWith('news.')
+  if (!isNews) return undefined
+  return Object.freeze({
+    capabilityId: 'intelligence',
+    analysisKind: 'news',
+    analysisId: INTELLIGENCE_NEWS_PROFILE_ID,
+    profileId: INTELLIGENCE_NEWS_PROFILE_ID,
+    ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId })
+  })
+}
+
+function sliceSection(): string {
+  return [
+    `只发这条新闻用得上的读数：触发事实、这条新闻自己证据下的全部事实、最新盘面读数最多 ${newsPromptSlicePolicy.maximumMarketFacts} 条、离 asOf 最近的日历事实最多 ${newsPromptSlicePolicy.maximumCalendarFacts} 条（盘面读数正常至少 ${newsPromptSlicePolicy.minimumMarketFacts} 条）。`,
+    `发出去的读数快照期望不超过 ${newsPromptSlicePolicy.expectedMaximumBytes} 字节；读数清单只在第一条消息里出现一次。`,
+    '切片只决定发哪些给模型，校验仍按整份快照判。'
+  ].join('\n')
+}
+
+function profileSection(): string {
+  return [
+    `档位：${INTELLIGENCE_NEWS_PROFILE_ID}（单条新闻解读）`,
+    `提示词版本：${NEWS_ANALYSIS_PROMPT_VERSION}；技能版本：${NEWS_ANALYSIS_SKILL_VERSION}`,
+    `署名角色：${INTELLIGENCE_MONKEY_AGENT_ID}（申猴 · 情报黑市）`,
+    '生产路径是逐问纯文本解读（发生了什么 / 影响哪个市场 / 哪几条读数印证或否证 / 何时失效 / 谁最关心 / 经济影响 / 是否转深评）；结构化回放走同一份输出契约。'
+  ].join('\n')
+}
+
+/** 提示词材料：版本/档位 + 领域规则 + 切片口径 + 输出契约；事实由平台提示词骨架按快照渲染。 */
+export async function buildNewsSentimentPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
+  const language: NewsLanguage = (await input.getLanguage?.()) ?? 'zh-CN'
+  return Object.freeze({
+    profileId: INTELLIGENCE_NEWS_PROFILE_ID,
+    promptVersion: NEWS_ANALYSIS_PROMPT_VERSION,
+    skillVersion: NEWS_ANALYSIS_SKILL_VERSION,
+    outputSchemaVersion: 1,
+    systemRules: Object.freeze([]),
+    sections: Object.freeze([
+      Object.freeze({ id: 'profile', text: profileSection() }),
+      Object.freeze({ id: 'system', text: newsAnalysisSystemContent(language) }),
+      Object.freeze({ id: 'slices', text: sliceSection() })
+    ]),
+    outputContract: JSON.stringify(newsPromptSchemaExample()),
+    readableNames: newsSentimentReadableNames
+  })
+}
+
+/**
+ * 校验器只在算身份行显示名时用目录读口；这份快照目录把事实里已经带有的
+ * `sourceLabel`（仅当它不是内部 id 时）还给身份行。空的读口不是第二份源目录：
+ * 身份行不参与本层的判定结果，真正展示名仍由产品装配注入的目录决定。
+ */
+function snapshotSourceCatalog(snapshot: AnalysisValidateContext['snapshot']): SourceCatalogReader {
+  const labels = new Map<string, string>()
+  for (const fact of snapshot.facts ?? []) {
+    if (fact.sourceLabel && fact.sourceLabel !== fact.sourceId) labels.set(fact.sourceId, fact.sourceLabel)
+  }
+  for (const ref of snapshot.evidenceRefs ?? []) {
+    if (ref.sourceLabel && ref.sourceLabel !== ref.sourceId) labels.set(ref.sourceId, ref.sourceLabel)
+  }
+  return {
+    get: (sourceId: string) => {
+      const displayName = labels.get(sourceId)
+      return displayName === undefined ? undefined : ({ displayName } as never)
+    },
+    list: () => []
+  }
+}
+
+/**
+ * 输出领域校验：只调能力内 `validateNewsInterpretation`（形状/引用/百分数出处），
+ * 不写句式或词表闸。与产品过渡基座返回的 verdict 字段一致。
+ */
+export async function validateNewsSentimentOutput(input: AnalysisValidateContext): Promise<AnalysisValidationVerdict<unknown>> {
+  const language: NewsLanguage = (await input.getLanguage?.()) ?? 'zh-CN'
+  const result = validateNewsInterpretation(JSON.stringify(input.output), input.snapshot as never, {
+    catalog: snapshotSourceCatalog(input.snapshot),
+    timeZone: input.timeZone,
+    proseLanguage: language
+  })
+  if (result.ok) {
+    return Object.freeze({ ok: true, output: result.value, redactions: result.redactions })
+  }
+  return Object.freeze({
+    ok: false,
+    errorCode: result.errorCode,
+    detailCode: result.detail ?? result.rule ?? result.errorCode,
+    ...(result.rule === undefined ? {} : { rule: result.rule }),
+    ...(result.detail === undefined ? {} : { detail: result.detail })
+  })
+}

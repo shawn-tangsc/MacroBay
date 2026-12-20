@@ -4,8 +4,6 @@ import type {
   AnalysisContextCaveat,
   AnalysisContextMetric,
   AnalysisDecisionContext,
-  AnalysisReadableName,
-  AnalysisReadableNames,
   AnalysisRunDecision,
   AnalysisValidateContext
 } from '@platform/ai/analysis-run/contracts/hooks'
@@ -17,6 +15,13 @@ import {
   NEWS_ANALYSIS_PROMPT_VERSION,
   NEWS_ANALYSIS_SKILL_VERSION
 } from './newsAnalysisLine'
+import {
+  INTELLIGENCE_NEWS_PROFILE_ID,
+  buildNewsSentimentPrompt,
+  matchNewsSentimentTrigger,
+  newsSentimentReadableNames,
+  validateNewsSentimentOutput
+} from './newsSentimentBase'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
 import {
   decideNewsSentimentEscalation,
@@ -29,10 +34,10 @@ import {
 /**
  * intelligence（申猴 · 情报黑市）的能力分析钩子贡献（第 2 类，身份 intelligence / news / news-sentiment）。
  *
- * 本文件只交付槽位：触发键声明、可读名词表、上下文缺口与读数指标、新闻领域内容校验、
- * 新闻模块闸（`decideRun`）、新闻档位与多轮对话档位、署名角色。完整基础钩子（matchTrigger/
- * buildPrompt/buildSnapshot/validateOutput）由后续平台接入批次补齐后，装配处用
- * `mergeAnalysisHookSlots` 把同身份的槽位并入基础钩子。
+ * 本文件交付槽位（触发键声明、可读名词表、上下文缺口与读数指标、新闻领域内容校验、
+ * 新闻模块闸 `decideRun`、新闻档位与多轮对话档位、署名角色）与第 3 批 base 的已实现部分
+ * （matchTrigger / buildPrompt / validateOutput，见 `newsSentimentBase.ts`）。
+ * buildSnapshot 等 §4.1.14 C 口径的运行时读口配置接上后补齐，今天由产品过渡基座兜底。
  *
  * 故意留空的槽位：
  * - `selfReview`：复核产品 `analysisSelfReview` 后确认它只有寅虎（恐惧贪婪）六路 legs + 四段的
@@ -47,19 +52,7 @@ export const INTELLIGENCE_NEWS_SIGNAL_TRIGGER_PREFIX = 'signal.news-sentiment.'
 export const INTELLIGENCE_NEWS_MANUAL_TRIGGER_KEY = 'news.manual'
 
 /** 新闻档位 id：与 analysisId / moduleId 同一枚，平台按它解析新闻档位与对话档。 */
-export const INTELLIGENCE_NEWS_PROFILE_ID = 'news-sentiment'
-
-type VocabularyFragment = Readonly<Record<string, string>>
-
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const intelligenceReadableNames: AnalysisReadableNames = Object.freeze({
-  metric: localizedZh(intelligenceAnalysisVocabulary.metric),
-  caveat: localizedZh(intelligenceAnalysisVocabulary.caveat)
-})
+export { INTELLIGENCE_NEWS_PROFILE_ID } from './newsSentimentBase'
 
 const intelligenceContextCaveats: readonly AnalysisContextCaveat[] = Object.freeze(
   Object.keys(intelligenceAnalysisVocabulary.caveat).map(code => Object.freeze({ code }))
@@ -217,7 +210,7 @@ export const intelligenceAnalysisHookContributions = Object.freeze([
           moduleId: 'news-sentiment'
         })
       ]),
-      readableNames: () => intelligenceReadableNames,
+      readableNames: () => newsSentimentReadableNames,
       caveats: () => intelligenceContextCaveats,
       contextMetrics: () => intelligenceContextMetrics,
       contentChecks: intelligenceContentChecks,
@@ -241,6 +234,15 @@ export const intelligenceAnalysisHookContributions = Object.freeze([
         agentId: INTELLIGENCE_MONKEY_AGENT_ID,
         roleKey: 'news-sentiment'
       })
+    }),
+    /**
+     * 第 3 批 base：先交 matchTrigger / buildPrompt / validateOutput 三项；
+     * buildSnapshot 按 §4.1.14 的 C 口径等读口运行时配置接上后再补，由产品过渡基座兜底。
+     */
+    base: Object.freeze({
+      matchTrigger: matchNewsSentimentTrigger,
+      buildPrompt: buildNewsSentimentPrompt,
+      validateOutput: validateNewsSentimentOutput
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])
