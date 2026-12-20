@@ -1,92 +1,157 @@
 /**
  * 推送正文里那句「刚刚触发」的**文案与规则名**（服务端一份，推送专用）。
  *
- * 为什么服务端要有一份：推送正文在服务端拼（`buildAnalysisConclusionBody`），那里拿不到渲染层的
- * `productText`（主进程不许 import 渲染层代码）。这和推送现有的 `建议/避免` 文案同一个先例：
- * **只服务推送**的一小份双语文案。
- *
- * 两处必须一致：规则人名与读数名必须和 `productText` 的 `triggerOrigin.rule` / `.value` 逐字相同，
- * 否则读者在推送里看到的名字和详情里不一样。守卫 `analysisConclusionPushTriggerCopy.test.ts`
- * 逐条比对，缺一个或写错一个字都红——这份表只是**搬运**，不是第二份命名权。
+ * 实现已迁入平台 `platform/ai/analysis-run/run/conclusionPushTriggerCopy`：平台只保留通用句子模板，
+ * 规则名/读数名通过能力可读名词表（`readableNames` 形状）注入。本文件是产品侧绑定壳：
+ * - 规则名取能力公开规则名表（`marketStateRuleNames`、`triggerRuleNames`），并入 `readableNames.rule`；
+ * - 读数名补充表（推送会念到的 `netFlowUsd` / `thresholdPct`）并入 `readableNames.value`；
+ * - 同时合并各能力钩子 `readableNames` 槽位的词表，并构造由能力 `triggerKeys`/`triggerOrigin`
+ *   解析触发来源的 resolver。
  */
-import { marketStateRuleNames } from '@capabilities/market-watch/browser'
-import { triggerReadingNameOf } from '@platform/ai/analysis-run/prompt/triggerBrief'
+import type { AnalysisCapabilityHookContribution, AnalysisCapabilityHooks, AnalysisReadableNames, AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
+import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
+import {
+  analysisConclusionPushTriggerSentences,
+  composePushTriggerSentence as platformComposePushTriggerSentence,
+  type AnalysisPushLanguage,
+  type PushTriggerSentences
+} from '@platform/ai/analysis-run/run/conclusionPushTriggerCopy'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
+import { triggerOriginOf as legacyTriggerOriginOf } from '@capabilities/briefing/browser'
+import { marketStateRuleNames, triggerRuleNames, triggerLineOf } from '@capabilities/market-watch/browser'
 
-export type AnalysisPushLanguage = 'zh-CN' | 'en-US'
+export type { AnalysisPushLanguage, PushTriggerSentences }
 
-export type PushTriggerSentences = Readonly<{
-  /** 规则命中且带读数。 */
-  hit: string
-  /** 规则命中但证据里没有读数：只写规则名 + 数据日，一个数都不补。 */
-  hitNoReadings: string
-  /** 数据修订（同一天的数被改了）。 */
-  revision: string
-  /** 补跑（上次没跑成）。 */
-  retry: string
-  /** 认不出规则名时的**完整句**：不拼「规则未记录」这种半句话。 */
-  hitUnnamed: string
-}>
+type NamesByKey = Record<string, Record<string, string>>
 
+const VALUE_COPY = Object.freeze({
+  'zh-CN': Object.freeze({ netFlowUsd: '净流出', thresholdPct: '阈值' }),
+  'en-US': Object.freeze({ netFlowUsd: 'Net flow', thresholdPct: 'Threshold' })
+})
+
+const ruleNamesByKey: NamesByKey = (() => {
+  const names: NamesByKey = {}
+  for (const [ruleId, name] of Object.entries(marketStateRuleNames)) {
+    names[ruleId] = { 'zh-CN': name.zh, 'en-US': name.en }
+  }
+  for (const language of ['zh-CN', 'en-US'] as const) {
+    for (const [ruleId, name] of Object.entries(triggerRuleNames[language].rule)) {
+      names[ruleId] = { ...(names[ruleId] ?? {}), [language]: name }
+    }
+  }
+  return names
+})()
+
+const valueNamesByKey: NamesByKey = (() => {
+  const names: NamesByKey = {}
+  for (const language of ['zh-CN', 'en-US'] as const) {
+    for (const [key, name] of Object.entries(VALUE_COPY[language])) {
+      names[key] = { ...(names[key] ?? {}), [language]: name }
+    }
+  }
+  return names
+})()
+
+/** 合并各能力钩子贡献的 `readableNames` 槽位（同步结果；异步实现不在同步推送路径里等）。 */
+function hookReadableNames(): AnalysisReadableNames {
+  const merged: Record<string, Record<string, Record<string, string>>> = {}
+  const context = {} as AnalysisRunContext
+  for (const contribution of capabilityAnalysisHookContributions) {
+    const slot = contribution.slots.readableNames
+    if (slot === undefined) continue
+    try {
+      const result = slot(context)
+      if (result instanceof Promise || result === undefined) continue
+      for (const [category, entries] of Object.entries(result)) {
+        merged[category] = { ...(merged[category] ?? {}), ...entries }
+      }
+    } catch {
+      // 可读名读取失败不影响推送命名：还有本包规则名/读数名兜底。
+    }
+  }
+  return merged as AnalysisReadableNames
+}
+
+/** 能力 `readableNames` 形状的推送词表：`rule` 与 `value` 两类补齐钩子尚未提供的规则名/读数名。 */
+export const conclusionPushReadableNames: AnalysisReadableNames = (() => {
+  const fromHooks = hookReadableNames()
+  return Object.freeze({
+    ...fromHooks,
+    rule: Object.freeze({ ...(fromHooks.rule ?? {}), ...ruleNamesByKey }),
+    value: Object.freeze({ ...(fromHooks.value ?? {}), ...valueNamesByKey })
+  })
+})()
+
+const fallbackHookBase: AnalysisCapabilityHooks = {
+  capabilityId: '',
+  analysisKind: '',
+  analysisId: '',
+  matchTrigger: () => undefined,
+  buildPrompt: async () => ({ promptVersion: 'v1', outputSchemaVersion: 1, sections: [] }),
+  buildSnapshot: async () => { throw new Error('conclusion-push-hook-unavailable') },
+  validateOutput: () => ({ ok: true, output: {} })
+}
+
+const hookRegistry = createAnalysisHookRegistry()
+for (const contribution of capabilityAnalysisHookContributions) {
+  const base = (contribution as AnalysisCapabilityHookContribution).base ?? fallbackHookBase
+  hookRegistry.register({
+    ...fallbackHookBase,
+    ...contribution.slots,
+    ...base,
+    capabilityId: contribution.capabilityId,
+    analysisKind: contribution.analysisKind,
+    analysisId: contribution.analysisId
+  })
+}
+
+/**
+ * 推送文案的触发来源分类：优先由能力钩子声明（`triggerKeys`/`triggerOrigin`）解析；
+ * 历史行 `signal.*` 缺 `moduleId` 时不按键前缀反推（落「来源未知」，与旧行为一致）。
+ * 钩子未声明的旧键回落到既有 `triggerOriginOf`，保证零可见变化。
+ */
+export function conclusionPushTriggerOriginOf(
+  input: Readonly<{ triggerKey: string; moduleId?: string | null }>
+): Readonly<{ category: string }> | undefined {
+  if (input.triggerKey.startsWith('signal.') && (input.moduleId === undefined || input.moduleId === null)) return undefined
+  const origin = hookRegistry.triggerOriginOf({ triggerKey: input.triggerKey, moduleId: input.moduleId ?? null })
+  if (origin !== undefined) {
+    // 能力钩子的市场状态类别词是分析档 id；推送标题沿用产品分类词 `marketStatus`。
+    const category = origin.category === 'market-state' ? 'marketStatus' : origin.category
+    return Object.freeze({ category })
+  }
+  const legacy = legacyTriggerOriginOf({ triggerKey: input.triggerKey, moduleId: (input.moduleId ?? null) as never })
+  return legacy === undefined ? undefined : Object.freeze({ category: legacy.category })
+}
+
+/** 能力给的触发句（市场状态等结构化句）：平台拿不到能力模块，由本壳注入。 */
+export function conclusionPushTriggerLineOf(
+  input: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }>,
+  language: AnalysisPushLanguage
+): string | undefined {
+  return triggerLineOf(input, language)
+}
+
+/** 兼容导出：推送触发句文案对象（句子来自平台，规则/读数名来自能力公开表与产品补充表）。 */
 export const analysisConclusionPushTriggerCopy: Readonly<{
   sentences: Readonly<Record<AnalysisPushLanguage, PushTriggerSentences>>
   rule: Readonly<Record<AnalysisPushLanguage, Readonly<Record<string, string>>>>
   value: Readonly<Record<AnalysisPushLanguage, Readonly<Record<string, string>>>>
   ruleUnnamed: Readonly<Record<AnalysisPushLanguage, string>>
 }> = Object.freeze({
-  sentences: Object.freeze({
-    'zh-CN': Object.freeze({
-      hit: '刚刚触发：{rule}在 {day} 那天命中{readings}。',
-      hitNoReadings: '刚刚触发：{rule}在 {day} 那天命中。',
-      revision: '刚刚触发：{rule}在 {day} 那天有数据修订，{label}从 {from} 修到 {to}。',
-      retry: '刚刚触发：{rule}在 {day} 那天的分析上次没跑成，这次补跑。',
-      /**
-       * 认不出规则名时**说完整的话**，不拼「规则未记录」的半成品（2026-12-09 定的口径）。
-       * 这条只在名字表真的漏了某个 id 时出现，守卫会把漏的 id 逐个点出来。
-       */
-      hitUnnamed: '刚刚触发：{day} 那天有一条规则命中{readings}。'
-    }),
-    'en-US': Object.freeze({
-      hit: 'Just triggered: {rule} hit on {day}{readings}.',
-      hitNoReadings: 'Just triggered: {rule} hit on {day}.',
-      revision: 'Just triggered: {rule} had a data revision on {day}; {label} was revised from {from} to {to}.',
-      retry: 'Just triggered: the analysis for {rule} on {day} did not finish last time; this is the retry.',
-      hitUnnamed: 'Just triggered: a rule fired on {day}{readings}.'
-    })
-  }),
-  // 与 productText 的 `triggerOrigin.rule` 逐字一致（守卫比对）。
+  sentences: analysisConclusionPushTriggerSentences,
   rule: Object.freeze({
-    'zh-CN': Object.freeze({
-      'etf-flow-anomaly': 'ETF 净流异常',
-      'funding-sign-flip': '费率符号反转',
-      'macro-surprise': '日历发布偏离',
-      'oi-liquidation-proxy': '持仓骤降（强平嫌疑）',
-      'oi-short-liquidation-proxy': '空头强平嫌疑',
-      'stablecoin-daily-jump': '稳定币单日跳变',
-      'stablecoin-direction-flip': '稳定币流向翻转',
-      'stablecoin-flow-7d': '稳定币 7 日净流',
-      'stablecoin-daily-arrival': '稳定币新数据日到货'
-    }),
-    'en-US': Object.freeze({
-      'etf-flow-anomaly': 'ETF flow anomaly',
-      'funding-sign-flip': 'Funding rate sign flip',
-      'macro-surprise': 'Calendar release surprise',
-      'oi-liquidation-proxy': 'Open interest slide (liquidation proxy)',
-      'oi-short-liquidation-proxy': 'Short liquidation proxy',
-      'stablecoin-daily-jump': 'Stablecoin one-day jump',
-      'stablecoin-direction-flip': 'Stablecoin flow reversal',
-      'stablecoin-flow-7d': 'Stablecoin 7-day net flow',
-      'stablecoin-daily-arrival': 'Stablecoin data-day arrival'
-    })
+    'zh-CN': triggerRuleNames['zh-CN'].rule,
+    'en-US': triggerRuleNames['en-US'].rule
   }),
-  // 与 productText 的 `triggerOrigin.value` 一致（只列推送会念到的那几个）。
-  value: Object.freeze({
-    'zh-CN': Object.freeze({ netFlowUsd: '净流出', thresholdPct: '阈值' }),
-    'en-US': Object.freeze({ netFlowUsd: 'Net flow', thresholdPct: 'Threshold' })
-  }),
-  ruleUnnamed: Object.freeze({ 'zh-CN': '规则未记录', 'en-US': 'Rule not recorded' })
+  value: VALUE_COPY,
+  ruleUnnamed: Object.freeze({
+    'zh-CN': triggerRuleNames['zh-CN'].ruleUnnamed,
+    'en-US': triggerRuleNames['en-US'].ruleUnnamed
+  })
 })
 
-/** 拼一句「刚刚触发」；读不到规则名就用「规则未记录」，绝不印内部 id。 */
+/** 拼一句「刚刚触发」；规则名/读数名来自注入的能力可读名词表。 */
 export function composePushTriggerSentence(input: Readonly<{
   language: AnalysisPushLanguage
   ruleId: string
@@ -95,49 +160,5 @@ export function composePushTriggerSentence(input: Readonly<{
   revision?: Readonly<{ key: string; previous: number; current: number }>
   retry?: boolean
 }>): string | undefined {
-  const { language } = input
-  if (input.dataDay === undefined) return undefined
-  /**
-   * 规则名只从**两处现有名字表**取：子鼠那 12 个由产出线维护（`marketStateRuleNames`），
-   * 其余九条是这份搬运表。**不再回落到「规则未记录」**——那是半句话，读者看不懂。
-   */
-  const rule = marketStateRuleNames[input.ruleId]?.[language === 'zh-CN' ? 'zh' : 'en']
-    ?? analysisConclusionPushTriggerCopy.rule[language][input.ruleId]
-  const sentences = analysisConclusionPushTriggerCopy.sentences[language]
-  const format = (value: number, percent: boolean): string => `${value.toLocaleString()}${percent ? '%' : ''}`
-  /**
-   * 读数名：先查服务侧唯一那份（`triggerReadingNameOf`，与触发摘要同源），再查这份搬运表。
-   * **查不到就返回 `undefined`**，由调用处跳过这一条——原样印 `returnPercent` 就是这次的事故。
-   */
-  const valueName = (key: string): string | undefined =>
-    triggerReadingNameOf(key, language) ?? analysisConclusionPushTriggerCopy.value[language][key]
-  const readings = input.readings.flatMap((reading) => {
-    const label = valueName(reading.key)
-    if (label === undefined) return []
-    const percent = /pct|percent/iu.test(reading.key)
-    return [`${label} ${format(reading.value, percent)}`]
-  })
-  /** 规则名缺失时用完整句（不拼「规则未记录」）：句子照样读通，缺的那一格由守卫点出来。 */
-  if (rule === undefined) {
-    const named = readings.length === 0 ? '' : `，${readings.join('，')}`
-    return sentences.hitUnnamed.replace('{day}', input.dataDay).replace('{readings}', named)
-  }
-  if (input.retry === true) return sentences.retry.replace('{rule}', rule).replace('{day}', input.dataDay)
-  if (input.revision !== undefined) {
-    const percent = /pct|percent/iu.test(input.revision.key)
-    const label = valueName(input.revision.key)
-    if (label !== undefined) {
-      return sentences.revision
-        .replace('{rule}', rule)
-        .replace('{day}', input.dataDay)
-        .replace('{label}', label)
-        .replace('{from}', format(input.revision.previous, percent))
-        .replace('{to}', format(input.revision.current, percent))
-    }
-  }
-  const template = readings.length === 0 ? sentences.hitNoReadings : sentences.hit
-  return template
-    .replace('{rule}', rule)
-    .replace('{day}', input.dataDay)
-    .replace('{readings}', readings.length === 0 ? '' : `，${readings.join('，')}`)
+  return platformComposePushTriggerSentence(input, { readableNames: conclusionPushReadableNames })
 }
