@@ -1,0 +1,218 @@
+{
+  "committed": {
+    "runId": "mi-ar-golden-1",
+    "summary": {
+      "id": "mi-as-golden-1",
+      "schemaVersion": 3,
+      "analysisKind": "market",
+      "analysisRunId": "mi-ar-golden-1",
+      "eventGroupId": "mi-eg-1",
+      "version": 1,
+      "proseLanguage": "zh-CN",
+      "conclusion": {
+        "direction": "bearish",
+        "summary": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。",
+        "change": "较上一次快照，政策路径定价与利率读数出现变化。",
+        "causalChain": "政策路径定价偏紧 → 实际利率维持高位 → 贴现率压制高久期资产 → 因此短期偏空。",
+        "conditions": [
+          "若后续读数显示贴现率预期回落，则本判断失效。"
+        ],
+        "macro": "政策与市场定价：市场定价约 71%，截至 2026-09-25 08:20 UTC；目标区间、SEP 与票型见快照。",
+        "evidenceStrength": "支持证据来自政策路径与利率读数。",
+        "dataGaps": []
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-macro-hike-25-policy-implied-probability-2026-11-04",
+          "statement": "市场对下次会议的概率定价约 71%。",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [
+        {
+          "statement": "实际利率维持高位可能压制高久期资产估值。",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "marketReaction": [],
+      "supportingEvidence": [
+        {
+          "statement": "政策路径定价显示市场偏紧。",
+          "evidenceRefId": "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+        }
+      ],
+      "counterEvidence": [
+        {
+          "statement": "当前缺少部分跨资产读数，传导可能被高估。",
+          "evidenceRefId": "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+        }
+      ],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "贴现率维持高位，风险资产承压。",
+          "conditions": [
+            "政策路径定价保持偏紧。"
+          ],
+          "invalidation": {
+            "kind": "instant",
+            "at": "2026-09-25T08:30:00.000Z",
+            "statement": "若快照时刻之后利率预期回落，则判断失效。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "bearish",
+          "rationale": "政策路径定价偏紧。",
+          "confidence": "medium",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期方向取决于后续读数。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期证据不足。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "nextCatalysts": [
+        {
+          "statement": "关注下次会议与利率读数。",
+          "evidenceRefIds": [
+            "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+          ]
+        }
+      ],
+      "dataCaveats": [
+        "政策路径概率是市场定价，不是官方预期。"
+      ],
+      "evidenceRefs": [
+        "query:policy-path-market:macro:hike-25:policy-implied-probability:2026-09-25T08:20:00.000Z:24"
+      ],
+      "createdAt": "2026-09-25T08:30:00.000Z"
+    },
+    "predictions": [
+      {
+        "id": "mi-pr-golden-2",
+        "schemaVersion": 1,
+        "summaryId": "mi-as-golden-1",
+        "asset": "BTC",
+        "horizonStart": "2026-09-25T08:30:00.000Z",
+        "horizonEnd": "2026-09-25T08:45:00.000Z",
+        "baseCase": "贴现率维持高位，风险资产承压。",
+        "conditions": [
+          "政策路径定价保持偏紧。"
+        ],
+        "nextCatalyst": "关注下次会议与利率读数。",
+        "status": "pending",
+        "verificationDueAt": "2026-09-25T08:45:00.000Z",
+        "createdAt": "2026-09-25T08:30:00.000Z",
+        "invalidation": "若快照时刻之后利率预期回落，则判断失效。"
+      }
+    ],
+    "timeline": {
+      "id": "mi-tl-golden-3",
+      "schemaVersion": 1,
+      "eventGroupId": "mi-eg-1",
+      "analysisRunId": "mi-ar-golden-1",
+      "kind": "analysis",
+      "status": "published",
+      "occurredAt": "2026-09-25T08:30:00.000Z",
+      "summaryRef": "mi-as-golden-1",
+      "safeTitle": "市场分析已生成",
+      "safeExcerpt": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。",
+      "direction": "bearish",
+      "version": 1
+    }
+  },
+  "push": {
+    "notice": {
+      "runId": "mi-ar-golden-1",
+      "triggerKey": "schedule.macro.daily",
+      "bucket": "macro-daily-fallback:mi-eg-1",
+      "moduleId": "ust-rates",
+      "cutoff": "2026-09-25T08:30:00.000Z",
+      "summary": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。",
+      "conclusionDirection": "bearish",
+      "occurredAt": "2026-09-25T08:30:00.000Z"
+    },
+    "request": {
+      "eventTypeId": "market-intelligence.analysis.conclusion",
+      "dedupeVars": {
+        "builder": "template",
+        "vars": {
+          "triggerKey": "schedule.macro.daily",
+          "cutoff": "2026-09-25T08:30:00.000Z"
+        }
+      },
+      "rendered": {
+        "zh-CN": {
+          "title": "🐉 辰龙 · 每日宏观",
+          "reason": "这条提醒来自你正在等的这次分析。",
+          "reasonKind": "internal",
+          "body": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。"
+        },
+        "en-US": {
+          "title": "🐉 Dragon · Daily macro",
+          "reason": "This notice comes from the analysis you were waiting for.",
+          "reasonKind": "internal",
+          "body": "政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。"
+        }
+      },
+      "actions": [],
+      "occurredAt": "2026-09-25T08:30:00.000Z"
+    },
+    "outcome": {
+      "runId": "mi-ar-golden-1",
+      "state": "pushed",
+      "recordedAt": "2026-09-25T08:30:00.000Z"
+    }
+  },
+  "workRecord": {
+    "hallEntries": [
+      {
+        "entry": {
+          "id": "dragon:release-interpretation:mi-eg-1:2026-09-25T08:25:00.000Z",
+          "actor": "dragon",
+          "zodiac": "dragon",
+          "kind": "release-interpretation",
+          "objectKey": "mi-eg-1",
+          "occurredAt": "2026-09-25T08:25:00.000Z",
+          "state": "done",
+          "detailTable": "mi_analysis_summaries",
+          "detailId": "mi-as-golden-1"
+        },
+        "attempt": 1
+      }
+    ],
+    "workLogContent": {
+      "titleParams": {
+        "object": "美债 10Y · 4.15%"
+      },
+      "payload": {
+        "summary": "单日 +2bp\n政策路径与利率读数显示贴现率预期偏高，短期对风险资产偏空。"
+      }
+    }
+  }
+}

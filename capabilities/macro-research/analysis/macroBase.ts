@@ -8,7 +8,6 @@ import type {
   AnalysisValidateContext,
   AnalysisValidationVerdict
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import {
   validateAnalysisOutput,
   type OutputValidatorConfig
@@ -120,7 +119,17 @@ function slicesSection(): string {
     .join('\n')
 }
 
-/** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与输出契约都来自本包与 briefing 公开入口。 */
+/**
+ * 领域输出契约扩展（§4.1.15）：平台 `prompt/buildPrompt` 负责通用字段骨架/共享规则，
+ * 能力只交宏观/利率路径特有的约束，不再整份复制 `analysisPromptSchemaExample`。
+ */
+export const MACRO_RESEARCH_OUTPUT_CONTRACT = [
+  '领域扩展（宏观/利率路径）：',
+  '- 有政策路径事实时，conclusion.macro 必须以「政策与市场定价：」开头，逐项写下次会议日期、概率与档位、24 小时变化、政策目标区间、SEP 中位与会议日、上次票型；概率写水平约数并注明「市场定价」与截至时刻，缺失项写缺口；至少写出一条概率。',
+  '- 可选 divergences：仅当你对某对背离的判断与卡片不同时写，每项 { pairId, stance }；pairId 只能是输入 divergence-<pairId> 事实的 pairId 原文，stance 只能是 diverging 或 not-diverging；不写不算相反。'
+].join('\n')
+
+/** 本能力 base.buildPrompt：档位题面、切片口径、领域导读与领域输出契约扩展都来自本包与 briefing 公开入口。 */
 export async function buildMacroResearchPrompt(input: AnalysisRunContext): Promise<AnalysisPromptSpec> {
   const language = (await input.getLanguage?.()) ?? 'zh-CN'
   return Object.freeze({
@@ -135,7 +144,7 @@ export async function buildMacroResearchPrompt(input: AnalysisRunContext): Promi
       Object.freeze({ id: 'questions', text: questionsSection(language) }),
       Object.freeze({ id: 'slices', text: slicesSection() })
     ]),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: MACRO_RESEARCH_OUTPUT_CONTRACT,
     readableNames: macroResearchReadableNames
   })
 }

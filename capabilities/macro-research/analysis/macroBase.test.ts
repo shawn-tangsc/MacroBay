@@ -10,17 +10,17 @@ import {
   mergeAnalysisHookSlots,
   selectAnalysisCapabilityHookBase
 } from '@platform/ai/analysis-run/run/hookRegistry'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
 import {
   analysisProfileTexts,
   MARKET_ANALYSIS_ERROR_CODES,
   type AgentFact,
   type EvidenceSnapshot
 } from '@capabilities/briefing/browser'
-import { analysisOutputValidationPolicy, MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/shared-contracts'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/shared-contracts'
 
 import {
   buildMacroResearchPrompt,
+  MACRO_RESEARCH_OUTPUT_CONTRACT,
   MACRO_RESEARCH_PROMPT_RULES,
   MACRO_RESEARCH_PROMPT_VERSION,
   MACRO_RESEARCH_SKILL_VERSION,
@@ -187,7 +187,9 @@ describe('macro-research base 钩子：题面与切片', () => {
     expect(spec.promptVersion).toBe(MACRO_RESEARCH_PROMPT_VERSION)
     expect(spec.skillVersion).toBe(MACRO_RESEARCH_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.outputContract).toContain('"conclusion"')
+    expect(spec.outputContract).toBe(MACRO_RESEARCH_OUTPUT_CONTRACT)
+    expect(spec.outputContract).toContain('领域扩展')
+    expect(spec.outputContract).not.toContain('"knownFacts"')
     expect(spec.systemRules).toContain(MACRO_RESEARCH_PROMPT_RULES)
     expect(spec.readableNames).toEqual(macroResearchReadableNames)
     expect(spec.readableNames?.metric?.['us-10y-yield']?.['zh-CN']).toBe('美债 10 年期收益率')
@@ -207,7 +209,8 @@ describe('macro-research base 钩子：题面与切片', () => {
     const spec = await buildMacroResearchPrompt({ ...runContext(), getLanguage: async () => 'en-US' })
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(sections.questions).toContain('What moved?')
-    expect(spec.outputContract).toBe(JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)))
+    expect(spec.outputContract).toBe(MACRO_RESEARCH_OUTPUT_CONTRACT)
+    expect(spec.outputContract).not.toContain('"transmissionHypotheses"')
     expect(spec.outputSchemaVersion).toBe(MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion)
   })
 })
