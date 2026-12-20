@@ -1,6 +1,10 @@
-import type { AgentFact, EvidenceSnapshot, SnapshotChange, SnapshotFactChange } from '@capabilities/briefing/browser'
-import { readableAnalysisFactValue, readableAnalysisName, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '@capabilities/briefing/browser'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import type { AgentFact, EvidenceSnapshot, SnapshotChange, SnapshotFactChange } from '../contracts/analysisEvidence'
+import {
+  readableAnalysisFactValue,
+  readableAnalysisName,
+  type MarketAnalysisReadableLocale,
+  type MarketAnalysisReadableNames
+} from '../contracts/analysisReadableText'
 
 /**
  * Policy for the frozen "what changed" record on a snapshot.
@@ -18,10 +22,10 @@ export const snapshotChangePolicy = Object.freeze({
 })
 
 /** Builds the change record for `current`, given the predecessor in the same event group. */
-export function computeSnapshotChange(input: Readonly<{
-  current: Pick<EvidenceSnapshot, 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs'>
-  previous?: Pick<EvidenceSnapshot, 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs'> & { change?: SnapshotChange }
-}>): SnapshotChange {
+export function computeSnapshotChange<TDomain extends string = string>(input: Readonly<{
+  current: Pick<EvidenceSnapshot<TDomain>, 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs'>
+  previous?: Pick<EvidenceSnapshot<TDomain>, 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs'> & { change?: SnapshotChange<TDomain> }
+}>): SnapshotChange<TDomain> {
   if (!input.previous) {
     return {
       sequence: snapshotChangePolicy.emptySequence,
@@ -38,10 +42,10 @@ export function computeSnapshotChange(input: Readonly<{
   // 舆情事实每轮都会随窗口整体替换：把它们算进 change，结论的「本次变化」就会被几十条
   // 新闻的进/出淹没，真正的行情变化反而被挤到 200 条上限之外。舆情本身仍在 facts 里，模型
   // 照样会读到；change 只回答「市场数据动了什么」。
-  const changeable = (fact: AgentFact): boolean => fact.metric !== 'news-sentiment'
+  const changeable = (fact: AgentFact<TDomain>): boolean => fact.metric !== 'news-sentiment'
   const previousFacts = new Map(input.previous.facts.filter(changeable).map(fact => [fact.factId, fact]))
   const currentFacts = new Map(input.current.facts.filter(changeable).map(fact => [fact.factId, fact]))
-  const factChanges: SnapshotFactChange[] = []
+  const factChanges: SnapshotFactChange<TDomain>[] = []
   for (const [factId, fact] of currentFacts) {
     const before = previousFacts.get(factId)
     if (!before) factChanges.push(changedFact('added', fact, undefined))
@@ -85,9 +89,9 @@ export function computeSnapshotChange(input: Readonly<{
  *
  * `change.facts` 已经按 `maximumFactChanges` 截断过：没印给模型看的第 201 条不在这里，截断行为不变。
  */
-export function printedChangeValuePairs(
-  change: SnapshotChange,
-  names: MarketAnalysisReadableNames = analysisModelVocabulary,
+export function printedChangeValuePairs<TDomain extends string>(
+  change: SnapshotChange<TDomain>,
+  names: MarketAnalysisReadableNames,
   locale: MarketAnalysisReadableLocale = 'zh-CN'
 ): readonly string[] {
   const printed: string[] = []
@@ -101,14 +105,14 @@ export function printedChangeValuePairs(
 }
 
 /** True when the snapshot carries no difference against its predecessor. */
-export function isUnchangedSnapshot(change: SnapshotChange): boolean {
+export function isUnchangedSnapshot<TDomain extends string>(change: SnapshotChange<TDomain>): boolean {
   return change.facts.length === 0 && change.missingDomainsAdded.length === 0 && change.missingDomainsRemoved.length === 0 &&
     change.caveatsAdded.length === 0 && change.caveatsRemoved.length === 0 &&
     change.evidenceRefsAdded.length === 0 && change.evidenceRefsRemoved.length === 0
 }
 
 /** The snapshot fields the change comparison reads. */
-export type SnapshotComparisonInput = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs'> & { change?: SnapshotChange }
+export type SnapshotComparisonInput<TDomain extends string = string> = Pick<EvidenceSnapshot<TDomain>, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs'> & { change?: SnapshotChange<TDomain> }
 
 /**
  * Returns the snapshot with a usable change record.
@@ -117,11 +121,11 @@ export type SnapshotComparisonInput = Pick<EvidenceSnapshot, 'id' | 'eventGroupI
  * immutable predecessor in `previousSnapshots`. The stored record always wins, so a
  * snapshot is never re-described differently from what was published.
  */
-export function withSnapshotChange<T extends SnapshotComparisonInput>(
+export function withSnapshotChange<TDomain extends string, T extends SnapshotComparisonInput<TDomain>>(
   snapshot: T,
-  previousSnapshots: readonly SnapshotComparisonInput[]
-): T & { change: SnapshotChange } {
-  if (snapshot.change) return snapshot as T & { change: SnapshotChange }
+  previousSnapshots: readonly SnapshotComparisonInput<TDomain>[]
+): T & { change: SnapshotChange<TDomain> } {
+  if (snapshot.change) return snapshot as T & { change: SnapshotChange<TDomain> }
   const predecessor = previousSnapshots
     .filter(candidate => candidate.eventGroupId === snapshot.eventGroupId && candidate.id !== snapshot.id && candidate.createdAt <= snapshot.createdAt)
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
@@ -140,9 +144,9 @@ export function withSnapshotChange<T extends SnapshotComparisonInput>(
  * identifiers and raw integers to copy straight into the published conclusion. Names come from
  * the model vocabulary and values are scaled, so the model can quote what a reader can follow.
  */
-export function describeSnapshotChange(
-  change: SnapshotChange,
-  names: MarketAnalysisReadableNames = analysisModelVocabulary,
+export function describeSnapshotChange<TDomain extends string>(
+  change: SnapshotChange<TDomain>,
+  names: MarketAnalysisReadableNames,
   locale: MarketAnalysisReadableLocale = 'zh-CN'
 ): string {
   if (isUnchangedSnapshot(change)) return 'no-change'
@@ -165,7 +169,7 @@ export function describeSnapshotChange(
   return parts.join('；')
 }
 
-function factLabel(names: MarketAnalysisReadableNames, fact: SnapshotFactChange): string {
+function factLabel<TDomain extends string>(names: MarketAnalysisReadableNames, fact: SnapshotFactChange<TDomain>): string {
   return [
     readableAnalysisName(names, 'domain', fact.domain),
     // The fact's own name wins where it has one: a calendar observation's subject is only its kind
@@ -186,7 +190,11 @@ function factValue(
   return readableAnalysisFactValue(names, metric, value, unit ?? null, locale) ?? 'null'
 }
 
-function changedFact(kind: SnapshotFactChange['kind'], fact: AgentFact, previousValue: string | number | null | undefined): SnapshotFactChange {
+function changedFact<TDomain extends string>(
+  kind: SnapshotFactChange<TDomain>['kind'],
+  fact: AgentFact<TDomain>,
+  previousValue: string | number | null | undefined
+): SnapshotFactChange<TDomain> {
   return {
     factId: fact.factId,
     domain: fact.domain,

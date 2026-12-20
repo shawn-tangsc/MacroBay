@@ -4,20 +4,16 @@
  * 中文词表本身按数据系列归各能力（公开入口导出片段），由产品装配合并；这里不持有任何
  * 领域词、不 import 能力包。
  */
-export type MarketAnalysisReadableKind =
-  | 'domain'
-  | 'metric'
-  | 'subject'
-  | 'eventName'
-  | 'lifecycleState'
-  | 'positioningState'
-  | 'fearGreedBand'
-  | 'comparability'
-  | 'caveat'
-  | 'term'
-
-export type MarketAnalysisReadableLocale = 'zh-CN' | 'en-US'
-export type MarketAnalysisReadableNames = Readonly<Record<MarketAnalysisReadableKind, Readonly<Record<string, string>>>>
+import type {
+  MarketAnalysisReadableKind,
+  MarketAnalysisReadableLocale,
+  MarketAnalysisReadableNames
+} from '@platform/ai/analysis-run/contracts/analysisReadableText'
+export type {
+  MarketAnalysisReadableKind,
+  MarketAnalysisReadableLocale,
+  MarketAnalysisReadableNames
+} from '@platform/ai/analysis-run/contracts/analysisReadableText'
 export type MarketAnalysisVocabularyFragment = Readonly<
   Partial<Record<MarketAnalysisReadableKind, Readonly<Record<string, string>>>>
 >

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { computeSnapshotChange, describeSnapshotChange } from './snapshotChange'
+import { computeSnapshotChange, describeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 
 const asOf = '2026-10-07T09:06:14.792Z'
 
@@ -46,7 +47,7 @@ describe('snapshot change display fields', () => {
     })
 
     // `change-1d-usd` is what the model used to copy into the published conclusion.
-    expect(describeSnapshotChange(change)).toBe('资金面 · BTC · ETF 净流入：+2.32 亿美元 → +3.14 亿美元')
+    expect(describeSnapshotChange(change, analysisModelVocabulary)).toBe('资金面 · BTC · ETF 净流入：+2.32 亿美元 → +3.14 亿美元')
   })
 
   it('formats the movement in the prose language, so an English prompt carries no Chinese units', () => {
@@ -55,7 +56,7 @@ describe('snapshot change display fields', () => {
       previous: snapshot([fact({ value: 232_200_000 })])
     })
 
-    const described = describeSnapshotChange(change, undefined, 'en-US')
+    const described = describeSnapshotChange(change, analysisModelVocabulary, 'en-US')
     expect(described).toContain('+$232.2M → +$314.3M')
     expect(described).not.toContain('亿美元')
   })
@@ -69,7 +70,7 @@ describe('snapshot change display fields', () => {
       evidenceRefsAdded: ['evidence-1', 'evidence-2'], evidenceRefsRemoved: []
     }
 
-    const described = describeSnapshotChange(change)
+    const described = describeSnapshotChange(change, analysisModelVocabulary)
     expect(described).toContain('资金面 · 稳定币 · 当前值：2579.71 亿美元 → 2579.39 亿美元')
     expect(described).toContain('新增缺失域：跨资产')
     expect(described).toContain('新增数据限制：缺少市场预期值')
@@ -88,7 +89,7 @@ describe('snapshot change display fields', () => {
       }],
       missingDomainsAdded: [], missingDomainsRemoved: [], caveatsAdded: [], caveatsRemoved: [], evidenceRefsAdded: [], evidenceRefsRemoved: []
     }
-    const described = describeSnapshotChange(change)
+    const described = describeSnapshotChange(change, analysisModelVocabulary)
     expect(described).toContain('宏观 · 9月零售销售(月率) · 生命周期：待公布 → 已公布')
     expect(described).not.toContain('经济指标')
   })
@@ -101,10 +102,10 @@ describe('snapshot change display fields', () => {
       previous: snapshot([fact({ subject: 'economic-indicator', metric: 'lifecycle-state', value: 'released' })])
     })
     expect(change.facts).toEqual([])
-    expect(describeSnapshotChange(change)).toBe('no-change')
+    expect(describeSnapshotChange(change, analysisModelVocabulary)).toBe('no-change')
   })
 
   it('still reports an unchanged snapshot as no-change', () => {    const change = computeSnapshotChange({ current: snapshot([fact({ value: 1 })]), previous: snapshot([fact({ value: 1 })]) })
-    expect(describeSnapshotChange(change)).toBe('no-change')
+    expect(describeSnapshotChange(change, analysisModelVocabulary)).toBe('no-change')
   })
 })

@@ -11,7 +11,7 @@ import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysi
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
-import { describeSnapshotChange } from './snapshotChange'
+import { describeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { analysisSessionPromptRules, type AnalysisSessionBrief } from '@capabilities/market-open'
 import { renderSharedRulesBlock } from '@platform/ai/analysis-run/prompt/sharedRules'
 

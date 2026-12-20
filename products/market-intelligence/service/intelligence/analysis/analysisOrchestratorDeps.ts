@@ -39,7 +39,7 @@ import { resolveTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-ru
 import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 import type { FrozenAnalysisEvidence } from './analysisOutputValidator'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from './snapshotChange'
+import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'

@@ -32,7 +32,7 @@ import {
 } from './marketAnalysisContextQuery'
 import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
-import { computeSnapshotChange } from '../analysis/snapshotChange'
+import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import {
   marketCalendarPublicPolicy,

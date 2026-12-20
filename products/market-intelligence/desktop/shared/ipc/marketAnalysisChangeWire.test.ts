@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 
-import { computeSnapshotChange } from '../../../service/intelligence/analysis/snapshotChange'
+import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { marketAnalysisTimelineClient } from './marketAnalysisTimelineClient'
 
 const asOf = '2026-10-07T09:06:14.792Z'

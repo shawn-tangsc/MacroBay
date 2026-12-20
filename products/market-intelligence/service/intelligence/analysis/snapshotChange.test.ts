@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentFact, AgentEvidenceRef, EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { computeSnapshotChange, isUnchangedSnapshot, snapshotChangePolicy } from './snapshotChange'
+import { computeSnapshotChange, isUnchangedSnapshot, snapshotChangePolicy } from '@platform/ai/analysis-run/freeze/snapshotChange'
 
 const fact = (factId: string, value: string, metric = 'actual'): AgentFact => ({
   factId, domain: 'macro', subject: 'CPI', metric, value, unit: 'percent', sourceId: 'official', sourceLabel: '官方',

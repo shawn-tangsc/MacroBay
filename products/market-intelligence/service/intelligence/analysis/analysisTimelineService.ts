@@ -7,7 +7,7 @@ import { parseSignalEvidence } from '@products/market-intelligence/service/intel
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from '@capabilities/market-open'
 import { signalEvidenceOptions } from '../signals/moduleSignalEvidence'
 import type { AnalysisTriggerNewsResolution } from '@capabilities/intelligence'
-import { withSnapshotChange } from './snapshotChange'
+import { withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { AnalysisRecordReader } from '@platform/ai/analysis-run/store/recordReader'
 import { predictionView, type PredictionView } from '@platform/ai/analysis-run/run/predictionView'

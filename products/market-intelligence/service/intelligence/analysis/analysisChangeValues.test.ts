@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentFact, SnapshotChange } from '@capabilities/briefing/browser'
+import type { AgentFact } from '@capabilities/briefing/browser'
+import type { SnapshotChange } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { changeValuesForPrompt as platformChangeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { computeSnapshotChange, isUnchangedSnapshot, printedChangeValuePairs } from './snapshotChange'
+import { computeSnapshotChange, isUnchangedSnapshot, printedChangeValuePairs } from '@platform/ai/analysis-run/freeze/snapshotChange'
 
-const changeValuesForPrompt = (change: SnapshotChange | undefined, language: 'zh-CN' | 'en-US') =>
+const changeValuesForPrompt = <TDomain extends string>(change: SnapshotChange<TDomain> | undefined, language: 'zh-CN' | 'en-US') =>
   platformChangeValuesForPrompt(change, language, {
     isUnchanged: isUnchangedSnapshot,
     printedValuePairs: (value, locale) => printedChangeValuePairs(value, analysisModelVocabulary, locale)
