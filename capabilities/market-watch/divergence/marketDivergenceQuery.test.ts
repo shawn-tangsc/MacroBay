@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
-import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
+import type { NewsSentimentView } from '@capabilities/intelligence'
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
 
 const asOf = '2026-10-30T12:00:00.000Z'
