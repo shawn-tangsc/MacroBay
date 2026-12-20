@@ -9,7 +9,7 @@ import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/br
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
 
 /**

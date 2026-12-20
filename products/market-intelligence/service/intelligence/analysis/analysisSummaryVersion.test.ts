@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 

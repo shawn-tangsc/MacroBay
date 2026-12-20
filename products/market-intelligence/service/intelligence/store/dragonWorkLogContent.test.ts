@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { dragonWorkLogContentOf, dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 
 /**

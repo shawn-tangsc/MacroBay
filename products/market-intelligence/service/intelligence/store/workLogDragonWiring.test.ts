@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'

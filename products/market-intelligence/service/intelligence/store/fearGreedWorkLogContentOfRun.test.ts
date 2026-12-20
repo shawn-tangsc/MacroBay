@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 
 const T0 = '2026-12-11T05:00:00.000Z'

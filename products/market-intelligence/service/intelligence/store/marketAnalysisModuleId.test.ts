@@ -11,7 +11,7 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
 import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 /**
  * `module_id`（徽记来源）的判据，四象：

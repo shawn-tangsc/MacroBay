@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 const T0 = '2026-12-11T05:00:00.000Z'
 const T1 = '2026-12-11T05:01:00.000Z'

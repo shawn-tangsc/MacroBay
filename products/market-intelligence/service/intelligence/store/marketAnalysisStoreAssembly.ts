@@ -1,4 +1,4 @@
-import type { MarketAnalysisSqlite } from './marketAnalysisSqlite'
+import type { MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createAnalysisIoStore } from './marketAnalysisIoStore'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createAnalysisRetryStore } from '@platform/ai/analysis-run/store/retry'

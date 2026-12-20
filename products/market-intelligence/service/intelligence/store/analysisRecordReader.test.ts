@@ -11,7 +11,7 @@ import type {
 import type { AnalysisKind } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 /**
  * R39 §1.2b / §5 的四条判据（先红后绿，红证在本次提交说明里）：

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 import {
   createWorkLogWritePoints, withWorkLogTransaction, workLogActorForTrigger

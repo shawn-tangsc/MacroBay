@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { SQLITE_BUSY_TIMEOUT_MS } from '@platform/storage/sqlite/openSqliteDatabase'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from './sqlite'
 
 let directory: string | undefined
 afterEach(async () => {

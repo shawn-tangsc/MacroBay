@@ -6,7 +6,7 @@ import { queuedSignalEvidence } from '@products/market-intelligence/service/inte
 import { fundingSignFlipRule, fundingSignFlipSignalsFromHistory } from '../signals/fundingSignFlipSignals'
 import { openInterestSignalRule, openInterestSignalsFromHistory } from '../signals/openInterestSignals'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 /**
  * 戌狗那格的写侧（Chief 2026-12-11）：真库 `agent_hall_work_log` 里 zodiac-dog 的

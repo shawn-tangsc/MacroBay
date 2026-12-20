@@ -1,5 +1,5 @@
 import { parseSignalEvidence, signalEvidenceMemberKeys } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import type { MarketAnalysisSqlite } from './marketAnalysisSqlite'
+import type { MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 type Row = Record<string, unknown>
 

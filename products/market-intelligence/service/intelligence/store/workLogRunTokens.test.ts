@@ -10,7 +10,7 @@ import { beginAgentTask } from '@platform/agent-hall/ai/agentTaskHandle'
 
 import { registerAnalysisRunTaskHandle, clearAnalysisRunTaskHandlesForTests } from '@platform/ai/analysis-run/run/taskHandles'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { createRunLogRecorder } from './marketAnalysisRunLog'
 import { runUsageInputsOf, type RunCallUsage } from '@platform/agent-hall/read/workLogRunTokens'
 
