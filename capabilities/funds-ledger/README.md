@@ -387,8 +387,9 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
 ## 已知不自足与到期条件
 
 - **卡片 CSS 已收回包（`292f40bc7`，2026-12-20）**：`cryptoDashboard.css` 里全部 `.mi-capital-conditions*`
-  （含 `__dialog`）119 条规则、约 250 行，以及 3 颗 `--mi-dashboard-capital-*`（`content-column-gap: 32px`、
-  `content-row-gap: 14px`、`summary-allocation: 10fr`）已整段搬进包内 `ui/capitalConditions.css`；规则/变量声明
+  （含 `__dialog`）118 条规则（117 条顶层 + `@container` 内 1 条 `__content-row`）、约 250 行，以及 3 颗
+  `--mi-dashboard-capital-*`（`content-column-gap: 32px`、`content-row-gap: 14px`、`summary-allocation: 10fr`）
+  已整段搬进包内 `ui/capitalConditions.css`；规则/变量声明
   原样、块内顺序与 `@container (max-width: 899px)` 块保留，产品 `cryptoDashboard.css` 现在 0 条 capital
   选择器。层叠与变量核对后，包内规则自足。
 - **仍由产品页面根提供的页面级变量**（不是资金卡规则，换壳要带上）：`--mi-dashboard-etf-flow-block-gap`、
