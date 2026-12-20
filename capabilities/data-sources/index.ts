@@ -197,3 +197,5 @@ export { readHealth, type SourceHealthReaderDeps, type SourceHealthView } from '
 export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
 
 export { createSourceRuntimeOrchestrator, intelligenceCollectJobId, intelligenceWorkerId, type SourceRuntimeOrchestrator } from './application/sourceRuntimeOrchestrator'
+
+export { enqueueTranslationBatches, type TranslationQueueOwner } from './application/intelligenceTranslationQueue'
