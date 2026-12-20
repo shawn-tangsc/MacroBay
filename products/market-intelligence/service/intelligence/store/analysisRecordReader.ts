@@ -3,7 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
 import { analysisKindOf, type AnalysisKind } from '@capabilities/briefing/browser'
 import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
-import { createAnalysisFailedRunRepository } from './marketAnalysisFailedRunRepository'
+import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
+import { createAnalysisFailedRunRepository } from '@platform/ai/analysis-run/store/failedRunRepository'
 
 /**
  * 读侧唯一的类别过滤入口（R39 §5）。
@@ -62,7 +63,7 @@ function summaryFromRow(row: StoredRow): AnalysisSummary {
 export function createAnalysisRecordReader(database: DatabaseSync): AnalysisRecordReader {
   // 失败运行分页的实现抽在 `marketAnalysisFailedRunRepository`；类别谓词仍只在这里定义，
   // 作为函数传进去——全仓只有这一处写 `analysis_kind` 过滤。
-  const failedRuns = createAnalysisFailedRunRepository(database, kindWhere)
+  const failedRuns = createAnalysisFailedRunRepository(database, kindWhere, marketAnalysisTimelineLimits.pageItems, fromRun)
   function recordForRun(runId: string): AnalysisRecord | undefined {
     const runRow = database.prepare('select * from mi_analysis_runs where id = ?').get(runId) as StoredRow | undefined
     if (!runRow) return undefined

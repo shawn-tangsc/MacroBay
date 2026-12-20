@@ -1,9 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AnalysisRun } from '@capabilities/briefing/browser'
-import type { AnalysisKind } from '@capabilities/briefing/browser'
-import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
-import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
+import type { AnalysisRun } from '../contracts/analysisRun'
+import type { AnalysisKind } from '../contracts/analysisKinds'
 
 /**
  * 失败运行分页（读者要「失败页能看到所有失败」）。
@@ -16,9 +14,9 @@ import { fromRun, type StoredRow } from './marketAnalysisRepositoryRows'
  * 类别谓词不在这里定义：调用方把 `analysisRecordReader` 的唯一一份谓词传进来，保证全仓
  * 只有一处写 `analysis_kind` 过滤。
  */
-export type AnalysisKindClause = (table: string, analysisKind: AnalysisKind) => readonly [string, readonly string[]]
+export type AnalysisKindClause<TKind extends string = AnalysisKind> = (table: string, analysisKind: TKind) => readonly [string, readonly string[]]
 
-export type AnalysisFailedRunPage = Readonly<{ items: readonly AnalysisRun[]; nextCursor: string | null }>
+export type AnalysisFailedRunPage<TRun = AnalysisRun> = Readonly<{ items: readonly TRun[]; nextCursor: string | null }>
 
 /** 失败运行分页的游标：最后一行 `(queued_at, id)` 的 base64url 编码。 */
 function encodeRunCursor(run: Readonly<{ queuedAt: string; id: string }>): string {
@@ -36,16 +34,21 @@ function decodeRunCursor(cursor: string): Readonly<{ queuedAt: string; id: strin
   }
 }
 
-export function createAnalysisFailedRunRepository(
+export function createAnalysisFailedRunRepository<
+  TRun extends Readonly<{ queuedAt: string; id: string }>,
+  TKind extends string = AnalysisKind
+>(
   database: DatabaseSync,
-  kindWhere: AnalysisKindClause
-): Readonly<{ list: (input: Readonly<{ analysisKind: AnalysisKind; cursor?: string | null; limit?: number }>) => AnalysisFailedRunPage }> {
+  kindWhere: AnalysisKindClause<TKind>,
+  pageItems: number,
+  fromRun: (row: Record<string, unknown>) => TRun
+): Readonly<{ list: (input: Readonly<{ analysisKind: TKind; cursor?: string | null; limit?: number }>) => AnalysisFailedRunPage<TRun> }> {
   return {
     list(input) {
       // 页大小与时间轴同一档（50），不新增上限；渲染侧一页只认 70，50 条一定收得下。
       const limit = Number.isSafeInteger(input.limit)
-        ? Math.max(1, Math.min(marketAnalysisTimelineLimits.pageItems, input.limit!))
-        : marketAnalysisTimelineLimits.pageItems
+        ? Math.max(1, Math.min(pageItems, input.limit!))
+        : pageItems
       const [kindClause, kindParameters] = kindWhere('mi_analysis_runs', input.analysisKind)
       const position = input.cursor ? decodeRunCursor(input.cursor) : undefined
       /**
@@ -62,7 +65,7 @@ export function createAnalysisFailedRunRepository(
         parameters.push(position.queuedAt, position.queuedAt, position.id)
       }
       parameters.push(limit + 1)
-      const rows = database.prepare(`select * from mi_analysis_runs where ${filters.join(' and ')} order by queued_at desc, id desc limit ?`).all(...parameters) as StoredRow[]
+      const rows = database.prepare(`select * from mi_analysis_runs where ${filters.join(' and ')} order by queued_at desc, id desc limit ?`).all(...parameters) as Record<string, unknown>[]
       const items = rows.slice(0, limit).map(fromRun)
       const last = items.at(-1)
       return {

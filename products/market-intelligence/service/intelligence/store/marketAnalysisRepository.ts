@@ -39,7 +39,7 @@ import { createSignalLedgerWrites } from './signalLedgerStore'
 import { createWorkLogWritePoints, withWorkLogTransaction } from './workLogWritePoints'
 import { createRunLogRecorder } from '@platform/ai/analysis-run/store/runLog'
 import { runUsageInputsOf } from '@platform/agent-hall/read/workLogRunTokens'
-import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
+import type { AnalysisFailedRunPage } from '@platform/ai/analysis-run/store/failedRunRepository'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
   fromEventGroup, fromLedger, fromRun, fromSnapshot, fromTimeline, requireSummaryAnalysisKind,
