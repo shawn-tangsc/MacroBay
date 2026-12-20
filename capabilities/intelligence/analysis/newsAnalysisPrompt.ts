@@ -39,6 +39,11 @@ const NEWS_FIELD_STRUCTURE_LEAD = '字段结构如下（字符串说明是类型
 /**
  * 新闻领域规则（不含角色声明、输出语言指令、字段结构示例与平台共享规则）：
  * `newsAnalysisSystemContent`（切前结构化消息用）与新 `base.buildPrompt` 的 `systemRules` 共用这一份。
+ *
+ * **逐行**给出（每项一行；两个空串保留切前分组空行）：`systemRules` 逐行原文照搬切前
+ * golden `messages.golden.json` 的 system 第 5–34 行，不改写、不删词、保持拼接顺序，供 S2
+ * 对拍；最后一段五段正文规则由 `newsInterpretationShapeRule` 拆成六行，拼接结果与切前
+ * `newsAnalysisSystemContent` 逐字节一致。
  */
 export function newsSentimentDomainRules(language: NewsLanguage): readonly string[] {
   return [
@@ -58,7 +63,7 @@ export function newsSentimentDomainRules(language: NewsLanguage): readonly strin
     ...newsQualityCriteria(language),
     '',
     // 最终标准文案：五段标题与顺序只有一处（`newsInterpretationTemplate`），卡片与推送读同一份。
-    newsInterpretationShapeRule(language)
+    ...newsInterpretationShapeRule(language).split('\n')
   ]
 }
 
