@@ -28,7 +28,9 @@ const TEMPORARIES: ReadonlyArray<{
   {
     name: 'symbolExposureMatcher 事件形状镜像 → G11-5（intelligence 收口后删）',
     allowed: [
-      'capabilities/intelligence/index.ts'
+      'capabilities/intelligence/index.ts',
+      'capabilities/intelligence/application/intelligenceService.ts',
+      'capabilities/intelligence/application/intelligenceWorkspaceQueries.ts'
     ],
     needle: /symbolExposureMatcher/
   },

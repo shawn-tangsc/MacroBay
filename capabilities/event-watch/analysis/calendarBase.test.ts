@@ -6,7 +6,7 @@ import { eventWatchAnalysisHookContributions } from './hooks'
 import {
   buildCalendarEventPrompt,
   CALENDAR_EVENT_OUTPUT_CONTRACT,
-  calendarEventPromptRules,
+  CALENDAR_EVENT_PROMPT_SYSTEM_RULES,
   CALENDAR_EVENT_PROMPT_VERSION,
   CALENDAR_EVENT_SKILL_VERSION,
   matchCalendarEventTrigger
@@ -62,7 +62,12 @@ describe('event-watch base 钩子：日历发布档的触发认领与提示词',
     expect(spec.promptVersion).toBe(CALENDAR_EVENT_PROMPT_VERSION)
     expect(spec.skillVersion).toBe(CALENDAR_EVENT_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.systemRules).toContain(calendarEventPromptRules)
+    expect(spec.systemRules).toEqual(CALENDAR_EVENT_PROMPT_SYSTEM_RULES)
+    expect(spec.systemRules).toHaveLength(4)
+    expect(spec.systemRules?.[0]).toMatch(/^\*\*权衡的形状是引用\*\*/)
+    expect(spec.systemRules?.[1]).toMatch(/^\*\*marketReaction 只写/)
+    expect(spec.systemRules?.[2]).toMatch(/^nextCatalysts 每条若指向/)
+    expect(spec.systemRules?.[3]).toMatch(/^分析顺序必须是/)
     expect(spec.outputContract).toBe(CALENDAR_EVENT_OUTPUT_CONTRACT)
     expect(spec.outputContract).toContain('领域扩展')
     expect(spec.outputContract).not.toContain('"knownFacts"')

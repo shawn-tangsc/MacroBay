@@ -49,15 +49,19 @@ export const CALENDAR_EVENT_PROMPT_VERSION = '08-macro-calendar@1'
 export const CALENDAR_EVENT_SKILL_VERSION = 'calendar-broadcast-skill-v1'
 
 /**
- * 宏观发布档的提示词领域规则：说要求，不说句式（AGENTS「Constrain AI Output」）。
- * 模型看不到事实时由缺口说明，不在这里造阈值或范本。
+ * 本档的旧领域规则（§4.1.15 ①：带领域名的旧规则退回能力 `systemRules`，平台按旧位置拼回）。
+ *
+ * 从切前 golden `messages.json` 的 system 段逐行对出带领域名的规则段落，**原文照搬、不改写、
+ * 不删词、保持原拼接顺序**：旧 system 第 66、75、78、79 行（1-indexed）——
+ * 权衡引用、marketReaction 准入、nextCatalysts 日历事件键、分析顺序。
+ * 共享骨架、共享硬规则、schema 与通用规则仍归平台渲染层，不在这里重复。
  */
-export const calendarEventPromptRules =
-  '本次是宏观发布解读档。论证区（transmissionHypotheses / supportingEvidence / directions / nextCatalysts）必须引用这场发布的证据；'
-  + '这场发布的实际值、市场预期、前值三条读数都要写进输出（knownFacts 或 marketReaction.factIds），缺哪条就在缺口里写清哪条。'
-  + '没有市场预期时写「缺乏市场预期」，不拿前值、上一期或别的数据顶替预期，也不据此写「超预期」「低于预期」。'
-  + 'nextCatalysts 指向日历上某一场时，calendarEventKey 须逐字照抄输入 facts 里的那条日历事实；不指向具体某一场就不要写这个键。'
-  + '输入里带「读者自己录入的数值」时，引用它必须写明是读者录入，不说成官方发布或市场共识。'
+export const CALENDAR_EVENT_PROMPT_SYSTEM_RULES: readonly string[] = Object.freeze([
+  "**权衡的形状是引用**：只要你在论证里用到舆情（说它支持或相反），就必须带上那条事实的 factRef／evidenceRef 句柄（例如 f22、e2）；只写「舆情偏空」「情绪偏谨慎」而点不到具体哪一条，不算权衡，整份输出会被拒绝。",
+  "**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。",
+  "nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。",
+  "分析顺序必须是：先判断宏观经济日历事件及其实际值、前值、市场预期值的缺口，再判断外部市场反应，然后判断 BTC/ETH 反应，最后结合资金面、情绪、资金费率。conclusion.summary 必须先给出明确判断并写清机制，不得只罗列数据或把字段名当作结论。conclusion.direction 只能取这五个 key：bullish、bearish、range、undecided、mixed；界面会按读者语言取标签，正文里不要再写任何方向标记或段落标签。"
+])
 
 /**
  * 领域输出契约扩展（§4.1.15）：平台 `prompt/buildPrompt` 负责通用字段骨架与共享规则，
@@ -153,7 +157,7 @@ export async function buildCalendarEventPrompt(input: AnalysisRunContext): Promi
     promptVersion: CALENDAR_EVENT_PROMPT_VERSION,
     skillVersion: CALENDAR_EVENT_SKILL_VERSION,
     outputSchemaVersion: 3,
-    systemRules: Object.freeze([calendarEventPromptRules]),
+    systemRules: CALENDAR_EVENT_PROMPT_SYSTEM_RULES,
     sections: Object.freeze(sections),
     outputContract: CALENDAR_EVENT_OUTPUT_CONTRACT,
     readableNames: eventWatchReadableNames

@@ -9,7 +9,7 @@ import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import {
   buildCalendarEventPrompt,
   CALENDAR_EVENT_OUTPUT_CONTRACT,
-  calendarEventPromptRules,
+  CALENDAR_EVENT_PROMPT_SYSTEM_RULES,
   CALENDAR_EVENT_PROMPT_VERSION,
   CALENDAR_EVENT_SKILL_VERSION
 } from './calendarBase'
@@ -123,13 +123,28 @@ describe('S2 切前 golden 夹具（§4.1.15，event-watch）', () => {
     expect(messagesFixture[1]?.content).toContain('"profileId":"crypto-market-analysis-v1"')
   })
 
+  it('systemRules 四段旧领域规则逐字取自切前 golden system 行且保持原拼接顺序', async () => {
+    const spec = await buildCalendarEventPrompt(runContext())
+    const oldLines = messagesFixture[0]?.content.split('\n') ?? []
+    const rules = spec.systemRules ?? []
+    expect(rules).toHaveLength(4)
+    const indexes = rules.map(rule => oldLines.indexOf(rule))
+    expect(indexes.every(index => index >= 0), '每段都必须与切前 golden 行逐字相等').toBe(true)
+    expect(indexes).toEqual([...indexes].sort((left, right) => left - right))
+    expect(rules[0]).toMatch(/^\*\*权衡的形状是引用\*\*/)
+    expect(rules[1]).toMatch(/^\*\*marketReaction 只写/)
+    expect(rules[2]).toMatch(/^nextCatalysts 每条若指向/)
+    expect(rules[3]).toMatch(/^分析顺序必须是/)
+  })
+
   it('base.buildPrompt 交档位/版本/导读/题面/切片/领域规则/词表，outputContract 仅领域扩展', async () => {
     const spec = await buildCalendarEventPrompt(runContext())
     expect(spec.profileId).toBe('calendar-event')
     expect(spec.promptVersion).toBe(CALENDAR_EVENT_PROMPT_VERSION)
     expect(spec.skillVersion).toBe(CALENDAR_EVENT_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(3)
-    expect(spec.systemRules).toContain(calendarEventPromptRules)
+    expect(spec.systemRules).toEqual(CALENDAR_EVENT_PROMPT_SYSTEM_RULES)
+    expect(spec.systemRules).toHaveLength(4)
     expect(spec.readableNames?.metric?.['actual']?.['zh-CN']).toBe('实际值')
     expect(spec.readableNames?.eventName?.['cpi']?.['zh-CN']).toBe('消费者物价指数（CPI）')
     expect(spec.readableNames?.caveat?.['macro-calendar-unavailable']?.['zh-CN']).toBe('经济日历不可用')

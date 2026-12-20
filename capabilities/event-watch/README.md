@@ -212,21 +212,38 @@
   `analysisTimelineBroadcast.ts`（日历播报时间轴行：已发布/复盘尝试两把读口的映射与读取，旧路径为转发壳）、
   `hooks.ts`（能力分析钩子槽位贡献：`triggerKeys` / `readableNames` / `caveats` / `contextMetrics` /
   `contentChecks` / `profiles` / `dialogue` / `agentRole`，manifest 的 `analysis.hooks` 指向它，根入口转出数组；
-  `selfReview` 暂无日历专属实现，生成物由 Agent 框架统一落）、
-  `calendarBase.ts`（base 的 `matchTrigger` / `buildPrompt`）、
+  `selfReview` 暂无日历专属实现，生成物由 Agent 框架统一落；`base` 现含
+  `matchTrigger` / `buildPrompt` / `buildSnapshot` / `buildWorkRecord` / `validateOutput`）、
+  `calendarBase.ts`（base 的 `matchTrigger` / `buildPrompt`：`sections` 收为 guide/profile/questions/slices，
+  `outputContract` 只交领域扩展 `CALENDAR_EVENT_OUTPUT_CONTRACT`；`systemRules` 现为 4 段带领域词的旧规则
+  （权衡引用、marketReaction 准入、nextCatalysts 日历事件键、分析顺序），逐字照搬切前 golden system
+  第 66/75/78/79 行、原序；共享骨架/共享规则/schema/通用规则归平台渲染层，平台按旧位置拼回）、
+  `calendarWorkRecord.ts`（`buildCalendarEventWorkRecord`：W2 能力侧 `base.buildWorkRecord`，只认日历
+  触发/模块，actor `zodiac-ox`、`run:<runId>`、`ox.aiAction`，与切前 `runLogRowFor` 同形）、
   `calendarSnapshot.ts`（base 的 `buildSnapshot`：`configureEventWatchRuntime(ports)` 注入运行时，
   未配置抛 `analysis-read-runtime-unconfigured`；日历域自己投影，宏观其余三路走 macro-research 公开投影，
   反向依赖四域由 `projectOtherDomains` 端口注入，事件证据/新闻窗口走 intelligence 公开入口，
   含 `calendarContextProjection.ts` / `calendarSnapshotSupport.ts` 与产品同输入的 golden 快照）、
   `calendarValidate.ts` / `calendarContentChecks.ts`（base 的 `validateOutput` 与 `selfReview` 槽位：
   平台 `validateAnalysisOutput` 骨架 + 日历发布/事件键规则）、
-  `baseRuntime.test.ts`（运行期断言：base 四方法经 `AnalysisHookRegistry` 合并注册后，触发认领、
+  `__fixtures__/golden/`（S2 切前实跑夹具 `snapshot` / `run` / `messages` / `validateOutput` / `records` /
+  `index`：产品 `buildAnalysisMessages`、`validateAnalysisModelOutput`、`frozenEvidenceForRun`、
+  `marketAnalysisLine.persist`、结论 notifier、`runLogRowFor` 与 `recordDragonHallEntry` 落盘）、
+  `golden.test.ts`（钉住快照哈希、`buildPrompt` 形状、四段旧规则逐字/原序、`validateOutput` 逐项与落库/推送/work record 基线）、
+  `baseRuntime.test.ts`（运行期断言：base 方法经 `AnalysisHookRegistry` 合并注册后，触发认领、
   提示词、快照与输出校验均从能力 base 走通）。
 
 ### `store/`
 
 - `workLogLateRows.ts`：W7 上网取证 / W8 发布解读的晚到工作记录行（标题键取本包角色声明）；
   `workLogStreamLanguage.ts`：流水线语言缓存；`workLogInterpretationBody.ts`：解读正文读取桥。
+- `eventWatchWorkLogWritePoints.ts`：W5 播报 + 启动对账条目补记、W7 上网取证、W8 发布解读出稿的能力侧
+  平台约定写点端口（`eventWatchWorkLogWritePoints`：`broadcastSaved` / `backfillBusinessRows('broadcast', …)` /
+  `webBackfillRecorded` / `interpretationRecorded`）及纯入参构造
+  `buildEventWatchBroadcastWorkRecord` / `buildEventWatchWebBackfillWorkRecord` /
+  `buildEventWatchInterpretationWorkRecord`；全部经 `@platform/agent-hall` 的
+  `recordLateWork` / `hasWorkRecord` / `withWorkLogActivity` 写入，actor 固定 `zodiac-ox`，
+  `moduleId` 用 `CALENDAR_PRODUCT_ID`；旧 `writeWebBackfillRow` / `writeInterpretationRow` 留兼容。
 - `calendarEvidenceTaskRecord.ts`：日历取证任务链（`calendar-evidence:<requestKey>`，阶段 accepted/working/final），
   写事件经平台 `appendVersioned`；productId 用 `CALENDAR_PRODUCT_ID`。
 
@@ -327,8 +344,9 @@
 | 临时件 | 现在为什么存在 | 到期条件 |
 |---|---|---|
 | `derivedReleaseCalendarPort`（G11-3） | parser 已搬进 `macro-research`，端口与注册已删；清单 `allowed: []` | 已到期（保持全仓 0 命中） |
-| `symbolExposureMatcher` 事件形状镜像（G11-5） | `intelligence` 形状还没被正式引用 | 仅 `capabilities/intelligence/index.ts` 允许出现；intelligence 收口后删 |
+| `symbolExposureMatcher` 事件形状镜像（G11-5） | `intelligence` 形状还没被正式引用（judgement 层随 intelligence 包迁入后由 `application/intelligenceService.ts`、`application/intelligenceWorkspaceQueries.ts` 内部读取） | 仅 `capabilities/intelligence/index.ts`、`application/intelligenceService.ts`、`application/intelligenceWorkspaceQueries.ts` 允许出现；intelligence 收口后删 |
 | data-sources 的 `sourceRowAction` 源项动作插槽（E5 后通用 `extraAction`，无日历专用分支） | 承载源项行内动作；data-sources 不认识日历 | 仅 data-sources 的 `SourcesSettingsPane.tsx` / `ProviderDetail.tsx` / `SourceConfigSurface.tsx` / `sourcesUiPorts.ts` 与产品 `sourcesUiRuntime.ts` 允许出现；有通用动作注册表后删插槽 |
+| `CALENDAR_EVENT_PROMPT_SYSTEM_RULES` 4 段旧领域规则原文 | S2 逐字节对拍期间按 §4.1.15 迁移期约定由能力 `systemRules` 原文承载、平台 `buildPrompt` 按旧位置拼回（切前/切后 87 行逐行相等，平台侧剩余 0 行；前提是装配 `promptInputOf` 注入 `extras.profile`/`outputPolicy`/词表） | 平台 S1 收口、产品旧 prompt（`analysisModelPrompt`/`marketAnalysisLine`）退场时随批评估是否仍保留旧骨架原文 |
 
 ## 仍留产品侧（与到期条件）
 
@@ -340,6 +358,7 @@
 | 页面、抽屉组合与挂载位 | `desktop/pages/intelligence/*`（`MacroIndicatorDrawer`、`macroIndicatorDrawerSlots`、`CryptoIntelligenceDashboard`、`calendarDashboardInjectedProps` 等）及产品看板行；日历域 UI（含 `CalendarDayDetailLayers`、`calendarMinicalWithPush`、看板日历卡）的实现已搬进 `ui/`，旧路径为转发壳 | C5/C7 页面迁入能力包/壳后收缩；产品只保留入口与挂载位 |
 | 旧设置入口与旧容器 | `desktop/settings/intelligence-notification/NotificationDrawerScreen.tsx` 日历块、`desktop/settings/intelligence-sources/dashboardSourceModules.ts`（日历格与 `OFFICIAL_CALENDAR_COVERAGE` 旧副本）、`sourcesUiRuntime.ts`（`sourceRowAction` 映射）、data-sources 的 `BusinessSettingsView` 通用展示件 | S9/S10 设置抽屉切换后删旧容器与旧副本；本轮旧屏照常可用 |
 | 日历查询服务的旧路径转发壳 | `service/intelligence/macro-calendar/macroEconomicCalendarQueryService.ts`、`macroCalendarConventionTime.ts`、`macroCalendarReaderProjection.ts` | 所有产品消费方改从 `@capabilities/event-watch` 取后删壳（当前 bootstrap / public-query / policy-path / IPC 仍走旧路径） |
+| 日历 Work record（W5/W7/W8）产品写点与注入 | `products/.../store/workLogWritePoints.ts` 的 `broadcastSaved`、`backfillBusinessRows` 的 broadcast 分支、`webBackfillRecorded`、`interpretationRecorded` 仍由产品实现/注入；`service/wiring/calendarReadings.ts`、`wiring/calendarJobs.ts`、`bootstrap.ts` 仍把产品 `workLogWrites` 传进本包 `wireCalendarBroadcastWorkLog` / `wireMacroCalendarEventInterpretation` / `macroCalendarScheduleJobRuntime`；`calendarEvidenceTaskRecord` 的 `{ database, workLog }` 与 `workLog.setInterpretationBodyReader` 仍由产品装配给；`buildWorkRecord` 尚待装配接进 hooks 驱动 | 殿开发装配批将上述写点改为委托/注入 `eventWatchWorkLogWritePoints`（或删除产品实现），装配须先以平台 `configureWorkRecordRuntime` 配置工作记录存储；Agent 框架把 `base.buildWorkRecord` 接进运行器后，产品 `workLogWritePoints` 的 W5/W7/W8 与 `workLogWrites` 注入随之回收 |
 | 通知事件登记与批准表 | 产品 `product.manifest.ts` / `contracts/notificationEventKeys.ts` / `contracts/notificationApprovals.ts`（`market-intelligence.calendar.*` 等） | 平台/能力注册表接通知事件登记后（C4/C7 侧），事件 id 常量已由 `application/eventWatchIdentity.ts` 收口 |
 | 产品 IPC 客户端旧路径转发壳 | `desktop/shared/ipc/` 下的 `macroEconomicCalendarClient.ts`、`macroCalendarProviderClient.ts`、`macroCalendarBackfillClient.ts`、`marketCalendarClient.ts`、`macroIndicatorClient.ts`、`intelligenceReminderClient.ts`、`calendarBroadcastRetryClient.ts`、`calendarPushUpcomingReadback.ts`、`oxCalendarTaskClient.ts`；以及 `desktop/shared/macroEconomicCalendarConsensusPolicy.ts`、`desktop/shared/i18n/text/settings/macroCalendar.ts` | 实现已迁入 `ui/read/` 与 `i18n/`；旧路径只做转发壳，随旧屏在 S10/S9 退出 |
 | 界面非阻塞备注（2026-12-18） | `MiniReleaseCalendar` 的 `push` 由产品挂载处注入（`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`） | 不传不报错，但会静默没有播报按钮；随挂载位迁移解决 |
