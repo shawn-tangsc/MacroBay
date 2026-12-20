@@ -1,6 +1,6 @@
 import type { JobRunAggregateResult } from '@platform/jobs'
 
-import type {SyncRunAggregateResult, SyncRunAggregateUnavailableReason, SyncRunDailyRow } from '@capabilities/data-sources'
+import type { SyncRunAggregateResult, SyncRunAggregateUnavailableReason, SyncRunDailyRow } from '../contracts/syncRunRecords'
 import { syncRunHandlerCatalog } from './syncRunProjection'
 
 /** The platform's daily rows name a definition; the reader gets the task's own name. */

@@ -39,6 +39,8 @@ capabilities/data-sources/
 ├── schema/                   # 源/记录/层/翻译/安全视图等类型与闭集
 ├── adapters/                 # 通用采集器与 parser 注册表、fixtures
 ├── application/              # 站点级服务与纯逻辑；configView/ 为配置页展示纯件
+├── audit/                    # 同步审计存储/录制与运行日志投影
+├── ipc/                      # 运行日志 IPC 注册
 ├── storage/                  # 内容寻址报文存储
 ├── store/                    # 凭据/运行态/翻译/原始记录落盘实现
 ├── retention/                # 保留期策略与目标
@@ -63,6 +65,7 @@ capabilities/data-sources/
     `intelligenceTranslation*`（缓存/模型/提示词/失败归并）、`contentAddressedPayloads`、
     `barRetentionPolicy`/`rawRecordRetentionPolicy`、`eventTypeNormalizer`、`publishedAtNormalizer`、
     `normalizeRecordParsing`、`revisionResolver`、`sourceStaleness`、`cellEnabledStore`；
+  - 同步审计与运行日志：`createSyncAuditStore`/`withSyncAudit`/`projectSyncRun*`/`registerSyncRunIpc`；
   - 配置/投影纯件：`sourceProjection`、`pipelineHealth`、`sourceViewTypes`、`sourceProjectionInput`、
     `configView/*`（`connectionFailureSentence`、`intelligenceCredentialResultPolicy`、`providerDetailContract`、
     `providerSwitchBlock`、`sourceHealthTone`、`staleReasonLines`、`sourceCadence`、`collectionPolicyLabels`）；
@@ -139,6 +142,14 @@ capabilities/data-sources/
   `legacyTableRetirement.ts`（旧表退役与对账）；
 - `retention/`：`barRetention.ts`（行情 bar 保留期与截止）、`rawRecordRetention.ts`（原始记录保留目标/日志）、
   `retainedStore.ts`（可保留存储形状）、`marketHistoryRetentionJob.ts`（市场历史保留期执行与唯一每日作业注册）。
+
+### `audit/` 与 `ipc/`
+
+- `audit/syncAuditStore.ts`：同步审计落盘（`sync-audit.sqlite`，30 天滚动剪枝，写入只留摘要不存正文/凭据）；
+- `audit/syncAuditRecorder.ts`：IPC 接缝上的审计包装（`withSyncAudit`，按方法登记动作/目标/结果/耗时，写审计失败不阻断原动作）；
+- `audit/syncRunProjection.ts`：平台作业运行记录与同步审计行的投影（任务名/来源/动作/结论/分析单元），任务名与来源标签的字典在同一份；
+- `audit/syncRunAggregation.ts`：平台日汇总行 → 运行日志汇总结果的纯投影；
+- `ipc/registerSyncRunIpc.ts`：运行日志与汇总两个 IPC 方法（`intelligence.syncRuns.list` / `.aggregates`），只读平台运行记录与审计存储。
 
 ### `ui/`（站点页 + 通用展示件）
 

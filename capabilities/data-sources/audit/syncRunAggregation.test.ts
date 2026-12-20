@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { syncRunAggregateDayWindow } from '@capabilities/data-sources'
+import { syncRunAggregateDayWindow } from '../contracts/syncRunRecords'
 import { projectDailyAggregates } from './syncRunAggregation'
 
 const DAY_MS = 86_400_000

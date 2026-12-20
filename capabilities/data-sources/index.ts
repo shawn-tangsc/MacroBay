@@ -152,6 +152,11 @@ export type { MarketHistoryRetentionResult, RetainedStore } from './retention/re
 export { createMarketHistoryRetention, MARKET_HISTORY_RETENTION_JOB_ID, marketHistoryRetentionPolicy, registerMarketHistoryRetentionJob, type MarketHistoryRetentionSummary } from './retention/marketHistoryRetentionJob'
 
 export * from './contracts/syncRunRecords'
+export { createSyncAuditStore, createSyncAuditStoreIfAvailable, syncAuditPolicy, type SyncAuditStore } from './audit/syncAuditStore'
+export { withSyncAudit } from './audit/syncAuditRecorder'
+export { projectDailyAggregates } from './audit/syncRunAggregation'
+export { projectSyncAudit, projectSyncRun, projectSyncRuns, syncRunHandlerCatalog, type SyncRunAnalysisLookup } from './audit/syncRunProjection'
+export { registerSyncRunIpc, type SyncRunAnalysisSource } from './ipc/registerSyncRunIpc'
 
 export { isAcceptedConnectionResult, isAcceptedCredentialSave } from './application/configView/intelligenceCredentialResultPolicy'
 export { credentialVerificationLine, failureSentenceOf, type ConnectionFeedback, type VerificationLineTone } from './application/configView/connectionFailureSentence'
