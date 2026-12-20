@@ -1,6 +1,7 @@
 import type { AnalysisRun } from './analysisRun'
 import type { EvidenceSnapshot } from './analysisEvidence'
 import type { AnalysisOutputRedaction, AnalysisProseLanguage } from './analysisOutput'
+import type { AnalysisContentNote } from '../run/contentNotes'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 export type AnalysisTriggerInput = Readonly<{
@@ -146,6 +147,11 @@ export type AnalysisAgentRole = Readonly<{
 export type AnalysisValidateContext<TOutput = unknown> = AnalysisRunContext & Readonly<{
   snapshot: EvidenceSnapshot
   output: unknown
+  /**
+   * 内容规则问过一轮后仍不合时的第二次校验：为 true 时内容规则改记 `contentNotes`、照常返回 ok，
+   * 由平台/装配把注记并入读者可见的缺口；缺省与第一次一样按内容规则拒收。
+   */
+  settleContent?: boolean
 }>
 
 export type AnalysisValidationVerdict<TOutput = unknown> =
@@ -154,6 +160,8 @@ export type AnalysisValidationVerdict<TOutput = unknown> =
     output: TOutput
     redactions?: readonly AnalysisOutputRedaction[]
     notApplicable?: readonly unknown[]
+    /** 第二次校验（`settleContent: true`）下内容规则产生的注记；第一次校验不应返回。 */
+    contentNotes?: readonly AnalysisContentNote[]
   }>
   | Readonly<{ ok: false; errorCode: string; detailCode: string; rule?: string; detail?: string }>
 

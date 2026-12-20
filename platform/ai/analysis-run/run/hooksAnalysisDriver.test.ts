@@ -107,4 +107,48 @@ describe('hooks-driven analysis run driver', () => {
     const invalid = await driver.validateOutput({ run, frozen: {}, context: {}, raw: 'not-json', settleContent: false })
     expect(invalid).toMatchObject({ ok: false, errorCode: 'analysis-invalid-json' })
   })
+
+  it('forwards settleContent to hooks.validateOutput and keeps contentNotes on the settled verdict', async () => {
+    const seen: Array<boolean | undefined> = []
+    const settleHooks: AnalysisCapabilityHooks = {
+      ...hooks,
+      validateOutput: async input => {
+        seen.push(input.settleContent)
+        return input.settleContent === true
+          ? { ok: true, output: input.output, contentNotes: [{ rule: 'content-rule', detail: 'value' }] }
+          : { ok: false, errorCode: 'content-rejected', detailCode: 'content-rejected', rule: 'content-rule' }
+      }
+    }
+    const registry = createAnalysisHookRegistry()
+    registry.register(settleHooks)
+    const driver = createHooksAnalysisRunDriver(registry, {
+      now: () => asOf,
+      timeZone: () => 'UTC',
+      resolveModelGate: async () => ({ state: 'proceed', model: null }),
+      freezeEvidence: async () => ({ state: 'failed', failureCode: 'unused' }),
+      prepareContext: async () => ({ state: 'failed', errorCode: 'unused' }),
+      snapshotOf: () => snapshot,
+      promptInputOf: () => ({
+        snapshot,
+        language: 'zh-CN',
+        vocabulary,
+        callbacks: {
+          isMarketReactionFact: () => false,
+          marketReactionFactCoverageIncomplete: () => false,
+          calendarEventKeyOfEvidenceRef: () => null
+        }
+      }),
+      validationResultOf: ({ verdict }) => verdict,
+      isRepairable: () => false,
+      isContentRule: () => false,
+      repairMessages: () => [],
+      finalizeValidation: async () => ({ state: 'failed', errorCode: 'unused' }),
+      persist: async () => undefined
+    })
+    const first = await driver.validateOutput({ run, frozen: {}, context: {}, raw: '{}', settleContent: false })
+    expect(first).toMatchObject({ ok: false, errorCode: 'content-rejected', rule: 'content-rule' })
+    const settled = await driver.validateOutput({ run, frozen: {}, context: {}, raw: '{}', settleContent: true })
+    expect(settled).toEqual({ ok: true, output: {}, contentNotes: [{ rule: 'content-rule', detail: 'value' }] })
+    expect(seen).toEqual([false, true])
+  })
 })

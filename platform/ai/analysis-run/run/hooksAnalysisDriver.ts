@@ -124,7 +124,8 @@ export function createHooksAnalysisRunDriver<
         verdict = await hooks.validateOutput({
           ...runContextOf(ports, input.run),
           snapshot: ports.snapshotOf(input.frozen),
-          output: parsed
+          output: parsed,
+          settleContent: input.settleContent === true
         })
       } catch (error) {
         verdict = error instanceof SyntaxError
