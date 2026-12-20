@@ -1,7 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
+import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { calendarEventQuestionSet } from './analysisSessionDialoguePrototype'
-import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
+import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
+
+type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
+  & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>
+const runSessionOpenDialogue = (deps: DialogueInput): ReturnType<typeof runSessionDialogue> =>
+  runSessionDialogue({
+    ...deps,
+    questions: deps.questions ?? sessionOpenQuestionSet,
+    directionTerms: deps.directionTerms ?? ANALYSIS_DIRECTION_TERMS
+  })
 
 /**
  * 盘口五问的编排（用户 17:3x）：Q1→Q5 逐问；Q1/Q2 失败整条失败，Q3/Q4/Q5 失败只缺那段；

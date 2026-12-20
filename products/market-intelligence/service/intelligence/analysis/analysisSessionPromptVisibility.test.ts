@@ -1,8 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
+import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
+import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
-import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
+import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
+
+type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
+  & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>
+const runSessionOpenDialogue = (deps: DialogueInput): ReturnType<typeof runSessionDialogue> =>
+  runSessionDialogue({
+    ...deps,
+    questions: deps.questions ?? sessionOpenQuestionSet,
+    directionTerms: deps.directionTerms ?? ANALYSIS_DIRECTION_TERMS
+  })
 
 /**
  * 题面可见性守卫（用户 2026-12-13 真机截图 + 追问 token）。

@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import { renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
+import { ANALYSIS_DIRECTION_TERMS, renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
+import { sessionOpenQuestionSet } from '@capabilities/market-open'
+import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 import { calendarEventQuestionSet, ustRatesNarrativeSectionLabels } from './analysisSessionDialoguePrototype'
-import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { ustRatesProfile } from '@capabilities/macro-research'
 import { sessionProfileIdOf } from './analysisSessionProfiles'
+
+type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
+  & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>
+const runSessionOpenDialogue = (deps: DialogueInput): ReturnType<typeof runSessionDialogue> =>
+  runSessionDialogue({
+    ...deps,
+    questions: deps.questions ?? sessionOpenQuestionSet,
+    directionTerms: deps.directionTerms ?? ANALYSIS_DIRECTION_TERMS
+  })
 
 /**
  * 曲线/路径触发那档（2026-12-10 真机）：

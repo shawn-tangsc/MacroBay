@@ -3,10 +3,21 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
+import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { calendarEventQuestionSet, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
-import { runSessionOpenDialogue, type SessionDialogueDeps } from './analysisSessionDialogueRun'
+import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from '@platform/ai/analysis-run/prompt/sessionDialogueSlices'
 import { CALENDAR_QUESTION_FAMILIES, calendarEventProfile } from './analysisSessionProfiles'
+
+type SessionDialogueDeps = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
+  & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>
+const runSessionOpenDialogue = (deps: SessionDialogueDeps): ReturnType<typeof runSessionDialogue> =>
+  runSessionDialogue({
+    ...deps,
+    questions: deps.questions ?? sessionOpenQuestionSet,
+    directionTerms: deps.directionTerms ?? ANALYSIS_DIRECTION_TERMS
+  })
 
 /**
  * 用**本机真实库导出的那一档快照**证明 Q2「关键变量」不是空的——词表说过「键都在」，那不算证据。
@@ -53,8 +64,8 @@ async function runSevenQuestions(facts: readonly FixtureFact[], options: Readonl
   const answers: { questionId: SessionOpenQuestionId; text: string; gapReason?: string }[] = []
   const deps: SessionDialogueDeps = {
     invoke: async ({ questionId, messages }) => {
-      asked.push(questionId)
-      prompts.set(questionId, messages.map(message => message.content).join('\n'))
+      asked.push(questionId as SessionOpenQuestionId)
+      prompts.set(questionId as SessionOpenQuestionId, messages.map(message => message.content).join('\n'))
       return { ok: true, text: '按这一问的读数给结论，动作照旧不加仓。' }
     },
     questions: calendarEventQuestionSet,
@@ -62,8 +73,8 @@ async function runSevenQuestions(facts: readonly FixtureFact[], options: Readonl
     language: options.language ?? 'zh-CN',
     snapshotNumbers: [],
     now: () => Date.parse(AS_OF),
-    onGap: (gap) => { gaps.push(gap) },
-    onAnswered: (answer) => { answers.push(answer) }
+    onGap: (gap) => { gaps.push({ ...gap, questionId: gap.questionId as SessionOpenQuestionId }) },
+    onAnswered: (answer) => { answers.push({ ...answer, questionId: answer.questionId as SessionOpenQuestionId }) }
   }
   const result = await runSessionOpenDialogue(deps)
   return { prompts, asked, gaps, answers, result }
