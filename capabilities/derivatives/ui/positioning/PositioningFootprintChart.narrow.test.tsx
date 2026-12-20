@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 import type { FootprintDensityResult } from '@capabilities/derivatives/ui'
 import { PositioningFootprintChart, derivativesText } from '@capabilities/derivatives/ui'
 

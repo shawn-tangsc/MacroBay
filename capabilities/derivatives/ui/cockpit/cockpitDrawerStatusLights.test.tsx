@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { CockpitDrawer, derivativesText, cockpitExtrasUnavailable } from '@capabilities/derivatives/ui'

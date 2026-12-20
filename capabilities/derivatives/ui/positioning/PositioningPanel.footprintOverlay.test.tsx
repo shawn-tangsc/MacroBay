@@ -6,8 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelligencePublicQueryMethods'
-import { productText } from '../../../shared/i18n/productText'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { clearFuturesCrowdingReadGate, derivativesText } from '@capabilities/derivatives/ui'
@@ -69,13 +68,13 @@ function stubInvoke(mode: Mode): void {
     calls.push(method)
     const asOf = asOfOf(payload)
     const asset = (payload as { asset: 'btc' | 'eth' }).asset
-    if (method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity) {
+    if (method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity) {
       return {
         state: 'available', asOf, windowMs: 7 * 24 * hour, barMs: hour, bars: 168,
         bands: { [asset]: footprintBands, [asset === 'btc' ? 'eth' : 'btc']: footprintBands }
       }
     }
-    if (method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference) {
+    if (method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference) {
       if (mode === 'liquidation-unavailable') {
         return { state: 'unavailable', failureCode: 'liquidation-map-reference-query-unavailable' }
       }
@@ -147,7 +146,7 @@ describe('足迹图上的清算参考层', () => {
     stubInvoke('ok')
     measured(800, 220)
     const container = await render()
-    expect(calls).toEqual([INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity])
+    expect(calls).toEqual([DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity])
     expect(container.querySelectorAll('[data-liquidation-band]')).toHaveLength(0)
     expect(container.querySelector('.mi-positioning-footprint__plot svg')).not.toBeNull()
   })
@@ -165,7 +164,7 @@ describe('足迹图上的清算参考层', () => {
     await act(async () => { toggle.click() })
     await settle()
 
-    expect(calls).toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference)
+    expect(calls).toContain(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference)
     const bands = container.querySelectorAll('[data-liquidation-band]')
     // 三个估算价位里最密的两条：41,300 与 48,500（43,000 那条被舍掉）。
     expect([...bands].map((band) => band.getAttribute('data-liquidation-band')))
@@ -204,7 +203,7 @@ describe('足迹图上的清算参考层', () => {
     await act(async () => { eth!.click() })
     await settle()
 
-    const footprintCalls = calls.filter((method) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity)
+    const footprintCalls = calls.filter((method) => method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity)
     expect(footprintCalls).toHaveLength(2)
     expect(container.querySelector('.mi-positioning-footprint')?.getAttribute('data-footprint-asset')).toBe('eth')
   })
@@ -224,7 +223,7 @@ describe('足迹图上的清算参考层', () => {
           invoke: async (_product: string, method: string, payload: unknown) => {
             calls.push(method)
             void payload
-            return method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity
+            return method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity
               ? { state: 'unavailable', failureCode: 'footprint-density-query-unavailable' }
               : { state: 'unavailable', failureCode: 'x' }
           }
@@ -275,7 +274,7 @@ footprintEnabled: true
         invoke: async (_product: string, method: string, payload: unknown) => {
           calls.push(method)
           void payload
-          if (method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity) {
+          if (method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity) {
             return { state: 'unavailable', failureCode: 'futures-crowding-rate-limited' }
           }
           return { state: 'unavailable', failureCode: 'x' }
@@ -304,7 +303,7 @@ footprintEnabled: true
     const note = first.querySelector('.mi-positioning-panel__footprint-row .mi-positioning-panel__ratio-note')
     // 限流句子在前，后面跟着那枚已进冷却的重试按钮（按钮文案被换成冷却句）。
     expect(note?.textContent ?? '', '限流要有自己的句子').toContain(text.rateLimited)
-    const requestsAfterFirstMount = calls.filter((method) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity).length
+    const requestsAfterFirstMount = calls.filter((method) => method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity).length
     expect(requestsAfterFirstMount).toBe(1)
 
     // 冷却期内再挂一次：零请求（退避，把额度让给采集）。
@@ -326,7 +325,7 @@ footprintEnabled: true
       }))
     })
     await settle()
-    const requestsAfterSecondMount = calls.filter((method) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity).length
+    const requestsAfterSecondMount = calls.filter((method) => method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity).length
     expect(requestsAfterSecondMount).toBe(requestsAfterFirstMount)
   })
 })

@@ -6,8 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelligencePublicQueryMethods'
-import { productText } from '../../../shared/i18n/productText'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
 import { clearFuturesCrowdingReadGate, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
@@ -62,7 +61,7 @@ function stubInvoke(): void {
     const asOf = (payload as { asOf: string }).asOf
     const asset = (payload as { asset: string }).asset
     calls.push({ method, asset })
-    if (method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio) {
+    if (method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio) {
       return { ...ratioFor(asset), asOf }
     }
     return { state: 'unavailable', failureCode: 'unexpected' }
@@ -121,13 +120,13 @@ ratioEnabled: true
 }
 
 const ratioCalls = (): { method: string; asset: string }[] =>
-  calls.filter((call) => call.method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio)
+  calls.filter((call) => call.method === DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio)
 
 describe('多空比的资产切换', () => {
   it('默认画 BTC：只读一次 btc 序列', async () => {
     stubInvoke()
     const container = await render()
-    expect(ratioCalls()).toEqual([{ method: INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio, asset: 'btc' }])
+    expect(ratioCalls()).toEqual([{ method: DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio, asset: 'btc' }])
     expect(container.querySelector('.mi-positioning-ratio')?.getAttribute('data-ratio-asset')).toBe('btc')
   })
 
@@ -140,7 +139,7 @@ describe('多空比的资产切换', () => {
     await act(async () => { eth!.click() })
     await settle()
 
-    expect(ratioCalls().at(-1)).toEqual({ method: INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio, asset: 'eth' })
+    expect(ratioCalls().at(-1)).toEqual({ method: DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio, asset: 'eth' })
     expect(container.querySelector('.mi-positioning-ratio')?.getAttribute('data-ratio-asset')).toBe('eth')
     // y 刻度来自 ETH 那组数（1.62–1.73 一带，domain 上边两位小数约 1.74）。
     const ticks = [...container.querySelectorAll('.mi-positioning-ratio__tick')].map((node) => node.textContent)
@@ -293,7 +292,7 @@ describe('多空比的资产切换', () => {
         invoke: async (_product: string, method: string, payload: unknown) => {
           calls.push({ method, asset: (payload as { asset: string }).asset })
           const asOf = (payload as { asOf: string }).asOf
-          if (method !== INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio) {
+          if (method !== DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio) {
             return { state: 'unavailable', failureCode: 'x' }
           }
           const points = Array.from({ length: 40 }, (_, index) => ({

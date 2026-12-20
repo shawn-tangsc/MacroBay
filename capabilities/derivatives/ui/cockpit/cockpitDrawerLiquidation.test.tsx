@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 import type { CockpitExtraState, CockpitLiquidationOrderView } from '@capabilities/derivatives/ui'
 import { cockpitVerdictLine, derivativesText } from '@capabilities/derivatives/ui'
 

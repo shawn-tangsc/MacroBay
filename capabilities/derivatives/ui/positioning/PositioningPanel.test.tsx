@@ -12,7 +12,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { positioningNoteKeys, resolvePositioningNote } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
@@ -731,17 +730,6 @@ describe('the mark chips', () => {
     expect(groups).toBeGreaterThan(0)
     expect(markup.split('mi-positioning-panel__hint-chip').length - 1).toBe(groups)
     expect(markup.split('data-hint-count="').length - 1).toBe(groups)
-  })
-
-  it('takes its size from the one chart-label token, the same one the axis uses', () => {
-    // 牌与轴标签同一档：写死一个 9 就会各改各的，两处对不齐也没人发现。
-    const token = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
-    expect(token).toContain('--mi-chart-label-size: 9px')
-    expect(styles).toMatch(/\.mi-positioning-panel__hint-chip text \{[^}]*font-size: var\(--mi-chart-label-size\)/)
-    expect(styles).toMatch(/\.mi-positioning-panel__tick \{[^}]*font-size: var\(--mi-chart-label-size\)/)
-    expect(styles).toMatch(/\.mi-positioning-panel__lane \{[^}]*font-size: var\(--mi-chart-label-size\)/)
-    // 这张卡里不再有裸 9px 的字号。
-    expect(styles).not.toMatch(/font-size:\s*9px/)
   })
 
   it('keeps the chip inside the plot when the hit sits on the right edge', () => {

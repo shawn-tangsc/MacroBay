@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
 
 import { derivativesText } from '@capabilities/derivatives/ui'
 
@@ -28,7 +27,7 @@ const ORDERS = [
   { createdAt: new Date(Date.now() - 90 * 60_000).toISOString(), side: 'long', price: 48_000, qtyBase: 0.5, volUsd: 4_200_000, cexname: 'Binance' }
 ]
 
-vi.mock('../../../../../../capabilities/derivatives/ui/read/useCockpitExtras', () => ({
+vi.mock('../read/useCockpitExtras', () => ({
   useCockpitExtras: () => ({
     extras: {
       asOf: new Date().toISOString(),

@@ -90,6 +90,9 @@ describe('包内文件不许绕回自己的渲染层入口', () => {
     const offenders: string[] = []
     for (const file of tsFilesUnder(PACKAGE_ROOT)) {
       if (file === RENDERER_ENTRY || file === join(PACKAGE_ROOT, 'entry.test.ts')) continue
+      // 测试文件按公开渲染入口引用本包（与 market-watch 等能力包同形）；守卫管生产源码，
+      // 避免源码经 barrel 形成环。`.test.*` 不在生产依赖图里。
+      if (/\.test\.(?:ts|tsx)$/u.test(file)) continue
       const source = readFileSync(file, 'utf8')
       if (/(?:from\s+|import\s*\(\s*)['"]@capabilities\/derivatives\/ui/u.test(source)) {
         offenders.push(file.replace(`${PACKAGE_ROOT}/`, ''))

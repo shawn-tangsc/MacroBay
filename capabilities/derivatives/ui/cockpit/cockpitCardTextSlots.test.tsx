@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
 import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 

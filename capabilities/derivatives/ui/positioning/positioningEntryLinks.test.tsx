@@ -9,7 +9,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { productText } from '../../../shared/i18n/productText'
 import { formatDashboardNotional, type DashboardPositioningViewState, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from '@capabilities/derivatives/ui'

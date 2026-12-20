@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { PositioningRatioChart, derivativesText } from '@capabilities/derivatives/ui'
 
