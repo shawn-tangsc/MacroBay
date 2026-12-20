@@ -42,8 +42,8 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     expect(fundsLedgerCapabilityManifest.version).toBeGreaterThanOrEqual(1)
     expect(fundsLedgerCapabilityManifest.name['zh-CN']).toBe('资金账房')
     expect(fundsLedgerCapabilityManifest.name['en-US']).toBe('Funds ledger')
-    // `etfFlows` 的连续交易日判据取丑牛包的浏览器入口：这条边是真的，不是纸面依赖。
-    expect(fundsLedgerCapabilityManifest.dependsOn).toEqual(['event-watch'])
+    // `etfFlows` 的连续交易日判据取丑牛包的浏览器入口；价格反应/背离判据与读数取子鼠包入口。
+    expect(fundsLedgerCapabilityManifest.dependsOn).toEqual(['event-watch', 'market-watch'])
   })
 
   it('funds 技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {

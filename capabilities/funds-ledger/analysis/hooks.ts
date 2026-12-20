@@ -1,13 +1,13 @@
 import type {
   AnalysisCapabilityHookContribution,
   AnalysisContextCaveat,
-  AnalysisContextMetric,
-  AnalysisReadableName,
-  AnalysisReadableNames
+  AnalysisContextMetric
 } from '@platform/ai/analysis-run/contracts/hooks'
 
 import { FUNDS_LEDGER_GOAT_AGENT_ID } from '../agents/roles'
 import { fundsLedgerAnalysisVocabulary } from './analysisVocabulary'
+import { buildCapitalPrompt, fundsLedgerReadableNames, matchCapitalTrigger } from './capitalBase'
+import { validateCapitalOutput } from './capitalValidation'
 import { capitalProfile } from './capitalProfile'
 import { capitalQuietProfile } from './capitalQuietProfile'
 import {
@@ -18,10 +18,10 @@ import {
 /**
  * funds-ledger 的能力分析钩子贡献（第 2 类批次，身份 `funds-ledger / market / capital`）。
  *
- * 本文件只给槽位：触发键前缀、可读名词表、资金面缺口与读数词、两份档位
- * （`capital` 与平静日短版 `capital-quiet`）、多轮对话档位与署名角色。完整钩子的必需方法
- * （`matchTrigger`/`buildPrompt`/`buildSnapshot`/`validateOutput`）在基础钩子一侧补齐后，
- * 再由产品装配用 `mergeAnalysisHookSlots` 合并到同身份的基础上。
+ * 本文件给槽位（触发键前缀、可读名词表、资金面缺口与读数词、两份档位
+ * `capital` 与 `capital-quiet`、多轮对话档位与署名角色）与第 3 批 base 的已实现方法
+ * （`matchTrigger` / `buildPrompt` / `validateOutput`）。`buildSnapshot` 按裁定 C 单独再补，
+ * 装配按方法合并，缺的方法仍由产品过渡基座兜底。
  *
  * 本笔**不声明**的槽位，以及为什么：
  * - `contentChecks` / `selfReview`：当前 `analysisContentChecks` / `analysisSelfReview` 里
@@ -33,20 +33,6 @@ import {
  * - 对话引擎的 `dialogue.start` / `answer`：问题集本身已在 `capitalProfile` /
  *   `capitalQuietProfile` 里（来自 `capitalQuestions`），引擎接口定稿前不自定义返回形状。
  */
-
-type VocabularyFragment = Readonly<Record<string, string>>
-
-const localizedZh = (fragment: VocabularyFragment): Readonly<Record<string, AnalysisReadableName>> =>
-  Object.freeze(Object.fromEntries(
-    Object.entries(fragment).map(([key, value]) => [key, Object.freeze({ 'zh-CN': value })])
-  ))
-
-const fundsLedgerReadableNames: AnalysisReadableNames = Object.freeze({
-  metric: localizedZh(fundsLedgerAnalysisVocabulary.metric),
-  subject: localizedZh(fundsLedgerAnalysisVocabulary.subject),
-  term: localizedZh(fundsLedgerAnalysisVocabulary.term),
-  caveat: localizedZh(fundsLedgerAnalysisVocabulary.caveat)
-})
 
 /** 资金面两档共用的模块 id（`capital` 稳定币、`etf-flows` ETF 净流）。 */
 const FUNDS_LEDGER_MODULE_IDS = Object.freeze(['capital', 'etf-flows'] as const)
@@ -135,6 +121,15 @@ export const fundsLedgerAnalysisHookContributions = Object.freeze([
         agentId: FUNDS_LEDGER_GOAT_AGENT_ID,
         roleKey: 'capital'
       })
+    }),
+    /**
+     * 第 3 批 base：本批交 matchTrigger / buildPrompt / validateOutput；
+     * `buildSnapshot` 按裁定 C 单独再补，暂由产品过渡基座兜底（按方法合并）。
+     */
+    base: Object.freeze({
+      matchTrigger: matchCapitalTrigger,
+      buildPrompt: buildCapitalPrompt,
+      validateOutput: validateCapitalOutput
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])

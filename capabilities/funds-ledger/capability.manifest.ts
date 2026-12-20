@@ -6,8 +6,8 @@
  * 现阶段（2026-12-19，S3）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**；产品与平台读同一份能力注册表，
  *   漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住。
- * - `dependsOn: ['event-watch']` 是真实依赖：`contracts/etfFlows.ts` 的「连续美股交易日」判据取自
- *   丑牛包的浏览器入口，不是重复实现的一份。
+ * - `dependsOn: ['event-watch', 'market-watch']` 是真实依赖：`contracts/etfFlows.ts` 的「连续美股
+ *   交易日」判据取自丑牛包浏览器入口；分析侧的价格读数/背离与 `isMarketReactionFact` 取子鼠包入口。
  * - `sources` 里住着两条 parser（DeFiLlama TVL、CryptoETF 资金流）；另两条是 capital 三格设置面
  *   绑定的源项（`defillama-stablecoins`、`0xrouter-aggregate-provider`），最小声明（id + 站点 + 端点），
  *   解析器仍由各自链路按既有方式取。
@@ -72,8 +72,11 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
   id: 'funds-ledger',
   version: 9,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
-  /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
-  dependsOn: Object.freeze(['event-watch']),
+  /**
+   * `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。
+   * `market-watch` 是分析侧真实依赖：价格读数/背离事实与 `isMarketReactionFact` 判据都取对方入口。
+   */
+  dependsOn: Object.freeze(['event-watch', 'market-watch']),
   agents: fundsLedgerAgentDeclarations,
   notifications: Object.freeze({ events: fundsLedgerNotificationEvents }),
   /** 能力分析钩子贡献（第 2 类）：触发键 / 可读名 / 缺口与读数词 / 两档 profile / 对话 / 署名。 */

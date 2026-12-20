@@ -358,7 +358,8 @@ export const capabilityRegistry = [
         "en-US": "Funds ledger"
       },
       "dependsOn": [
-        "event-watch"
+        "event-watch",
+        "market-watch"
       ],
       "settings": [
         {
@@ -1064,7 +1065,9 @@ export const capabilityRegistry = [
         "zh-CN": "情绪交易所",
         "en-US": "Sentiment exchange"
       },
-      "dependsOn": [],
+      "dependsOn": [
+        "market-watch"
+      ],
       "settings": [
         {
           "id": "fear-greed-sources",
