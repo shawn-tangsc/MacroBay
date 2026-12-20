@@ -17,7 +17,10 @@
  *   声明本身不改行为。
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
-import type { CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
+import type {
+  CapabilityAnalysisDeclaration,
+  CapabilityEntrypointDeclaration
+} from '@platform/capability-registry/types'
 import { macroResearchSourceEntries } from './sources/entries'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
@@ -45,6 +48,7 @@ export type MacroResearchCapabilityManifest = Readonly<{
   cards: readonly Readonly<{ id: string; component: string }>[]
   surfaces: readonly MacroResearchSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
+  analysis?: CapabilityAnalysisDeclaration
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
 }>
@@ -61,10 +65,14 @@ export type MacroResearchSourceDeclaration = CapabilitySourceEntry
 
 export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = Object.freeze({
   id: 'macro-research',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
   dependsOn: Object.freeze(['briefing', 'event-watch', 'intelligence', 'market-watch']),
   agents: macroResearchAgentDeclarations,
+  /** 分析钩子槽位贡献（`analysis/hooks.ts`）；第 2 类各批次按能力填入槽位。 */
+  analysis: Object.freeze({
+    hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'macroResearchAnalysisHookContributions' })
+  }),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_macro_rates_snapshot',

@@ -83,6 +83,7 @@ export * from './analysis/impactDisclosurePolicy'
 export * from './analysis/previousSignificanceBaseline'
 export * from './analysis/manualRatesBrief'
 export * from './analysis/ustRatesProfile'
+export { macroResearchAnalysisHookContributions } from './analysis/hooks'
 
 export * from './analysis/metricDeviationContract'
 export * from './analysis/metricDeviationPrompt'
