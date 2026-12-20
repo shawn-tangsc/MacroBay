@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
-import type { CalendarValueRevisionRead } from '../../../shared/ipc/marketCalendarClient'
+import type { CalendarValueRevisionRead } from '@capabilities/event-watch/ui'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 
 /**
@@ -19,7 +19,8 @@ import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
 
 const answer = vi.fn<() => Promise<CalendarValueRevisionRead>>()
-vi.mock('../../../shared/ipc/marketCalendarClient', () => ({
+vi.mock('@capabilities/event-watch/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@capabilities/event-watch/ui')>()),
   marketCalendarClient: { queryValueRevisions: () => answer() }
 }))
 
@@ -56,7 +57,7 @@ afterEach(async () => {
 })
 
 async function render(event: MarketCalendarEvent): Promise<void> {
-  const { EventValueRevisions } = await import('./EventValueRevisions')
+  const { EventValueRevisions } = await import('./calendarTestWrappers')
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
       <dl><EventValueRevisions event={event} text={text} /></dl>

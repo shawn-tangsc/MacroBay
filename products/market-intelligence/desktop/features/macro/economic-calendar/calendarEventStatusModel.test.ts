@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { CalendarEventStatusPolicy } from './calendarEventStatusModel'
+import { CalendarEventStatusPolicy } from '@capabilities/event-watch/ui'
 import type { CalendarEventItem } from '@capabilities/event-watch/ui'
-import { calendarEventStatus } from './calendarEventStatusModel'
+import { calendarEventStatus } from '@capabilities/event-watch/ui'
 
 const now = '2026-09-11T04:00:00.000Z'
 /** 签名要求读者时区（date-only 判定要用它）；这组夹具都写在 UTC，所以统一传 'UTC'。 */

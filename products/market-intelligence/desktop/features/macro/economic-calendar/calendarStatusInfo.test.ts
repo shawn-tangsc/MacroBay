@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarSource } from '@capabilities/event-watch/browser'
 import { productText } from '../../../shared/i18n/productText'
-import { calendarSourceStatusFragments } from './MarketCalendarSourceStatus'
+import { calendarSourceStatusFragments } from './calendarTestWrappers'
 
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
 const observedAt = '2026-08-05T08:00:00.000Z'

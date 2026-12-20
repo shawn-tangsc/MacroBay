@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import { MarketValueRows, valueInputError } from './MarketValueRows'
+import { MarketValueRows, valueInputError } from './calendarTestWrappers'
 
 const styles = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/economic-calendar/economicCalendar.css'), 'utf8')
 const text = productText['zh-CN'].pages.intelligence.portal.calendar

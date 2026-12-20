@@ -4,9 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import type { CalendarBackfillDayStateResult, CalendarBackfillItemState } from '@capabilities/event-watch/browser'
-import type { CalendarBackfillClient } from '../../../shared/ipc/macroCalendarBackfillClient'
-import { CalendarBackfillGapRow } from './CalendarBackfillGapRow'
-import { useCalendarDayBackfillEntry } from './CalendarDayBackfillEntry'
+import type { CalendarBackfillClient } from '@capabilities/event-watch/ui'
+import { CalendarBackfillGapRow } from '@capabilities/event-watch/ui'
+import { useCalendarDayBackfillEntry } from './calendarTestWrappers'
 
 /**
  * **「今天还有 N 条缺预期」那行**（2026-12-10 第 ④ 个触发点；Chief 五条判据）。

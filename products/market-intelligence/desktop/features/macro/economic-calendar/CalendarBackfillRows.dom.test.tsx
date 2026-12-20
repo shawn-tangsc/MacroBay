@@ -6,8 +6,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import type { CalendarBackfillItemState, CalendarBackfillStateResult } from '@capabilities/event-watch/browser'
-import type { CalendarBackfillClient } from '../../../shared/ipc/macroCalendarBackfillClient'
-import { MarketCalendarInspector } from './MarketCalendarEvents'
+import type { CalendarBackfillClient } from '@capabilities/event-watch/ui'
+import { MarketCalendarInspector } from './calendarTestWrappers'
 
 /**
  * **详情三行的查询入口**（用户 2026-12-10；Chief 判据 ②③⑤）。

@@ -5,7 +5,7 @@ import type {
   UnmappedCalendarObservation
 } from '@capabilities/event-watch/browser'
 import type { CalendarDayItem } from '@capabilities/event-watch/ui'
-import { mergeCalendarDaySources } from './unmappedCalendarMerge'
+import { mergeCalendarDaySources } from '@capabilities/event-watch/ui'
 
 /**
  * 两个来源合并的判据（用户 2026-11-16 拍板：日历显示标准表 + 非标准表，界面要能区分）。

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { MarketCalendarFreshness, MarketCalendarPage, MarketCalendarRefreshNowResult } from '@capabilities/event-watch/browser'
-import type { MarketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
+import type { MarketCalendarClient } from '@capabilities/event-watch/ui'
 
 const host = document.createElement('div')
 let root: ReturnType<typeof createRoot> | undefined
@@ -39,7 +39,7 @@ function calendarClient<Parts extends Pick<MarketCalendarClient, 'queryMonth' | 
   }
 }
 it('reads locally, refreshes only on demand and ignores completed requests from a superseded scope', async () => {
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   const empty = (month: string): MarketCalendarPage => ({ state: 'available', month, locale: 'zh', asOf: now().toISOString(), events: [], sources: [] })
   let resolve!: (page: MarketCalendarPage) => void
   const client = calendarClient({ queryMonth: vi.fn().mockImplementationOnce(() => new Promise(done => { resolve = done })).mockResolvedValue(empty('2026-10')),
@@ -59,7 +59,7 @@ it('reads locally, refreshes only on demand and ignores completed requests from 
 })
 
 it('does not read again when an in-flight refresh completes after unmount', async () => {
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   let complete!: (value: { state: 'unavailable'; sources: [] }) => void
   const client = calendarClient({ queryMonth: vi.fn().mockResolvedValue({ state: 'unavailable', failureCode: 'query-unavailable' }),
     refresh: vi.fn().mockImplementation(() => new Promise(resolve => { complete = resolve })) })
@@ -76,7 +76,7 @@ it('does not read again when an in-flight refresh completes after unmount', asyn
 })
 
 it('bounds empty continuation pages even when every cursor is different', async () => {
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   let calls = 0
   const client = calendarClient({ queryMonth: vi.fn(async () => ({ state: 'available' as const, month: '2026-09', locale: 'zh' as const,
     asOf: now().toISOString(), events: [], sources: [], ...(++calls <= 3010 ? { nextCursor: String(calls) } : {}) })),
@@ -90,7 +90,7 @@ it('bounds empty continuation pages even when every cursor is different', async 
 })
 
 it.each(['resolve', 'reject'] as const)('ignores a stale refresh %s after leaving and returning to the same scope', async (settlement) => {
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   let complete!: () => void
   const client = calendarClient({ queryMonth: vi.fn(async (input) => ({ state: 'available' as const, ...input, events: [], sources: [] })),
     refresh: vi.fn(() => new Promise<never>((resolve, reject) => {
@@ -114,7 +114,7 @@ it.each(['resolve', 'reject'] as const)('ignores a stale refresh %s after leavin
 it('keeps the named month’s own verdict when only a neighbouring month fails', async () => {
   // 三个月一个 `failure` 布尔是坏的：「命名月成功、相邻月失败」时它也是 true，上层拿它挡空态就会把
   // 「相邻月读不到」写成「本月读不到」——同一个错误换个方向。每个月各自的读取结论必须是自己的。
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   const page = (month: string): MarketCalendarPage => ({ state: 'available', month, locale: 'zh', asOf: now().toISOString(), events: [], sources: [] })
   const client = calendarClient({
     queryMonth: vi.fn(async ({ month }: { month: string }) => month === '2026-08'
@@ -138,7 +138,7 @@ it('keeps the named month’s own verdict when only a neighbouring month fails',
 })
 
 it('reports 未请求 for every month before the first read settles', async () => {
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   // 首帧：还没有任何一月落定，三个都是「未请求」，不能被当成「读失败」或「读到空」。
   const resolver: { settle?: () => void } = {}
   const client = calendarClient({
@@ -156,7 +156,7 @@ it('reports 未请求 for every month before the first read settles', async () =
 })
 
 it('reads every month the grid draws and keeps a repeated observation once', async () => {
-  const { useMarketCalendar } = await import('./useMarketCalendar')
+  const { useMarketCalendar } = await import('./calendarTestWrappers')
   const event = { eventKey: 'shared-observation', title: 'Shared', countryCode: null, eventType: 'economic-indicator' as const,
     importance: 'high' as const, scheduledAt: '2026-09-01T10:00:00.000Z', consensus: null, providerActual: null, providerPrevious: null,
     source: 'Narwhal' as const, sourceObservedAt: '2026-08-01T00:00:00.000Z', coverage: 'observed-unverified' as const }

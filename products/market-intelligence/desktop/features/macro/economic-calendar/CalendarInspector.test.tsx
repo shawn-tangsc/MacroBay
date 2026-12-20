@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CalendarInspector } from './CalendarInspector'
+import { CalendarInspector } from './calendarTestWrappers'
 
 // 宽度由调用点给 `size`，组件那张表里出现一次：断言**抽屉收到的 props**，不用量像素。
 const captured = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }))

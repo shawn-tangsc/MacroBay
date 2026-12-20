@@ -8,7 +8,7 @@ import { ConfigProvider } from 'antd'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 import { productText } from '../../../shared/i18n/productText'
-import { CalendarEventInterpretation, type CalendarInterpretationClient } from './CalendarEventInterpretation'
+import { CalendarEventInterpretation, type CalendarInterpretationClient } from '@capabilities/event-watch/ui'
 
 /**
  * 「AI 解读」= **一行状态 + 一颗行尾图标触发**（用户 2026-12-13 定形态 A）。

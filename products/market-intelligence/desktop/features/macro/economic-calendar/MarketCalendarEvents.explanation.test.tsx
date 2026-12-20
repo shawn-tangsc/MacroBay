@@ -24,7 +24,7 @@ const base = {
 }
 
 it('已登记的高档族：三段说明逐字出现，顺序是 是什么 → 为什么值得看 → 看哪里', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   try {
     await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...base, eventNameKey: 'US.CPI.NSA.YOY' }} text={text} />)))
@@ -39,7 +39,7 @@ it('已登记的高档族：三段说明逐字出现，顺序是 是什么 → �
 })
 
 it('未登记的族：整段不出现，不留空行也不写兜底句', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   try {
     await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...base, eventNameKey: 'US.PPI.NONE.YOY' }} text={text} />)))
@@ -50,7 +50,7 @@ it('未登记的族：整段不出现，不留空行也不写兜底句', async (
 })
 
 it('没有身份的行（讲话、旧源未登记）：没有指标码就没有说明', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   try {
     await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...base, eventNameKey: undefined,

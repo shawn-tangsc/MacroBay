@@ -11,10 +11,10 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import {
   compareOxDivisionMembers, type OxDivisionMember, type OxDivisionMemberStatus
 } from '@capabilities/event-watch/browser'
-import { DivisionBackfillAction } from '../../features/macro/economic-calendar/DivisionBackfillAction'
-import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
-import type { CalendarBackfillClient } from '../../shared/ipc/macroCalendarBackfillClient'
-import { createOxDivisionClient } from '../../shared/ipc/oxDivisionClient'
+import {
+  createOxDivisionClient, DivisionBackfillAction, macroEconomicCalendarClient,
+  type CalendarBackfillClient, type EconomicCalendarText
+} from '@capabilities/event-watch/ui'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { OX_DIVISION_TEXT_KEYS } from './oxDivisionText'
 import './oxDivisionBlock.css'
@@ -129,7 +129,7 @@ export function OxDivisionBlock(props: OxDivisionBlockProps): ReactElement {
       <Popover labelKey={OX_DIVISION_TEXT_KEYS.oxDivisionInfoBody} resolveText={set}
         trigger={(triggerProps) => <IconButton {...triggerProps}
           ariaLabelKey={OX_DIVISION_TEXT_KEYS.oxDivisionInfoLabel} icon={Info} resolveText={set} size="sm" variant="plain" />} />
-      <DivisionBackfillAction client={props.backfillClient} text={props.backfillText} />
+      <DivisionBackfillAction client={props.backfillClient ?? macroEconomicCalendarClient} text={props.backfillText} />
     </header>
 
     {loadState === 'loading' ? <LoadingState label={set(OX_DIVISION_TEXT_KEYS.oxDivisionLoading)} layout="inline" size="sm" /> : null}

@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
-import { EventSourceWritesBlocks } from './EventSourceWritesBlocks'
+import { EventSourceWritesBlocks } from '@capabilities/event-watch/ui'
 
 /**
  * #47 的判据：**同一期、两个来源，各一块**（帝国大厦那期：narwhal 待补值/预期 10，

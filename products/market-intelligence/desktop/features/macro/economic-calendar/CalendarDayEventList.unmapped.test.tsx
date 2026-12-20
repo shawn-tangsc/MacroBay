@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { UnmappedCalendarObservation } from '@capabilities/event-watch/browser'
-import { CalendarDayEventList } from './CalendarDayEventList'
+import { CalendarDayEventList } from './calendarTestWrappers'
 
 /**
  * 「未入标准表」那一栏：与标准表**分在两个 tab 里**（用户 2026-11-16）。

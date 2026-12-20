@@ -3,8 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
-import type { CalendarBackfillClient } from '../../../shared/ipc/macroCalendarBackfillClient'
-import { DivisionBackfillAction } from './DivisionBackfillAction'
+import type { CalendarBackfillClient } from '@capabilities/event-watch/ui'
+import { DivisionBackfillAction } from './calendarTestWrappers'
 
 /**
  * **「补今天缺的」**（用户 2026-12-10；Chief 判据 ⑥）：数字是**实际入队条数**，为 0 写「今天没有缺的」。

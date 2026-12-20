@@ -21,19 +21,24 @@ import {
 import { MiniReleaseCalendar } from './calendarMinicalWithPush'
 import { MappingRulesPanel } from './MappingRulesPanel'
 import type { MappingRulesText } from './MappingRulesDialog'
-import { CalendarDayEventList as ProductCalendarDayEventList } from '../../features/macro/economic-calendar/CalendarDayEventList'
-import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
-import { CalendarDayDetailLayers as ProductCalendarDayDetailLayers } from './CalendarDayDetailLayers'
+import {
+  CalendarClientsProvider,
+  CalendarDayDetailLayers as CapabilityCalendarDayDetailLayers,
+  CalendarDayEventList as CapabilityCalendarDayEventList,
+  CalendarTextProvider,
+  macroEconomicCalendarClient,
+  marketCalendarClient,
+  mergeCalendarDaySources,
+  useCalendarDayBackfillEntry as useCapabilityCalendarDayBackfillEntry,
+  type EconomicCalendarText
+} from '@capabilities/event-watch/ui'
 import { DayStatusRows } from './DayStatusRows'
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { OxDivisionBlock as ProductOxDivisionBlock } from './OxDivisionBlock'
 import { useCalendarDrawerPosition } from '@capabilities/event-watch/ui'
 import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
-import { useCalendarDayBackfillEntry as useProductCalendarDayBackfillEntry } from '../../features/macro/economic-calendar/CalendarDayBackfillEntry'
 import { resolveProductTextKey, useProductTextKey } from '../../shared/i18n/productTextKey'
 import { productText } from '../../shared/i18n/productText'
-import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
-import { mergeCalendarDaySources } from '../../features/macro/economic-calendar/unmappedCalendarMerge'
 import { holidayMarkersCopy } from './macroIndicatorDrawerText'
 import { optionsExpiryCopyForDay } from '@capabilities/event-watch/ui'
 import {
@@ -62,22 +67,39 @@ export type MacroIndicatorDrawerSlotTypeConformance = [
  * 运行时传进来的就是产品 `productText` 里那一份对象，这里只把类型收窄回产品类型；
  * 行为、DOM 与 props 一项不改（零可见变化）。
  */
-const CalendarDayEventList: MacroIndicatorDrawerSlots['components']['CalendarDayEventList'] = (props) =>
-  createElement(ProductCalendarDayEventList, { ...props, text: props.text as EconomicCalendarText })
-
-const CalendarDayDetailLayers: MacroIndicatorDrawerSlots['components']['CalendarDayDetailLayers'] = (props) =>
-  createElement(ProductCalendarDayDetailLayers, {
-    ...props,
-    text: props.text as EconomicCalendarText,
-    expiryCopy: props.expiryCopy as OptionsExpiryDayCopy | undefined,
-    tierCopy: props.tierCopy as OptionsExpiryTierCopy | undefined
+const CalendarDayEventList: MacroIndicatorDrawerSlots['components']['CalendarDayEventList'] = (props) => {
+  const resolveText = useProductTextKey()
+  return createElement(CalendarTextProvider, {
+    resolveText,
+    children: createElement(CapabilityCalendarDayEventList, { ...props, text: props.text as EconomicCalendarText })
   })
+}
+
+const CalendarDayDetailLayers: MacroIndicatorDrawerSlots['components']['CalendarDayDetailLayers'] = (props) => {
+  const resolveText = useProductTextKey()
+  return createElement(CalendarClientsProvider, {
+    macro: macroEconomicCalendarClient,
+    market: marketCalendarClient,
+    children: createElement(CalendarTextProvider, {
+      resolveText,
+      children: createElement(CapabilityCalendarDayDetailLayers, {
+        ...props,
+        text: props.text as EconomicCalendarText,
+        expiryCopy: props.expiryCopy as OptionsExpiryDayCopy | undefined,
+        tierCopy: props.tierCopy as OptionsExpiryTierCopy | undefined
+      })
+    })
+  })
+}
 
 const OxDivisionBlock: MacroIndicatorDrawerSlots['components']['OxDivisionBlock'] = (props) =>
   createElement(ProductOxDivisionBlock, { ...props, backfillText: props.backfillText as EconomicCalendarText })
 
 const useCalendarDayBackfillEntry: MacroIndicatorDrawerSlots['hooks']['useCalendarDayBackfillEntry'] = (input: CalendarDayBackfillEntryInput) =>
-  useProductCalendarDayBackfillEntry({ ...input, text: input.text as EconomicCalendarText })
+  useCapabilityCalendarDayBackfillEntry({
+    ...input, text: input.text as EconomicCalendarText,
+    client: (input as Readonly<{ client?: typeof macroEconomicCalendarClient }>).client ?? macroEconomicCalendarClient
+  })
 
 /**
  * 宏观指标抽屉的**产品侧适配对象**（W3 第⑥层 ④a/④b-1/④b-2）：按能力包 `MacroIndicatorDrawerSlots`

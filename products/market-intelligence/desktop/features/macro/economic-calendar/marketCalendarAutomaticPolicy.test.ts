@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarAutomaticRefreshPolicy } from './marketCalendarAutomaticPolicy'
+import { marketCalendarAutomaticRefreshPolicy } from '@capabilities/event-watch/ui'
 
-const featureDirectory = 'products/market-intelligence/desktop/features/macro/economic-calendar'
-const sourceStatus = readFileSync(resolve(process.cwd(), `${featureDirectory}/MarketCalendarSourceStatus.tsx`), 'utf8')
+const sourceStatus = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/economic-calendar/MarketCalendarSourceStatus.tsx'), 'utf8')
 // Read the owning policy as text: the scheduler module is service-side, and the
 // renderer test environment must not load its Node dependencies.
 const schedulerSource = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler.ts'), 'utf8')

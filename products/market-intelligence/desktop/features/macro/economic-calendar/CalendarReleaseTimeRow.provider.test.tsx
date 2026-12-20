@@ -29,7 +29,7 @@ const sessionEvent = {
 }
 
 it('日期型会期行：写着「官方未公布具体时间」，一位钟点都不印，并且给得出铅笔', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   try {
     await act(async () => root.render(scoped(<MarketCalendarInspector event={sessionEvent as never} text={text}
@@ -48,7 +48,7 @@ it('日期型会期行：写着「官方未公布具体时间」，一位钟点�
 })
 
 it('已经发布过的行：时刻是历史，只读，不给铅笔', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   try {
     await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...sessionEvent, providerActual: { displayValue: '5.25%' } } as never}
@@ -60,7 +60,7 @@ it('已经发布过的行：时刻是历史，只读，不给铅笔', async () =
 })
 
 it('读者改过的时刻：显示新时刻并标「已编辑」，可以恢复', async () => {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   try {
     await act(async () => root.render(scoped(<MarketCalendarInspector
@@ -76,7 +76,7 @@ it('读者改过的时刻：显示新时刻并标「已编辑」，可以恢复'
 })
 
 it('没有键就不给铅笔：假控件比不给更坏', async () => {
-  const { canEditReleaseTime } = await import('./CalendarReleaseTimeRow')
+  const { canEditReleaseTime } = await import('./calendarTestWrappers')
   expect(canEditReleaseTime({ eventKey: undefined, released: false })).toBe(false)
   expect(canEditReleaseTime({ eventKey: '', released: false })).toBe(false)
   expect(canEditReleaseTime({ eventKey: 'k', released: true })).toBe(false)

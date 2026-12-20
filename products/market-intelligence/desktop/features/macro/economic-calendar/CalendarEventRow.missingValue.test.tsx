@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../../shared/i18n/productText'
-import { CalendarEventRow } from './CalendarEventRow'
+import { CalendarEventRow } from './calendarTestWrappers'
 import type { CalendarEventItem } from '@capabilities/event-watch/ui'
 
 /**

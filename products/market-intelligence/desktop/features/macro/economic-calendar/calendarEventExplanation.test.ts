@@ -8,7 +8,7 @@ import {
   calendarEventExplanationKeys,
   calendarEventOfficialExplanation,
   calendarEventOfficialExplanationKeyFor
-} from './calendarEventExplanation'
+} from '@capabilities/event-watch/ui'
 
 /**
  * 事件说明（R36 #34「说明文案」那一半）的判据：**族 → 概念键**必须覆盖全部高档族。

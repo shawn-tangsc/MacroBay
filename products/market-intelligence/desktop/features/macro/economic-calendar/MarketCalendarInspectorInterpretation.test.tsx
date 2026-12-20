@@ -6,8 +6,8 @@ import { ConfigProvider } from 'antd'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 import { productText } from '../../../shared/i18n/productText'
-import { MarketCalendarInspector } from './MarketCalendarEvents'
-import type { CalendarInterpretationClient } from './CalendarEventInterpretation'
+import { MarketCalendarInspector } from './calendarTestWrappers'
+import type { CalendarInterpretationClient } from '@capabilities/event-watch/ui'
 
 /**
  * **用户实际看的那一面**（Chief 2026-12-13）：日历里点事件/当天事件列表打开的是

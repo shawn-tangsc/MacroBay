@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarTwoSourceValue, type CalendarSourceValue } from './calendarTwoSourceValue'
+import { calendarTwoSourceValue, type CalendarSourceValue } from '@capabilities/event-watch/ui'
 
 /**
  * 一个字段、两个来源各给了一个值时显示什么——**用户 2026-11-16 拍板**的口径。

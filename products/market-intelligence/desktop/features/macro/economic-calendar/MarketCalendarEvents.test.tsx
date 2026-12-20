@@ -6,8 +6,8 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
-import { MarketCalendarInspector } from './MarketCalendarEvents'
-import { MarketCalendarSourceStatus, calendarSourceStatusFragments } from './MarketCalendarSourceStatus'
+import { MarketCalendarInspector } from './calendarTestWrappers'
+import { MarketCalendarSourceStatus, calendarSourceStatusFragments } from './calendarTestWrappers'
 
 const styles = readFileSync(resolve(process.cwd(), 'capabilities/event-watch/ui/economic-calendar/economicCalendar.css'), 'utf8')
 
@@ -375,7 +375,7 @@ it('asks for the per-source writes only when it has both identity and period, an
       }
     }
   }))
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   const textZh = productText['zh-CN'].pages.intelligence.portal.calendar
   const base = { eventKey: '00000000-0000-4000-8000-000000000031', title: '帝国大厦制造业指数', countryCode: 'US',
@@ -427,7 +427,7 @@ it('drops the surprise sentence when the sources disagree on consensus', async (
       })
     }
   }))
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const { MarketCalendarInspector } = await import('./calendarTestWrappers')
   const host = document.createElement('div'); const root = createRoot(host)
   const textZh = productText['zh-CN'].pages.intelligence.portal.calendar
   const base = { eventKey: '00000000-0000-4000-8000-000000000041', title: '帝国大厦制造业指数', countryCode: 'US',

@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { productText } from '../../../shared/i18n/productText'
 // 文案端口是组件 prop 的类型（两种语言的联合），测试的 render 助手要用它，不能绑死在中文那份上。
-import type { EconomicCalendarText } from './economicCalendarText'
+import type { EconomicCalendarText } from '@capabilities/event-watch/ui'
 import type { CalendarEventItem } from '@capabilities/event-watch/ui'
 
 // These cases mount the real row component (and read the stylesheet) instead of asserting data
@@ -41,7 +41,7 @@ it('centers the day number inside the current-day marker on both axes', () => {
   expect(marker).toContain('border-radius: 50%')
 })
 it('uses only localized time and full accessible topic for both event sources', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const event = { key: 'market:derived', source: 'market', date: '2026-09-10', time: '08:30',
@@ -64,7 +64,7 @@ it('uses only localized time and full accessible topic for both event sources', 
  * 判据：会期行的时间位不出现「待定」。红证：改回 `timePending` → 本用例红。
  */
 it('labels a session-only central-bank event as a session, never as TBD', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const official = { key: 'official:fomc', source: 'official', date: '2026-12-09',
@@ -83,7 +83,7 @@ it('labels a session-only central-bank event as a session, never as TBD', async 
 }, MOUNT_TIMEOUT_MS)
 
 it('shows the provider country before the title, and never a country for an official event', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   // The reader's ask: a list of indicators is unreadable once two countries share an event name.
@@ -128,7 +128,7 @@ it('shows the provider country before the title, and never a country for an offi
 it('never leaves the country cell blank: an unmapped code is shown exactly as the source wrote it', async () => {
   // 用户 2026-11-16：名字是什么就显示什么。映射表只认两字母码，`USA` 查不到名字时**原样显示
   // `USA`**——空掉等于把「读不到」画成「没有」，整列会静默消失。名字命中时仍显示名字。
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const row = (event: Record<string, unknown>) => ({ key: 'market:x', source: 'market', date: '2026-10-14', time: '20:30', event }) as CalendarEventItem
@@ -153,7 +153,7 @@ it('never leaves the country cell blank: an unmapped code is shown exactly as th
 }, MOUNT_TIMEOUT_MS)
 
 it('exposes the same status color state and localized tooltip label to assistive technology', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const event = { key: 'market:received', source: 'market', date: '2026-09-10', time: '08:30',
@@ -167,7 +167,7 @@ it('exposes the same status color state and localized tooltip label to assistive
 }, MOUNT_TIMEOUT_MS)
 
 it('never lets an overdue cell read as "no data": storage-limited and not-yet-published are different rows', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const english = productText['en-US'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
@@ -211,7 +211,7 @@ it('never lets an overdue cell read as "no data": storage-limited and not-yet-pu
   } finally { await act(async () => root.unmount()) }
 }, MOUNT_TIMEOUT_MS)
 it('marks a high-importance row before its name, on the calendar cell and the day list alike', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const english = productText['en-US'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
@@ -260,7 +260,7 @@ it('marks a high-importance row before its name, on the calendar cell and the da
 it('leads every row with a glyph for its kind, on the calendar cell and the day list alike', async () => {
   // The cell has no room for 经济指标/央行活动/金融事件 and the day list's headings scroll away, so a
   // row that mixes kinds has to say its own kind. Both surfaces draw this same row.
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const english = productText['en-US'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
@@ -300,7 +300,7 @@ it('leads every row with a glyph for its kind, on the calendar cell and the day 
 it('marks a period that was released more than once, and stays silent when it was released once', async () => {
   // 合并之后同一期可能来自多次发布（GDP 二读/三读）：不显示次数，读者会把二读当初值。
   // 反向也钉住：1 次不显示——那是常态，挂上去就是噪声。
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const item = (releaseCount?: number) => ({ key: 'market:gdp', source: 'market', date: '2026-10-30', time: '08:30',
@@ -320,7 +320,7 @@ it('marks a period that was released more than once, and stays silent when it wa
  * 三种类别都要有文字（不能只用颜色/图标）；**没有类型的行写 `—`**——不自造「未分类」、也不留空。
  */
 it('writes the category in words at the row tail, and a dash when the source gave no type', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   // 夹具按真实契约补齐（`CalendarEventItem` 的市场行）：缺字段不是「类型为空」，是夹具不完整。
   const item = (eventType?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'): CalendarEventItem => ({
@@ -360,7 +360,7 @@ it('writes the category in words at the row tail, and a dash when the source gav
  * 「这个数没核过」是他判断能不能用的信息。
  */
 it('marks an unverified market row on the row and in its accessible name, and leaves a verified one clean', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const withCoverage = (coverage: 'available' | 'observed-unverified'): CalendarEventItem => ({
     key: 'k', source: 'market', date: '2026-11-25', time: '21:30',
@@ -395,7 +395,7 @@ it('marks an unverified market row on the row and in its accessible name, and le
  * 不是市场观测行；挂上「市场 · 未验证」等于把自家规则冒充成没核对的数据商行。
  */
 it('never labels a rule-schedule row as an unverified market observation', async () => {
-  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const { CalendarEventRow } = await import('./calendarTestWrappers')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const rule = { key: 'market:evt.quad-witching', source: 'market', date: '2026-12-18',
     event: { eventKey: 'evt.quad-witching', eventNameKey: 'evt.quad-witching', title: '四巫日',

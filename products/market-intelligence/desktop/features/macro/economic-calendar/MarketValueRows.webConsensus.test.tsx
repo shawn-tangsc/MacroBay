@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { productText } from '../../../shared/i18n/productText'
-import { MarketValueRows } from './MarketValueRows'
+import { MarketValueRows } from './calendarTestWrappers'
 
 /**
  * **共识回补的展示**（Chief 契约 §2.5，用户 2026-12-10）：

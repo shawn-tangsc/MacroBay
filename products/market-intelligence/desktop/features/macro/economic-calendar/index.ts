@@ -1,29 +1,3 @@
-export type { EconomicCalendarText } from './economicCalendarText'
-/** The one drawer shell and the one detail body for an official event, shared by every surface. */
-export { CalendarInspector } from './CalendarInspector'
-/** The provider route's own inspector, so a release without an official row still opens. */
-export { MarketCalendarInspector } from './MarketCalendarEvents'
-export {
-  EconomicCalendarEventDetail,
-  EconomicCalendarEventDetailState,
-  type EconomicCalendarRefreshFeedback,
-  type EconomicCalendarRefreshOperation,
-  type EconomicCalendarRefreshState
-} from './EconomicCalendarEventDetail'
-export { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-export type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-/** The provider route's own reader, beside the official one: the chart reads both. */
-export { marketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
-export type { MarketCalendarClient } from '../../../shared/ipc/marketCalendarClient'
-export {
-  createEconomicCalendarProjection,
-  economicCalendarEventCategory,
-  economicCalendarEventLabelKey,
-  economicCalendarPresentationPolicy,
-  formatEconomicCalendarTime,
-  shiftEconomicCalendarMonth,
-  type EconomicCalendarProjection,
-  type EconomicCalendarEventView,
-  type EconomicCalendarPublicEvent,
-  type EconomicCalendarTitleKey
-} from '@capabilities/event-watch/ui'
+/** 待删汇总壳（B4/A9）：产品 UI 已归 `@capabilities/event-watch/ui`，这里只保留旧消费方仍取的客户端导出。 */
+export { macroEconomicCalendarClient, marketCalendarClient } from '@capabilities/event-watch/ui'
+export type { MacroEconomicCalendarClient, MarketCalendarClient } from '@capabilities/event-watch/ui'

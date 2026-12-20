@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { ConfirmProvider } from '@platform/ui/components/confirm'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
-import { EconomicCalendarEventDetail } from './EconomicCalendarEventDetail'
+import { EconomicCalendarEventDetail } from './calendarTestWrappers'
 import type { EconomicCalendarEventView } from '@capabilities/event-watch/ui'
 
 /**
