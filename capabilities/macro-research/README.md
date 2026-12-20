@@ -28,8 +28,9 @@
   - `policy-path/` 三个 store、`policyPathMarketSource`、`policyPathSepParser`、`readPublishedTargetRange`、
     `policyPathQueryService`、`policyPathRuntime`、`polymarketConsensusPolicy`；
   - `macroMarketSeries`、`treasuryTgaHistory`、`macroMarketMetricWindowSink`；`macro-rates/` 三个读层；
-  - `analysis/` 四个触发/证据策略与 `analysis/hooks.ts` 的槽位贡献（`macroResearchAnalysisHookContributions`）、
-    `signals/ustRatesSignal`、核心指标 prefs 存储/键与 `metricCatalog`。
+  - `analysis/` 四个触发/证据策略、`analysis/hooks.ts` 的槽位贡献（`macroResearchAnalysisHookContributions`）
+    与 `buildMacroResearchSnapshot` / `configureMacroResearchRuntime`、`signals/ustRatesSignal`、
+    核心指标 prefs 存储/键与 `metricCatalog`。
 - **浏览器安全纯值入口** `browser.ts`（渲染层与主进程都可用的纯契约，不含 `node:*`、store/采集器）：
   `contracts/policyPath`、`contracts/policyPathPhase`、`contracts/metricKeyConcept`、`contracts/coreIndicatorSourcePrefs`、
   `contracts/metricCatalog`、`contracts/macroRatesSnapshotContracts`、`contracts/macroResearchIdentity`、
@@ -39,7 +40,7 @@
 - **渲染层入口** `ui/index.ts`（`@capabilities/macro-research/ui`，跨根只走这里，G3）：转出
   `settings/` 两个设置组件、`ui/policy-path/` 卡与抽屉及文本注入点、`ui/macro-indicator/` 卡片/抽屉/
   注入面/文案投影与纯模型；只转出、不注册。
-- **能力包声明** `capability.manifest.ts`（version 3）：
+- **能力包声明** `capability.manifest.ts`（version 4）：
   - `agents`：辰龙 lead（`zodiac-dragon`，技能 `macro-event-analysis` + `plain-speech`；角色行由本包维护，
     漂移由产品侧 `macroResearchPackageManifest.test.ts` 钉住）；
   - `sources` 五条：`policy-path-market`（站点 `policy-path`，无 parser）、`fred-rates-liquidity`、
@@ -53,7 +54,8 @@
   - `texts`：`./i18n/index.ts`；
   - `analysis.hooks`：`./analysis/hooks.ts` 的 `macroResearchAnalysisHookContributions`（能力分析钩子槽位，
     生成物由 Agent 框架统一产）；
-  - `dependsOn`：`['briefing', 'event-watch', 'intelligence', 'market-watch']`（经公开入口取，G7 无环）。
+  - `dependsOn`：`['briefing', 'derivatives', 'event-watch', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment']`
+    （经公开入口取，G7 无环；后三枚为 `buildSnapshot` 的同口径五域上下文补齐）。
 
 ## 目录逐项
 
@@ -135,7 +137,15 @@
 - `hooks.ts`（+ `.test.ts`）：能力分析钩子槽位贡献 `macroResearchAnalysisHookContributions`（身份
   `macro-research` / `market` / `ust-rates`）：触发键声明与来源分类、可读名词表（`analysisVocabulary`）、
   宏观域缺口与读数（政策路径指标 + 宏观事实可用集）、`ustRatesProfile` 档位、对话档位与署名角色；
-  `contentChecks` / `selfReview` / `decideRun` 明确未接，理由写在文件头。
+  `base` 四项齐（`matchTrigger` / `buildPrompt` / `buildSnapshot` / `validateOutput`）；`contentChecks` /
+  `selfReview` / `decideRun` 明确未接，理由写在文件头。
+- `macroBase.ts`（+ `.test.ts`）：base 的 `matchTrigger` / `buildPrompt` / `validateOutput`（平台校验骨架 +
+  政策路径概率引用与散文百分数规则）。
+- `macroSnapshot.ts`（+ `.test.ts` 与 `__fixtures__/macroSnapshot.golden.json`）：`buildMacroResearchSnapshot`
+  与 `configureMacroResearchRuntime(ports)`（§4.1.14 裁定 C，未配置抛 `analysis-read-runtime-unconfigured`）；
+  `macroSnapshotPorts.ts` 定读口形状，`macroSnapshotContext.ts` 按产品同一顺序组装五域事实/缺口/证据/来源
+  健康与预算，`macroSnapshotCalendar.ts` 是日历投影（待 event-watch 公开投影后改引它）；golden 用例与
+  产品 `prepareMarketAnalysisSnapshot` 同输入快照逐字段对拍。
 - `ustRatesTriggerPolicy.ts`（+ `.test.ts`）：美债利率两类触发规则（曲线位移、政策路径重定价）的判定与
   阈值（`ustRatesTriggerPolicy`、`decideCurveShift`、`decidePolicyPathRepricing`）。
 - `triggerSkipReasons.ts`（+ `.test.ts`）：触发跳过原因闭集与文案键映射（`triggerSkipReasonCodes`、

@@ -65,9 +65,9 @@ export type MacroResearchSourceDeclaration = CapabilitySourceEntry
 
 export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = Object.freeze({
   id: 'macro-research',
-  version: 3,
+  version: 4,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
-  dependsOn: Object.freeze(['briefing', 'event-watch', 'intelligence', 'market-watch']),
+  dependsOn: Object.freeze(['briefing', 'derivatives', 'event-watch', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment']),
   agents: macroResearchAgentDeclarations,
   /** 分析钩子槽位贡献（`analysis/hooks.ts`）；第 2 类各批次按能力填入槽位。 */
   analysis: Object.freeze({

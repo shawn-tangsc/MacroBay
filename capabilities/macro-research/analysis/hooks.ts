@@ -19,6 +19,7 @@ import {
   matchMacroResearchTrigger,
   validateMacroResearchOutput
 } from './macroBase'
+import { buildMacroResearchSnapshot } from './macroSnapshot'
 import { ustRatesProfile } from './ustRatesProfile'
 
 /**
@@ -26,8 +27,9 @@ import { ustRatesProfile } from './ustRatesProfile'
  * platform/ai/analysis-run/README.md「能力钩子交付契约」）。
  *
  * 槽位：触发键声明与来源分类、可读名词表、上下文缺口/读数、档位、对话档位与署名角色。
- * 第 3 批 base 已交 `matchTrigger` / `buildPrompt` / `validateOutput`（见 `macroBase.ts`）；
- * `buildSnapshot` 等读口接线批次补齐，未交时由产品过渡基座兜底（按方法合并）。
+ * 第 3 批 base 四项齐：`matchTrigger` / `buildPrompt` / `validateOutput`（见 `macroBase.ts`）与
+ * `buildSnapshot`（见 `macroSnapshot.ts`，§4.1.14 C：运行时经 `configureMacroResearchRuntime(ports)`
+ * 注入，未配置抛 `analysis-read-runtime-unconfigured`）。
  *
  * 本批不声明的槽位及理由：
  * - `contentChecks`：产品 `analysisContentChecks` 里属宏观域的只有政策路径概率引用与散文百分数
@@ -138,12 +140,11 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
         roleKey: 'macro-calendar'
       })
     }),
-    /**
-     * 第 3 批 base：先交这三项；`buildSnapshot` 等读口接线后补（按方法合并，未交时产品兜底）。
-     */
+    /** 第 3 批 base：四项齐（§4.1.14 裁定 C）。 */
     base: Object.freeze({
       matchTrigger: matchMacroResearchTrigger,
       buildPrompt: buildMacroResearchPrompt,
+      buildSnapshot: buildMacroResearchSnapshot,
       validateOutput: validateMacroResearchOutput
     })
   })

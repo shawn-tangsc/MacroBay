@@ -84,6 +84,13 @@ export * from './analysis/previousSignificanceBaseline'
 export * from './analysis/manualRatesBrief'
 export * from './analysis/ustRatesProfile'
 export { macroResearchAnalysisHookContributions } from './analysis/hooks'
+export {
+  buildMacroResearchSnapshot,
+  configureMacroResearchRuntime,
+  macroResearchRuntimeConfigured,
+  type MacroResearchReadPorts,
+  type MacroResearchRuntimePorts
+} from './analysis/macroSnapshot'
 
 export * from './analysis/metricDeviationContract'
 export * from './analysis/metricDeviationPrompt'
