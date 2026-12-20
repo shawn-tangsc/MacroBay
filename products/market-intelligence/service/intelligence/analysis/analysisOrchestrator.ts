@@ -27,15 +27,12 @@ import {
   frozenEvidenceForRun,
   type FrozenRunEvidence
 } from './analysisOrchestratorDeps'
-import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
-import { assembleAnalysisCapabilityHooks } from '@platform/ai/analysis-run/run/hookRegistry'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
 import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
-import type { AnalysisCapabilityHooks, AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
-import { createAnalysisHookRegistry } from '@platform/ai/analysis-run/run/hookRegistry'
+import type { AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
@@ -55,6 +52,14 @@ import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai
 import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
 
 import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
+import {
+  createProductAnalysisHookRegistry,
+  createProductHooksRunDriver,
+  promptInputForHooks,
+  validationResultForLine
+} from './analysisHooksAssembly'
+
+export { createProductAnalysisHookRegistry }
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 type ReadyFrozen = Extract<FrozenRunEvidence, { state: 'ready' }>
@@ -78,10 +83,6 @@ type OrchestratorRunContext = Readonly<{
 }>
 
 type ProductAnalysisDriver = AnalysisRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
-
-function productAnalysisHooksOf(): readonly AnalysisCapabilityHooks[] {
-  return assembleAnalysisCapabilityHooks(capabilityAnalysisHookContributions)
-}
 
 export function createAnalysisOrchestrator(
   deps: Readonly<AnalysisOrchestratorDeps>,
@@ -165,7 +166,7 @@ export function createAnalysisOrchestrator(
       })
   }
 
-  const driver: AnalysisRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult> = {
+  const productDriver: ProductAnalysisDriver = {
     async resolveModelGate(input) {
       const gate = await resolveModelForRunGate(deps, input.run)
       return gate
@@ -495,12 +496,20 @@ export function createAnalysisOrchestrator(
     }
   }
 
-  if (options.hookRegistry !== undefined) {
-    for (const hooks of productAnalysisHooksOf()) options.hookRegistry.register(hooks)
-  }
+  const hookRegistry = options.hookRegistry ?? createProductAnalysisHookRegistry()
+  const driver: ProductAnalysisDriver = createProductHooksRunDriver({
+    registry: hookRegistry,
+    productDriver,
+    now: deps.now,
+    timeZone: deps.timeZone,
+    ...(deps.getLanguage === undefined ? {} : { getLanguage: deps.getLanguage }),
+    snapshotOf: frozen => frozen.snapshot,
+    promptInputOf: ({ frozen, context, significanceSignals }) => promptInputForHooks({
+      frozen,
+      context,
+      ...(significanceSignals === undefined ? {} : { significanceSignals })
+    }),
+    validationResultOf: ({ verdict }) => validationResultForLine(verdict)
+  })
   return createAnalysisRunEngine(ports, driver)
-}
-
-export function createProductAnalysisHookRegistry(): AnalysisHookRegistry {
-  return createAnalysisHookRegistry()
 }

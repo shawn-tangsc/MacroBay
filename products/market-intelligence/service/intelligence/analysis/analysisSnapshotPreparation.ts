@@ -1,7 +1,12 @@
 import type {
-  AnalysisDomain, AnalysisRun, MarketAnalysisContextAvailable, SnapshotTrigger
+  AnalysisDomain, AnalysisKind, AnalysisRun, MarketAnalysisContextAvailable, SnapshotTrigger
 } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
+import type { EvidenceSnapshot as PlatformEvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import {
+  MARKET_ANALYSIS_CONTRACT_POLICY,
+  MARKET_ANALYSIS_CONTEXT_SCHEMA_VERSION,
+  MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS
+} from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
@@ -16,6 +21,8 @@ import {
   prepareSnapshot,
   type SnapshotPreparationSteps
 } from '@platform/ai/analysis-run/run/snapshotPreparation'
+import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
+import { buildSwitchedAnalysisSnapshot } from './analysisHooksAssembly'
 
 type PipelineItem = ReturnType<IntelligencePipeline['listItems']>[number]
 
@@ -70,6 +77,45 @@ export type PreparationDependencies = Readonly<{
   timeZone: () => string
 }>
 
+/**
+ * S2 切后身份的快照由能力 `buildSnapshot` 产出；冻结/入队只需要它作为 `snapshots.freeze` 的上下文。
+ * 到期：S2 全切后 `prepareMarketAnalysisSnapshot` 退场，本函数随 `buildSwitchedAnalysisSnapshot` 一起删除。
+ */
+function preparedFromSwitchedSnapshot(snapshot: PlatformEvidenceSnapshot): PreparedMarketAnalysisSnapshot {
+  const facts = snapshot.facts as MarketAnalysisContextAvailable['facts']
+  const domains = [...new Set(facts.map(fact => fact.domain))].sort()
+  const context: MarketAnalysisContextAvailable = {
+    state: 'available',
+    schemaVersion: MARKET_ANALYSIS_CONTEXT_SCHEMA_VERSION,
+    profileId: MARKET_ANALYSIS_CONTRACT_POLICY.dataAccessProfileId,
+    eventGroupId: snapshot.eventGroupId,
+    asOf: snapshot.asOf,
+    dataCutoff: snapshot.dataCutoff,
+    snapshotId: null,
+    snapshotHash: null,
+    facts,
+    missingDomains: snapshot.missingDomains as MarketAnalysisContextAvailable['missingDomains'],
+    caveats: snapshot.caveats,
+    evidenceRefs: snapshot.evidenceRefs,
+    sourceHealth: snapshot.sourceHealth,
+    // 冻结路径不读 domainAccess；读写侧仍走产品旧上下文，等 S2 全切后一并改由能力读口。
+    domainAccess: []
+  }
+  return {
+    context,
+    ...(snapshot.trigger === undefined ? {} : { trigger: snapshot.trigger as SnapshotTrigger }),
+    snapshotHash: snapshot.snapshotHash,
+    evidenceFingerprint: buildEvidenceFingerprint({ facts, evidenceRefs: snapshot.evidenceRefs }),
+    evidenceScope: {
+      asOf: snapshot.asOf,
+      dataCutoff: snapshot.dataCutoff,
+      factCount: facts.length,
+      evidenceRefCount: snapshot.evidenceRefs.length,
+      domains
+    }
+  }
+}
+
 export async function prepareMarketAnalysisSnapshot(
   deps: PreparationDependencies,
   input: Readonly<{
@@ -79,8 +125,25 @@ export async function prepareMarketAnalysisSnapshot(
     triggeredItemId?: string
     /** 闸门已经取到的触发事件键：写路径传进来，读路径不需要（手动路径本来就是空集）。 */
     triggeredEventKeys?: ReadonlySet<string>
+    /** 写路径的触发身份：已切身份在这里走能力 `buildSnapshot`；读路径不传。 */
+    triggerKey?: string
+    moduleId?: string | null
+    analysisKind?: AnalysisKind
   }>
 ): Promise<PreparedMarketAnalysisSnapshot | Readonly<{ state: 'unavailable'; errorCode: string }>> {
+  if (input.triggerKey !== undefined) {
+    const switched = await buildSwitchedAnalysisSnapshot({
+      trigger: {
+        triggerKey: input.triggerKey,
+        moduleId: input.moduleId ?? null,
+        analysisKind: input.analysisKind ?? 'market'
+      },
+      eventGroupId: input.eventGroupId,
+      asOf: input.asOf,
+      timeZone: deps.timeZone
+    })
+    if (switched !== undefined) return preparedFromSwitchedSnapshot(switched)
+  }
   const steps: SnapshotPreparationSteps<MarketAnalysisContextAvailable, SnapshotTrigger, PipelineItem> = {
     listSnapshots: eventGroupId => deps.repository.listSnapshots(eventGroupId),
     readItems: ({ triggeredItemId }): readonly PipelineItem[] => {

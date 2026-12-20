@@ -581,7 +581,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
         fallback: input.latestNewsSentiment, now }),
       timeZone
     }, { eventGroupId: value.eventGroupId, asOf: value.asOf, triggeredEventKeys: gate.triggeredEventKeys,
-      ...(value.triggeredItemId ? { triggeredItemId: value.triggeredItemId } : {}) })
+      ...(value.triggeredItemId ? { triggeredItemId: value.triggeredItemId } : {}), triggerKey: value.triggerKey, moduleId: value.moduleId ?? null, analysisKind: value.analysisKind ?? 'market' })
     if ('state' in prepared) throw new Error(prepared.errorCode)
     const snapshot = snapshots.freeze({
       eventGroupId: value.eventGroupId,
