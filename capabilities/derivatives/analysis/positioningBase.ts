@@ -329,14 +329,15 @@ export async function validatePositioningOutput(input: AnalysisValidateContext):
       triggerKey: input.run.triggerKey,
       triggerEventKey: input.run.triggerEventKey ?? null
     },
-    { settleContent: false }
+    { settleContent: input.settleContent === true }
   )
   if (result.ok) {
     return {
       ok: true,
       output: result.value,
       ...(result.redactions.length === 0 ? {} : { redactions: result.redactions }),
-      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable })
+      ...(result.notApplicable === undefined ? {} : { notApplicable: result.notApplicable }),
+      ...(result.contentNotes === undefined ? {} : { contentNotes: result.contentNotes })
     }
   }
   return {

@@ -1,23 +1,28 @@
+import { join } from 'node:path'
+
+import { app } from 'electron'
+
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { DATA_SOURCES_IPC_METHODS } from '../contracts/ipcMethods'
-import type { CellEnabledStore } from '../application/cellEnabledStore'
+import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
+import { createCellEnabledStore, type CellEnabledStore } from '@capabilities/data-sources'
+
+const PRODUCT_ID = 'market-intelligence'
 
 /**
  * 「格级启用」的 IPC：两个操作、一个共享实例。
  *
  * 存储只在主进程：渲染层拿不到路径、也不许自己拼文件。读失败**原样 reject**，
  * 不在 IPC 层吞掉——调用方按「启用」处理是它的显式决定，不是这里替它决定。
- * 产品 id 由装配方注入，能力层不写具体产品名。
  */
-export function registerCellEnabledIpc(productId: string, register: ProductIpcRegistrar, store: CellEnabledStore): void {
-  register(productId, DATA_SOURCES_IPC_METHODS.readCellEnabled, async () => store.readCellEnabled())
-  register(productId, DATA_SOURCES_IPC_METHODS.setCellEnabled, async (payload) => {
+export function registerCellEnabledIpc(register: ProductIpcRegistrar, store: CellEnabledStore): void {
+  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.readCellEnabled, async () => store.readCellEnabled())
+  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.setCellEnabled, async (payload) => {
     const parsed = parseCellEnabledWrite(payload)
     await store.setCellEnabled(parsed.cellId, parsed.enabled)
   })
-  register(productId, DATA_SOURCES_IPC_METHODS.readCellSelection, async () => store.readCellSelection())
-  register(productId, DATA_SOURCES_IPC_METHODS.setCellSelection, async (payload) => {
+  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.readCellSelection, async () => store.readCellSelection())
+  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.setCellSelection, async (payload) => {
     const parsed = parseCellSelectionWrite(payload)
     await store.setCellSelection(parsed.cellId, parsed.sourceId)
   })
@@ -46,4 +51,14 @@ export function parseCellSelectionWrite(payload: unknown): { cellId: string; sou
     throw new Error('cell-enabled: sourceId must be a non-empty string or null')
   }
   return { cellId: record.cellId, sourceId: record.sourceId }
+}
+
+let sharedStore: CellEnabledStore | undefined
+
+/** 主进程唯一的那个实例：路径跟产品其它小文档同一个 userData 目录。 */
+export function getCellEnabledStore(): CellEnabledStore {
+  sharedStore ??= createCellEnabledStore(
+    join(app.getPath('userData'), 'products', PRODUCT_ID, 'intelligence-cell-enabled.json')
+  )
+  return sharedStore
 }

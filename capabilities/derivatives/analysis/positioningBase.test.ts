@@ -226,11 +226,12 @@ function validOutput() {
   }
 }
 
-function validate(output: unknown): ReturnType<typeof validatePositioningOutput> {
+function validate(output: unknown, settleContent?: boolean): ReturnType<typeof validatePositioningOutput> {
   return validatePositioningOutput({
     ...contextOf(),
     snapshot: snapshot(),
-    output
+    output,
+    ...(settleContent === undefined ? {} : { settleContent })
   } as AnalysisValidateContext)
 }
 
@@ -257,5 +258,13 @@ describe('derivatives base 钩子：validateOutput', () => {
       rule: 'prose-number-citation',
       detail: 'prose-number-not-in-snapshot'
     })
+  })
+
+  it('settleContent 透传：第二次校验把内容规则记进 contentNotes 并照常返回 ok', async () => {
+    const output = validOutput()
+    output.directions[0]!.rationale = '短期资金费率 12.34% 仍在高位，方向偏空。'
+    const settled = await validate(output, true)
+    expect(settled).toMatchObject({ ok: true })
+    expect((settled as { contentNotes?: readonly unknown[] }).contentNotes?.length ?? 0).toBeGreaterThan(0)
   })
 })

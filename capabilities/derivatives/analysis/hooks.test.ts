@@ -42,7 +42,8 @@ describe('derivatives analysis hook contributions', () => {
       expect(contribution).toMatchObject({ capabilityId: 'derivatives', analysisKind: 'market' })
     }
     expect(derivativesCapabilityManifest.analysis).toEqual({
-      hooks: { module: './analysis/hooks.ts', export: 'derivativesAnalysisHookContributions' }
+      hooks: { module: './analysis/hooks.ts', export: 'derivativesAnalysisHookContributions' },
+      hooksSwitch: { module: './analysis/hooksSwitch.ts', export: 'derivativesAnalysisHooksSwitch' }
     })
   })
 

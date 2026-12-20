@@ -8,7 +8,7 @@ import {
   createManualMacroReadsFor,
   manualMacroGroupIdOf,
   manualMacroReadPolicy
-} from '@capabilities/macro-research'
+} from './manualMacroRead'
 
 /**
  * 宏观抽屉两个动作的服务层（Chief 2026-12-07）：
