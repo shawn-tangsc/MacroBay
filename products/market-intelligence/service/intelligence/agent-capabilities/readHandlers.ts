@@ -2,7 +2,7 @@ import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { canonicalAsOfOf } from '@platform/ai/product-tools/readAsOfTool'
 import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
-import type { IntelligenceModule } from '../intelligenceModule'
+import { getIntelligenceProductDataDir, type IntelligenceModule } from '../intelligenceModule'
 import type { CapabilityDomain } from '@platform/ai/product-tools/capabilityTypes'
 import { projectTimelineRow } from './projections'
 import { buildMarketPulseRows } from '@capabilities/briefing/browser'
@@ -22,15 +22,46 @@ export {
   handleListIntelligenceSources,
   handleGetSourceDetail
 } from './readSourceHandlers'
-export {
-  handleQueryMacroCalendar,
-  handleGetCalendarState
-} from './readCalendarHandlers'
-export {
-  handleQueryNewsSentiment,
-  handleGetNewsSentimentItem,
-  handleGetNewsMaterial
-} from './readNewsHandlers'
+import {
+  handleGetCalendarState as handleCapabilityGetCalendarState,
+  handleQueryMacroCalendar as handleCapabilityQueryMacroCalendar
+} from '@capabilities/event-watch'
+import {
+  handleGetNewsMaterialWithDeps,
+  handleGetNewsSentimentItemWithDeps,
+  handleQueryNewsSentimentWithDeps
+} from '@capabilities/intelligence'
+
+function calendarDepsOf(deps: ReadHandlerDeps) {
+  return {
+    getAppLanguage: deps.getAppLanguage,
+    macroCalendarOps: deps.macroCalendarOps,
+    intelligenceModule: { publicQueryService: deps.intelligenceModule.publicQueryService }
+  }
+}
+
+export function handleQueryMacroCalendar(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleCapabilityQueryMacroCalendar(input, calendarDepsOf(deps))
+}
+
+export function handleGetCalendarState(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleCapabilityGetCalendarState(input, calendarDepsOf(deps))
+}
+
+export function handleQueryNewsSentiment(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleQueryNewsSentimentWithDeps(input, deps)
+}
+
+export function handleGetNewsSentimentItem(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleGetNewsSentimentItemWithDeps(input, deps)
+}
+
+export function handleGetNewsMaterial(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleGetNewsMaterialWithDeps(input, {
+    ...deps,
+    newsMaterialsDataDir: getIntelligenceProductDataDir
+  })
+}
 
 export async function handleGetIntelligenceTimeline(
   input: unknown,

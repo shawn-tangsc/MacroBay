@@ -20,8 +20,14 @@ import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../intelli
 import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
-import { handleConfigureCrossAssetInterface } from './crossAssetWriteHandlers'
-import { handleOperateMacroCalendar } from './calendarWriteHandlers'
+import { handleConfigureCrossAssetInterface } from '@capabilities/market-watch'
+import {
+  handleOperateMacroCalendar as handleCapabilityOperateMacroCalendar,
+  handleSearchReleaseValue as handleCapabilitySearchReleaseValue,
+  type MacroCalendarWriteDeps,
+  type SearchReleaseValueOutput
+} from '@capabilities/event-watch'
+import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
 import {
   handleConfigureIntelligenceSource,
   handleOperateIntelligenceSource,
@@ -29,6 +35,12 @@ import {
 } from './sourceWriteHandlers'
 import { handleConfigureTranslation } from './translationWriteHandlers'
 import type { WriteHandlerDeps } from './writeAudit'
+import { runAuditedWrite } from './writeAudit'
+import {
+  readCalendarProviderSnapshot,
+  readCalendarReleaseTimeSnapshot,
+  readCalendarRevisionSnapshot
+} from './writeState'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 import {
   handleDescribeIntelligenceCapabilities,
@@ -67,7 +79,6 @@ import {
   setNewsSentimentQueryPort,
   type NewsMaterialReadResult
 } from '@capabilities/intelligence'
-import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -276,4 +287,29 @@ function write(
   handle: (input: unknown, deps: WriteHandlerDeps, context: ToolCallContext) => Promise<unknown>
 ): HandlerFactory {
   return (deps) => (input, context) => handle(input, deps.writeDeps, context)
+}
+
+async function handleOperateMacroCalendar(
+  input: unknown,
+  deps: WriteHandlerDeps,
+  context: ToolCallContext
+): Promise<unknown> {
+  const capabilityDeps: MacroCalendarWriteDeps = {
+    macroCalendarOps: deps.macroCalendarOps,
+    runAuditedWrite: (call) => runAuditedWrite({ ...call, deps }),
+    readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(deps, providerId),
+    readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps, eventKey),
+    readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps)
+  }
+  return handleCapabilityOperateMacroCalendar(input, capabilityDeps, context)
+}
+
+async function handleSearchReleaseValue(
+  input: unknown,
+  deps: ReadHandlerDeps
+): Promise<SearchReleaseValueOutput> {
+  return handleCapabilitySearchReleaseValue(input, {
+    hooks: getModulePlatformHooks(),
+    getSettingsView: () => deps.intelligenceModule.dailyBriefingAiSettings.getView()
+  })
 }

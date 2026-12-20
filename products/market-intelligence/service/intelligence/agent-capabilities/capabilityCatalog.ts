@@ -8,7 +8,7 @@ import {
   provenanceExplainInputSchema,
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
-import { releaseLookupCapabilities } from './releaseLookupCapability'
+import { releaseLookupCapabilities } from '@capabilities/event-watch'
 import { rosterCapabilities } from './rosterCapability'
 import {
   calendarStateInputSchema,
