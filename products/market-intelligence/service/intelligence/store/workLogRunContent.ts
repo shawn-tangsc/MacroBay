@@ -7,7 +7,7 @@ import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun } from '@capabilities/intelligence'
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
-import { analysisFailureSentenceOf } from '../analysis/analysisRunFailureDisplay'
+import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 /**
  * 「运行那一行写什么内容」的**唯一拼法**（从 `workLogWritePoints` 抽出来，Chief 2026-12-12）。

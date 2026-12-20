@@ -28,7 +28,7 @@ import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { marketStateDetailOf } from '@capabilities/market-watch'
-import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from '../analysis/analysisRunFailureDisplay'
+import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 export type {
   WorkLogCompletenessActor,

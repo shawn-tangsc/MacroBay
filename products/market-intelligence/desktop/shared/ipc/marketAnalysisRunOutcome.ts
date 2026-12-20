@@ -1,6 +1,6 @@
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
-import { analysisRunDisplayStatusOf } from '../../../service/intelligence/analysis/analysisRunFailureDisplay'
+import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 const PRODUCT_ID = 'market-intelligence'
 const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u

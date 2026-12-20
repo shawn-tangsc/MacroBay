@@ -12,7 +12,7 @@ import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from '@platform/ai/analysis-run/run/predictionView'
 import { triggerSubjectLabel } from '@platform/ai/analysis-run/run/timelineSubject'
 import {getSource } from '../application/providerRegistry'
-import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 

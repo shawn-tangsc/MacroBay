@@ -3,7 +3,7 @@ import { renderPlatformEventCopy } from '@platform/notifications/producers/platf
 
 import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
 import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
-import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 
 /**

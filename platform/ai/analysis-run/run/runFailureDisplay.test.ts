@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+import { analysisFailureSentenceOf, analysisRunDisplayStatusOf } from './runFailureDisplay'
 
 /**
  * 2026-12-20 用户口径：「失败两个字只能是真的失败才行」。

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { marketAnalysisLatestAttemptFields } from '../../../desktop/shared/ipc/marketAnalysisLatestAttemptFields'
 import { latestAttemptView as platformLatestAttemptView } from '@platform/ai/analysis-run/run/latestAttemptView'
-import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
+import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 const latestAttemptView = (run: Parameters<typeof platformLatestAttemptView>[0], count: number) =>
   platformLatestAttemptView(run, count, {
