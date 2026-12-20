@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun } from '@capabilities/briefing/browser'
-import { marketAnalysisLine } from './marketAnalysisLine'
+import { marketRuntimeLine } from '../analysis-runtime/marketRuntimeLine'
 
 /**
  * 周档写预测台账那一跳（技术方案 186 §1，2026-12-13 接线）。
@@ -51,7 +51,7 @@ const predictionsOf = (commit: ReturnType<typeof vi.fn>) =>
 describe('周档写一行预测', () => {
   it('writes it with the reader\'s next Monday 08:00 and the regime from the state machine', async () => {
     const { deps: value, commitSuccessfulAnalysis } = deps({ readRegime: () => 'risk-off' })
-    await marketAnalysisLine.persist(run(), output, value)
+    await marketRuntimeLine.persist(run(), output, value)
     const predictions = predictionsOf(commitSuccessfulAnalysis)
     expect(predictions).toHaveLength(1)
     expect(predictions[0]).toMatchObject({ conditions: ['regime_persisted(risk-off)'] })
@@ -61,13 +61,13 @@ describe('周档写一行预测', () => {
 
   it('gives a New York reader their own instant, not Shanghai\'s', async () => {
     const { deps: value, commitSuccessfulAnalysis } = deps({ readRegime: () => 'risk-on', timeZone: 'America/New_York' })
-    await marketAnalysisLine.persist(run(), output, value)
+    await marketRuntimeLine.persist(run(), output, value)
     expect(predictionsOf(commitSuccessfulAnalysis)[0]!.verificationDueAt).toBe('2026-12-21T13:00:00.000Z')
   })
 
   it('leaves every other run alone', async () => {
     const { deps: value, commitSuccessfulAnalysis, logPushDiagnostic } = deps({ readRegime: () => 'risk-off' })
-    await marketAnalysisLine.persist(run('signal.market-state.range-break'), output, value)
+    await marketRuntimeLine.persist(run('signal.market-state.range-break'), output, value)
     expect(predictionsOf(commitSuccessfulAnalysis)).toHaveLength(0)
     // 推送路径自己也会写诊断行；这里只问「周档那条跳过」有没有发生。
     expect(logPushDiagnostic.mock.calls.some(([entry]) => (entry as { marker?: string }).marker === 'MI_WEEKLY_REGIME_PREDICTION_SKIPPED')).toBe(false)
@@ -75,7 +75,7 @@ describe('周档写一行预测', () => {
 
   it('writes nothing and leaves a named trace when the regime cannot be read', async () => {
     const { deps: value, commitSuccessfulAnalysis, logPushDiagnostic } = deps()
-    await marketAnalysisLine.persist(run(), output, value)
+    await marketRuntimeLine.persist(run(), output, value)
     expect(predictionsOf(commitSuccessfulAnalysis)).toHaveLength(0)
     expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
       marker: 'MI_WEEKLY_REGIME_PREDICTION_SKIPPED',

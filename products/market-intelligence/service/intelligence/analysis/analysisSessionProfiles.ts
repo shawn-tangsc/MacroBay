@@ -57,7 +57,7 @@ export function sessionProfileIdOf(zodiacKey: string | undefined): SessionProfil
   /**
    * 日历发布解读 2026-12-10 起写作者是**丑牛**（`analysisDshRoles` 里 `'macro-calendar'` 指向
    * `calendarBroadcast`），而这里只认旧名 `macro-calendar`：于是日历发布落不进发布解读档，
-   * 退回大 JSON 一次调用——七问对话形同没接（`analysisOrchestrator.test.ts` 那条 TypeError 就是它）。
+   * 退回大 JSON 一次调用——七问对话形同没接（产品编排器用例那条 TypeError 就是它）。
    */
   if (zodiacKey === 'calendarBroadcast') return 'calendar-event'
   if (zodiacKey === 'ust-rates') return 'ust-rates'

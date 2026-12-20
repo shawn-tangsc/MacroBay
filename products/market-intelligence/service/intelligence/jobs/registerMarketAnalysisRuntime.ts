@@ -16,14 +16,14 @@ import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '..
 import { createAnalysisSlotTick, type SessionSlotInstant } from '@capabilities/market-open'
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
-import { createAnalysisRunService } from '../analysis/analysisLineRegistry'
+import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createEventGroupService } from '../analysis/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import type { AnalysisOrchestratorDeps } from '../analysis/analysisOrchestratorDeps'
-import { createAnalysisOrchestrator, createProductAnalysisHookRegistry } from '../analysis/analysisOrchestrator'
+import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDeps'
+import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
 import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
@@ -130,7 +130,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 判读推送门槛读口（评分侧 GDELT 三字段，装配根包 store）；缺省＝不知道→不推并留诊断。 */
-  newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
   newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /** 殿详情量级三字段读口（评分库 scoring_json）；缺省＝不知道，整块缺席、不回落 strength。 */
@@ -148,7 +148,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   crossAssetQuery?: (input: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown
   /** 殿写入：装配层传进来的写入口（写失败只记日志，不影响结论）。 */
-  recordDragonHall?: AnalysisOrchestratorDeps['recordDragonHall']
+  recordDragonHall?: AnalysisRuntimeDeps['recordDragonHall']
   /** 一批信号入队之后的回调（2026-12-10）：待升级表靠它把行标成已处理；缺省＝没人要，扫描照常。 */
   onSignalsQueued?: (notice: SignalsQueuedNotice) => void
 }>): MarketAnalysisRuntime {
@@ -204,7 +204,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     timeZone: timeZone(),
     ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) })
   })
-  const analysisOrchestrator = createAnalysisOrchestrator({
+  const analysisRuntime = createAnalysisRuntime({
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     recordNewsDeepReview,
     ...(newsMaterials === undefined ? {} : { recordNewsMaterials: createNewsMaterialWriter(newsMaterials) }),
@@ -581,7 +581,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
         fallback: input.latestNewsSentiment, now }),
       timeZone
     }, { eventGroupId: value.eventGroupId, asOf: value.asOf, triggeredEventKeys: gate.triggeredEventKeys,
-      ...(value.triggeredItemId ? { triggeredItemId: value.triggeredItemId } : {}), triggerKey: value.triggerKey, moduleId: value.moduleId ?? null, analysisKind: value.analysisKind ?? 'market' })
+      ...(value.triggeredItemId ? { triggeredItemId: value.triggeredItemId } : {}), triggerKey: value.triggerKey, moduleId: value.moduleId ?? null, ...(value.analysisKind === undefined ? {} : { analysisKind: value.analysisKind }) })
     if ('state' in prepared) throw new Error(prepared.errorCode)
     const snapshot = snapshots.freeze({
       eventGroupId: value.eventGroupId,
@@ -649,7 +649,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       return
     }
     const carried = readSignificanceSignals(payload)
-    const result = await analysisOrchestrator.run({ analysisRunId: run.id, signal: context.signal, ...(carried.length > 0 ? { significanceSignals: carried } : {}) })
+    const result = await analysisRuntime.run({ analysisRunId: run.id, signal: context.signal, ...(carried.length > 0 ? { significanceSignals: carried } : {}) })
     await context.log({ level: result.status === 'succeeded' ? 'info' : 'error', message: 'Market analysis result', metadata: { analysisRunId: run.id, status: result.status, ...(result.errorCode ? { errorCode: result.errorCode } : {}) } })
     // 失败要有人回答（用户 2026-11-17）：手动每一次都发；自动只报链路级（连续 3 次或 2 小时零成功），
     // 30 分钟同码合并、次数由平台合并计数给。通知发不出去不影响运行记录。

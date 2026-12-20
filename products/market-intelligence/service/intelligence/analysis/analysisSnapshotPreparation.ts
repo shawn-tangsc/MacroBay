@@ -131,12 +131,13 @@ export async function prepareMarketAnalysisSnapshot(
     analysisKind?: AnalysisKind
   }>
 ): Promise<PreparedMarketAnalysisSnapshot | Readonly<{ state: 'unavailable'; errorCode: string }>> {
-  if (input.triggerKey !== undefined) {
+  if (input.triggerKey !== undefined && input.analysisKind !== undefined) {
     const switched = await buildSwitchedAnalysisSnapshot({
       trigger: {
         triggerKey: input.triggerKey,
         moduleId: input.moduleId ?? null,
-        analysisKind: input.analysisKind ?? 'market'
+        analysisKind: input.analysisKind ?? 'market',
+        ...(input.triggeredItemId === undefined ? {} : { triggeredItemId: input.triggeredItemId })
       },
       eventGroupId: input.eventGroupId,
       asOf: input.asOf,

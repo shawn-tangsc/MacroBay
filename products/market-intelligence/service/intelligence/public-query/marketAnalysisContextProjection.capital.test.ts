@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence/browser'
 import type { AgentFact } from '@capabilities/briefing/browser'
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
+import { buildAnalysisMessages as platformBuildAnalysisMessages } from '@platform/ai/analysis-run/prompt/buildPrompt'
+import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { isUsEquityTradingDay } from '@capabilities/event-watch'
 import { etfFlowPolicy } from '@capabilities/funds-ledger/browser'
 import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from '@capabilities/funds-ledger'
@@ -151,9 +152,17 @@ function promptFor(facts: readonly AgentFact[]): string {
     facts, missingDomains: [], caveats: [], evidenceRefs: [], sourceHealth: [],
     createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
   } as EvidenceSnapshot
-  // The rules live in the system message; the facts are in the user message. Both are read by
-  // the model, so the assertion covers the whole conversation rather than one half of it.
-  return buildAnalysisMessages(snapshot).map(message => message.content).join('\n')
+  return platformBuildAnalysisMessages({
+    spec: { promptVersion: 'test', outputSchemaVersion: 3, sections: [] },
+    snapshot,
+    language: 'zh-CN',
+    vocabulary: analysisModelVocabulary,
+    callbacks: {
+      isMarketReactionFact: () => false,
+      marketReactionFactCoverageIncomplete: () => false,
+      calendarEventKeyOfEvidenceRef: () => null
+    }
+  }).map(message => message.content).join('\n')
 }
 
 describe('the cumulative ETF facts reach the model prompt', () => {

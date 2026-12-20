@@ -4,9 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { listAnalysisProfiles } from '@capabilities/briefing/browser'
-import { buildAnalysisMessages } from './analysisModelPrompt'
 import {
   MARKET_ANALYSIS_SHARED_RULES_MARKERS,
   marketAnalysisSharedRules,
@@ -22,20 +20,6 @@ const profilesDir = [
   'capabilities/event-watch/analysis/profiles', 'capabilities/market-open/analysis/profiles',
   'platform/ai/analysis-run/profiles'
 ].map((dir) => fileURLToPath(new URL(`../../../../../${dir}/`, import.meta.url)))
-
-const asOf = '2026-10-07T09:06:14.792Z'
-
-function snapshot(): EvidenceSnapshot {
-  return {
-    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'h1',
-    profileId: 'crypto-market-analysis-v1', facts: [], missingDomains: [], caveats: [], evidenceRefs: [],
-    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
-  } as EvidenceSnapshot
-}
-
-function systemPrompt(): string {
-  return buildAnalysisMessages(snapshot()).find(message => message.role === 'system')!.content
-}
 
 /** The block the skill file carries between its markers, exactly as written. */
 async function skillBlock(): Promise<string> {
@@ -53,13 +37,6 @@ async function skillBlock(): Promise<string> {
  * about a position — the reader believes both come from the same analyst.
  */
 describe('market analysis shared rules', () => {
-  it('states every shared rule in the automatic analysis prompt', () => {
-    const system = systemPrompt()
-
-    expect(system).toContain(renderSharedRulesBlock())
-    for (const rule of marketAnalysisSharedRules) expect(system, rule.id).toContain(rule.text)
-  })
-
   it('keeps the skill file a verbatim copy of the same declaration', async () => {
     // Exact equality, not "contains": a rule edited on one side only is what this test exists for.
     expect(await skillBlock()).toBe(renderSharedRulesBlock())

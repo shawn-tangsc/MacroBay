@@ -112,7 +112,7 @@ export function createAnalysisNoticeDeps(input: Readonly<{
    * 判读推送的门槛读口（评分侧量级，用户 2026-12-13）：只转手，工厂这里不建库、不缓存。
    * 装配根注入 `readNewsMagnitudeOf(store, …)` 包出来的那一个。
    */
-  newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
 }>) {
   return {
     ...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),

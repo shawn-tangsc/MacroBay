@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { buildAnalysisIdempotencyKey } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisRunService } from './analysisLineRegistry'
+import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'

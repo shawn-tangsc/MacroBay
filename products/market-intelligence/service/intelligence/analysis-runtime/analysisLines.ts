@@ -4,7 +4,6 @@ import type {
   AnalysisRun, AnalysisSummary, EvidenceSnapshot, NewsInterpretationParagraphs, Prediction, TimelineEntry
 } from '@capabilities/briefing/browser'
 import { createNewsAnalysisLine, type NewsMagnitude, type NewsMaterialRow } from '@capabilities/intelligence'
-import { createAnalysisLineRegistry } from '@platform/ai/analysis-run/line/registry'
 import {
   createAnalysisRunService as createPlatformRunService,
   type AnalysisRunDispatch as PlatformAnalysisRunDispatch,
@@ -21,14 +20,14 @@ import type {
 } from '@platform/ai/analysis-run/line/contracts'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 import type { AnalysisTriggerNews } from '@capabilities/intelligence'
-import type { AnalysisSessionInput } from './analysisModelPrompt'
-import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
+import type { AnalysisSessionInput } from './analysisSessionInput'
+import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from '../analysis/analysisOutputValidator'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
-import type { SignificanceSignal } from './significanceChangeMatcher'
-import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './analysisConclusionNotifier'
-import { marketAnalysisLine, sourceAgentIdOfRun } from './marketAnalysisLine'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import type { SignificanceSignal } from '../analysis/significanceChangeMatcher'
+import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '../analysis/analysisConclusionNotifier'
+import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
+import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 const newsAnalysisLine = createNewsAnalysisLine({
@@ -174,7 +173,7 @@ export type AnalysisLineValidationResult = PlatformAnalysisLineValidationResult<
   AnalysisContentNote
 >
 
-export type AnalysisLine = PlatformAnalysisLine<
+export type AnalysisLine = Readonly<Omit<PlatformAnalysisLine<
   AnalysisLinePersistDeps,
   EvidenceSnapshot,
   SignificanceSignal,
@@ -188,19 +187,14 @@ export type AnalysisLine = PlatformAnalysisLine<
   AnalysisRuleNotApplicable,
   AnalysisContentNote,
   AnalysisRun
->
-
-const registry = createAnalysisLineRegistry<AnalysisLine>(Object.freeze({
-  market: marketAnalysisLine,
-  news: newsAnalysisLine
-}))
+>, 'buildMessages'>>
 
 /**
  * 全仓唯一的选择点。类别是闭集，所以这里不会被未知值调用；万一被调用，宁可当场失败，
  * 也不把一次运行套到另一条线的提示词上。
  */
-export function lineFor(analysisKind: AnalysisKind): AnalysisLine {
-  return registry.lineFor(analysisKind)
+export function lineOf(analysisKind: AnalysisKind): AnalysisLine {
+  return analysisKind === 'news' ? newsAnalysisLine : marketRuntimeLine
 }
 
 /** 本产品的运行行策略（版本、账本前缀、重启窗口）。平台服务的内核不写死这些产品值。 */
@@ -219,5 +213,5 @@ export type AnalysisRunService = PlatformAnalysisRunService<AnalysisRun>
 export function createAnalysisRunService(
   deps: Parameters<typeof createPlatformRunService<AnalysisRun>>[0]
 ): AnalysisRunService {
-  return createPlatformRunService<AnalysisRun>(deps, { policy: analysisRunPolicy, lineFor })
+  return createPlatformRunService<AnalysisRun>(deps, { policy: analysisRunPolicy, lineFor: lineOf })
 }

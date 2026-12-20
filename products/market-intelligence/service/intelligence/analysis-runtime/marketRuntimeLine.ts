@@ -6,9 +6,9 @@ import {
   sourceAgentIdOfModule as platformSourceAgentIdOfModule,
   sourceAgentIdOfRun as platformSourceAgentIdOfRun
 } from '@platform/ai/analysis-run/run/sourceAgent'
-import { MODULE_ZODIAC } from './analysisDshRoles'
-import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
-import { isGateExempt } from './analysisTriggerSourcePolicy'
+import { MODULE_ZODIAC } from '../analysis/analysisDshRoles'
+import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from '../analysis/analysisConclusionPush'
+import { isGateExempt } from '../analysis/analysisTriggerSourcePolicy'
 /** 一条推送是哪个角色发的：平台 `run/sourceAgent` 保留选择顺序，这里只注入产品角色表与模块归属表。 */
 function moduleAgentIdOf(moduleId: string): string | undefined {
   const declared = MODULE_ZODIAC[moduleId]
@@ -36,10 +36,9 @@ export function sourceAgentIdOfRun(
     ...(resolveRoleKey === undefined ? {} : { resolveRoleKey })
   })
 }
-import type { AnalysisLine } from './analysisLineRegistry'
-import { buildAnalysisMessages } from './analysisModelPrompt'
+import type { AnalysisLine } from './analysisLines'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
-import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from './analysisOutputValidator'
+import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from '../analysis/analysisOutputValidator'
 import {
   buildAnalysisSummary as platformBuildAnalysisSummary,
   buildPredictionRecords as platformBuildPredictionRecords,
@@ -49,7 +48,7 @@ import {
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
 import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
-import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
+import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from '../analysis/analysisSessionProfiles'
 
 /**
  * 市场线（R39 §2）。
@@ -104,16 +103,11 @@ function buildPublishedTimeline(
   return platformBuildPublishedTimeline(run, summary, idFactory, marketRecordPolicy, safeTitle)
 }
 
-export const marketAnalysisLine: AnalysisLine = Object.freeze({
+export const marketRuntimeLine: AnalysisLine = Object.freeze({
   analysisKind: 'market',
   promptVersion: 'market-analysis-v3',
   skillVersion: 'market-analysis-v1',
   outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
-
-  buildMessages(snapshot, significanceSignals, session, context) {
-    return buildAnalysisMessages(snapshot, significanceSignals, session, context.proseLanguage,
-      context.profile === undefined ? {} : { profile: context.profile })
-  },
 
   validate(raw, evidence, focus, context) {
     const trigger = context.trigger === undefined

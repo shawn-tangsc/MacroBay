@@ -7,7 +7,7 @@ import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisT
 import { sanitizePage } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from './analysisTimelineService'
-import { createAnalysisRunService } from './analysisLineRegistry'
+import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 const asOf = '2026-11-17T12:00:00.000Z'
@@ -42,7 +42,7 @@ function summaryFor(id: string, runId: string, version: number): AnalysisSummary
   } as unknown as AnalysisSummary
 }
 
-const timelineFor = (id: string, runId: string, summaryRef: string, occurredAt: string): TimelineEntry => ({
+const timelineOf = (id: string, runId: string, summaryRef: string, occurredAt: string): TimelineEntry => ({
   id, schemaVersion: 1, eventGroupId: group.id, analysisRunId: runId, kind: 'analysis', status: 'published',
   occurredAt, summaryRef, safeTitle: '市场分析已生成', safeExcerpt: '偏空。', version: 1
 })
@@ -59,7 +59,7 @@ it('a full first page — 50 published rows plus 20 unpublished runs — is stil
       repository.claimRun(run.id, asOf)
       repository.commitSuccessfulAnalysis({
         runId: run.id, summary: summaryFor(`mi-as-${index}`, run.id, index + 1), predictions: [],
-        timeline: timelineFor(`mi-tl-${index}`, run.id, `mi-as-${index}`, new Date(Date.parse(asOf) - index * 60_000).toISOString())
+        timeline: timelineOf(`mi-tl-${index}`, run.id, `mi-as-${index}`, new Date(Date.parse(asOf) - index * 60_000).toISOString())
       })
     }
     // 20 条跑挂了的运行（没有摘要、没有时间轴行）

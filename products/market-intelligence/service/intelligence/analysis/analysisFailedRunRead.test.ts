@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisRunService } from './analysisLineRegistry'
+import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createAnalysisFailedRunReader as createAnalysisFailedRunReaderWithPolicy } from '@platform/ai/analysis-run/store/failedRunRead'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 

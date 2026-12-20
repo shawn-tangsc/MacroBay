@@ -155,6 +155,7 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
         getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId),
         listRuns: () => input.repository.listRuns(),
         listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId),
+        triggeredItemIdOf: run => (run as Readonly<{ triggeredItemId?: string }>).triggeredItemId,
         ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey })
       },
       queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),

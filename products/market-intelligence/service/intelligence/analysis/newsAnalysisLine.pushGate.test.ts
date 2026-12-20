@@ -7,7 +7,7 @@ import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run/run/toolBudg
 import { createNewsAnalysisLine } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { sourceAgentIdOfRun } from './marketAnalysisLine'
+import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
 
 const newsAnalysisLine = createNewsAnalysisLine({
   catalog: productSourceCatalogReader,
@@ -156,10 +156,10 @@ describe('四处转手：少任何一环，读口就到不了闸门', () => {
   const source = (patch: string): string => readFileSync(join(__dirname, patch), 'utf8')
 
   it('deps 类型、编排器 spread、通知工厂入参与透传都还在', () => {
-    expect(source('analysisOrchestratorDeps.ts')).toContain("newsPushMagnitudeOf?: import('./analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']")
+    expect(source('analysisOrchestratorDeps.ts')).toContain("newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']")
     expect(source('analysisOrchestrator.ts')).toContain('...(deps.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: deps.newsPushMagnitudeOf }),')
     const wiring = source('../jobs/analysisReleaseNoticeWiring.ts')
-    expect(wiring).toContain("newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']")
+    expect(wiring).toContain("newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']")
     expect(wiring).toContain('...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),')
     // 装配根那一行：读口必须真的包着 store 接进来（不是只留一个类型字段）。
     const assembly = source('../intelligenceModuleRuntimes.ts')

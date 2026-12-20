@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun } from '@capabilities/briefing/browser'
-import { marketAnalysisLine } from './marketAnalysisLine'
+import { marketRuntimeLine } from '../analysis-runtime/marketRuntimeLine'
 
 /**
  * 推送结局表要**每次运行都有一行**（用户 2026-12-13）。
@@ -47,7 +47,7 @@ function deps(input: Readonly<{ reasonCode?: string; notify?: boolean }> = {}) {
 describe('手动运行也要留一行结局', () => {
   it('records skipped + manual-run for a reader-triggered run', async () => {
     const { recordPushOutcome, notifyAnalysisConclusion, value } = deps()
-    await marketAnalysisLine.persist(run('manual.refresh'), output, value)
+    await marketRuntimeLine.persist(run('manual.refresh'), output, value)
     expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
     expect(recordPushOutcome).toHaveBeenCalledWith(expect.objectContaining({
       runId: 'mi-ar-1', state: 'skipped', reason: 'manual-run'
@@ -56,7 +56,7 @@ describe('手动运行也要留一行结局', () => {
 
   it('records the reason that kept a code out of the entry table', async () => {
     const { recordPushOutcome, value } = deps({ reasonCode: 'market-state-cooldown' })
-    await marketAnalysisLine.persist(run('signal.market-state.range-break'), output, value)
+    await marketRuntimeLine.persist(run('signal.market-state.range-break'), output, value)
     expect(recordPushOutcome).toHaveBeenCalledWith(expect.objectContaining({
       state: 'skipped', reason: 'code-not-in-entry-table'
     }))
@@ -64,7 +64,7 @@ describe('手动运行也要留一行结局', () => {
 
   it('leaves the push decision alone for a run that is eligible', async () => {
     const { recordPushOutcome, notifyAnalysisConclusion, value } = deps({ reasonCode: 'market-state-reading-flip', notify: true })
-    await marketAnalysisLine.persist(run('signal.market-state.reading-flip'), output, value)
+    await marketRuntimeLine.persist(run('signal.market-state.reading-flip'), output, value)
     // 该推的那次要真去推；跳过行不该在这一步冒出来抢位置。
     expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
     expect(recordPushOutcome).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'skipped' }))

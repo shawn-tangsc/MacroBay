@@ -8,12 +8,12 @@ import type {
 import type { ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createAnalysisRunService } from './analysisLineRegistry'
-import { lineFor } from './analysisLineRegistry'
+import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
+import { lineOf } from '../analysis-runtime/analysisLines'
 import { toSummaryParagraphs } from '@capabilities/intelligence'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
-import { sourceAgentIdOfRun } from './marketAnalysisLine'
-import { marketAnalysisLine } from './marketAnalysisLine'
+import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
+import { marketRuntimeLine } from '../analysis-runtime/marketRuntimeLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 const asOf = '2026-09-25T08:30:00.000Z'
@@ -109,28 +109,6 @@ function claimedRun(
   return run
 }
 
-it('keeps the trigger contract out of the market line and in the news line', () => {
-  const triggered = snapshot(true)
-  const market = lineFor('market').buildMessages(triggered, [], undefined, { timeZone: 'UTC', proseLanguage: 'zh-CN' })
-  const marketSystem = market.find(message => message.role === 'system')!.content
-  const marketUser = JSON.parse(market.find(message => message.role === 'user')!.content) as Record<string, unknown>
-  // 断在产出上：市场线即使拿到带 trigger 的快照，也没有触发段、没有 trigger 注入。
-  expect(marketSystem).not.toContain('本次运行由**一条新闻**触发')
-  expect(marketSystem).not.toContain('trigger.fact')
-  expect(marketSystem).not.toContain('conclusion.newsImpact')
-  expect(marketSystem).not.toContain('来源归属要自然')
-  expect(marketUser.trigger).toBeUndefined()
-
-  const news = lineFor('news').buildMessages(triggered, [], undefined, { timeZone: 'UTC', proseLanguage: 'zh-CN' })
-  const newsSystem = news.find(message => message.role === 'system')!.content
-  const newsUser = JSON.parse(news.find(message => message.role === 'user')!.content) as Record<string, unknown>
-  // 新闻线走自己的契约：三段由 what/reading/outlook 承载，触发新闻单独作为 news 段给出。
-  expect(newsSystem).toContain('三段各管一件事，顺序由字段承载')
-  expect(newsSystem).toContain('每条 check 的 `statement` 必须逐字包含该事实的 `observedAtText`')
-  expect(newsUser.news).toMatchObject({ subject: 'BTC' })
-  expect(newsUser.marketFactRefs).toBeInstanceOf(Array)
-})
-
 it('writes the line’s own prompt and skill versions onto the run row', () => {
   const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   try {
@@ -155,7 +133,7 @@ it('records the news line’s push outcome, including a named skip when the noti
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news')
     const logPushDiagnostic = vi.fn()
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       logPushDiagnostic
     })
@@ -176,7 +154,7 @@ it('records a merged news submission as skipped, not pushed', async () => {
     const run = claimedRun(repository, 'news')
     // 线的入参约定是 notifier 的**结局**（`{state, reason}`），平台原始 kind 在 notifier 里已被翻译。
     const notifyAnalysisConclusion = vi.fn(async () => ({ state: 'skipped' as const, reason: 'daily-limit-reached' }))
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       notifyAnalysisConclusion
     })
@@ -194,7 +172,7 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news')
     const notifyAnalysisConclusion = vi.fn(async () => undefined)
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       notifyAnalysisConclusion
     })
@@ -211,7 +189,7 @@ it('keeps the news line’s record out of the market surfaces', async () => {
 
     // 同一条新闻的第二次解读：版本按行递增，不撞 (event_group_id, version) 唯一键。
     const second = claimedRun(repository, 'news', 'mi-ar-news-2', 'correction')
-    await lineFor('news').persist(second, newsBody, {
+    await lineOf('news').persist(second, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-2',
       notifyAnalysisConclusion
     })
@@ -232,7 +210,7 @@ it('names the empty news paragraph instead of calling it a storage failure', asy
     repository.appendEventGroup(group)
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news')
-    await expect(lineFor('news').persist(run, newsBody, {
+    await expect(lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       paragraphs: { summary: '发生了什么。', change: '   ', causalChain: '看不出方向。' }
     })).rejects.toThrow('news-no-output:change')
@@ -246,7 +224,7 @@ it('lets the market line write predictions, the timeline and the group pointer',
     repository.appendEventGroup(group)
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'market')
-    await marketAnalysisLine.persist(run, output, { repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1' })
+    await marketRuntimeLine.persist(run, output, { repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1' })
 
     const summary = repository.getSummaryForRun(run.id)!
     expect(summary).toMatchObject({ analysisKind: 'market', version: 1 })
@@ -289,7 +267,7 @@ it('gives two corrections in a row distinct versions instead of colliding on the
   try {
     repository.appendEventGroup(group)
     const first = claim('mi-ar-first', '2026-09-25T08:30:00.000Z', 'initial')
-    await marketAnalysisLine.persist(first, output, { repository, snapshot: snapshotAt('2026-09-25T08:30:00.000Z'),
+    await marketRuntimeLine.persist(first, output, { repository, snapshot: snapshotAt('2026-09-25T08:30:00.000Z'),
       now: later, idFactory: () => 'mi-as-first' })
     const firstSummary = repository.getSummaryForRun(first.id)!
     expect(firstSummary.version).toBe(1)
@@ -297,7 +275,7 @@ it('gives two corrections in a row distinct versions instead of colliding on the
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
 
     const second = claim('mi-ar-second', '2026-09-25T08:40:00.000Z', 'correction')
-    await marketAnalysisLine.persist(second, output, { repository, snapshot: snapshotAt('2026-09-25T08:40:00.000Z'),
+    await marketRuntimeLine.persist(second, output, { repository, snapshot: snapshotAt('2026-09-25T08:40:00.000Z'),
       now: later, idFactory: () => 'mi-as-second' })
     expect(repository.getSummaryForRun(second.id)?.version).toBe(2)
     // 修正不改指针：这正是旧算法算错版本号的前提。
@@ -305,7 +283,7 @@ it('gives two corrections in a row distinct versions instead of colliding on the
 
     // 第二次修正：旧算法在这里算出版本 2（已被占用）→ UNIQUE 冲突；新算法必须给出 3。
     const third = claim('mi-ar-third', '2026-09-25T08:50:00.000Z', 'correction')
-    await marketAnalysisLine.persist(third, output, { repository, snapshot: snapshotAt('2026-09-25T08:50:00.000Z'),
+    await marketRuntimeLine.persist(third, output, { repository, snapshot: snapshotAt('2026-09-25T08:50:00.000Z'),
       now: later, idFactory: () => 'mi-as-third' })
     expect(repository.getSummaryForRun(third.id)?.version).toBe(3)
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
@@ -331,7 +309,7 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
     // 身份行由校验算出、随结果流下来；这里显式给一句，用来区分「推的是新闻线自己那句」还是
     // 「另一条线的 summary」。
     const identityLine = '【中】Jensen Huang to Face Another Classified Congressional Questioning｜Binance Square · 12-07 10:16'
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news',
       identityLine, notifyAnalysisConclusion
     })
@@ -392,7 +370,7 @@ it('时间轴标题写那条新闻，推送带上原文链接（2026-12-07 真�
     }).run
     expect(repository.claimRun(run.id, later)).toBe(true)
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-title', notifyAnalysisConclusion
     })
     const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
@@ -421,7 +399,7 @@ it('快照里没有原文链接时不编一个：标题回落线名，推送不�
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news', 'mi-ar-news-nolink')
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-nolink', notifyAnalysisConclusion
     })
     const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
@@ -455,7 +433,7 @@ it('推送来源写人话：`binance-square-news` 必须显示成展示名，绝
     }).run
     expect(repository.claimRun(run.id, later)).toBe(true)
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: withSource, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-src',
       timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
     })
@@ -497,7 +475,7 @@ it('素材写成功之后才请求到达提醒，并带上这一条的身份（2
     const notifyNewsArrivalFromMaterials = vi.fn(async (_input: Record<string, unknown>) => {
       order.push('notice')
     })
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: withNews, now: later, idFactory: () => 'mi-as-news-arrival',
       timeZone: 'UTC', proseLanguage: 'zh-CN',
       recordNewsMaterials, notifyNewsArrivalFromMaterials
@@ -527,7 +505,7 @@ it('素材写失败就不请求到达提醒（不拿没落库的量级弹）', a
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news', 'mi-ar-news-arrival-failed')
     const notifyNewsArrivalFromMaterials = vi.fn(async () => undefined)
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news-arrival-failed',
       recordNewsMaterials: () => { throw new Error('disk full') },
       notifyNewsArrivalFromMaterials
@@ -561,7 +539,7 @@ it('同一 itemId 的第二次判读不再请求到达提醒（只发首次）',
     }).run
     expect(repository.claimRun(run.id, later)).toBe(true)
     const notifyNewsArrivalFromMaterials = vi.fn(async () => undefined)
-    await lineFor('news').persist(run, newsBody, {
+    await lineOf('news').persist(run, newsBody, {
       repository, snapshot: withNews, now: later, idFactory: () => 'mi-as-news-arrival-second',
       recordNewsMaterials: () => false,
       notifyNewsArrivalFromMaterials
@@ -596,7 +574,7 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
     expect(repository.claimRun(run.id, later)).toBe(true)
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
     try {
-      await lineFor('news').persist(run, body, {
+      await lineOf('news').persist(run, body, {
         repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-shape',
         timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
       })
@@ -652,7 +630,7 @@ it('两个入口同形同去向：自动与读者点各跑一次，线/提示词
       }).run
       expect(repository.claimRun(run.id, later)).toBe(true)
       const notifyAnalysisConclusion = vi.fn(async () => undefined)
-      await lineFor('news').persist(run, newsBody, {
+      await lineOf('news').persist(run, newsBody, {
         repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => `mi-as-entry-${index}`,
         identityLine: '【中】某条新闻｜Binance Square · 12-07 11:38', notifyAnalysisConclusion
       })
@@ -697,7 +675,7 @@ describe('the market line never drops a conclusion push silently', () => {
       // 没有账本行 → 原因码读不到；键不是 signal.* → 回落判据也不成立。
       const run = { ...claimedRun(repository, 'market'), triggerKey: 'unknown.key' }
       const logPushDiagnostic = vi.fn()
-      await marketAnalysisLine.persist(run, output, {
+      await marketRuntimeLine.persist(run, output, {
         repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
         notifyAnalysisConclusion: vi.fn(async () => undefined)
       })
@@ -718,7 +696,7 @@ describe('the market line never drops a conclusion push silently', () => {
       repository.appendSnapshot(snapshot())
       const run = claimedRun(repository, 'market')
       const logPushDiagnostic = vi.fn()
-      await marketAnalysisLine.persist(run, output, {
+      await marketRuntimeLine.persist(run, output, {
         repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic
       })
       expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
@@ -736,7 +714,7 @@ describe('the market line never drops a conclusion push silently', () => {
       repository.appendSnapshot(snapshot())
       const run = claimedRun(repository, 'market')
       const logPushDiagnostic = vi.fn()
-      await expect(marketAnalysisLine.persist(run, output, {
+      await expect(marketRuntimeLine.persist(run, output, {
         repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
         notifyAnalysisConclusion: vi.fn(async () => { throw new Error('submit-boom') })
       })).resolves.toBeUndefined()
@@ -758,7 +736,7 @@ describe('the market line never drops a conclusion push silently', () => {
       repository.appendSnapshot(snapshot())
       const run = claimedRun(repository, 'market')
       const logPushDiagnostic = vi.fn()
-      const pending = marketAnalysisLine.persist(run, output, {
+      const pending = marketRuntimeLine.persist(run, output, {
         repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
         notifyAnalysisConclusion: () => new Promise<void>(() => {}) // 永不 settle
       })

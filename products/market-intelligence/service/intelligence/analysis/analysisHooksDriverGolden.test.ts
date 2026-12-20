@@ -27,7 +27,7 @@ import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analy
 
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { createAnalysisConclusionNotifier } from './analysisConclusionNotifier'
-import { marketAnalysisLine } from './marketAnalysisLine'
+import { marketRuntimeLine } from '../analysis-runtime/marketRuntimeLine'
 import {
   isMarketReactionFact,
   marketAnalysisValidationPolicy,
@@ -126,7 +126,7 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
       timeZone: () => 'Asia/Shanghai',
       log: () => {}
     })
-    await marketAnalysisLine.persist(run as never, validatedOutput as never, {
+    await marketRuntimeLine.persist(run as never, validatedOutput as never, {
       repository: repository as never,
       snapshot: snapshot as never,
       now,

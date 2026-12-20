@@ -3,35 +3,35 @@ import type { StructuredModelTaskResult, StructuredModelMessage } from '@platfor
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkLogActivityStep } from '@platform/agent-hall/read/workLogActivity'
 import {
+  analysisProfileTexts,
   MARKET_ANALYSIS_ERROR_CODES,
+  resolveAnalysisProfileForTrigger,
   type AnalysisRun,
   type AnalysisSummary,
   type EvidenceSnapshot,
   type Prediction,
   type TimelineEntry
 } from '@capabilities/briefing/browser'
-import { analysisProfileTexts } from '@capabilities/briefing/browser'
-import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 import { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { withFearGreedWork } from '@capabilities/sentiment'
-import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
-import type { AnalysisSessionInput } from './analysisModelPrompt'
-import { lineFor, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLineRegistry'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
-import type { SignificanceSignal } from './significanceChangeMatcher'
+import { formatUnsafeOutputRedaction } from '../analysis/analysisOutputValidator'
+import type { AnalysisSessionInput } from './analysisSessionInput'
+import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
+import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
+import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages } from '@capabilities/market-open'
+import type { SignificanceSignal } from '../analysis/significanceChangeMatcher'
 import {
   frozenEvidenceForRun,
   type FrozenRunEvidence
-} from './analysisOrchestratorDeps'
+} from './analysisRuntimeDeps'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
-import type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
-import { createAnalysisRunEngine, type AnalysisRunDriver, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
+import type { AnalysisRuntimeResult } from './analysisRuntimeDeps'
+import { createAnalysisRunEngine, type AnalysisValidationBase, type AnalysisRunEnginePorts } from '@platform/ai/analysis-run/run/engine'
 import type { AnalysisHookRegistry } from '@platform/ai/analysis-run/contracts/hooks'
 import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
@@ -40,24 +40,24 @@ import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailur
 import { dshAnalysisAuthorFor } from '@platform/ai/analysis-run/run/dshAuthors'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
-import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis/analysisSessionDialogueExecution'
 import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueRecordOf } from '../analysis/analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from '@capabilities/intelligence'
 import { dialogueTriggerInputsOf } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
 import { parseSignalEvidence } from '../signals/moduleSignalEvidence'
-import { sessionProfileIdForRun, sessionProfileOf } from './analysisSessionProfiles'
+import { sessionProfileIdForRun, sessionProfileOf } from '../analysis/analysisSessionProfiles'
 import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai/analysis-run/run/contentNotes'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
-
-import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../analysis/analysisTriggerSourcePolicy'
+import type { AnalysisRuntimeDeps } from './analysisRuntimeDeps'
 import {
   createProductAnalysisHookRegistry,
   createProductHooksRunDriver,
   promptInputForHooks,
   validationResultForLine
-} from './analysisHooksAssembly'
+} from '../analysis/analysisHooksAssembly'
+import { buildDshAuthorMessages } from './dshAuthorMessages'
 
 export { createProductAnalysisHookRegistry }
 
@@ -67,7 +67,7 @@ type ReadyFrozen = Extract<FrozenRunEvidence, { state: 'ready' }>
 export { analysisModelResolutionPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 export { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 
-export type { AnalysisOrchestratorResult } from './analysisOrchestratorDeps'
+export type { AnalysisRuntimeResult } from './analysisRuntimeDeps'
 
 type OrchestratorRunContext = Readonly<{
   line: AnalysisLine
@@ -82,12 +82,14 @@ type OrchestratorRunContext = Readonly<{
   sessionProfileId: ReturnType<typeof sessionProfileIdForRun>
 }>
 
-type ProductAnalysisDriver = AnalysisRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
+type ProductRuntimeDriver = ReturnType<
+  typeof createProductHooksRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
+>
 
-export function createAnalysisOrchestrator(
-  deps: Readonly<AnalysisOrchestratorDeps>,
+export function createAnalysisRuntime(
+  deps: Readonly<AnalysisRuntimeDeps>,
   options: Readonly<{ hookRegistry?: AnalysisHookRegistry }> = {}
-): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
+): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisRuntimeResult> }> {
   const runActivity = createRunActivity(workLogActorForTrigger)
   const ports: AnalysisRunEnginePorts = {
     repository: deps.repository,
@@ -166,7 +168,7 @@ export function createAnalysisOrchestrator(
       })
   }
 
-  const productDriver: ProductAnalysisDriver = {
+  const productDriver: ProductRuntimeDriver = {
     async resolveModelGate(input) {
       const gate = await resolveModelForRunGate(deps, input.run)
       return gate
@@ -185,7 +187,7 @@ export function createAnalysisOrchestrator(
       const runRecord = input.run as AnalysisRun
       const { frozen } = input
       const { snapshot, withChange, facts, frozenEvidence, triggerFocus, proseLanguage } = frozen
-      const line = lineFor(runRecord.analysisKind)
+      const line = lineOf(runRecord.analysisKind)
       const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts, runRecord.moduleId ?? null)
       const anchorResolution = resolveAnalysisNewsAnchor(deps.repository, runRecord)
       if (anchorResolution.state === 'unreadable') {
@@ -226,39 +228,17 @@ export function createAnalysisOrchestrator(
     async buildMessages(input) {
       const runRecord = input.run as AnalysisRun
       const { frozen, context, authorInvocation } = input
-      const { withChange, facts } = frozen
-      const lineMessages = context.line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], context.session, {
-        ...context.lineContext,
-        ...(context.newsRule === undefined ? {} : { systemRules: [context.newsRule.rule], changeRule: context.newsRule.changeRule })
+      const dshMessages = buildDshAuthorMessages({
+        runRecord,
+        authorInvocation: authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined,
+        frozen,
+        context,
+        deps: { repository: deps.repository, timeZone: deps.timeZone }
       })
-      const dshMessages = (authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined)?.buildMessages
-      const role = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
-      const slot = /^schedule\.(asia|europe|us)\.open$/u.exec(runRecord.triggerKey)?.[1]
-      if (dshMessages === undefined) return lineMessages
-      return [...dshMessages({
-        task: {
-          role: role?.zodiacKey ?? 'unknown',
-          ...(slot === undefined ? {} : { slot }),
-          asOf: withChange.asOf,
-          ...(withChange.dataCutoff === undefined ? {} : { dataCutoff: withChange.dataCutoff }),
-          language: frozen.proseLanguage ?? 'zh-CN',
-          timeZone: deps.timeZone(),
-          trigger: runRecord.triggerKey
-        },
-        facts: withChange.facts ?? [],
-        evidenceRefs: withChange.evidenceRefs ?? [],
-        ...(context.newsRule === undefined ? {} : { taskRules: [context.newsRule.rule] }),
-        ...(context.isSessionOpenRun && deps.repository.listRuns !== undefined && deps.repository.getSnapshot !== undefined
-          ? (() => {
-            const previous = previousSessionOf(
-              { id: runRecord.id, triggerKey: runRecord.triggerKey, queuedAt: runRecord.queuedAt, moduleId: runRecord.moduleId ?? null },
-              deps.repository.listRuns!(),
-              (id) => { const snap = deps.repository.getSnapshot!(id); return snap === undefined ? undefined : { asOf: snap.asOf, facts: snap.facts.map(f => ({ metric: f.metric, value: f.value, unit: f.unit, observedAt: f.observedAt })) } }
-            )
-            return previous === undefined ? {} : { previousSession: previous }
-          })()
-          : {})
-      })]
+      if (dshMessages === undefined) {
+        throw new Error(`analysis-runtime-summary-request-unmatched:${runRecord.analysisKind}:${runRecord.triggerKey}`)
+      }
+      return [...dshMessages]
     },
     async tryEarlyDialogue(input) {
       const runRecord = input.run as AnalysisRun
@@ -497,7 +477,7 @@ export function createAnalysisOrchestrator(
   }
 
   const hookRegistry = options.hookRegistry ?? createProductAnalysisHookRegistry()
-  const driver: ProductAnalysisDriver = createProductHooksRunDriver({
+  const driver: ProductRuntimeDriver = createProductHooksRunDriver({
     registry: hookRegistry,
     productDriver,
     now: deps.now,

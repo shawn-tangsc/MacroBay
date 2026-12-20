@@ -3,9 +3,9 @@
  * 不新造公共端口类型、不改能力公开契约。
  *
  * 本文件里的私有映射与适配都有到期点：
- * - `promptInputForHooks` 的 extras 拼装随旧 `analysisModelPrompt`/`analysisOrchestrator` 退役（S2 全切）消失；
+ * - `promptInputForHooks` 的 extras 拼装随旧提示词/编排器退役（S2 全切）消失；
  * - DSH 作者消息包装随旧产品驱动退役消失；
- * - `validationResultForLine` 的形状映射随 `analysisLineRegistry`/`AnalysisLineValidationResult` 退场（B4-3）消失；
+ * - `validationResultForLine` 的形状映射随旧线契约退场（B4-3）消失；
  * - `buildSwitchedAnalysisSnapshot` 的冻结路由随 `prepareMarketAnalysisSnapshot` 退场、平台冻结路径直接调
  *   `hooks.buildSnapshot` 后消失。
  */
@@ -22,9 +22,14 @@ import type {
 } from '@platform/ai/analysis-run/contracts/hooks'
 import type { BuildAnalysisPromptInput } from '@platform/ai/analysis-run/prompt/buildPrompt'
 import { describeSignificanceSignals as platformDescribeSignificanceSignals } from '@platform/ai/analysis-run/prompt/significanceSignalText'
-import type { AnalysisRunDriver, AnalysisValidationBase } from '@platform/ai/analysis-run/run/engine'
+import type { AnalysisValidationBase } from '@platform/ai/analysis-run/run/engine'
 import { createAnalysisHookRegistry, assembleAnalysisCapabilityHooks } from '@platform/ai/analysis-run/run/hookRegistry'
 import { createHooksAnalysisRunDriver } from '@platform/ai/analysis-run/run/hooksAnalysisDriver'
+type HookDrivenRunDriver<
+  TFrozen,
+  TContext,
+  TValidation extends AnalysisValidationBase
+> = ReturnType<typeof createHooksAnalysisRunDriver<TFrozen, TContext, TValidation>>
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
 import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
@@ -47,8 +52,8 @@ import {
   marketAnalysisValidationPolicy,
   marketReactionFactCoverageIncomplete
 } from './analysisConstants'
-import type { AnalysisLineValidationResult } from './analysisLineRegistry'
-import type { AnalysisSessionInput } from './analysisModelPrompt'
+import type { AnalysisLineValidationResult } from '../analysis-runtime/analysisLines'
+import type { AnalysisSessionInput } from '../analysis-runtime/analysisSessionInput'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
@@ -92,7 +97,7 @@ export type HooksPromptFrozen = Readonly<{
   proseLanguage?: AppLanguage | undefined
 }>
 
-/** `promptInputOf` 的 extras 组装：就是旧 `analysisModelPrompt` 的输入组装，原样内联搬来。 */
+/** `promptInputOf` 的 extras 组装：就是旧提示词构建的输入组装，原样内联搬来。 */
 export function promptInputForHooks(input: Readonly<{
   frozen: HooksPromptFrozen
   context: Readonly<{
@@ -248,7 +253,7 @@ export function createProductHooksRunDriver<
   TValidation extends AnalysisValidationBase
 >(input: Readonly<{
   registry: AnalysisHookRegistry
-  productDriver: AnalysisRunDriver<TFrozen, TContext, TValidation>
+  productDriver: HookDrivenRunDriver<TFrozen, TContext, TValidation>
   now: () => string
   timeZone: () => string
   getLanguage?: () => Promise<AnalysisProseLanguage>
@@ -270,7 +275,7 @@ export function createProductHooksRunDriver<
     verdict: AnalysisValidationVerdict<unknown>
   }>) => TValidation
   switchedIdentities?: readonly SwitchedIdentity[]
-}>): AnalysisRunDriver<TFrozen, TContext, TValidation> {
+}>): HookDrivenRunDriver<TFrozen, TContext, TValidation> {
   const switchedIdentities = input.switchedIdentities ?? capabilityAnalysisHooksSwitches
   const pendingSignificance = new Map<string, readonly unknown[]>()
   const hooksDriver = createHooksAnalysisRunDriver<TFrozen, TContext, TValidation>(input.registry, {
@@ -346,6 +351,7 @@ export async function buildSwitchedAnalysisSnapshot(input: Readonly<{
     moduleId?: string | null
     triggerEventKey?: string | null
     analysisKind?: string
+    triggeredItemId?: string
   }>
   eventGroupId: string
   asOf: string
@@ -361,7 +367,7 @@ export async function buildSwitchedAnalysisSnapshot(input: Readonly<{
   if (resolved === undefined) return undefined
   if (!isSwitchedIdentity(resolved.hooks, identities)) return undefined
   const analysisKind = (input.trigger.analysisKind ?? 'market') as AnalysisRun['analysisKind']
-  const run: AnalysisRun = {
+  const run: AnalysisRun & Readonly<{ triggeredItemId?: string }> = {
     id: `pending-snapshot-${input.eventGroupId}`,
     schemaVersion: 1,
     analysisKind,
@@ -389,7 +395,8 @@ export async function buildSwitchedAnalysisSnapshot(input: Readonly<{
     validationMode: null,
     queuedAt: input.asOf,
     startedAt: null,
-    completedAt: null
+    completedAt: null,
+    ...(input.trigger.triggeredItemId === undefined ? {} : { triggeredItemId: input.trigger.triggeredItemId })
   }
   const context: AnalysisRunContext = {
     run,

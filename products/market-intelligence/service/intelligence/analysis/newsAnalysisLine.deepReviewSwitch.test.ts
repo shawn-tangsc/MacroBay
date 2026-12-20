@@ -7,7 +7,7 @@ import { createNewsAnalysisLine, createNewsDeepReviewRecorder } from '@capabilit
 import { createNewsDeepReviewStore } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { sourceAgentIdOfRun } from './marketAnalysisLine'
+import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
 
 const newsAnalysisLine = createNewsAnalysisLine({
   catalog: productSourceCatalogReader,

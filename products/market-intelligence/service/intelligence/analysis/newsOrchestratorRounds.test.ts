@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
-import { createAnalysisOrchestrator } from './analysisOrchestrator'
+import { createAnalysisRuntime } from '../analysis-runtime/analysisRuntime'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 
 /**
@@ -60,7 +60,7 @@ describe('编排器：新闻线走四轮问答', () => {
     })
     const commitSuccessfulAnalysis = vi.fn()
     const updateRunStatus = vi.fn()
-    const orchestrator = createAnalysisOrchestrator({
+    const orchestrator = createAnalysisRuntime({
       repository: {
         getRun: () => run, claimRun: () => true, getSnapshot: () => snapshot, listSnapshots: () => [snapshot],
         listRuns: () => [run], latestSummaryVersion: () => 0, getEventGroup: () => undefined,
@@ -108,7 +108,7 @@ describe('编排器：新闻线走四轮问答', () => {
     const complete = vi.fn((input: { outputStatus: string; output?: string; id: string }) => { void input })
     const sink: Array<{ event: string; fields?: Record<string, unknown> }> = []
     setAnalysisDiagnosticLog((_level, event, fields) => sink.push({ event, ...(fields === undefined ? {} : { fields }) }))
-    const orchestrator = createAnalysisOrchestrator({
+    const orchestrator = createAnalysisRuntime({
       repository: {
         getRun: () => run, claimRun: () => true, getSnapshot: () => snapshot, listSnapshots: () => [snapshot],
         listRuns: () => [run], latestSummaryVersion: () => 0, getEventGroup: () => undefined,
@@ -147,7 +147,7 @@ describe('编排器：新闻线走四轮问答', () => {
       return { ok: true as const, text: question.includes('权重评分') ? SCORE_ANSWER : '   ' }
     })
     const updateRunStatus = vi.fn()
-    const orchestrator = createAnalysisOrchestrator({
+    const orchestrator = createAnalysisRuntime({
       repository: {
         getRun: () => run, claimRun: () => true, getSnapshot: () => snapshot, listSnapshots: () => [snapshot],
         listRuns: () => [run], latestSummaryVersion: () => 0, getEventGroup: () => undefined,

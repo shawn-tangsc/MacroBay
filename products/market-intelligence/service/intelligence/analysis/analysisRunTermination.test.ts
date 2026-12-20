@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createRunTermination } from './analysisOrchestratorDeps'
+import { createRunTermination } from '../analysis-runtime/analysisRuntimeDeps'
 
 /**
  * 2026-12-20 状态语义（架构师裁定）：

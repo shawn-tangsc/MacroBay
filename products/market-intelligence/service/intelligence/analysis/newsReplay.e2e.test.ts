@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
-import { createAnalysisOrchestrator } from './analysisOrchestrator'
+import { createAnalysisRuntime } from '../analysis-runtime/analysisRuntime'
 import { isCalendarFact } from '@capabilities/intelligence'
 import { selectNewsPromptFacts } from '@capabilities/intelligence'
 import { newsInterpretationRules, validateNewsInterpretation } from '@capabilities/intelligence'
@@ -135,7 +135,7 @@ function runWith(output: Record<string, unknown>) {
     jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: 'strict',
     queuedAt: asOf, startedAt: null, completedAt: null
   }
-  const orchestrator = createAnalysisOrchestrator({
+  const orchestrator = createAnalysisRuntime({
     repository: {
       getRun: () => run, claimRun: () => true, getSnapshot: () => snapshot, listSnapshots: () => [snapshot],
       listRuns: () => [run], latestSummaryVersion: () => 0, getEventGroup: () => undefined,

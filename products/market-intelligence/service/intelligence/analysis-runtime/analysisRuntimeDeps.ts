@@ -1,7 +1,7 @@
 /**
  * 编排器的依赖形状（行为中性抽离）：它只描述「谁传什么进来」，与编排逻辑无关。
  *
- * 抽出来是为了让 `analysisOrchestrator.ts` 回到文件体积基线以内——那个文件
+ * 抽出来是为了让 `analysisRuntime.ts` 回到文件体积基线以内——那个文件
  * 一度被抬到基线之上，接活动打点会直接撞门禁（只减不增）。
  */
 
@@ -19,7 +19,7 @@ import {
 } from '@capabilities/briefing/browser'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import { analysisInvocationPolicy as marketAnalysisInvocationPolicy, mapInvocationError } from '@platform/ai/analysis-run/run/invocationPolicy'
-import type { AnalysisLinePersistDeps } from './analysisLineRegistry'
+import type { AnalysisLinePersistDeps } from './analysisLines'
 import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from '@capabilities/intelligence'
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
@@ -27,36 +27,36 @@ import { withFearGreedWork } from '@capabilities/sentiment'
 import { resolveAnalysisRunFailureDetail } from '@platform/ai/analysis-run/run/failureDetail'
 import type { AnalysisManualFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from '@platform/ai/analysis-run/run/upstreamRetry'
-import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
-import type { AnalysisSessionInput } from './analysisModelPrompt'
-import { lineFor, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLineRegistry'
+import { formatUnsafeOutputRedaction } from '../analysis/analysisOutputValidator'
+import type { AnalysisSessionInput } from './analysisSessionInput'
+import { lineOf, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { sessionBriefForTriggerKey } from '@capabilities/market-open'
 import { slotInstantAtOrBefore } from '@capabilities/market-open'
-import type { SignificanceSignal } from './significanceChangeMatcher'
+import type { SignificanceSignal } from '../analysis/significanceChangeMatcher'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { frozenRunEvidenceForRun } from '@platform/ai/analysis-run/freeze/runEvidence'
 import { resolveTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
-import type { FrozenAnalysisEvidence } from './analysisOutputValidator'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import type { FrozenAnalysisEvidence } from '../analysis/analysisOutputValidator'
+import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'
 import {
   createRunTermination as createPlatformRunTermination,
-  type AnalysisOrchestratorResult
+  type AnalysisOrchestratorResult as PlatformRunResult
 } from '@platform/ai/analysis-run/run/termination'
 import {
   analysisRunOutcomesOf,
   decideAnalysisFailureNotice,
   type AnalysisFailureNoticeDecision
 } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
-export type { AnalysisOrchestratorResult }
-import type { AnalysisOrchestratorRepository as PlatformAnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../analysis/analysisTriggerSourcePolicy'
+export type AnalysisRuntimeResult = PlatformRunResult
+import type { AnalysisOrchestratorRepository as PlatformRunRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 
-export type AnalysisOrchestratorRepository = PlatformAnalysisOrchestratorRepository<
+export type AnalysisRuntimeRepository = PlatformRunRepository<
   AnalysisRun,
   EvidenceSnapshot,
   AnalysisSummary,
@@ -68,15 +68,15 @@ import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'
-import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../analysis/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../analysis/analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
-import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
+import { sessionProfileIdOf, sessionProfileOf } from '../analysis/analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 
-export type AnalysisOrchestratorDeps = Readonly<{
-  repository: AnalysisOrchestratorRepository
+export type AnalysisRuntimeDeps = Readonly<{
+  repository: AnalysisRuntimeRepository
   structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
   /**
    * 「谁来写这一次」（可选覆盖）：命中已切模块时返回该生肖 bot 的作者（DSH）。
@@ -119,13 +119,13 @@ export type AnalysisOrchestratorDeps = Readonly<{
    * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
    */
-  notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<import('./analysisConclusionNotifier').AnalysisConclusionPushOutcome | void>
+  notifyAnalysisConclusion?: (notice: import('../analysis/analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<import('../analysis/analysisConclusionNotifier').AnalysisConclusionPushOutcome | void>
   /**
    * 判读推送的门槛输入（用户 2026-12-13）：评分侧 GDELT 三字段的**只读读口**。
    * 库实例由装配根传进读口（`readNewsMagnitudeOf(store, {eventGroupId, itemId})`），这里只转手；
    * 缺省＝不知道，判读按不推处理并留诊断，绝不拿已作废的 strength 兜底。
    */
-  newsPushMagnitudeOf?: import('./analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('./analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /**
    * 舆情档那条新闻的身份（标题/来源/发布时间）。读不到返回 `undefined`——那时提示词不写身份，
    * 校验也不拿它当判据；**不许编一个身份**。
@@ -254,8 +254,8 @@ export type RunTerminationDeps = Readonly<{
 }>
 
 export function createRunTermination(deps: RunTerminationDeps): Readonly<{
-  cancel: (id: string) => AnalysisOrchestratorResult
-  fail: (id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode?: string) => Promise<AnalysisOrchestratorResult>
+  cancel: (id: string) => AnalysisRuntimeResult
+  fail: (id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode?: string) => Promise<AnalysisRuntimeResult>
   announceRunOutcome: (triggerKey: string) => Promise<void>
 }> {
   const platform = createPlatformRunTermination({
