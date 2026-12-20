@@ -57,8 +57,9 @@
 | `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 本包 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
 | `triggerStatusProjection.ts` | `triggerStatusPolicy`（可解释原因码与可解释触发键闭集）、`isExplainableTriggerKey`、`projectTriggerStatus`（按本跑归属选账本判定并给 `signalBasis`、`slotOpenAt`/`slotDelayed`）、`signalBasisOfKey`、`TriggerStatus*` 形状；证据解析选项（模块闭集/成员上限）由调用方注入 | 产品时间轴 `analysisTimelineService`（旧路径壳绑定产品选项）、`analysisTimelineTriggerBasis`、`analysisSessionDialogueRecord`（`signalBasisOfKey`） |
 | `analysisVocabulary.ts` | `marketOpenAnalysisVocabulary`：开盘场次与盘口叫法（`term`）、开盘缺口词（`caveat`）；开盘读数指标名归各自数据系列能力，这里不抄第二份 | 包内 `hooks.ts` 的可读名与缺口槽位 |
-| `hooks.ts` | `marketOpenAnalysisHookContributions`（身份 `market-open / market / session-open`）：`triggerKeys` 三条 `schedule.<slot>.open` 精确键（category `scheduledOpen`、`moduleId: null`）、`readableNames`、`caveats`、`contextMetrics`（取 `sessionOpenProfile` 各问 metric 白名单）、`profiles`（`sessionOpenProfile`，promptVersion `09-session-open@1`）、`dialogue`、`agentRole`（酉鸡 lead）；`base` 齐四项：`matchTrigger`/`buildPrompt`（`sessionOpenBase.ts`）、`buildSnapshot`（`sessionOpenSnapshot.ts`）、`validateOutput`（`sessionOpenValidate.ts`）；未造 `contentChecks`/`selfReview` 空槽 | 生成物 `capabilities/generated/capabilityAnalysisHooks.ts` 聚合；产品装配 `analysisOrchestrator` 用 `mergeAnalysisHookSlots` 并入同身份基础钩子 |
+| `hooks.ts` | `marketOpenAnalysisHookContributions`（身份 `market-open / market / session-open`）：`triggerKeys` 三条 `schedule.<slot>.open` 精确键（category `scheduledOpen`、`moduleId: null`）、`readableNames`、`caveats`、`contextMetrics`（取 `sessionOpenProfile` 各问 metric 白名单）、`profiles`（`sessionOpenProfile`，promptVersion `09-session-open@1`）、`dialogue`、`agentRole`（酉鸡 lead）；`base` 齐五项：`matchTrigger`/`buildPrompt`（`sessionOpenBase.ts`）、`buildSnapshot`（`sessionOpenSnapshot.ts`）、`validateOutput`（`sessionOpenValidate.ts`）、`buildWorkRecord`（`sessionOpenWorkRecord.ts`）；未造 `contentChecks`/`selfReview` 空槽 | 生成物 `capabilities/generated/capabilityAnalysisHooks.ts` 聚合；产品装配 `analysisOrchestrator` 用 `mergeAnalysisHookSlots` 并入同身份基础钩子 |
 | `sessionOpenBase.ts` | `matchSessionOpenTrigger`（三场开盘/无模块手动认领）、`buildSessionOpenPrompt`（导读/档位/题面/切片四段 prompt 材料 + 领域规则 + `MARKET_OPEN_OUTPUT_CONTRACT` 领域契约扩展 + 可读名）、`MARKET_OPEN_OUTPUT_CONTRACT`，以及 `marketOpenReadableNames`；盘口常态属于运行载荷（`user.session`），由装配方注入 | 包内 `hooks.ts` 的 `base.matchTrigger`/`base.buildPrompt` |
+| `sessionOpenWorkRecord.ts` | `buildSessionOpenWorkRecord`（W2 能力侧 `base.buildWorkRecord`：只产 actor/workKey/titleKey/detailRef 与 payload 内容，不写库；非盘口触发返回 `undefined`；payload 与内容 provider 同一份口径） | 包内 `hooks.ts` 的 `base.buildWorkRecord` |
 | `sessionOpenSnapshot.ts` | `buildSessionOpenSnapshot`：从 `configureMarketOpenRuntime` 注入的五个读数能力公开读口取数（行情窗口/持仓费率/ETF/情绪偏斜/日历），用平台 `prepareSnapshot` 装订为冻结形状的 `EvidenceSnapshot`；未配置运行时抛具名 `analysis-read-runtime-unconfigured`；同时导出 `MarketOpenRuntimePorts`/`MarketOpenReadPorts`/`configureMarketOpenRuntime`/`marketOpenRuntimeConfigured` | 包内 `hooks.ts` 的 `base.buildSnapshot`；产品/平台装配启动时调用 `configureMarketOpenRuntime` 一次（见下「接线现状」） |
 | `sessionOpenValidate.ts` | `validateSessionOpenOutput`：平台 `validateAnalysisOutput` 骨架 + 盘口 `sessionPlanDefect`（两段齐）。顶层/段落键表、方向枚举、脱敏、概率与散文百分数出处规则按产品盘口档配置对齐；不做句式/词表内容闸 | 包内 `hooks.ts` 的 `base.validateOutput` |
 | `sessionOpenReadings.ts` | `sessionOpenReadingOwners`（读数 → 归属能力）、`sessionOpenReadingCapabilities`、`sessionOpenReadingOwnerOf`；`dependsOn` 与它一致（另加 `briefing` 供导读正文） | 守卫 `sessionOpenReadings.test.ts`；供后续接线查归属 |
@@ -70,6 +71,7 @@
 | `hooks.test.ts` | 对应 `hooks.ts`：身份与 canonical 一致、三条开盘触发键经注册表解析且不占手动/其他 schedule 键、可读名/缺口/读数指标/档位/对话档/署名角色、不造内容检查与自审空槽、base 四项在位与合并规则 | 随包 |
 | `sessionOpenBase.test.ts` | 对应 `sessionOpenBase.ts`：触发认领边界（三场开盘/无模块手动，不认别档）、提示词四段（导读/档位/题面/切片）、英文题面与手动不挂盘口先验规则、输出版本/领域契约扩展/可读名 | 随包 |
 | `golden.test.ts` | S2 切前 golden 夹具（`analysis/__fixtures__/golden/`）：`buildSessionOpenSnapshot` 与快照 fixture 逐字段/哈希相等、`buildSessionOpenPrompt` 形状与领域契约扩展、`validateSessionOpenOutput` 与切前产品 verdict 逐项相等、落库 summary/predictions/timeline/推送与会话行内容基线 | 随包 |
+| `sessionOpenWorkRecord.test.ts` | W2：内容 provider 走标准入参且与切前 workRecord 基线一致、`buildSessionOpenWorkRecord` 与 provider 同一份 payload 且只产内容不写库、非本线/非成功状态返回 `undefined`、缺正文两条路径都不写具名占位，base 挂上 `buildWorkRecord` | 随包 |
 | `sessionOpenSnapshot.test.ts` | 对应 `sessionOpenSnapshot.ts`：未配置运行时抛 `analysis-read-runtime-unconfigured`；注入后 ETF 事实/缺口/快照哈希与形状；测试结束清理全局配置 | 随包 |
 | `sessionOpenValidate.test.ts` | 对应 `sessionOpenValidate.ts`：缺口/键表/方向枚举/散文数字出处等接受与拒绝与产品盘口档对齐；`sessionPlan` 形状规则 | 随包 |
 
@@ -89,7 +91,7 @@
 | 文件 | 管什么 / 导出 | 谁在调 |
 |---|---|---|
 | `sessionOpenWorkLog.ts` | `SESSION_OPEN_SUMMARY_MISSING`（缺口句，点名 8 小时不全；诊断码不上屏）、`sessionOpenWorkLogSummary`（`sessionNarrative` 的前两段，原样搬、不裁句）、同判据 `isSessionOpenTrigger`（包入口转出的是 `analysis/sessionOpenPlanRule` 那一份，同一判据） | 产品 `workLogRunContent`；包内 `sessionOpenRowContent` |
-| `sessionOpenRowContent.ts` | `sessionOpenRowContent` / `SessionOpenRowRun` / `SessionOpenRowContent`：盘口成功行的 payload 只写 `summary`（前两段）、`session`（从触发键推三场）、`queuedAt`（UTC 原值）；**不存** `lateCatchUp` 布尔（换时区会打架，殿读口按当前读者时区现算）、**不写** `focusRef`（无生产者）；摘要缺失时只记具名诊断 `MI_WORKLOG_SUMMARY_MISSING` | 产品 `store/workLogRunContent.ts` 的酉鸡分支 |
+| `sessionOpenRowContent.ts` | `sessionOpenRowPayload`（纯投影：摘要 + 场次 + 排队时刻）、`sessionOpenRowContent` / `SessionOpenRowRun` / `SessionOpenRowContent`、`sessionOpenWorkLogRunContentProvider`（W2 平台 `WorkLogRunContentProvider` 规范入参）；盘口成功行的 payload 只写 `summary`（前两段）、`session`（从触发键推三场）、`queuedAt`（UTC 原值）；**不存** `lateCatchUp` 布尔（换时区会打架，殿读口按当前读者时区现算）、**不写** `focusRef`（无生产者）；摘要缺失时只记具名诊断 `MI_WORKLOG_SUMMARY_MISSING` | 产品 `registerProductAgentHallPorts` 注册 provider；包内 `sessionOpenWorkRecord` |
 | `roosterRecord.ts` | `roosterActorDeclaration`（`WorkLogActorDeclaration`）：酉鸡记录结构，`payloadSchemaVersion: 2`，三格 `session` / `lateCatchUp`（读口现算）/ `focusRef`（保留缺口，无生产者无读口），`labelKeys` 与 `valueKeys` 两语 | 产品写点与殿读口经本包公开入口读取；详情按这份结构显示 |
 | `sessionOpenWorkLog.test.ts` | 对应 `sessionOpenWorkLog.ts`：摘要只取前两段、空白段当没有、两段全缺返回 undefined（不写「无数据」）、缺口句点名 8 小时、三键闭集 | 随包 |
 | `sessionOpenRowContent.test.ts` | 对应 `sessionOpenRowContent.ts`：三场各对一格、认不出的触发键的行无内容；只写 `session`/`queuedAt` 不写迟到布尔与 `focusRef`；缺摘要仍写场次与排队时刻并留 `MI_WORKLOG_SUMMARY_MISSING` 诊断 | 随包 |
@@ -200,7 +202,7 @@ configureMarketOpenRuntime({
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，15 个文件 69 条）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，16 个文件 74 条）。
 - 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）、
   `products/market-intelligence/agents/agents/sessionOpenSkillDataSources.test.ts`（skill ↔ 只读工具目录）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。

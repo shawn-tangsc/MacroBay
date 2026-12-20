@@ -67,7 +67,9 @@ export {
 /* ④ 记录内容：盘口成功行的 payload、摘要缺口句、酉鸡的记录结构声明。 */
 export { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './records/sessionOpenWorkLog'
 export {
+  sessionOpenRowPayload,
   sessionOpenRowContent,
+  sessionOpenWorkLogRunContentProvider,
   type SessionOpenRowRun,
   type SessionOpenRowContent
 } from './records/sessionOpenRowContent'
@@ -94,3 +96,4 @@ export {
   type MarketOpenRuntimePorts
 } from './analysis/sessionOpenSnapshot'
 export { validateSessionOpenOutput } from './analysis/sessionOpenValidate'
+export { buildSessionOpenWorkRecord } from './analysis/sessionOpenWorkRecord'

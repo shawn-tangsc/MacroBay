@@ -16,6 +16,7 @@ import {
 import { sessionOpenProfile } from './sessionOpenProfile'
 import { buildSessionOpenSnapshot } from './sessionOpenSnapshot'
 import { validateSessionOpenOutput } from './sessionOpenValidate'
+import { buildSessionOpenWorkRecord } from './sessionOpenWorkRecord'
 
 /**
  * market-open 的能力分析钩子贡献（第 2 类契约，见 platform/ai/analysis-run/README.md）。
@@ -26,6 +27,7 @@ import { validateSessionOpenOutput } from './sessionOpenValidate'
  * 本文件交付槽位（触发键、可读名词表、上下文缺口/读数、档位、对话档位与署名角色）与
  * 第 3 批 base 钩子：`matchTrigger` / `buildPrompt`（`sessionOpenBase.ts`）、
  * `validateOutput`（`sessionOpenValidate.ts`，平台校验骨架 + 盘口 `sessionPlanDefect`）。
+ * `buildWorkRecord`（`sessionOpenWorkRecord.ts`）只产本次正文/场次内容，不写库。
  * `buildSnapshot` 走 `sessionOpenSnapshot.ts`：按 §4.1.14 裁定的 C 案，从 `configureMarketOpenRuntime`
  * 注入的五个读数能力公开读口取数，用平台 `prepareSnapshot` / `freezeAsOf` /
  * `buildAnalysisSnapshotHash` 装订；未配置运行时抛具名错误 `analysis-read-runtime-unconfigured`。
@@ -83,12 +85,13 @@ export const marketOpenAnalysisHookContributions = Object.freeze([
         roleKey: 'scheduledOpen'
       })
     }),
-    /** 第 3 批 base：四个基础钩子都从本能力公开入口提供（§4.1.14 裁定 C）。 */
+    /** 第 3 批 base：基础钩子与 W2 工作记录内容都从本能力公开入口提供。 */
     base: Object.freeze({
       matchTrigger: matchSessionOpenTrigger,
       buildPrompt: buildSessionOpenPrompt,
       buildSnapshot: buildSessionOpenSnapshot,
-      validateOutput: validateSessionOpenOutput
+      validateOutput: validateSessionOpenOutput,
+      buildWorkRecord: buildSessionOpenWorkRecord
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])

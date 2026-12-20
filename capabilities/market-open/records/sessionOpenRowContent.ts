@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { slotForTriggerKey } from '@capabilities/shared-contracts'
+import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
 
+import { isSessionOpenTrigger } from '../analysis/sessionOpenPlanRule'
 import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLog'
 
 /**
@@ -25,15 +27,36 @@ export type SessionOpenRowRun = Readonly<{
 
 export type SessionOpenRowContent = Readonly<{ payload: Readonly<Record<string, unknown>> }>
 
-export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRowRun): SessionOpenRowContent | undefined {
-  const summary = sessionOpenSummaryOf(database, run.runId)
+/** 纯投影：运行事实（触发键、排队时刻）加上摘要（前两段，若有）→ 这一行的 payload。 */
+export function sessionOpenRowPayload(
+  input: Readonly<{ triggerKey: string; queuedAt: string; summary?: string }>
+): SessionOpenRowContent | undefined {
   const payload: Record<string, unknown> = {}
-  if (summary !== undefined) payload.summary = summary
-  const slot = slotForTriggerKey(run.triggerKey)
+  if (input.summary !== undefined) payload.summary = input.summary
+  const slot = slotForTriggerKey(input.triggerKey)
   if (slot !== null) {
     payload.session = slot
-    payload.queuedAt = run.queuedAt
+    payload.queuedAt = input.queuedAt
   }
+  return Object.keys(payload).length === 0 ? undefined : { payload }
+}
+
+/**
+ * 平台 `WorkLogRunContentProvider` 规范入参（W2）：写点只把它放进 provider 列表，能力不感知产品。
+ * 只认三场开盘的成功运行；其余状态/触发键返回 `undefined`，沿用原产品分支的判据。
+ */
+export const sessionOpenWorkLogRunContentProvider: WorkLogRunContentProvider = (input) =>
+  input.status === 'succeeded' && isSessionOpenTrigger(input.triggerKey)
+    ? sessionOpenRowContent(input.database, { runId: input.runId, triggerKey: input.triggerKey, queuedAt: input.queuedAt })
+    : undefined
+
+export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRowRun): SessionOpenRowContent | undefined {
+  const summary = sessionOpenSummaryOf(database, run.runId)
+  const content = sessionOpenRowPayload({
+    triggerKey: run.triggerKey,
+    queuedAt: run.queuedAt,
+    ...(summary === undefined ? {} : { summary })
+  })
   if (summary === undefined) {
     try {
       console.warn(JSON.stringify({ marker: 'MI_WORKLOG_SUMMARY_MISSING', runId: run.runId, reason: SESSION_OPEN_SUMMARY_MISSING }))
@@ -41,7 +64,7 @@ export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRo
       /* 记不上也不影响这一笔 */
     }
   }
-  return Object.keys(payload).length === 0 ? undefined : { payload }
+  return content
 }
 
 /** 这一跑最新那份摘要里的 `sessionNarrative`；读不到/解析不出都返回 undefined。 */

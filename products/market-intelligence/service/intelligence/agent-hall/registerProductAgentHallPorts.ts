@@ -24,7 +24,7 @@ import { analysisWorkLogContentOfRun } from '@capabilities/derivatives'
 import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun, type NewsWorkLogJudgement } from '@capabilities/intelligence'
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
-import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
+import { sessionOpenWorkLogRunContentProvider } from '@capabilities/market-open'
 import type { DatabaseSync } from 'node:sqlite'
 import { registerWorkLogDetailProjection } from '@platform/agent-hall/contracts/detailProjection'
 import { analysisConclusionRetentionPolicy } from '@platform/ai/analysis-run/retention/analysisConclusionRetention'
@@ -106,9 +106,7 @@ function registerProductWorkLogRunContent(): void {
         ...(Object.keys(content.payload).length === 0 ? {} : { payload: content.payload })
       }
     },
-    (input) => input.status === 'succeeded' && isSessionOpenTrigger(input.triggerKey)
-      ? sessionOpenRowContent(input.database, { runId: input.runId, triggerKey: input.triggerKey, queuedAt: input.queuedAt })
-      : undefined,
+    sessionOpenWorkLogRunContentProvider,
     (input) => fearGreedWorkLogContentOfRun(input.database, input.runId),
     (input) => newsWorkLogContentOfRun(
       input.database,
