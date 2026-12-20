@@ -39,22 +39,14 @@ function keyPaths(locale: Locale): Set<string> {
 }
 
 /**
- * 三处**设计使然**的中英不等：资金面金额读法按语言不同。
- *
- * 中文按「亿 / 万」两档读屏，英文只按「million」一档；类型联合在
- * `capitalFlowAccessibleName.ts`。**显式写死这三条路径**，不用后缀白名单、不用正则——
- * 白名单会遮住将来资金面改读法时的真差异，而这份清单一旦过期，下面「例外必须仍在」那条会绿着骗人。
+ * 资金面金额读法的中英单侧键已随 `capabilities/funds-ledger/i18n/` 的逐字副本迁走，当前没有
+ * 设计使然的单侧键；若将来重新出现，必须在这里逐条具名并写清理由，不许用后缀白名单或正则绕过。
  */
 const MONEY_READING_EXCEPTIONS = {
   /** 中文有、英文没有。 */
-  zhOnly: [
-    'pages.intelligence.portal.dashboard.capitalConditions.a11yAmountYi',
-    'pages.intelligence.portal.dashboard.capitalConditions.a11yAmountWan'
-  ],
+  zhOnly: [] as readonly string[],
   /** 英文有、中文没有。 */
-  enOnly: [
-    'pages.intelligence.portal.dashboard.capitalConditions.a11yAmountMillion'
-  ]
+  enOnly: [] as readonly string[]
 } as const
 
 describe('productCopy: every key path exists on both locales', () => {

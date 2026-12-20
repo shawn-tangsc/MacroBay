@@ -13,20 +13,13 @@ const LANGUAGES = ['zh-CN', 'en-US'] as const
  * 不该空（那就去写一句真话，别登记）。
  */
 /**
- * 按语言不同的**数字单位词**，只有一侧存在的那几个键，逐条具名。
- *
- * 不是「数字单位随语言变」这种规则级豁免——那等于允许任何键各写一半。这里写死三个键名和
- * 各自属于哪一侧：中文用「亿 / 万」，英文用「million」。它们是格式化的责任、不是文案的责任，
- * 口径由架构师 2026-11-02 定，债务出口是 `MI-1-E7`（把三个单位词收成一个 `{value}` 模板）。
+ * 按语言不同的单侧键清单。资金面金额读法的三个单位词已随 `capabilities/funds-ledger/i18n/`
+ * 的逐字副本迁走，当前为空；若将来重新出现，必须在这里逐条具名并写清理由。
  *
  * 断言写成「单侧键集合 === 这张表」，一条同时管三件事：债务还清（表里还有、实际没了）会红；
  * 有人新留一个单侧键会红并报出键名；改名或挪层级也会红，豁免表不会悄悄失效。
  */
-const LANGUAGE_SPECIFIC_KEYS = [
-  { key: 'pages.intelligence.portal.dashboard.capitalConditions.a11yAmountYi', side: 'zh-CN', reason: '中文金额单位：亿' },
-  { key: 'pages.intelligence.portal.dashboard.capitalConditions.a11yAmountWan', side: 'zh-CN', reason: '中文金额单位：万' },
-  { key: 'pages.intelligence.portal.dashboard.capitalConditions.a11yAmountMillion', side: 'en-US', reason: 'English amount unit: million' }
-] as const
+const LANGUAGE_SPECIFIC_KEYS: readonly Readonly<{ key: string; side: 'zh-CN' | 'en-US'; reason: string }>[] = []
 
 const DELIBERATELY_EMPTY = [
   {
