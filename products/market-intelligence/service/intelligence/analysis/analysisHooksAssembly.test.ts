@@ -11,6 +11,7 @@ import { assembleAnalysisCapabilityHooks, createAnalysisHookRegistry } from '@pl
 import type { MarketAnalysisReadableNames } from '@platform/ai/analysis-run/contracts/analysisReadableText'
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { derivativesAnalysisHookContributions } from '@capabilities/derivatives'
+import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
 import { analysisProfileTexts, resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 
 import {
@@ -272,5 +273,58 @@ describe('S2 assembly adapters', () => {
       context: { mark: 'hook' }
     })
     expect(messages).toEqual(goldenMessages)
+  })
+
+  it('production switch routes market-watch identities through the real assembly and matches both golden cases', async () => {
+    const goldenDir = join(process.cwd(), 'capabilities/market-watch/analysis/__fixtures__/golden')
+    const input = JSON.parse(readFileSync(join(goldenDir, 'marketStateGolden.input.json'), 'utf8')) as Readonly<{
+      cases: readonly Readonly<{
+        id: string
+        run: AnalysisRun
+        snapshot: EvidenceSnapshot
+        proseLanguage: 'zh-CN' | 'en-US'
+      }>[]
+    }>
+    const messagesByCase = JSON.parse(
+      readFileSync(join(goldenDir, 'marketStateGolden.messages.pre.json'), 'utf8')
+    ) as Readonly<Record<string, readonly unknown[]>>
+    const registry = createAnalysisHookRegistry()
+    for (const hook of assembleAnalysisCapabilityHooks(marketWatchAnalysisHookContributions)) registry.register(hook)
+    const productDriver = fakeProductDriver() as unknown as AnalysisRunDriver<
+      HooksPromptFrozen & { snapshot: EvidenceSnapshot },
+      { mark: string },
+      { ok: boolean; errorCode?: string }
+    >
+    const driver = createProductHooksRunDriver({
+      registry,
+      productDriver,
+      now: () => '2026-12-21T00:02:00.000Z',
+      timeZone: () => 'Asia/Shanghai',
+      snapshotOf: frozen => frozen.snapshot,
+      promptInputOf: ({ run, frozen, significanceSignals }) => promptInputForHooks({
+        frozen,
+        context: {
+          profile: resolveAnalysisProfileForTrigger(
+            run.triggerKey,
+            analysisProfileTexts,
+            (run.moduleId ?? null) as never
+          )
+        },
+        ...(significanceSignals === undefined ? {} : { significanceSignals })
+      }),
+      validationResultOf: ({ verdict }) => validationResultForLine(verdict)
+    })
+    for (const goldenCase of input.cases) {
+      const messages = await driver.buildMessages({
+        run: goldenCase.run,
+        frozen: {
+          snapshot: goldenCase.snapshot,
+          withChange: goldenCase.snapshot as never,
+          proseLanguage: goldenCase.proseLanguage
+        },
+        context: { mark: 'hook' }
+      })
+      expect(messages, goldenCase.id).toEqual(messagesByCase[goldenCase.id])
+    }
   })
 })
