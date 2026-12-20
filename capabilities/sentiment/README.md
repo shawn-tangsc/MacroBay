@@ -131,6 +131,10 @@
   buildMessages / validate / persist、结论 notifier、`recordDragonHallEntry` 与
   `fearGreedWorkLogContentOfRun`，非手写）；用例钉住 messages 的 user 载荷逐字节与 system
   行级对照表、`validateOutput` 逐项结果、`buildSnapshot` 字段/哈希与落库/推送/work record 基线。
+- `fearGreedHooksDriverGolden.test.ts`：S2 切前独立对拍，走平台 `createHooksAnalysisRunDriver`
+  与 `goldenConformance` 复用助手，只读上述夹具：messages system+user 逐字节、validateOutput
+  各 case 逐项、snapshot 字段/哈希、records 的 committed 与 workRecord.workLogContent 全等；
+  push 请求与殿指针（产品 notifier / 宏研究 `recordDragonHallEntry`）保留在 golden.test.ts 基线。
 - `fearGreedSnapshot.ts` + `fearGreedSnapshot.test.ts`：§4.1.14 裁定 C 的 `buildFearGreedSnapshot`；经
   `configureSentimentRuntime(ports)` 注入一次运行时读口（本能力指数/偏斜、`market-watch` 跨资产、
   `derivatives` 资金费率、`funds-ledger` 资金面与可选来源健康），未配置抛
