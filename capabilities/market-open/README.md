@@ -54,26 +54,30 @@
 | `sessionOpenPlanRound.ts` | `runSessionPlanRound` / `sessionPlanFrom` / `sessionPlanGap` / `SessionPlanRoundOutcome`：第二轮的调用与结果判定（两段齐合入、缺段拒收、没跑起来写缺口）；A3 从产品 `analysisSessionPlanRound.ts` 搬入 | 产品 `analysisOrchestrator` / `analysisOrchestratorDeps`（改引本包入口；旧产品路径已删） |
 | `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `analysisOutputValidator`；包内 `sessionOpenWorkLog`、`sessionOpenPlanRound` 同判据 |
 | `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `analysisOrchestrator`（上一盘的读数） |
-| `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 产品时间轴 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
+| `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 本包 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
 | `triggerStatusProjection.ts` | `triggerStatusPolicy`（可解释原因码与可解释触发键闭集）、`isExplainableTriggerKey`、`projectTriggerStatus`（按本跑归属选账本判定并给 `signalBasis`、`slotOpenAt`/`slotDelayed`）、`signalBasisOfKey`、`TriggerStatus*` 形状；证据解析选项（模块闭集/成员上限）由调用方注入 | 产品时间轴 `analysisTimelineService`（旧路径壳绑定产品选项）、`analysisTimelineTriggerBasis`、`analysisSessionDialogueRecord`（`signalBasisOfKey`） |
 | `analysisVocabulary.ts` | `marketOpenAnalysisVocabulary`：开盘场次与盘口叫法（`term`）、开盘缺口词（`caveat`）；开盘读数指标名归各自数据系列能力，这里不抄第二份 | 包内 `hooks.ts` 的可读名与缺口槽位 |
-| `hooks.ts` | `marketOpenAnalysisHookContributions`（身份 `market-open / market / session-open`）：`triggerKeys` 三条 `schedule.<slot>.open` 精确键（category `scheduledOpen`、`moduleId: null`）、`readableNames`、`caveats`、`contextMetrics`（取 `sessionOpenProfile` 各问 metric 白名单）、`profiles`（`sessionOpenProfile`，promptVersion `09-session-open@1`）、`dialogue`、`agentRole`（酉鸡 lead）；未造 `contentChecks`/`selfReview` 空槽 | 生成物 `capabilities/generated/capabilityAnalysisHooks.ts` 聚合；产品装配 `analysisOrchestrator` 用 `mergeAnalysisHookSlots` 并入同身份基础钩子 |
-| `sessionOpenBase.ts` | 第 3 批 base 已实现的两项：`matchSessionOpenTrigger`（三场开盘/无模块手动认领）、`buildSessionOpenPrompt`（档位/题面/切片/盘口常态四段 prompt 材料 + 输出契约 + 可读名），以及 `marketOpenReadableNames` | 包内 `hooks.ts` 的 `base`；`buildSnapshot`/`validateOutput` 等平台框架接公开读口后补 |
+| `hooks.ts` | `marketOpenAnalysisHookContributions`（身份 `market-open / market / session-open`）：`triggerKeys` 三条 `schedule.<slot>.open` 精确键（category `scheduledOpen`、`moduleId: null`）、`readableNames`、`caveats`、`contextMetrics`（取 `sessionOpenProfile` 各问 metric 白名单）、`profiles`（`sessionOpenProfile`，promptVersion `09-session-open@1`）、`dialogue`、`agentRole`（酉鸡 lead）；`base` 齐四项：`matchTrigger`/`buildPrompt`（`sessionOpenBase.ts`）、`buildSnapshot`（`sessionOpenSnapshot.ts`）、`validateOutput`（`sessionOpenValidate.ts`）；未造 `contentChecks`/`selfReview` 空槽 | 生成物 `capabilities/generated/capabilityAnalysisHooks.ts` 聚合；产品装配 `analysisOrchestrator` 用 `mergeAnalysisHookSlots` 并入同身份基础钩子 |
+| `sessionOpenBase.ts` | `matchSessionOpenTrigger`（三场开盘/无模块手动认领）、`buildSessionOpenPrompt`（档位/题面/切片/盘口常态四段 prompt 材料 + 输出契约 + 可读名），以及 `marketOpenReadableNames` | 包内 `hooks.ts` 的 `base.matchTrigger`/`base.buildPrompt` |
+| `sessionOpenSnapshot.ts` | `buildSessionOpenSnapshot`：从 `configureMarketOpenRuntime` 注入的五个读数能力公开读口取数（行情窗口/持仓费率/ETF/情绪偏斜/日历），用平台 `prepareSnapshot` 装订为冻结形状的 `EvidenceSnapshot`；未配置运行时抛具名 `analysis-read-runtime-unconfigured`；同时导出 `MarketOpenRuntimePorts`/`MarketOpenReadPorts`/`configureMarketOpenRuntime`/`marketOpenRuntimeConfigured` | 包内 `hooks.ts` 的 `base.buildSnapshot`；产品/平台装配启动时调用 `configureMarketOpenRuntime` 一次（见下「接线现状」） |
+| `sessionOpenValidate.ts` | `validateSessionOpenOutput`：平台 `validateAnalysisOutput` 骨架 + 盘口 `sessionPlanDefect`（两段齐）。顶层/段落键表、方向枚举、脱敏、概率与散文百分数出处规则按产品盘口档配置对齐；不做句式/词表内容闸 | 包内 `hooks.ts` 的 `base.validateOutput` |
 | `sessionOpenReadings.ts` | `sessionOpenReadingOwners`（读数 → 归属能力）、`sessionOpenReadingCapabilities`、`sessionOpenReadingOwnerOf`；`dependsOn` 与它一致 | 守卫 `sessionOpenReadings.test.ts`；供后续接线查归属 |
 | `sessionOpenContext.test.ts` | 对应 `sessionOpenContext.ts`：三场常态逐场有值且三场措辞不同；只从槽位触发键解析，手动/日历/空键返回 null | 随包 |
 | `previousSession.test.ts` | 对应 `previousSession.ts`：手动无名模块的「立即分析」算上一盘；带模块的重跑不算 | 随包 |
 | `sessionOpenReadings.test.ts` | 对应 `sessionOpenReadings.ts`：profile 的 metric 集合 = 归属表 = `dependsOn`；五个归属能力公开入口确实导出对应读口 | 随包 |
 | `sessionOpenPlanRound.test.ts` | 对应 `sessionOpenPlanRound.ts`：两段齐合入 / 抛错或返回失败写缺口（errorCode 透传）/ 缺段拒收；`sessionPlanFrom` 解析字符串与对象 | 随包 |
 | `triggerStatusProjection.test.ts` | 对应 `triggerStatusProjection.ts`：可解释码/键闭集、按本跑归属取判定、盘口开盘与迟到补跑、规则信号 `signalBasis`（读不出证据只给规则 id）、注入的模块闭集选项 | 随包 |
-| `hooks.test.ts` | 对应 `hooks.ts`：身份与 canonical 一致、三条开盘触发键经注册表解析且不占手动/其他 schedule 键、可读名/缺口/读数指标/档位/对话档/署名角色、不造内容检查与自审空槽 | 随包 |
+| `hooks.test.ts` | 对应 `hooks.ts`：身份与 canonical 一致、三条开盘触发键经注册表解析且不占手动/其他 schedule 键、可读名/缺口/读数指标/档位/对话档/署名角色、不造内容检查与自审空槽、base 四项在位与合并规则 | 随包 |
 | `sessionOpenBase.test.ts` | 对应 `sessionOpenBase.ts`：触发认领边界（三场开盘/无模块手动，不认别档）、提示词四段（档位/题面/切片/盘口常态）、英文题面与手动无盘口块、输出版本/契约/可读名 | 随包 |
+| `sessionOpenSnapshot.test.ts` | 对应 `sessionOpenSnapshot.ts`：未配置运行时抛 `analysis-read-runtime-unconfigured`；注入后 ETF 事实/缺口/快照哈希与形状；测试结束清理全局配置 | 随包 |
+| `sessionOpenValidate.test.ts` | 对应 `sessionOpenValidate.ts`：缺口/键表/方向枚举/散文数字出处等接受与拒绝与产品盘口档对齐；`sessionPlan` 形状规则 | 随包 |
 
 ## jobs/ —— 盘口节奏（到点 / 覆盖窗 / 补跑 / 次数）
 
 | 文件 | 管什么 / 导出 | 谁在调 |
 |---|---|---|
 | `sessionSlotSchedule.ts` | `marketOpenSchedulePolicy`：三场墙钟（asia 8 / europe 16 / us 0）、`coverageWindowMs`（2h）、`catchUpWindowMs`（24h）、`maxRunsPerTick`（1）；`tickIntervalMs` 复用 `@capabilities/market-watch/browser` 的共享分析拍（不另起一个钟） | 包内 jobs；`sessionSlotCoverage`/`sessionSlotTick`/`sessionSlotChecks` |
-| `sessionSlotCoverage.ts` | `slotDedupeDay`（UTC 日去重）、`slotInstantsWithin`、`dueSessionSlots`、`slotInstantAtOrBefore`、`SessionSlotInstant`：按读者时区算开盘瞬时，只补最新一场 | 包内 tick；产品 `analysisSignificancePolicy`（去重键）、`analysisOrchestrator`、`triggerStatusProjection`、`analysisNewsSentimentEvidence` |
+| `sessionSlotCoverage.ts` | `slotDedupeDay`（UTC 日去重）、`slotInstantsWithin`、`dueSessionSlots`、`slotInstantAtOrBefore`、`SessionSlotInstant`：按读者时区算开盘瞬时，只补最新一场 | 包内 tick；产品 `analysisSignificancePolicy`（去重键）、`analysisOrchestrator`；本包 `triggerStatusProjection`；`analysisNewsSentimentEvidence` |
 | `sessionSlotTick.ts` | `analysisSlotTickPolicy`（v2：拍间隔取共享拍、每场每日最多两次自动尝试、用尽记 `slot-attempts-exhausted`）、`hasSlotAnchor`、`createAnalysisSlotTick`（到点/跳过/排队的唯一决策） | 产品 `jobs/registerMarketAnalysisRuntime.ts` 组装 tick；`jobs/registerMarketAnalysisJobs.ts` 取 `intervalMs` 定义 job（job 注册仍留产品到 C 阶段） |
 | `sessionSlotChecks.ts` | `createSessionSlotChecks`：`isDelivered`（覆盖窗内成功过一次）、`isAbandoned`（窗内试过、窗关）、`attemptsToday`（从运行行计数，没有第二个计数器） | 产品 `registerMarketAnalysisRuntime.ts` 注入数据源 |
 | `sessionSlotCoverage.test.ts` | 对应 `sessionSlotCoverage.ts`：去重日用 UTC（换时区不重不漏）、开盘瞬时按读者时区算 | 随包 |
@@ -105,11 +109,14 @@
 （`etf-net-flow-usd`/`5d`/`20d`）、`sentiment`（`fear-greed-index`、`option-skew-*`）、`event-watch`
 （`scheduled-at`、`scheduled-date`、`event-name`、`importance`）。
 
-这些读数由各能力包公开入口提供，**产品分析编排**负责把它们冻进本次快照；盘口只消费快照事实，
-不建第二个读口、不建端口/适配器（设计 §11.5.6 / §4.2）。归属表在 `analysis/sessionOpenReadings.ts`，
-守卫钉住「profile 的 metric 集合 = 归属表 = manifest.dependsOn」，并逐个验证五个能力的公开入口真的导出对应读口
-（`createCrossAssetSnapshotQuery`、`createPerpetualPositioningSqliteStore`、`createCapitalConditionsSnapshotQueryService`、
-`createOptionSkewPointStore`、`readStandardCalendarMonth`）。
+这些读数由各能力包公开入口提供。按 §4.1.14 裁定 C，`sessionOpenSnapshot.ts` 直接引用五个
+`dependsOn` 能力的公开入口（不深引、不建第二套读口注册表）：
+`readCrossAssetSnapshots`/`projectCrossAsset`（market-watch）、`projectFundingDomain`（derivatives）、
+`computeEtfCumulativeFlow`（funds-ledger）、`readSentimentLegs`/`projectSentiment`（sentiment）、
+`readAnalysisCalendarMonth`（event-watch）。运行时实例由装配层经 `configureMarketOpenRuntime(ports)`
+注入一次（`MarketOpenRuntimePorts`：`now`、`idFactory`、`schemaVersion`、`policyVersion`、`reads`）；
+未配置即抛 `analysis-read-runtime-unconfigured`，不返回空快照。归属表在 `analysis/sessionOpenReadings.ts`，
+守卫钉住「profile 的 metric 集合 = 归属表 = manifest.dependsOn」，并逐个验证五个能力的公开入口真的导出对应读口。
 
 ## 今天仍留在产品侧（与到期条件）
 
@@ -118,15 +125,31 @@
   `marketOpenPackageManifest.test.ts`（角色/技能/元数据）与
   `sessionOpenSkillDataSources.test.ts`（技能引用）钉住。
 - **旧工作记录与分析转发壳**：均已在 C8/A3 删除；角色声明、记录内容与分析判定由本包直接提供。
+- **近线扫描结论（2026-12-20，`jobs/`、`ipc/`、`application/`、`public-query/`、`desktop/`）**：没有
+  盘口专属的**真实实现**留在产品侧；剩下的都是产品装配/运行接线与展示层，按 §4.1 不搬：
+  - `jobs/`：`registerMarketAnalysisRuntime.ts`（运行时装配与 slot tick 接线，调本包
+    `createSessionSlotChecks`/`createAnalysisSlotTick`）、`registerMarketAnalysisJobs.ts`（job 定义与
+    注册/排程，平台按 manifest `jobs` 注册前留产品）、`requestInitialMarketAnalysis.ts`（通用运行入队，
+    P）、`marketAnalysisLedgerLink.ts`（通用账本链接，P）。
+  - `ipc/`：`marketAnalysisIpc.ts` 是薄 IPC 注册（时间线/立即分析/设置；无模块的立即分析默认盘口），
+    按 §4.1.4 留产品接线。
+  - `application/`：无盘口实现。
+  - `public-query/`：`publicQueryService` / `marketAnalysisContextQuery` 等是产品展示读模型（只读聚合，
+    §4.1.4 D 组），盘口快照已由本包 `sessionOpenSnapshot.ts` 从五个能力公开读口自取。
+  - `desktop/`：`AnalysisTriggerStatusLine.tsx`、`AnalysisConclusionSessionNarrative.tsx`、
+    `AnalysisConclusionDetail.tsx`、`marketAnalysisTimeline*` / `marketAnalysisSessionNarrativeRead.ts` /
+    文案与徽记是展示组件与产品壳（§4.1.4 / §4.1.9①），无盘口领域实现未迁。
 - **产品读/写接线**：`store/workLogRunContent.ts`（调 `isSessionOpenTrigger`/`sessionOpenRowContent`）、
-  `store/workLogReader.ts`（`computedLateCatchUpOf` 调 `sessionSlotCatchUpOf` 现算）、
-  `jobs/registerMarketAnalysisRuntime.ts` 与 `jobs/registerMarketAnalysisJobs.ts`
-  （job 注册与 tick 组装，平台按 manifest `jobs` 注册前留产品）。
+  `store/workLogReader.ts`（`computedLateCatchUpOf` 调 `sessionSlotCatchUpOf` 现算）。各能力 base 钩子
+  按 §4.1.14 的删除顺序接入；产品运行器目前仍走过渡基座（`base.buildPrompt/buildSnapshot/validateOutput`
+  尚未成为运行期唯一入口）。
 - **分析编排留产品**：`analysisSessionProfiles.ts`（注册表，只 import 包的 `sessionOpenProfile`）、
   `analysisSessionDialogueRun|Execution|Record`、`analysisOrchestrator` / `analysisOrchestratorDeps`、
   `analysisOutputValidator`、`analysisModelPrompt`、`analysisSignificancePolicy`、
-  `analysisTriggerSourcePolicy`、`triggerStatusProjection` —— 均直接引 `@capabilities/market-open` 或
-  `@capabilities/shared-contracts`，本包不反向引用。
+  `analysisTriggerSourcePolicy` —— 过渡适配器（A9 删除），均直接引 `@capabilities/market-open` 或
+  `@capabilities/shared-contracts`，本包不反向引用。`triggerStatusProjection` 已在本包，产品只经
+  `@capabilities/market-open` 使用。
+
 - **文案与界面**：`desktop/shared/i18n/productText.ts`（`triggerStatus` 盘的槽位词、`scheduledOpen` 类名等）、
   `desktop/shared/i18n/text/pages/workLog.ts`（`title.rooster.*`、`field.rooster.*`）、
   `MarketAnalysisTimeline.tsx` / `AnalysisConclusionDetail.tsx` / `AnalysisTriggerStatusLine.tsx` /
@@ -141,10 +164,40 @@
 - **生成物**：`capabilities/generated/*.ts`（含 `capabilityRegistry.ts`、`capabilityAnalysisHooks.ts`）由
   Agent 框架/殿开发统一重生成并提交；本线只改 `capabilities/market-open/**`，提交后回报。
 
+### 接线现状：`configureMarketOpenRuntime`（§4.1.14 裁定 C）
+
+`base.buildSnapshot` 所需的运行时读口由产品/平台装配在启动时**调用一次** `configureMarketOpenRuntime(ports)`：
+
+```ts
+import { configureMarketOpenRuntime } from '@capabilities/market-open'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
+
+configureMarketOpenRuntime({
+  now,
+  idFactory: () => `mi-es-${randomUUID()}`,
+  schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+  policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+  reads: {
+    queryCrossAssetSnapshot: queryInput => publicQueryService.queryCrossAssetSnapshot(queryInput),
+    funding: publicQueryService, // queryFundingRateHistory / queryOpenInterestHistory（含可选 futures crowding 读口）
+    queryCapitalConditionsSnapshot: queryInput => publicQueryService.queryCapitalConditionsSnapshot(queryInput),
+    sentiment: publicQueryService, // queryFearGreedSnapshot / querySentimentOptionsCard
+    queryMarketCalendarMonth: queryInput => publicQueryService.queryMarketCalendarMonth(queryInput)
+  }
+})
+```
+
+`MarketIntelligencePublicQueryService` 形状已逐项满足 `MarketOpenReadPorts`（类型探针 0 错）；接线点应是
+`jobs/registerMarketAnalysisRuntime.ts` 里创建 `publicQueryService` 与 `now`/`idFactory` 之后（与
+`configureMarketWatchRuntime` 同一处）。**实测当前产品装配还没有调用点**（`git grep` 为空），因此运行期
+盘口快照仍由产品过渡基座提供；在装配接入前 `base.buildSnapshot` 直接调用会抛
+`analysis-read-runtime-unconfigured`（不是空快照）。所需端口类型 `MarketOpenRuntimePorts` /
+`MarketOpenReadPorts` 已从本包 `index.ts` 导出。`dispose` 时如需清理可调用 `configureMarketOpenRuntime(undefined)`。
+
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，12 个文件 57 条）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，14 个文件 64 条）。
 - 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件）、
   `products/market-intelligence/agents/agents/sessionOpenSkillDataSources.test.ts`（skill ↔ 只读工具目录）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。
