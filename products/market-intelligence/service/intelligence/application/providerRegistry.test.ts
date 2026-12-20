@@ -1,7 +1,7 @@
 import './dataSourcePortBindings'
 import { describe, expect, it } from 'vitest'
 
-import {type PanelId } from '@capabilities/data-sources'
+import { activationGroupSourceViolations, type PanelId } from '@capabilities/data-sources'
 import {agentRegistry, allSources, getPanel, getProvider, getSource, panelRegistry, providerRegistry } from './providerRegistry'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from './sourceRegistryPorts'
@@ -118,13 +118,12 @@ describe('provider registry contract', () => {
   })
 
   it('keeps activation groups pointed at real sources', () => {
-    for (const agent of agentRegistry) {
-      for (const group of agent.groups) {
-        for (const sourceId of group.sourceIds) {
-          expect(sources.some((source) => source.sourceId === sourceId), `${agent.agentId}/${group.groupId}/${sourceId}`).toBe(true)
-        }
-      }
-    }
+    const offenders = activationGroupSourceViolations({
+      agents: agentRegistry,
+      panels: panelRegistry,
+      knownSourceIds: sources.map((source) => source.sourceId)
+    })
+    expect(offenders, offenders.join('\n')).toEqual([])
   })
 
   it('derives the crypto card group count instead of hardcoding it', () => {

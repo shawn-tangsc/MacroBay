@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createCredentialedProviderProbes } from './credentialedProviderProbes'
-import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger'
+import { cryptoEtfSourcePolicy, probeCryptoEtfConnection } from '@capabilities/funds-ledger'
 
 /**
  * The settings page's test button is the only thing a reader can press for this source, so it has to
@@ -35,7 +35,20 @@ function fundsPayload(days: readonly unknown[]) {
 const settledDay = { date: '2026-11-11', totalUsdM: -299.8, funds: [{ ticker: 'IBIT', issuer: 'BlackRock', netFlowUsdM: -299.8 }] }
 
 function probeWith(fetchImpl: typeof fetch) {
-  return createCredentialedProviderProbes({ platformFetch: fetchImpl }).get(cryptoEtfSourcePolicy.sourceId)
+  return createCredentialedProviderProbes({
+    platformFetch: fetchImpl,
+    providers: [{
+      sourceId: cryptoEtfSourcePolicy.sourceId,
+      isValidCredentialShape: (credentialDraft) => {
+        const trimmed = credentialDraft.trim()
+        return trimmed.length > 0 && trimmed.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(trimmed)
+      },
+      probe: (apiKey, deps) => probeCryptoEtfConnection(
+        apiKey, deps.platformFetch === undefined ? {} : { platformFetch: deps.platformFetch }
+      ),
+      requestGovernancePolicy: cryptoEtfSourcePolicy.requestGovernance
+    }]
+  }).get(cryptoEtfSourcePolicy.sourceId)
 }
 
 function respondingWith(response: Response, onRequest?: (url: string, init: RequestInit | undefined) => void) {

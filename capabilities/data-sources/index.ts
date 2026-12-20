@@ -254,6 +254,7 @@ export { createSourceIssueWiring } from './application/sourceIssueWiring'
 
 export { buildSourceCoverage, type IntelligenceSourceCoverageAction, type IntelligenceSourceCoverageView, type IntelligenceSourceProductionState } from './application/intelligenceSourceCoverage'
 
+export { agentRegistry, activationGroupSourceViolations, panelRegistry } from './application/activationRegistry'
 export {
   CREDENTIAL_PROBE_MAX_BODY_BYTES,
   createCredentialedProviderProbes,
