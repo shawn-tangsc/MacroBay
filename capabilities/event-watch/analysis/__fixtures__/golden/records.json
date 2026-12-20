@@ -1,0 +1,248 @@
+{
+  "committed": {
+    "runId": "mi-ar-golden-1",
+    "summary": {
+      "id": "mi-as-golden-1",
+      "schemaVersion": 3,
+      "analysisKind": "market",
+      "analysisRunId": "mi-ar-golden-1",
+      "eventGroupId": "mi-eg-1",
+      "version": 1,
+      "proseLanguage": "zh-CN",
+      "conclusion": {
+        "direction": "bearish",
+        "summary": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。",
+        "change": "较上一期读数，本周发布的核心 CPI 年率实际值高于预期。",
+        "causalChain": "核心通胀高于预期 → 降息路径预期后移 → 实际利率与美元偏强 → 压制高久期风险资产。",
+        "conditions": [
+          "若后续通胀读数回落，则本判断失效。"
+        ],
+        "macro": null,
+        "evidenceStrength": "发布读数支持偏空判断。",
+        "dataGaps": []
+      },
+      "knownFacts": [
+        {
+          "factId": "mi-fact-macro-economic-indicator-actual-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+          "statement": "实际值 3.2。",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        },
+        {
+          "factId": "mi-fact-macro-economic-indicator-consensus-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+          "statement": "市场预期 3.1。",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        },
+        {
+          "factId": "mi-fact-macro-economic-indicator-previous-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+          "statement": "前值 3.0。",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        }
+      ],
+      "transmissionHypotheses": [
+        {
+          "statement": "通胀高于预期会推后降息路径预期。",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        }
+      ],
+      "marketReaction": [],
+      "supportingEvidence": [
+        {
+          "statement": "美国核心 CPI 年率高于预期。",
+          "evidenceRefId": "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+        }
+      ],
+      "counterEvidence": [
+        {
+          "statement": "单次读数不能代表趋势。",
+          "evidenceRefId": "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+        }
+      ],
+      "scenarios": [
+        {
+          "asset": "BTC",
+          "horizon": "0-15m",
+          "baseCase": "利率预期偏紧，风险资产承压。",
+          "conditions": [
+            "通胀读数保持粘性。"
+          ],
+          "invalidation": {
+            "kind": "fact",
+            "factId": "mi-fact-macro-economic-indicator-actual-market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+            "relation": "below",
+            "statement": "实际值被下修。"
+          },
+          "status": "pending"
+        }
+      ],
+      "directions": [
+        {
+          "horizon": "short",
+          "direction": "bearish",
+          "rationale": "通胀高于预期推高利率预期。",
+          "confidence": "medium",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        },
+        {
+          "horizon": "medium",
+          "direction": "range",
+          "rationale": "中期方向取决于后续通胀读数。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        },
+        {
+          "horizon": "long",
+          "direction": "range",
+          "rationale": "长期证据不足。",
+          "confidence": "low",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ]
+        }
+      ],
+      "nextCatalysts": [
+        {
+          "statement": "关注下一次通胀发布。",
+          "evidenceRefIds": [
+            "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+          ],
+          "calendarEventKey": "market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+        }
+      ],
+      "dataCaveats": [
+        "来源是聚合数据，尚未官方验证。"
+      ],
+      "evidenceRefs": [
+        "macro-calendar:macro-calendar-narwhal-economic-data:market-observation-c44a2668b044fa0d65c9dfc988494cd1"
+      ],
+      "createdAt": "2026-11-14T00:02:00.000Z"
+    },
+    "predictions": [
+      {
+        "id": "mi-pr-golden-2",
+        "schemaVersion": 1,
+        "summaryId": "mi-as-golden-1",
+        "asset": "BTC",
+        "horizonStart": "2026-11-14T00:02:00.000Z",
+        "horizonEnd": "2026-11-14T00:17:00.000Z",
+        "baseCase": "利率预期偏紧，风险资产承压。",
+        "conditions": [
+          "通胀读数保持粘性。"
+        ],
+        "nextCatalyst": "关注下一次通胀发布。",
+        "status": "pending",
+        "verificationDueAt": "2026-11-14T00:17:00.000Z",
+        "createdAt": "2026-11-14T00:02:00.000Z",
+        "invalidation": "实际值被下修。"
+      }
+    ],
+    "timeline": {
+      "id": "mi-tl-golden-3",
+      "schemaVersion": 1,
+      "eventGroupId": "mi-eg-1",
+      "analysisRunId": "mi-ar-golden-1",
+      "kind": "analysis",
+      "status": "published",
+      "occurredAt": "2026-11-14T00:02:00.000Z",
+      "summaryRef": "mi-as-golden-1",
+      "safeTitle": "市场分析已生成",
+      "safeExcerpt": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。",
+      "direction": "bearish",
+      "version": 1
+    }
+  },
+  "push": {
+    "notice": {
+      "runId": "mi-ar-golden-1",
+      "triggerKey": "signal.macro-calendar.release-initial",
+      "bucket": "signal:mi-eg-1",
+      "moduleId": "macro-calendar",
+      "sourceAgentId": "zodiac-ox",
+      "cutoff": "2026-11-14T00:00:00.000Z",
+      "summary": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。",
+      "conclusionDirection": "bearish",
+      "occurredAt": "2026-11-14T00:02:00.000Z"
+    },
+    "request": {
+      "eventTypeId": "market-intelligence.analysis.conclusion",
+      "sourceAgentId": "zodiac-ox",
+      "dedupeVars": {
+        "builder": "template",
+        "vars": {
+          "triggerKey": "signal.macro-calendar.release-initial",
+          "cutoff": "2026-11-14T00:00:00.000Z"
+        }
+      },
+      "rendered": {
+        "zh-CN": {
+          "title": "🐂 丑牛 · 宏观发布",
+          "reason": "这条提醒来自你正在等的这次分析。",
+          "reasonKind": "internal",
+          "body": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。"
+        },
+        "en-US": {
+          "title": "🐂 Ox · Macro release",
+          "reason": "This notice comes from the analysis you were waiting for.",
+          "reasonKind": "internal",
+          "body": "美国核心 CPI 年率高于预期与前值，降息路径预期后移，风险资产短期承压。"
+        }
+      },
+      "actions": [],
+      "occurredAt": "2026-11-14T00:02:00.000Z"
+    },
+    "outcome": {
+      "runId": "mi-ar-golden-1",
+      "state": "pushed",
+      "recordedAt": "2026-11-14T00:02:00.000Z"
+    },
+    "diagnostics": [
+      {
+        "marker": "MI_ANALYSIS_CONCLUSION_PUSHED",
+        "runId": "mi-ar-golden-1",
+        "stage": "submit",
+        "reason": "push"
+      }
+    ]
+  },
+  "workRecord": {
+    "runLogRow": {
+      "actorKey": "zodiac-ox",
+      "workKey": "run:mi-ar-golden-1",
+      "titleKey": "pages.intelligence.portal.dashboard.workLog.title.ox.aiAction",
+      "moduleId": "macro-calendar",
+      "detailRef": {
+        "runId": "mi-ar-golden-1"
+      },
+      "startedAt": "2026-11-14T00:02:00.000Z",
+      "queuedAt": "2026-11-14T00:00:00.000Z",
+      "alreadyHasStatus": false
+    },
+    "hallEntries": [
+      {
+        "entry": {
+          "id": "dragon:release-interpretation:market-observation-c44a2668b044fa0d65c9dfc988494cd1:2026-11-14T00:00:00.000Z",
+          "actor": "dragon",
+          "zodiac": "dragon",
+          "kind": "release-interpretation",
+          "objectKey": "market-observation-c44a2668b044fa0d65c9dfc988494cd1",
+          "occurredAt": "2026-11-14T00:00:00.000Z",
+          "state": "done",
+          "detailTable": "mi_analysis_summaries",
+          "detailId": "mi-as-golden-1"
+        },
+        "attempt": 1
+      }
+    ]
+  }
+}

@@ -6,8 +6,6 @@ import type {
   AnalysisTriggerInput,
   AnalysisTriggerMatch
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
-import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
 
 import { EVENT_WATCH_OX_AGENT_ID } from '../agents/roles'
@@ -60,6 +58,18 @@ export const calendarEventPromptRules =
   + '没有市场预期时写「缺乏市场预期」，不拿前值、上一期或别的数据顶替预期，也不据此写「超预期」「低于预期」。'
   + 'nextCatalysts 指向日历上某一场时，calendarEventKey 须逐字照抄输入 facts 里的那条日历事实；不指向具体某一场就不要写这个键。'
   + '输入里带「读者自己录入的数值」时，引用它必须写明是读者录入，不说成官方发布或市场共识。'
+
+/**
+ * 领域输出契约扩展（§4.1.15）：平台 `prompt/buildPrompt` 负责通用字段骨架与共享规则，
+ * 本档只交宏观发布特有的字段语义与取值约束，不再整份复制 `analysisPromptSchemaExample`。
+ */
+export const CALENDAR_EVENT_OUTPUT_CONTRACT = [
+  '领域扩展（宏观发布）：',
+  '- 沿用平台通用顶层字段，不新增顶层字段。发布事实的实际值、市场预期、前值三条读数必须进输出（knownFacts 或 marketReaction.factIds），引用它们的证据句柄只能来自这场发布自己的 evidenceRef。',
+  '- 没有市场预期时，不写「超预期」「低于预期」，也不拿前值、上一期或别的数据顶替预期；缺口里写明缺乏市场预期。',
+  '- nextCatalysts[].calendarEventKey 只在指向日历上某一场发布时填写，必须逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝，不指向具体某一场就省略这个键。',
+  '- 输入里带读者自己录入的数值时，引用它必须写明是读者录入，不得说成官方发布或市场共识。'
+].join('\n')
 
 /**
  * 触发门闸：认领与产品 canonical 身份同一套判据——
@@ -136,8 +146,7 @@ export async function buildCalendarEventPrompt(input: AnalysisRunContext): Promi
     Object.freeze({ id: 'guide', text: guideSection() }),
     Object.freeze({ id: 'profile', text: profileSection() }),
     Object.freeze({ id: 'questions', text: questionsSection(language) }),
-    Object.freeze({ id: 'slices', text: slicesSection(language) }),
-    Object.freeze({ id: 'rules', text: calendarEventPromptRules })
+    Object.freeze({ id: 'slices', text: slicesSection(language) })
   ]
   return Object.freeze({
     profileId: calendarEventProfile.id,
@@ -146,7 +155,7 @@ export async function buildCalendarEventPrompt(input: AnalysisRunContext): Promi
     outputSchemaVersion: 3,
     systemRules: Object.freeze([calendarEventPromptRules]),
     sections: Object.freeze(sections),
-    outputContract: JSON.stringify(analysisPromptSchemaExample(analysisOutputValidationPolicy)),
+    outputContract: CALENDAR_EVENT_OUTPUT_CONTRACT,
     readableNames: eventWatchReadableNames
   })
 }

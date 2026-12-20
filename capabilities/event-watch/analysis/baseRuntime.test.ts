@@ -101,9 +101,10 @@ describe('event-watch base 四方法经 AnalysisHookRegistry 合并后的运行�
     })
     expect(prompt.sections).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'guide' }),
-      expect.objectContaining({ id: 'questions' }),
-      expect.objectContaining({ id: 'rules' })
+      expect.objectContaining({ id: 'questions' })
     ]))
+    expect(prompt.sections?.some(section => section.id === 'rules')).toBe(false)
+    expect(prompt.systemRules?.some(rule => rule.includes('calendarEventKey'))).toBe(true)
 
     configureEventWatchRuntime({
       now: () => AS_OF,

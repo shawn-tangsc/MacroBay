@@ -5,6 +5,7 @@ import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hoo
 import { eventWatchAnalysisHookContributions } from './hooks'
 import {
   buildCalendarEventPrompt,
+  CALENDAR_EVENT_OUTPUT_CONTRACT,
   calendarEventPromptRules,
   CALENDAR_EVENT_PROMPT_VERSION,
   CALENDAR_EVENT_SKILL_VERSION,
@@ -62,20 +63,23 @@ describe('event-watch base 钩子：日历发布档的触发认领与提示词',
     expect(spec.skillVersion).toBe(CALENDAR_EVENT_SKILL_VERSION)
     expect(spec.outputSchemaVersion).toBe(3)
     expect(spec.systemRules).toContain(calendarEventPromptRules)
-    expect(spec.outputContract).toContain('"nextCatalysts"')
+    expect(spec.outputContract).toBe(CALENDAR_EVENT_OUTPUT_CONTRACT)
+    expect(spec.outputContract).toContain('领域扩展')
+    expect(spec.outputContract).not.toContain('"knownFacts"')
+    expect(spec.outputContract).not.toContain('"conclusion"')
+    expect(spec.outputContract).not.toContain('"evidenceRefs"')
     expect(spec.readableNames?.metric?.['actual']?.['zh-CN']).toBe('实际值')
     expect(spec.readableNames?.eventName?.['cpi']?.['zh-CN']).toBe('消费者物价指数（CPI）')
     expect(spec.readableNames?.caveat?.['macro-calendar-unavailable']?.['zh-CN']).toBe('经济日历不可用')
 
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
-    expect(Object.keys(sections)).toEqual(expect.arrayContaining(['guide', 'profile', 'questions', 'slices', 'rules']))
+    expect(Object.keys(sections).sort()).toEqual(['guide', 'profile', 'questions', 'slices'])
     expect(sections.guide).toContain('日历发布')
     expect(sections.questions).toContain('这场发布是什么')
     expect(sections.slices).toContain('event-name')
     expect(sections.slices).toContain('us-10y-yield')
     expect(sections.slices).toContain('policy-implied-probability')
     expect(sections.slices).toContain('price-return-15m')
-    expect(sections.rules).toContain('calendarEventKey')
     expect(sections.profile).toContain('calendar-event')
   })
 
@@ -87,7 +91,6 @@ describe('event-watch base 钩子：日历发布档的触发认领与提示词',
     const sections = Object.fromEntries((spec.sections ?? []).map(section => [section.id, section.text]))
     expect(sections.questions).toContain('What was released?')
     expect(sections.questions).not.toContain('这场发布是什么')
-    expect(sections.rules).toBe(calendarEventPromptRules)
   })
 
   it('钩子贡献把两项已实现方法挂到 base 上', () => {
