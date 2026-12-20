@@ -18,7 +18,7 @@ import {
 import { zodiacActorKeys, type ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { ensureCapabilityWorkLogActorDeclarations } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
-import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
+import { configureProductWorkLogDetailProjection, ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
 import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
@@ -31,9 +31,11 @@ import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { triggerRuleNames } from '@capabilities/market-watch/browser'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
-import { createWorkLogReader } from './workLogReader'
+import { createWorkLogReader } from '@platform/agent-hall/read/workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
-import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
+import type {
+  WorkLogCompletenessReport, WorkLogDetail as PlatformWorkLogDetail, WorkLogListItem, WorkLogPage
+} from '@platform/agent-hall/read/workLogShapes'
 
 /**
  * 殿工作日志的产品装配壳：**建表与唯一写者实现都在 `@platform/agent-hall`**，
@@ -108,12 +110,19 @@ export type WorkLogDetailReaders = Readonly<{
   isDeepReviewTransferred?: (runId: string) => boolean
 }>
 
+/** 详情：平台形状 + 产品扩展（渲染层认的这两块）。 */
+export type WorkLogDetail = PlatformWorkLogDetail &
+  Readonly<{
+    marketStateDetail?: import('@capabilities/market-watch').MarketStateDetail
+    newsAnalysisDetail?: import('@capabilities/intelligence').NewsAnalysisDetail
+  }>
+
 /** 正文保留天数：唯一出处是结论保留策略（14 天），这里只换算，不写死数字。 */
 export type WorkLogStore = Readonly<{
   /** 跨库正文解析装配口（`WorkLogReaderWithBodyResolver` 那一份）：装配根拿到日历库后注入。 */
   setInterpretationBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
   /** 分析正文装配口（用户 2026-12-12）：装配根拿到分析库读口后注入，殿详情才有「分析」那一块。 */
-  setAnalysisBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => import('./workLogReader').WorkLogDetail['analysisBody']) => void
+  setAnalysisBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => WorkLogDetail['analysisBody']) => void
   /** 殿详情两个跨库读口（判定 / 深评转出）：装配根随后注入；不接＝不知道，字段缺席。 */
   setDetailReaders?: (readers: WorkLogDetailReaders) => void
   /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
@@ -129,7 +138,7 @@ export type WorkLogStore = Readonly<{
    */
   statusSummary: (input?: { since?: string }) => readonly WorkLogActorStatus[]
   /** 巡检读口（只读聚合）：按角色算「缺对象/摘要/证据」的条数，cutoff 之前的行只报历史总数。 */
-  completeness: (input?: { cutoff?: string }) => import('./workLogReader').WorkLogCompletenessReport
+  completeness: (input?: { cutoff?: string }) => WorkLogCompletenessReport
   /**
    * 殿列表（设计 §6.1）。`afterSeq` 向前追、`beforeSeq` 向后翻，**两个都给就是非法请求**，
    * 抛错不猜；`limit` 上限 100、默认 10（用户 2026-12-14 真机定）。`items` 已按 `work_key` 折叠（同一条链只留最大 seq）。
@@ -303,8 +312,11 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
     ...(isDeepReviewTransferred === undefined ? {} : { isDeepReviewTransferred })
   })
+  const detailController = configureProductWorkLogDetailProjection(database)
+  const readPolicy = agentHallActorPolicy()
   // 读者注入之前恒假＝不画那一行；注入之后按判据给字段。
   const reader = createWorkLogReader(database, {
+    leadActorKeys: readPolicy.leadActorKeys,
     isDeepReviewTransferred: (runId: string) => detailReaders.isDeepReviewTransferred?.(runId) === true,
     ...(options.readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf: options.readerTimeZoneOf })
   })
@@ -324,7 +336,12 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
    * 不接读口＝不知道，字段缺席；读失败也只缺这一块，详情其余照出（不抛）。
    */
   function detailWithNewsAnalysis(workKey: string): WorkLogDetail {
-    const base = reader.detail(workKey)
+    const platformBase = reader.detail(workKey)
+    const rowDetail = (platformBase as { rowDetail?: { marketStateDetail?: WorkLogDetail['marketStateDetail'] } }).rowDetail
+    const marketStateDetail = rowDetail?.marketStateDetail
+    const base: WorkLogDetail = marketStateDetail === undefined
+      ? platformBase
+      : Object.freeze({ ...platformBase, marketStateDetail })
     const latest = base.items.at(-1)
     const judgementOf = detailReaders.newsJudgementOf
     if (base.bodyState !== 'ok' || latest === undefined || judgementOf === undefined) return base
@@ -351,6 +368,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     appendWorkLog,
     ...reader,
     detail: detailWithNewsAnalysis,
+    setAnalysisBodyReader: detailController.setAnalysisBodyReader,
+    setInterpretationBodyReader: detailController.setInterpretationBodyReader,
     setDetailReaders: (next: WorkLogDetailReaders): void => {
       detailReaders = Object.freeze({ ...detailReaders, ...next })
     }
@@ -368,5 +387,5 @@ function appendedEntry(
   return { ...entry, ...base }
 }
 
-export type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
-export { WORK_LOG_BODY_RETENTION_DAYS } from './workLogReader'
+export type { WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
+export { WORK_LOG_BODY_RETENTION_DAYS } from '../agent-hall/registerProductAgentHallPorts'

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
-import { createWorkLogReader } from './workLogReader'
+import { createWorkLogReader } from '@platform/agent-hall/read/workLogReader'
 
 /**
  * 2026-12-20 状态语义落库：正常跳过（score 有效但低于门槛）写 `skipped`（殿上「已跳过」），
@@ -106,7 +106,7 @@ describe('分析运行终态写库与殿行原因（2026-12-20）', () => {
     // 库里仍是 failed（历史行不改写）。
     expect(repository.getRun('run-old-stale')?.status).toBe('failed')
 
-    const reader = createWorkLogReader(database)
+    const reader = createWorkLogReader(database, { leadActorKeys: [] })
     const page = reader.list({ includeUnproductive: true })
     const item = page.items.find(candidate => candidate.workKey === workKeyOf(database, 'run-old-stale'))
     expect(item).toBeDefined()
@@ -128,7 +128,7 @@ describe('分析运行终态写库与殿行原因（2026-12-20）', () => {
       failureCode: 'analysis-news-score-below-threshold', failureDetailCode: 'score=2'
     })).toBe(true)
 
-    const reader = createWorkLogReader(database)
+    const reader = createWorkLogReader(database, { leadActorKeys: [] })
     const keysOf = (page: ReturnType<typeof reader.list>): readonly string[] => page.items.map(item => item.workKey)
     const oldKey = workKeyOf(database, 'run-old-low')
     const newKey = workKeyOf(database, 'run-new-skip')

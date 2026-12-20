@@ -22,11 +22,69 @@ import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
 import { newsWorkLogContentOfRun, type NewsWorkLogJudgement } from '@capabilities/intelligence'
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
 import { isSessionOpenTrigger, sessionOpenRowContent } from '@capabilities/market-open'
+import type { DatabaseSync } from 'node:sqlite'
+import { registerWorkLogDetailProjection } from '@platform/agent-hall/contracts/detailProjection'
+import { analysisConclusionRetentionPolicy } from '@platform/ai/analysis-run/retention/analysisConclusionRetention'
+import { marketStateDetailOf } from '@capabilities/market-watch'
+import { sessionSlotCatchUpOf } from '@capabilities/market-open'
+import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import type { WorkLogStore } from '../store/workLogStore'
 import { resolveProductOrSentimentTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { createHallRecordVerdictPort } from './hallVerdict'
 
 type NewsJudgementLookup = (itemId: string) => NewsWorkLogJudgement | undefined
+
+/** 正文保留天数（产品策略一处定义；读口按它判「正文过期」）。 */
+export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)
+
+/** 详情投影的能力装配：只在产品装配层 import 能力详情，平台只认注册端口。 */
+export function configureProductWorkLogDetailProjection(database: DatabaseSync): Readonly<{
+  setAnalysisBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => Readonly<{ paragraphs: readonly string[]; triggerReason?: string }> | undefined) => void
+  setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
+}> {
+  let interpretationBodyResolver: ((detailRef: Readonly<Record<string, unknown>>) => string | undefined) | undefined
+  let analysisBodyResolver: ((detailRef: Readonly<Record<string, unknown>>) => Readonly<{ paragraphs: readonly string[]; triggerReason?: string }> | undefined) | undefined
+  const publish = (): void => {
+    registerWorkLogDetailProjection(Object.freeze({
+      rowDetail: (row) => {
+        const runId = row.detailRef.runId
+        if (typeof runId !== 'string' || runId === '') return undefined
+        const detail = marketStateDetailOf(database, runId)
+        return detail === undefined ? undefined : Object.freeze({ marketStateDetail: detail })
+      },
+      ...(analysisBodyResolver === undefined ? {} : { analysisBody: analysisBodyResolver }),
+      interpretationBody: (detailRef) => {
+        if (interpretationBodyResolver !== undefined) return interpretationBodyResolver(detailRef)
+        if (detailRef.table !== 'mi_macro_calendar_event_interpretation') return undefined
+        const eventKey = detailRef.interpretationEventKey
+        const dataKey = detailRef.dataKey
+        if (typeof eventKey !== 'string' || typeof dataKey !== 'string') return undefined
+        try {
+          const row = database
+            .prepare('select text from mi_macro_calendar_event_interpretation where event_key = ? and data_key = ? limit 1')
+            .get(eventKey, dataKey) as { text: string | null } | undefined
+          return typeof row?.text === 'string' && row.text.trim() !== '' ? row.text : undefined
+        } catch {
+          return undefined
+        }
+      },
+      sessionSlotDelayed: (input) =>
+        sessionSlotCatchUpOf(input.session as AnalysisSessionSlot, input.queuedAt, input.timeZone)?.slotDelayed,
+      bodyRetentionDays: WORK_LOG_BODY_RETENTION_DAYS
+    }))
+  }
+  publish()
+  return Object.freeze({
+    setAnalysisBodyReader: (resolver) => {
+      analysisBodyResolver = resolver
+      publish()
+    },
+    setInterpretationBodyReader: (resolver) => {
+      interpretationBodyResolver = resolver
+      publish()
+    }
+  })
+}
 
 function registerProductWorkLogRunContent(): void {
   registerWorkLogRunContentProviders([

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { groupTaskMonitorStates } from '@platform/ai/agent/capabilities/groupTask'
 
-import { workLogMonitorStates, type WorkLogMonitorState } from './workLogReader'
+import { workLogMonitorStates, type WorkLogMonitorState } from '@platform/agent-hall/read/workLogShapes'
 import { createWorkLogStore } from './workLogStore'
 
 /**

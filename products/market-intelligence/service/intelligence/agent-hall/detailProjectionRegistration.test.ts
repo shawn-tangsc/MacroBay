@@ -14,7 +14,7 @@ import {
   workLogDetailProjection
 } from '@platform/agent-hall/contracts/detailProjection'
 
-import { createWorkLogReader } from '../store/workLogReader'
+import { configureProductWorkLogDetailProjection } from './registerProductAgentHallPorts'
 
 let database: DatabaseSync
 
@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe('详情投影注册完整性', () => {
   it('装配读口后端口已注册，rowDetail / analysisBody / bodyRetentionDays 都在', () => {
-    createWorkLogReader(database)
+    configureProductWorkLogDetailProjection(database)
     const port = workLogDetailProjection()
     expect(port).toBeDefined()
     expect(typeof port?.rowDetail).toBe('function')
@@ -36,7 +36,7 @@ describe('详情投影注册完整性', () => {
   })
 
   it('保留天数就是产品策略那一个数（不在读口另算一份）', () => {
-    createWorkLogReader(database)
+    configureProductWorkLogDetailProjection(database)
     const days = workLogDetailProjection()?.bodyRetentionDays
     expect(days).toBeGreaterThan(0)
   })
