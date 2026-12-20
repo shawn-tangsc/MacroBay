@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisCapabilityHooks } from '../contracts/hooks'
-import { AnalysisHookAmbiguousError, AnalysisTriggerOriginAmbiguousError, createAnalysisHookRegistry, mergeAnalysisHookSlots, selectAnalysisCapabilityHookBase } from './hookRegistry'
+import {
+  AnalysisHookAmbiguousError,
+  AnalysisTriggerOriginAmbiguousError,
+  analysisCapabilityContributionFor,
+  createAnalysisHookRegistry,
+  mergeAnalysisCapabilityHookContributions,
+  mergeAnalysisHookSlots,
+  selectAnalysisCapabilityHookBase
+} from './hookRegistry'
 
 const hooksOf = (analysisId: string, triggerKey: string): AnalysisCapabilityHooks => ({
   capabilityId: 'demo',
@@ -153,5 +161,30 @@ describe('AnalysisHookRegistry', () => {
       now: 't',
       timeZone: 'UTC'
     })).promptVersion).toBe('capability-base-v1')
+  })
+
+  it('同身份贡献只取一条，重复即装配错', () => {
+    const first = { capabilityId: 'demo', analysisKind: 'market', analysisId: 'base', slots: {} }
+    expect(analysisCapabilityContributionFor({ capabilityId: 'demo', analysisKind: 'market', analysisId: 'base' }, [first])).toBe(first)
+    expect(() => analysisCapabilityContributionFor(
+      { capabilityId: 'demo', analysisKind: 'market', analysisId: 'base' },
+      [first, { ...first }]
+    )).toThrow(/analysis-hook-contribution-duplicate/u)
+  })
+
+  it('贡献按身份并入基础钩子；未知身份或重复贡献 fail-closed', () => {
+    const base = hooksOf('base', 'manual.base')
+    const contribution = {
+      capabilityId: 'demo', analysisKind: 'market', analysisId: 'base',
+      slots: { triggerKeys: [{ prefix: 'manual.', category: 'manual' }] }
+    }
+    const merged = mergeAnalysisCapabilityHookContributions([base, hooksOf('other', 'manual.other')], [contribution])
+    expect(merged[0]?.triggerKeys).toEqual(contribution.slots.triggerKeys)
+    expect(merged[1]?.triggerKeys).toBeUndefined()
+    expect(() => mergeAnalysisCapabilityHookContributions([base], [{
+      capabilityId: 'unknown', analysisKind: 'market', analysisId: 'x', slots: {}
+    }])).toThrow(/analysis-hook-contribution-unknown-identity/u)
+    expect(() => mergeAnalysisCapabilityHookContributions([base], [contribution, { ...contribution }]))
+      .toThrow(/analysis-hook-contribution-duplicate/u)
   })
 })

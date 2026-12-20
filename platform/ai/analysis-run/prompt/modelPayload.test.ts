@@ -44,7 +44,7 @@ const options = {
   language: 'zh-CN' as const,
   references: buildAnalysisReferenceMap({ facts: [fact()], evidenceRefs: [ref] }),
   isMarketReactionFact: (item: Readonly<{ metric: string; freshness: string }>) => item.metric === 'cpi' && item.freshness === 'fresh',
-  marketReactionFactCoverageIncomplete: (item: Readonly<{ comparability: string }>) => item.comparability === 'stale',
+  marketReactionFactCoverageIncomplete: (item: Readonly<{ comparability: string }>) => item.comparability === 'proxy',
   calendarEventKeyOfEvidenceRef: (evidenceRefId: string | null) => evidenceRefId === 'ref-1' ? 'US.CPI.RELEASE.2026-M08' : null
 }
 
@@ -84,7 +84,7 @@ describe('platform model prompt payload', () => {
   })
 
   it('marks coverage-incomplete reaction facts only when the injected predicate says so', () => {
-    const stale = fact({ comparability: 'stale' })
+    const stale = fact({ comparability: 'proxy' })
     const facts = renderAnalysisModelFacts([stale], { ...options, references: buildAnalysisReferenceMap({ facts: [stale], evidenceRefs: [ref] }) })
     expect(facts[0]).toHaveProperty('marketReactionCoverageIncomplete', true)
   })

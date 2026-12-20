@@ -25,14 +25,13 @@ import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActio
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import {
   ANALYSIS_CAPABILITY_IDENTITIES,
-  analysisCapabilityContributionFor,
   frozenEvidenceForRun,
   isAnalysisCapabilityIdentityMatch,
-  mergeAnalysisCapabilityHookContributions,
   type AnalysisCapabilityIdentity,
   type FrozenRunEvidence
 } from './analysisOrchestratorDeps'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
+import { analysisCapabilityContributionFor, mergeAnalysisCapabilityHookContributions } from '@platform/ai/analysis-run/run/hookRegistry'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
 import { resolveModelForRunGate } from '@platform/ai/analysis-run/run/modelResolution'

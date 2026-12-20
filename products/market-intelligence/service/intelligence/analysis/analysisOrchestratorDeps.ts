@@ -75,10 +75,8 @@ import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type {
   AnalysisCapabilityHookContribution,
-  AnalysisCapabilityHooks,
   AnalysisTriggerInput
 } from '@platform/ai/analysis-run/contracts/hooks'
-import { mergeAnalysisHookSlots } from '@platform/ai/analysis-run/run/hookRegistry'
 
 
 export type AnalysisOrchestratorDeps = Readonly<{
@@ -384,41 +382,4 @@ export function isAnalysisCapabilityIdentityMatch(
     input.triggerKey === declaration.prefix || input.triggerKey.startsWith(declaration.prefix))) return true
   if (contribution?.slots.triggerOrigin?.(input) !== undefined) return true
   return false
-}
-
-/** 同身份的贡献只有一条；重复即装配错，直接拒绝。 */
-export function analysisCapabilityContributionFor(
-  identity: AnalysisCapabilityIdentity,
-  contributions: readonly AnalysisCapabilityHookContribution[]
-): AnalysisCapabilityHookContribution | undefined {
-  const matching = contributions.filter(item =>
-    item.capabilityId === identity.capabilityId
-    && item.analysisKind === identity.analysisKind
-    && item.analysisId === identity.analysisId)
-  if (matching.length > 1) {
-    throw new Error(`analysis-hook-contribution-duplicate: ${identityKey(identity)}`)
-  }
-  return matching[0]
-}
-
-/** 把各能力贡献合并进同身份的基础钩子；贡献指向未知身份即 fail-closed。 */
-export function mergeAnalysisCapabilityHookContributions(
-  baseHooks: readonly AnalysisCapabilityHooks[],
-  contributions: readonly AnalysisCapabilityHookContribution[]
-): readonly AnalysisCapabilityHooks[] {
-  const known = new Set(baseHooks.map(hooks => `${hooks.capabilityId}/${hooks.analysisKind}/${hooks.analysisId}`))
-  for (const contribution of contributions) {
-    const key = `${contribution.capabilityId}/${contribution.analysisKind}/${contribution.analysisId}`
-    if (!known.has(key)) throw new Error(`analysis-hook-contribution-unknown-identity: ${key}`)
-    if (contributions.filter(item => `${item.capabilityId}/${item.analysisKind}/${item.analysisId}` === key).length > 1) {
-      throw new Error(`analysis-hook-contribution-duplicate: ${key}`)
-    }
-  }
-  return baseHooks.map((hooks) => {
-    const contribution = contributions.find(item =>
-      item.capabilityId === hooks.capabilityId
-      && item.analysisKind === hooks.analysisKind
-      && item.analysisId === hooks.analysisId)
-    return contribution === undefined ? hooks : mergeAnalysisHookSlots(hooks, contribution)
-  })
 }

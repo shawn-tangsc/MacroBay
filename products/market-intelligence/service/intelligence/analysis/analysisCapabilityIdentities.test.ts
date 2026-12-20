@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisCapabilityHooks } from '@platform/ai/analysis-run/contracts/hooks'
+import { mergeAnalysisCapabilityHookContributions } from '@platform/ai/analysis-run/run/hookRegistry'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import {
   ANALYSIS_CAPABILITY_IDENTITIES,
-  analysisCapabilityIdentityOfTrigger,
-  mergeAnalysisCapabilityHookContributions
+  analysisCapabilityIdentityOfTrigger
 } from './analysisOrchestratorDeps'
 
 const baseHook = (identity: (typeof ANALYSIS_CAPABILITY_IDENTITIES)[number]): AnalysisCapabilityHooks => ({

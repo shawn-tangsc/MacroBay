@@ -54,6 +54,39 @@ export function mergeAnalysisHookSlots<TOutput>(
   return { ...base, ...contribution.slots }
 }
 
+const capabilityIdentityKey = (identity: Readonly<{ capabilityId: string; analysisKind: string; analysisId: string }>): string =>
+  `${identity.capabilityId}/${identity.analysisKind}/${identity.analysisId}`
+
+/** 同身份的贡献只有一条；重复即装配错，直接拒绝。 */
+export function analysisCapabilityContributionFor(
+  identity: Readonly<{ capabilityId: string; analysisKind: string; analysisId: string }>,
+  contributions: readonly AnalysisCapabilityHookContribution[]
+): AnalysisCapabilityHookContribution | undefined {
+  const key = capabilityIdentityKey(identity)
+  const matching = contributions.filter(item => capabilityIdentityKey(item) === key)
+  if (matching.length > 1) throw new Error(`analysis-hook-contribution-duplicate: ${key}`)
+  return matching[0]
+}
+
+/** 把各能力贡献合并进同身份的基础钩子；贡献指向未知身份或同身份重复即 fail-closed。 */
+export function mergeAnalysisCapabilityHookContributions(
+  baseHooks: readonly AnalysisCapabilityHooks[],
+  contributions: readonly AnalysisCapabilityHookContribution[]
+): readonly AnalysisCapabilityHooks[] {
+  const known = new Set(baseHooks.map(capabilityIdentityKey))
+  for (const contribution of contributions) {
+    const key = capabilityIdentityKey(contribution)
+    if (!known.has(key)) throw new Error(`analysis-hook-contribution-unknown-identity: ${key}`)
+    if (contributions.filter(item => capabilityIdentityKey(item) === key).length > 1) {
+      throw new Error(`analysis-hook-contribution-duplicate: ${key}`)
+    }
+  }
+  return baseHooks.map((hooks) => {
+    const contribution = contributions.find(item => capabilityIdentityKey(item) === capabilityIdentityKey(hooks))
+    return contribution === undefined ? hooks : mergeAnalysisHookSlots(hooks, contribution)
+  })
+}
+
 export function createAnalysisHookRegistry(): AnalysisHookRegistry {
   const registered: AnalysisCapabilityHooks[] = []
   const keys = new Set<string>()
