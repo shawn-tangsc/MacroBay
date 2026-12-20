@@ -340,3 +340,5 @@ export { intelligenceActorDeclaration } from './contracts/workLogActorDeclaratio
 export { newsRunContentOf, newsWorkLogContentOfRun } from './store/workLogNewsContent'
 
 export { newsMarketLinesOf } from './store/newsMarketLineSource'
+
+export { createIntelligenceEventPublisher, type IntelligenceEventPublisher, type IntelligenceEventSourceHealth } from './application/intelligenceEventPublisher'
