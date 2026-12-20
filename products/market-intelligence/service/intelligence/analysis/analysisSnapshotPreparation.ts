@@ -1,6 +1,7 @@
 import type {
   AnalysisDomain, AnalysisRun, MarketAnalysisContextAvailable, SnapshotTrigger
 } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
@@ -10,7 +11,7 @@ import { appendAnalysisEventEvidence } from '@capabilities/intelligence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from '@capabilities/intelligence'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from '@platform/ai/analysis-run/evidence/webEvidence'
 import { triggeredNewsForFreeze } from '@capabilities/intelligence'
-import { logMarketAnalysisContextDiagnostic } from './analysisContextDiagnostic'
+import { logAnalysisContextDiagnostic } from '@platform/ai/analysis-run/run/contextDiagnostic'
 import {
   prepareSnapshot,
   type SnapshotPreparationSteps
@@ -97,7 +98,10 @@ export async function prepareMarketAnalysisSnapshot(
       )
       return context.state === 'available' ? context : { state: 'unavailable', errorCode: context.errorCode }
     },
-    logContext: context => logMarketAnalysisContextDiagnostic(context),
+    logContext: context => logAnalysisContextDiagnostic(context, {
+      marker: 'MI_ANALYSIS_MACRO_CONTEXT',
+      macroCalendarEventMetric: MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.eventName
+    }),
     validateContext: context => deps.repository.getEventGroup(context.eventGroupId) === undefined
       ? { state: 'unavailable', errorCode: 'analysis-event-group-not-found' }
       : undefined,

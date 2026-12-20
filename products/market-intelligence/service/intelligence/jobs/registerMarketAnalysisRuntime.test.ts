@@ -12,9 +12,9 @@ import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
 import {
   buildMarketAnalysisVerificationObservations,
-  formatMarketAnalysisContextDiagnostic,
   registerMarketAnalysisRuntime
 } from './registerMarketAnalysisRuntime'
+import { formatAnalysisContextDiagnostic } from '@platform/ai/analysis-run/run/contextDiagnostic'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 import { ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './marketAnalysisJobIds'
 
@@ -45,10 +45,10 @@ function item(overrides: Partial<IntelligenceItem> = {}): IntelligenceItem {
 
 describe('registerMarketAnalysisRuntime prediction observations', () => {
   it('prints a safe macro context diagnostic marker for manual verification', () => {
-    const marker = formatMarketAnalysisContextDiagnostic({
+    const marker = formatAnalysisContextDiagnostic({
       asOf: '2026-09-28T00:00:00.000Z', macroQueryState: 'available', macroEventCount: 2,
       macroFactCount: 10, macroEvidenceCount: 2, macroCaveats: ['macro-calendar-consensus-unavailable']
-    })
+    }, 'MI_ANALYSIS_MACRO_CONTEXT')
     console.log(marker)
     expect(marker).toBe('{"marker":"MI_ANALYSIS_MACRO_CONTEXT","asOf":"2026-09-28T00:00:00.000Z","macroQueryState":"available","macroEventCount":2,"macroFactCount":10,"macroEvidenceCount":2,"macroCaveats":["macro-calendar-consensus-unavailable"]}')
     expect(marker).not.toMatch(/https?:\/\/|\/Users\/|api[_-]?key|token/i)

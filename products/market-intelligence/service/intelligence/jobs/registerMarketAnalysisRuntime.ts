@@ -6,7 +6,6 @@ import type {
 } from '@platform/notifications/contracts/notificationContracts'
 
 /** 诊断标记的格式化仍从这里导出：既有调用方与用例不用改 import。 */
-export { formatMarketAnalysisContextDiagnostic } from '../analysis/analysisContextDiagnostic'
 import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { regimeVerificationObservationOf } from '@capabilities/market-watch'
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '@capabilities/market-watch'
