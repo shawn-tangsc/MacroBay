@@ -195,3 +195,5 @@ export { createIntelligenceReplayService, type IntelligenceReplayPipeline, type 
 export { readHealth, type SourceHealthReaderDeps, type SourceHealthView } from './application/sourceHealthReader'
 
 export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
+
+export { createSourceRuntimeOrchestrator, intelligenceCollectJobId, intelligenceWorkerId, type SourceRuntimeOrchestrator } from './application/sourceRuntimeOrchestrator'
