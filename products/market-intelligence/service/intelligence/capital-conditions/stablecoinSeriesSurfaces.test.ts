@@ -7,7 +7,7 @@ import type { AgentFact } from '@capabilities/briefing/browser'
 import { projectCapital } from '../public-query/marketAnalysisContextProjection'
 import { createCapitalConditionsRefreshService } from '@capabilities/funds-ledger'
 import { createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage } from '@capabilities/funds-ledger'
-import { renderStablecoinCapitalUpdateSentence } from './stablecoinCapitalUpdateNotifier'
+import { renderStablecoinCapitalUpdateSentence } from '@capabilities/funds-ledger'
 
 /**
  * 稳定币读数**四个面读同一个数**（用户 2026-11-26 的收口要求）。

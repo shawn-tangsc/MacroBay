@@ -5,7 +5,7 @@ import { createNotificationEventCatalog } from '@platform/notifications/contract
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
 import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
-import { notifyEtfFlowAnomalySignals } from './signals/etfFlowAnomalyNotifier'
+import { notifyEtfFlowAnomalySignals } from '@capabilities/funds-ledger'
 import { notifyManualAnalysisFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 import { manualFailureNotifierBindings } from './jobs/analysisReleaseNoticeWiring'
 import { notifySourceIssueForSource } from './application/sourceIssueNotifier'

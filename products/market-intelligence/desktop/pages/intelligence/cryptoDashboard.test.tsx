@@ -596,8 +596,6 @@ describe('crypto intelligence dashboard', () => {
       '../../shared/ipc/intelligenceFundingRateHistoryClient',
       '../../shared/ipc/intelligenceOpenInterestClient',
       '../../shared/ipc/policyPathClient',
-      // 资金面快照（`capitalConditionsClient`）：由上层注入，页面只要类型。
-      '../../shared/ipc/intelligenceCapitalConditionsClient',
       // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
       '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
       '../../shared/ipc/macroMarketSnapshotClient',

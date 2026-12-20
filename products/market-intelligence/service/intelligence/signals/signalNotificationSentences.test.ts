@@ -13,7 +13,7 @@ import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n
 import { marketIntelligenceProductNotifications } from '../../../productNotifications'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
-import { buildEtfFlowAnomalySignalRequest } from './etfFlowAnomalyNotifier'
+import { buildEtfFlowAnomalySignalRequest } from '@capabilities/funds-ledger'
 import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
 import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 

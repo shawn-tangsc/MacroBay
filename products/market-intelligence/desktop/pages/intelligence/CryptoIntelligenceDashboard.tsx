@@ -15,9 +15,11 @@ import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/ui'
-import { useCapitalLeadReadings, type DashboardCapitalCellAvailability, type DashboardCapitalCellOff } from '@capabilities/funds-ledger/ui'
+import {
+  useCapitalLeadReadings, type DashboardCapitalCellAvailability, type DashboardCapitalCellOff,
+  type IntelligenceCapitalConditionsClient
+} from '@capabilities/funds-ledger/ui'
 import { CapitalConditionsCardHost } from '../../features/industry/capital-conditions/CapitalConditionsCardHost'
-import type { IntelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
