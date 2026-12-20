@@ -15,8 +15,8 @@ import {
 
 import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
-import { signalRevisionPolicy } from '../analysis/analysisSignalRevisionPolicy'
-import { signalRunRetryPolicy } from '../analysis/analysisSignalRunRetryPolicy'
+import { signalRevisionPolicy } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
+import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSignalRunRetryPolicy'
 import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
 import { signalWakeCooldownPolicy } from '../analysis/signalWakeCooldown'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'

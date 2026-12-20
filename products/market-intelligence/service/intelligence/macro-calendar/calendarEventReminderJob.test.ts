@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
+import { notificationAuthorOf } from '../../../productNotifications'
 import { installLegacyCalendarPorts } from '../application/calendarPortBindings'
 installLegacyCalendarPorts()
 

@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest'
  */
 const authorSpy = vi.hoisted(() => ({ author: undefined as string | undefined }))
 
-vi.mock('../../../contracts/notificationAuthorAgent', () => ({
+vi.mock('../../../productNotifications', () => ({
   notificationAuthorOf: () => authorSpy.author
 }))
 

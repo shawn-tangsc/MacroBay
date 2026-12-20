@@ -8,7 +8,7 @@ import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, 
 
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
-import { decideSignalRevision } from './analysisSignalRevisionPolicy'
+import { decideSignalRevision } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { signalBasisOfKey } from './triggerStatusProjection'
 
