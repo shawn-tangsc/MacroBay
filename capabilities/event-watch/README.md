@@ -170,6 +170,10 @@
 - `oxDivisionIpc.ts`：丑牛事业部只读 IPC 的 handler 本体（`createOxDivisionIpcHandler`，只收
   `Pick<OxDivisionMemberStore, 'list'>`）；productId 与方法名的注册壳留在产品
   `service/intelligence/ipc/registerOxDivisionIpc.ts`。
+- `oxCalendarTaskIpc.ts`：丑牛四个任务手动入口的 handler 本体（`registerOxCalendarTaskIpc`：
+  认键、同任务单飞、回执与日志；productId 用能力常量 `CALENDAR_PRODUCT_ID`）；
+  产品旧路径 `service/intelligence/ipc/registerOxCalendarTaskIpc.ts` 为转发壳，
+  装配处仍由 `registerIntelligenceIpc` 注入四个 runner。
 
 ### `macro-calendar/` 子目录
 

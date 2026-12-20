@@ -411,6 +411,7 @@ export {
 
 export { OX_DIVISION_IPC_METHODS, type OxDivisionMembersIpcResult } from './contracts/oxDivisionIpc'
 export { createOxDivisionIpcHandler } from './ipc/oxDivisionIpc'
+export { registerOxCalendarTaskIpc, type OxCalendarTaskRunners } from './ipc/oxCalendarTaskIpc'
 export {
   createOxDivisionMemberStore, oxDivisionFixedMembers, oxDivisionMemberForDuty,
   oxDivisionMemberIdOf, oxDivisionMemberNameOf, oxDivisionNameTable, oxDivisionReservedNames,
