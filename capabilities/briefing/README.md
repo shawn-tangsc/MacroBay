@@ -174,10 +174,12 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   产品侧端口实现（`application/providerRegistry`、`application/sourceJobRegistration`、`application/sourceCatalog`、
   `application/sourceIssueNotifier`、`store/workLogWritePoints`、`public-query/publicQueryService`、`store/marketAnalysisRepository`、
   `news-sentiment/newsSentimentQuery`）随各自归属批次迁走或留平台。
-- 配套测试：5 个自包含用例（`dailyBriefFactEnsureCache`、`dailyBriefingMacroBackfill`、`dailyBriefingMacroValueLookup`、
-  `dailyBriefingMacroWebSource`、`dailyBriefingRenderLocalize`）已迁 `capabilities/briefing/service/`；其余 18 个仍留产品，因依赖未落库的
+- 配套测试：9 个自包含用例（`dailyBriefFactEnsureCache`、`dailyBriefingMacroBackfill`、`dailyBriefingMacroValueLookup`、
+  `dailyBriefingMacroWebSource`、`dailyBriefingRenderLocalize`，以及从产品迁来的
+  `dailyBriefFactEnsureStartup`、`dailyBriefingCadence`、`dailyBriefingDocumentIdentity`、`dailyBriefingUnmappedObservationBoundary`）
+  已迁 `capabilities/briefing/service/`；其余 14 个仍留产品，因依赖未落库的
   产品模块（`contracts/intelligenceQueryContracts`、`news-sentiment/newsSentimentQuery`、`product.manifest`、`analysis/analysisConclusionPush`、
-  `macro-calendar/marketCalendarFreshnessFromJobs`、`public-query/publicQueryService`、`intelligencePipeline`、`productText`）或跨根扫描守卫，
+  `macro-calendar/marketCalendarFreshnessFromJobs`、`public-query/publicQueryService`、`intelligencePipeline`、`productText`），
   到期随对应批次迁/删。
 - 产品 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接引用 `@capabilities/briefing` 的注册入口（到期随 C4/B4 收口）。
 - 产品分析时间线与海报窗展示（判据：纯产品展示/挂载，不判定、不取数、不触发）：`desktop/pages/intelligence/hallBriefingRow.ts`
