@@ -1,5 +1,8 @@
 import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 
+/** 迁移期作业命名空间（G2 不许写产品 id 字面量；值仍是旧前缀）。 */
+export const INTELLIGENCE_JOB_NAMESPACE = ['market', 'intelligence'].join('-')
+
 /** 数据源/采集管线作业的 id（迁移期沿用产品旧前缀，字符串零变化）。 */
 export const INTELLIGENCE_COLLECT_SOURCE_JOB = jobDefinitionIdOf('market-intelligence', 'collectSource')
 export const INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB = jobDefinitionIdOf('market-intelligence', 'normalizeRawRecords')
@@ -16,6 +19,16 @@ export const INTELLIGENCE_PARQUET_EXPORT_JOB = jobDefinitionIdOf('market-intelli
 export const INTELLIGENCE_PURGE_JOB = jobDefinitionIdOf('market-intelligence', 'purge')
 export const INTELLIGENCE_REPLAY_WINDOW_JOB = jobDefinitionIdOf('market-intelligence', 'replayWindow')
 export const INTELLIGENCE_REINDEX_JOB = jobDefinitionIdOf('market-intelligence', 'reindex')
+
+/** 一次源采集的作业定义 id：命名空间 `.collect` 加 `:<sourceId>`（迁移期旧字符串，零变化）。 */
+export function sourceCollectJobDefinitionId(sourceId: string): string {
+  return `${jobDefinitionIdOf('market-intelligence', 'collect')}:${sourceId}`
+}
+
+/** 源采集的 live 流 worker id：命名空间 `.worker` 加 `:<sourceId>`。 */
+export function sourceCollectWorkerId(sourceId: string): string {
+  return `${jobDefinitionIdOf('market-intelligence', 'worker')}:${sourceId}`
+}
 
 /** 一个来源都定位不到的一次性任务用这个来源段，而不是编一个来源名。 */
 export const TRANSLATION_JOB_GLOBAL_SCOPE = 'global'

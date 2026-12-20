@@ -1,11 +1,17 @@
-import { OPTION_SKEW_COLLECT_JOB_ID } from '../option-skew/optionSkewJobId'
-import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
+/**
+ * 产品装配：源作业注册的投影机制已迁入 `@capabilities/data-sources`
+ * （`sourceJobRegistration`）。这里只绑定「哪个源拥有哪些作业定义 id」——这些 id 归拥有
+ * 对应作业的包/能力，不改写机制、不重排 id 规则。
+ */
+import {
+  needsSourceJob as needsSourceJobIn,
+  projectJobRegistration as projectJobRegistrationIn,
+  sourceJobIds as sourceJobIdsIn,
+  type JobAwareSource,
+  type SourceJobOwnership
+} from '@capabilities/data-sources'
 
-type JobAwareSource = {
-  sourceId: string
-  kind: string
-  collection: string
-}
+import { OPTION_SKEW_COLLECT_JOB_ID } from '../option-skew/optionSkewJobId'
 
 /**
  * Narwhal 的作业定义：**tick（30 分钟）+ 日扫（24 小时）各一条**，都由 `-economic-data` 拥有。
@@ -35,29 +41,35 @@ const productOwnedJobIds: Readonly<Record<string, readonly string[]>> = {
   'macro-calendar-narwhal-holidays': ['market-intelligence.refreshNarwhalHolidays.automatic']
 }
 
-/** Sources whose automatic collection is owned by the job runtime. */
-export function needsSourceJob(source: JobAwareSource): boolean {
-  return source.collection === 'adapter'
-    || source.collection === 'job'
-    || source.kind === 'official-calendar'
-    || source.kind === 'market-calendar'
+/** 默认采集 id 之外还要认的作业：日历 feed、Narwhal 两条时钟、官方同步作业。 */
+function additionalJobIds(): Readonly<Record<string, readonly string[]>> {
+  const additional: Record<string, string[]> = {}
+  for (const [sourceId, feedKey] of Object.entries(zeroXRouterFeedKeys)) {
+    additional[sourceId] = [`market-intelligence.refreshMarketCalendar.automatic.${feedKey}`]
+  }
+  for (const [sourceId, ids] of Object.entries(narwhalJobDefinitionIds)) {
+    additional[sourceId] = [...(additional[sourceId] ?? []), ...ids]
+  }
+  // [secret] 官方日历由自己的同步作业拥有（`blsScheduleAndValuesScheduler.ts`）。它 2026-11-08 起
+  // 已停止排期，这里仍要列出它的 id：状态只从 `listSchedules()` 读，列不出来就又得靠开关猜。
+  additional['macro-calendar-bls'] = [
+    ...(additional['macro-calendar-bls'] ?? []),
+    'market-intelligence.syncBlsScheduleAndValues.automatic'
+  ]
+  return additional
 }
 
-/**
- * The job definition ids that can own a source. The collect job is the default
- * for polling sources; calendar feeds have their own per-feed definitions.
- */
+const sourceJobOwnership: SourceJobOwnership = {
+  owned: productOwnedJobIds,
+  additional: additionalJobIds()
+}
+
+export function needsSourceJob(source: JobAwareSource): boolean {
+  return needsSourceJobIn(source)
+}
+
 export function sourceJobIds(source: JobAwareSource): readonly string[] {
-  const owned = productOwnedJobIds[source.sourceId]
-  if (owned) return owned
-  const ids = [intelligenceCollectJobId(source.sourceId)]
-  const feedKey = zeroXRouterFeedKeys[source.sourceId]
-  if (feedKey) ids.push(`market-intelligence.refreshMarketCalendar.automatic.${feedKey}`)
-  for (const definitionId of narwhalJobDefinitionIds[source.sourceId] ?? []) ids.push(definitionId)
-  // BLS 官方日历由自己的同步作业拥有（`blsScheduleAndValuesScheduler.ts`）。它 2026-11-08 起
-  // 已停止排期，这里仍要列出它的 id：状态只从 `listSchedules()` 读，列不出来就又得靠开关猜。
-  if (source.sourceId === 'macro-calendar-bls') ids.push('market-intelligence.syncBlsScheduleAndValues.automatic')
-  return ids
+  return sourceJobIdsIn(source, sourceJobOwnership)
 }
 
 /**
@@ -70,9 +82,5 @@ export function projectJobRegistration(
   sources: readonly JobAwareSource[],
   scheduledDefinitionIds: ReadonlySet<string>
 ): Readonly<Record<string, boolean>> {
-  const result: Record<string, boolean> = {}
-  for (const source of sources) {
-    result[source.sourceId] = sourceJobIds(source).some((id) => scheduledDefinitionIds.has(id))
-  }
-  return result
+  return projectJobRegistrationIn(sources, scheduledDefinitionIds, sourceJobOwnership)
 }

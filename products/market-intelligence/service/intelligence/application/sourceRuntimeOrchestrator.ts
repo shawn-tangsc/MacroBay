@@ -1,17 +1,15 @@
 import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
+import { sourceCollectJobDefinitionId, sourceCollectWorkerId } from '@capabilities/data-sources'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '../jobs/intelligenceJobIds'
 
 const STREAM_HANDLER_ID = 'market-intelligence.streamWorker'
 
-export function intelligenceCollectJobId(sourceId: string): string {
-  return `market-intelligence.collect:${sourceId}`
-}
+/** 源采集作业定义 id 的唯一拼装机制在 `@capabilities/data-sources`（迁移期旧字符串，零变化）。 */
+export const intelligenceCollectJobId = sourceCollectJobDefinitionId
 
-export function intelligenceWorkerId(sourceId: string): string {
-  return `market-intelligence.worker:${sourceId}`
-}
+export const intelligenceWorkerId = sourceCollectWorkerId
 
 export type SourceRuntimeOrchestrator = {
   reconcile: (config: IntelligenceSourceConfig) => void

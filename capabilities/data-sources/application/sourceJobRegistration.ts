@@ -1,0 +1,67 @@
+/**
+ * 「这个源有哪些自动任务、现在有没有排期」的通用投影机制。
+ *
+ * 能力层不认识具体作业定义 id：每个源拥有的非默认作业（日历 feed、年度作业、自有采集作业）
+ * 由拥有它们的包经 `SourceJobOwnership` 注入；默认的通用采集 id 由本模块按源派生。
+ * 状态**只认 `listSchedules()` 的实结果**，不从启用开关反推。
+ */
+import { sourceCollectJobDefinitionId } from '../contracts/jobIds'
+
+export type JobAwareSource = Readonly<{
+  sourceId: string
+  kind: string
+  collection: string
+}>
+
+/**
+ * 源 → 作业定义 id 的归属表（由装配方注入）：
+ * - `owned`：显式拥有作业的源（没有通用采集作业）；给了就不再套默认采集 id。
+ * - `additional`：在默认采集 id 之外还要认的作业 id。
+ */
+export type SourceJobOwnership = Readonly<{
+  owned: Readonly<Record<string, readonly string[]>>
+  additional: Readonly<Record<string, readonly string[]>>
+}>
+
+export const EMPTY_SOURCE_JOB_OWNERSHIP: SourceJobOwnership = Object.freeze({
+  owned: Object.freeze({}),
+  additional: Object.freeze({})
+})
+
+/** Sources whose automatic collection is owned by the job runtime. */
+export function needsSourceJob(source: JobAwareSource): boolean {
+  return source.collection === 'adapter'
+    || source.collection === 'job'
+    || source.kind === 'official-calendar'
+    || source.kind === 'market-calendar'
+}
+
+/**
+ * The job definition ids that can own a source. The collect job is the default
+ * for polling sources; calendar feeds and product-owned jobs come from the injected ownership.
+ */
+export function sourceJobIds(source: JobAwareSource, ownership: SourceJobOwnership): readonly string[] {
+  const owned = ownership.owned[source.sourceId]
+  if (owned !== undefined) return owned
+  return [
+    sourceCollectJobDefinitionId(source.sourceId),
+    ...(ownership.additional[source.sourceId] ?? [])
+  ]
+}
+
+/**
+ * 「这个源现在有没有自动任务」**只认 `listSchedules()`**。
+ *
+ * 没有兜底：从开关反推状态会让已停掉自动任务的源继续显示「已注册自动任务」。
+ */
+export function projectJobRegistration(
+  sources: readonly JobAwareSource[],
+  scheduledDefinitionIds: ReadonlySet<string>,
+  ownership: SourceJobOwnership
+): Readonly<Record<string, boolean>> {
+  const result: Record<string, boolean> = {}
+  for (const source of sources) {
+    result[source.sourceId] = sourceJobIds(source, ownership).some((id) => scheduledDefinitionIds.has(id))
+  }
+  return result
+}

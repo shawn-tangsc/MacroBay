@@ -5,13 +5,22 @@ import { projectJobRegistration, sourceJobIds } from './sourceJobRegistration'
 const source = (sourceId: string, kind = 'official-calendar', collection = 'provider') => ({ sourceId, kind, collection })
 
 /**
- * 「这个源有没有自动任务」只认 `listSchedules()`。
+ * 本文件只钉**产品装配层注入的归属表**：机制本身（默认采集 id、投影、按需作业判据）在
+ * `capabilities/data-sources/application/sourceJobRegistration.test.ts`。
  *
- * 旧的实现还有一条兜底：`已启用 && 需要作业` 就算「已注册」。于是 BLS 按决定停掉自动同步之后，
- * 设置页依然显示「已注册自动任务」——正好是那条硬规矩禁掉的「从开关反推状态」。
+ * 「这个源有没有自动任务」只认 `listSchedules()`。
  */
-describe('projectJobRegistration', () => {
-  it('reports not-scheduled for an enabled source whose definition is absent', () => {
+describe('product source job ownership', () => {
+  it('knows the [secret] sync job is the definition that owns that source', () => {
+    expect(sourceJobIds(source('macro-calendar-bls'))).toContain('market-intelligence.syncBlsScheduleAndValues.automatic')
+  })
+
+  it('maps a calendar feed source to its own feed definition id', () => {
+    expect(sourceJobIds(source('macro-calendar-0xrouter-economic-data')))
+      .toContain('market-intelligence.refreshMarketCalendar.automatic.economic-data')
+  })
+
+  it('reports not-scheduled for a source whose definition is absent', () => {
     const result = projectJobRegistration([source('macro-calendar-bls')], new Set(['some-other-job']))
     expect(result).toEqual({ 'macro-calendar-bls': false })
   })
@@ -19,9 +28,5 @@ describe('projectJobRegistration', () => {
   it('reports scheduled only when the runtime really holds its definition', () => {
     expect(projectJobRegistration([source('macro-calendar-bls')], new Set(['market-intelligence.syncBlsScheduleAndValues.automatic'])))
       .toEqual({ 'macro-calendar-bls': true })
-  })
-
-  it('knows the BLS sync job is the definition that owns that source', () => {
-    expect(sourceJobIds(source('macro-calendar-bls'))).toContain('market-intelligence.syncBlsScheduleAndValues.automatic')
   })
 })
