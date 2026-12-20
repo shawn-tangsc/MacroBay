@@ -185,6 +185,12 @@
 - `macroResearchSourceRows.ts`：共享行控件 `cellRow` 的锚点端口（沿用 `data-setting-key` 等旧 DOM 契约）。
 - `macroResearchSettingsClient.ts`：设置面读写口（只写方法 id、不写产品 id；经 `invokeRegisteredMethod` 路由）。
 
+### `ipc/`
+
+- `registerCoreIndicatorSourcePrefsIpc.ts`（+ `.test.ts`）：核心指标「指标 × 源」偏好的 IPC 注册
+  （`registerCoreIndicatorSourcePrefsIpc(productId, register, store)` 与 `parseCoreIndicatorSourcePrefWrite`）。
+  产品 id 与存储实例由产品装配注入；存储创建/路径解析仍在产品 `registerIntelligenceIpc.ts`（读失败原样 reject）。
+
 ### `ui/`
 
 - `ui/index.ts`：渲染层唯一公开入口（见上「入口」）；`indicatorCardCopy` 与 `macroIndicatorCardCopy` 各有一份
@@ -232,16 +238,11 @@
 
 ## 仍留产品侧（及到期条件）
 
-- **旧路径转发壳（C9 删）**：产品的 `contracts/{policyPath,policyPathPhase,metricKeyConcept,coreIndicatorSourcePrefs}.ts`、
-  `contracts/macro/macroRatesSnapshotContracts.ts`、`desktop/pages/intelligence/` 下的 `IndicatorCards` /
-  `MacroIndicatorDrawer` / `PolicyPathCard` / `PolicyPathDrawer` / `indicatorCardCopy` / `indicatorCellNotes` /
-  `macroDrawerActionsCopy` / `macroIndicatorCardCopy` / `macroIndicatorDrawerMeasure` / `macroIndicatorDrawerModel` /
-  `macroIndicatorMinicalText` / `policyPathMonth` / `policyPathSettlementText` / `releaseCountdown` /
-  `usePolicyPathReading` / `useDrawerPlotMeasure`，以及 `service/intelligence/` 下的 `policy-path/*`、`macro-rates/*`、`macro-market/*`、
-  `analysis/*`、`signals/*`、`application/coreIndicatorSourcePrefsStore`、`macro-calendar/coreIndicatorSourcePreferenceKey`、
-  `macro-calendar/marketCalendarMetricCatalog`、`macro-calendar/polymarketConsensus`、`polymarketEventUrl`、
-  `public-query/{macroMarketFactProjection,macroRatesFactProjection,policyPathFactProjection,macroRouteQuery,macroFactBudget}`、
-  `public-query/sourceCoverageAsOf` 等，全部只做转发；C9 统一删除。
+- **旧路径转发壳（C9 删）**：`service/intelligence/` 下仍有共享装配消费的三个壳
+  `jobs/{manualDailyMacro,manualMacroRead}`、`public-query/macroRouteQuery`，以及 `ipc/registerCoreIndicatorSourcePrefsIpc.ts`；
+  `public-query/sourceCoverageAsOf` 等其它域壳按各自归属拆。B4/A9 本线已删掉 UI 与域 IPC/public-query 的 26 个可删壳
+  （ust-curve 5、pages/intelligence 12、shared/ipc 5、public-query 4）；消费方已改从
+  `@capabilities/macro-research` 或 `/ui` 直接 import。
 - **产品接线/适配壳（保留，不是转发壳）**：
   - `desktop/pages/intelligence/macroIndicatorDrawerSlots.ts`：按 `MacroIndicatorDrawerSlots` 收拢产品组件/hook/
     服务/文案的适配对象（含对整张日历文案的三个组件/hook 薄包装与编译期结构一致性核对），挂载位传给抽屉；
