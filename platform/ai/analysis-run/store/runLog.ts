@@ -12,7 +12,24 @@ import { appendNextVersion as appendNextRecord } from '@platform/agent-hall/runt
 
 import { takeAnalysisRunTaskHandle } from '@platform/ai/analysis-run/run/taskHandles'
 import { RECONCILED_RUN_DETAIL_CODES } from '@platform/agent-hall/contracts/workLog'
-import type { RunLogRow, WorkLogWritePoints } from './workLogWritePoints'
+
+/** 殿行内容由产品的写点解析后注入：平台只认结构，不 import 产品写点。 */
+export type AnalysisRunLogRow = Readonly<{
+  actorKey: string
+  workKey: string
+  titleKey: string
+  titleParams?: Readonly<Record<string, string | number | boolean | null>>
+  payload?: Readonly<Record<string, unknown>>
+  moduleId: string | null
+  detailRef: Readonly<Record<string, unknown>>
+  startedAt: string | null
+  queuedAt: string
+  alreadyHasStatus: boolean
+}>
+
+export type AnalysisRunLogRowSource = Readonly<{
+  runLogRowFor: (runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned') => AnalysisRunLogRow | undefined
+}>
 
 export type RunLogRecorder = Readonly<{
   started: (runId: string, startedAt: string) => void
@@ -22,14 +39,14 @@ export type RunLogRecorder = Readonly<{
 
 export function createRunLogRecorder(input: Readonly<{
   database: DatabaseSync
-  workLogPoints: Pick<WorkLogWritePoints, 'runLogRowFor'>
+  workLogPoints: AnalysisRunLogRowSource
   /** 这一单的逐次用量（每条 calls:1；由统一入口自己累计，不在这里拼 payload.tokens）。 */
   runUsageInputsOf?: (runId: string) => readonly import('@platform/agent-hall/ai/agentTurnUsage').AgentTurnUsage[] | undefined
 }>): RunLogRecorder {
   const { database, workLogPoints, runUsageInputsOf } = input
 
   function write(runId: string, event: 'start' | 'finish' | 'fail' | 'stop' | 'skip', occurredAt: string, detailRefExtra?: Readonly<Record<string, unknown>>): void {
-    const row: RunLogRow | undefined = workLogPoints.runLogRowFor(
+    const row: AnalysisRunLogRow | undefined = workLogPoints.runLogRowFor(
       runId,
       event === 'start' ? 'running' : event === 'finish' ? 'succeeded' : event === 'fail' ? 'failed' : 'abandoned'
     )
