@@ -3,7 +3,7 @@ import { realMarketApiPolicy } from '@capabilities/market-watch'
 import { realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 import {
   isSafeRealMarketApiKey, probeRealMarketApiConnection, realMarketApiConnectionProbePolicy, realMarketApiProbeUrl
-} from './realMarketApiConnectionProbe'
+} from '@capabilities/market-watch'
 
 const key = 'ab12'.repeat(16)
 

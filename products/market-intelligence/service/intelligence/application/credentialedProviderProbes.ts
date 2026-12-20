@@ -5,12 +5,12 @@ import {
   fredRatesConnectionProbePolicy,
   isSafeFredRatesApiKey,
   probeFredRatesConnection
-} from './fredRatesConnectionProbe'
+} from '@capabilities/macro-research'
 import {
   isSafeRealMarketApiKey,
   probeRealMarketApiConnection,
   realMarketApiConnectionProbePolicy
-} from './realMarketApiConnectionProbe'
+} from '@capabilities/market-watch'
 import { cryptoEtfSourcePolicy, probeCryptoEtfConnection } from '@capabilities/funds-ledger'
 import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from '@capabilities/data-sources'
 import { probeZeroXRouterConnection } from '@capabilities/data-sources'

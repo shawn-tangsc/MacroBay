@@ -15,7 +15,7 @@ import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   sourceOwnedJobDefinitions,
   sourceOwnedJobSourceId
-} from './sourceOwnedJobSchedules'
+} from '@capabilities/market-watch'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '@capabilities/market-watch'
