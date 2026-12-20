@@ -41,6 +41,7 @@ export type HooksAnalysisRunDriverPorts<
     frozen: TFrozen
     context: TContext
     hooks: AnalysisCapabilityHooks
+    spec: AnalysisPromptSpec
   }>) => Omit<BuildAnalysisPromptInput, 'spec'>
   validationResultOf: (input: Readonly<{
     run: AnalysisRun
@@ -107,7 +108,8 @@ export function createHooksAnalysisRunDriver<
         run: input.run,
         frozen: input.frozen,
         context: input.context,
-        hooks
+        hooks,
+        spec
       })
       return buildAnalysisMessages({ spec, ...promptInput })
     },

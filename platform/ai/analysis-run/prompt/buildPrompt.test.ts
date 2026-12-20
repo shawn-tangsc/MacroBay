@@ -41,18 +41,33 @@ const callbacks = {
 }
 
 describe('platform prompt renderer', () => {
-  it('renders a spec with shared skeleton, rules, sections and payload in order', () => {
+  it('renders the legacy shared skeleton and appends unmatched capability rules without the new sections', () => {
     const messages = buildAnalysisMessages({ spec, snapshot, language: 'zh-CN', vocabulary, callbacks })
     expect(messages).toHaveLength(2)
     expect(messages[0]!.role).toBe('system')
     const system = String(messages[0]!.content)
-    expect(system.indexOf('题面导读')).toBeLessThan(system.indexOf('共享硬规则'))
-    expect(system).toContain('读数切片')
+    expect(system.startsWith('你是数字货币市场分析器。')).toBe(true)
+    expect(system).toContain('共享硬规则')
+    expect(system).not.toContain('题面导读')
+    expect(system).not.toContain('读数切片')
+    expect(system).not.toContain('领域契约扩展。')
     expect(system).toContain('领域规则一句。')
-    expect(system).toContain('领域契约扩展。')
     expect(system).toContain('字段结构如下')
     expect(messages[1]!.role).toBe('user')
     expect(JSON.parse(String(messages[1]!.content))).toMatchObject({ profileId: 'profile-1', facts: [] })
+  })
+
+  it('re-inserts a capability domain rule at its legacy slot position', () => {
+    const messages = buildAnalysisMessages({
+      spec: { ...spec, systemRules: ['**marketReaction 只写「价格怎么反应」**：示例规则。'] },
+      snapshot,
+      language: 'zh-CN',
+      vocabulary,
+      callbacks
+    })
+    const system = String(messages[0]!.content)
+    expect(system.indexOf('**marketReaction 只写')).toBeGreaterThan(system.indexOf('字段结构如下'))
+    expect(system.indexOf('**marketReaction 只写')).toBeLessThan(system.indexOf('**覆盖率不足'))
   })
 
   it('has no domain words in the shared renderer; a reverse fixture with one is rejected', () => {

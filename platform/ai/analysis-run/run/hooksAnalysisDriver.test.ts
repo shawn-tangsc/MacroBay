@@ -71,7 +71,7 @@ describe('hooks-driven analysis run driver', () => {
     })
     const messages = await driver.buildMessages({ run, frozen: {}, context: {} })
     expect(messages).toHaveLength(2)
-    expect(String(messages[0]!.content)).toContain('题面。')
+    expect(String(messages[0]!.content)).toContain('你是数字货币市场分析器。')
     expect(String(messages[0]!.content)).toContain('共享硬规则')
   })
 
