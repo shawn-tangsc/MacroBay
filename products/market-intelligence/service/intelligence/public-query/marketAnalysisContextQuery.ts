@@ -1,6 +1,6 @@
 import { applyReservedFacts } from '../analysis/analysisImpactDisclosurePolicy'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '../analysis/analysisContextPolicy'
-import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
+import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '@platform/ai/analysis-run/run/runPolicy'
 import {
   MARKET_ANALYSIS_CONTEXT_CAVEATS,
   MARKET_ANALYSIS_CONTEXT_SCHEMA_VERSION,

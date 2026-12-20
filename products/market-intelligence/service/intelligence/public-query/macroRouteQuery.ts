@@ -2,7 +2,7 @@ import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
 import type { MacroCalendarProviderObservationSet } from '@capabilities/event-watch'
 import { readMarketCalendarObservations } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
-import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
+import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '@platform/ai/analysis-run/run/runPolicy'
 
 /**
  * One place that reads the raw macro route.

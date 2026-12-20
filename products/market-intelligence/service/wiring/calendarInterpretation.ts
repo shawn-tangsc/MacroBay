@@ -9,7 +9,7 @@ import {
 } from '@capabilities/event-watch/browser'
 import { createCalendarInterpretationIoStore, type CalendarInterpretationIoStore } from '@capabilities/event-watch'
 import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
-import { resolveDshRuntimeForRole } from '../intelligence/analysis/analysisDshRuntime'
+import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService } from '@capabilities/event-watch'
 import { interpretationFactsOfEvent } from '@capabilities/event-watch/browser'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'

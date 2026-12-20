@@ -15,7 +15,7 @@ import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabili
 import { createSquareHotTopicsCollector, type PlatformPageRead } from '@capabilities/intelligence'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabilities/intelligence'
 import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
-import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
+import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '@capabilities/intelligence'

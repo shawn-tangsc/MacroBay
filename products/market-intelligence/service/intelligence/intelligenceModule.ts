@@ -48,7 +48,7 @@ import { DSH_AUTHOR_ZODIAC_KEYS, registerDshAnalysisAuthorForRole } from './anal
 import { createManualMacroReadsFor, type ManualMacroReads } from './jobs/manualMacroRead'
 import { createPolicyPathContextRead } from './policyPathQueryWiring'
 import { randomUUID } from 'node:crypto'
-import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
+import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 import { resolveBriefingRunAllowedTools } from '@capabilities/briefing'
 import { createDailyBriefBackfillExecutor } from '@capabilities/briefing'
 import { createEtfHistoryAsOf } from '@capabilities/briefing'

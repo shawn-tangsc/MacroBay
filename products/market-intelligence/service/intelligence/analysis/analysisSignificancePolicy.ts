@@ -1,6 +1,6 @@
 import type { AnalysisPhase } from '@capabilities/briefing/browser'
 import { hashMarketAnalysisJson } from './analysisHash'
-import { decideBudget, type BudgetDecision, type DailyQuota } from './analysisBudgetPolicy'
+import { decideBudget, type BudgetDecision, type DailyQuota } from '@platform/ai/analysis-run/run/budgetPolicy'
 import { isScheduledSlotTriggerKey, slotForTriggerKey, type AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import { slotDedupeDay } from '@capabilities/market-open'
 import { isGateEligible } from './analysisTriggerSourcePolicy'

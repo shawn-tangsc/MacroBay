@@ -16,7 +16,7 @@ import {
   type TimelineEntry
 } from '@capabilities/briefing/browser'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
-import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
+import { analysisInvocationPolicy as marketAnalysisInvocationPolicy, mapInvocationError } from '@platform/ai/analysis-run/run/invocationPolicy'
 import type { AnalysisLinePersistDeps } from './analysisLineRegistry'
 import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'

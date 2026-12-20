@@ -1,5 +1,5 @@
 import type { AgentEvidenceRef, AgentFact } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
+import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '@platform/ai/analysis-run/run/runPolicy'
 import { marketCalendarObservationPolicy, readMarketCalendarObservations } from '@capabilities/event-watch'
 import { isVisibleAsOf } from './asOfVisibility'
 import { projectMacroCalendar } from './marketAnalysisContextProjection'

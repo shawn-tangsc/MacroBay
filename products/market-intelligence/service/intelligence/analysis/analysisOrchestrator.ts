@@ -12,7 +12,7 @@ import {
 } from '@capabilities/briefing/browser'
 import { analysisProfileTexts } from '@capabilities/briefing/browser'
 import { resolveAnalysisProfileForTrigger } from '@capabilities/briefing/browser'
-import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
+import { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
@@ -52,7 +52,8 @@ import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
 type InvocationResult = StructuredModelTaskResult<unknown>
 type ReadyFrozen = Extract<FrozenRunEvidence, { state: 'ready' }>
 
-export { analysisModelResolutionPolicy, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
+export { analysisModelResolutionPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
+export { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 
 export type { AnalysisOrchestratorResult } from './analysisRunTermination'
 

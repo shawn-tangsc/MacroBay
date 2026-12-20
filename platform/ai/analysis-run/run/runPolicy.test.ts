@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from './analysisRunPolicy'
+import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from './runPolicy'
 
 describe('analysisRunPolicy', () => {
   it('holds the per-source read budgets it was moved out of the contract with, value for value', () => {

@@ -10,7 +10,7 @@ import type { AgentTurnPort, AgentTurnRequest, AgentTurnResult } from '@platform
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { resolveDshRuntimeForRole } from '../analysis/analysisDshRuntime'
+import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 
 /** 与 `DshAnalysisRuntime` 同形，便于用例注入假运行时。 */
 export type AnalysisAgentTurnRuntime = Readonly<{ port: InvocationPort; botId: string }>

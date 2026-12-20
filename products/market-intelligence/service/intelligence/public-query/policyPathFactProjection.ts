@@ -5,7 +5,7 @@ import {
   MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID,
   type AgentFact
 } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '../analysis/analysisRunPolicy'
+import { MARKET_ANALYSIS_RUN_SOURCE_BUDGET } from '@platform/ai/analysis-run/run/runPolicy'
 import type { PolicyPathContextRead, PolicyPathReading } from '@capabilities/macro-research'
 import { mergeDomainObservation, observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { fact } from './marketAnalysisContextProjection'
