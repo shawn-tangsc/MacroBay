@@ -1,4 +1,5 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
+import { configureDerivativesRuntime } from '@capabilities/derivatives'
 import { configureFundsLedgerRuntime } from '@capabilities/funds-ledger'
 import {
   configureIntelligenceRuntime,
@@ -6,6 +7,7 @@ import {
   type NewsSentimentRecord,
   type PersistedNewsItemReader
 } from '@capabilities/intelligence'
+import { configureMacroResearchRuntime } from '@capabilities/macro-research'
 import { configureMarketOpenRuntime } from '@capabilities/market-open'
 import { configureSentimentRuntime } from '@capabilities/sentiment'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
@@ -103,6 +105,19 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
     }
   })
 
+  configureDerivativesRuntime({
+    ...common,
+    reads: {
+      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
+      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
+      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
+      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
+      ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
+      funding: query,
+      querySourceHealth
+    }
+  })
+
   configureIntelligenceRuntime({
     ...common,
     reads: {
@@ -128,6 +143,37 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       sentiment: query,
       queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
       getSourceHealth: queryInput => query.getSourceHealth(queryInput),
+      ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
+    }
+  })
+
+  configureMacroResearchRuntime({
+    ...common,
+    reads: {
+      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
+      queryMacroMarketSnapshot: () => query.queryMacroMarketSnapshot(),
+      queryMacroRatesSnapshot: () => query.queryMacroRatesSnapshot(),
+      queryPolicyPath: queryInput => query.queryPolicyPath(queryInput),
+      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
+      ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
+      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
+      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
+      sentiment: query,
+      funding: query,
+      getSourceHealth: queryInput => query.getSourceHealth(queryInput),
+      repository: {
+        getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId),
+        listRuns: () => input.repository.listRuns(),
+        listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId)
+      },
+      evidence: query,
+      ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
+      listItems: () => input.pipeline.listItems(),
+      ...(input.readItem === undefined ? {} : { readItem: input.readItem }),
+      listRevisions: () => input.pipeline.listRevisions().map(revision => ({
+        itemId: revision.itemId, detectedAt: revision.detectedAt
+      })),
+      latestNewsSentiment: (itemId, asOf) => input.latestNewsSentiment?.(itemId, asOf),
       ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
     }
   })

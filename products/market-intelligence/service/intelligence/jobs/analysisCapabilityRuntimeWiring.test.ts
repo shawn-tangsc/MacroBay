@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  configureDerivativesRuntime,
+  derivativesRuntimeConfigured
+} from '@capabilities/derivatives'
+import {
   configureFundsLedgerRuntime,
   fundsLedgerRuntimeConfigured
 } from '@capabilities/funds-ledger'
@@ -8,6 +12,10 @@ import {
   configureIntelligenceRuntime,
   intelligenceRuntimeConfigured
 } from '@capabilities/intelligence'
+import {
+  configureMacroResearchRuntime,
+  macroResearchRuntimeConfigured
+} from '@capabilities/macro-research'
 import {
   configureMarketOpenRuntime,
   marketOpenRuntimeConfigured
@@ -28,9 +36,11 @@ const asOf = '2026-12-20T00:00:00.000Z'
 function resetAll(): void {
   configureMarketOpenRuntime(undefined)
   configureMarketWatchRuntime(undefined)
+  configureDerivativesRuntime(undefined)
   configureSentimentRuntime(undefined)
   configureFundsLedgerRuntime(undefined)
   configureIntelligenceRuntime(undefined)
+  configureMacroResearchRuntime(undefined)
 }
 
 afterEach(resetAll)
@@ -47,8 +57,10 @@ describe('analysis capability runtime wiring', () => {
     })
     expect(marketOpenRuntimeConfigured()).toBe(true)
     expect(marketWatchRuntimeConfigured()).toBe(true)
+    expect(derivativesRuntimeConfigured()).toBe(true)
     expect(sentimentRuntimeConfigured()).toBe(true)
     expect(fundsLedgerRuntimeConfigured()).toBe(true)
     expect(intelligenceRuntimeConfigured()).toBe(true)
+    expect(macroResearchRuntimeConfigured()).toBe(true)
   })
 })
