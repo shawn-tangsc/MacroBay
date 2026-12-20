@@ -2,11 +2,10 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ModuleSignal } from '@capabilities/briefing/browser'
-import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
-import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from '@capabilities/intelligence'
-import { createNewsSentimentSignalQuery } from '@capabilities/intelligence'
+import type { ModuleSignal, SignalWithWindow } from '@capabilities/shared-contracts'
+import { itemIdOfEscalationDedupeKey } from './newsSentimentTriggerPolicy'
+import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from './newsSentimentEscalationStore'
+import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
 import { markEscalationsHandled, newsSentimentEscalationHandoff } from './newsSentimentEscalationHandoff'
 
 /**

@@ -313,6 +313,11 @@ export {
   type NewsReadHandlerDeps
 } from './tools/readNewsHandlers'
 export {
+  markEscalationsHandled,
+  newsSentimentEscalationHandoff
+} from './news-sentiment/newsSentimentEscalationHandoff'
+export { newsSentimentSignalReaders } from './news-sentiment/newsSentimentSignalReaders'
+export {
   INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   INTELLIGENCE_PRODUCT_ID
 } from './contracts/intelligenceIdentity'
