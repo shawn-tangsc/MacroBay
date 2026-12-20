@@ -3,10 +3,8 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import { isProvenanceExplainQuery, parseProvenanceExplanation, type ProvenanceExplanation } from '@platform/ai/analysis-run/contracts/provenanceContracts'
+import { handleExplainFigure } from '@capabilities/intelligence'
 import { provenanceExplainTool } from '../../../tools/provenance-explain'
-import { explainFigure } from '@platform/ai/analysis-run/provenance/traceabilityExplain'
-import { buildProvenanceIndex, renderProvenanceIndex } from '@platform/ai/analysis-run/provenance/traceabilityIndex'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
 import type {
   EvidenceExcerptQueryInput,
@@ -62,19 +60,11 @@ export function registerIntelligenceProductTools(
     handle: async (input) => publicQueryService().getSourceHealth(asTimeBoundInput(input))
   })
 
-  // 数字来源与算式（设计 144）：不带族名先给索引——模型得先知道有什么可查，才不会替没有记录的东西编来源。
+  // 数字来源与算式（设计 144）：handler 本体在能力公开入口，这里只做产品侧注册绑定。
   register({
     productId: PRODUCT_ID,
     handlerId: provenanceExplainTool.handlerId,
-    handle: async (input): Promise<ProvenanceExplanation | Readonly<{ state: 'available'; index: string; families: readonly string[]; notOnThisSide: readonly string[] }>> => {
-      const asked = input === undefined || input === null || (typeof input === 'object' && Object.keys(input as object).length === 0)
-      if (asked) {
-        const index = buildProvenanceIndex()
-        return { state: 'available' as const, index: renderProvenanceIndex(index), families: index.families.map(family => family.id), notOnThisSide: index.notOnThisSide }
-      }
-      if (!isProvenanceExplainQuery(input)) return { state: 'unavailable' as const, family: '', reason: 'unknown-family' as const, ownedHere: [] }
-      return parseProvenanceExplanation(explainFigure(input.family)) ?? { state: 'unavailable' as const, family: input.family, reason: 'unknown-family' as const, ownedHere: [] }
-    }
+    handle: (input) => handleExplainFigure(input)
   })
 
   register({

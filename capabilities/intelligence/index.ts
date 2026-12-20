@@ -312,6 +312,7 @@ export type { SquareHotTopicsAskPort } from './square-hot-topics/squareHotTopics
 export { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
 export { SQUARE_HOT_TOPICS_NOT_CAPTURED, handleGetSquareHotTopics, setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
 export { squareHotTopicsTool } from './tools/squareHotTopicsTool'
+export { explainFigureTool, handleExplainFigure, type ExplainFigureResult } from './tools/explainFigure'
 export {
   handleGetNewsMaterial,
   handleGetNewsSentimentItem,

@@ -1,13 +1,15 @@
 /**
- * 「这个数从哪来、怎么算的」——给 agent 的只读工具（设计 144）。
+ * 兼容薄壳：`explain_figure` 的工具声明与 handler 已迁入
+ * `capabilities/intelligence/tools/explainFigure.ts`，本文件不含声明与逻辑。
  *
- * 与其它只读工具一样，它只读事实与口径，不触发分析、也不要时间边界：口径是**现在**的 owner 值，
- * 不是某个历史时点的快照。不带 `family` 调用时返回**索引**（有哪些族可查），带上族名则返回该族的
- * 来源、观测时刻、算式与这次真正用到的数字。
+ * 这里只保留旧字段名（`id` / `readOnly` / `requiresTemporalBoundary` / `handlerId`）的派生视图，
+ * 供产品侧旧注册路径沿用；到期 = Agent 框架线把旧目录切到 A 通道后删。
  */
+import { explainFigureTool } from '@capabilities/intelligence'
+
 export const provenanceExplainTool = Object.freeze({
   id: 'explain_figure',
-  readOnly: true,
-  requiresTemporalBoundary: false,
-  handlerId: 'market-intelligence.explain-figure'
+  readOnly: explainFigureTool.readOnly,
+  requiresTemporalBoundary: explainFigureTool.requiresTemporalBoundary,
+  handlerId: `market-intelligence.${explainFigureTool.handlerKey ?? 'explain_figure'}`
 })
