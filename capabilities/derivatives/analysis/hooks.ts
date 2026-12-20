@@ -15,6 +15,7 @@ import {
 } from './positioningBase'
 import { positioningProfile } from './positioningProfile'
 import { buildPositioningSnapshot } from './positioningSnapshot'
+import { buildPositioningWorkRecord } from './positioningWorkRecord'
 
 /**
  * derivatives 的能力分析钩子贡献（第 2 类契约，见 platform/ai/analysis-run/README.md）。
@@ -95,6 +96,7 @@ export const derivativesAnalysisHookContributions = Object.freeze([
       matchTrigger: positioningTriggerMatcher('open-interest'),
       buildPrompt: buildPositioningPrompt,
       buildSnapshot: buildPositioningSnapshot,
+      buildWorkRecord: buildPositioningWorkRecord,
       validateOutput: validatePositioningOutput
     })
   }),
@@ -107,6 +109,7 @@ export const derivativesAnalysisHookContributions = Object.freeze([
       matchTrigger: positioningTriggerMatcher('funding-rate'),
       buildPrompt: buildPositioningPrompt,
       buildSnapshot: buildPositioningSnapshot,
+      buildWorkRecord: buildPositioningWorkRecord,
       validateOutput: validatePositioningOutput
     })
   })

@@ -1,4 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type {
+  WorkLogRunContentInput,
+  WorkLogRunContentProvider
+} from '@platform/agent-hall/contracts/workLogRunContent'
 
 import {
   ANALYSIS_WORK_LOG_OBJECT_UNAVAILABLE,
@@ -27,6 +31,37 @@ export type AnalysisWorkLogRunContent = Readonly<{
 
 const OWNED_MODULES = new Set(['funding-rate', 'open-interest'])
 
+/** 各能力运行内容共用的「本次读数 → 殿上对象/摘要」纯投影；`OfRun` 与 `buildWorkRecord` 只走这一份。 */
+export function analysisWorkLogRunContent(input: Readonly<{
+  moduleId: string
+  readings: readonly AnalysisWorkLogReading[]
+  conclusion?: Readonly<{ summary?: string }>
+}>): AnalysisWorkLogRunContent {
+  const content = analysisWorkLogContent(input)
+  return withoutNamedPlaceholder(content)
+}
+
+/** 从快照事实（JSON 已解析或内存数组）取本线要的读数；不造数、不过手别人的指标。 */
+export function analysisWorkLogReadingsFromFacts(facts: unknown): readonly AnalysisWorkLogReading[] {
+  if (!Array.isArray(facts)) return []
+  return facts.flatMap((entry): AnalysisWorkLogReading[] => {
+    if (entry === null || typeof entry !== 'object') return []
+    const fact = entry as Record<string, unknown>
+    if (typeof fact.metric !== 'string') return []
+    const subject = typeof fact.subject === 'string' ? fact.subject : null
+    const value = typeof fact.value === 'number' && Number.isFinite(fact.value) ? fact.value : typeof fact.value === 'string' ? fact.value : null
+    return [{ metric: fact.metric, value, subject }]
+  })
+}
+
+/**
+ * 平台 `registerWorkLogRunContentProviders` 规范入参的内容 provider（B3-3 / W2）：
+ * 产品/平台只把该函数放进 provider 列表，不在这里感知任何产品模块。
+ */
+export const derivativesWorkLogRunContentProvider: WorkLogRunContentProvider = (
+  input: WorkLogRunContentInput
+) => analysisWorkLogContentOfRun(input.database, input.runId)
+
 export function analysisWorkLogContentOfRun(
   database: DatabaseSync,
   runId: string
@@ -41,12 +76,11 @@ export function analysisWorkLogContentOfRun(
   const snapshotId = typeof run.snapshot_id === 'string' ? run.snapshot_id : ''
   const readings = snapshotId === '' ? [] : readingsOf(database, snapshotId)
   const conclusion = conclusionOf(database, runId)
-  const content = analysisWorkLogContent({
+  return analysisWorkLogRunContent({
     moduleId,
     readings,
     ...(conclusion === undefined ? {} : { conclusion })
   })
-  return withoutNamedPlaceholder(content)
 }
 
 /**
@@ -73,15 +107,7 @@ function readingsOf(database: DatabaseSync, snapshotId: string): readonly Analys
   } catch {
     return []
   }
-  if (!Array.isArray(facts)) return []
-  return facts.flatMap((entry): AnalysisWorkLogReading[] => {
-    if (entry === null || typeof entry !== 'object') return []
-    const fact = entry as Record<string, unknown>
-    if (typeof fact.metric !== 'string') return []
-    const subject = typeof fact.subject === 'string' ? fact.subject : null
-    const value = typeof fact.value === 'number' && Number.isFinite(fact.value) ? fact.value : typeof fact.value === 'string' ? fact.value : null
-    return [{ metric: fact.metric, value, subject }]
-  })
+  return analysisWorkLogReadingsFromFacts(facts)
 }
 
 /** 结论只用这次运行自己的那句；读不到就不拼第二行，不拿别的运行凑。 */

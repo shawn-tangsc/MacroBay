@@ -141,7 +141,11 @@ export { derivativesActorDeclaration } from './contracts/workLogActorDeclaration
 
 export { ANALYSIS_WORK_LOG_OBJECT_UNAVAILABLE, analysisWorkLogContent, type AnalysisWorkLogInput, type AnalysisWorkLogReading, type AnalysisWorkLogContent } from './store/analysisWorkLogContent'
 
-export { analysisWorkLogContentOfRun } from './store/analysisWorkLogContentOfRun'
+export {
+  analysisWorkLogContentOfRun,
+  derivativesWorkLogRunContentProvider
+} from './store/analysisWorkLogContentOfRun'
+export { buildPositioningWorkRecord } from './analysis/positioningWorkRecord'
 
 export {
   fundingRateHistoryTool,
