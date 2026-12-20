@@ -42,6 +42,9 @@ import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDat
 import { subscribeIntelligenceDataChanged } from '../../../desktop/shared/ipc/intelligenceDataChangedClient'
 
 const PRODUCT_ID = 'market-intelligence'
+/** 真渲染层订阅：产品侧把自己的产品 id 绑到平台事件通道上，能力包只认事件名与载荷。 */
+const subscribeOnProductEvent = (event: string, listener: (data: unknown) => void): (() => void) =>
+  window.platform.products.onEvent(PRODUCT_ID, event, listener)
 /** 看板专用源（`purposes: ['dashboard']`）。 */
 const DASHBOARD_SOURCE = 'alternative-fear-greed'
 /**
@@ -138,7 +141,7 @@ describe('collection terminal state reaches the renderer subscription (real chai
     const { runCollect, terminal } = makeRuntime(wrote)
     const received: IntelligenceDataChangedPayload[] = []
     // 真渲染层订阅：不注入替身，走 window.platform.products.onEvent。
-    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload))
+    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload), subscribeOnProductEvent)
 
     await runCollect(DASHBOARD_SOURCE)
     await vi.waitFor(() => expect(received).toHaveLength(1), { timeout: 8_000 })
@@ -165,7 +168,7 @@ describe('collection terminal state reaches the renderer subscription (real chai
   it('sends nothing when the run wrote nothing (succeeded === 0)', async () => {
     const { runCollect, terminal } = makeRuntime(wroteNothing)
     const received: IntelligenceDataChangedPayload[] = []
-    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload))
+    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload), subscribeOnProductEvent)
 
     await runCollect(DASHBOARD_SOURCE)
     await vi.waitFor(() => expect(terminal).toHaveLength(1), { timeout: 8_000 })
@@ -182,7 +185,7 @@ describe('collection terminal state reaches the renderer subscription (real chai
   it('merges two runs inside the same window into one event, unioned and sorted', async () => {
     const { runCollect } = makeRuntime(wrote)
     const received: IntelligenceDataChangedPayload[] = []
-    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload))
+    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload), subscribeOnProductEvent)
 
     // 一轮采集连着跑两个源：两个源都写进去了。
     await runCollect(DASHBOARD_SOURCE)
@@ -200,7 +203,7 @@ describe('collection terminal state reaches the renderer subscription (real chai
   it('stops delivering once the renderer unsubscribes', async () => {
     const { runCollect } = makeRuntime(wrote)
     const received: IntelligenceDataChangedPayload[] = []
-    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload))
+    const stop = subscribeIntelligenceDataChanged(payload => received.push(payload), subscribeOnProductEvent)
 
     await runCollect(DASHBOARD_SOURCE)
     await vi.waitFor(() => expect(received).toHaveLength(1), { timeout: 8_000 })

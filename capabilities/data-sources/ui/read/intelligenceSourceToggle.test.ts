@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   setEnabled: vi.fn(async () => ({}))
 }))
 
-vi.mock('./ipc/intelligenceSourcesClient', () => ({
+vi.mock('./intelligenceSourcesClient', () => ({
   intelligenceSourcesClient: { setCalendarEnabled: mocks.setCalendarEnabled, setEnabled: mocks.setEnabled }
 }))
 

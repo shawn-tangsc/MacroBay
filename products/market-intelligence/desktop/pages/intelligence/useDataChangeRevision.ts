@@ -3,7 +3,7 @@ import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContex
 
 import type { PanelId } from '@capabilities/data-sources'
 import type { IntelligenceDataChangedPayload } from '../../../contracts/intelligenceDataChangedEvent'
-import { subscribeIntelligenceDataChanged, type ProductEventSubscribe } from '../../shared/ipc/intelligenceDataChangedClient'
+import { subscribeIntelligenceDataChanged, type IntelligenceDataChangedSubscribe, type ProductEventSubscribe } from '../../shared/ipc/intelligenceDataChangedClient'
 import { useVisibleInterval } from '../../shared/useVisibleInterval'
 
 /** 兜底轮询的间隔：信号全丢时的最坏陈旧上限（这些数据都是分钟级事实）。 */
@@ -42,6 +42,13 @@ export function useDataChangeRevision(input: Readonly<{
   pausedRef.current = paused
   const missedRef = useRef(false)
 
+  /** 产品事件通道由产品侧按自己的产品 id 绑定；能力包只认事件名与载荷形状。 */
+  const subscribeEvent = useCallback<IntelligenceDataChangedSubscribe>((event, listener) => {
+    if (subscribe !== undefined) return subscribe('market-intelligence', event, listener)
+    const products = typeof window === 'undefined' ? undefined : window.platform?.products
+    return typeof products?.onEvent === 'function' ? products.onEvent('market-intelligence', event, listener) : () => {}
+  }, [subscribe])
+
   useEffect(() => subscribeIntelligenceDataChanged((payload: IntelligenceDataChangedPayload) => {
     if (!payload.panels.includes(panel)) return
     if (pausedRef.current) {
@@ -49,7 +56,7 @@ export function useDataChangeRevision(input: Readonly<{
       return
     }
     setRevision(current => current + 1)
-  }, subscribe), [panel, subscribe])
+  }, subscribeEvent), [panel, subscribeEvent])
 
   useEffect(() => {
     if (paused || !missedRef.current) return

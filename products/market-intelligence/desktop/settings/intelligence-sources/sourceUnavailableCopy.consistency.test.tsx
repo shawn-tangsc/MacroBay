@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { sourceUnavailableSentence } from '../../shared/i18n/sourceUnavailableCopy'
+import { sourceUnavailableSentence } from '@capabilities/data-sources/browser'
 
 /**
  * 「原因码 → 人话」全仓一张表（`shared/i18n/sourceUnavailableCopy.ts`）。

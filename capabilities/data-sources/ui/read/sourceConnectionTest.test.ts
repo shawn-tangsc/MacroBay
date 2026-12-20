@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { isNetworkConnectionFailure, testSourceConnection } from './intelligenceSourceTest'
+import { isNetworkConnectionFailure, testSourceConnection } from './sourceConnectionTest'
 
 afterEach(() => {
   Reflect.deleteProperty(window, 'platform')

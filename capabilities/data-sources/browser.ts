@@ -5,6 +5,19 @@
  * 运行时入口 `@capabilities/data-sources` 含 fs/crypto 等 node-only 模块，渲染层不得 value-import。
  */
 export * from './contracts/syncRunRecords'
+export * from './contracts/intelligenceDataChangedEvent'
+export * from './contracts/sourceConnection'
+export type { CellEnabledClient } from './contracts/cellEnabled'
+export { intelligenceSourcesText } from './i18n/intelligenceSources'
+export {
+  SOURCE_UNAVAILABLE_FALLBACK_KEY,
+  looksLikeReasonCode,
+  sourceUnavailableSentence
+} from './i18n/sourceUnavailableCopy'
+export {
+  subscribeIntelligenceDataChanged,
+  type IntelligenceDataChangedSubscribe
+} from './ui/read/intelligenceDataChangedClient'
 export {
   SOURCE_REPEATED_FAILURE_THRESHOLD,
   agentView,

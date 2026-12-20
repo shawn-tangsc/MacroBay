@@ -1,4 +1,10 @@
 import { marketCalendarPublicPolicy } from './marketCalendarQueryContracts'
+import type {
+  DashboardSourceConnectionFailureCode,
+  DashboardSourceConnectionResult
+} from '@capabilities/data-sources/browser'
+
+export type { DashboardSourceConnectionFailureCode, DashboardSourceConnectionResult }
 
 /** 重要性的三档：与市场日历共用一处定义，日历这边不另写一份。 */
 export const macroEconomicCalendarImportance = marketCalendarPublicPolicy.importance
@@ -194,16 +200,6 @@ export type MacroCalendarProviderActionResult =
   | { state: 'completed'; providerId: MacroCalendarSettingsProviderId; outcome: 'succeeded' | 'failed' }
   | { state: 'skipped'; failureCode: 'provider-disabled' | 'provider-unavailable' }
   | { state: 'failed'; failureCode: 'provider-settings-unavailable' }
-
-export type DashboardSourceConnectionFailureCode =
-  | 'credential-not-configured'
-  | 'transport-unavailable'
-  | 'request-timeout'
-  | 'response-unavailable'
-
-export type DashboardSourceConnectionResult =
-  | Readonly<{ state: 'succeeded' }>
-  | Readonly<{ state: 'failed'; failureCode: DashboardSourceConnectionFailureCode }>
 
 export type TestMacroCalendarProviderConnectionInput = {
   providerId: MacroCalendarSettingsProviderId

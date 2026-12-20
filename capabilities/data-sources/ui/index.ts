@@ -38,3 +38,24 @@ export * from './filter/SourceFilterTabs'
 export * from './events/settingsRevision'
 export * from './sourcesText'
 export * from './browserSafe'
+export { cellEnabledClient } from './read/cellEnabledClient'
+export { dashboardSourceConnectionClient, type DashboardConnectionSourceId } from './read/dashboardSourceConnectionClient'
+export {
+  IntelligenceSourcesClientError,
+  intelligenceSourcesClient,
+  type IntelligenceSourcesClientErrorCode,
+  type SourceEnableResult
+} from './read/intelligenceSourcesClient'
+export { IntelligenceTranslationClientError, intelligenceTranslationClient } from './read/intelligenceTranslationClient'
+export {
+  subscribeIntelligenceDataChanged,
+  type IntelligenceDataChangedSubscribe
+} from './read/intelligenceDataChangedClient'
+export { sanitize, sanitizeAggregates, syncRunClient } from './read/syncRunClient'
+export { setSourceEnabled } from './read/intelligenceSourceToggle'
+export {
+  isNetworkConnectionFailure,
+  testSourceConnection,
+  type CalendarProviderConnectionProbe,
+  type SourceConnectionResult
+} from './read/sourceConnectionTest'
