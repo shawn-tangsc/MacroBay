@@ -353,3 +353,13 @@ export { newsRunContentOf, newsWorkLogContentOfRun } from './store/workLogNewsCo
 export { newsMarketLinesOf } from './store/newsMarketLineSource'
 
 export { createIntelligenceEventPublisher, type IntelligenceEventPublisher, type IntelligenceEventSourceHealth } from './application/intelligenceEventPublisher'
+
+export { newsAnalysisDetailOf, triggerReasonTextOf, type NewsAnalysisDetail } from './store/newsAnalysisDetail'
+export {
+  newsDetailExtractedOf,
+  newsDetailTriggerOf,
+  type NewsDetailExtracted,
+  type NewsDetailTrigger
+} from './store/newsAnalysisDetailExtras'
+export { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './store/newsAnalysisIoReader'
+export { newsScoringCompositionOf, type NewsScoringComposition } from './store/newsScoringComposition'

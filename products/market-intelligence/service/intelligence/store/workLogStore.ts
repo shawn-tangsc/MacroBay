@@ -27,6 +27,8 @@ import { configureHallStreamTextResolvers, hallStreamLineInputOfRuntime } from '
 import { createWorkLogStreamQueue } from '@platform/agent-hall/runtime/workLogStreamQueue'
 import { currentWorkLogAppendedEmitter } from '@platform/agent-hall/runtime/workLogWiring'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import { purgeMistakenCollectionWorkLogs } from '@platform/agent-hall/store/workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
 import { readRunningChainsBefore } from '@platform/agent-hall/store/workLogReconcileRows'
@@ -331,6 +333,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     try {
       const magnitudeOf = detailReaders.magnitudeOf
       newsAnalysisDetail = newsAnalysisDetailOf(database, runId, {
+        catalog: productSourceCatalogReader,
+        vocabulary: analysisModelVocabulary,
         ...(latest.tokens === undefined ? {} : { tokens: latest.tokens }),
         judgementOf,
         ...(magnitudeOf === undefined ? {} : { magnitudeOf }),
