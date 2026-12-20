@@ -11,7 +11,7 @@ import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProdu
 import type {
   EvidenceExcerptQueryInput,
   MarketIntelligenceTimeBoundQueryInput
-} from '../../../contracts/intelligenceQueryContracts'
+} from '@capabilities/intelligence/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 

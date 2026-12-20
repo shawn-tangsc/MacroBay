@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { derivativesCapabilityManifest } from '@capabilities/derivatives'
 
-import { allAgentRoles } from './agentRoleCatalog'
-import { marketIntelligenceSkills } from './agentSkills'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 
 /**
  * derivatives 包声明与产品角色目录的一致性守卫（D1/D2）。

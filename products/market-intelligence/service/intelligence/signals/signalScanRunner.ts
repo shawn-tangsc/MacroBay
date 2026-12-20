@@ -2,7 +2,7 @@ import type { EventGroupType } from '@capabilities/briefing/browser'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 import { createSignalScanRunner as createPlatformSignalScanRunner, type SignalsQueuedNotice as PlatformSignalsQueuedNotice } from '@platform/ai/analysis-run/run/signalScanRunner'
 
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
+import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
 import type { MarketStateLegState } from '@capabilities/market-watch'
 import { judgeMarketStateLegRecovery, type MarketStateLegAvailability, type MarketStateLegRead } from '@capabilities/market-watch/browser'

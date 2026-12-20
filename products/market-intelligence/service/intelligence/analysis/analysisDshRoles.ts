@@ -1,4 +1,4 @@
-import { agentRoles } from './agentRoleCatalog'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { isMacroResearchAnalysisTrigger } from '@capabilities/macro-research/browser'
 
 /**

@@ -7,7 +7,7 @@ import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
   notificationEventReasonKey,
   notificationEventTitleKey
-} from '../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { calendarInterpretationNotifTitle, renderCalendarInterpretationNotification }
   from '@capabilities/event-watch'

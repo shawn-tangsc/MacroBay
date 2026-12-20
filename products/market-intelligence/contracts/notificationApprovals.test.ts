@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { surfaceGroupMismatches } from '@platform/notifications/contracts/notificationSurfaceSelection'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from './notificationApprovals'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from '@products/market-intelligence/catalogs/notificationApprovals'
 import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles } from './agentRoleCatalog'
-import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 
 /**
  * 分析运行的落款只看这张表：定时盘口 → 酉鸡。认不出来的触发键必须返回 undefined，

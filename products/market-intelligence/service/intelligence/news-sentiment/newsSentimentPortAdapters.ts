@@ -6,7 +6,7 @@ import type { NotificationAction } from '@platform/notifications/contracts/notif
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   OPEN_SENTIMENT_ACTION_KEY
-} from '../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { PipelineReadPort } from '@capabilities/intelligence'

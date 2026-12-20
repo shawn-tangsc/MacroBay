@@ -1,6 +1,6 @@
 import type { ModuleSignalAnalysisRead as SharedModuleSignalAnalysisRead } from '@capabilities/shared-contracts'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
+import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { projectSignalAnalysisStates, type SignalAnalysisStateView, type SignalTriggerLedgerState } from './signalAnalysisState'
 
 export type ModuleSignalAnalysisRead = SharedModuleSignalAnalysisRead<ModuleSignalModuleId>

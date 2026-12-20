@@ -6,7 +6,7 @@ import {
   SIGNATURE,
   SIGNED_AT,
   SIGNED_BY
-} from './notificationApprovals'
+} from '@products/market-intelligence/catalogs/notificationApprovals'
 
 /**
  * **签名守卫**：改任一档而不同时改 `SIGNATURE` → 红。
@@ -37,7 +37,7 @@ describe('signed approvals', () => {
       events: asSignedEvents(),
       signedBy: SIGNED_BY,
       signedAt: SIGNED_AT
-    }), 'products/market-intelligence/contracts/notificationApprovals.ts：批准值与 SIGNATURE 不一致——改了档位就必须同笔重签（签字人：情报模块产品经理）').toBe(SIGNATURE)
+    }), 'products/market-intelligence/catalogs/notificationApprovals.ts：批准值与 SIGNATURE 不一致——改了档位就必须同笔重签（签字人：情报模块产品经理）').toBe(SIGNATURE)
   })
 
   it('goes red when one level changes without re-signing', () => {

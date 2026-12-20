@@ -15,7 +15,7 @@ import {
   type WorkLogEntryInput,
   type WorkLogEventKind
 } from '@platform/agent-hall/contracts/workLog'
-import { zodiacActorKeys, type ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
+import { zodiacActorKeys, type ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { ensureCapabilityWorkLogActorDeclarations } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
 import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'

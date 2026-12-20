@@ -4,7 +4,7 @@ import { renderPlatformEventCopy } from '@platform/notifications/producers/platf
 import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
 import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
 import { analysisRunDisplayStatusOf } from './analysisRunFailureDisplay'
-import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 
 /**
  * 三档自动分析的提醒：连续失败、被放弃、恢复。

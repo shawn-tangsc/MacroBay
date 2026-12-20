@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { agentRoleOf } from '../../../contracts/agentRoleCatalog'
+import { agentRoleOf } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 
 /**

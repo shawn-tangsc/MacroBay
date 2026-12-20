@@ -30,12 +30,12 @@ import {
   notificationEventReasonKey,
   notificationEventTitleKey,
   notificationEventVariantKey
-} from '../../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 
 /**
  * 情报模块 8 条通知事件的文案（中英各一份）。完成类只有「日报已完成」一条，且默认不勾。
  *
- * 键全部由事件 id 机械生成（`contracts/notificationEventKeys.ts`），这里只给句子，不另起一套键：
+ * 键全部由事件 id 机械生成（`catalogs/notificationEventKeys.ts`），这里只给句子，不另起一套键：
  * 事件改名时句子跟着改，键不会落空。正文变体名与声明里的 `bodyKeyByVariant` 逐字对应。
  *
  * 参数只有来源两条用：`{sourceName}`（来源的显示名）与 `{failures}`（连续失败次数）。

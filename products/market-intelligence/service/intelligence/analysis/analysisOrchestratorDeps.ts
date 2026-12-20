@@ -39,7 +39,7 @@ import { createRunTermination, type AnalysisOrchestratorResult } from './analysi
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
-import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'

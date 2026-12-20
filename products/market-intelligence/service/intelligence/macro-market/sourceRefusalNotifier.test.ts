@@ -4,7 +4,7 @@ import { createNotificationEventCatalog } from '@platform/notifications/contract
 import type { NotificationRuntimeSettings } from '@platform/notifications/contracts/notificationContracts'
 import { planNotificationSubmit } from '@platform/notifications/runtime/notificationSubmitPlan'
 import { marketIntelligenceProductNotifications } from '../../../productNotifications'
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
 
 import {
   buildSourceRefusalRequest,

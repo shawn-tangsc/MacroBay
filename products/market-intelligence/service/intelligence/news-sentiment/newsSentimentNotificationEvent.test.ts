@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   OPEN_SENTIMENT_ACTION_KEY
-} from '../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 
 import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapters'
 

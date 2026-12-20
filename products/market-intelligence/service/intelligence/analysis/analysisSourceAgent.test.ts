@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import {
   sourceAgentIdOfBot,
   sourceAgentIdOfModule,

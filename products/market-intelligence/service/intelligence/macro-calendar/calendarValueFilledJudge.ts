@@ -3,7 +3,7 @@ import type { NotificationContentByLanguage, NotificationSubmitRequest } from '@
 
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS, notificationEventReasonKey, notificationEventTitleKey
-} from '../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { calendarNotificationSentence } from './calendarNotificationCopy'
 
 /**

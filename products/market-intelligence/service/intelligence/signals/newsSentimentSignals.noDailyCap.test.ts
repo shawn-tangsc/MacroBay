@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createNewsSentimentSignalQuery } from '@capabilities/intelligence'
-import { queuedSignalEvidence, signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
+import { queuedSignalEvidence, signalEvidenceJson } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 
 /**
  * 新闻线**不设每日次数上限**（用户 2026-12-09）：「为什么要加？我都说了要放开，我要观察问题。」

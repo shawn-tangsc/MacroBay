@@ -1,8 +1,8 @@
 import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { analysisFailureReasonOf } from '@capabilities/briefing/browser'
-import { MODULE_ZODIAC, dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import { MODULE_ZODIAC, dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './analysisPosterBadges'
 
 /**

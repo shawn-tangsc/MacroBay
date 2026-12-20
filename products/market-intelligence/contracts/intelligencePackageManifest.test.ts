@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { intelligenceCapabilityManifest } from '@capabilities/intelligence'
 
-import { allAgentRoles } from './agentRoleCatalog'
-import { marketIntelligenceSkills } from './agentSkills'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 
 /**
  * intelligence 包声明与产品角色目录的一致性守卫（I1）。
@@ -47,12 +47,12 @@ describe('intelligence 包声明：与产品角色表一致', () => {
       .toEqual({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' })
   })
 
-  it('id、版本、名、依赖齐全（采集底座不是能力 id，故 dependsOn 为空）', () => {
+  it('id、版本、名、依赖齐全', () => {
     expect(intelligenceCapabilityManifest.id).toBe('intelligence')
     expect(intelligenceCapabilityManifest.version).toBeGreaterThanOrEqual(1)
     expect(intelligenceCapabilityManifest.name['zh-CN']).toBe('情报黑市')
     expect(intelligenceCapabilityManifest.name['en-US']).toBe('Intelligence')
-    expect(intelligenceCapabilityManifest.dependsOn).toEqual([])
+    expect(intelligenceCapabilityManifest.dependsOn).toEqual(['briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives'])
   })
 
   it('舆情技能已归能力包、注册为能力包模块路径，产品目录不再留副本', () => {
@@ -67,6 +67,8 @@ describe('intelligence 包声明：与产品角色表一致', () => {
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(intelligenceCapabilityManifest)).not.toContain('market-intelligence')
+    // 通知事件 id 本身带产品前缀，由 identity 分段拼出；这里查声明本体，不查事件 id。
+    const { notifications: _notifications, ...declaration } = intelligenceCapabilityManifest
+    expect(JSON.stringify(declaration)).not.toContain('market-intelligence')
   })
 })

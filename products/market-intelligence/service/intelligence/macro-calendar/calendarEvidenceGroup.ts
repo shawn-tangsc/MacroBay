@@ -9,7 +9,7 @@ import {
   groupMemberNames
 } from '@platform/ai/agent/capabilities/group'
 
-import { agentRoles, deputyRoles } from '../../../contracts/agentRoleCatalog'
+import { agentRoles, deputyRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * **一件事一个群**在日历取证线上的落点（用户 2026-12-11）：只给读者**手动派**的那一条建群。

@@ -7,7 +7,7 @@ import { closeRestartOrphanedPostOrders } from '@capabilities/we-media'
 import { wireSubmitDeliveryPorts } from '@capabilities/we-media'
 import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { type PostNotificationDraft, wirePostBoard, wirePostRevise } from '@capabilities/we-media'
 import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 import {

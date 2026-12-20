@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence/browser'
 import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
 import { attachModuleSignals } from './attachModuleSignals'
 import { planSignalScan } from './signalScan'

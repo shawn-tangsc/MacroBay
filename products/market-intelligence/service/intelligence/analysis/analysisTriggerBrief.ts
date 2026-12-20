@@ -1,4 +1,4 @@
-import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import type { SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 
 /**
  * 「这次运行为什么被叫醒」变成模型能引用的一行行字（Chief 2026-12-06 拍板：阈值走账本，不做快照事实）。

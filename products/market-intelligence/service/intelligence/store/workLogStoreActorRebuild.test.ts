@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
-import { zodiacActorKeys } from '../../../contracts/zodiacActorKeys'
+import { zodiacActorKeys } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { createWorkLogStore } from './workLogStore'
 
 /**

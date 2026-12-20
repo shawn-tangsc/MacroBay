@@ -9,7 +9,7 @@
 import type { AgentTurnPort, AgentTurnRequest, AgentTurnResult } from '@platform/agent-hall/ai/agentTurn'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { resolveDshRuntimeForRole } from '../analysis/analysisDshRuntime'
 
 /** 与 `DshAnalysisRuntime` 同形，便于用例注入假运行时。 */

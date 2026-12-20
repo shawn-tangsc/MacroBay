@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { marketIntelligenceSkills } from '../../../contracts/agentSkills'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 
 /**

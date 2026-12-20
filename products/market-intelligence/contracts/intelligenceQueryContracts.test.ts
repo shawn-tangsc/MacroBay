@@ -15,7 +15,7 @@ import {
   resolveFearGreedSnapshotBucket,
   type MarketIntelligenceQueryResult,
   type SentimentSnapshotData
-} from './intelligenceQueryContracts'
+} from '@capabilities/intelligence/browser'
 import { marketPulsePolicy } from '@capabilities/briefing/browser'
 
 /** ETF 行的陈旧窗口由调用方注入（契约不留默认值）：用例统一传产品那份常量。 */

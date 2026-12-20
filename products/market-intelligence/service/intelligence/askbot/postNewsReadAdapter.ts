@@ -11,7 +11,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { NewsMaterialSource } from '@capabilities/intelligence'
-import { allAgentRoles } from '../../../contracts/agentRoleCatalog'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import {
   registerPostAgentDirectory,

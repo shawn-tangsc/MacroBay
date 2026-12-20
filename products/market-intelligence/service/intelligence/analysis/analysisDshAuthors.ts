@@ -1,6 +1,6 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
-import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '../../../contracts/analysisDshRoles'
+import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import { analysisDshAllowedToolsFor } from './analysisDshAllowedTools'
 import { newsFreshPartEnabled } from '@platform/ai/agent/capabilities/runtime'

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceNotificationCopy } from '../../../../desktop/shared/i18n/text/notifications'
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../../contracts/notificationApprovals'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../../contracts/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import {
   buildCalendarRefreshFailureRequest,
   calendarRefreshVariant,

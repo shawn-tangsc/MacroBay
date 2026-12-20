@@ -192,6 +192,7 @@ export type { NewsWorkLogContent, NewsWorkLogJudgement } from './contracts/newsW
 export * from './contracts/newsDeepReviewPackage'
 export * from './contracts/newsEventKindLabels'
 export * from './contracts/intelligenceEvents'
+export * from './contracts/intelligenceQueryContracts'
 export { newsQualityCriteria } from './contracts/newsQualityCriteria'
 export { newsBudgetLimits } from './contracts/newsBudgetLimits'
 export type { NewsQualityLanguage } from './contracts/newsQualityCriteria'

@@ -1,4 +1,4 @@
-import { parseSignalEvidence, signalEvidenceMemberKeys } from '../../../contracts/moduleSignalEvidence'
+import { parseSignalEvidence, signalEvidenceMemberKeys } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { MarketAnalysisSqlite } from './marketAnalysisSqlite'
 
 type Row = Record<string, unknown>

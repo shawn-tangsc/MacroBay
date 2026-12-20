@@ -70,7 +70,7 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   id: 'intelligence',
   version: 6,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
-  dependsOn: Object.freeze(['briefing', 'market-open']),
+  dependsOn: Object.freeze(['briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives']),
   sources: intelligenceSourceEntries,
   settings: Object.freeze([
     Object.freeze({

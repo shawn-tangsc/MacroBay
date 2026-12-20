@@ -432,7 +432,10 @@ export const capabilityRegistry = [
       },
       "dependsOn": [
         "briefing",
-        "market-open"
+        "market-open",
+        "sentiment",
+        "funds-ledger",
+        "derivatives"
       ],
       "settings": [
         {

@@ -1,4 +1,4 @@
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
+import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { SignalAnalysisOutcome } from '../jobs/requestSignalAnalysis'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
 

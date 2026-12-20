@@ -4,7 +4,7 @@ import { notificationEventReasonKey } from '@platform/notifications/contracts/pl
 import { formatPushText } from '@platform/notifications/delivery/channelPushPort'
 import { missingRenderedField } from '@platform/notifications/runtime/notificationSubmitValidation'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { analysisConclusionPushPolicy, buildAnalysisConclusionRequest } from './analysisConclusionPush'
 

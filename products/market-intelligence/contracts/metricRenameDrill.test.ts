@@ -36,7 +36,7 @@ const CONSUMER_FILES = [
   'capabilities/event-watch/macro-calendar/marketCalendarStandardBackfill.ts',
   'service/intelligence/macro-calendar/macroIndicatorReadService.ts',
   'capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx',
-  'desktop/pages/intelligence/IndicatorCards.tsx',
+  'capabilities/macro-research/ui/macro-indicator/IndicatorCards.tsx',
   'capabilities/event-watch/ui/calendar/useCalendarCardData.ts'
 ] as const
 
@@ -86,7 +86,7 @@ const DATA_TABLES = new Set<string>([
    * 走**第 2 种正当形式**：`macroIndicatorBackupExpectation.test.ts` 新增一条精确断言
    * 「登记的正好是这四个码、四个 id」，多一条就红（同一笔）。
    */
-  'service/intelligence/macro-calendar/macroIndicatorBackupExpectationSources.ts',
+  'capabilities/event-watch/macro-calendar/macroIndicatorBackupExpectationSources.ts',
   /**
    * **名字带上「哪几条是同一次发布」的族表**（2026-12-15 由架构师在 W138 判定后登记）。
    *

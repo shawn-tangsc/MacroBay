@@ -2,7 +2,7 @@ import type { NotificationApprovedLevel, NotificationSubmitOutcome, Notification
 import type { NotificationSubmitDelivery } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { triggerOriginOf } from '@capabilities/briefing/browser'

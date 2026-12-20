@@ -7,11 +7,11 @@ import { renderPublicationWritingBlock } from '@capabilities/shared-contracts'
 import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, allAgentRoles,
   RESERVED_ZODIAC_KEYS, deputyRoles, writerRoles
-} from './agentRoleCatalog'
+} from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { POST_WRITER_ID_BY_STYLE } from '@capabilities/we-media'
-import { MODULE_ZODIAC } from './analysisDshRoles'
+import { MODULE_ZODIAC } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { marketIntelligenceAgents } from './productAgents'
-import { marketIntelligenceSkills } from './agentSkills'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../desktop/pages/intelligence/analysisPosterBadges'
 import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../service/intelligence/agent-capabilities/capabilityToolCatalog'
 import { DSH_PRESETS } from '@platform/ai/agent/capabilities/roster'
@@ -750,7 +750,7 @@ describe('十二生肖智能体', () => {
     // 一处定义：技能、工作流、记录都不许各写一份 style→id。
     const roots = ['products/market-intelligence', 'platform/desktop/main']
     const allowedSuffixes = [
-      '/products/market-intelligence/contracts/agentRoleCatalog.ts',
+      '/products/market-intelligence/catalogs/agentRoleCatalog.ts',
       '/products/market-intelligence/contracts/zodiacAgents.test.ts'
     ]
     const root = join(import.meta.dirname, '..', '..', '..')

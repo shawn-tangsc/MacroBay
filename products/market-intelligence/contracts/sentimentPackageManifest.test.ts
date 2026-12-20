@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { sentimentCapabilityManifest } from '@capabilities/sentiment'
 
-import { allAgentRoles } from './agentRoleCatalog'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * sentiment 包声明与产品角色目录的一致性守卫（S5 / W1）。

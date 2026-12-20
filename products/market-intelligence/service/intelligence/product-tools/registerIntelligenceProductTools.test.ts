@@ -4,7 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerContext, ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { registerIntelligenceProductTools } from './registerIntelligenceProductTools'
-import { MARKET_INTELLIGENCE_QUERY_TYPES } from '../../../contracts/intelligenceQueryContracts'
+import { MARKET_INTELLIGENCE_QUERY_TYPES } from '@capabilities/intelligence/browser'
 import { provenanceMethods } from '@platform/ai/analysis-run/contracts/provenanceContracts'
 import { provenanceExplainTool } from '../../../tools/provenance-explain'
 import { traceabilityFamiliesOwnedHere } from '@platform/ai/analysis-run/provenance/traceabilityCatalog'

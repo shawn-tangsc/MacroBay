@@ -1,5 +1,5 @@
-import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
-import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import type { SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 
 /**

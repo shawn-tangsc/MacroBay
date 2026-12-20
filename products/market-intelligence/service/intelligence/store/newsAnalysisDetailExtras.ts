@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { newsEventKindLabelOf } from '@capabilities/intelligence'
 import { signalSeverityLabelOf } from '@capabilities/briefing/browser'
 import { triggerRuleNames } from '@capabilities/market-watch/browser'
@@ -17,7 +17,7 @@ import { triggerRuleNames } from '@capabilities/market-watch/browser'
  * - **读不到就不写那个键**（不写「暂无」「未知」，不拿 0 顶量级）；
  * - **不印内部键**：事件类翻不过去就整项不出，绝不回落 `etf-flow`；规则名查不到同样不出；
  * - **同一件事只有一处算**：名字表在 `contracts/newsDetailNames`，账本形状解析在
- *   `contracts/moduleSignalEvidence`，这里不各自再写一份。
+ *   `signals/moduleSignalEvidence`，这里不各自再写一份。
  */
 
 /** 详情「这条新闻拆出了什么」：三项各自可有可无，全都没有时整块不画。 */

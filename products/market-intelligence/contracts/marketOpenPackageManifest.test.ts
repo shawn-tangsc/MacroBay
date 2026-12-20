@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketOpenCapabilityManifest } from '@capabilities/market-open'
 
-import { allAgentRoles } from './agentRoleCatalog'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * market-open 包声明与产品角色目录的一致性守卫（① 契约/声明）。

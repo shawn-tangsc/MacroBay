@@ -1,8 +1,8 @@
 import type { EventGroupType } from '@capabilities/briefing/browser'
 import { moduleSignalPolicy } from '@capabilities/briefing/browser'
 import { planSignalScan as planPlatformSignalScan } from '@platform/ai/analysis-run/run/signalScan'
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import { moduleSignalEvidencePolicy } from '../../../contracts/moduleSignalEvidence'
+import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { moduleSignalEvidencePolicy } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 
 /**
  * 产品侧绑定：引擎在 `platform/ai/analysis-run/run/signalScan`，这里只把本产品的模块板位与

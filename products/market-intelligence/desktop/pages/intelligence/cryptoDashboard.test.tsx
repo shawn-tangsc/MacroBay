@@ -26,7 +26,7 @@ import { AgentPortal } from './AgentPortal'
 import { CryptoIntelligenceDashboard as RawCryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { resetDashboardCellEnabledCacheForTests } from './dashboardCellEnabled'
-import type { FearGreedSnapshotResult, SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSnapshotResult, SentimentOptionsCardResult } from '@capabilities/intelligence/browser'
 
 /** 测试里默认「所有源都已启用」：源状态是新的读取前提，不传就等于「读不到」，会把整套断言打乱。 */
 const allSourcesEnabled = {

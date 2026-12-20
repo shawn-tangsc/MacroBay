@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { fundingSignFlipRule, fundingSignFlipSignalsFromHistory } from '../signals/fundingSignFlipSignals'
 import { openInterestSignalRule, openInterestSignalsFromHistory } from '../signals/openInterestSignals'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'

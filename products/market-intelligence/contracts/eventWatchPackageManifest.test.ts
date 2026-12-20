@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { eventWatchCapabilityManifest } from '@capabilities/event-watch'
 
-import { allAgentRoles } from './agentRoleCatalog'
-import { marketIntelligenceSkills } from './agentSkills'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 
 /**
  * event-watch 包声明与产品角色目录的一致性守卫（E6）。

@@ -9,7 +9,7 @@ import {
   isAnalysisManualRunTarget,
   type AnalysisRunTargetKey
 } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
-import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { sessionProfileIdForRun, sessionProfileIdOf } from '../service/intelligence/analysis/analysisSessionProfiles'
 import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 

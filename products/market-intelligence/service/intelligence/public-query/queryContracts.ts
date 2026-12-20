@@ -1,5 +1,5 @@
 /**
  * Compatibility shim. Canonical public query contracts live in
- * `products/market-intelligence/contracts/intelligenceQueryContracts.ts`.
+ * `capabilities/intelligence/contracts/intelligenceQueryContracts.ts`.
  */
-export * from '../../../contracts/intelligenceQueryContracts'
+export * from '@capabilities/intelligence/browser'

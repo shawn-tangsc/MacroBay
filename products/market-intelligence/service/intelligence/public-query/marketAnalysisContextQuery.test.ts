@@ -6,7 +6,7 @@ import type { CrossAssetOps, MacroCalendarOps } from '../agent-capabilities/oper
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
-import { marketIntelligenceSkills } from '../../../contracts/agentSkills'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
 import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
@@ -14,7 +14,7 @@ import {
   MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS,
   formatMarketAnalysisDataAccessAcceptanceMarker
 } from '@capabilities/briefing/browser'
-import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '../../../contracts/intelligenceQueryContracts'
+import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '@capabilities/intelligence/browser'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '../analysis/analysisContextPolicy'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
@@ -44,7 +44,7 @@ import {
 } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '../../../contracts/intelligenceQueryContracts'
+import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '@capabilities/intelligence/browser'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 
 /**

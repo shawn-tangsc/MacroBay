@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import {
   ANALYSIS_CHECK_MODEL_ACTION_KEY, ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY,
   ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY
-} from '../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { buildAnalysisFailureRequest, shouldReportAutomaticFailure } from './analysisFailureNotice'
 
 const eventId = 'market-intelligence.analysis.failed'

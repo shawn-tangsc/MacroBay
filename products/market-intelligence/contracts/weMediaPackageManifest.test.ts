@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { weMediaCapabilityManifest } from '@capabilities/we-media'
 
-import { allAgentRoles } from './agentRoleCatalog'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * we-media 包声明与产品角色目录的一致性守卫（架构师 2026-12-18，W6/W7 交界）。

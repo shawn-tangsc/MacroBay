@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { allAgentRoles } from './agentRoleCatalog'
-import { marketIntelligenceSkills } from './agentSkills'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { workLogText } from '../desktop/shared/i18n/text/pages/workLog'
-import { zodiacPersonaEntry } from './zodiacPersonas'
+import { zodiacPersonaEntry } from '@products/market-intelligence/catalogs/zodiacPersonas'
 
 /**
  * 改名守卫（用户 2026-12-11 定的「场所/机构」名字：12 只一次性换名）。

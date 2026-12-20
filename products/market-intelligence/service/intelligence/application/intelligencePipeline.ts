@@ -48,7 +48,7 @@ import { classifyParsedIntelligence, enrichDraftWithClassification } from '@capa
 import type { ClassifiedSourceEvent } from '@capabilities/intelligence'
 import { notifySourceIssueForSource, type SourceIssueNotifier } from './sourceIssueNotifier'
 import {buildFixtureRawRecords } from '@capabilities/data-sources'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 
 const SOURCE_STALE_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale
 const SOURCE_FAILED_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed

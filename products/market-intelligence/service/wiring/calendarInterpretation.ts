@@ -8,7 +8,7 @@ import {
   calendarInterpretationDshTimeoutMs, createCalendarInterpretationDshInvoke, type CalendarInterpretationDshRuntime
 } from '@capabilities/event-watch/browser'
 import { createCalendarInterpretationIoStore, type CalendarInterpretationIoStore } from '@capabilities/event-watch'
-import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../../contracts/analysisDshRoles'
+import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { resolveDshRuntimeForRole } from '../intelligence/analysis/analysisDshRuntime'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService } from '@capabilities/event-watch'
 import { interpretationFactsOfEvent } from '@capabilities/event-watch/browser'

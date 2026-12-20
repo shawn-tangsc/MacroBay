@@ -1,6 +1,6 @@
 import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platformWebTools'
 import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { newsVerificationToolNames } from './newsInterpretationTools'
 
 /**

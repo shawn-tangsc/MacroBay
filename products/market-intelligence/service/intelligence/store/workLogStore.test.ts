@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { workLogPolicy, type WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
-import type { ZodiacActorKey } from '../../../contracts/zodiacActorKeys'
+import type { ZodiacActorKey } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { capabilityWorkLogActorDeclarations, capabilityWorkLogActorOf } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'

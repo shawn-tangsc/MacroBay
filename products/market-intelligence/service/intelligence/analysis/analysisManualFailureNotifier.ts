@@ -1,7 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { renderPlatformEventCopy } from '@platform/notifications/producers/platformEventCopy'
 
-import { ACKNOWLEDGE_ACTION_KEY, ANALYSIS_NOTIFICATION_EVENT_IDS, ANALYSIS_RETRY_ACTION_KEY } from '../../../contracts/notificationEventKeys'
+import { ACKNOWLEDGE_ACTION_KEY, ANALYSIS_NOTIFICATION_EVENT_IDS, ANALYSIS_RETRY_ACTION_KEY } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import type { AnalysisKind } from '@capabilities/briefing/browser'
 import { RUN_MARKET_ANALYSIS_JOB } from '../jobs/marketAnalysisJobIds'
 

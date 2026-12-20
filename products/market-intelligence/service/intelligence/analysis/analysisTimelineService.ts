@@ -3,7 +3,7 @@ import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisT
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
-import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
 import type { AnalysisTriggerNewsResolution } from './analysisTriggerNews'
 import { withSnapshotChange } from './snapshotChange'

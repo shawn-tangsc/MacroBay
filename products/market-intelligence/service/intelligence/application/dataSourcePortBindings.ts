@@ -12,7 +12,7 @@ import {
   type IntelligenceCollectionPreset
 } from '@capabilities/data-sources'
 import { parseBinanceFundingRatePayload, registerSentimentBucketPolicy } from '@capabilities/derivatives'
-import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
+import { fearGreedSnapshotPolicy } from '@capabilities/intelligence/browser'
 import {
   cryptoEtfRefreshSchedulePolicy,
   parseDefillamaTvlPayload

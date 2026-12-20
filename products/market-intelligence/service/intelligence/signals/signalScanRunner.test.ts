@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ModuleSignal, SignalWindow } from '@capabilities/briefing/browser'
-import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
+import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import type { SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
 import { createSignalScanRunner } from './signalScanRunner'
 

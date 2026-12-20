@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
-import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { createAnalysisOrchestrator, marketAnalysisInvocationPolicy } from './analysisOrchestrator'
 import { createModelNetworkReadinessGate } from './modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from './analysisUpstreamRetry'

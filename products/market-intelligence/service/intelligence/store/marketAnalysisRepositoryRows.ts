@@ -10,7 +10,7 @@ import type {
 } from '@capabilities/briefing/browser'
 import {
   mostSevereSkippedEvidence, parseSignalEvidence, signalEvidenceJson
-} from '../../../contracts/moduleSignalEvidence'
+} from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import {
   ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey, type ModuleSignalModuleId
 } from '@capabilities/briefing/browser'

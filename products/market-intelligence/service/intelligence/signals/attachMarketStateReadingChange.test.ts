@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 
 import type { EventGroup } from '@capabilities/briefing/browser'
 import type { CrossAssetReading } from '@capabilities/market-watch/browser'
-import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { attachMarketStateReadingChangeSignals, readingStateOf } from './attachMarketStateReadingChange'
 import { readingScenarioIds } from './marketStateReadingChange'

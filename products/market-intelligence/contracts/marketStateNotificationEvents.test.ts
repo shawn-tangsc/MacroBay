@@ -7,8 +7,8 @@ import {
   notificationEventBodyKey,
   notificationEventReasonKey,
   notificationEventTitleKey
-} from './notificationEventKeys'
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from './notificationApprovals'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from '@products/market-intelligence/catalogs/notificationApprovals'
 
 /**
  * 市场状态的两个通知事件：**声明在、批准行在、两语文案在、键都能解析**。

@@ -5,7 +5,7 @@ import type {
   CapitalConditionsSnapshotResult,
   FearGreedSnapshotResult,
   FundingRateHistoryResult
-} from '../../../contracts/intelligenceQueryContracts'
+} from '@capabilities/intelligence/browser'
 import type { AnalysisSummary, Prediction } from '@capabilities/briefing/browser'
 import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
 import type { MacroRatesSnapshotView } from '@capabilities/macro-research/browser'

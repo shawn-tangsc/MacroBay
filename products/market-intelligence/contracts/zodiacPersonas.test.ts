@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles } from './agentRoleCatalog'
-import { TONE_SCOPE_RULE, ZODIAC_PERSONAS, zodiacPersonaEntry, type ZodiacPersonaEntry } from './zodiacPersonas'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { TONE_SCOPE_RULE, ZODIAC_PERSONAS, zodiacPersonaEntry, type ZodiacPersonaEntry } from '@products/market-intelligence/catalogs/zodiacPersonas'
 
 /**
  * 人设模板守卫（用户 2026-12-10 正式设定；Chief 2026-12-11 定稿）。

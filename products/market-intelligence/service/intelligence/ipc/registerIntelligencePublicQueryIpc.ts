@@ -24,7 +24,7 @@ import type {
   SentimentOptionsCardResult,
   VixCardSection,
   MarketIntelligenceTimeBoundQueryInput
-} from '../../../contracts/intelligenceQueryContracts'
+} from '@capabilities/intelligence/browser'
 import { DAY_LABEL_PATTERN, isExactDataRecord, sentimentOptionsCardResult, sentimentOptionsCardUnavailable } from './sentimentOptionsCardSanitizer'
 import {
   fearGreedSnapshotPolicy as snapshotPolicy,
@@ -37,7 +37,7 @@ import {
   isVisibleEtfPublicSnapshot,
   isWithinCapitalConditionsSnapshotDtoBudget,
   toEtfPublicSnapshot
-} from '../../../contracts/intelligenceQueryContracts'
+} from '@capabilities/intelligence/browser'
 import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives'
 import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '@capabilities/market-watch/browser'

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { resolveProductOrSentimentTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import {
   workLogAiActionStatuses, workLogDetailRefKinds, workLogEventKinds, workLogFieldMissingStates,
   workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints
 } from '@platform/agent-hall/contracts/workLog'
-import { zodiacActorKeys } from '../../../contracts/zodiacActorKeys'
+import { zodiacActorKeys } from '@products/market-intelligence/catalogs/zodiacActorKeys'
 import { capabilityWorkLogActorDeclarations } from '@platform/agent-hall/contracts/capabilityWorkLogActors'
 
 const workLogActors = capabilityWorkLogActorDeclarations

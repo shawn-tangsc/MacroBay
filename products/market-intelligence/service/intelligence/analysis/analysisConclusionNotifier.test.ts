@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { createAnalysisConclusionNotifier } from './analysisConclusionNotifier'
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
 
 /**
  * 出站层：判定层给的结论翻成一次提交。三条看结果——**同向收窄到只进中心**（手机腿不排）、

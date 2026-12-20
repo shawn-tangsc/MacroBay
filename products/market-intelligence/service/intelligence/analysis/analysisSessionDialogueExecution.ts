@@ -2,7 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
 import type { AnalysisDirectionTerm } from '@capabilities/briefing/browser'
-import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import type { SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
 import { capitalQuietProfile, decideCapitalQuietDay } from '@capabilities/funds-ledger/browser'

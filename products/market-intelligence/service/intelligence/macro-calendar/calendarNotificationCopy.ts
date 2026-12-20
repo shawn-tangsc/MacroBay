@@ -5,7 +5,7 @@ import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n
  * `desktop/shared/i18n/text/notifications`（与平台按事件 id 兜底时读的是同一张表），
  * 推送文件里不再写可见字面量——两处各写一份，手机上出现哪一句就取决于谁先被改。
  *
- * 这一层只做「按语言与键取串」：键由 `contracts/notificationEventKeys` 机械生成，不另起一套。
+ * 这一层只做「按语言与键取串」：键由 `catalogs/notificationEventKeys` 机械生成，不另起一套。
  */
 export function calendarNotificationSentence(language: 'zh-CN' | 'en-US', key: string): string {
   const table = marketIntelligenceNotificationCopy[language] as Readonly<Record<string, string | undefined>>

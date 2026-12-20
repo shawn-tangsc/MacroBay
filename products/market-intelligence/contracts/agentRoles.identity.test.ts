@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { ZODIAC_PERSONAS } from './zodiacPersonas'
-import { agentRoles } from './agentRoleCatalog'
+import { ZODIAC_PERSONAS } from '@products/market-intelligence/catalogs/zodiacPersonas'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * 结构化身份（2026-12-11 用户问「戌狗几岁」查不到）：

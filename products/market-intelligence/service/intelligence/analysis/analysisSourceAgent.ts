@@ -4,8 +4,8 @@ import {
   sourceAgentIdOfRun as platformSourceAgentIdOfRun
 } from '@platform/ai/analysis-run/run/sourceAgent'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import { agentRoles } from '../../../contracts/agentRoleCatalog'
-import { MODULE_ZODIAC } from '../../../contracts/analysisDshRoles'
+import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { MODULE_ZODIAC } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 
 /**
  * 一条推送**是哪个角色发的**——手机上「回复这条推送」要靠它把问题落到那个角色身上。

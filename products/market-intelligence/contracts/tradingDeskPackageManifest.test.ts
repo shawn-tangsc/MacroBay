@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { tradingDeskCapabilityManifest } from '@capabilities/trading-desk'
 
-import { allAgentRoles } from './agentRoleCatalog'
-import { marketIntelligenceSkills } from './agentSkills'
+import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 
 /**
  * trading-desk 包声明与产品角色目录的一致性守卫（占位包，Chief 2026-12-19 派）。

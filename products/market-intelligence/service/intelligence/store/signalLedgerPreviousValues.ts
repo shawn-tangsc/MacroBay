@@ -1,4 +1,4 @@
-import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { parseSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 
 /**
  * 账本行里那批信号的读数（`queued` 形状），给「这次是不是数据修订」用。

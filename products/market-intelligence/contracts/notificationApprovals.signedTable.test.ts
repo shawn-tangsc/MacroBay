@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from './notificationApprovals'
+import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from '@products/market-intelligence/catalogs/notificationApprovals'
 
 /**
  * **N40⑧：批准文件与产品签署表逐条比值，差异必须为 0。**

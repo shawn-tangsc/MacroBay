@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { signalEvidenceJson, type SignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { signalEvidenceJson, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'

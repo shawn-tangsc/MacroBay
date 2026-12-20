@@ -4,7 +4,7 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { querySentimentOptionsCard, type OptionSkewStoredPoint } from './sentimentOptionsCardQuery'
-import type { DvolCardSection as SentimentOptionsCardDvol } from '../../../contracts/intelligenceQueryContracts'
+import type { DvolCardSection as SentimentOptionsCardDvol } from '@capabilities/intelligence/browser'
 import { computeOptionSkewDirection } from './sentimentOptionsCardPolicy'
 
 const asOf = '2026-11-21T12:00:00.000Z'

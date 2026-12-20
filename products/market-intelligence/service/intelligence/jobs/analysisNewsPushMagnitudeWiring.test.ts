@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createNewsMaterialStore } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { createNewsArrivalNotifier } from './analysisNewsPushMagnitudeWiring'
 
 const ITEM = 'item-a'

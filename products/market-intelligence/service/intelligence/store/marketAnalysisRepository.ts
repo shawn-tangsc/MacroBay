@@ -19,7 +19,7 @@ import { recordRunAuthor as recordRunAuthorIn } from './marketAnalysisRunAuthor'
 import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from './marketAnalysisPushRecord'
 import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
-} from '../../../contracts/moduleSignalEvidence'
+} from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
 import { legsFromPredictionPayload } from './predictionPayloadLegs'

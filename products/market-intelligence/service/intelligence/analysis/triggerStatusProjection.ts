@@ -1,4 +1,4 @@
-import { parseSignalEvidence, type SignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { parseSignalEvidence, type SignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { analysisTriggerSourcePolicy, isSignalTriggerKey } from './analysisTriggerSourcePolicy'
 import { slotCatchUpOf } from '@capabilities/market-open'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '@capabilities/intelligence/browser'
 import type { OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
 import {
   backfillDailyBriefFact,

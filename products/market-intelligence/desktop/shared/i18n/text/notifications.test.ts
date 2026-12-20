@@ -6,14 +6,14 @@ import { describe, expect, it } from 'vitest'
 
 import { findMissingNotificationEventCopy } from '@platform/notifications/contracts/notificationEventCopyGate'
 
-import { OPEN_BRIEFING_ACTION_KEY } from '../../../../contracts/notificationEventKeys'
+import { OPEN_BRIEFING_ACTION_KEY } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { marketIntelligenceProductNotifications } from '../../../../productNotifications'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
   notificationEventBodyKey,
   notificationEventReasonKey,
   notificationEventTitleKey
-} from '../../../../contracts/notificationEventKeys'
+} from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from './notifications'
 
 const lookup = (language: 'zh-CN' | 'en-US', key: string): string | undefined =>

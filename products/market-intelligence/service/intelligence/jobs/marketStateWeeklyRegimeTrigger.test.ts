@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis/analysisDshRoles'
 import { analysisConclusionPushEligible } from '../analysis/analysisConclusionPush'
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { analysisSignificancePolicy } from '../analysis/analysisSignificancePolicy'
