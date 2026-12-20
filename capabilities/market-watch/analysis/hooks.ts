@@ -10,6 +10,7 @@ import { MARKET_WATCH_RAT_AGENT_ID } from '../agents/roles'
 import { marketWatchAnalysisVocabulary } from './analysisVocabulary'
 import { buildMarketStatePrompt, matchMarketStateTrigger, validateMarketStateOutput } from './marketStateBase'
 import { buildMarketStateSnapshot } from './marketStateSnapshot'
+import { buildMarketStateWorkRecord } from './marketStateWorkRecord'
 import { marketStateContentChecks } from './marketStateContentChecks'
 import { marketWatchReadableNames } from './marketStateReadableNames'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
@@ -118,7 +119,8 @@ export const marketWatchAnalysisHookContributions = Object.freeze([
       matchTrigger: matchMarketStateTrigger,
       buildPrompt: buildMarketStatePrompt,
       buildSnapshot: buildMarketStateSnapshot,
-      validateOutput: validateMarketStateOutput
+      validateOutput: validateMarketStateOutput,
+      buildWorkRecord: buildMarketStateWorkRecord
     })
   })
 ] as const satisfies readonly AnalysisCapabilityHookContribution[])

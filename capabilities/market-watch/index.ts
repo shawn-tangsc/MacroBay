@@ -115,6 +115,7 @@ export * from './analysis/analysisSessionMarketStateQuestions'
 export * from './analysis/analysisSessionMarketStateWeeklyQuestions'
 export * from './analysis/analysisSessionProfiles.marketState'
 export * from './analysis/analysisSessionProfiles.marketStateWeekly'
+export * from './analysis/marketStateWorkRecord'
 export {
   buildMarketStateSnapshot,
   configureMarketWatchRuntime,

@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
+
 import { marketStateRuleNames } from '../signals/marketStateRuleNames'
 
 /**
@@ -27,6 +29,32 @@ export type MarketStateRunWorkLogContent =
   | Readonly<{ kind: 'unreadable'; reason: MarketStateRunWorkLogUnreadableReason }>
 
 export type MarketStateRunWorkLogUnreadableReason = 'read-failed' | 'summary-unparsable'
+
+/** 运行行内容的规范入参（审计/桥接共用）：只读这次运行自己的身份与摘要载荷，不写库。 */
+export type MarketStateRunWorkLogContentInput = Readonly<{
+  moduleId: string | null | undefined
+  triggerKey: string | null | undefined
+  payload: Readonly<Record<string, unknown>>
+}>
+
+/**
+ * 纯投影：这次运行的触发键与摘要载荷 → 殿上对象与两行摘要（`OfRun` 与 `buildWorkRecord` 同源）。
+ * 不是本线、或摘要与结构化结论都读不出时返回 `undefined`（没有内容，不编）。
+ */
+export function marketStateRunWorkLogContentOf(
+  input: MarketStateRunWorkLogContentInput
+): Readonly<{ titleParams: Readonly<Record<string, string>>; payload: Readonly<Record<string, unknown>> }> | undefined {
+  if (input.moduleId !== MODULE_ID) return undefined
+  const narrative = recordOf(input.payload.sessionNarrative)
+  const conclusion = recordOf(input.payload.conclusion)
+  const object = objectOf(input.triggerKey, narrative)
+  const summary = summaryOf(narrative, conclusion)
+  if (summary === undefined) return undefined
+  return Object.freeze({
+    titleParams: object === undefined ? Object.freeze({}) : Object.freeze({ object }),
+    payload: Object.freeze({ summary })
+  })
+}
 
 const MODULE_ID = 'market-state'
 const TRIGGER_PREFIX = 'signal.market-state.'
@@ -56,18 +84,27 @@ export function marketStateWorkLogContentOfRun(database: DatabaseSync, runId: st
   const payload = parseSummary(summaryRow.payload_json)
   if (payload === undefined) return Object.freeze({ kind: 'unreadable', reason: 'summary-unparsable' })
 
-  const narrative = recordOf(payload.sessionNarrative)
-  const conclusion = recordOf(payload.conclusion)
-  const object = objectOf(run.trigger_key, narrative)
-  const summary = summaryOf(narrative, conclusion)
-  // 摘要是这一行的必需品：两段人话与结构化结论都读不出时，没有「内容」可言，按不适用记（没有就是没有）。
-  if (summary === undefined) return Object.freeze({ kind: 'not-applicable' })
-
-  return Object.freeze({
-    kind: 'content',
-    titleParams: object === undefined ? Object.freeze({}) : Object.freeze({ object }),
-    payload: Object.freeze({ summary })
+  const content = marketStateRunWorkLogContentOf({
+    moduleId: run.module_id,
+    triggerKey: run.trigger_key,
+    payload
   })
+  // 摘要是这一行的必需品：两段人话与结构化结论都读不出时，没有「内容」可言，按不适用记（没有就是没有）。
+  if (content === undefined) return Object.freeze({ kind: 'not-applicable' })
+  return Object.freeze({ kind: 'content', ...content })
+}
+
+/**
+ * 平台 `WorkLogRunContentProvider` 规范入参（B3-3 / W2）：写点只把它放进 provider 列表，
+ * 能力不感知产品。`not-applicable` / `unreadable` 都映射为 `undefined`（由写点走通用推导）。
+ */
+export const marketStateWorkLogRunContentProvider: WorkLogRunContentProvider = (input) => {
+  const content = marketStateWorkLogContentOfRun(input.database, input.runId)
+  if (content.kind !== 'content') return undefined
+  return {
+    ...(Object.keys(content.titleParams).length === 0 ? {} : { titleParams: content.titleParams }),
+    ...(Object.keys(content.payload).length === 0 ? {} : { payload: content.payload })
+  }
 }
 
 /** 触发键 → 本线那 12 条读者名；不是本线的键或查不到名字就 `undefined`。 */

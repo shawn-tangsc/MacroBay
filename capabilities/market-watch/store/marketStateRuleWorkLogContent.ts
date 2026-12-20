@@ -19,6 +19,9 @@ export type MarketStateRuleContent = Readonly<{
   summary: string
 }>
 
+/** 账本证据（`evidence_json` 解析后）的规范入参形状：纯判据只看这一份，不读库。 */
+export type MarketStateRuleWorkLogEvidence = Readonly<Record<string, unknown>>
+
 type Values = Readonly<Record<string, number>>
 
 /** 腿名：规则的 id 后缀 → 读者看得懂的腿名。表外的一律不认（宁可回落通用推导）。 */
@@ -41,12 +44,25 @@ export function marketStateRuleWorkLogContent(
   triggerRuleId: string | null | undefined
 ): MarketStateRuleContent | undefined {
   if (typeof triggerRuleId !== 'string' || !triggerRuleId.startsWith('signal.market-state.')) return undefined
+  if (typeof ledgerRowId !== 'string' || ledgerRowId === '') return undefined
+  const evidence = evidenceOf(database, ledgerRowId)
+  return marketStateRuleWorkLogContentOf({ triggerRuleId, evidence })
+}
+
+/**
+ * W1 规则触发行的纯内容函数（规范入参：规则键 + 这一行自己的账本证据）。
+ * 账本库表只由上面的薄读口负责；装配切 provider 时只需要把已解析的证据传进来。
+ */
+export function marketStateRuleWorkLogContentOf(input: Readonly<{
+  triggerRuleId: string | null | undefined
+  evidence: MarketStateRuleWorkLogEvidence | undefined
+}>): MarketStateRuleContent | undefined {
+  const { triggerRuleId, evidence } = input
+  if (typeof triggerRuleId !== 'string' || !triggerRuleId.startsWith('signal.market-state.')) return undefined
   const ruleId = triggerRuleId.slice('signal.market-state.'.length)
   // 腿名在最后一段：`range-break-btc` → `btc`（规则族名本身也带连字符，不能按第一个 `-` 切）。
   const leg = LEG_NAMES[ruleId.slice(ruleId.lastIndexOf('-') + 1)]
   if (leg === undefined) return undefined
-  if (typeof ledgerRowId !== 'string' || ledgerRowId === '') return undefined
-  const evidence = evidenceOf(database, ledgerRowId)
   if (evidence === undefined) return undefined
   const values = valuesOf(evidence)
   if (values === undefined) return undefined
