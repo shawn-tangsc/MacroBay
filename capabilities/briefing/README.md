@@ -159,16 +159,13 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 ## 仍留产品侧与到期条件
 
-- 产品 `service/intelligence/daily-briefing/` 现行只剩 3 个端口适配壳：`dailyBriefingSource.ts`、`dailyBriefFactEnsure.ts`、
-  `dailyBriefingReadingSources.ts`（源注册表/源作业/源目录与静默判定、公开查询/分析仓库/新闻读口/WorkLog 写点在这里注入；
-  产品侧对应机制尚未落库平台，按「机制留产品/平台的做薄转发壳」保留）。
-  纯转发壳已删：`briefingPosterRuntime`、`dailyBriefFactEnsureCache`、`dailyBriefFactEnsureStartup`、`dailyBriefingJobs`、
-  `dailyBriefingNewsFallback`（消费者已改指 `@capabilities/briefing`），以及 `dailyBriefCoreFactPatch`、`dailyBriefingMacroBackfill`、
-  `dailyBriefingMacroValueLookup`、`dailyBriefingMarketAsOf`、`dailyBriefingRenderLocalize`、`dailyBriefingMacroWebSource`、
-  `dailyBriefingCalendarCatchUp`、`dailyBriefingSourceIssues`。
+- 产品 `service/intelligence/daily-briefing/` 现行 **0 个非测试文件**：16 个服务实现与 2 个 IPC handler 全部在能力包；
+  最后 3 个端口适配壳（`dailyBriefingSource`、`dailyBriefFactEnsure`、`dailyBriefingReadingSources`）也已删除，
+  产品侧端口绑定移入产品装配：`service/intelligence/intelligenceModule.ts`（源注册表/源作业/源目录与静默判定注入 `createDailyBriefingSource`、`createDailyBriefFactEnsure`）、
+  `service/intelligence/agent-capabilities/readHandlers.ts`（`dailyBriefingEnabledFromProfiles` 注入源声明）、对应产品测试自行注入。
   产品侧端口实现（`application/providerRegistry`、`application/sourceJobRegistration`、`application/sourceCatalog`、
   `application/sourceIssueNotifier`、`store/workLogWritePoints`、`public-query/publicQueryService`、`store/marketAnalysisRepository`、
-  `news-sentiment/newsSentimentQuery`）随各自归属批次迁走或留平台；旧壳到期 C8/C9 删。
+  `news-sentiment/newsSentimentQuery`）随各自归属批次迁走或留平台。
 - 配套测试：5 个自包含用例（`dailyBriefFactEnsureCache`、`dailyBriefingMacroBackfill`、`dailyBriefingMacroValueLookup`、
   `dailyBriefingMacroWebSource`、`dailyBriefingRenderLocalize`）已迁 `capabilities/briefing/service/`；其余 18 个仍留产品，因依赖未落库的
   产品模块（`contracts/intelligenceQueryContracts`、`news-sentiment/newsSentimentQuery`、`product.manifest`、`analysis/analysisConclusionPush`、
@@ -176,7 +173,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   到期随对应批次迁/删。
 - 产品 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接引用 `@capabilities/briefing` 的注册入口（到期随 C4/B4 收口）。
 - 产品分析时间线集成：`hallBriefingRow.ts`、`hallBriefingMerge.ts` 与其测试、`desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts` 留产品（分析时间线展示）。
-- 旧契约/服务/UI 转发壳（`products/market-intelligence/contracts/dailyBriefing*` 等、`service/intelligence/daily-briefing/*.ts`、`desktop/pages/intelligence/*briefing*`）：指能力包公开入口，C8/C9 删壳。
+- 旧契约/UI 转发壳（`products/market-intelligence/contracts/dailyBriefing*` 等、`desktop/pages/intelligence/*briefing*`）：指能力包公开入口，C8/C9 删壳。
 - 产品 `service/intelligence/store/workLog*`、`desktop/shared/i18n/productText.ts`、`product.manifest.ts`、`service/bootstrap.ts`、`service/intelligence/intelligenceModule*.ts`：共享 7 文件仍由殿开发唯一写；产品 `productText` 中日报设置同句副本按 S9 由文案表 owner 清理，旧设置抽屉入口待 S10。
 - 同值文案双份（界面设计 W5 复签登记）：`i18n/briefingUiText.ts` 与产品 `desktop/shared/i18n/productText.ts` 的
   `dailyBriefingGeneratedBanner` / `analysisWorkspace.conclusionDirection` / `policyPath` / `triggerOrigin.zodiac.dailyBriefing`

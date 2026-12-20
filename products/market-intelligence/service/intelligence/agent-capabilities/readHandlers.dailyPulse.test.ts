@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 
-import { declaredSourceIdsForFact } from '../daily-briefing/dailyBriefingReadingSources'
+import { declaredSourceIdsForFact } from '@capabilities/briefing'
+import { allSources } from '../application/providerRegistry'
 import { handleGetDailyPulse } from './readHandlers'
 
 /** The composition root builds the module once; the handler reads the instance from its deps. */
@@ -39,7 +40,7 @@ const capital = {
  * 这里不再写死 `0xrouter-aggregate-provider`——那个源 2026-11-14 已撤销，
  * 写死旧 id 会让 ETF 两行变成 `source-disabled`，把「六条读数都读到」变成「部分读到」。
  */
-const etfSourceIds = declaredSourceIdsForFact('etf-net-flow')
+const etfSourceIds = declaredSourceIdsForFact(allSources(), 'etf-net-flow')
 const profiles = [
   { sourceId: 'alternative-fear-greed', enabled: true },
   { sourceId: 'binance-futures-positioning', enabled: true },

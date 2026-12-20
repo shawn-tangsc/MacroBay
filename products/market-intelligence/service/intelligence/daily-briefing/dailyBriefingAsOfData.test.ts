@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { declaredSourceIdsForFact } from './dailyBriefingReadingSources'
+import { allSources } from '../application/providerRegistry'
+import { sourceJobIds } from '../application/sourceJobRegistration'
+import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { decideSourceIssue, silenceWindowFor } from '../application/sourceIssueNotifier'
 
 import { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import {
@@ -11,8 +14,7 @@ import { buildEtfCurrentStateWindow } from '@capabilities/funds-ledger'
 import { marketPulsePolicy } from '@capabilities/briefing/browser'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '@capabilities/funds-ledger'
-import { buildDailyBriefingDocument } from '@capabilities/briefing'
-import { createDailyBriefingSource, type DailyBriefingSourceDeps } from './dailyBriefingSource'
+import { buildDailyBriefingDocument, createDailyBriefingSource, declaredSourceIdsForFact, type DailyBriefingSourceDeps } from '@capabilities/briefing'
 
 /**
  * The 10/31 failure, end to end: the edition is frozen at its 08:00 Beijing cutoff (00:00Z) but
@@ -130,9 +132,19 @@ async function packetWith(input: Readonly<{
         { sourceId: 'alternative-fear-greed', enabled: true },
         { sourceId: 'binance-futures-positioning', enabled: true },
         { sourceId: 'defillama-stablecoins', enabled: true },
-        ...declaredSourceIdsForFact('etf-net-flow').map((sourceId) => ({ sourceId, enabled: true }))
+        ...declaredSourceIdsForFact(allSources(), 'etf-net-flow').map((sourceId) => ({ sourceId, enabled: true }))
       ]
-    } as never
+    } as never,
+    declaredSourceIdsForFact: (factId) => declaredSourceIdsForFact(allSources(), factId),
+    sourceJobIds,
+    sourceIssuePolicy: {
+      sourceDefinitionOf: (sourceId) => {
+        const definition = getIntelligenceSourceDefinition(sourceId)
+        return definition === undefined ? undefined : { category: definition.category, displayName: definition.displayName }
+      },
+      decideSourceIssue,
+      silenceWindowFor
+    }
   }
   return makeSource(deps).buildPacket({ asOf: CUTOFF, locale: 'zh-CN', timeZone: TIME_ZONE })
 }

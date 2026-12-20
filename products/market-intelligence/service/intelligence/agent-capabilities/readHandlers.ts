@@ -6,7 +6,8 @@ import { getIntelligenceProductDataDir, type IntelligenceModule } from '../intel
 import type { CapabilityDomain } from '@platform/ai/product-tools/capabilityTypes'
 import { projectTimelineRow } from './projections'
 import { buildMarketPulseRows } from '@capabilities/briefing/browser'
-import { dailyBriefingEnabledFromProfiles } from '../daily-briefing/dailyBriefingReadingSources'
+import { dailyBriefingEnabledFromProfiles, declaredSourceIdsForFact } from '@capabilities/briefing'
+import { allSources } from '../application/providerRegistry'
 import { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
 import {
   DOMAIN_ORDER,
@@ -308,7 +309,7 @@ export async function handleGetDailyPulse(
   ])
   const rows = buildMarketPulseRows({
     asOf,
-    enabled: dailyBriefingEnabledFromProfiles(profiles),
+    enabled: dailyBriefingEnabledFromProfiles(profiles, (factId) => declaredSourceIdsForFact(allSources(), factId)),
     fearGreed,
     funding,
     capital

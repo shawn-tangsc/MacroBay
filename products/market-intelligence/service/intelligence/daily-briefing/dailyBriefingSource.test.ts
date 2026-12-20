@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisSummary } from '@capabilities/briefing/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { buildDailyBriefingDocument } from '@capabilities/briefing'
-import { createDailyBriefingSource, type DailyBriefingSourceDeps } from './dailyBriefingSource'
+import { buildDailyBriefingDocument, createDailyBriefingSource, declaredSourceIdsForFact, type DailyBriefingSourceDeps } from '@capabilities/briefing'
+import { allSources } from '../application/providerRegistry'
+import { sourceJobIds } from '../application/sourceJobRegistration'
+import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { decideSourceIssue, silenceWindowFor } from '../application/sourceIssueNotifier'
 
 
 /** Tests keep calling one packet builder; the source itself now reads facts once, then renders. */
@@ -194,7 +197,17 @@ function deps(overrides: {
           { sourceId: 'cryptoetf-etf-flows', enabled: true },
           { sourceId: 'macro-calendar-fed', enabled: true }
         ]
-      } as never
+      } as never,
+    declaredSourceIdsForFact: (factId) => declaredSourceIdsForFact(allSources(), factId),
+    sourceJobIds,
+    sourceIssuePolicy: {
+      sourceDefinitionOf: (sourceId) => {
+        const definition = getIntelligenceSourceDefinition(sourceId)
+        return definition === undefined ? undefined : { category: definition.category, displayName: definition.displayName }
+      },
+      decideSourceIssue,
+      silenceWindowFor
+    }
   }
 }
 

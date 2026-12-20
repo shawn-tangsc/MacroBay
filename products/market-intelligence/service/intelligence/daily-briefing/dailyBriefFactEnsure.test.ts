@@ -3,12 +3,18 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BriefingPulseRow, BriefingMarketRow, DailyBriefingDocument } from '@capabilities/briefing/browser'
 import type { DailyBriefBackfillFact, DailyBriefBackfillResult } from '@capabilities/briefing'
 import type { DailyBriefingFactPacket } from '@capabilities/briefing'
-import { buildDailyBriefingDocument, createInMemoryDailyBriefFactEnsureCache } from '@capabilities/briefing'
 import {
+  buildDailyBriefingDocument,
   createDailyBriefFactEnsure,
+  createInMemoryDailyBriefFactEnsureCache,
   dailyBriefCoreFactEnsurePolicy,
+  declaredSourceIdsForFact,
   type DailyBriefCoreFactMetric
-} from './dailyBriefFactEnsure'
+} from '@capabilities/briefing'
+import { allSources } from '../application/providerRegistry'
+
+const declaredSourceIds = (factId: Parameters<typeof declaredSourceIdsForFact>[1]) =>
+  declaredSourceIdsForFact(allSources(), factId)
 
 const asOf = '2026-10-30T00:00:00.000Z'
 const now = '2026-10-30T00:30:00.000Z'
@@ -129,6 +135,7 @@ function build(
     cache,
     isSourceEnabled: async (sourceId) => enabled(sourceId),
     ...(resolveFactSource ? { resolveFactSource } : {}),
+    declaredSourceIdsForFact: declaredSourceIds,
     now: () => now,
     onEvent: (event) => { events.push(event) }
   })
@@ -205,6 +212,7 @@ describe('daily brief core fact ensure', () => {
       backfillFor: () => executor,
       cache,
       isSourceEnabled: async () => true,
+      declaredSourceIdsForFact: declaredSourceIds,
       now: () => currentNow
     })
     await service.ensure({ document: onlyGaps(document(), ['stablecoin']), cutoff: asOf })
@@ -238,6 +246,7 @@ describe('daily brief core fact ensure', () => {
       backfillFor: () => executor,
       cache,
       isSourceEnabled: async () => true,
+      declaredSourceIdsForFact: declaredSourceIds,
       now: () => currentNow
     })
     const before = onlyGaps(document(), ['stablecoin'])
@@ -274,6 +283,7 @@ describe('daily brief core fact ensure', () => {
       backfillFor: () => executor,
       cache: createInMemoryDailyBriefFactEnsureCache(),
       isSourceEnabled: async () => true,
+      declaredSourceIdsForFact: declaredSourceIds,
       now: () => now
     })
     const before = onlyGaps(document(), ['stablecoin'])

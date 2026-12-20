@@ -25,7 +25,10 @@ import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsSentimentEnrichmentService } from '@capabilities/intelligence'
 import { createNewsSentimentScoringService } from './news-sentiment/newsSentimentScoringService'
 import { createNewsSentimentQuery } from './news-sentiment/newsSentimentQuery'
-import { createDailyBriefingSource } from './daily-briefing/dailyBriefingSource'
+import { allSources } from './application/providerRegistry'
+import { sourceJobIds } from './application/sourceJobRegistration'
+import { getIntelligenceSourceDefinition } from './application/sourceCatalog'
+import { decideSourceIssue, silenceWindowFor } from './application/sourceIssueNotifier'
 import { createDailyBriefingService, createDailyBriefReadinessFor, type DailyBriefingService } from '@capabilities/briefing'
 import type { readBriefingTimeline } from '@capabilities/briefing'
 import { macroWebReadFromHooks } from './webSearchProductHooks'
@@ -33,10 +36,8 @@ import { briefingNotificationPorts, createBriefingCalendarCommands, type Briefin
 import { currentBriefMarketBackfill } from '@capabilities/briefing'
 import { createDailyBriefingPeriodDeletion, type DailyBriefingPeriodDeletion } from '@capabilities/briefing'
 import { createBriefingPeriodsSource } from '@capabilities/briefing'
-import { createDailyBriefFactEnsure } from './daily-briefing/dailyBriefFactEnsure'
-import { DAILY_BRIEFING_SOURCE_IDS } from './daily-briefing/dailyBriefingReadingSources'
 import { applyDailyBriefingSchedules } from '@capabilities/briefing'
-import { createBriefingPosterRuntimeWithWorkLog, createDailyBriefFactEnsureJsonCache, ensureDailyBriefFactsAtStartup, unavailableNewsQuery, wireDailyBriefingJobs } from '@capabilities/briefing'
+import { createBriefingPosterRuntimeWithWorkLog, createDailyBriefFactEnsure, createDailyBriefFactEnsureJsonCache, createDailyBriefingSource, DAILY_BRIEFING_SOURCE_IDS, declaredSourceIdsForFact, ensureDailyBriefFactsAtStartup, unavailableNewsQuery, wireDailyBriefingJobs } from '@capabilities/briefing'
 import type { BriefingPeriodsEditor } from '@capabilities/briefing'
 import { createDailyBriefSessionLinkStore } from '@capabilities/briefing'
 import { createDailyBriefRunnerForRuntime } from '@capabilities/briefing'
@@ -493,6 +494,7 @@ export function getIntelligenceModule(
       cache: createDailyBriefFactEnsureJsonCache(join(dataDir, 'daily-brief-fact-ensure.json')),
       isSourceEnabled,
       resolveFactSource: resolveEtfFactSource,
+      declaredSourceIdsForFact: (factId) => declaredSourceIdsForFact(allSources(), factId),
       now: () => new Date().toISOString(),
     })
     const briefingCalendar = createBriefingCalendarCommands(() => jobRuntime.listSchedules().map((definition) => definition.id))
@@ -509,6 +511,16 @@ export function getIntelligenceModule(
             : unavailableNewsQuery.query(input)
         },
         profiles: profileStore,
+        declaredSourceIdsForFact: (factId) => declaredSourceIdsForFact(allSources(), factId),
+        sourceJobIds,
+        sourceIssuePolicy: {
+          sourceDefinitionOf: (sourceId) => {
+            const definition = getIntelligenceSourceDefinition(sourceId)
+            return definition === undefined ? undefined : { category: definition.category, displayName: definition.displayName }
+          },
+          decideSourceIssue,
+          silenceWindowFor
+        },
         // 来源静默/连续失败（`02` v2.167）：读采集运行状态，写进冻结的日报文档。
         sourceStates: () => pipeline.listRuntimeStates(),
         calendarCommands: briefingCalendar.commands,
