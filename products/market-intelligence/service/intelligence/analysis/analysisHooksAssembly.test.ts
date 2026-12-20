@@ -67,7 +67,7 @@ const hooksOf = (buildSnapshot: AnalysisCapabilityHooks['buildSnapshot']): Analy
     ? { capabilityId: 'demo', analysisKind: 'market', analysisId: 'demo' }
     : undefined,
   buildPrompt: async () => ({
-    profileId: 'p', promptVersion: 'v1', outputSchemaVersion: 1,
+    profileId: 'p', promptVersion: 'v1', outputSchemaVersion: 3,
     sections: [{ id: 'guide', text: '题面。' }]
   }),
   buildSnapshot,
