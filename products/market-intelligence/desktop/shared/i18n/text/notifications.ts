@@ -1,7 +1,7 @@
 import type { NotificationCopyTableSet } from '@platform/notifications/contracts/notificationCopyPort'
 
 import { indicatorNames } from '@capabilities/event-watch/browser'
-import { macroEventNotificationSentences } from '@capabilities/event-watch/browser'
+import { calendarNotificationCopy, macroEventNotificationSentences } from '@capabilities/event-watch/browser'
 import {
   etfFlowNotificationSentences,
   type EtfFlowNotificationVariant
@@ -124,6 +124,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.signalTriggered)]: zh.signal.reason,
     // 市场状态两条通知的句子归能力包 i18n（`capabilities/market-watch/i18n/marketStateNotificationCopy.ts`）。
     ...marketStateNotificationCopy['zh-CN'],
+    // 日历通知事件文案归能力 i18n（`capabilities/event-watch/i18n/calendarNotificationCopy.ts`）。
+    ...calendarNotificationCopy['zh-CN'],
 
     // 与源头拼成品**共用同一份字符串**（`contracts/macroEventNotificationSentences.ts`）；
     // 这几条只服务已落库的旧记录——新记录存的是成品，平台不再读这张表。
@@ -131,35 +133,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 日历事件的开始前提醒：实际发出的句子在源头按「哪一条事件 + 读者时区的时刻 +
     // 还剩多少分钟」拼好（`renderCalendarReminderSentence`），这里必须也有三格——声明指着的
     // 键一旦空缺，界面上印的就是键名，而且不会报错。三句都不含动作指令（手机推送不许带）。
-    [TITLE(IDS.calendarEventUpcoming)]: '日历事件即将开始',
-    [BODY(IDS.calendarEventUpcoming)]: '按你设定的提前量提醒：有一条日历事件快开始了。',
-    [REASON(IDS.calendarEventUpcoming)]: '你打开了日历事件的开始前提醒。',
-
-    // 刷新失败（2026-11-11 用户：「失败了，要通知」）：**不出现任何内部码**，原因走人话表；
-    // 没有码时不编原因，只用 `no-reason` 那一版。
-    [TITLE(IDS.calendarRefreshFailed)]: '日历刷新失败',
-    // 变体名 = 失败码：句子里**不出现任何内部码**，原因就是这句人话（没有码时不编原因）。
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'input-invalid')]: '{source} 这次没刷新成功：请求没有通过校验。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'credential-not-configured')]: '{source} 这次没刷新成功：还没有配置凭据。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'response-unavailable')]: '{source} 这次没刷新成功：来源没有响应。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'archive-unavailable')]: '{source} 这次没刷新成功：证据归档不可用。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'parse-unavailable')]: '{source} 这次没刷新成功：返回的内容没能解析出来。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-unavailable')]: '{source} 这次没刷新成功：本地存储不可用。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-pressure')]: '{source} 这次没刷新成功：本地存储空间受限。已有事件还在，不会丢。',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'no-code')]: '{source} 这次没刷新成功。已有事件还在，不会丢。',
-    [REASON(IDS.calendarRefreshFailed)]: '市场日历的一次刷新没有完成。',
-    // 补到新值（`calendar.value-filled`，2026-12-13 补）：真正发出去的成品在
-    // `calendarValueFilledJudge.renderCalendarValueFilledNotification` 一处拼（事件名 · 期次 + 各项值与域名）；
-    // 这里的三句是平台按事件 id 解析时的兜底，措辞与那条成品同口径、不写方向词。
-    [TITLE(IDS.calendarValueFilled)]: '🐂 丑牛 · 网上补到值',
-    [BODY(IDS.calendarValueFilled)]: '这条事件补到了新读数，来源写着域名。',
-    [REASON(IDS.calendarValueFilled)]: '你打开了日历事件的网上补值通知。',
-    // 解读出稿（`calendar.interpretation`，2026-12-13 补）：真发出去的成品在
-    // `calendarInterpretationPush.renderCalendarInterpretationNotification` 一处拼（事件名 · 期次 + 全文）；
-    // 这里三句是平台按事件 id 解析时的兜底，与那条成品同口径。
-    [TITLE(IDS.calendarInterpretation)]: '🐂 丑牛 · 发布解读 · {object}',
-    [BODY(IDS.calendarInterpretation)]: '这一期发布的解读出来了，全文在应用里的日历详情。',
-    [REASON(IDS.calendarInterpretation)]: '你打开了日历事件的发布解读。',
 
     [TITLE(IDS.macroEventLanded)]: zh.macro.title,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.above')]: zh.macro.direction.above,
@@ -273,32 +246,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.signalTriggered)]: en.signal.reason,
     // 市场状态两条通知的句子归能力包 i18n。
     ...marketStateNotificationCopy['en-US'],
+    ...calendarNotificationCopy['en-US'],
 
-    [TITLE(IDS.calendarEventUpcoming)]: 'A calendar event starts soon',
-    [BODY(IDS.calendarEventUpcoming)]: 'A reminder at the lead time you set: a calendar event is about to start.',
-    [REASON(IDS.calendarEventUpcoming)]: 'You turned on the reminder before calendar events start.',
-
-    [TITLE(IDS.calendarRefreshFailed)]: 'Calendar refresh failed',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'input-invalid')]: '{source} did not refresh this time: the request was rejected as invalid. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'credential-not-configured')]: '{source} did not refresh this time: no credential is configured. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'response-unavailable')]: '{source} did not refresh this time: the source did not respond. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'archive-unavailable')]: '{source} did not refresh this time: the evidence archive is unavailable. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'parse-unavailable')]: '{source} did not refresh this time: the response could not be parsed. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-unavailable')]: '{source} did not refresh this time: local storage is unavailable. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-pressure')]: '{source} did not refresh this time: local storage is short of space. The events you already have are still there.',
-    [notificationEventVariantKey(IDS.calendarRefreshFailed, 'no-code')]: '{source} did not refresh this time. The events you already have are still there.',
-    [REASON(IDS.calendarRefreshFailed)]: 'A market-calendar refresh did not finish.',
-    // Value filled from the web (`calendar.value-filled`, added 2026-12-13): the delivered body is assembled in
-    // `calendarValueFilledJudge.renderCalendarValueFilledNotification`; these three sentences are the platform's
-    // fallback by event id, worded the same way and with no direction words.
-    [TITLE(IDS.calendarValueFilled)]: '🐂 Ox · Value filled from web',
-    [BODY(IDS.calendarValueFilled)]: 'This event got a new reading, with its source domain.',
-    [REASON(IDS.calendarValueFilled)]: 'You turned on web value updates for calendar events.',
-    // Release interpretation (`calendar.interpretation`, added 2026-12-13): the delivered body is assembled in
-    // `calendarInterpretationPush.renderCalendarInterpretationNotification`; these three are the platform fallback.
-    [TITLE(IDS.calendarInterpretation)]: '🐂 Ox · Release interpretation · {object}',
-    [BODY(IDS.calendarInterpretation)]: 'This release has an interpretation; the full text is in its calendar details.',
-    [REASON(IDS.calendarInterpretation)]: 'You turned on the release interpretation for calendar events.',
 
     [TITLE(IDS.macroEventLanded)]: en.macro.title,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.above')]: en.macro.direction.above,
