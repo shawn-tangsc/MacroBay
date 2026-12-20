@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
+import { queryFearGreedSnapshot } from '@capabilities/sentiment'
 
 const asOf = '2026-08-06T12:00:00.000Z'
 

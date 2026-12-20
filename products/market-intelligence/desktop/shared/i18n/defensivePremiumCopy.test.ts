@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { sentimentText } from '@capabilities/sentiment/browser'
-import { sentimentOptionsCardPolicy } from '../../../service/intelligence/public-query/sentimentOptionsCardPolicy'
+import { sentimentOptionsCardPolicy } from '@capabilities/sentiment'
 
 /**
  * 恐惧与防跌溢价卡的中英文案守卫（配置线，2026-11-21）。
