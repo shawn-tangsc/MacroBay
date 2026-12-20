@@ -20,6 +20,7 @@ import {
   validateMacroResearchOutput
 } from './macroBase'
 import { buildMacroResearchSnapshot } from './macroSnapshot'
+import { buildDragonWorkRecord } from './dragonWorkRecord'
 import { ustRatesProfile } from './ustRatesProfile'
 
 /**
@@ -145,6 +146,7 @@ export const macroResearchAnalysisHookContributions = Object.freeze([
       matchTrigger: matchMacroResearchTrigger,
       buildPrompt: buildMacroResearchPrompt,
       buildSnapshot: buildMacroResearchSnapshot,
+      buildWorkRecord: buildDragonWorkRecord,
       validateOutput: validateMacroResearchOutput
     })
   })

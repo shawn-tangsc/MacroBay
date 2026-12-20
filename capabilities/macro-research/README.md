@@ -140,8 +140,12 @@
 - `hooks.ts`（+ `.test.ts`）：能力分析钩子槽位贡献 `macroResearchAnalysisHookContributions`（身份
   `macro-research` / `market` / `ust-rates`）：触发键声明与来源分类、可读名词表（`analysisVocabulary`）、
   宏观域缺口与读数（政策路径指标 + 宏观事实可用集）、`ustRatesProfile` 档位、对话档位与署名角色；
-  `base` 四项齐（`matchTrigger` / `buildPrompt` / `buildSnapshot` / `validateOutput`）；`contentChecks` /
-  `selfReview` / `decideRun` 明确未接，理由写在文件头。
+  `base` 含 `matchTrigger` / `buildPrompt` / `buildSnapshot` / `buildWorkRecord` / `validateOutput`；
+  `contentChecks` / `selfReview` / `decideRun` 明确未接，理由写在文件头。
+- `dragonWorkRecord.ts`（+ `.test.ts`）：W2 `buildDragonWorkRecord(AnalysisWorkRecordContext)`，输出
+  `{ actorKey: 'zodiac-dragon', workKey, titleKey, titleParams, moduleId, detailRef, payload }`（非本能力
+  触发/模块返回 undefined；只产内容不写库）；`store/dragonWorkLogContent.ts` 另导出平台
+  `WorkLogRunContentProvider` 形状的 `dragonWorkLogRunContentProvider`，旧 `dragonWorkLogContentOfRun` 留兼容。
 - `macroBase.ts`（+ `.test.ts`）：base 的 `matchTrigger` / `buildPrompt` / `validateOutput`（平台校验骨架 +
   政策路径概率引用与散文百分数规则）。
   `buildPrompt` 的 `outputContract` 只交领域扩展（`MACRO_RESEARCH_OUTPUT_CONTRACT`：政策路径 `conclusion.macro`

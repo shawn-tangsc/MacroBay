@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import type { WorkLogRunContentProvider } from '@platform/agent-hall/contracts/workLogRunContent'
+
 import { isMacroResearchAnalysisTrigger } from '../contracts/analysisTrigger'
 import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '../contracts/analysisPolicyPathMetrics'
 import { MACRO_RATES_FACT_METRICS } from '../contracts/macroRatesFactMetrics'
@@ -206,6 +208,13 @@ function factsOf(factsJson: unknown): readonly DragonWorkLogFact[] {
  * 读回内容。非辰龙返回 `undefined`，调用方按通用推导走；读失败只留具名日志、不抛——日志是记录，
  * 不是业务的前置。
  */
+/**
+ * 平台 `WorkLogRunContentProvider` 规范入参（W2）：写点只把它放进 provider 列表，能力不感知产品。
+ * 与旧 `dragonWorkLogContentOfRun` 同一份内容；旧函数保留为兼容路径，待装配切换后随批删。
+ */
+export const dragonWorkLogRunContentProvider: WorkLogRunContentProvider = (input) =>
+  dragonWorkLogContentOfRun(input.database, input.runId)
+
 export function dragonWorkLogContentOfRun(database: DatabaseSync, runId: string): DragonWorkLogContent | undefined {
   try {
     const run = database.prepare('select trigger_key, module_id, snapshot_id from mi_analysis_runs where id=?')
