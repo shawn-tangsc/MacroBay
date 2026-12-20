@@ -195,12 +195,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     readItem: readNewsItem,
     now
   })
-  const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({
-    now,
-    idFactory: () => `mi-es-${randomUUID()}`,
-    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
-  })
+  const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({ now, idFactory: () => `mi-es-${randomUUID()}`, schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
