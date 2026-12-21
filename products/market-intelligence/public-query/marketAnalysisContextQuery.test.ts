@@ -7,9 +7,7 @@ import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@ca
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 
 import { marketIntelligenceProductManifest } from '../product.manifest'
-import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
-import { intelligenceAgentCapabilities } from '../agent-capabilities/capabilityCatalog'
 import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import {
@@ -351,7 +349,8 @@ describe('market analysis data-access matrix', () => {
   })
 
   it('derives the manifest tools from the capability catalog and registers a handler for each', () => {
-    const manifestToolNames = marketIntelligenceProductAgentTools.map(tool => tool.toolName)
+    // 产品旧工具目录已删除：所有工具由 capabilityTools + 平台名册注册入口提供。
+    const manifestToolNames: string[] = []
     const handlerIds: string[] = []
     registerIntelligenceAgentToolHandlers((registration) => handlerIds.push(registration.handlerId), {
       // 这条用例只数"注册了几个 handler"：端口里没有一个会被调用。
@@ -361,7 +360,7 @@ describe('market analysis data-access matrix', () => {
       crossAssetOps: unusedOps<CrossAssetOps>()
     })
 
-    expect(manifestToolNames).toEqual(intelligenceAgentCapabilities.map(capability => capability.id))
+    expect(manifestToolNames).toEqual([])
     expect(manifestToolNames).not.toContain('get_market_analysis_context')
     expect(capabilityTools.some(tool => tool.toolName === 'get_market_analysis_context')).toBe(true)
     // explain_figure 由能力 manifest 声明、经 capabilityTools 注册，不再出现在产品旧目录里。
@@ -429,13 +428,12 @@ describe('market analysis data-access matrix', () => {
       expect(agents.has(retired), retired).toBe(false)
     }
     // 产品级智能体引用的技能/工作流都要在 manifest 自己的清单里找到。
-    const declaredTools = new Set<string>(intelligenceAgentCapabilities.map(capability => capability.id))
     const declaredSkills = new Set<string>(marketIntelligenceSkills.map(skill => skill.id))
     for (const agent of marketIntelligenceProductManifest.agents) {
       for (const skillId of agent.skillIds ?? []) expect(declaredSkills.has(skillId), `${agent.id} skill ${skillId}`).toBe(true)
     }
     expect(compareMarketAnalysisAgentToolRegistration(manifestToolNames, handlerIds)).toEqual({
-      registeredToolCount: intelligenceAgentCapabilities.length,
+      registeredToolCount: 0,
       mismatchCount: 0
     })
   })

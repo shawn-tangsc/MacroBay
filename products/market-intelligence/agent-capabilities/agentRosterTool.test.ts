@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { agentRoles, allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { rosterCapabilities } from '@platform/ai/product-tools/rosterCapability'
 import { toMcpReadTools } from '@platform/ai/product-tools/mcpReadTools'
 import { handleGetAgentRoster } from '@platform/agent-hall'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
+
+const intelligenceAgentCapabilities = rosterCapabilities.map((capability) => ({
+  ...capability,
+  handlerId: `market-intelligence.${capability.handlerId}`
+}))
 
 /**
  * 名册三条守卫（Chief 2026-12-11）：

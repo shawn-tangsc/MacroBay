@@ -1,8 +1,7 @@
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { buildCapabilityAgentToolCapabilities } from '@platform/ai/product-tools/capabilityToolCapabilities'
 import type { CapabilityDomain, IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
-
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { rosterCapabilities } from '@platform/ai/product-tools/rosterCapability'
 
 /**
  * 能力工具（方案 A）在产品侧的统一目录视图：只读元数据来自生成物，不另写一份。
@@ -12,8 +11,12 @@ import { intelligenceAgentCapabilities } from './capabilityCatalog'
  * 能力说明仍要把它们当工具列出。等平台直接按能力工具生成清单后，这个桥随旧目录删。
  */
 export type CapabilityAgentToolId = (typeof capabilityTools)[number]['toolName']
+const platformRosterCapabilities: readonly IntelligenceAgentCapability[] = rosterCapabilities.map((capability) => ({
+  ...capability,
+  handlerId: `market-intelligence.${capability.handlerId}`
+}))
 export type AllIntelligenceCapabilityId =
-  | (typeof intelligenceAgentCapabilities)[number]['id']
+  | (typeof platformRosterCapabilities)[number]['id']
   | CapabilityAgentToolId
 
 /**
@@ -42,6 +45,6 @@ export const capabilityAgentToolCapabilities: readonly IntelligenceAgentCapabili
   })
 
 export const allIntelligenceAgentCapabilities: readonly IntelligenceAgentCapability[] = [
-  ...intelligenceAgentCapabilities,
+  ...platformRosterCapabilities,
   ...capabilityAgentToolCapabilities
 ]

@@ -4,7 +4,6 @@ import { resolveProductMcpTools, setProductMcpToolSource } from '@platform/deskt
 import type { ProductAgentToolResolvedRegistration } from '@platform/ai/product-tools/productAgentToolSchemas'
 import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
-import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRegistrations'
 

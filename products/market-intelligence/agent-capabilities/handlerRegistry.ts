@@ -5,19 +5,15 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type {
-  ProductAgentToolHandler,
   ProductAgentToolHandlerRegistration
 } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import { intelligenceAgentCapabilities, type CapabilityId } from './capabilityCatalog'
 import type {
-  GuardedHandler,
   IntelligenceAgentCapability
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
-import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
-import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
+import { setPlatformAgentRosterSources } from '@platform/ai/product-tools'
 import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
@@ -33,7 +29,8 @@ import { getModulePlatformHooks } from '../service/intelligence/intelligenceModu
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'
-import { handleGetAgentRoster as handlePlatformGetAgentRoster } from '@platform/agent-hall'
+import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
+import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
 import {
   createPriceCandlesAccess,
   readCrossAssetFailure,
@@ -42,6 +39,7 @@ import {
   setCrossAssetSnapshotToolPort,
   setDashboardFeedStatusToolReader,
   setMarketDivergenceToolReader,
+  setMarketAnalysisContextToolReader,
   setPriceCandlesToolAccess
 } from '@capabilities/market-watch'
 import { setCapitalConditionsToolReader } from '@capabilities/funds-ledger'
@@ -71,23 +69,6 @@ import {
 import { allSources } from '@capabilities/data-sources/browser'
 
 const PRODUCT_ID = 'market-intelligence'
-
-type ReadHandlerDeps = {
-  /** 按需取一段 K 线：唯一实现，handler 不自己拼请求。装配处必给；测试里的其他 handler 可不给。 */
-  priceCandles?: PriceCandlesAccess
-  jobRuntime: JobRuntime
-  /** Built once by the composition root; handlers never reach for the singleton themselves. */
-  intelligenceModule: IntelligenceModule
-  getAppLanguage: () => Promise<AppLanguage>
-  macroCalendarOps: MacroCalendarOps
-  crossAssetOps: CrossAssetOps
-  /**
-   * 新闻素材读口（2026-12-13）：**现取现用**——评分库会重建换实例，不缓存 store 本身。
-   * 三态：materials / empty / unreadable；工具据此分别说「取到」「没有这条素材」「读不到素材库」。
-   * 不注入时 handler 走懒加载兜底（按数据目录自己开库）。
-   */
-  newsMaterials?: (itemId: string) => NewsMaterialReadResult
-}
 
 const DOMAIN_ORDER: readonly import('@platform/ai/product-tools/capabilityTypes').CapabilityDomain[] = [
   'query',
@@ -120,29 +101,6 @@ export type IntelligenceAgentToolHandlerDeps = {
   changeLog?: AgentChangeLog
 }
 
-type HandlerFactoryDeps = {
-  newsMaterials?: (itemId: string) => import('@capabilities/intelligence').NewsMaterialReadResult
-  jobRuntime: JobRuntime
-  intelligenceModule: IntelligenceModule
-  getAppLanguage: () => Promise<AppLanguage>
-  adapterHandlers: ReadonlyMap<string, ProductAgentToolHandlerRegistration>
-  writeDeps: WriteHandlerDeps
-}
-
-type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
-
-/**
- * The closed mapping from capability id to product code (design 152 §2.1).
- *
- * `Record<CapabilityId, HandlerFactory>` is the compile-time half of the anti-drift mechanism: a
- * capability without a factory, or a factory without a capability, is a type error. The ten
- * pre-existing adapters are collected from `registerIntelligenceProductTools` rather than rewritten,
- * so their own tests keep covering them.
- */
-const handlerFactories: Record<CapabilityId, HandlerFactory> = {
-  get_agent_roster: read(handleAgentRoster)
-}
-
 /** A capability without a handler binding cannot be registered at all. */
 export function assertCapabilityRegistration(
   capability: Pick<IntelligenceAgentCapability, 'id' | 'handlerId'>
@@ -153,17 +111,17 @@ export function assertCapabilityRegistration(
 }
 
 export function registerIntelligenceAgentToolHandlers(
-  register: (registration: ProductAgentToolHandlerRegistration) => void,
+  _register: (registration: ProductAgentToolHandlerRegistration) => void,
   deps: IntelligenceAgentToolHandlerDeps
 ): void {
   const getAppLanguage = deps.getAppLanguage ?? (async () => 'zh-CN' as const)
 
-  const adapterHandlers = new Map<string, ProductAgentToolHandlerRegistration>()
-  registerIntelligenceProductTools(
-    (registration) => adapterHandlers.set(registration.handlerId, registration),
-    deps.jobRuntime,
-    deps.intelligenceModule
-  )
+  setMarketAnalysisContextToolReader(async (input) =>
+    buildMarketAnalysisContext(input as MarketAnalysisContextInput, deps.intelligenceModule.publicQueryService))
+  setPlatformAgentRosterSources({
+    roles: allAgentRoles,
+    catalog: allIntelligenceAgentCapabilities
+  })
 
   // One audit store per registration, opened on the first write that needs it rather than at boot.
   let openedChangeLog: AgentChangeLog | undefined
@@ -333,60 +291,5 @@ export function registerIntelligenceAgentToolHandlers(
     getAppLanguage,
     domainOrder: DOMAIN_ORDER,
     capabilities: () => allIntelligenceAgentCapabilities
-  })
-
-  const registeredHandlerIds = new Set<string>()
-  for (const capability of intelligenceAgentCapabilities) {
-    assertCapabilityRegistration(capability)
-    if (registeredHandlerIds.has(capability.handlerId)) {
-      throw new Error(`Duplicate handlerId declared for capability "${capability.id}".`)
-    }
-    const factory = handlerFactories[capability.id]
-    if (!factory) {
-      throw new Error(`No handler factory for capability "${capability.id}".`)
-    }
-    const guarded: GuardedHandler = wrapProductToolHandler({
-      capability,
-      handle: factory({ ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps })
-    })
-    if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
-      throw new Error(`Capability "${capability.id}" produced an unguarded handler.`)
-    }
-    registeredHandlerIds.add(capability.handlerId)
-    register({
-      productId: PRODUCT_ID,
-      handlerId: capability.handlerId,
-      handle: guarded.handle
-    })
-  }
-}
-
-function adapter(handlerId: string): HandlerFactory {
-  return ({ adapterHandlers }) => {
-    const registration = adapterHandlers.get(handlerId)
-    if (!registration) {
-      throw new Error(`No product handler adapter registered for "${handlerId}".`)
-    }
-    return registration.handle
-  }
-}
-
-function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown>): HandlerFactory {
-  return (deps) => (input) =>
-    handle(input, {
-      jobRuntime: deps.jobRuntime,
-      intelligenceModule: deps.intelligenceModule,
-      ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }),
-      getAppLanguage: deps.getAppLanguage,
-      macroCalendarOps: deps.writeDeps.macroCalendarOps,
-      crossAssetOps: deps.writeDeps.crossAssetOps
-    })
-}
-
-function handleAgentRoster(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handlePlatformGetAgentRoster(input, {
-    getAppLanguage: deps.getAppLanguage,
-    roles: allAgentRoles,
-    catalog: allIntelligenceAgentCapabilities
   })
 }
