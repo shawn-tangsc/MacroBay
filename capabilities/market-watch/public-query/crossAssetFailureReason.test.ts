@@ -29,7 +29,7 @@ describe('cross-asset failure reasons', () => {
   it('keeps the service from folding a failure back into a bare undefined', () => {
     // A bare `catch { return undefined }` is how this bug started: the reader gets nothing and no
     // reason. Any new outlet must record its reason first.
-    const source = readFileSync('products/market-intelligence/service/intelligence/public-query/publicQueryService.ts', 'utf8')
+    const source = readFileSync('products/market-intelligence/public-query/publicQueryService.ts', 'utf8')
     // The cross-asset outlet specifically: from its method to its setter. The macro snapshots keep
     // their folding for now and are recorded as the same class of problem, to be named when the
     // maintenance rule is announced.
