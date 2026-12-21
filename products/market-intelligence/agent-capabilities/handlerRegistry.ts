@@ -65,9 +65,12 @@ import {
 } from '@capabilities/market-watch'
 import { setCapitalConditionsToolReader } from '@capabilities/funds-ledger'
 import {
+  handleQuerySentimentSeries,
+  handleQuerySentimentSnapshot,
   setFearGreedSnapshotToolReader,
   setSentimentOptionsCardTimeZoneReader,
-  setSentimentOptionsCardToolReader
+  setSentimentOptionsCardToolReader,
+  setSentimentQueryToolPort
 } from '@capabilities/sentiment'
 import {
   setFundingRateHistoryToolReader,
@@ -118,8 +121,8 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
   search_release_value: read(handleSearchReleaseValue),
   explain_figure: adapter('market-intelligence.explain-figure'),
-  query_sentiment_snapshot: adapter('market-intelligence.query-sentiment-snapshot'),
-  query_sentiment_series: adapter('market-intelligence.query-sentiment-series'),
+  query_sentiment_snapshot: read(handleQuerySentimentSnapshot),
+  query_sentiment_series: read(handleQuerySentimentSeries),
   query_related_events: adapter('market-intelligence.query-related-events'),
   query_impact_timeline: adapter('market-intelligence.query-impact-timeline'),
   get_evidence_excerpt: adapter('market-intelligence.get-evidence-excerpt'),
@@ -205,6 +208,12 @@ export function registerIntelligenceAgentToolHandlers(
   setSentimentOptionsCardToolReader(input =>
     getPublicQuery().querySentimentOptionsCard(input as Parameters<IntelligenceModule['publicQueryService']['querySentimentOptionsCard']>[0]))
   setSentimentOptionsCardTimeZoneReader(currentReaderTimeZone)
+  setSentimentQueryToolPort({
+    querySentimentSnapshot: (input) => getPublicQuery().querySentimentSnapshot(
+      input as Parameters<IntelligenceModule['publicQueryService']['querySentimentSnapshot']>[0]),
+    querySentimentSeries: (input) => getPublicQuery().querySentimentSeries(
+      input as Parameters<IntelligenceModule['publicQueryService']['querySentimentSeries']>[0])
+  })
   setFundingRateHistoryToolReader(input =>
     getPublicQuery().queryFundingRateHistory(input as Parameters<IntelligenceModule['publicQueryService']['queryFundingRateHistory']>[0]))
   setOpenInterestHistoryToolReader(input =>

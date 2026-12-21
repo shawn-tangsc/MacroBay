@@ -26,6 +26,7 @@ import {
   crossAssetSnapshotTool,
   marketAnalysisContextTool
 } from '@capabilities/market-watch'
+import { sentimentQueryAgentCapabilities } from '@capabilities/sentiment'
 import { rosterCapabilities } from './rosterCapability'
 import {
   describeCapabilitiesInputSchema,
@@ -94,32 +95,7 @@ const operateMacroCalendarCapability = requireDeclaredCapability(eventWatchCalen
 export const intelligenceAgentCapabilities = [
   marketAnalysisContextCapability,
   explainFigureCapability,
-  {
-    id: 'query_sentiment_snapshot',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '情绪快照查询', 'en-US': 'Sentiment snapshot' },
-    description:
-      'Query sentiment snapshot visible at a historical asOf timestamp. The answer is bounded by asOf and never includes data detected later; missing source coverage is reported as a caveat, not filled in.',
-    inputSchema: marketIntelligenceTimeBoundInputSchema,
-    outputSchema: marketIntelligenceQueryOutputSchema,
-    handlerId: 'market-intelligence.query-sentiment-snapshot',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'query_sentiment_series',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '情绪序列查询', 'en-US': 'Sentiment series' },
-    description:
-      'Query sentiment series visible at a historical asOf timestamp. Gaps mean the series could not answer that window; they are not zero values.',
-    inputSchema: marketIntelligenceTimeBoundInputSchema,
-    outputSchema: marketIntelligenceQueryOutputSchema,
-    handlerId: 'market-intelligence.query-sentiment-series',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
+  ...sentimentQueryAgentCapabilities,
   {
     id: 'query_related_events',
     domain: 'query',

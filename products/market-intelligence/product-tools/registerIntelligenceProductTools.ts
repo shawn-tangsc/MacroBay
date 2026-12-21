@@ -41,18 +41,6 @@ export function registerIntelligenceProductTools(
 
   register({
     productId: PRODUCT_ID,
-    handlerId: 'market-intelligence.query-sentiment-snapshot',
-    handle: async (input) => publicQueryService().querySentimentSnapshot(asTimeBoundInput(input))
-  })
-
-  register({
-    productId: PRODUCT_ID,
-    handlerId: 'market-intelligence.query-sentiment-series',
-    handle: async (input) => publicQueryService().querySentimentSeries(asTimeBoundInput(input))
-  })
-
-  register({
-    productId: PRODUCT_ID,
     handlerId: 'market-intelligence.query-related-events',
     handle: async (input) => publicQueryService().queryRelatedEvents(asTimeBoundInput(input))
   })

@@ -61,8 +61,6 @@ describe('registerIntelligenceProductTools', () => {
   it('delegates each handler to the public query service', async () => {
     const registrations = captureRegistrations(moduleUnderTest)
 
-    await callTool(registrations, 'market-intelligence.query-sentiment-snapshot', { asOf: '2026-07-08T10:00:00.000Z' })
-    await callTool(registrations, 'market-intelligence.query-sentiment-series', { asOf: '2026-07-08T10:00:00.000Z' })
     await callTool(registrations, 'market-intelligence.query-related-events', { asOf: '2026-07-08T10:00:00.000Z' })
     await callTool(registrations, 'market-intelligence.query-impact-timeline', { asOf: '2026-07-08T10:00:00.000Z' })
     await callTool(registrations, 'market-intelligence.get-source-health', { asOf: '2026-07-08T10:00:00.000Z' })
@@ -71,9 +69,6 @@ describe('registerIntelligenceProductTools', () => {
       itemId: 'item-1'
     })
 
-    expect(mockPublicQueryService.querySentimentSnapshot).toHaveBeenCalledWith({
-      asOf: '2026-07-08T10:00:00.000Z'
-    })
     expect(mockPublicQueryService.getSourceHealth).toHaveBeenCalledWith({
       asOf: '2026-07-08T10:00:00.000Z'
     })
