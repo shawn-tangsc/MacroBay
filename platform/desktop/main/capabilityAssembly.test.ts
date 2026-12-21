@@ -80,6 +80,18 @@ describe('capability assembly runtime', () => {
     ])
   })
 
+  it('fails closed when an ipc channel is outside product.serviceRoutes or duplicated', () => {
+    const assembly = createCapabilityAssembly([
+      { capabilityId: 'alpha', ipcChannels: ['demo.read', 'demo.missing'], jobIds: ['demo.job'] },
+      { capabilityId: 'beta', ipcChannels: ['demo.read'], jobIds: ['demo.job'] }
+    ], [])
+    expect(assembly.validate(['alpha', 'beta'], ['demo.read'])).toEqual([
+      { code: 'ipc-channel-outside-routes', capabilityId: 'alpha', channel: 'demo.missing' },
+      { code: 'duplicate-ipc-channel', capabilityId: 'beta', channel: 'demo.read' },
+      { code: 'duplicate-job-id', capabilityId: 'beta', jobId: 'demo.job' }
+    ])
+  })
+
   it('registers all generated read ports into the registry', async () => {
     const seen = vi.fn()
     const assembly = createCapabilityAssembly([

@@ -10,6 +10,8 @@ export type CapabilityAssemblyEntry = Readonly<{
   capabilityId: string
   kind?: 'common'
   reads?: readonly string[]
+  jobIds?: readonly string[]
+  ipcChannels?: readonly string[]
   configureRuntime?: CapabilityRuntimeConfigurator
 }>
 

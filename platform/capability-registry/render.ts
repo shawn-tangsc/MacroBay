@@ -366,9 +366,15 @@ export function renderCapabilityAssemblyFile(entries: readonly DiscoveredCapabil
   const rows: string[] = []
   for (const { capabilityId, manifest } of entries) {
     const runtime = manifest.runtime?.configure
+    const ipcDeclarations = manifest.ipc === undefined ? [] : Array.isArray(manifest.ipc) ? manifest.ipc : [manifest.ipc]
+    const ipcChannels = ipcDeclarations.flatMap((declaration) =>
+      declaration.methods ?? (declaration.channel === undefined ? [] : [declaration.channel]))
+    const jobIds = (manifest.jobs ?? []).map((job) => job.id)
     const extra = [
       manifest.kind === 'common' ? `kind: 'common'` : undefined,
-      manifest.runtime?.reads === undefined ? undefined : `reads: ${JSON.stringify(manifest.runtime.reads)}`
+      manifest.runtime?.reads === undefined ? undefined : `reads: ${JSON.stringify(manifest.runtime.reads)}`,
+      jobIds.length === 0 ? undefined : `jobIds: ${JSON.stringify(jobIds)}`,
+      ipcChannels.length === 0 ? undefined : `ipcChannels: ${JSON.stringify(ipcChannels)}`
     ].filter((value): value is string => value !== undefined)
     if (runtime === undefined) {
       rows.push(`  { capabilityId: ${JSON.stringify(capabilityId)}${extra.length === 0 ? '' : `, ${extra.join(', ')}`} }`)

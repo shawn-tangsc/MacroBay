@@ -124,10 +124,14 @@ export function capabilityProductViolations(
     )
     // 生成注册表里的 jobs[].id 是各能力 manifest 的声明投影，迁移期仍旧带产品前缀；
     // 只豁免 `"id": "<namespace>.<suffix>"` 这一形，生成物外的源码仍按原口径。
-    const scanned = (path === 'capabilities/generated/capabilityRegistry.ts'
-      || path === 'capabilities/generated/capabilityJobs.ts')
+    const generatedDeclarations = path === 'capabilities/generated/capabilityRegistry.ts'
+      || path === 'capabilities/generated/capabilityJobs.ts'
+    const generatedAssembly = path === 'capabilities/generated/capabilityAssembly.ts'
+    const scanned = generatedDeclarations
       ? sanctionedJobIds.replace(/"id":\s*"[a-z0-9-]+\.[A-Za-z0-9_-]+"/gu, '"id": "<job-id>"')
-      : sanctionedJobIds
+      : generatedAssembly
+        ? sanctionedJobIds.replace(/"[a-z0-9-]+\.[A-Za-z0-9_.:-]+"/gu, '"<declared-id>"')
+        : sanctionedJobIds
     for (const token of tokens) {
       if (tokenPattern(token).test(scanned)) offenders.push(`${path} names the product token "${token}"`)
     }

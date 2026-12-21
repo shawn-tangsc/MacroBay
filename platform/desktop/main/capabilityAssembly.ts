@@ -52,22 +52,29 @@ export type CapabilityAssemblyFailure =
   | Readonly<{ code: 'unknown-capability'; capabilityId: string }>
   | Readonly<{ code: 'read-port-missing'; capabilityId: string; target: string }>
   | Readonly<{ code: 'read-capability-disabled'; capabilityId: string; target: string }>
+  | Readonly<{ code: 'ipc-channel-outside-routes'; capabilityId: string; channel: string }>
+  | Readonly<{ code: 'duplicate-ipc-channel'; capabilityId: string; channel: string }>
+  | Readonly<{ code: 'duplicate-job-id'; capabilityId: string; jobId: string }>
 
 export type CapabilityAssemblyInstance = Readonly<{
-  validate: (enabled: readonly string[]) => readonly CapabilityAssemblyFailure[]
-  configure: (enabled: readonly string[], ports: Omit<CapabilityRuntimePorts, 'readPorts'>) => Promise<CapabilityRuntimeLifecycle>
+  validate: (enabled: readonly string[], serviceRoutes?: readonly string[]) => readonly CapabilityAssemblyFailure[]
+  configure: (enabled: readonly string[], ports: Omit<CapabilityRuntimePorts, 'readPorts'>, serviceRoutes?: readonly string[]) => Promise<CapabilityRuntimeLifecycle>
 }>
 
 function validate(
   enabled: readonly string[],
   entries: readonly CapabilityAssemblyEntryWithRuntime[],
-  readPortIds: ReadonlySet<string>
+  readPortIds: ReadonlySet<string>,
+  serviceRoutes?: readonly string[]
 ): readonly CapabilityAssemblyFailure[] {
   const failures: CapabilityAssemblyFailure[] = []
   const enabledSet = new Set(enabled)
+  const routes = serviceRoutes === undefined ? undefined : new Set(serviceRoutes)
   for (const id of enabled) {
     if (!entries.some((entry) => entry.capabilityId === id)) failures.push({ code: 'unknown-capability', capabilityId: id })
   }
+  const seenChannels = new Set<string>()
+  const seenJobs = new Set<string>()
   for (const entry of entries) {
     if (!enabledSet.has(entry.capabilityId) && entry.kind !== 'common') continue
     for (const target of entry.reads ?? []) {
@@ -75,6 +82,15 @@ function validate(
         failures.push({ code: 'read-capability-disabled', capabilityId: entry.capabilityId, target })
       }
       if (!readPortIds.has(target)) failures.push({ code: 'read-port-missing', capabilityId: entry.capabilityId, target })
+    }
+    for (const channel of entry.ipcChannels ?? []) {
+      if (routes !== undefined && !routes.has(channel)) failures.push({ code: 'ipc-channel-outside-routes', capabilityId: entry.capabilityId, channel })
+      if (seenChannels.has(channel)) failures.push({ code: 'duplicate-ipc-channel', capabilityId: entry.capabilityId, channel })
+      seenChannels.add(channel)
+    }
+    for (const jobId of entry.jobIds ?? []) {
+      if (seenJobs.has(jobId)) failures.push({ code: 'duplicate-job-id', capabilityId: entry.capabilityId, jobId })
+      seenJobs.add(jobId)
     }
   }
   return failures
@@ -91,9 +107,9 @@ export function createCapabilityAssembly(
   const readPortMap = new Map(readPortEntries.map((entry) => [entry.capabilityId, entry.readPorts]))
   const readPortIds = new Set(readPortMap.keys())
   return {
-    validate: (enabled) => validate(enabled, entries, readPortIds),
-    async configure(enabled, ports) {
-      const failures = validate(enabled, entries, readPortIds)
+    validate: (enabled, serviceRoutes) => validate(enabled, entries, readPortIds, serviceRoutes),
+    async configure(enabled, ports, serviceRoutes) {
+      const failures = validate(enabled, entries, readPortIds, serviceRoutes)
       if (failures.length > 0) {
         throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
       }
