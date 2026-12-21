@@ -3,11 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  OPTIONS_EXPIRY_WRITE_PORT_UNREGISTERED_CODE,
-  resetOptionsExpiryWritePortForTests
-} from '../contracts/optionsExpiryWritePort'
-
 import { wireOptionSkew } from './optionSkewWiring'
 
 const PRODUCT_ID = 'demo-product'
@@ -120,17 +115,4 @@ describe('option skew wiring: startup catch-up', () => {
     expect(jobRuntime.enqueueManual).not.toHaveBeenCalled()
   })
 
-  it('throws at assembly when the options-expiry write port is unbound (never silently drops snapshots)', () => {
-    resetOptionsExpiryWritePortForTests()
-    expect(() => wireOptionSkew({
-      productId: PRODUCT_ID,
-      jobId: JOB_ID,
-      jobRuntime: jobRuntimeStub() as never,
-      platformFetch: unusedFetch,
-      dataDir: '/tmp/option-skew-unbound',
-      database: {} as never,
-      isEnabled: async () => true,
-      onReady: () => undefined
-    })).toThrow(OPTIONS_EXPIRY_WRITE_PORT_UNREGISTERED_CODE)
-  })
 })

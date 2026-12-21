@@ -12,7 +12,14 @@ import { createDvolPointStore } from '../store/deribitDvolStore'
 import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewStoreRead } from '../store/optionSkewPointStore'
 import { EMPTY_OPTION_SKEW_STORE } from '../option-skew/optionSkewPolicy'
 import { EMPTY_DVOL_STORE } from '../store/deribitDvolStore'
-import { optionsExpiryWritePort } from '../contracts/optionsExpiryWritePort'
+import {
+  optionsExpirySnapshotPolicy,
+  purgeOptionsExpiryDays,
+  purgeOptionsExpirySnapshots,
+  writeOptionsExpiryMonthSchedule,
+  writeOptionsExpiryRound,
+  writeOptionsExpirySnapshots
+} from '@capabilities/event-watch'
 
 /**
  * 期权偏斜采集的**唯一装配点**：创建存储与运行时，把读口接给公开查询、把探针接给「测试连接」。
@@ -94,7 +101,14 @@ export function wireOptionSkew(deps: OptionSkewWiringDeps): OptionSkewWiring {
     ...(deps.log === undefined ? {} : {
       log: (entry) => deps.log?.(entry.level, 'option-skew.round', { message: entry.message })
     }),
-    ...(deps.database === undefined ? {} : { expirySnapshots: optionsExpiryWritePort(deps.database) })
+    ...(deps.database === undefined ? {} : {
+      expirySnapshots: {
+        write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
+        writeDays: (rows, round) => writeOptionsExpiryRound(deps.database!, rows, round, optionsExpirySnapshotPolicy.sourceId),
+        writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(deps.database!, months, observedAt, optionsExpirySnapshotPolicy.sourceId),
+        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today) + purgeOptionsExpiryDays(deps.database!, today)
+      }
+    })
   })
   // 两份存储各自 load：DVOL 那份读坏了不影响偏斜启动（读取口回 unavailable，不回空序列）。
   const ready = Promise.all([store.load(), dvolStore.load().catch(() => undefined)])

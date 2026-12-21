@@ -28,7 +28,6 @@ import {
 import { parseAlternativeFearGreedPayload } from '@capabilities/sentiment'
 import { parseBinanceSpotMarketPayload, parseCoingeckoGlobalPayload } from '@capabilities/market-watch'
 import { installLegacyCalendarPorts } from './calendarPortBindings'
-import { registerLegacyOptionsExpiryWritePort } from './optionSkewPortBindings'
 
 const MACRO_POLLING_INTERVAL_SEC: Readonly<Record<IntelligenceCollectionPreset, number | undefined>> = Object.freeze({
   manual: undefined,
@@ -90,4 +89,3 @@ export function installLegacyDataSourcePorts(): void {
 
 installLegacyDataSourcePorts()
 installLegacyCalendarPorts()
-registerLegacyOptionsExpiryWritePort()

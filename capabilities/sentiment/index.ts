@@ -41,9 +41,6 @@ export {
 export * from './contracts'
 export * from './option-skew/optionSkewPolicy'
 export { OPTION_SKEW_COLLECT_JOB_ID } from './option-skew/optionSkewJobId'
-export {
-  registerOptionSkewLegacyWritePort, type OptionSkewLegacyWriteBinding
-} from './application/optionSkewPortBindings'
 export * from './store/optionSkewPointStore'
 export { createDeribitDvolClient } from './option-skew/deribitDvolClient'
 export {

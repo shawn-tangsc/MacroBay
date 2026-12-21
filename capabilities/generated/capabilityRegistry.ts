@@ -1104,7 +1104,8 @@ export const capabilityRegistry = [
       "dependsOn": [
         "market-watch",
         "derivatives",
-        "funds-ledger"
+        "funds-ledger",
+        "event-watch"
       ],
       "settings": [
         {

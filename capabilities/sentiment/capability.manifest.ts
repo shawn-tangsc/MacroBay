@@ -75,7 +75,7 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
    * market-watch（价格窗口/背离）、derivatives（资金费率与持仓）、funds-ledger（稳定币与 ETF 净流）。
    * briefing 仍按迁移期存量。
    */
-  dependsOn: Object.freeze(['market-watch', 'derivatives', 'funds-ledger']),
+  dependsOn: Object.freeze(['market-watch', 'derivatives', 'funds-ledger', 'event-watch']),
   agents: sentimentAgentDeclarations,
   sources: sentimentSourceEntries,
   settings: Object.freeze([
