@@ -5,7 +5,7 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import { createAnalysisRunHousekeeping as createBase } from '@platform/ai/analysis-run/run/analysisRunHousekeeping'
 
-import type { AnalysisRunModelRef, AnalysisRunService } from '../analysis-runtime/analysisLines'
+import type { AnalysisRunModelRef, AnalysisRunService } from '../service/intelligence/analysis-runtime/analysisLines'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 
 /**

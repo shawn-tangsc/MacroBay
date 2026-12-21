@@ -41,7 +41,7 @@
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingService.ts": 465,
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingValidation.ts": 498,
   "products/market-intelligence/service/intelligence/intelligenceModule.ts": 638,
-  "products/market-intelligence/service/intelligence/jobs/registerMarketAnalysisRuntime.ts": 674,
+  "products/market-intelligence/jobs/registerMarketAnalysisRuntime.ts": 674,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts": 481,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextQuery.ts": 301,
   "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950

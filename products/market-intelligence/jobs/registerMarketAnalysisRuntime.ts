@@ -9,22 +9,22 @@ import type {
 import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { regimeVerificationObservationOf } from '@capabilities/market-watch'
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '@capabilities/market-watch'
-import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
-import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { MarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
-import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
+import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../service/intelligence/analysis-runtime/analysisSignificanceGate'
 import { createAnalysisSlotTick, type SessionSlotInstant } from '@capabilities/market-open'
-import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { resolveTriggerKey, type AnalysisTriggerSource } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'
-import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
-import { createEventGroupService } from '../analysis-runtime/eventGroupService'
+import { createAnalysisRunService } from '../service/intelligence/analysis-runtime/analysisLines'
+import { createEventGroupService } from '../service/intelligence/analysis-runtime/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDeps'
-import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
-import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../../../notifications/analysisConclusionManualSend'
+import type { AnalysisRuntimeDeps } from '../service/intelligence/analysis-runtime/analysisRuntimeDeps'
+import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../service/intelligence/analysis-runtime/analysisRuntime'
+import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../notifications/analysisConclusionManualSend'
 import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
@@ -34,7 +34,7 @@ import { createCalendarReleaseAnalysisEnqueue } from '@capabilities/event-watch'
 import { calendarReleaseRunOutcome } from '@capabilities/event-watch'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '@capabilities/intelligence'
-import { prepareMarketAnalysisSnapshot } from '../analysis-runtime/analysisSnapshotPreparation'
+import { prepareMarketAnalysisSnapshot } from '../service/intelligence/analysis-runtime/analysisSnapshotPreparation'
 import { createRuntimeNewsItemReader } from '@capabilities/intelligence'
 import { createNewsInterpretationGroupEnsurer } from '@capabilities/intelligence'
 import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
@@ -42,7 +42,7 @@ import { newsInterpretationPreparationPorts } from './newsInterpretationPreparat
 import { ensureBodyOf, type NewsBodyEnrichment } from '@capabilities/intelligence'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
-import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
+import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../contracts/marketAnalysisIpcContracts'
 import { toNewsLanguage } from '@capabilities/intelligence'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import type { SignalsQueuedNotice } from '@capabilities/intelligence'
@@ -130,7 +130,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 判读推送门槛读口（评分侧 GDELT 三字段，装配根包 store）；缺省＝不知道→不推并留诊断。 */
-  newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('../service/intelligence/analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
   newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /** 殿详情量级三字段读口（评分库 scoring_json）；缺省＝不知道，整块缺席、不回落 strength。 */

@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 
-import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '@capabilities/data-sources'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
 import { sourceCollectionActorOf, beginSourceCollectionStreamLine } from './sourceCollectionStreamLine'
 import { beginCalendarCollectionStreamLine, resetHallStreamLanguageForTests } from '@capabilities/event-watch'
-import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
 
 /** 产品装配原先的注入壳：源名走产品文案表，流水行走采集底座。 */
 const beginCalendarStream = (sourceId: string) => beginCalendarCollectionStreamLine(sourceId, {

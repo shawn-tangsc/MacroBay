@@ -7,7 +7,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { buildEtfFlowAnomalySignal } from '@capabilities/funds-ledger/browser'
 import { notifyEtfFlowAnomalySignals } from '@capabilities/funds-ledger'
 import { notifyManualAnalysisFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
-import { manualFailureNotifierBindings } from './jobs/analysisReleaseNoticeWiring'
+import { manualFailureNotifierBindings } from '../../jobs/analysisReleaseNoticeWiring'
 import { notifySourceIssueForSource } from '../../application/sourceIssueNotifier'
 import { notifyDailyBriefing } from '@capabilities/briefing'
 

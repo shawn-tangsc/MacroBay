@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
 import { analysisModuleGates } from './analysisModuleGates'
-import { queuedReasonCodeOf } from '../jobs/requestSignalAnalysis'
+import { queuedReasonCodeOf } from '../../../jobs/requestSignalAnalysis'
 import {
   decideNewsSentimentEscalation,
   decideNewsSentimentTrigger,

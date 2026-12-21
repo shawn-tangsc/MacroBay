@@ -21,7 +21,7 @@ import { beginCalendarCollectionStreamLine } from '@capabilities/event-watch'
 import { notificationAuthorOf } from '../productNotifications'
 import { calendarTableNotificationSentence as calendarNotificationSentence } from '@capabilities/event-watch'
 import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
-import { beginSourceCollectionStreamLine } from '../service/intelligence/jobs/sourceCollectionStreamLine'
+import { beginSourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
 
 export function installLegacyCalendarPorts(): void {
   registerCalendarNotifyPort({

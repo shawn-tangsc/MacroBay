@@ -9,7 +9,7 @@ import {
   type PanelId
 } from '@capabilities/data-sources'
 
-import {getSource } from '../application/providerRegistry'
+import {getSource } from '../service/intelligence/application/providerRegistry'
 import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { CALENDAR_EVENT_REMINDER_JOB_ID } from '@capabilities/event-watch/browser'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'

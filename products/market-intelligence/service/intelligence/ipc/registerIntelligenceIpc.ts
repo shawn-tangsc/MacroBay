@@ -17,7 +17,7 @@ import {
 import { createMarketEventJsonStorage, createMarketEventStore } from '@capabilities/event-watch'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import { buildSourceCoverage } from '../../../application/intelligenceSourceCoverage'
-import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
+import { enqueueIntelligencePipelineJobs } from '../../../jobs/enqueueIntelligencePipelineJobs'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'

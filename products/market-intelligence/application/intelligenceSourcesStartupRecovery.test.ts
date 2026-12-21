@@ -9,7 +9,7 @@ import { createDefaultSourceProfile } from '../service/intelligence/application/
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { registerIntelligenceJobs } from '../service/intelligence/jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'

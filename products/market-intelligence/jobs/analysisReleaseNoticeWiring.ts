@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createAnalysisConclusionNotifier } from '../../../notifications/analysisConclusionNotifier'
+import { createAnalysisConclusionNotifier } from '../notifications/analysisConclusionNotifier'
 import { pushDiagnosticToAnalysisLog } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { createManualFailureNotice, type ManualFailureNotifierBindings } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 
@@ -10,9 +10,9 @@ import {
   ACKNOWLEDGE_ACTION_KEY, ANALYSIS_CHECK_MODEL_ACTION_KEY, ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY,
   ANALYSIS_NOTIFICATION_EVENT_IDS, ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY,
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
-} from '../../../catalogs/notificationEventKeys'
+} from '../catalogs/notificationEventKeys'
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 
@@ -112,7 +112,7 @@ export function createAnalysisNoticeDeps(input: Readonly<{
    * 判读推送的门槛读口（评分侧量级，用户 2026-12-13）：只转手，工厂这里不建库、不缓存。
    * 装配根注入 `readNewsMagnitudeOf(store, …)` 包出来的那一个。
    */
-  newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('../service/intelligence/analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
 }>) {
   return {
     ...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),

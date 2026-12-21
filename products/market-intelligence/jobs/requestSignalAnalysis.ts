@@ -22,8 +22,8 @@ import {
   type SignalGroupMergeKeyRules
 } from '@platform/ai/analysis-run/run/requestSignalAnalysis'
 
-import { eventGroupPolicy } from '../analysis-runtime/eventGroupService'
-import { phaseForSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { eventGroupPolicy } from '../service/intelligence/analysis-runtime/eventGroupService'
+import { phaseForSignalTriggerKey } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
 import { signalRevisionPolicy } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSignalRunRetryPolicy'
 import { interpretationKindForGroup } from '@platform/ai/analysis-run/run/interpretationKind'

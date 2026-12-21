@@ -10,7 +10,7 @@ import {
   type RawRecordRecoveryRegistration
 } from '@capabilities/data-sources'
 
-import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { enqueueIntelligencePipelineJobs } from './enqueueIntelligencePipelineJobs'
 
 const PRODUCT_ID = 'market-intelligence'

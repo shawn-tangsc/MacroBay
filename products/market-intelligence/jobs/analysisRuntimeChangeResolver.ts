@@ -17,8 +17,8 @@ import {
   type ChangeResolution as PlatformChangeResolution
 } from '@platform/ai/analysis-run/run/analysisRuntimeChangeResolver'
 
-import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
-import type { AnalysisChange } from '../analysis-runtime/eventGroupService'
+import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { AnalysisChange } from '../service/intelligence/analysis-runtime/eventGroupService'
 import { resolveItemDomain } from './analysisRuntimePayload'
 
 export type ChangeIntent = PlatformChangeIntent
