@@ -38,7 +38,7 @@ export function sourceAgentIdOfRun(
 }
 import type { AnalysisLine } from './analysisLines'
 import { repairableRejection } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
-import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from './analysisOutputValidator'
+import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from '@capabilities/market-open'
 import {
   buildAnalysisSummary as platformBuildAnalysisSummary,
   buildPredictionRecords as platformBuildPredictionRecords,

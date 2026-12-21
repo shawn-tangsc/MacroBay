@@ -17,7 +17,7 @@ import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, sett
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { withFearGreedWork } from '@capabilities/sentiment'
-import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
+import { formatUnsafeOutputRedaction } from '@capabilities/market-open'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'

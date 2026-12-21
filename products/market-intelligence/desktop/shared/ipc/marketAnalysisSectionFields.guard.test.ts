@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { validateAnalysisModelOutput } from '../../../catalogs/analysisOutputValidator'
+import { validateAnalysisModelOutput } from '@capabilities/market-open'
 import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { sanitizeSummary } from './marketAnalysisTimelineSanitizers'
 

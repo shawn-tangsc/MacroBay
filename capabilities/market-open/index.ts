@@ -99,3 +99,5 @@ export {
 export { validateSessionOpenOutput } from './analysis/sessionOpenValidate'
 export { marketOpenSessionSlotChangeHash } from './analysis/sessionSlotSignificance'
 export { buildSessionOpenWorkRecord } from './analysis/sessionOpenWorkRecord'
+
+export * from './analysis/analysisOutputValidator'
