@@ -140,7 +140,7 @@ function runtimeOf(reads: GoldenInput['snapshotReads']) {
       get: <T = unknown>(id: string): T | undefined => {
         if (id === 'sentiment') return { queryFearGreedSnapshot, querySentimentOptionsCard } as T
         if (id === 'market-watch') return { queryCrossAssetSnapshot } as T
-        if (id === 'derivatives') return funding as T
+        if (id === 'derivatives') return { funding } as T
         if (id === 'funds-ledger') return { queryCapitalConditionsSnapshot } as T
         if (id === 'intelligence' && reads.sourceHealth !== null) {
           return { getSourceHealth: async () => reads.sourceHealth } as T

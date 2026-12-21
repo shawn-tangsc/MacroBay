@@ -146,9 +146,11 @@ describe('sentiment analysis hook contribution', () => {
           if (id === 'market-watch') return { queryCrossAssetSnapshot: async () => undefined } as T
           if (id === 'derivatives') {
             return {
-              queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
-              queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
-              hasFuturesCrowding: () => false
+              funding: {
+                queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
+                queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
+                hasFuturesCrowding: () => false
+              }
             } as T
           }
           if (id === 'funds-ledger') {

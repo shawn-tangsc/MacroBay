@@ -100,6 +100,7 @@ type MarketWatchReadPort = Readonly<{
 type FundsLedgerReadPort = Readonly<{
   queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
 }>
+type DerivativesReadPort = Readonly<{ funding: FundingDomainQueryService }>
 type SourceHealthEvidenceRef = Readonly<{
   evidenceRefId: string
   sourceId: string
@@ -123,7 +124,7 @@ type SourceHealthReadPort = Readonly<{
 /** 统一端口下的跨能力读法：每次调用时 `readPorts.get(...)` 取，不静态 import 别的能力。 */
 function unifiedReads(readPorts: CapabilityRuntimePorts['readPorts']): SentimentReadPorts {
   const marketWatch = (): MarketWatchReadPort | undefined => readPorts.get<MarketWatchReadPort>('market-watch')
-  const funding = (): FundingDomainQueryService | undefined => readPorts.get<FundingDomainQueryService>('derivatives')
+  const funding = (): FundingDomainQueryService | undefined => readPorts.get<DerivativesReadPort>('derivatives')?.funding
   const intelligence = (): SourceHealthReadPort | undefined => readPorts.get<SourceHealthReadPort>('intelligence')
   return {
     queryFearGreedSnapshot: async (input) => {

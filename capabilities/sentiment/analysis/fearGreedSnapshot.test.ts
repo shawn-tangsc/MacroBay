@@ -86,7 +86,7 @@ function capital(): CapitalConditionsSnapshotResult {
   }
 }
 
-function runtime(): SentimentRuntimePorts {
+function runtime(derivativesPort: unknown = undefined): SentimentRuntimePorts {
   const queryFearGreedSnapshot = async () => ({
     state: 'available' as const, asOf: AS_OF, score: 29, bucket: 'fear' as const, observedAt: dayInstant(DAY)
   })
@@ -107,7 +107,7 @@ function runtime(): SentimentRuntimePorts {
       get: <T = unknown>(id: string): T | undefined => {
         if (id === 'sentiment') return { queryFearGreedSnapshot, querySentimentOptionsCard } as T
         if (id === 'market-watch') return { queryCrossAssetSnapshot } as T
-        if (id === 'derivatives') return funding as T
+        if (id === 'derivatives') return (derivativesPort ?? { funding }) as T
         if (id === 'funds-ledger') return { queryCapitalConditionsSnapshot } as T
         return undefined
       }
@@ -180,5 +180,31 @@ describe('buildFearGreedSnapshot', () => {
       caveats: snapshot.caveats,
       evidenceRefs: snapshot.evidenceRefs
     }))
+  })
+
+  it('reads derivatives funding through the nested { funding } read-port object', async () => {
+    configureSentimentRuntime(runtime({
+      funding: {
+        queryFundingRateHistory: async () => ({
+          state: 'available' as const,
+          asOf: AS_OF,
+          btc: [{ observedAt: '2026-11-28T00:00:00.000Z', ratePercent: 0.0125 }],
+          eth: []
+        }),
+        queryOpenInterestHistory: async () => ({
+          state: 'unavailable' as const,
+          failureCode: 'open-interest-history-query-unavailable' as const
+        }),
+        hasFuturesCrowding: () => false
+      }
+    }))
+    const snapshot = await buildFearGreedSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
+
+    expect(snapshot.missingDomains).not.toContain('funding')
+    expect(snapshot.facts.filter(entry => entry.domain === 'funding')).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        domain: 'funding', subject: 'BTC', metric: 'funding-rate-percent', value: 0.0125, unit: 'percent'
+      })
+    ]))
   })
 })
