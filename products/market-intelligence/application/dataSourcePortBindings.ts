@@ -26,8 +26,8 @@ import {
   resolveMacroMetricFetchTargets
 } from '@capabilities/macro-research'
 import { parseAlternativeFearGreedPayload } from '@capabilities/sentiment'
+import { installLegacyCalendarPorts } from '@capabilities/event-watch'
 import { parseBinanceSpotMarketPayload, parseCoingeckoGlobalPayload } from '@capabilities/market-watch'
-import { installLegacyCalendarPorts } from './calendarPortBindings'
 
 const MACRO_POLLING_INTERVAL_SEC: Readonly<Record<IntelligenceCollectionPreset, number | undefined>> = Object.freeze({
   manual: undefined,
