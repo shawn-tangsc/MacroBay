@@ -28,7 +28,7 @@ import { withWorkLogActivity } from '@platform/agent-hall/runtime/workLogActivit
 import { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/workLogHelpers'
 import { hasWorkLogStatus, inheritedWorkLogObjectOf, nextWorkLogRevision } from '@platform/agent-hall/store/workLogWriteAux'
 import { analysisWorkKeyForRun, readAnalysisRunFacts, type AnalysisRunFacts } from '@platform/ai/analysis-run/store/workLogRunFacts'
-import { writeInterpretationRow, writeWebBackfillRow } from '@capabilities/event-watch'
+import { eventWatchWorkLogWritePoints } from '@capabilities/event-watch'
 
 /** 「谁」的推导与核对留在 `workLogActorResolution`：调用方还在按老路径取，这里只转出去。 */
 export { workLogActorForTrigger, workLogActorOfRoleKey as workLogActorOfZodiacKey } from '@platform/agent-hall/contracts/workLogActorResolution'
@@ -420,52 +420,35 @@ export function createWorkLogWritePoints(input: Readonly<{
         })
       })
     },
-    webBackfillRecorded: (input) => writeWebBackfillRow({ database, workLog, nextRevision: (workKey) => nextWorkLogRevision(database, workKey), moduleId: 'market-intelligence' }, input),
-    interpretationRecorded: (input) => writeInterpretationRow({ database, nextRevision: (workKey) => nextWorkLogRevision(database, workKey), appendAction, moduleId: 'market-intelligence' }, input),
-    broadcastSaved: (entry) => withWorkLogActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
-      key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
-      detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
+    webBackfillRecorded: (input) => eventWatchWorkLogWritePoints.webBackfillRecorded(input),
+    interpretationRecorded: (input) => eventWatchWorkLogWritePoints.interpretationRecorded(input),
+    broadcastSaved: (entry) => eventWatchWorkLogWritePoints.broadcastSaved({
+      batchId: entry.batchId,
+      occurredAt: entry.occurredAt,
       ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
-      // 播报那一行用带 `{object}` 的标题（Chief 2026-12-11）；补记那一支没有对象，仍走 aiAction。
-      titleKeySuffix: '.calendarBroadcast',
-      // 唯一的写路：内容也走 `businessRow` → `appendAction`，不新开写口。
-      ...(entry.titleParams === undefined && entry.payload === undefined
-        ? {} : { content: { ...(entry.titleParams === undefined ? {} : { titleParams: entry.titleParams }),
-          ...(entry.payload === undefined ? {} : { payload: entry.payload }) } })
-    })),
+      ...(entry.titleParams === undefined ? {} : { titleParams: entry.titleParams }),
+      ...(entry.payload === undefined ? {} : { payload: entry.payload })
+    }),
     backfillBusinessRows: (kind, entries, window) => {
+      if (kind === 'broadcast') {
+        return eventWatchWorkLogWritePoints.backfillBusinessRows('broadcast', entries, window)
+      }
       let written = 0
       for (const entry of entries) {
-        if (kind === 'briefing') {
-          const record = buildBriefingWorkRecord({
-            key: entry.key, occurredAt: entry.occurredAt,
-            ...(entry.content === undefined ? {} : { content: entry.content })
-          })
-          if (hasWorkLogRow(database, record.workKey)) continue
-          const content = briefingContentOf(record)
-          if (businessRow({
-            key: record.workKey, actorKey: record.actorKey, occurredAt: record.occurredAt, detailRef: record.detailRef,
-            ...(content === undefined ? {} : { content })
-          })) written += 1
-          continue
-        }
-        const workKey = `broadcast:${entry.key}`
-        if (hasWorkLogRow(database, workKey)) continue
-        const ok = businessRow({
-            key: workKey, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
-            detailRef: { broadcast: entry.key, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
-            ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
-            // 补出来的这一行与实时写的那一行同形（2026-12-11 真库事故）：同一份参数与摘要、
-            // 同一个带 `{object}` 的标题。少了这两样，读者看到的就是「一条正常 + 一条空动作」。
-            titleKeySuffix: '.calendarBroadcast',
-            ...(entry.content === undefined ? {} : { content: entry.content })
-          })
-        if (ok) written += 1
+        const record = buildBriefingWorkRecord({
+          key: entry.key, occurredAt: entry.occurredAt,
+          ...(entry.content === undefined ? {} : { content: entry.content })
+        })
+        if (hasWorkLogRow(database, record.workKey)) continue
+        const content = briefingContentOf(record)
+        if (businessRow({
+          key: record.workKey, actorKey: record.actorKey, occurredAt: record.occurredAt, detailRef: record.detailRef,
+          ...(content === undefined ? {} : { content })
+        })) written += 1
       }
-      // 补记窗口到顶：下一次启动只会扫同样的边界，再早的漏行不会自己补——必须可查。
       if (window !== undefined && window.scanned >= window.limit) {
         console.warn('MI_WORK_LOG_BACKFILL_WINDOW_REACHED', {
-          kind, scanned: window.scanned, limit: window.limit, oldestAt: window.oldestAt ?? null
+          kind: 'briefing', scanned: window.scanned, limit: window.limit, oldestAt: window.oldestAt ?? null
         })
       }
       return written
