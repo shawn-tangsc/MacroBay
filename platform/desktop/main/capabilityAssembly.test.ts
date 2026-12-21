@@ -117,25 +117,7 @@ describe('capability assembly runtime', () => {
   })
 })
 
-describe('runCapabilityAssembly transitional entry', () => {
-  it('validates enabled capabilities and delegates to the legacy port builder when provided', async () => {
-    const legacy = vi.fn()
-    await runCapabilityAssembly({
-      enabledCapabilities: ['briefing', 'intelligence'],
-      legacyConfigureRuntime: legacy
-    })
-    expect(legacy).toHaveBeenCalledTimes(1)
-  })
-
-  it('fails closed before the legacy builder for an unknown capability', async () => {
-    const legacy = vi.fn()
-    await expect(runCapabilityAssembly({
-      enabledCapabilities: ['missing'],
-      legacyConfigureRuntime: legacy
-    })).rejects.toThrow('capability-assembly-invalid')
-    expect(legacy).not.toHaveBeenCalled()
-  })
-
+describe('runCapabilityAssembly entry', () => {
   it('registers the capability query dispatch on configure and clears it on dispose', async () => {
     resetCapabilityQuerySignalProducersForTests()
     const assembly = createCapabilityAssembly([{ capabilityId: 'alpha' }], [])

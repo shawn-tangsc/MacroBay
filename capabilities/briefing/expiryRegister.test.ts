@@ -38,9 +38,7 @@ describe('briefing 临时件与到期登记', () => {
       'products/market-intelligence/service/bootstrap.ts',
       'products/market-intelligence/service/intelligence/intelligenceModule.ts'
     ]) {
-      const source = readFileSync(join(ROOT, file), 'utf8')
-      expect(source, `${file} 仍有 registerDailyBriefingIpc 旧调用`).not.toContain('registerDailyBriefingIpc')
-      expect(source, `${file} 仍有 registerDailyBriefingPeriodIpc 旧调用`).not.toContain('registerDailyBriefingPeriodIpc')
+      expect(existsSync(join(ROOT, file)), `${file} 已随产品旧装配层删除`).toBe(false)
     }
     const readme = readFileSync(join(ROOT, 'capabilities/briefing/README.md'), 'utf8')
     expect(readme).toContain('installBriefMarketBackfill')

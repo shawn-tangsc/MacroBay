@@ -46,7 +46,7 @@ const { profile, pagePath, harnessDir } = (() => {
 
 const screen = presentBootFailure({
   code: 'product-bootstrap-failed',
-  stage: 'register-product-services',
+  stage: 'register-capabilities',
   productId: 'market-intelligence',
   reason:
     "Cannot find module '/Users/alice/project/AI/MacroBay/products/market-intelligence/product.manifest.ts' imported from /Users/alice/project/AI/MacroBay/platform/desktop/main/app.ts"

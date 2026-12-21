@@ -10,7 +10,7 @@ it; the product registers itself through [`product.manifest.ts`](./product.manif
 
 | Path | Responsibility |
 | --- | --- |
-| `service/intelligence` | Remaining intelligence module assembly and product IPC wiring |
+| `catalogs` | Platform AR / agent-hall entry registrations and analysis runtime configuration |
 | `capabilities/*` | Source registry, adapters, pipeline, storage, queries, provenance and capability runtimes |
 | `desktop/pages/intelligence` | Dashboard, calendar, timeline, agent workspace |
 | `desktop/settings/intelligence-sources` | Source configuration and health |

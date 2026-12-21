@@ -60,8 +60,6 @@ const GUARDS = [
   'platform/network/platformFetchBoundary.test.ts',
   'platform/ui/components/choice/choiceCallSiteGuard.test.ts',
   'platform/ui/theme/buttonRadiusGuard.test.ts',
-  'products/market-intelligence/service/bootstrap.test.ts',
-  'products/market-intelligence/service/bootstrap.jobHandlers.test.ts',
   /**
    * 平台边界：`platform/**` 与 `apps/desktop-shell/src/**` 不许出现产品 id、不许 import 产品代码
    * （2026-12-09 加进钩子）。

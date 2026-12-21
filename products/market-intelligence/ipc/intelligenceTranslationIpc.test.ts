@@ -9,7 +9,6 @@ import { createIntelligencePipeline } from '../../../tools/test-setup/intelligen
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from '@capabilities/data-sources'
-import { resetIntelligenceModuleForTests } from '../service/intelligence/intelligenceModule'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 import { sanitizeIntelligenceText } from '@capabilities/intelligence'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
@@ -52,7 +51,6 @@ describe('intelligenceTranslation IPC', () => {
 })
 
 function createTranslationModule() {
-  resetIntelligenceModuleForTests()
   const storage = createInMemoryIntelligenceTranslationStorage('zh-CN')
   const pipeline = createIntelligencePipeline()
   const jobRuntime = createJobRuntime()

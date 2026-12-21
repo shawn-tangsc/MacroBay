@@ -173,25 +173,17 @@ export const capabilityAssemblyRuntime = createCapabilityAssembly(
 )
 
 /**
- * 过渡期平台入口：先用生成清单做 fail-closed 校验；产品端口构建器尚未全部并入时，
- * 调用方可提供 legacyConfigureRuntime（仍由产品 bootstrap 负责本轮端口构建）。
- * `platformCapabilities` 里的能力先按统一端口 configure（产品 legacy 侧须已移除对应接线）；
- * 其余能力仍由 legacyConfigureRuntime 负责，直到逐个迁完。
+ * 平台统一装配入口：先用生成清单做 fail-closed 校验，再用统一端口 configure 全部启用能力，
+ * 最后按声明注册能力 jobs。
  */
 export async function runCapabilityAssembly(input: Readonly<{
   enabledCapabilities: readonly string[]
   ports?: Omit<CapabilityRuntimePorts, 'readPorts'>
-  /** 已改收统一 `CapabilityRuntimePorts`、从产品 legacy 侧摘掉的能力 id。 */
-  platformCapabilities?: readonly string[]
-  legacyConfigureRuntime?: () => void | Promise<void>
   serviceRoutes?: readonly string[]
   jobRuntime?: JobRuntime
   productId?: string
 }>): Promise<void> {
-  const platformRequiredReads = input.legacyConfigureRuntime !== undefined
-    ? new Set(input.platformCapabilities ?? [])
-    : undefined
-  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities, input.serviceRoutes, platformRequiredReads)
+  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities, input.serviceRoutes)
   if (failures.length > 0) {
     throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
   }
@@ -202,21 +194,8 @@ export async function runCapabilityAssembly(input: Readonly<{
   ) {
     registerProvenanceIpc(input.ports.ipc.register, input.productId)
   }
-  if (input.legacyConfigureRuntime !== undefined) {
-    if (input.platformCapabilities !== undefined && input.platformCapabilities.length > 0) {
-      if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
-      await capabilityAssemblyRuntime.configureCapabilities(
-        input.enabledCapabilities,
-        input.platformCapabilities,
-        input.ports,
-        input.serviceRoutes
-      )
-    }
-    await input.legacyConfigureRuntime()
-  } else {
-    if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
-    await capabilityAssemblyRuntime.configure(input.enabledCapabilities, input.ports, input.serviceRoutes)
-  }
+  if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
+  await capabilityAssemblyRuntime.configure(input.enabledCapabilities, input.ports, input.serviceRoutes)
   if (input.jobRuntime !== undefined) {
     const commonCapabilities = capabilityAssembly
       .filter((entry) => 'kind' in entry && entry.kind === 'common')

@@ -69,7 +69,7 @@ const preloadSource = PRELOAD_SHARDS.map(readSource).join('\n')
  */
 const notificationIpcSource = readSource('../../notifications/ipc/notificationIpcHandlers.ts')
 const generatedProductManifestsSource = readSource('../../../products/generated/productManifests.ts')
-const generatedProductServicesSource = readSource('../../../products/generated/productServices.ts')
+const generatedProductRuntimeEntriesSource = readSource('../../../products/generated/productRuntimeEntries.ts')
 /** Agent / 产品 / Job 三个受保护面必须在同一次注册调用里接线。 */
 const registerIpcHandlersCall = [
   'registerIpcHandlers(',
@@ -186,7 +186,7 @@ describe('desktop main IPC surface', () => {
     expect(appSource).not.toContain('channelRuntimeService')
     expect(appSource).toContain('resolveBootstrapProductManifests(options.productManifests ?? [])')
     expect(collapseWhitespace(appSource)).toContain(
-      collapseWhitespace('registerProductServices: async () => runCapabilityAssembly({')
+      collapseWhitespace('registerCapabilities: async () => {')
     )
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
     expect(storageIpcSource).toContain('IpcChannels.storageListCaches')
@@ -252,10 +252,10 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
   })
 
-  it('passes the existing generic provider vault through the product service seam', () => {
+  it('passes the existing generic provider vault through the platform capability ports', () => {
     expect(appSource).toContain('secretVault: providerSecretVault')
     expect(appSource.lastIndexOf('secretVault: providerSecretVault')).toBeGreaterThan(
-      appSource.indexOf('registerProductServices: async () => runCapabilityAssembly({')
+      appSource.indexOf('createDesktopCapabilityRuntimePorts({')
     )
   })
 
@@ -298,7 +298,7 @@ describe('desktop main IPC surface', () => {
     const bootWindow = 'await mainWindowHost.createAndWire()'
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
-    const productRegistration = 'registerProductServices: async () => runCapabilityAssembly({'
+    const productRegistration = 'registerCapabilities: async () => {'
     const productSeal = 'productIpcRegistry.seal(expectedProductIpcMethods(productManifests))'
     const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
 
@@ -317,7 +317,7 @@ describe('desktop main IPC surface', () => {
   it('recovers stale persistent job runs before product startup can enqueue current-process work', () => {
     const bootstrapSource = collapseWhitespace(appSource.slice(appSource.indexOf('export async function bootstrapDesktopApp(')))
     const staleRecovery = 'jobRuntime.recover()'
-    const productRegistration = 'registerProductServices: async () => runCapabilityAssembly({'
+    const productRegistration = 'registerCapabilities: async () => {'
 
     expect(bootstrapSource).toContain(staleRecovery)
     expect(looseIndexOf(bootstrapSource, staleRecovery)).toBeLessThan(looseIndexOf(bootstrapSource, productRegistration))
@@ -327,7 +327,7 @@ describe('desktop main IPC surface', () => {
     const bootstrapSource = collapseWhitespace(appSource.slice(appSource.indexOf('export async function bootstrapDesktopApp(')))
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
-    const productRegistration = 'registerProductServices: async () => runCapabilityAssembly({'
+    const productRegistration = 'registerCapabilities: async () => {'
     const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
     const proxyApplyIndex = looseIndexOf(bootstrapSource, proxyApply)
     const productRegistrationIndex = looseIndexOf(bootstrapSource, productRegistration)
@@ -337,10 +337,12 @@ describe('desktop main IPC surface', () => {
     expect(bootstrapSource.slice(proxyApplyIndex, productRegistrationIndex)).not.toContain('catch')
   })
 
-  it('keeps generated product registration reachable from the desktop bootstrap', () => {
+  it('keeps product runtime entry imports reachable from the desktop bootstrap', () => {
     expect(generatedProductManifestsSource).toContain('marketIntelligenceProductManifest')
-    expect(generatedProductServicesSource).toContain('registermarketIntelligenceProductManifestServices(deps)')
-    expect(appSource).toContain('registerProductServices')
+    expect(generatedProductRuntimeEntriesSource).toContain("../market-intelligence/catalogs/analysisRuntimeEntry")
+    expect(generatedProductRuntimeEntriesSource).not.toContain('registerProductServices')
+    expect(appSource).toContain('registerCapabilities: async () => {')
+    expect(appSource).not.toContain('legacyConfigureRuntime')
   })
 
   it('does not request the normal global single-instance lock in product acceptance mode', () => {
@@ -433,7 +435,7 @@ describe('desktop main IPC surface', () => {
 
   it('owns product service disposal alongside platform runtime disposal', () => {
     expect(appSource).toContain('createProductServiceDisposerRegistry')
-    expect(appSource).toContain('registerProductDisposer: productServiceDisposerRegistry.register')
+    expect(appSource).toContain('registerDisposer: productServiceDisposerRegistry.register')
     expect(appSource).toContain('productServiceDisposerRegistry.disposeAll()')
   })
 

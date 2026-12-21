@@ -36,7 +36,7 @@ Electron 宿主层：主进程、preload 桥、窗口、菜单、托盘，以及
 1. **新增 IPC 同时改三处**：`ipc/channels.ts` 的常量、`main` 的注册、`preload` 的暴露；少一处就是「注册了但界面调不到」或「界面能调但没人处理」。
 2. **`app.ts`、`preload/index.ts`、`ipc/channels.ts` 是受保护接缝**：改动要保留现有 Agent 接线、对比改动前后的 IPC 面，并让回归守卫（`appIpcSurface.test.ts`）跟上。
 3. **`app.ts` 有体积基线（只减不增）**：加逻辑前先问能不能抽出去。
-4. **产品服务通过生成的 `productServices.ts` 注入**，不在 `main` 里逐个产品 import。
+4. **产品运行时入口通过生成的 `productRuntimeEntries.ts` 加载**（模块加载期 side-effect：agent hall 端口、平台 AR 装配入口），不在 `main` 里逐个产品 import。
 5. **启动失败要留具名日志并给出可见失败页**，不许静默返回让窗口停在白屏。
 
 **用错了会怎样**：把产品策略写进 `main`，第一后果是 `app.ts` 只增不减、最终没人敢动启动路径；第二后果是换一个宿主就得重写这些策略；第三后果最隐蔽——策略藏在装配里，测试只能连整个 Electron 一起启动才测得到，于是通常没有测试。

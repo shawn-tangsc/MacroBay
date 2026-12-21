@@ -8,7 +8,7 @@ import type { ScreenFailure } from './failurePresentation'
 
 const failure: ScreenFailure = {
   code: 'product-bootstrap-failed',
-  stage: 'register-product-services',
+  stage: 'register-capabilities',
   productId: 'market-intelligence',
   reason: `Cannot find module '…/products/market-intelligence/product.manifest.ts'`,
   reasonFull: `Cannot find module '…/products/market-intelligence/product.manifest.ts'\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1141:15)`

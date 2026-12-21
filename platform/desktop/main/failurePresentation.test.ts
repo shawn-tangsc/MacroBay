@@ -70,7 +70,7 @@ describe('failure presentation', () => {
     // 仓库内路径保留相对形态：十几个目录里的 `app.ts` 只留末段就没法区分。
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
+      stage: 'register-capabilities',
       productId: null,
       reason: "Cannot find module '/srv/ci/MacroBay/platform/desktop/main/app.ts'"
     })
@@ -85,7 +85,7 @@ describe('failure presentation', () => {
     // 反例：先锚路径会把 /Users/x 段切掉，token 留在屏幕上。顺序必须是先凭据、后路径。
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
+      stage: 'register-capabilities',
       productId: 'market-intelligence',
       reason: 'request to https://user:ghp_abcdefghijklmnopqrstuvwxyz0123456789@host/Users/alice/repo/products/x.ts failed'
     })
@@ -102,7 +102,7 @@ describe('failure presentation', () => {
     const long = `Cannot find module '.${'/products/'}${'very-long-segment.'.repeat(30)}ts'`
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
+      stage: 'register-capabilities',
       productId: null,
       reason: long
     })
@@ -128,7 +128,7 @@ describe('failure presentation', () => {
   it('exposes exactly the screen fields the page renders, no extras', () => {
     const screen = presentBootFailure({
       code: 'product-bootstrap-failed',
-      stage: 'register-product-services',
+      stage: 'register-capabilities',
       productId: 'market-intelligence',
       reason: 'boom'
     })

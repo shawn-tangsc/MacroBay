@@ -17,13 +17,13 @@ export const PRODUCT_BOOTSTRAP_FAILED_EVENT = 'app.product-bootstrap-failed'
 
 /** 失败发生在哪一步。三个值就是三步，别合并成一个 `bootstrap`：定位时它比堆栈更快。 */
 export type ProductBootstrapStage =
-  | 'register-product-services'
+  | 'register-capabilities'
   | 'seal-ipc-surface'
   | 'report-acceptance'
 
 export interface ProductBootstrapSteps<Sealed> {
-  /** 注册产品服务；未启用产品的运行模式可以不传。 */
-  registerProductServices?: () => Promise<void>
+  /** 注册能力运行时；未启用产品的运行模式可以不传。 */
+  registerCapabilities?: () => Promise<void>
   /** 注册完成后封口 IPC 面，返回封口结果供验收报告使用。 */
   sealIpcSurface: () => Sealed
   /** 可选的验收报告；失败同样按启动失败处理。 */
@@ -59,9 +59,9 @@ export async function runProductBootstrap<Sealed>(
   steps: ProductBootstrapSteps<Sealed>,
   deps: ProductBootstrapDeps
 ): Promise<ProductBootstrapResult> {
-  let stage: ProductBootstrapStage = 'register-product-services'
+  let stage: ProductBootstrapStage = 'register-capabilities'
   try {
-    await steps.registerProductServices?.()
+    await steps.registerCapabilities?.()
     stage = 'seal-ipc-surface'
     const sealed = steps.sealIpcSurface()
     stage = 'report-acceptance'

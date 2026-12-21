@@ -153,7 +153,7 @@ describe('product registry generator', () => {
     ).toThrow(/service route method/)
   })
 
-  it('generates product service dependencies with platform tool, cache, and channel registration seams', async () => {
+  it('generates product runtime entry side-effect imports without a product services registrar', async () => {
     const outputDir = mkdtempSync(join(tmpdir(), 'product-registry-test-'))
     try {
       await generateProductRegistry({
@@ -161,25 +161,14 @@ describe('product registry generator', () => {
         outputDir
       })
 
-      const productServicesSource = readFileSync(join(outputDir, 'productServices.ts'), 'utf8')
-
-      expect(productServicesSource).toContain('registerProductCache')
-      expect(productServicesSource).toContain('ProductCacheRegistrar')
-      expect(productServicesSource).toContain('registerProductDisposer')
-      expect(productServicesSource).toContain('ProductServiceDisposerRegistrar')
-      expect(productServicesSource).toContain("import type { SecretVault } from '@platform/secrets/secretVaultTypes'")
-      expect(productServicesSource).toContain('secretVault: SecretVault')
-      expect(productServicesSource).toContain('platformFetch: typeof fetch')
-      expect(productServicesSource).toContain('export async function registerProductServices')
-      // 每个产品单独包一层：注册失败时产品 id 挂在错误上，启动失败日志与失败页共用这一条。
-      expect(productServicesSource).toContain(
-        "await runProductRegistration('market-intelligence', () => registermarketIntelligenceProductManifestServices(deps))"
-      )
-      expect(productServicesSource).toContain(
-        "import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'"
-      )
+      const entriesSource = readFileSync(join(outputDir, 'productRuntimeEntries.ts'), 'utf8')
+      expect(entriesSource).toContain("import '../market-intelligence/catalogs/agentHallPorts'")
+      expect(entriesSource).toContain("import '../market-intelligence/catalogs/analysisRuntimeEntry'")
+      expect(entriesSource).not.toContain('registerProductServices')
+      expect(entriesSource).not.toContain('service/bootstrap')
+      expect(existsSync(join(outputDir, 'productServices.ts'))).toBe(false)
       expect(existsSync(join(outputDir, 'productAgentSeeds.ts'))).toBe(false)
-      expect(productServicesSource).not.toContain('function renderProductAgentSeedsFile')
+      expect(entriesSource).not.toContain('function renderProductAgentSeedsFile')
     } finally {
       rmSync(outputDir, { recursive: true, force: true })
     }

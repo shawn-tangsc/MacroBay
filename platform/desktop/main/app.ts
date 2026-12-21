@@ -405,26 +405,6 @@ export type DesktopAppBootstrapOptions = {
   productManifests?: readonly ProductManifest[]
   /** 产品级旧工具注册（生成物注入；平台不 import 产品代码）。 */
   productAgentToolRegistrations?: readonly ProductAgentToolRegistration[]
-  /**
-   * 由 generated/productServices 模块注入（能力迁移完成前的产品侧装配入口）；
-   * platform 不包含产品域逻辑。
-   */
-  registerProductServices?: (deps: {
-    register: ReturnType<typeof createProductIpcRegistry>['register']
-    jobRuntime: JobRuntime
-    eventBusRuntime: ReturnType<typeof getEventBusRuntime>
-    getProviderState: () => Promise<ProviderState>
-    getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-    getNetworkSettings: () => Promise<NetworkSettings>
-    /** 主进程唯一的读者时区来源（产品侧的日报日界、日历月份）。 */
-    getTimeZone: () => string
-    log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-    onSettingsCommitted?: (listener: SettingsCommittedListener) => () => void
-    platformFetch: typeof fetch
-    secretVault: ReturnType<typeof createElectronSecretVault>
-    registerProductCache: ReturnType<typeof createProductCacheRegistrar>
-    registerProductDisposer: ReturnType<typeof createProductServiceDisposerRegistry>['register']
-  } & ProductHiddenWindowDeps & ProductAgentPlatformDeps) => void | Promise<void>
 }
 
 function reportProductAcceptanceRegistration(input: {
@@ -752,35 +732,16 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       })
 
   const productBootstrap = await runProductBootstrap({
-      registerProductServices: async () => runCapabilityAssembly({
+      registerCapabilities: async () => {
+        if (platformPorts === undefined) return
+        await runCapabilityAssembly({
           enabledCapabilities: productManifests.flatMap((manifest) => manifest.capabilities ?? []),
           serviceRoutes: productManifests.flatMap((manifest) => (manifest.serviceRoutes ?? []).map((route) => route.method)),
           jobRuntime,
           ...(platformProductId === undefined ? {} : { productId: platformProductId }),
-          ...(platformPorts === undefined ? {} : { ports: platformPorts, platformCapabilities: ['briefing', 'data-sources', 'event-watch', 'macro-research', 'market-open', 'derivatives', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment', 'we-media', 'retrospect', 'trading-desk'] }),
-          legacyConfigureRuntime: () => options.registerProductServices?.({
-              register: productIpcRegistry.register,
-              jobRuntime,
-              eventBusRuntime: getEventBusRuntime(),
-              getProviderState: providerStore.getState,
-              getAppLanguage,
-              getNetworkSettings,
-              log: appLog.log,
-              // 产品侧的「读者时区」也取自同一个提供者：日报的今天、日历月份都跟设置走。
-              getTimeZone: () => shellTimeZone.get(),
-              onSettingsCommitted: settingsStore.onCommitted,
-              platformFetch: getPlatformFetch(),
-              secretVault: providerSecretVault,
-              registerProductCache,
-              registerProductDisposer: productServiceDisposerRegistry.register,
-              ...hiddenWindowDeps,
-              // 产品能看到的智能体会话面：形状与绑定都在 `productAgentPlatformWiring`，这里只传服务。
-              ...composeProductAgentPlatformDeps({
-                webSearchService,
-                isAgentWebSearchProviderReady
-              }),
-            })
-      }),
+          ports: platformPorts
+        })
+      },
       sealIpcSurface: () => productIpcRegistry.seal(expectedProductIpcMethods(productManifests)),
       reportAcceptance: productAcceptanceProfile.enabled
         ? (methods) => reportProductAcceptanceRegistration({ productIds: productManifests.map((manifest) => manifest.id), productIpcMethodCount: methods.length })

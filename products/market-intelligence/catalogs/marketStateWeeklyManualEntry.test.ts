@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { analysisManualEntryWiring } from '../../../catalogs/analysisRunIpc'
+import { analysisManualEntryWiring } from './analysisRunIpc'
 import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
-import { sessionProfileIdForRun } from '../../../catalogs/agentRoleCatalog'
+import { sessionProfileIdForRun } from './agentRoleCatalog'
 
 /**
  * 「立即分析」下拉里的**子鼠 · 市场状态（每周）**（用户 2026-12-13 拍板；Chief 定口径）。

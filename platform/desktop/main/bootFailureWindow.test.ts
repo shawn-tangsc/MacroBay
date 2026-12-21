@@ -57,7 +57,7 @@ function createFakeWindow() {
 
 const failure = {
   code: 'product-bootstrap-failed',
-  stage: 'register-product-services',
+  stage: 'register-capabilities',
   productId: 'market-intelligence',
   reason: 'Cannot find module \'…/products/market-intelligence/product.manifest.ts\''
 }
