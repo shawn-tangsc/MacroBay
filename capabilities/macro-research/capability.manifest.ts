@@ -22,6 +22,13 @@ import type {
   CapabilityEntrypointDeclaration
 } from '@platform/capability-registry/types'
 import { macroResearchSourceEntries } from './sources/entries'
+import { dashboardFeedStatusPublicPolicy, macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
+import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
+import { CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS } from './contracts/coreIndicatorSourcePrefsIpc'
+import { macroRatesSnapshotPublicPolicy } from './contracts/macroRatesSnapshotContracts'
+import { macroSeriesReadingsPublicPolicy } from './contracts/macroSeriesReadingsContracts'
+import { POLICY_PATH_IPC_METHODS } from './contracts/policyPathIpc'
+import { POLICY_PATH_JOB_ID } from './contracts/macroResearchIdentity'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
 } from './agents/roles'
@@ -38,6 +45,13 @@ export type MacroResearchSettingDeclaration = Readonly<{
   sources?: readonly string[]
 }>
 
+/** 宏观 IPC 声明：注册入口（包内相对路径 + 导出名）与它挂出的方法名清单。 */
+export type MacroResearchIpcDeclaration = Readonly<{
+  module: string
+  export: string
+  methods: readonly string[]
+}>
+
 export type MacroResearchCapabilityManifest = Readonly<{
   id: string
   version: number
@@ -51,6 +65,7 @@ export type MacroResearchCapabilityManifest = Readonly<{
   texts?: Readonly<{ module: string }>
   analysis?: CapabilityAnalysisDeclaration
   jobs?: readonly Readonly<{ id: string }>[]
+  ipc?: readonly MacroResearchIpcDeclaration[]
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
@@ -69,7 +84,7 @@ export type MacroResearchSourceDeclaration = CapabilitySourceEntry
 export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMacroResearchRuntime' }) }),
   id: 'macro-research',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),
   dependsOn: Object.freeze(['briefing', 'derivatives', 'event-watch', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment']),
   agents: macroResearchAgentDeclarations,
@@ -78,7 +93,37 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'macroResearchAnalysisHookContributions' }),
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'macroResearchAnalysisHooksSwitch' })
   }),
-  jobs: Object.freeze([Object.freeze({ id: DAILY_MACRO_ANALYSIS_JOB })]),
+  jobs: Object.freeze([
+    Object.freeze({ id: DAILY_MACRO_ANALYSIS_JOB }),
+    Object.freeze({ id: POLICY_PATH_JOB_ID })
+  ]),
+  ipc: Object.freeze([
+    Object.freeze({
+      module: './ipc/registerMacroMarketIpc.ts',
+      export: 'registerMacroMarketIpc',
+      methods: Object.freeze([
+        macroMarketSnapshotPublicPolicy.method,
+        macroSeriesReadingsPublicPolicy.method,
+        dashboardFeedStatusPublicPolicy.method,
+        OX_DIVISION_IPC_METHODS.members
+      ])
+    }),
+    Object.freeze({
+      module: './ipc/registerMacroRatesIpc.ts',
+      export: 'registerMacroRatesIpc',
+      methods: Object.freeze([macroRatesSnapshotPublicPolicy.method])
+    }),
+    Object.freeze({
+      module: './ipc/registerPolicyPathIpc.ts',
+      export: 'registerPolicyPathIpc',
+      methods: Object.freeze(Object.values(POLICY_PATH_IPC_METHODS))
+    }),
+    Object.freeze({
+      module: './ipc/registerCoreIndicatorSourcePrefsIpc.ts',
+      export: 'registerCoreIndicatorSourcePrefsIpc',
+      methods: Object.freeze(Object.values(CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS))
+    })
+  ]),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_macro_rates_snapshot',

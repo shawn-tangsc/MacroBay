@@ -11,10 +11,23 @@
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
 import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { eventWatchSourceEntries } from './sources/entries'
+import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from './contracts/economicCalendarQueryContracts'
+import { MACRO_INDICATOR_IPC_METHODS } from './contracts/eventWatchIpcMethodContracts'
+import { OX_CALENDAR_TASK_IPC_METHODS } from './contracts/oxCalendarTaskIpc'
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
 } from './agents/roles'
-import { CALENDAR_RELEASE_ANALYSIS_JOB } from './contracts/jobIds'
+import {
+  CALENDAR_BEA_OFFICIAL_RELEASES_JOB,
+  CALENDAR_BLS_SCHEDULE_AND_VALUES_JOB,
+  CALENDAR_EVENT_REMINDER_JOB,
+  CALENDAR_INTEGRITY_JOB,
+  CALENDAR_MARKET_REFRESH_JOBS,
+  CALENDAR_NARWHAL_HOLIDAYS_JOB,
+  CALENDAR_NARWHAL_SWEEP_JOB,
+  CALENDAR_NARWHAL_TICK_JOB,
+  CALENDAR_RELEASE_ANALYSIS_JOB
+} from './contracts/jobIds'
 import { eventWatchNotificationEvents } from './notifications/events'
 export { eventWatchNotificationEvents } from './notifications/events'
 
@@ -27,6 +40,13 @@ export type EventWatchSettingDeclaration = Readonly<{
   title?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   component: string
   sources?: readonly string[]
+}>
+
+/** 日历 IPC 声明：注册入口（包内相对路径 + 导出名）与它挂出的方法名清单。 */
+export type EventWatchIpcDeclaration = Readonly<{
+  module: string
+  export: string
+  methods: readonly string[]
 }>
 
 export type EventWatchCapabilityManifest = Readonly<{
@@ -47,6 +67,7 @@ export type EventWatchCapabilityManifest = Readonly<{
   surfaces: readonly Readonly<{ id: string; kind: 'drawer'; primary?: boolean }>[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   jobs: readonly Readonly<{ id: string }>[]
+  ipc?: readonly EventWatchIpcDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
@@ -55,7 +76,7 @@ export type EventWatchCapabilityManifest = Readonly<{
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureEventWatchRuntime' }) }),
   id: 'event-watch',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
   dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
@@ -66,7 +87,34 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'eventWatchAnalysisHooksSwitch' })
   }),
   sources: eventWatchSourceEntries,
-  jobs: Object.freeze([Object.freeze({ id: CALENDAR_RELEASE_ANALYSIS_JOB })]),
+  jobs: Object.freeze([
+    CALENDAR_RELEASE_ANALYSIS_JOB,
+    CALENDAR_EVENT_REMINDER_JOB,
+    CALENDAR_INTEGRITY_JOB,
+    CALENDAR_NARWHAL_TICK_JOB,
+    CALENDAR_NARWHAL_SWEEP_JOB,
+    CALENDAR_NARWHAL_HOLIDAYS_JOB,
+    CALENDAR_BEA_OFFICIAL_RELEASES_JOB,
+    CALENDAR_BLS_SCHEDULE_AND_VALUES_JOB,
+    ...CALENDAR_MARKET_REFRESH_JOBS
+  ].map((id) => Object.freeze({ id }))),
+  ipc: Object.freeze([
+    Object.freeze({
+      module: './macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts',
+      export: 'registerMacroEconomicCalendarIpc',
+      methods: Object.freeze(Object.values(MACRO_ECONOMIC_CALENDAR_IPC_METHODS))
+    }),
+    Object.freeze({
+      module: './macro-calendar/ipc/registerMacroIndicatorIpc.ts',
+      export: 'registerMacroIndicatorIpc',
+      methods: Object.freeze([MACRO_INDICATOR_IPC_METHODS.read])
+    }),
+    Object.freeze({
+      module: './ipc/oxCalendarTaskIpc.ts',
+      export: 'registerOxCalendarTaskIpc',
+      methods: Object.freeze([OX_CALENDAR_TASK_IPC_METHODS.runNow])
+    })
+  ]),
   settings: Object.freeze([
     Object.freeze({
       id: 'calendar-sources',
