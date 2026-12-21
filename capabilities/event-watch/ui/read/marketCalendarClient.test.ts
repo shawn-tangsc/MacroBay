@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { marketCalendarPublicPolicy as policy } from '@capabilities/event-watch/browser'
-import { marketCalendarClient } from '@capabilities/event-watch/ui'
+import { marketCalendarPublicPolicy as policy } from '../../browser'
+import { marketCalendarClient } from './marketCalendarClient'
 afterEach(() => vi.unstubAllGlobals())
 it('checks market scopes and exact public outputs on the renderer side', async () => {
   const query = { month: '2026-09', locale: 'zh' as const, asOf: '2026-09-10T00:00:00.000Z' }

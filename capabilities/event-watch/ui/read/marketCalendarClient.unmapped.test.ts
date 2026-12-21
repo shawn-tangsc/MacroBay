@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { unmappedMonthViewOf } from '@capabilities/event-watch/ui'
+import { unmappedMonthViewOf } from './marketCalendarClient'
 
 /**
  * IPC 回来的东西一律当 `unknown`：形状不合就判「读不到」。

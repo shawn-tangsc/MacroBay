@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch/browser'
-import { macroEconomicCalendarCaveatPolicy } from '@capabilities/event-watch/ui'
-import { macroEconomicCalendarClient } from '@capabilities/event-watch/ui'
+import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '../../browser'
+import { macroEconomicCalendarCaveatPolicy } from '../calendar/macroEconomicCalendarCaveatPolicy'
+import { macroEconomicCalendarClient } from './macroEconomicCalendarClient'
 
 const asOf = '2026-08-05T00:00:00.000Z'
 

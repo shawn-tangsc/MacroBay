@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sanitize } from '@capabilities/event-watch/ui'
+import { sanitize } from './macroIndicatorClient'
 
 /**
  * 真实读数今天的样子：**12 个一级码**（2026-11-14 定稿，三张卡各 4 行）。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sanitizePushUpcoming } from '@capabilities/event-watch/ui'
+import { sanitizePushUpcoming } from './calendarPushUpcomingReadback'
 
 /**
  * 手动播报回执的**形状校验**（用户 2026-12-04）：读回来的值先校验形状，
