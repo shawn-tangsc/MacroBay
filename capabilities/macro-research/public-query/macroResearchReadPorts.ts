@@ -5,6 +5,12 @@ import {
   type MacroSnapshotQuery,
   type PolicyPathContextQuery
 } from './macroReadPort'
+import type { AgentFact } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS, type AnalysisDomain } from '@capabilities/briefing/browser'
+import { safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import { projectMacroMarket } from './macroMarketFactProjection'
+import { projectMacroRates } from './macroRatesFactProjection'
+import { projectPolicyPath } from './policyPathFactProjection'
 
 /**
  * macro-research 的进程内公开读口（manifest `readPorts` 指向这里）。
@@ -49,5 +55,36 @@ export const macroResearchReadPorts = Object.freeze({
   queryMacroMarketSnapshot: macroReadPort.queryMacroMarketSnapshot,
   queryMacroRatesSnapshot: macroReadPort.queryMacroRatesSnapshot,
   queryMacroHistoryAsOf: macroReadPort.queryMacroHistoryAsOf,
-  queryPolicyPath: macroReadPort.queryPolicyPath
+  queryPolicyPath: macroReadPort.queryPolicyPath,
+  projectMacroDomain
 })
+
+export type MacroDomainProjectionInput = Readonly<{
+  asOf: string
+  facts: AgentFact<AnalysisDomain>[]
+  caveats: Set<string>
+  observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
+}>
+
+/**
+ * 宏观非日历三路（美元/黄金、FRED 利率、政策路径）的域投影口。
+ *
+ * intelligence 不能反向 import macro-research；它经 `ports.readPorts.get('macro-research')`
+ * 取本函数作为新闻快照的 `macroDomain` 注入口，把三路读数并入调用方的 facts/caveats/observations。
+ */
+export async function projectMacroDomain(input: MacroDomainProjectionInput): Promise<void> {
+  const { asOf, facts, caveats, observations } = input
+  safeProject(
+    () => projectMacroMarket(macroReadPort.queryMacroMarketSnapshot(), asOf, facts, caveats, observations),
+    observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+  )
+  safeProject(
+    () => projectMacroRates(macroReadPort.queryMacroRatesSnapshot(), asOf, facts, caveats, observations),
+    observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+  )
+  const policyRead = await safeQuery(() => macroReadPort.queryPolicyPath({ asOf }))
+  safeProject(
+    () => projectPolicyPath(policyRead ?? { state: 'unavailable' }, asOf, facts, caveats, observations),
+    observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
+  )
+}

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   configureMacroResearchReadPorts,
   macroResearchReadPorts,
+  projectMacroDomain,
   setMacroResearchMarketSnapshotQuery,
   setMacroResearchPolicyPathQuery
 } from './macroResearchReadPorts'
@@ -37,5 +38,19 @@ describe('macro-research 公开读口', () => {
     expect(macroResearchReadPorts.queryMacroMarketSnapshot()).toBeUndefined()
     await expect(macroResearchReadPorts.queryPolicyPath({ asOf: '2026-12-01T00:00:00.000Z' }))
       .resolves.toEqual({ state: 'unavailable' })
+  })
+
+  it('macroDomain 投影口把三路读数并入调用方的 facts/caveats/observations', async () => {
+    const facts: unknown[] = []
+    const caveats = new Set<string>()
+    const observations: Record<string, unknown> = {}
+    await projectMacroDomain({
+      asOf: '2026-12-01T00:00:00.000Z',
+      facts: facts as never,
+      caveats,
+      observations: observations as never
+    })
+    expect(observations.macro).toBeDefined()
+    expect(caveats.has('query-unavailable')).toBe(true)
   })
 })
