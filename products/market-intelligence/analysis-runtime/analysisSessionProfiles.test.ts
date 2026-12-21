@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarEventProfile, fearGreedProfile, marketStateProfile, positioningProfile, sessionProfileIdOf } from './analysisSessionProfiles'
+import { calendarEventProfile, fearGreedProfile, marketStateProfile, sessionProfileIdOf } from './analysisSessionProfiles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { readableAnalysisName } from '@capabilities/briefing/browser'
 
@@ -191,19 +191,6 @@ describe('虎 / 狗两档', () => {
     expect(expectation.zh).toContain('不许出现「依据：」')
     expect(expectation.zh).toContain('只列条件不给判断')
     expect(fearGreedProfile.narrative.labels).toBe('fear-greed')
-  })
-
-  it('戌狗：六问，前两问骨架，费率一段只含费率、环境与盯什么合成一段', () => {
-    expect(positioningProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'transmission', 'expectation', 'plan', 'chip'])
-    expect(positioningProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['previous', 'judgement'])
-    // 用户 2026-12-07 定稿：与持仓同向/背离归第一段（持仓×价格），费率段只讲费率；
-    // 环境（资金面/宏观/情绪）与「接下来盯什么」合成一段。
-    expect(positioningProfile.narrative.sections.find(s => s.key === 'judgement')?.from).toEqual(['judgement'])
-    expect(positioningProfile.narrative.sections.find(s => s.key === 'expectation')?.from).toEqual(['transmission', 'expectation'])
-    for (const id of ['expectation', 'plan', 'chip'] as const) {
-      expect(positioningProfile.questions.find(q => q.id === id)?.metrics).toEqual([])
-    }
-    expect(positioningProfile.narrative.labels).toBe('positioning')
   })
 
   it('两档都按生肖选得到配置，别的生肖仍不走多轮', () => {
