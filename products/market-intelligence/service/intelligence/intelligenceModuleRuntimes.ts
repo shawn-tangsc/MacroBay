@@ -11,8 +11,7 @@ import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
 
-import { createIntelligenceArchiveService } from '@capabilities/data-sources'
-import { createIntelligenceReplayService } from '@capabilities/data-sources'
+import { createIntelligenceArchiveService, createIntelligenceReplayService } from '@capabilities/data-sources'
 import { createIntelligenceSourcesService } from '../../application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from '../../public-query/publicQueryService'
 import { queryFearGreedSnapshot } from '@capabilities/sentiment'
@@ -20,23 +19,16 @@ import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnost
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
-import { createWorkLogNewsJudgement } from '@capabilities/intelligence'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '../../jobs/analysisNewsPushMagnitudeWiring'
 import { registerMarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
-import { registerIntelligenceJobs } from '../../jobs/registerIntelligenceJobs'
-import { registerIntelligenceDataChangedEvents } from '../../jobs/registerIntelligenceDataChanged'
-import { enqueueIntelligencePipelineJobs } from '../../jobs/enqueueIntelligencePipelineJobs'
-import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
-import { rebuildNewsSentimentStorage } from '@capabilities/intelligence'
-import { setNewsSentimentAnalysisPorts } from '@capabilities/intelligence'
-import { createNewsSentimentAnalysisPorts } from '@capabilities/intelligence'
-import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
-import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from '@capabilities/intelligence'
-import { newsSentimentEventTriggers } from '@capabilities/intelligence'
-import { createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSentimentSignalReaders } from '@capabilities/intelligence'
+import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'
+import { createWorkLogNewsJudgement, rebuildNewsSentimentStorage, setNewsSentimentAnalysisPorts, createNewsSentimentAnalysisPorts, createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy, setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger, newsSentimentEventTriggers, createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSentimentSignalReaders } from '@capabilities/intelligence'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
+import { getSource } from '@capabilities/data-sources/browser'
+import { agentRoles } from '../../catalogs/agentRoleCatalog'
+import { readStablecoinRefreshState, stablecoinRefreshLogMessage } from '@capabilities/funds-ledger'
 import type { createIntelligencePipeline } from '../../application/intelligencePipeline'
 import type { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
@@ -133,6 +125,9 @@ export function createIntelligenceRuntimes(input: {
 
   // Passed by reference on purpose: a rebuild swaps the services, and the registered handlers
   // must see the new ones without being re-registered (a second registration throws).
+  let intelligenceNewsSentimentDeps = newsSentimentEnrichment && newsSentimentScoring
+    ? { enrichItems: newsSentimentEnrichment.enrichItems, scoreItems: newsSentimentScoring.scoreItems }
+    : undefined
   const intelligenceJobDeps: Parameters<typeof registerIntelligenceJobs>[1] = {
     pipeline,
     // 回捞要先量队列长度：它读的就是采集写进来的那张原始记录表，与归一化同一份。
@@ -140,17 +135,27 @@ export function createIntelligenceRuntimes(input: {
     archiveService,
     replayService,
     translationService,
-    capitalConditions,
+    productId: INTELLIGENCE_PRODUCT_ID,
+    roleNameOf: (actorKey, language) => {
+      const role = agentRoles.find((candidate) => candidate.agentId === actorKey)
+      return role === undefined ? undefined : language === 'en-US' ? role.en : role.zh
+    },
+    sourceDefinitionOf: getSource,
+    get newsSentiment() { return intelligenceNewsSentimentDeps },
+    capitalConditions: {
+      refresh: () => capitalConditions.refresh(),
+      describeRefresh: (refreshed) => ({
+        level: readStablecoinRefreshState(refreshed) === 'unavailable' ? 'warn' : 'info',
+        message: stablecoinRefreshLogMessage(refreshed)
+      })
+    },
     etfFlowHistory: etfCurrentStateRefresh,
     fundingRateHistory: fundingRateHistoryRefresh,
-    openInterest: openInterestWithSignals,
-    ...(newsSentimentEnrichment && newsSentimentScoring
-      ? { newsSentiment: { enrichItems: newsSentimentEnrichment.enrichItems, scoreItems: newsSentimentScoring.scoreItems } }
-      : {})
+    openInterest: openInterestWithSignals
   }
   registerIntelligenceJobs(jobRuntime, intelligenceJobDeps)
   /* 采集写了库 → 发一条 `intelligence.dataChanged`（形状见合同，映射在 `jobs/dataChangedJobMap.ts`）。 */
-  registerIntelligenceDataChangedEvents(INTELLIGENCE_PRODUCT_ID)
+  registerIntelligenceDataChangedEvents(INTELLIGENCE_PRODUCT_ID, { resolveTarget: intelligenceDataChangedTarget })
   // Judgments are event-driven: normalize only sends the items it just created. A cleared
   // database, a partial write failure, or a settings change leaves older admitted items with no
   // current row and no event to bring them back. One idempotent pass per start reconciles them
@@ -159,7 +164,8 @@ export function createIntelligenceRuntimes(input: {
     void enqueueIntelligencePipelineJobs(
       jobRuntime,
       [INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB],
-      { limit: 500 }
+      { limit: 500 },
+      { productId: INTELLIGENCE_PRODUCT_ID, titleOf: (handlerId) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}` }
     ).catch(() => undefined)
   }
   /*
@@ -364,7 +370,7 @@ export function createIntelligenceRuntimes(input: {
     newsSentimentExposure.enrichment = pieces.enrichment
     newsSentimentExposure.scoring = pieces.scoring
     newsSentimentExposure.query = pieces.query
-    intelligenceJobDeps.newsSentiment = {
+    intelligenceNewsSentimentDeps = {
       enrichItems: pieces.enrichment.enrichItems,
       scoreItems: pieces.scoring.scoreItems
     }

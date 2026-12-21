@@ -6,7 +6,7 @@ import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import { createDefaultSourceProfile } from './sourceServices'
@@ -158,7 +158,7 @@ function createService(jobRuntime: JobRuntime, profiles: IntelligenceSourceProfi
   const profileStore = createSourceProfileStore(createInMemoryProfileStorage(profiles))
   const pipeline = createIntelligencePipeline({ profileStore })
   // 手动运行走的是真实的 collect handler：没有登记 handler 时 enqueue 会拒绝，用例就测不到排期表。
-  registerIntelligenceJobs(jobRuntime, { pipeline })
+  registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
   return createIntelligenceSourcesService({
     profileStore,
     pipeline,

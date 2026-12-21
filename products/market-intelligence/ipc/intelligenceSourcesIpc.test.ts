@@ -13,7 +13,7 @@ import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createDefaultProfileForDefinition, createIntelligenceSourcesService } from '../application/intelligenceSourcesService'
 import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '@capabilities/data-sources'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { resolveRuntimeConfig } from '../application/sourceServices'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
 import '../application/sourceRegistryConfiguration.ts'
@@ -204,7 +204,7 @@ describe('intelligenceSources service', () => {
 
   it('enqueues a collection job for polling sources on runNow', async () => {
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { pipeline: createIntelligencePipeline() })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline: createIntelligencePipeline() })
     const service = createService(jobRuntime)
 
     await service.saveProfile({ sourceId: 'coindesk-rss', enabled: true })
@@ -248,7 +248,7 @@ describe('intelligenceSources service', () => {
 
   it('rejects production enable and runNow for fixture-ready sources', async () => {
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { pipeline: createIntelligencePipeline() })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline: createIntelligencePipeline() })
     const service = createService(jobRuntime)
 
     await expect(service.saveProfile({ sourceId: 'bls-economic-series', enabled: true })).rejects.toThrow(
@@ -677,7 +677,7 @@ describe('intelligenceSources service', () => {
   it('lets the reader enable FRED, and schedules nothing until a key exists', async () => {
     const jobRuntime = createJobRuntime()
     const pipeline = createIntelligencePipeline()
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const setSchedule = vi.spyOn(jobRuntime, 'setSchedule')
     const service = createService(jobRuntime, [], undefined, pipeline)
 
@@ -699,7 +699,7 @@ describe('intelligenceSources service', () => {
   it('stores the product-owned enable preference while the generic runtime still never schedules it', async () => {
     const jobRuntime = createJobRuntime()
     const pipeline = createIntelligencePipeline()
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const setSchedule = vi.spyOn(jobRuntime, 'setSchedule')
     const service = createService(jobRuntime, [], undefined, pipeline)
 
@@ -773,7 +773,7 @@ describe('intelligenceSources service', () => {
 
   it('schedules interval jobs for balanced polling sources and removes them when disabled', async () => {
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { pipeline: createIntelligencePipeline() })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline: createIntelligencePipeline() })
     const service = createService(jobRuntime)
 
     await service.saveProfile({ sourceId: 'coindesk-rss', enabled: true, collectionPreset: 'balanced' })
@@ -791,7 +791,7 @@ describe('intelligenceSources service', () => {
     const pipeline = createIntelligencePipeline()
     const collectSource = vi.spyOn(pipeline, 'collectSource')
     const capitalRefresh = vi.fn(async () => ({ state: 'updated' as const }))
-    registerIntelligenceJobs(jobRuntime, { pipeline, capitalConditions: { refresh: capitalRefresh } })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline, capitalConditions: { refresh: capitalRefresh } })
     const service = createService(jobRuntime, [], undefined, pipeline)
 
     await service.saveProfile({ sourceId: 'defillama-stablecoins', enabled: true, collectionPreset })
@@ -806,7 +806,7 @@ describe('intelligenceSources service', () => {
     const pipeline = createIntelligencePipeline()
     const collectSource = vi.spyOn(pipeline, 'collectSource')
     const capitalRefresh = vi.fn(async () => ({ state: 'updated' as const }))
-    registerIntelligenceJobs(jobRuntime, { pipeline, capitalConditions: { refresh: capitalRefresh } })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline, capitalConditions: { refresh: capitalRefresh } })
     const service = createService(jobRuntime, [], undefined, pipeline)
 
     await service.saveProfile({ sourceId: 'defillama-stablecoins', enabled: false, collectionPreset: 'balanced' })
@@ -819,7 +819,7 @@ describe('intelligenceSources service', () => {
 
   it('does not schedule or enqueue a manual preset source when enabled, while explicit Run now remains available', async () => {
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { pipeline: createIntelligencePipeline() })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline: createIntelligencePipeline() })
     const service = createService(jobRuntime)
 
     await service.saveProfile({ sourceId: 'ethereum-foundation-blog', enabled: true, collectionPreset: 'manual' })
@@ -832,7 +832,7 @@ describe('intelligenceSources service', () => {
 
   it('does not schedule or enqueue an enabled Dashboard source with the manual task rule', async () => {
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { pipeline: createIntelligencePipeline() })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline: createIntelligencePipeline() })
     const service = createService(jobRuntime)
 
     await service.saveProfile({ sourceId: 'alternative-fear-greed', enabled: true, collectionPreset: 'manual' })

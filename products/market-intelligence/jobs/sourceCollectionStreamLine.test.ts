@@ -6,16 +6,22 @@ import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
-import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '@capabilities/data-sources'
-import { registerIntelligenceJobs } from './registerIntelligenceJobs'
-import { sourceCollectionActorOf, beginSourceCollectionStreamLine } from './sourceCollectionStreamLine'
+import { INTELLIGENCE_COLLECT_SOURCE_JOB, createSourceCollectionStreamLineDeps, registerIntelligenceJobs, sourceCollectionActorOf, beginSourceCollectionStreamLine } from '@capabilities/data-sources'
+import type { HallStreamLanguage } from '@platform/agent-hall'
+import { agentRoles } from '../catalogs/agentRoleCatalog'
 import { beginCalendarCollectionStreamLine, resetHallStreamLanguageForTests } from '@capabilities/event-watch'
 import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
+
+const roleNameOf = (actorKey: string, language: HallStreamLanguage): string | undefined => {
+  const role = agentRoles.find((candidate) => candidate.agentId === actorKey)
+  return role === undefined ? undefined : language === 'en-US' ? role.en : role.zh
+}
+const streamDeps = createSourceCollectionStreamLineDeps({ roleNameOf })
 
 /** 产品装配原先的注入壳：源名走产品文案表，流水行走采集底座。 */
 const beginCalendarStream = (sourceId: string) => beginCalendarCollectionStreamLine(sourceId, {
   resolveSourceName: (language, key) => resolveProductTextKey(language, key),
-  beginSourceCollectionStreamLine: (input) => beginSourceCollectionStreamLine(input)
+  beginSourceCollectionStreamLine: (input) => beginSourceCollectionStreamLine(input, streamDeps)
 })
 
 /**
@@ -55,7 +61,7 @@ function collectHandlerOf(pipeline: IntelligencePipeline): JobHandler {
     registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
     enqueueDefinition: vi.fn(async () => ({ id: 'run' }))
   } as unknown as JobRuntime
-  registerIntelligenceJobs(jobRuntime, { pipeline })
+  registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline, roleNameOf })
   return handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!
 }
 

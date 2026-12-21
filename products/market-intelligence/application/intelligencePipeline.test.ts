@@ -16,7 +16,7 @@ import './sourceRegistryConfiguration.ts'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
@@ -459,7 +459,7 @@ describe('intelligencePipeline', () => {
       }
     })
     const jobRuntime = createJobRuntime()
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
 
     const alternativeRun = await jobRuntime.enqueueDefinition(collectDefinition(alternative.sourceId))
     await alternativePersistenceEntered.promise
@@ -539,7 +539,7 @@ describe('intelligencePipeline', () => {
         }
       })
       const jobRuntime = createJobRuntime()
-      registerIntelligenceJobs(jobRuntime, { pipeline })
+      registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
 
       const alternativeRun = await jobRuntime.enqueueDefinition(collectDefinition(alternative.sourceId))
       const binanceRun = await jobRuntime.enqueueDefinition(collectDefinition(spot.sourceId))

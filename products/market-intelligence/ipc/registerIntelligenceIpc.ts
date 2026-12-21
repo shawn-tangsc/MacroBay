@@ -17,7 +17,7 @@ import {
 import { createMarketEventJsonStorage, createMarketEventStore } from '@capabilities/event-watch'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
-import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
+import { enqueueIntelligencePipelineJobs } from '@capabilities/data-sources'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
@@ -33,6 +33,7 @@ import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/b
 import type { MacroCalendarScheduleJobRuntime } from '@capabilities/event-watch'
 
 const PRODUCT_ID = 'market-intelligence'
+const PIPELINE_JOB_IDENTITY = { productId: PRODUCT_ID, titleOf: (handlerId: string) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}` } as const
 
 let sharedCellEnabledStore: CellEnabledStore | undefined
 function getCellEnabledStore(): CellEnabledStore {
@@ -248,7 +249,7 @@ export function registerIntelligenceIpc(
     // Reader-initiated only. A working store is cleared and refetched; a store that cannot be
     // opened is first kept as a `.corrupt-*` copy and only then replaced by a new one.
     const rebuilt = module.newsSentiment.rebuildStorage()
-    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB], { rebuild: true })
+    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB], { rebuild: true }, PIPELINE_JOB_IDENTITY)
     return rebuilt.quarantinedCopy
       ? { queued: true, quarantinedCopy: rebuilt.quarantinedCopy }
       : { queued: true }
@@ -257,7 +258,7 @@ export function registerIntelligenceIpc(
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.rescoreNewsSentiment, async () => {
     const module = intelligenceModule
     if (!module.newsSentiment.scoring) throw new Error('News sentiment is unavailable.')
-    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {})
+    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}, PIPELINE_JOB_IDENTITY)
     return { queued: true }
   })
 
@@ -267,7 +268,7 @@ export function registerIntelligenceIpc(
     const result = await intelligenceModule.newsSentiment.settings.save(patch as never)
     // A new model or switch only affects items judged after it; rescore the recent ones now so the
     // card does not keep showing rule judgments until the next collection happens to run.
-    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}).catch(() => undefined)
+    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}, PIPELINE_JOB_IDENTITY).catch(() => undefined)
     return result
   })
 

@@ -39,7 +39,7 @@ import {
   type IntelligenceDataChangedPayload
 } from '@capabilities/data-sources/browser'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '@capabilities/data-sources'
-import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDataChanged'
+import { intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents } from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 /** 真渲染层订阅：产品侧把自己的产品 id 绑到平台事件通道上，能力包只认事件名与载荷。 */
@@ -89,7 +89,7 @@ beforeEach(() => {
     }
   })
   // 真产品登记：把发射器挂到运行终态的扇出上。
-  registerIntelligenceDataChangedEvents(PRODUCT_ID)
+  registerIntelligenceDataChangedEvents(PRODUCT_ID, { resolveTarget: intelligenceDataChangedTarget })
 })
 
 afterEach(() => {

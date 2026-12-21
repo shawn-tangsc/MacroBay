@@ -6,7 +6,7 @@ import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
@@ -75,7 +75,7 @@ function createStore(profiles: IntelligenceSourceProfile[] = []) {
 
 function createService(jobRuntime: JobRuntime, store: ReturnType<typeof createStore>) {
   const pipeline = createIntelligencePipeline({ profileStore: store.profileStore })
-  registerIntelligenceJobs(jobRuntime, { pipeline })
+  registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
   return createIntelligenceSourcesService({
     profileStore: store.profileStore,
     pipeline,

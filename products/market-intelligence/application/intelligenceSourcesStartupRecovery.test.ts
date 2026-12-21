@@ -9,7 +9,7 @@ import { createDefaultSourceProfile } from './sourceServices'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import './sourceRegistryConfiguration.ts'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
@@ -29,7 +29,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, {
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence',
       pipeline,
       capitalConditions: { refresh: capitalRefresh },
       fundingRateHistory: { refresh: fundingRefresh }
@@ -60,7 +60,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline, etfFlowHistory: { refresh: etfRefresh } })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline, etfFlowHistory: { refresh: etfRefresh } })
     const service = createService({ profiles: withDefaultsSilenced([saved]), jobRuntime, pipeline })
 
     await service.initializeRuntime()
@@ -89,7 +89,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline, capitalConditions: { refresh: capitalRefresh } })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline, capitalConditions: { refresh: capitalRefresh } })
     const service = createService({ profiles: withDefaultsSilenced(profiles), jobRuntime, pipeline })
 
     await service.initializeRuntime()
@@ -112,7 +112,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const service = createService({ profiles: withDefaultsSilenced([saved, { ...saved }]), jobRuntime, pipeline })
 
     await Promise.all([service.initializeRuntime(), service.initializeRuntime()])
@@ -134,7 +134,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const service = createService({ profiles: [], profileStore, jobRuntime, pipeline })
 
     await expect(service.initializeRuntime()).resolves.toBeUndefined()
@@ -161,7 +161,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const service = createService({ profiles: [], profileStore, jobRuntime, pipeline })
 
     const recovery = service.initializeRuntime()
@@ -182,7 +182,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const service = createService({ profiles: [saved], jobRuntime, pipeline })
     await service.initializeRuntime()
 
@@ -200,7 +200,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const profileStore = createSourceProfileStore(createInMemoryProfileStorage(withDefaultsSilenced([saved])))
     const validateCredential = vi.fn()
       .mockResolvedValueOnce({ ok: false, message: 'unavailable' })
@@ -233,7 +233,7 @@ describe('intelligence source startup recovery', () => {
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 }
     }))
     const pipeline = fakePipeline({ collectSource })
-    registerIntelligenceJobs(jobRuntime, { pipeline })
+    registerIntelligenceJobs(jobRuntime, { productId: 'market-intelligence', pipeline })
     const service = createIntelligenceSourcesService({ profileStore, pipeline, jobRuntime })
 
     await Promise.all([
