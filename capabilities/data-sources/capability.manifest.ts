@@ -51,6 +51,10 @@ const TRANSLATION_IPC_METHOD_KEYS = [
   'translationRetryFailed', 'translationGetStatus', 'translationGetModuleStatus'
 ] as const
 
+const CELL_ENABLED_IPC_METHOD_KEYS = [
+  'readCellEnabled', 'setCellEnabled', 'readCellSelection', 'setCellSelection'
+] as const
+
 export type DataSourcesCapabilityManifest = Readonly<{
   id: string
   kind: 'common'
@@ -124,7 +128,9 @@ export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Obje
     ...SOURCE_IPC_METHOD_KEYS.map((key) =>
       Object.freeze({ id: `intelligenceSources.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] })),
     ...TRANSLATION_IPC_METHOD_KEYS.map((key) =>
-      Object.freeze({ id: `intelligenceTranslation.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] }))
+      Object.freeze({ id: `intelligenceTranslation.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] })),
+    ...CELL_ENABLED_IPC_METHOD_KEYS.map((key) =>
+      Object.freeze({ id: `cellEnabled.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] }))
   ]),
   notifications: Object.freeze({ events: dataSourcesNotificationEvents }),
   readPorts: Object.freeze({

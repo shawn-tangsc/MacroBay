@@ -4,9 +4,11 @@ import { join } from 'node:path'
 
 import type { IntelligenceSourcesIpcService } from '../ipc/registerIntelligenceSourcesIpc'
 import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
+import { registerCellEnabledIpc } from '../ipc/registerCellEnabledIpc'
 import type { IntelligenceTranslationIpcService } from '../ipc/registerIntelligenceTranslationIpc'
 import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
 import type { IntelligenceCollectionOwner } from '../schema/intelligenceSource'
+import { createCellEnabledStore, type CellEnabledStore } from './cellEnabledStore'
 import { createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
 import {
   setDataSourcesToolPorts,
@@ -113,6 +115,8 @@ let configuredServicePorts: DataSourcesServicePorts = {}
 let configuredReadPorts: DataSourcesReadPorts | undefined
 let registeredSourcesIpc = false
 let registeredTranslationIpc = false
+let registeredCellEnabledIpc = false
+let cellEnabledStore: CellEnabledStore | undefined
 let lastReaders: Readonly<{ catalog: SourceRegistryReaders['catalog']; sourceItems: SourceRegistryReaders['sourceItems'] }> | undefined
 let defaultReadPortStores: Readonly<{
   dataDir: string
@@ -166,6 +170,11 @@ function calendarOfficialFeedsOf(ports: DataSourcesRuntimePorts): CalendarOffici
 
 function registerDataSourcesIpc(): void {
   if (lastPlatform === undefined) return
+  if (!registeredCellEnabledIpc && lastDataDir !== undefined) {
+    cellEnabledStore ??= createCellEnabledStore(join(lastDataDir, 'intelligence-cell-enabled.json'))
+    registerCellEnabledIpc(lastPlatform.productId, lastPlatform.register, cellEnabledStore)
+    registeredCellEnabledIpc = true
+  }
   if (configuredServicePorts.sourcesService !== undefined && !registeredSourcesIpc) {
     registerIntelligenceSourcesIpc(lastPlatform.productId, lastPlatform.register, configuredServicePorts.sourcesService, {
       ...(configuredServicePorts.onProfilesChanged === undefined
@@ -263,6 +272,8 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     configuredReadPorts = undefined
     registeredSourcesIpc = false
     registeredTranslationIpc = false
+    registeredCellEnabledIpc = false
+    cellEnabledStore = undefined
     lastReaders = undefined
     defaultReadPortStores?.requestGovernanceQueue.close()
     defaultReadPortStores = undefined

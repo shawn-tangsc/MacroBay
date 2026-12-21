@@ -228,13 +228,16 @@ describe('market-intelligence IPC method literals', () => {
 /**
  * 真机上出过一次：`registerIntelligenceIpc.ts` 只 import 了 `registerCellEnabledIpc` 却**没有调用它**，
  * 渲染层拿到的是 `Unknown product IPC method "…readCellEnabled"`——桥的两端都对、装配处漏了一行。
- * 这条钉的就是「导入 ≠ 注册」。用例原在 `ipc/registerCellEnabledIpc.test.ts`（那里测的是能力包
- * 的注册器），注册器迁到 `capabilities/data-sources/ipc/` 后，这条产品装配守卫留守这里。
+ * 现在格级启用 IPC 已由 data-sources 的统一 configure 自注册；这条钉住「由能力注册、产品壳不再重复注册」。
  */
-describe('the aggregated registrar actually registers the cell-enabled methods', () => {
-  it('calls registerCellEnabledIpc from registerIntelligenceIpc', () => {
-    const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/ipc/registerIntelligenceIpc.ts'), 'utf8')
-    expect(source).toContain('registerCellEnabledIpc(PRODUCT_ID, register, getCellEnabledStore())')
+describe('the cell-enabled methods are registered by data-sources, not the product registrar', () => {
+  it('registers via registerCellEnabledIpc from dataSourcesRuntime and removes the product copy', () => {
+    const capability = readFileSync(resolve(process.cwd(), 'capabilities/data-sources/application/dataSourcesRuntime.ts'), 'utf8')
+    expect(capability).toContain('registerCellEnabledIpc(')
+    const manifest = readFileSync(resolve(process.cwd(), 'capabilities/data-sources/capability.manifest.ts'), 'utf8')
+    expect(manifest).toContain('CELL_ENABLED_IPC_METHOD_KEYS')
+    const product = readFileSync(resolve(process.cwd(), 'products/market-intelligence/ipc/registerIntelligenceIpc.ts'), 'utf8')
+    expect(product).not.toContain('registerCellEnabledIpc(')
   })
 })
 

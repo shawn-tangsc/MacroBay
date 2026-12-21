@@ -22,7 +22,6 @@ import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIME
 import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
-import { createCellEnabledStore, registerCellEnabledIpc, type CellEnabledStore } from '@capabilities/data-sources'
 import {
   createCoreIndicatorSourcePrefsStore,
   registerCoreIndicatorSourcePrefsIpc,
@@ -34,12 +33,6 @@ import type { MacroCalendarScheduleJobRuntime } from '@capabilities/event-watch'
 
 const PRODUCT_ID = 'market-intelligence'
 const PIPELINE_JOB_IDENTITY = { productId: PRODUCT_ID, titleOf: (handlerId: string) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}` } as const
-
-let sharedCellEnabledStore: CellEnabledStore | undefined
-function getCellEnabledStore(): CellEnabledStore {
-  sharedCellEnabledStore ??= createCellEnabledStore(join(getProductDataDir(), 'intelligence-cell-enabled.json'))
-  return sharedCellEnabledStore
-}
 
 let sharedCoreIndicatorSourcePrefsStore: CoreIndicatorSourcePrefs | undefined
 function getCoreIndicatorSourcePrefsStore(): CoreIndicatorSourcePrefs {
@@ -105,10 +98,6 @@ export function registerIntelligenceIpc(
   oxCalendarJobs?: Pick<MacroCalendarScheduleJobRuntime, 'runWebEvidenceNow' | 'runReleaseValueBackfillNow'> &
     Readonly<{ log?: (level: 'info' | 'warn', event: string, fields: Record<string, unknown>) => void }>
 ): void {
-  /* 格级启用：一份存储 + 两个动作（读显式写过的格子 / 写一个格子）。
-     之前这里只 import 了 `registerCellEnabledIpc` 却没调用它——渲染层拿到的是「方法不存在」，
-     真机日志里就是 `Unknown product IPC method "market-intelligence.intelligence.readCellEnabled"`。 */
-  registerCellEnabledIpc(PRODUCT_ID, register, getCellEnabledStore())
   /* 「指标 × 源」第二层配置：与格级开关同一个装配点，两个存储互不相干。 */
   registerCoreIndicatorSourcePrefsIpc(PRODUCT_ID, register, getCoreIndicatorSourcePrefsStore())
 
