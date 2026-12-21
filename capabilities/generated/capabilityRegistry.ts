@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "briefing",
     declaration: {
       "id": "briefing",
-      "version": 6,
+      "version": 7,
       "name": {
         "zh-CN": "日报社",
         "en-US": "Daily briefing"
