@@ -132,3 +132,15 @@ export function createAnalysisTriggerSourcePolicy(config: AnalysisTriggerSourceP
     analysisRunLineOf
   }
 }
+
+let configured: ReturnType<typeof createAnalysisTriggerSourcePolicy> | undefined
+
+/** 装配处注入一次触发来源策略；平台只保存已绑定的机制，产品不再保留第二份绑定状态。 */
+export function configureAnalysisTriggerSourcePolicy(config: AnalysisTriggerSourcePolicyConfig | undefined): void {
+  configured = config === undefined ? undefined : createAnalysisTriggerSourcePolicy(config)
+}
+
+export function configuredAnalysisTriggerSourcePolicy(): ReturnType<typeof createAnalysisTriggerSourcePolicy> {
+  if (configured === undefined) throw new Error('analysis-trigger-source-policy-unconfigured')
+  return configured
+}

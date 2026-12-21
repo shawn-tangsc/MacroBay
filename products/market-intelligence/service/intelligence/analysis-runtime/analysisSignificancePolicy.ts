@@ -6,7 +6,10 @@ import {
   providerReleaseSurprisePolicy,
   providerReleaseSurprises
 } from '@capabilities/macro-research/browser'
-import { createAnalysisSignificancePolicy } from '@platform/ai/analysis-run/run/analysisSignificancePolicy'
+import {
+  configureAnalysisSignificancePolicy,
+  configuredAnalysisSignificancePolicy
+} from '@platform/ai/analysis-run/run/analysisSignificancePolicy'
 import { isGateEligible } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 /**
@@ -18,7 +21,7 @@ const weeklyRegimeReasonCode = marketWatchAnalysisHookContributions
   .find(declaration => declaration.category === 'market-state-weekly')?.category
 if (weeklyRegimeReasonCode === undefined) throw new Error('market-watch-weekly-reason-code-missing')
 
-const bound = createAnalysisSignificancePolicy({
+configureAnalysisSignificancePolicy({
   isGateEligible,
   slotForTriggerKey,
   sessionSlotChangeHash: (slot, now) => `session-slot:${slot}:${slotDedupeDay(now)}`,
@@ -29,6 +32,7 @@ const bound = createAnalysisSignificancePolicy({
     observations: input.observations as readonly MacroCalendarProviderObservation[]
   })
 })
+const bound = configuredAnalysisSignificancePolicy()
 
 export const analysisSignificancePolicy = bound.analysisSignificancePolicy
 export const evaluateSignificance = bound.evaluateSignificance

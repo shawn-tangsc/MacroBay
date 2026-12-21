@@ -6,7 +6,8 @@ import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch
 import { macroResearchAnalysisHookContributions } from '@capabilities/macro-research'
 import { eventWatchAnalysisHookContributions } from '@capabilities/event-watch'
 import {
-  createAnalysisTriggerSourcePolicy,
+  configureAnalysisTriggerSourcePolicy,
+  configuredAnalysisTriggerSourcePolicy,
   type AnalysisRunLine as PlatformAnalysisRunLine,
   type AnalysisTriggerSourcePolicyBase,
   type AnalysisTriggerSource as PlatformAnalysisTriggerSource
@@ -38,7 +39,7 @@ const signalRulePhases = Object.freeze({
   'release-review': 'review' as const
 })
 
-const bound = createAnalysisTriggerSourcePolicy({
+configureAnalysisTriggerSourcePolicy({
   base: sharedAnalysisTriggerSourcePolicy as AnalysisTriggerSourcePolicyBase,
   weeklyRegimeTriggerKeyPrefix: weeklyTriggerKeyPrefix,
   dailyMacroTriggerKey,
@@ -47,6 +48,7 @@ const bound = createAnalysisTriggerSourcePolicy({
   calendarLineModuleId,
   isScheduledSlotTriggerKey
 })
+const bound = configuredAnalysisTriggerSourcePolicy()
 
 export const analysisTriggerSourcePolicy = bound.analysisTriggerSourcePolicy
 export const analysisTriggerSources = bound.analysisTriggerSources

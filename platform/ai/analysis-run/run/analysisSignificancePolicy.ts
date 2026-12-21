@@ -135,3 +135,15 @@ export function createAnalysisSignificancePolicy(deps: AnalysisSignificancePolic
     sessionSlotChangeHash: deps.sessionSlotChangeHash
   }
 }
+
+let configured: ReturnType<typeof createAnalysisSignificancePolicy> | undefined
+
+/** 装配处注入一次显著性策略；平台只保存已绑定的机制，产品不再保留第二份绑定状态。 */
+export function configureAnalysisSignificancePolicy(deps: AnalysisSignificancePolicyDeps | undefined): void {
+  configured = deps === undefined ? undefined : createAnalysisSignificancePolicy(deps)
+}
+
+export function configuredAnalysisSignificancePolicy(): ReturnType<typeof createAnalysisSignificancePolicy> {
+  if (configured === undefined) throw new Error('analysis-significance-policy-unconfigured')
+  return configured
+}
