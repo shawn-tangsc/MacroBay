@@ -11,6 +11,10 @@ import { provenanceMethods } from '@platform/ai/analysis-run/contracts/provenanc
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import type { CapabilityAssemblyEntry, CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import {
+  configureCurrentCapabilityQueryDispatch,
+  createCapabilityQueryDispatch
+} from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
 export type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
@@ -123,6 +127,9 @@ export function createCapabilityAssembly(
       get: <T = unknown>(capabilityId: string): T | undefined => readPortMap.get(capabilityId) as T | undefined
     })
     const runtimePorts: CapabilityRuntimePorts = Object.freeze({ ...ports, readPorts })
+    configureCurrentCapabilityQueryDispatch(createCapabilityQueryDispatch(runtimePorts.readPorts, {
+      analysisRepository: runtimePorts.analysisRepository
+    }))
     const lifecycles: CapabilityRuntimeLifecycle[] = []
     for (const id of order) {
       const entry = entryById.get(id)
@@ -133,6 +140,7 @@ export function createCapabilityAssembly(
     for (const lifecycle of lifecycles) await lifecycle.start?.()
     return {
       dispose: () => {
+        configureCurrentCapabilityQueryDispatch(undefined)
         for (const lifecycle of [...lifecycles].reverse()) lifecycle.dispose?.()
       }
     }

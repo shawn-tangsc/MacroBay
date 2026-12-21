@@ -1,4 +1,5 @@
 import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
+import { queryAnalysisContext } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
 const marketAnalysisContextInputSchema = {
   type: 'object',
@@ -79,8 +80,7 @@ export function withoutSourceUrlsForModel<TResult extends ContextResult>(result:
 }
 
 export async function handleGetMarketAnalysisContext(input: unknown): Promise<unknown> {
-  if (boundRead === undefined) return { state: 'unavailable', errorCode: 'market-analysis-context-query-unavailable' }
-  const result = await boundRead(input)
+  const result = boundRead === undefined ? await queryAnalysisContext(input) : await boundRead(input)
   if (result === null || typeof result !== 'object' || Array.isArray(result)) return { state: 'unavailable' }
   return withoutSourceUrlsForModel(result as ContextResult)
 }

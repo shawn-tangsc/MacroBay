@@ -13,9 +13,6 @@ import type { AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
-import { buildMarketAnalysisContext } from '../catalogs/analysisContextQuery'
-import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
-import { setMarketAnalysisContextToolReader } from '@capabilities/market-watch'
 
 /** Everything a write handler may reach; produced once per registration. */
 export type WriteHandlerDeps = {
@@ -52,7 +49,5 @@ export function registerIntelligenceAgentToolHandlers(
   _register: (registration: ProductAgentToolHandlerRegistration) => void,
   deps: IntelligenceAgentToolHandlerDeps
 ): void {
-  setMarketAnalysisContextToolReader(async (input) =>
-    buildMarketAnalysisContext(input as MarketAnalysisContextInput, deps.intelligenceModule.publicQueryService))
 
 }

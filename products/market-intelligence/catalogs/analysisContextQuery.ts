@@ -43,6 +43,7 @@ import {
 } from './analysisSourceAccess'
 import { projectCapital } from '@capabilities/funds-ledger'
 import { projectSentiment, readSentimentLegs } from '@capabilities/sentiment'
+import { configureAnalysisContextQueryHandler } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
 export {
   buildMarketAnalysisDomainAccessMatrix,
@@ -279,3 +280,11 @@ function attachQueryEvidence(facts: AgentFact[], evidenceRefs: Map<string, Agent
     })
   }
 }
+
+// 平台 AR 查询分发（`queryAnalysisContext`）把上下文查询转到这里；服务由平台从能力 readPorts 组装。
+configureAnalysisContextQueryHandler((input, service, internal) =>
+  buildMarketAnalysisContext(
+    input as MarketAnalysisContextInput,
+    service as unknown as MarketAnalysisContextQueryService,
+    internal
+  ))

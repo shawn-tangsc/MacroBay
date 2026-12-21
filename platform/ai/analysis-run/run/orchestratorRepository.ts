@@ -44,6 +44,10 @@ export type AnalysisOrchestratorRepository<
   note?: (key: string, value: string) => void
   /** 账本里「上一条已落地判读」的场景序号（按触发键）；窄替身可不给。 */
   latestQueuedReadingScenarioIndex?: (triggerKeys: readonly string[]) => number | undefined
+  /** 模块信号读口：按去重键取账本最新行；窄替身可不给。 */
+  listLatestSignalLedgerStates?: (changeHashes: readonly string[]) => readonly unknown[]
+  /** 模块信号读口：批量取运行状态；窄替身可不给。 */
+  getRunsByIds?: (runIds: readonly string[]) => Readonly<Record<string, { status: string; failureCode: string | null }>>
   /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
   triggerReasonOf?: (runId: string) => string | undefined
   /**

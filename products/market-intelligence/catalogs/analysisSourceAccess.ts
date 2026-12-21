@@ -14,9 +14,7 @@ import {
   buildMarketAnalysisDomainAccessMatrix as platformBuildMatrix,
   listMarketAnalysisSourceAccess as platformListSourceAccess,
   formatMarketAnalysisDataAccessHarness as platformFormatHarness,
-  compareMarketAnalysisAgentToolRegistration as platformCompareRegistration,
-  type MarketAnalysisSourceAccess,
-  type MarketAnalysisDomainAccessMatrix as PlatformMatrix
+  compareMarketAnalysisAgentToolRegistration as platformCompareRegistration
 } from '@platform/ai/analysis-run/access/marketAnalysisSourceAccess'
 
 /**
@@ -201,7 +199,6 @@ configureMarketAnalysisSourceAccess({
   instrumentIdentities: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS
 })
 
-export type MarketAnalysisDomainAccessMatrix = PlatformMatrix<MarketAnalysisCrossAssetInstrument>
 
 export function buildMarketAnalysisDomainAccessMatrix(input: Readonly<{
   asOf: string
