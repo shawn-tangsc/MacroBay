@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
-import { projectTimelineRow } from './projections'
+import { projectTimelineRow } from '@capabilities/intelligence'
 import { guardProductToolOutput } from '@platform/ai/product-tools/sensitiveDataGuard'
 import { wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   projectSourceDetail,
   projectSourceSummary,
-  projectTimelineRow,
+  type IntelligenceSourceProfile,
   type SourceDetailProjectionInput
-} from './projections'
+} from '@capabilities/data-sources'
+import {
+  projectTimelineRow,
+} from '@capabilities/intelligence'
 
 const profile: IntelligenceSourceProfile = {
   profileId: 'profile-internal-1',
