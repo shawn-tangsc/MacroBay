@@ -47,10 +47,9 @@ import { registerDailyBriefingIpc } from '@capabilities/briefing'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
-import type {
-  CrossAssetOps,
-  MacroCalendarOps
-} from '../agent-capabilities/operationFacades'
+import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
+import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
+type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 import { createMacroCalendarJobsWiring, createMacroCalendarScheduleBackend, wireCalendarReadings, wireMacroCalendarEventInterpretation } from '@capabilities/event-watch'
 import { landedFilterReader, registerCalendarEventReminder } from '@capabilities/event-watch'
 import { createCalendarReminderSettingsStore } from '@capabilities/event-watch'

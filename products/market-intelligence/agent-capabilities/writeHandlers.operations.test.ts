@@ -8,7 +8,7 @@ import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-t
 
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch'
-import type { MacroCalendarOps } from './operationFacades'
+import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 
 const fixture = vi.hoisted(() => ({
   profiles: [

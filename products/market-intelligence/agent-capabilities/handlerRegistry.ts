@@ -19,7 +19,9 @@ import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service
 import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
-import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
+import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
+import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
+type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 import {
   setCalendarToolDeps,
   readCalendarProviderSnapshot,

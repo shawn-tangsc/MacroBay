@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
-import type { CrossAssetOps, MacroCalendarOps } from '../agent-capabilities/operationFacades'
+import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
+import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
+type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { marketIntelligenceProductAgentTools } from '../productAgentTools'
