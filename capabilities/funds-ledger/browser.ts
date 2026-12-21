@@ -4,6 +4,7 @@ export const etfFlowStaleAfterMs = 96 * 60 * 60 * 1_000
 
 /** CryptoETF 源身份与请求策略（纯数据）：渲染层可达的注册表链只从这里取，不碰运行时入口。 */
 export { cryptoEtfSourcePolicy } from './sources/cryptoEtfSourcePolicy'
+export * from './contracts/publicQueryMethods'
 
 /**
  * funds-ledger 的**浏览器安全纯值入口**：渲染层与主进程都可用的纯数据/函数/类型，不引 node-only。

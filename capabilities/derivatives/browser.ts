@@ -6,6 +6,7 @@
  * 也不许 import 自己的 `index.ts`。
  */
 export * from './contracts/openInterestHistory'
+export * from './contracts/publicQueryMethods'
 export * from './contracts/openInterestPositioning'
 export * from './contracts/fundingSignFlip'
 export * from './contracts/positioningStorageStandard'

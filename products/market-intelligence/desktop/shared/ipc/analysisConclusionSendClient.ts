@@ -1,6 +1,6 @@
 import type { NotificationSubmitOutcome } from '@platform/notifications/contracts/notificationContracts'
 
-import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import type { DeliveryReading, PushChannelReading, PushDeliveryReading, SendReceiptView } from '../../pages/intelligence/analysisConclusionSendState'
 
 /**
@@ -127,5 +127,5 @@ export async function readAnalysisConclusionSendChannel(): Promise<SendChannelRe
 }
 
 export async function sendAnalysisConclusion(analysisRunId: string): Promise<AnalysisConclusionSendReceipt> {
-  return readSendReceipt(await window.platform.products.invoke(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.sendAnalysisConclusion, { analysisRunId }))
+  return readSendReceipt(await window.platform.products.invoke(PRODUCT_ID, ANALYSIS_RUN_IPC_METHODS.sendAnalysisConclusion, { analysisRunId }))
 }

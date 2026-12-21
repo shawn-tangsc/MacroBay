@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { registerMarketAnalysisIpc } from '../../../catalogs/analysisRunIpc'
 
 const timelineEntry = {
@@ -72,7 +72,7 @@ describe('read-only news interpretation endpoint (R37)', () => {
   it('delegates the item id and returns whatever the reader says', async () => {
     const read = vi.fn(async (itemId: string) => ({ itemId, state: 'available' as const, currentEvidenceFingerprint: 'fp-current' }))
     const handlers = harnessWithReader(read)
-    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.readNewsInterpretation)?.({ itemId: 'item-1' }))
+    await expect(handlers.get(ANALYSIS_RUN_IPC_METHODS.readNewsInterpretation)?.({ itemId: 'item-1' }))
       .resolves.toMatchObject({ state: 'available', currentEvidenceFingerprint: 'fp-current' })
     expect(read).toHaveBeenCalledWith('item-1')
   })
@@ -85,7 +85,7 @@ describe('read-only news interpretation endpoint (R37)', () => {
       listTimeline: () => ({ items: [] }), getTimelineEntry: () => undefined, getRun: () => undefined,
       getSummaryForRun: () => undefined, listPredictions: () => []
     } as never, {}, { requestNewsInterpretation: request as never })
-    const handler = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestNewsInterpretation)!
+    const handler = handlers.get(ANALYSIS_RUN_IPC_METHODS.requestNewsInterpretation)!
     await expect(handler({ itemId: 'item-1' })).resolves.toEqual({ state: 'queued', itemId: 'item-1' })
     expect(request).toHaveBeenCalledWith('item-1')
     await expect(handler({ itemId: 'item-1', window: '1h' })).rejects.toThrow('market-analysis-invalid-input')
@@ -94,7 +94,7 @@ describe('read-only news interpretation endpoint (R37)', () => {
 
   it('refuses its own payload shape instead of reusing another command’s reader', async () => {
     const handlers = harnessWithReader(async (itemId: string) => ({ itemId, state: 'none' as const, currentEvidenceFingerprint: null }))
-    const handler = handlers.get(MARKET_ANALYSIS_IPC_METHODS.readNewsInterpretation)!
+    const handler = handlers.get(ANALYSIS_RUN_IPC_METHODS.readNewsInterpretation)!
     await expect(handler({})).rejects.toThrow('market-analysis-invalid-input')
     await expect(handler({ itemId: 'item-1', extra: true })).rejects.toThrow('market-analysis-invalid-input')
     await expect(handler({ itemId: '' })).rejects.toThrow('market-analysis-invalid-input')
@@ -112,14 +112,14 @@ describe('marketAnalysisIpc', () => {
   it('re-runs the same event group through the existing entry when a conclusion is regenerated', async () => {
     const { handlers, sessions } = harness()
     // 「重新生成」不是新 IPC、也不覆盖旧记录：走同一个入口，只是把目标换成读者正在看的那一组。
-    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-1' }))
+    await expect(handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-1' }))
       .resolves.toEqual({ itemId: 'item-1', queued: true })
     expect(sessions.requestInitialAnalysis).toHaveBeenCalledWith('item-1', undefined, 'refresh', 'manual')
     // 组不存在：具名拒绝，不去猜一个 item。
-    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-missing' }))
+    await expect(handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-missing' }))
       .rejects.toThrow('analysis-event-group-not-found')
     // 和别的目标混着传：整条请求非法。
-    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-1', mode: 'refresh' }))
+    await expect(handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-1', mode: 'refresh' }))
       .rejects.toThrow('analysis-invalid-request')
   })
 
@@ -130,7 +130,7 @@ describe('marketAnalysisIpc', () => {
     const groupCorrection = vi.fn(async (eventGroupId: string) => ({ eventGroupId, queued: true as const }))
     registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
       repository as never, {}, { ...sessions, requestGroupCorrection: groupCorrection })
-    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-signal' }))
+    await expect(handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-signal' }))
       .resolves.toEqual({ eventGroupId: 'mi-eg-signal', queued: true })
     expect(groupCorrection).toHaveBeenCalledWith('mi-eg-signal')
     // 有条目时仍走原路：按组入口不是替代品，只是这一类组的出口。
@@ -138,7 +138,7 @@ describe('marketAnalysisIpc', () => {
     // 装配漏了这条入口：拒绝要具名，不能让读者点了没反应。
     const bare = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
     registerMarketAnalysisIpc((_productId, method, handler) => { bare.set(method, handler) }, repository as never, {}, sessions)
-    await expect(bare.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-signal' }))
+    await expect(bare.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-signal' }))
       .rejects.toThrow('analysis-initial-request-unavailable')
   })
 
@@ -151,7 +151,7 @@ describe('marketAnalysisIpc', () => {
     const groupCorrection = vi.fn(async (eventGroupId: string, triggerKey?: string, moduleId?: string) => ({ eventGroupId, queued: true as const, triggerKey, moduleId }))
     registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
       repository as never, {}, { ...sessions, requestGroupCorrection: groupCorrection })
-    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    const call = handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)!
     await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 'ust-rates' })).resolves.toMatchObject({ queued: true })
     expect(groupCorrection).toHaveBeenCalledWith('mi-eg-signal', undefined, 'ust-rates')
     // 白名单之外的模块 id：拒绝，不猜、不回落成「无模块」（那会把署名落到酉鸡）。
@@ -165,7 +165,7 @@ describe('marketAnalysisIpc', () => {
    */
   it('forwards the picked chain to the run, and keeps the default call shape', async () => {
     const { handlers, sessions, repository } = harness()
-    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    const call = handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)!
     await expect(call({ mode: 'refresh', moduleId: 'fear-greed' })).resolves.toMatchObject({ queued: true })
     expect(sessions.requestInitialAnalysis).toHaveBeenLastCalledWith(undefined, undefined, 'refresh', 'manual', { moduleId: 'fear-greed' })
     await expect(call({ mode: 'refresh' })).resolves.toMatchObject({ queued: true })
@@ -187,7 +187,7 @@ describe('marketAnalysisIpc', () => {
     const weekly = vi.fn(async (): Promise<{ state: 'queued'; eventGroupId: string } | { state: 'not-due' }> => ({ state: 'queued' as const, eventGroupId: 'mi-eg-weekly-1' }))
     registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
       repository as never, {}, { ...sessions, requestWeeklyRegime: weekly })
-    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    const call = handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)!
 
     await expect(call({ mode: 'refresh', moduleId: 'market-state-weekly' })).resolves.toEqual({ eventGroupId: 'mi-eg-weekly-1', queued: true })
     expect(weekly).toHaveBeenCalledTimes(1)
@@ -205,16 +205,16 @@ describe('marketAnalysisIpc', () => {
     // 装配漏了这条入口：具名拒绝，不让读者点了没反应。
     const bare = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
     registerMarketAnalysisIpc((_productId, method, handler) => { bare.set(method, handler) }, repository as never, {}, sessions)
-    await expect(bare.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ mode: 'refresh', moduleId: 'market-state-weekly' }))
+    await expect(bare.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)?.({ mode: 'refresh', moduleId: 'market-state-weekly' }))
       .rejects.toThrow('analysis-initial-request-unavailable')
   })
 
   it('returns the selected summary and refuses an unknown id', async () => {
     const { handlers, repository } = harness()
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.getSummary)?.({ id: 'mi-as-1' })).toEqual(expect.objectContaining({ id: 'mi-as-1', version: 1 }))
+    expect(handlers.get(ANALYSIS_RUN_IPC_METHODS.getSummary)?.({ id: 'mi-as-1' })).toEqual(expect.objectContaining({ id: 'mi-as-1', version: 1 }))
     repository.getSummary.mockReturnValueOnce(undefined as never)
-    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.getSummary)?.({ id: 'missing' })).toThrow('analysis-summary-not-found')
-    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.getSummary)?.({})).toThrow('analysis-invalid-request')
+    expect(() => handlers.get(ANALYSIS_RUN_IPC_METHODS.getSummary)?.({ id: 'missing' })).toThrow('analysis-summary-not-found')
+    expect(() => handlers.get(ANALYSIS_RUN_IPC_METHODS.getSummary)?.({})).toThrow('analysis-invalid-request')
   })
 
 })
@@ -230,7 +230,7 @@ describe('顶层「立即分析」在没有合格情报时退回按组重跑', (
       getSnapshot: () => undefined
     }
     registerMarketAnalysisIpc((_p, method, handler) => { handlers.set(method, handler) }, repository as never, {}, sessions as never)
-    return handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    return handlers.get(ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis)!
   }
 
   it('周末没有新情报：不报错，按最近一次已发布结论那一组重跑', async () => {

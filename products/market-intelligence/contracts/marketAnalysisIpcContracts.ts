@@ -1,33 +1,3 @@
-import { CALENDAR_BROADCAST_RETRY_IPC_METHODS } from '@capabilities/event-watch/browser'
-
-export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
-  getSummary: 'marketAnalysis.getSummary',
-  requestInitialAnalysis: 'marketAnalysis.requestInitialAnalysis',
-  /** 按单条新闻发起一次解读（R37）。与旧命令共用服务层核心，但 IPC 语义独立。 */
-  requestNewsInterpretation: 'marketAnalysis.requestNewsInterpretation',
-  /** 只读：这条新闻有没有已有解读、是哪份证据的——点之前就能决定菜单显示「查看」还是「再次解读」。 */
-  readNewsInterpretation: 'marketAnalysis.readNewsInterpretation',
-  getLatestAttempt: 'marketAnalysis.getLatestAttempt',
-  /** The facts the system holds for one calendar event the reader selected. */
-  calendarEventContext: 'marketAnalysis.calendarEventContext',
-  /** Whether the capability is on, and which model it may call. */
-  getSettings: 'marketAnalysis.getSettings',
-  saveSettings: 'marketAnalysis.saveSettings',
-  /** 宏观抽屉右上角「叫辰龙解读」（Chief 2026-12-07）：不要求 eventGroupId，模块固定在服务侧。 */
-  startManualMacroRead: 'marketAnalysis.startManualMacroRead',
-  /** 这个抽屉的两个动作现在能做什么：忙碌与否、有没有可推送的那一条。只读。 */
-  getManualMacroState: 'marketAnalysis.getManualMacroState',
-  /** 把最近一条宏观手动结论推到已启用通道；没有就用具名原因拒。 */
-  pushManualMacroConclusion: 'marketAnalysis.pushManualMacroConclusion',
-  /**
-   * 殿里复盘区的「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批播报
-   * 再发一次。写口在日历线（与自动播报同一条 submit / recordBroadcast），这里只是一扇显式门。
-   */
-  retryCalendarBroadcast: CALENDAR_BROADCAST_RETRY_IPC_METHODS.retryCalendarBroadcast
-} as const)
-
-export type MarketAnalysisIpcMethod = (typeof MARKET_ANALYSIS_IPC_METHODS)[keyof typeof MARKET_ANALYSIS_IPC_METHODS]
-
 /**
  * Closed key set: a patch that names anything else is a boundary error, not a stored field.
  * A value of the wrong type or an unknown key is refused rather than coerced.

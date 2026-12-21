@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { moduleSignalClient } from './moduleSignalClient'
 
 const asOf = '2026-10-31T14:45:00.000Z'
@@ -36,7 +36,7 @@ describe('module signal renderer client', () => {
       droppedInvalid: 0,
       analysis: { [signal.dedupeKey]: analysisState }
     })
-    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryModuleSignalRead, { asOf })
+    expect(products.invoke).toHaveBeenCalledWith('market-intelligence', ANALYSIS_RUN_IPC_METHODS.queryModuleSignalRead, { asOf })
   })
 
   it('keeps the handler&apos;s dropped count instead of recounting entries on this side', async () => {

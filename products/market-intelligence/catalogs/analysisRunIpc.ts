@@ -1,9 +1,8 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { registerAnalysisRunIpc } from '@platform/desktop/main/analysisRunIpc'
 
-import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../contracts/marketAnalysisIpcContracts'
-import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
+import { isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../contracts/marketAnalysisIpcContracts'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, projectCalendarContext, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
@@ -54,11 +53,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   registerAnalysisRunIpc({
     register,
     productId: PRODUCT_ID,
-    methods: {
-      ...MARKET_ANALYSIS_IPC_METHODS,
-      sendAnalysisConclusion: INTELLIGENCE_IPC_METHODS.sendAnalysisConclusion,
-      queryModuleSignalRead: INTELLIGENCE_PUBLIC_QUERY_METHODS.queryModuleSignalRead
-    },
+    methods: ANALYSIS_RUN_IPC_METHODS,
     repository,
     errorCodes: MARKET_ANALYSIS_ERROR_CODES,
     guards: {

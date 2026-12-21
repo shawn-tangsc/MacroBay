@@ -24,7 +24,9 @@ import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnviron
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
 import { getBlsApiCompatibilityProbe } from '@capabilities/event-watch'
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
+import { SENTIMENT_PUBLIC_QUERY_METHODS } from '@capabilities/sentiment/browser'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '@capabilities/derivatives/browser'
+import { FUNDS_LEDGER_PUBLIC_QUERY_METHODS } from '@capabilities/funds-ledger/browser'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
 import { configureDataSourcesRuntime, SOURCE_REGISTRY_READ_PORT } from '@capabilities/data-sources'
 import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
@@ -233,13 +235,13 @@ describe('market-intelligence product bootstrap', () => {
     })
 
     // sentiment 的 IPC 已由统一端口 `configureSentimentRuntime` 自注册，产品 bootstrap 不再注册两条情绪通道。
-    expect(registeredMethods).not.toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot)
-    expect(registeredMethods).not.toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)
+    expect(registeredMethods).not.toContain(SENTIMENT_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot)
+    expect(registeredMethods).not.toContain(SENTIMENT_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
-      INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot
+      SENTIMENT_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot
     )
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
-      INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory
+      DERIVATIVES_PUBLIC_QUERY_METHODS.queryFundingRateHistory
     )
     expect(registeredMethods).not.toContain('intelligence.queryFundingRatePairSnapshot')
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).not.toContain(
@@ -258,7 +260,7 @@ describe('market-intelligence product bootstrap', () => {
     })
 
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
-      INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot
+      FUNDS_LEDGER_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot
     )
     expect(fetch).not.toHaveBeenCalled()
   })

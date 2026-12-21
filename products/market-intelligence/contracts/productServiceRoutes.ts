@@ -1,14 +1,18 @@
 import type { ProductManifest } from '../../../platform/product-manifest'
-import { MARKET_ANALYSIS_IPC_METHODS } from './marketAnalysisIpcContracts'
-import { INTELLIGENCE_IPC_METHODS } from './intelligenceIpcMethods'
+import { ANALYSIS_RUN_IPC_METHODS } from '../../../platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
-import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
-import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
+import { CALENDAR_BROADCAST_RETRY_IPC_METHODS, CALENDAR_REMINDER_IPC_METHODS, OX_DIVISION_IPC_METHODS, OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
+import { MARKET_WATCH_PUBLIC_QUERY_METHODS } from '@capabilities/market-watch/browser'
+import { CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS, MANUAL_MACRO_IPC_METHODS, macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '@capabilities/derivatives/browser'
+import { FUNDS_LEDGER_PUBLIC_QUERY_METHODS } from '@capabilities/funds-ledger/browser'
+import { SENTIMENT_PUBLIC_QUERY_METHODS } from '@capabilities/sentiment/browser'
+import { INTELLIGENCE_IPC_CHANNELS } from '@capabilities/intelligence/browser'
+import { DATA_SOURCES_IPC_METHODS, SYNC_RUN_IPC_METHODS } from '@capabilities/data-sources/browser'
 import { provenanceMethods } from '../../../platform/ai/analysis-run/contracts/provenanceContracts'
 
 /**
@@ -19,9 +23,18 @@ import { provenanceMethods } from '../../../platform/ai/analysis-run/contracts/p
  * 方法名仍只在 contracts 下的 IpcMethods 模块写一次。
  */
 export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['serviceRoutes']> = [
-    ...Object.values(MARKET_ANALYSIS_IPC_METHODS).map(method => ({ method })),
-    // 情报这一族与上面同形：方法名只在 contracts/intelligenceIpcMethods.ts 写一次，注册器与基线同源。
-    ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),
+    ...Object.values(ANALYSIS_RUN_IPC_METHODS).map(method => ({ method })),
+    ...Object.values(MANUAL_MACRO_IPC_METHODS).map(method => ({ method })),
+    ...Object.values(CALENDAR_REMINDER_IPC_METHODS).map(method => ({ method })),
+    ...Object.values(CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS).map(method => ({ method })),
+    { method: CALENDAR_BROADCAST_RETRY_IPC_METHODS.retryCalendarBroadcast },
+    ...Object.values(INTELLIGENCE_IPC_CHANNELS).map(method => ({ method })),
+    ...[
+      DATA_SOURCES_IPC_METHODS.readCellEnabled,
+      DATA_SOURCES_IPC_METHODS.setCellEnabled,
+      DATA_SOURCES_IPC_METHODS.readCellSelection,
+      DATA_SOURCES_IPC_METHODS.setCellSelection
+    ].map(method => ({ method })),
     // 发帖记录只读一件（postRunSource，归发帖能力）：写口不进 IPC。
     ...Object.values(POST_RUN_SOURCE_IPC_METHODS).map(method => ({ method })),
     // 丑牛事业部成员名单只读一件：写口（建/改状态/归档）只在主进程，不进 IPC。
@@ -58,8 +71,6 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: macroSeriesReadingsPublicPolicy.method },
     // 口径查询（设计 144）：只读，agent 侧按需问"这个数从哪来"。
     { method: provenanceMethods.explainFigure },
-    { method: 'intelligence.getEvidenceExcerpt' },
-    { method: 'intelligence.getSourceHealth' },
     { method: 'intelligence.macro.economicCalendar.getEventDetail' },
     { method: 'intelligence.macro.economicCalendar.getProviderHealth' },
     { method: 'intelligence.macro.economicCalendar.getProviderPageState' },
@@ -84,8 +95,7 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: 'intelligence.macro.policyPath.read' },
     // 三张关键指标卡的读数（只读）：按指标身份取最新一次已发布的值。
     { method: 'intelligence.macro.indicator.read' },
-    { method: 'intelligence.syncRuns.list' },
-    { method: 'intelligence.syncRuns.aggregates' },
+    ...Object.values(SYNC_RUN_IPC_METHODS).map(method => ({ method })),
     // The reader's own release time: every registered product method must be in this sealed
     // baseline, in the order main registers it.
     { method: 'intelligence.macro.economicCalendar.setReleaseTime' },
@@ -100,19 +110,10 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: 'intelligence.macro.economicCalendar.saveProviderProfile' },
     { method: 'intelligence.macro.economicCalendar.testProviderConnection' },
     { method: 'intelligence.dashboardSourceConnection.test' },
-    { method: 'intelligence.queryImpactTimeline' },
-    { method: 'intelligence.queryFundingRateHistory' },
-    { method: 'intelligence.queryOpenInterestHistory' },
-    { method: 'intelligence.queryLongShortRatio' },
-    { method: 'intelligence.queryLiquidationMapReference' },
-    { method: 'intelligence.queryFootprintDensity' },
-    { method: 'intelligence.queryMarketDivergence' },
-    { method: 'intelligence.queryModuleSignalRead' },
-    { method: 'intelligence.queryCapitalConditionsSnapshot' },
-    { method: 'intelligence.queryFearGreedSnapshot' },
-    { method: 'intelligence.querySentimentOptionsCard' },
-    { method: 'intelligence.queryCockpitReadings' },
-    { method: 'intelligence.queryCockpitExtras' },
+    ...Object.values(DERIVATIVES_PUBLIC_QUERY_METHODS).map(method => ({ method })),
+    ...Object.values(MARKET_WATCH_PUBLIC_QUERY_METHODS).map(method => ({ method })),
+    ...Object.values(FUNDS_LEDGER_PUBLIC_QUERY_METHODS).map(method => ({ method })),
+    ...Object.values(SENTIMENT_PUBLIC_QUERY_METHODS).map(method => ({ method })),
     { method: 'intelligence.dailyBriefing.getToday' },
     { method: 'intelligence.dailyBriefing.list' },
     { method: 'intelligence.dailyBriefing.get' },
@@ -131,9 +132,6 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: 'intelligence.dailyBriefing.createPeriod' },
     { method: 'intelligence.dailyBriefing.updatePeriod' },
     { method: 'intelligence.dailyBriefing.removePeriod' },
-    { method: 'intelligence.queryRelatedEvents' },
-    { method: 'intelligence.querySentimentSeries' },
-    { method: 'intelligence.querySentimentSnapshot' },
     { method: 'intelligenceSources.getHealth' },
     { method: 'intelligenceSources.getPageState' },
     { method: 'intelligenceSources.revealCredential' },

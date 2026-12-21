@@ -1,9 +1,5 @@
 import { expect, it } from 'vitest'
-import { isMarketAnalysisCalendarEventContextInput, MARKET_ANALYSIS_IPC_METHODS } from './marketAnalysisIpcContracts'
-
-it('names the context method like the other product methods', () => {
-  expect(MARKET_ANALYSIS_IPC_METHODS.calendarEventContext).toBe('marketAnalysis.calendarEventContext')
-})
+import { isMarketAnalysisCalendarEventContextInput } from './marketAnalysisIpcContracts'
 
 it('accepts only the event, its month and an instant', () => {
   expect(isMarketAnalysisCalendarEventContextInput({ eventKey: 'US.CPI', month: '2026-10', asOf: '2026-10-11T09:00:00.000Z' })).toBe(true)

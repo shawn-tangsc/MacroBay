@@ -81,8 +81,6 @@ const FORBIDDEN_MANIFEST_KEYS = [
 
 const ALLOWED_CONTRACT_FILES = [
   'analysisWorkspaceContracts.ts',
-  'intelligenceIpcMethods.ts',
-  'intelligencePublicQueryMethods.ts',
   'marketAnalysisIpcContracts.ts',
   'productAgents.ts',
   'productServiceRoutes.ts'
@@ -232,9 +230,9 @@ describe('G20 product shell boundary', () => {
     expect(forbiddenManifestKeysInSource(source)).toEqual([])
   })
 
-  it('contracts/ keeps only the 6 allowed non-test files', () => {
+  it('contracts/ keeps only the 4 allowed non-test files', () => {
     expect(contractViolations(CONTRACTS_ROOT)).toEqual([])
-    expect(productionFiles(CONTRACTS_ROOT)).toHaveLength(6)
+    expect(productionFiles(CONTRACTS_ROOT)).toHaveLength(4)
   })
 })
 

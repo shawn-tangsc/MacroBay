@@ -1,4 +1,4 @@
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import { isModuleSignalRead } from '@capabilities/briefing/browser'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
@@ -27,7 +27,7 @@ export const moduleSignalClient = {
       if (!products || typeof products.invoke !== 'function') return { state: 'unavailable', failureCode: 'query-failed' }
       const value = await products.invoke(
         'market-intelligence',
-        INTELLIGENCE_PUBLIC_QUERY_METHODS.queryModuleSignalRead,
+        ANALYSIS_RUN_IPC_METHODS.queryModuleSignalRead,
         { asOf: input.asOf }
       )
       return toDisplayRead(value)

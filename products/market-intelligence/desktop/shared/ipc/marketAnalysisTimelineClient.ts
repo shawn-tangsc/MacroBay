@@ -1,6 +1,6 @@
 import { describeRequestRefusal } from './marketAnalysisRequestRefusal'
 import { marketAnalysisLatestAttemptFields } from '@platform/ai/analysis-run/read/marketAnalysisLatestAttemptFields'
-import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { isCanonicalTime, isExactRecord, isText } from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
 import type { MarketAnalysisAttempt, MarketAnalysisTimelineClient } from './marketAnalysisTimelineViews'
 
@@ -31,7 +31,7 @@ const PRODUCT_ID = 'market-intelligence'
 export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
   async getLatestAttempt() {
     try {
-      const value = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, {})
+      const value = await window.platform.products.invoke(PRODUCT_ID, ANALYSIS_RUN_IPC_METHODS.getLatestAttempt, {})
       // 键集只有一份（`marketAnalysisLatestAttemptFields`），与服务端投影配对；漏登记会让它静默返回 null。
       if (!isExactRecord(value, marketAnalysisLatestAttemptFields) || !isText(value.id) ||
         !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded', 'skipped'].includes(value.status as string) ||
@@ -46,7 +46,7 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       // 选了链路才带 `moduleId`：不带就还是老载荷（逐字不变），默认项因此不是新形状。
       const withModule = moduleId === undefined ? {} : { moduleId }
       const payload = eventGroupId ? { eventGroupId, ...withModule } : retryRunId ? { retryRunId } : mode === 'refresh' ? { mode, ...withModule } : {}
-      const result = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis, payload)
+      const result = await window.platform.products.invoke(PRODUCT_ID, ANALYSIS_RUN_IPC_METHODS.requestInitialAnalysis, payload)
       // 入队的对象有两种：一条条目，或一整组（模块信号与定时盘口建的组没有条目）。两种都认，
       // 但不接受别的形状——第三个键、空串都不算，免得把「服务端改了契约」当成成功。
       // 第三个键只认 `preparing: true`：冻结排上了但还没结束。它与「已入队」分开，界面才说得出口

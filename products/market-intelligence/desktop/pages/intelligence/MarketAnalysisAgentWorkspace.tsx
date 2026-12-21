@@ -17,7 +17,7 @@ import { NewsSentimentFeature, NewsSentimentUiProvider, newsInterpretationClient
 import { newsInterpretationResultCopy } from '@capabilities/intelligence/browser'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
-import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
+import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import type { MacroCalendarEventContextResult } from '@capabilities/event-watch'
 import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
 
@@ -105,7 +105,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
     ...(selectedEventKey && selectedEventMonth ? { payload: { eventKey: selectedEventKey, month: selectedEventMonth } } : {}),
     // Read on demand, so the facts travel with the question rather than being fetched while idle.
     ...(selectedEventKey && selectedEventMonth ? { facts: async () => {
-      const data = await window.platform.products.invoke(analysisWorkspacePolicy.productId, MARKET_ANALYSIS_IPC_METHODS.calendarEventContext, {
+      const data = await window.platform.products.invoke(analysisWorkspacePolicy.productId, ANALYSIS_RUN_IPC_METHODS.calendarEventContext, {
         eventKey: selectedEventKey, month: selectedEventMonth, asOf: new Date().toISOString()
       }) as MacroCalendarEventContextResult
       return formatCalendarEventFactContext(data, text.calendarCard.eventContext)
