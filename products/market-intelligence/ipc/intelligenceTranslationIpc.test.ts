@@ -5,11 +5,11 @@ import { createDefaultProviderState } from '@platform/ai/providers/providerStore
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { ProductIpcHandler } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { createIntelligencePipeline } from '../../../application/intelligencePipeline'
-import { createIntelligenceTranslationService } from '../../../application/intelligenceTranslationService'
+import { createIntelligencePipeline } from '../application/intelligencePipeline'
+import { createIntelligenceTranslationService } from '../application/intelligenceTranslationService'
 import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from './registerIntelligenceTranslationIpc'
-import { resetIntelligenceModuleForTests } from '../intelligenceModule'
+import { resetIntelligenceModuleForTests } from '../service/intelligence/intelligenceModule'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 describe('intelligenceTranslation IPC', () => {
   it('returns safe settings without raw prompt payloads or secrets', async () => {

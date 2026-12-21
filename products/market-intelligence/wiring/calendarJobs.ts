@@ -6,7 +6,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
-import { beginSourceCollectionStreamLine } from '../service/intelligence/jobs/sourceCollectionStreamLine'
+import { beginSourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
 import {
   beginCalendarCollectionStreamLine, createEvidenceTaskRecorder,
   createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime

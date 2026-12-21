@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProductIpcHandler, ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
+import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
 import { createCellEnabledStore, type CellEnabledStore } from '@capabilities/data-sources'
 import { registerCellEnabledIpc } from '@capabilities/data-sources'
 

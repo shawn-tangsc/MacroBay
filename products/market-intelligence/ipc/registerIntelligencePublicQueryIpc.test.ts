@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { MARKET_INTELLIGENCE_QUERY_TYPES } from '@capabilities/intelligence/browser'
 import { registerIntelligencePublicQueryIpc } from './registerIntelligencePublicQueryIpc'
-import { setModulePlatformHooks } from '../intelligenceModuleEnvironment'
+import { setModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import { asMarketDivergenceInput } from './registerIntelligencePublicQueryIpc'
 
 const mockPublicQueryService = {

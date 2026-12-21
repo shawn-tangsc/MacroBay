@@ -1,4 +1,4 @@
-import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
+import { getIntelligenceService } from '../../../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import {
   handleGetCrossAssetSnapshot as handleCapabilityGetCrossAssetSnapshot,

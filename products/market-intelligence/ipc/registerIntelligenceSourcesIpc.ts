@@ -1,9 +1,9 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { getIntelligenceModule, INTELLIGENCE_PRODUCT_ID } from '../intelligenceModule'
+import { getIntelligenceModule, INTELLIGENCE_PRODUCT_ID } from '../service/intelligence/intelligenceModule'
 
 /**
  * 读者改完开关后要**立刻**对账调度（2026-11-16，Chief 拍板）。
@@ -94,4 +94,4 @@ export function registerIntelligenceSourcesIpc(
   )
 }
 
-export { resetIntelligenceModuleForTests } from '../intelligenceModule'
+export { resetIntelligenceModuleForTests } from '../service/intelligence/intelligenceModule'

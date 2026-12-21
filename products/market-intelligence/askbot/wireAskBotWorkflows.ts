@@ -1,13 +1,13 @@
 import type { AskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
-import type { WorkLogStore } from '../../../store/workLogStore'
+import type { WorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner } from '@capabilities/we-media'
 import { closeRestartOrphanedPostOrders } from '@capabilities/we-media'
 import { wireSubmitDeliveryPorts } from '@capabilities/we-media'
 import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
 import { wireNewsWorkflow } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../catalogs/notificationEventKeys'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../catalogs/notificationEventKeys'
 import { type PostNotificationDraft, wirePostBoard, wirePostRevise } from '@capabilities/we-media'
 import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 import {

@@ -10,7 +10,7 @@ import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegist
 
 import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
 import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
-import { registerIntelligenceIpc } from './service/intelligence/ipc/registerIntelligenceIpc'
+import { registerIntelligenceIpc } from './ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
 import { marketIntelligenceProductAgentTools } from './productAgentTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
@@ -207,7 +207,7 @@ describe('market-intelligence product IPC baseline', () => {
 describe('market-intelligence IPC method literals', () => {
   const registrarPath = resolve(
     process.cwd(),
-    'products/market-intelligence/service/intelligence/ipc/registerIntelligenceIpc.ts'
+    'products/market-intelligence/ipc/registerIntelligenceIpc.ts'
   )
 
   function handWrittenMethodNames(source: string): string[] {

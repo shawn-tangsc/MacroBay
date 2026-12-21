@@ -44,7 +44,7 @@ const CAPABILITY_IMPLEMENTATIONS = [
 const PRODUCT_THIN_PATHS = [
   'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentScoringService.ts',
   'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentServices.ts',
-  'products/market-intelligence/service/intelligence/askbot/postNewsReadAdapter.ts'
+  'products/market-intelligence/askbot/postNewsReadAdapter.ts'
 ] as const
 
 describe('intelligence 临时件与到期登记', () => {

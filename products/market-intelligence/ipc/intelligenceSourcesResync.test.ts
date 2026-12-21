@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import { registerIntelligenceSourcesIpc } from './registerIntelligenceSourcesIpc'
 
 /**

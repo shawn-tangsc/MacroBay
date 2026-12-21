@@ -1,16 +1,16 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { registerCapitalConditionsQueryIpc } from '@capabilities/funds-ledger'
 import {
   registerCockpitExtrasQueryIpc,
   registerCockpitQueryIpc,
   registerFuturesCrowdingQueryIpc
 } from '@capabilities/derivatives'
-import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
+import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import type {
   EvidenceExcerptQueryInput,
   FundingRateDayCloses,

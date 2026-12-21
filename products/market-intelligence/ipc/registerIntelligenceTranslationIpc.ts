@@ -6,8 +6,8 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import type { JobRuntime } from '@platform/jobs'
 
 import { registerIntelligenceTranslationIpc as registerBase } from '@capabilities/data-sources'
-import type { IntelligenceModule } from '../intelligenceModule'
-import { INTELLIGENCE_PRODUCT_ID } from '../intelligenceModuleContracts'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
+import { INTELLIGENCE_PRODUCT_ID } from '../service/intelligence/intelligenceModuleContracts'
 
 export function registerIntelligenceTranslationIpc(
   register: ProductIpcRegistrar,
