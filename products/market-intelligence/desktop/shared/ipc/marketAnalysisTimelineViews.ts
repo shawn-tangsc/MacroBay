@@ -381,9 +381,6 @@ export type MarketAnalysisSettingsSaveResult =
   | { state: 'refused'; reason: 'failed' }
 
 export type MarketAnalysisTimelineClient = Readonly<{
-  getSettings: () => Promise<MarketAnalysisSettingsView | undefined>
-  saveSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettingsSaveResult>
-  listTimeline: (input?: { cursor?: string }) => Promise<{ state: 'available'; page: MarketAnalysisTimelinePage } | { state: 'unavailable'; reason: MarketAnalysisTimelineReadFailure }>
   /**
    * 既有入口：`retryRunId` 重跑失败的那次；`mode: 'refresh'` 为同一事件组再分析一次；
    * `eventGroupId` 让「重新生成」指着读者正在看的那一组，而不是「最近一条」。
@@ -401,9 +398,4 @@ export type MarketAnalysisTimelineClient = Readonly<{
     | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' | 'weekly-already-ran' }
   >
   getLatestAttempt: () => Promise<MarketAnalysisAttempt | null>
-  /**
-   * 节点详情。成功/已发布的行有摘要；失败行只有运行那一半（`summary: null`）——
-   * 它照样要读得出来，否则失败行永远没有「为什么」的入口。
-   */
-  getDetail: (entry: MarketAnalysisTimelineEntry) => Promise<{ state: 'available'; detail: MarketAnalysisRunDetail } | { state: 'unavailable' }>
 }>

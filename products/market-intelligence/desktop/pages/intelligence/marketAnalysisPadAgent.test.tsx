@@ -130,11 +130,9 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
     expect(container.querySelector('.mi-analysis-timeline'), '旧时间轴还在渲染').toBeNull()
     // 单条结论卡不在宽档常驻。
     expect(rail!.querySelector('.mi-analysis-conclusion-card')).toBeNull()
-    // 四颗动作在块自己头上（宽档没有抽屉标题行可挂）：立即分析 / 生成帖子 / 失败明细 / 设置。
-    // 「生成帖子」是 2026-12-13 定成标准流程的（`4146df3f1`），不再是测试链路。
+    // 旧抽屉头四颗（立即分析 / 生成帖子 / 失败明细 / 设置）已随旧时间轴整组删除。
     const actions = [...hall!.querySelectorAll('.mi-analysis-drawer__section-head button')]
-    expect(actions.map((button) => button.textContent?.trim() || button.getAttribute('aria-label')))
-      .toEqual(['立即分析', '生成帖子', '失败明细', '设置'])
+    expect(actions).toEqual([])
     // 重点舆情仍在下面。
     expect(rail!.querySelector('.mi-news-sentiment')).not.toBeNull()
   })
@@ -297,22 +295,16 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(document.activeElement).toBe(grip(container))
   })
 
-  it('完整列表仍能从标题行那一颗按钮打开，且没有第二个入口', async () => {
+  it('抽屉标题行不再有旧时间轴的动作按钮，也不再有旧时间轴抽屉', async () => {
     const container = await mountNarrow(908)
     await act(async () => grip(container).click())
     // 内嵌时间轴自己不再有段头行：那一行整行不存在（用户 2026-12-01「这个单独一行完整列表不要呀」）。
     expect(container.querySelector('.mi-analysis-drawer__section-head')).toBeNull()
-    // 标题行四颗（2026-12-13 起多一颗「生成帖子」，`4146df3f1`）：立即分析、生成帖子、失败明细、设置，
-    // 各一颗，没有重复入口。
+    // 旧抽屉头四颗与旧 AI 分析时间轴整组删除：标题行不再有动作按钮，旧抽屉不再存在。
     const headButtons = [...container.querySelectorAll('.mi-agent-drawer__head-actions button')]
-    expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '生成帖子', '失败明细', '设置'])
-    await act(async () => (headButtons[2] as HTMLButtonElement).click())
-    for (let tick = 0; tick < 12 && document.body.querySelector('.mi-analysis-timeline-drawer') === null; tick += 1) {
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    }
-    // 完整列表抽屉（成功/失败两页签）确实开出来了。
-    const fullList = document.body.querySelector('.mi-analysis-timeline-drawer')
-    expect(fullList).not.toBeNull()
+    expect(headButtons).toHaveLength(0)
+    expect(document.body.querySelector('.mi-analysis-timeline-drawer')).toBeNull()
+    expect(container.querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
   })
 
   it('X / Esc / 点遮罩三路都能关，关掉后焦点回把手', async () => {
@@ -362,27 +354,6 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(drawer(container).getAttribute('data-open')).toBe('false')
     expect(drawer(container).hasAttribute('aria-modal')).toBe(false)
     expect(container.querySelector('[data-analysis-drawer-scrim]')).toBeNull()
-  })
-
-  it('Esc 只关最上面一层：抽屉上还开着「AI 分析设置」时，第一下只关它', async () => {
-    const container = await mountNarrow(908)
-    await act(async () => grip(container).click())
-    // 2026-12-11：抽屉内容换成殿之后，没有旧的「启用分析」卡；改用标题行那颗「设置」，
-    // 打开的仍是同一个设置弹框（这一条测的是 Esc 一层只关一层，不关心入口）。
-    const settingsButton = [...container.querySelectorAll<HTMLButtonElement>('.mi-agent-drawer__head-actions button')].at(-1)
-    expect(settingsButton).toBeDefined()
-    await act(async () => settingsButton!.click())
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(document.body.querySelector('.ant-modal')).not.toBeNull()
-    // 上面那层开着时，Esc 不该顺手把下面的抽屉也关掉（一层只关一层）。
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(drawer(container).getAttribute('data-open')).toBe('true')
-    // 上面那层用它的 ✕ 关掉：抽屉仍开着，Esc 又归抽屉了。
-    await act(async () => document.body.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(drawer(container).getAttribute('data-open')).toBe('true')
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(drawer(container).getAttribute('data-open')).toBe('false')
   })
 
   it('靠哪一边只由一处常量决定，样式左右两套都在', async () => {

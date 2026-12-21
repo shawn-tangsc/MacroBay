@@ -1,10 +1,7 @@
 import { describeRequestRefusal } from './marketAnalysisRequestRefusal'
 import { marketAnalysisLatestAttemptFields } from '@platform/ai/analysis-run/read/marketAnalysisLatestAttemptFields'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
-import { pageRejectionDetail } from '@platform/ai/analysis-run/read/marketAnalysisTimelinePageRejection'
-import { sanitizeDetail, sanitizePage, sanitizeSettings } from './marketAnalysisTimelineSanitizers'
 import { isCanonicalTime, isExactRecord, isText } from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
-import { listUnavailable, readFailureReason, unavailable, type MarketAnalysisTimelineListUnavailable, type MarketAnalysisTimelineReadFailure } from '@platform/ai/analysis-run/read/marketAnalysisTimelineReadFailure'
 import type { MarketAnalysisAttempt, MarketAnalysisTimelineClient } from './marketAnalysisTimelineViews'
 
 // 「渲染层能认哪些触发原因码」随校验器一起搬进了 `marketAnalysisTimelineSanitizers`；
@@ -31,52 +28,7 @@ export type {
 
 const PRODUCT_ID = 'market-intelligence'
 
-/**
- * 读失败要留具名诊断（用户 2026-12-07 16:0x：时间轴报「读取失败」，`app.log` 里什么都搜不到）。
- *
- * 三类必须分得开：IPC 拒绝（主进程抛）、渲染侧校验器把返回判死（sanitizer）、运行时没起来。
- * 渲染层的 `console.warn` 会进 `app.log`（与 `[mi-analysis-request-refused]` 同一条路），
- * 所以这里只留一行结构化事实，界面文案仍走既有四态。
- */
-function timelineReadFailed(code: string, detail: string): MarketAnalysisTimelineListUnavailable {
-  console.warn(JSON.stringify({ marker: 'MI_TIMELINE_READ_FAILED', code, detail: detail.slice(0, 300) }))
-  return listUnavailable(code as MarketAnalysisTimelineReadFailure)
-}
-
 export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
-  async getSettings() {
-    try {
-      if (!window.platform?.products?.invoke) return undefined
-      const value = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSettings, {})
-      return sanitizeSettings(value)
-    } catch {
-      return undefined
-    }
-  },
-  async saveSettings(patch) {
-    try {
-      if (!window.platform?.products?.invoke) return { state: 'refused', reason: 'failed' }
-      const saved = sanitizeSettings(await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.saveSettings, patch))
-      return saved ? { state: 'saved', settings: saved } : { state: 'refused', reason: 'failed' }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      return { state: 'refused', reason: 'failed' }
-    }
-  },
-  async listTimeline(input = {}) {
-    try {
-      // 没有 preload 桥就是模块没起来，与「读到了但没内容」是两件事。
-      if (!window.platform?.products?.invoke) return timelineReadFailed('product-runtime-unavailable', 'preload-bridge-missing')
-      const raw = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, input)
-      const page = sanitizePage(raw)
-      // 服务端答了、渲染侧判死：这是**第三种**失败（既不是 IPC 拒绝，也不是没有内容），
-      // 以前它只表现为一句「读取失败」，事后分不清是主进程还是校验器。
-      return page ?? timelineReadFailed('read-failed', `sanitizer-rejected:${pageRejectionDetail(raw)}`)
-    } catch (error) {
-      // 原因不吞：吞掉就变成一句无原因的「读不到」，界面只能靠猜，最后画成「暂无」。
-      return timelineReadFailed(readFailureReason(error), error instanceof Error ? error.message : String(error))
-    }
-  },
   async getLatestAttempt() {
     try {
       const value = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, {})
@@ -112,31 +64,6 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
     } catch (error) {
       // 归因与原始错误的留痕都在 `describeRequestRefusal`：它会把名字/消息写进 app.log。
       return { state: 'unavailable', reason: describeRequestRefusal(error, window.location?.pathname ?? '') }
-    }
-  },
-  async getDetail(entry) {
-    if (!entry.analysisRunId) return unavailable()
-    // 失败行从来没有摘要（`summaryRef` 为空）：这时只读运行那一半，界面据此换成失败视图。
-    // 把它们挡在这里，读者就只剩一行「解析失败」——没有任何入口问「为什么」。
-    if (!entry.summaryRef) {
-      try {
-        if (!window.platform?.products?.invoke) return unavailable()
-        const run = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, { id: entry.analysisRunId })
-        return sanitizeDetail(entry, run, undefined, []) ?? unavailable()
-      } catch {
-        return unavailable()
-      }
-    }
-    try {
-      if (!window.platform?.products?.invoke) return unavailable()
-      const [run, summary, predictions] = await Promise.all([
-        window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, { id: entry.analysisRunId }),
-        window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSummary, { id: entry.summaryRef }),
-        window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listPredictions, { summaryId: entry.summaryRef })
-      ])
-      return sanitizeDetail(entry, run, summary, predictions) ?? unavailable()
-    } catch {
-      return unavailable()
     }
   }
 }

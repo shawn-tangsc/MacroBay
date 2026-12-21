@@ -1,4 +1,3 @@
-import { derivativesText } from '@capabilities/derivatives/ui'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
@@ -13,14 +12,9 @@ import {
 } from '@platform/ui/components/ai-interpretation'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../shared/i18n/productText'
-import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
-import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
-import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { openDshAgentDrawer } from '../../shared/navigation/productShellNavigation'
-import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { NewsSentimentFeature, NewsSentimentUiProvider, newsInterpretationClient, newsSentimentClient, readInterpretationSummary, requestNewsInterpretation, type NewsSentimentUiRuntime, usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { newsInterpretationResultCopy } from '@capabilities/intelligence/browser'
-import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
@@ -39,14 +33,6 @@ export function ProductAiInterpretationSection(props: AiInterpretationSectionVie
 
 type Props = {
   text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']
-  /** Owned by the dashboard layout so the card, list and drawer share one source. */
-  timeline?: UseMarketAnalysisTimelineResult
-  selectionState?: AnalysisSelectionState
-  binding?: AnalysisWorkspaceBinding
-  onBindingChange?: (binding: AnalysisWorkspaceBinding | undefined) => void
-  openEntry?: MarketAnalysisTimelineEntry
-  onOpenChange?: (entry: MarketAnalysisTimelineEntry | undefined) => void
-  timelineText?: MarketAnalysisTimelineText
   language?: 'zh-CN' | 'en-US'
   /** The calendar card that takes the conversation's place in the column. */
   card?: ReactNode
@@ -98,46 +84,21 @@ type Props = {
 const CLOSE_AGENT_KEY = 'pages.intelligence.portal.calendarCard.closeAgent'
 
 /**
- * Agent column: conversation on top, timeline list underneath, with the
- * conversation/timeline divider in between. The node detail drawer is rendered
- * by the dashboard pane instead, so it can slide over the dashboard.
- *
- * When no timeline result is injected the column owns one itself, which keeps
- * the embedded workspace usable on its own.
+ * Agent column: policy header, zodiac hall, calendar card and news sentiment.
+ * The calendar event / news selection feeds the agent conversation context.
  */
-export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, timeline: injectedTimeline, selectionState: injectedState, binding: injectedBinding, onBindingChange, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
+export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
   const t = text.analysisWorkspace
   const resolveProductText = useProductTextKey()
-  const [ownBinding, setOwnBinding] = useState<AnalysisWorkspaceBinding>()
-  const [ownSelectionState, setOwnSelectionState] = useState<AnalysisSelectionState>('none')
-  const ownTimeline = useMarketAnalysisTimeline({
-    text: { loading: text.analysisTimeline.loading, unavailable: text.analysisTimeline.unavailable, attemptFailed: text.analysisTimeline.attemptFailed, failureReasons: derivativesText[language].failureReasons, initialAnalysisFailed: text.analysisTimeline.initialAnalysisFailed },
-    onSelect: setOwnBinding,
-    onSelectionStateChange: setOwnSelectionState,
-    // Dormant when the layout already owns the timeline; this fallback only
-    // serves standalone use of the workspace.
-    enabled: !injectedTimeline
-  })
-  const timeline = injectedTimeline ?? ownTimeline
-  const selectionState = injectedState ?? ownSelectionState
-  const binding = injectedBinding ?? ownBinding
-  const setBinding = onBindingChange ?? setOwnBinding
-  const selectionBlocked = selectionState === 'loading' || selectionState === 'unavailable'
   const container = useRef<HTMLElement>(null)
   const panes = useRef<HTMLDivElement>(null)
-  const [chatOpen, setChatOpen] = useState(false)
   const [selectedNews, setSelectedNews] = useState<{ itemId: string; title: string }>()
 
   useEffect(() => {
     if (selectedContextLabel) setSelectedNews(undefined)
   }, [selectedContextLabel])
-  // A selected calendar event travels with the question as an identity reference, the same way a
-  // bound analysis node does, so the agent knows exactly which event is being asked about.
-  // The matching timeline entry supplies the readable card title; never show the raw run ids.
-  const selectedAnalysisTitle = binding
-    ? timeline?.state.entries.find(entry => entry.analysisRunId === binding.analysisRunId)?.safeTitle
-      ?? (timeline?.state.selected?.analysisRunId === binding.analysisRunId ? timeline.state.selected.safeTitle : undefined)
-    : undefined
+  // A selected calendar event travels with the question as an identity reference, so the agent
+  // knows exactly which event is being asked about.
   const calendarContext = selectedContextLabel ? {
     label: selectedContextLabel,
     reference: `[${text.calendarCard.eventContext.heading}: ${selectedContextLabel}]`,

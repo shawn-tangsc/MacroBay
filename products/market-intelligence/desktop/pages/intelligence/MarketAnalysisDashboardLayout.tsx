@@ -8,25 +8,16 @@ import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom'
 import type { MarketAnalysisReadableLocale } from '@capabilities/briefing/browser'
 import type { productText } from '../../shared/i18n/productText'
-import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
-import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
 import type { CalendarCardReactionReader } from '@capabilities/event-watch/ui'
-import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
-import { findOpenTimelineEntry } from './analysisTimelineEntryLookup'
 import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
-import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 import { AnalysisHallNode } from './AnalysisHallNode'
 import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
-import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
-import { withPackagedReasonText } from './analysisTimelinePackagedText'
-import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from '@capabilities/briefing/ui'
 import { useAnalysisDrawerDrag } from './useAnalysisDrawerDrag'
 import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
 import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'
 import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
-import { detailTriggerNow } from './analysisDetailTrigger'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from '@capabilities/event-watch/ui'
 import './marketAnalysisWorkspace.css'
@@ -89,7 +80,7 @@ export type MarketAnalysisDashboardInjection = Readonly<{
  * define keys such as `empty`, `loading` and `title`, and merging them would let
  * one surface silently display the other surface's text.
  */
-export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, onOpenAnalysisSettings, onOpenCalendar = () => undefined, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer, readCalendarReaction }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale; onOpenCalendar?: (month: string, eventKey?: string) => void; onOpenAnalysisSettings?: () => void
+export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, onOpenCalendar = () => undefined, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer, readCalendarReaction }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale; onOpenCalendar?: (month: string, eventKey?: string) => void
   /** 舆情那颗设置入口：打开配置抽屉、落在「采集与数据」的**舆情组**（未传时舆情仍用本地弹框）。 */
   onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
   onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void  /**
@@ -146,10 +137,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const drawerTier: MarketAnalysisDrawerTier = 'full'
   // 视图切换的键：与界面原来的「市场看板 / 数字货币解读 Agent」逐字一致，只是不再从已解析的句子回填。
   const resolveWorkspaceText = useProductOrSentimentTextKey()
-  const [binding, setBinding] = useState<AnalysisWorkspaceBinding>()
-  const [selectionState, setSelectionState] = useState<AnalysisSelectionState>('none')
-  const [openEntryId, setOpenEntryId] = useState<string>()
-  const [analysisSettingsOpen, setAnalysisSettingsOpen] = useState(false)
   // 底部聊天框（只有对话 + 输入 + 一条「选中事件」）开着没有。
   const [chatSheetOpen, setChatSheetOpen] = useState(false)
   // 左抽屉（最新 AI 结论 + 重点舆情）开着没有。两个面互斥：开一个关另一个。
@@ -201,8 +188,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     setReturnGripFocus(false)
   }, [analysisDrawerOpen, returnGripFocus])
   // 抽屉那两套手势（右缘拖、两指横滑）：自绘层按**槽位**让路，窗口级模态单列一处——不是同一个问题，见 `sideLayerOrder.ts`。
-  const windowModalOpen = chatSheetOpen || analysisSettingsOpen || eventDetail !== undefined
-  const drawerCovered = sideLayersCoverDrawer({ agentSlot: layerOrder.agentSlot, aboveLayerOpen: openEntryId !== undefined, windowModalOpen })
+  const windowModalOpen = chatSheetOpen || eventDetail !== undefined
+  const drawerCovered = sideLayersCoverDrawer({ agentSlot: layerOrder.agentSlot, aboveLayerOpen: false, windowModalOpen })
   /** 抽屉宽：与样式里那条 `width` 同源（908 → 454，吸附线 151.33）；右缘 0–24px 起拖、左移 ≥ 4px 跟手
    *  （判据在 `analysisDrawerDrag.ts`），胶囊 `position: fixed`，命中矩形按视口算。 */
   const drawerWidth = drawerWidthFor({ tier: drawerTier, stageWidth: layoutNode?.getBoundingClientRect().width ?? 0 })
@@ -246,32 +233,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   // agent is never apart from what the reader is looking at.
   const [selectedContext, setSelectedContext] = useState<{ key: string; label: string; eventKey: string; month: string }>()
   const [cardAsOf] = useState(() => new Date().toISOString())
-  const timelineText = withPackagedReasonText(text.analysisTimeline, locale ?? 'zh-CN')
-  const timeline = useMarketAnalysisTimeline({
-    text: {
-      loading: timelineText.loading,
-      unavailable: timelineText.unavailable,
-      attemptFailed: timelineText.attemptFailed,
-      failureReasons: timelineText.failureReasons,
-      initialAnalysisFailed: timelineText.initialAnalysisFailed
-    },
-    onSelect: setBinding,
-    onSelectionStateChange: setSelectionState
-  })
-  const workspaceText = text.analysisWorkspace
-  // The detail surfaces read the direction vocabulary and the readable identifier names from
-  // the workspace registry, so timeline copy and workspace copy are combined only here.
-  // The structured change list follows the reader's locale; the conclusion prose is named from
-  // its own Chinese vocabulary (see `analysisConclusionVocabulary.ts`).
-  const detailText = { ...timelineText, ...workspaceText, ...(locale ? { readableLocale: locale } : {}) }
-  const openEntry = findOpenTimelineEntry(timeline.state.entries, timeline.failedRuns.entries, openEntryId)
-  // 打开详情的那颗元素：关掉后焦点回它（只能在点开这一刻取，判据在 `detailTriggerNow`；两个入口都从这里过）。
-  const detailTrigger = useRef<HTMLElement | null>(null)
-  const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => { if (entry) { detailTrigger.current = detailTriggerNow(); layerOrder.detailOpened() } setOpenEntryId(entry?.id) }
   // 后打开的在上面：任一层开着，Esc 就归它，不再顺手把下面的抽屉也关了。
-  // 详情只在它真的在上面时才算「上面那层」：抽屉后开时它让到了下槽，Esc 就归抽屉（否则谁都关不掉）。
-  layerAbove.current = analysisSettingsOpen || eventDetail !== undefined
-    || (openEntry !== undefined && layerOrder.detailSlot === 'above')
+  layerAbove.current = eventDetail !== undefined
   // The dashboard renders this ref as a named mount point directly under the
   // macro release strip; the card is portalled into it so the dashboard stays
   // free of timeline state while the card reads as part of the dashboard.
@@ -287,10 +250,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const selectChartEvent = (line: CrossAssetEventLine, month: string): void => {
     const selection = chartEventSelection(line, month)
     if (!selection) return
-    // One active context: a chart event is the last selection, so it clears the timeline node
-    // (and cancels any in-flight node detail read) before recording itself.
-    timeline.clearSelection()
-    setOpenEntry(undefined)
     openEventDetailThenRecord(selection, setEventDetail, recorded => setSelectedContext({
       key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
     }))
@@ -302,9 +261,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     {...(readCalendarReaction ? { readReaction: readCalendarReaction } : {})}
     onOpenCalendar={onOpenCalendar}
     onSelectEvent={(eventKey, label, month) => {
-      // Last selection wins：日历行清掉时间轴节点，再打开同一个左侧无遮罩抽屉去记上下文。
-      timeline.clearSelection()
-      setOpenEntry(undefined)
+      // Last selection wins：日历行打开左侧无遮罩抽屉去记上下文。
       openEventDetailThenRecord({ eventKey, label, month }, setEventDetail, recorded => setSelectedContext({
         key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
       }))
@@ -314,17 +271,16 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   />
 
   /** 殿（块在 `AnalysisHallNode`）：窄档进左抽屉、宽档进右栏，`data-agent-hall` 只在殿节点身上。
-   * 宽档把动作画在块自己头上；窄档的在抽屉标题行里。2026-12-15（`2be8ecd96`）起旧时间轴与
-   * 「最新 AI 结论」卡都不再渲染——下面 `conclusionCardNode` 已无渲染处，是等清理的死代码。 */
+   * 宽档把动作画在块自己头上；窄档的在抽屉标题行里。 */
   // 殿：抽屉与右栏共用同一份节点（见 AnalysisHallNode）。
-  const embeddedTimelineNode = (
+  const hallNode = (
     <AnalysisHallNode resolveText={resolveWorkspaceText} />
   )
 
   // 另有模态层开着时圆钮不渲染：它的 z（1100）比那些层（1000/1150/1200）高，压上去就是第二层入口。
   // 并排档仍渲染（用户 2026-11-24：跟右半的抽屉不重叠，点它 = 问一句），只是被遮罩压着、宿主 inert；
   // 整幅档（盖住整幅）才不渲染。`dashboardModalOpen` 是看板报上来的（设置 / 关键指标 / 政策详情）。
-  const agentSuppressed = analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
+  const agentSuppressed = eventDetail !== undefined
     || (compact && analysisDrawerOpen && drawerTier === 'full') || dashboardModalOpen
   return <div
     className="mi-analysis-dashboard-layout"
@@ -355,13 +311,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           ...(calendarEventTitles ? { calendarEventTitles } : {}),
           ...(readCalendarMonth ? { readCalendarMonth } : {})
         })}
-        {onOpenAnalysisSettings === undefined
-          ? <MarketAnalysisSettingsDialog
-            onClose={() => setAnalysisSettingsOpen(false)}
-            open={analysisSettingsOpen}
-            text={timelineText}
-          />
-          : null}
         {/* The reader's event detail, drawn by the page over this same pane: left and unmasked, so
             the chart it came from stays visible underneath. */}
         {eventDetail && renderEventDetailDrawer ? renderEventDetailDrawer(eventDetail, () => setEventDetail(undefined)) : null}
@@ -380,40 +329,17 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           if (open) setAnalysisDrawerOpen(false)
         }}
         railHeader={<div ref={policySlot} data-dashboard-policy-slot />}
-        {...(compact ? {} : { hall: embeddedTimelineNode })}
+        {...(compact ? {} : { hall: hallNode })}
         text={text}
-        timeline={timeline}
-        selectionState={selectionState}
-        binding={binding}
-        onBindingChange={next => {
-          setBinding(next)
-          // A timeline node and a calendar row are the same "current context": picking one clears
-          // the other, which is what keeps the panel from showing two selections at once. The chart's
-          // event drawer is closed for the same reason — a node is now the thing being read.
-          if (next) { setSelectedContext(undefined); setEventDetail(undefined) }
-        }}
         selectedContextLabel={selectedContext?.label}
         selectedEventKey={selectedContext?.eventKey}
         selectedEventMonth={selectedContext?.month}
         onClearSelectedContext={() => {
           setSelectedContext(undefined)
           setEventDetail(undefined)
-          setOpenEntry(undefined)
-          timeline.clearSelection()
         }}
-        openEntry={openEntry}
-        onOpenChange={setOpenEntry}
-        timelineText={timelineText}
       />
     </div>
-    {/* 分析详情：挂在**布局根**上，和 `__panes` 做兄弟——不能放进看板里。
-        抽屉一开，`__panes` 整层 `inert`；放进里面的层 z 再高也点不动（2026-11-27 真机）。
-        槽位随层走：`data-detail-layer` 挂在这个公共根上，样式表按它给槽。 */}
-    <AnalysisDetailDrawer
-      text={detailText} workspaceText={workspaceText} timeline={timeline} openEntry={openEntry}
-      returnFocusTo={detailTrigger.current} onOpenChange={setOpenEntry}
-      escYields={layerOrder.detailSlot === 'below' && analysisDrawerOpen}
-    />
     {/* 窄档的两个面（用户 2026-11-24 拍板 v3）：右抽屉＝最新 AI 结论 + 重点舆情；底部聊天框（在
         `__agent-control` 里）＝对话 + 输入 + 一条「选中事件」。互斥；靠哪一边只认 `MARKET_ANALYSIS_DRAWER.edge`。 */}
     {compact
@@ -440,7 +366,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         tier={drawerTier}
         width={drawerWidth}>
         {/* 关着不挂载（用户 2026-12-11「关着不占位」）：殿只在打开时才进 DOM，关闭即 0 个殿根。 */}
-        {analysisDrawerOpen ? embeddedTimelineNode : null}
+        {analysisDrawerOpen ? hallNode : null}
       </AnalysisDrawerSurface>
       : null}
   </div>
