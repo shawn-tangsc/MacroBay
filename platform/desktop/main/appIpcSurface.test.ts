@@ -186,7 +186,7 @@ describe('desktop main IPC surface', () => {
     expect(appSource).not.toContain('channelRuntimeService')
     expect(appSource).toContain('resolveBootstrapProductManifests(options.productManifests ?? [])')
     expect(collapseWhitespace(appSource)).toContain(
-      collapseWhitespace('registerProductServices: async () => options.registerProductServices?.({')
+      collapseWhitespace('registerProductServices: async () => runCapabilityAssembly({')
     )
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
     expect(storageIpcSource).toContain('IpcChannels.storageListCaches')
@@ -255,7 +255,7 @@ describe('desktop main IPC surface', () => {
   it('passes the existing generic provider vault through the product service seam', () => {
     expect(appSource).toContain('secretVault: providerSecretVault')
     expect(appSource.indexOf('secretVault: providerSecretVault')).toBeGreaterThan(
-      appSource.indexOf('registerProductServices: async () => options.registerProductServices?.({')
+      appSource.indexOf('registerProductServices: async () => runCapabilityAssembly({')
     )
   })
 
@@ -298,7 +298,7 @@ describe('desktop main IPC surface', () => {
     const bootWindow = 'await mainWindowHost.createAndWire()'
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
-    const productRegistration = 'registerProductServices: async () => options.registerProductServices?.({'
+    const productRegistration = 'registerProductServices: async () => runCapabilityAssembly({'
     const productSeal = 'productIpcRegistry.seal(expectedProductIpcMethods(productManifests))'
     const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
 
@@ -317,7 +317,7 @@ describe('desktop main IPC surface', () => {
   it('recovers stale persistent job runs before product startup can enqueue current-process work', () => {
     const bootstrapSource = collapseWhitespace(appSource.slice(appSource.indexOf('export async function bootstrapDesktopApp(')))
     const staleRecovery = 'jobRuntime.recover()'
-    const productRegistration = 'registerProductServices: async () => options.registerProductServices?.({'
+    const productRegistration = 'registerProductServices: async () => runCapabilityAssembly({'
 
     expect(bootstrapSource).toContain(staleRecovery)
     expect(looseIndexOf(bootstrapSource, staleRecovery)).toBeLessThan(looseIndexOf(bootstrapSource, productRegistration))
@@ -327,7 +327,7 @@ describe('desktop main IPC surface', () => {
     const bootstrapSource = collapseWhitespace(appSource.slice(appSource.indexOf('export async function bootstrapDesktopApp(')))
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
-    const productRegistration = 'registerProductServices: async () => options.registerProductServices?.({'
+    const productRegistration = 'registerProductServices: async () => runCapabilityAssembly({'
     const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
     const proxyApplyIndex = looseIndexOf(bootstrapSource, proxyApply)
     const productRegistrationIndex = looseIndexOf(bootstrapSource, productRegistration)

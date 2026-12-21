@@ -77,6 +77,7 @@ import { composeModelIpc } from './composition/model'
 import { composeSettingsIpc, composeStorageIpc } from './composition/settingsAndStorage'
 import { createAgentBroadcasts } from './composition/agentBroadcast'
 import { runProductBootstrap } from './productBootstrap'
+import { runCapabilityAssembly } from './capabilityAssembly'
 import { showBootFailurePage } from './bootFailureWindow'
 import { registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
 import { createJobRunQueryService, createJobRunSqliteStore, createJobRuntime, createJobScheduleQueryService, scheduleJobRunRetention, type JobRuntime } from '../../jobs'
@@ -710,7 +711,9 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   })
 
   const productBootstrap = await runProductBootstrap({
-      registerProductServices: async () => options.registerProductServices?.({
+      registerProductServices: async () => runCapabilityAssembly({
+        enabledCapabilities: productManifests.flatMap((manifest) => manifest.capabilities ?? []),
+        legacyConfigureRuntime: () => options.registerProductServices?.({
               register: productIpcRegistry.register,
               jobRuntime,
               eventBusRuntime: getEventBusRuntime(),
@@ -738,7 +741,8 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
                 webSearchService,
                 isAgentWebSearchProviderReady
               }),
-            }),
+            })
+      }),
       sealIpcSurface: () => productIpcRegistry.seal(expectedProductIpcMethods(productManifests)),
       reportAcceptance: productAcceptanceProfile.enabled
         ? (methods) => reportProductAcceptanceRegistration({ productIds: productManifests.map((manifest) => manifest.id), productIpcMethodCount: methods.length })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCapabilityAssembly, type CapabilityRuntimePorts } from './capabilityAssembly'
+import { createCapabilityAssembly, runCapabilityAssembly, type CapabilityRuntimePorts } from './capabilityAssembly'
 
 const basePorts = {
   productId: 'demo',
@@ -87,5 +87,25 @@ describe('capability assembly runtime', () => {
     ], [{ capabilityId: 'data', readPorts: { ok: true } }])
     await assembly.configure(['reader'], basePorts)
     expect(seen).toHaveBeenCalledWith({ ok: true })
+  })
+})
+
+describe('runCapabilityAssembly transitional entry', () => {
+  it('validates enabled capabilities and delegates to the legacy port builder when provided', async () => {
+    const legacy = vi.fn()
+    await runCapabilityAssembly({
+      enabledCapabilities: ['briefing', 'intelligence'],
+      legacyConfigureRuntime: legacy
+    })
+    expect(legacy).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails closed before the legacy builder for an unknown capability', async () => {
+    const legacy = vi.fn()
+    await expect(runCapabilityAssembly({
+      enabledCapabilities: ['missing'],
+      legacyConfigureRuntime: legacy
+    })).rejects.toThrow('capability-assembly-invalid')
+    expect(legacy).not.toHaveBeenCalled()
   })
 })

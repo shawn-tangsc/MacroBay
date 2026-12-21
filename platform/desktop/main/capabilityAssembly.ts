@@ -127,3 +127,25 @@ export const capabilityAssemblyRuntime = createCapabilityAssembly(
   capabilityAssembly as unknown as readonly CapabilityAssemblyEntryWithRuntime[],
   capabilityReadPorts
 )
+
+/**
+ * 过渡期平台入口：先用生成清单做 fail-closed 校验；产品端口构建器尚未全部并入时，
+ * 调用方可提供 legacyConfigureRuntime（仍由产品 bootstrap 负责本轮端口构建）。
+ * 两种方式互斥：提供 legacy 时不再直接调用各能力 configure，避免端口形状未统一前误调。
+ */
+export async function runCapabilityAssembly(input: Readonly<{
+  enabledCapabilities: readonly string[]
+  ports?: Omit<CapabilityRuntimePorts, 'readPorts'>
+  legacyConfigureRuntime?: () => void | Promise<void>
+}>): Promise<CapabilityRuntimeLifecycle> {
+  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities)
+  if (failures.length > 0) {
+    throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
+  }
+  if (input.legacyConfigureRuntime !== undefined) {
+    await input.legacyConfigureRuntime()
+    return
+  }
+  if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
+  await capabilityAssemblyRuntime.configure(input.enabledCapabilities, input.ports)
+}
