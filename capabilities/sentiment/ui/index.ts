@@ -25,3 +25,4 @@ export { CHART_FONTS_FALLBACK, CHART_MIN_POINTS, CHART_SYMBOL_MAX_POINTS, fearGr
 export { buildVolatilityOverlay, VOLATILITY_AXIS_STEP, type VolatilityLegend, type VolatilityOverlay } from './market-sentiment/defensivePremiumVolatility'
 export { registerFearGreedDetail } from './market-sentiment/zodiacDetail/registerFearGreedDetail'
 export type { SourceCellOff } from './market-sentiment/sourceCellOff'
+export { SENTIMENT_AGENT_AVATAR_URL, sentimentAgentAvatarUrls } from './agentAvatar'
