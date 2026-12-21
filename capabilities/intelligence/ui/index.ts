@@ -90,3 +90,4 @@ export {
   newsSentimentClient,
   type NewsSentimentClient
 } from './read/newsSentimentClient'
+export * from './agentAvatar'
