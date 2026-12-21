@@ -19,7 +19,7 @@ import { isRegisteredTriggerKey, isSignalTriggerKey, resolveTriggerKey, type Ana
 import { queryMacroRoute } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
-import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
+import { createAnalysisChangeResolverForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
@@ -40,7 +40,7 @@ import { prepareMarketAnalysisSnapshot } from '../analysis-runtime/analysisSnaps
 import { createRuntimeNewsItemReader } from '@capabilities/intelligence'
 import { createNewsInterpretationGroupEnsurer, createNewsInterpretationEndpoints, ensureBodyOf, toNewsLanguage, itemIdOfEscalationDedupeKey, createRuntimeSignalScanRunner, type NewsBodyEnrichment, type SignalsQueuedNotice } from '@capabilities/intelligence'
 import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationWiring'
-import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
+import { createAnalysisRunEnqueuerForProduct } from '@platform/ai/analysis-run/run/analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../contracts/marketAnalysisIpcContracts'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from '@platform/ai/analysis-run'
@@ -58,6 +58,7 @@ import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/
 import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
 import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
+import { resolveItemDomain } from '@capabilities/shared-contracts'
 import { acceptsNewsTriggerPointer } from '@capabilities/intelligence'
 import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createAnalysisRunHousekeeping } from '@platform/ai/analysis-run'
@@ -184,12 +185,12 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   // 按 itemId 读持久化完整条目：手动按条解读与冻结都只认它（内存 Map 只是缓存）。
   const readNewsItem = createRuntimeNewsItemReader({ ...input, now })
 
-  // 一条情报 → 一次变化：解析抽在 `analysisRuntimeChangeResolver`（体积门禁）。
-  const resolveChange = createAnalysisChangeResolver({
+  // 一条情报 → 一次变化：解析在平台装配 `analysisRunCapabilityWiring`（体积门禁）。
+  const resolveChange = createAnalysisChangeResolverForProduct({
     pipeline: input.pipeline,
     ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
     readItem: readNewsItem,
-    now
+    now, resolveItemDomain, newsItemDomain: 'sentiment', groupTypeOf: domain => domain as EventGroupType
   })
   const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({ now, idFactory: () => `mi-es-${randomUUID()}`, schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' })
   configureAnalysisCapabilityRuntimes({ now, idFactory: () => `mi-es-${randomUUID()}`, publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository, readItem: readNewsItem, ...(input.newsSentimentQuery === undefined ? {} : { newsSentimentQuery: input.newsSentimentQuery }), ...(input.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: input.latestNewsSentiment }), ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }), newsJudgementOf: input.newsJudgementOf, ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence }) })
@@ -438,7 +439,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ensureGroup: createNewsInterpretationGroupEnsurer({ repository, groups, resolveChange }),
     ...(ensureBodyOf(input.newsBodyEnrichment) === undefined ? {} : { ensureBody: ensureBodyOf(input.newsBodyEnrichment)! }), // 正文缺失时先现场取一次
 
-    enqueue: createAnalysisRunEnqueuer({ jobRuntime: input.jobRuntime, repository, now })
+    enqueue: createAnalysisRunEnqueuerForProduct({ jobRuntime: input.jobRuntime, repository, now, productId: 'market-intelligence', definitionIdPrefix: 'market-analysis:manual-freeze:', titleOf: phase => phase.analysisPhase === 'correction' ? 'Refresh market analysis snapshot' : 'Freeze first market analysis snapshot' })
   })
 
   const requestInitialAnalysis = createInitialMarketAnalysisRequest({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled,

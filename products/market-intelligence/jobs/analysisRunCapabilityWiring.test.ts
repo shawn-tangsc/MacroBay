@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest'
 
 import type { IntelligenceItem } from '@capabilities/intelligence'
-import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
+import { createAnalysisChangeResolverForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { resolveItemDomain } from '@capabilities/shared-contracts'
+
+type ResolverTestDeps = {
+  pipeline: { listItems: () => readonly unknown[]; listRevisions: () => readonly unknown[] }
+  readItem?: { read: (itemId: string) => unknown; invalidate?: () => void; indexedCount?: () => number }
+  latestNewsSentiment?: (itemId: string, asOf: string) => unknown
+  now: () => string
+  log?: (entry: { level: string; message: string; metadata?: Record<string, unknown> }) => void
+}
+
+function createAnalysisChangeResolver(deps: ResolverTestDeps) {
+  return createAnalysisChangeResolverForProduct({
+    pipeline: deps.pipeline as never,
+    ...(deps.readItem === undefined ? {} : { readItem: deps.readItem as never }),
+    ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment as never }),
+    now: deps.now,
+    ...(deps.log === undefined ? {} : { log: deps.log as never }),
+    resolveItemDomain,
+    newsItemDomain: 'sentiment'
+  })
+}
 
 /**
  * #11：市场状态 / 恐惧贪婪 / TVL 的卡片照常更新，但分析不触发，**连一条记录都不留**。

@@ -8,6 +8,7 @@ import {
   type AnalysisRunFreezeJobBinding
 } from './enqueue'
 import { isStalledAnalysisRun } from './staleness'
+import { analysisRunJobIds } from './jobIds'
 
 export { analysisRunEnqueuePolicy }
 export type { AnalysisRunFreezeEnqueueOutcome }
@@ -46,5 +47,37 @@ export function createAnalysisRunEnqueuer(
       queuedAt: run.queuedAt,
       startedAt: run.startedAt
     }, now)
+  })
+}
+
+/** 产品装配给通用入队注入的身份：handler id 由 productId 派生，前缀与标题由装配给。 */
+export type AnalysisRunEnqueuerWiring = Readonly<{
+  productId: string
+  definitionIdPrefix: string
+  titleOf: (input: Readonly<{ analysisPhase: string }>) => string
+}>
+
+/**
+ * 产品薄装配入口：handler id 用 `analysisRunJobIds(productId).freezeSnapshot` 派生，
+ * 不再由产品另写一份冻结作业 id；其余入队机制与 `createAnalysisRunEnqueuer` 相同。
+ */
+export function createAnalysisRunEnqueuerForProduct(
+  deps: Readonly<{
+    jobRuntime: Parameters<typeof createBaseEnqueuer>[0]['jobRuntime']
+    repository: Parameters<typeof createBaseEnqueuer>[0]['repository']
+    now: () => string
+  }> & AnalysisRunEnqueuerWiring
+): (input: AnalysisRunFreezeEnqueueInput) => Promise<AnalysisRunFreezeEnqueueOutcome> {
+  return createAnalysisRunEnqueuer({
+    jobRuntime: deps.jobRuntime,
+    repository: deps.repository,
+    now: deps.now,
+    job: {
+      handlerId: analysisRunJobIds(deps.productId).freezeSnapshot,
+      definitionIdPrefix: deps.definitionIdPrefix,
+      owner: 'product',
+      productId: deps.productId,
+      titleOf: deps.titleOf
+    }
   })
 }

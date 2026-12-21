@@ -23,7 +23,16 @@ import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runti
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
-import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
+import { createAnalysisRunEnqueuerForProduct } from '@platform/ai/analysis-run/run/analysisRunEnqueue'
+
+/** 冻结作业身份：handler id 由 platform 的 productId 派生，前缀与标题是产品口径。 */
+const freezeEnqueuerWiring = {
+  productId: 'market-intelligence',
+  definitionIdPrefix: 'market-analysis:manual-freeze:',
+  titleOf: (phase: Readonly<{ analysisPhase: string }>) => phase.analysisPhase === 'correction'
+    ? 'Refresh market analysis snapshot'
+    : 'Freeze first market analysis snapshot'
+}
 
 export { initialMarketAnalysisRequestPolicy }
 export type { AnalysisDiagnosticLog }
@@ -70,7 +79,7 @@ export function createInitialMarketAnalysisRequest(deps: {
     now: deps.now,
     ...(deps.isEnabled === undefined ? {} : { isEnabled: deps.isEnabled }),
     resolveTriggerKey,
-    enqueue: createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now }),
+    enqueue: createAnalysisRunEnqueuerForProduct({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now, ...freezeEnqueuerWiring }),
     freezeSnapshotJobId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
     familyGroupType: 'macro',
     newEventGroupId: () => `mi-eg-${randomUUID()}`,
@@ -93,7 +102,7 @@ export function createGroupCorrectionRequest(deps: Readonly<{
     now: deps.now,
     ...(deps.log === undefined ? {} : { log: deps.log }),
     ...(deps.isEnabled === undefined ? {} : { isEnabled: deps.isEnabled }),
-    enqueue: createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now }),
+    enqueue: createAnalysisRunEnqueuerForProduct({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now, ...freezeEnqueuerWiring }),
     freezeSnapshotJobId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
     newRefusalId: () => `mi-rr-${randomUUID()}`
   })
