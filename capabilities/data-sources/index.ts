@@ -212,6 +212,13 @@ export {
 } from './retention/rawRecordRetention'
 export type { MarketHistoryRetentionResult, RetainedStore } from './retention/retainedStore'
 export { createMarketHistoryRetention, marketHistoryRetentionPolicy, registerMarketHistoryRetentionJob, type MarketHistoryRetentionSummary } from './retention/marketHistoryRetentionJob'
+export {
+  logRetentionStoreSkip,
+  registerMarketRetention,
+  type RegisterMarketRetentionInput,
+  type RetentionStoreId,
+  type RetentionStoreSkip
+} from './retention/marketRetentionRegistration'
 
 export * from './contracts/syncRunRecords'
 export { createSyncAuditStore, createSyncAuditStoreIfAvailable, syncAuditPolicy, type SyncAuditStore } from './audit/syncAuditStore'

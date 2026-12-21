@@ -15,7 +15,7 @@ import { createPlatformWebSocketFactory } from '@platform/network/platformWebSoc
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { configureIntelligenceIpc, setNewsSentimentLogSink, wireNewsWorkflow } from '@capabilities/intelligence'
-import { registerMarketRetention } from '../retention/registerMarketRetention'
+import { registerMarketRetention } from '@capabilities/data-sources'
 import { createCrossAssetRuntime } from '@capabilities/market-watch'
 import { createBinanceCrossAssetClient } from '@capabilities/market-watch'
 import { createBinanceCrossAssetStream } from '@capabilities/market-watch'
@@ -261,15 +261,12 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const {
     crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
   } = wireCrossAsset({ register, deps, intelligenceModule, productId: 'market-intelligence', installBriefBackfill: installBriefMarketBackfill, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
-  // 保留期：所有 store 共用每日一跑与启动各看一眼；cross-asset 库打不开时记一行 skip，不拖累其余站。
+  // 保留期：每日一跑与启动各看一眼；macro / crossAsset / 分析仓 / 舆情库由 data-sources 在作业执行时
+  // 经统一端口读口晚取（market-watch 的 retentionStores、平台 analysisRepository、intelligence 的
+  // newsRetentionTarget），原始记录库仍由产品装配传入它现有的 store。
   registerMarketRetention({
     jobRuntime: deps.jobRuntime,
-    macroStore: intelligenceModule.macroMarket.store,
-    ...(crossAssetStore ? { crossAssetStore } : {}),
-    analysisRepository: intelligenceModule.marketAnalysisRuntime.repository,
-    ...(intelligenceModule.newsSentiment.store ? { newsStore: intelligenceModule.newsSentiment.store } : {}),
-    rawRecordStore: intelligenceModule.rawRecordStore,
-    ...(crossAssetStore ? {} : { skipReasons: { crossAsset: 'cross-asset-store-unavailable' } })
+    rawRecordStore: intelligenceModule.rawRecordStore
   })
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,

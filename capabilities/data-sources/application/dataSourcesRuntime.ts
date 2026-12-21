@@ -65,6 +65,8 @@ export type DataSourcesRuntimePorts = Readonly<{
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   /** 平台统一读口：日历官方 feeds 从 event-watch 读口取。 */
   readPorts?: CapabilityRuntimePorts['readPorts']
+  /** 平台统一分析仓：保留期作业按它取结论/判定/账本与调用记录的清理目标。 */
+  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
 }>
 
 export type DataSourcesSourceCredentialsPort = Readonly<{
@@ -132,6 +134,19 @@ let lastPlatform: Readonly<{
   register: NonNullable<DataSourcesRuntimePorts['ipc']>['register']
 }> | undefined
 let lastCalendarOfficialFeeds: CalendarOfficialFeedsProjectionPort | undefined
+/** 统一端口的读口与分析仓：保留期作业在运行/启动时经这两个引用晚取目标，configure 时不求值。 */
+let lastCapabilityReadPorts: CapabilityRuntimePorts['readPorts'] | undefined
+let lastAnalysisRepository: CapabilityRuntimePorts['analysisRepository'] | undefined
+
+/** 保留期装配用：configure 收到的统一读口（晚取；`market-watch` / `intelligence` 读口都在其中）。 */
+export function configuredDataSourcesReadPorts(): CapabilityRuntimePorts['readPorts'] | undefined {
+  return lastCapabilityReadPorts
+}
+
+/** 保留期装配用：configure 收到的平台分析仓（延迟代理，运行时解析到已登记的分析仓）。 */
+export function configuredDataSourcesAnalysisRepository(): CapabilityRuntimePorts['analysisRepository'] | undefined {
+  return lastAnalysisRepository
+}
 
 /** 平台注入生成源注册表所用的读口 key（G11：data-sources 不 import 生成的跨能力注册表）。 */
 export const SOURCE_REGISTRY_READ_PORT = 'platform.sourceRegistry'
@@ -282,10 +297,14 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     lastDataDir = undefined
     lastPlatform = undefined
     lastCalendarOfficialFeeds = undefined
+    lastCapabilityReadPorts = undefined
+    lastAnalysisRepository = undefined
     setDataSourcesToolPorts(undefined)
     return
   }
   if (ports.dataDir !== undefined) lastDataDir = ports.dataDir
+  if (ports.readPorts !== undefined) lastCapabilityReadPorts = ports.readPorts
+  if (ports.analysisRepository !== undefined) lastAnalysisRepository = ports.analysisRepository
   syncDataSourcesToolPorts()
   ensureSourceRegistry(ports)
   const calendarOfficialFeeds = calendarOfficialFeedsOf(ports)
