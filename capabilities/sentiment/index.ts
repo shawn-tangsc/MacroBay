@@ -34,6 +34,10 @@ export * from './public-query/sentimentFactProjection'
 export {
   configureSentimentReadPorts,
   createSentimentReadPort,
+  setConfiguredSentimentBtcDayCloseReader,
+  setConfiguredSentimentDvolReader,
+  setConfiguredSentimentOptionSkewReader,
+  setConfiguredSentimentVixRecentReader,
   sentimentReadPorts,
   sentimentReadPortsConfigured,
   type SentimentReadPort,

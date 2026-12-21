@@ -56,6 +56,7 @@ type DerivativesPort = Readonly<{
   }>
 }>
 type IntelligencePort = Readonly<{
+  queryModuleSignals?: (input: Readonly<{ asOf: string }>) => Promise<readonly unknown[]>
   getSourceHealth?: (input: Readonly<{ asOf: string }>) => Promise<unknown>
   getEvidenceExcerpt?: (input: unknown) => Promise<unknown>
   queryNewsSentiment?: (input: unknown) => Promise<unknown>
@@ -63,6 +64,18 @@ type IntelligencePort = Readonly<{
 
 const UNAVAILABLE = Object.freeze({ state: 'unavailable', failureCode: 'query-unavailable' })
 const unavailable = async (): Promise<unknown> => UNAVAILABLE
+
+type ModuleSignalProducerLike = Readonly<{ query: (input: Readonly<{ asOf: string }>) => Promise<readonly unknown[]> }>
+const registeredProducers = new Map<string, ModuleSignalProducerLike>()
+
+/** 能力在 configure/bootstrap 时登记自己的模块信号 producer（如新闻判定的情绪信号）。 */
+export function registerCapabilityQuerySignalProducer(capabilityId: string, producer: ModuleSignalProducerLike): void {
+  registeredProducers.set(capabilityId, producer)
+}
+
+export function resetCapabilityQuerySignalProducersForTests(): void {
+  registeredProducers.clear()
+}
 
 export function createCapabilityQueryDispatch(
   readPorts: CapabilityReadPortLookup,
@@ -81,8 +94,16 @@ export function createCapabilityQueryDispatch(
   const funding = derivatives?.funding
   const repository = options.analysisRepository
 
-  const queryModuleSignals = async (input: Readonly<{ asOf: string }>): Promise<readonly unknown[]> =>
-    marketWatch?.queryModuleSignals === undefined ? [] : marketWatch.queryModuleSignals(input)
+  const queryModuleSignals = async (input: Readonly<{ asOf: string }>): Promise<readonly unknown[]> => {
+    const perSource = await Promise.all([
+      ...(marketWatch?.queryModuleSignals === undefined ? [] : [marketWatch.queryModuleSignals(input)]),
+      ...(intelligence?.queryModuleSignals === undefined ? [] : [intelligence.queryModuleSignals(input)]),
+      ...[...registeredProducers.values()].map(async (producer) => {
+        try { return await producer.query(input) } catch { return [] }
+      })
+    ])
+    return perSource.flat()
+  }
 
   return Object.freeze({
     queryMarketCalendarMonth: input =>

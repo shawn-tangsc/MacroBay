@@ -16,9 +16,15 @@ import { getIntelligenceModule, getIntelligenceProductDataDir } from './intellig
 import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
-import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
+import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
-import { OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
+import {
+  OPTION_SKEW_COLLECT_JOB_ID,
+  setConfiguredSentimentBtcDayCloseReader,
+  setConfiguredSentimentDvolReader,
+  setConfiguredSentimentOptionSkewReader,
+  wireOptionSkew
+} from '@capabilities/sentiment'
 import { marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
 import { macroResearchReadPorts, macroResearchSyncPolicyPathSchedules, recordDragonHallWithConfiguredWriter } from '@capabilities/macro-research'
@@ -117,7 +123,12 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
     // DVOL 与偏斜同一组采集、同一份存储：读口在这里一起接上，「未接」与「没有读数」才分得开。
     // 卡底那句的 BTC 日收盘也在这里接：日界归跨资产 `closeAtUtcDay`，`asOfMs` 每次查询由卡带进来，这里不固化时刻。
-    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.publicQueryService.setBtcDayCloseReader(marketWatchReadPorts.readBtcDayClose); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()) }
+    onReady: (parts) => {
+      setConfiguredSentimentOptionSkewReader(() => parts.readSnapshot())
+      setConfiguredSentimentDvolReader(parts.readDvol)
+      setConfiguredSentimentBtcDayCloseReader(marketWatchReadPorts.readBtcDayClose)
+      intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe())
+    }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   deps.registerProductDisposer?.(async () => {
@@ -150,33 +161,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings,
     sendConclusion: (input) => intelligenceModule.marketAnalysisRuntime.sendConclusion(input),
-    queryModuleSignalRead: (input) => intelligenceModule.publicQueryService.queryModuleSignalRead(input)
-  })
-  // 「这条信号分析过没有」的读口：装配层这里挂一次，卡片才有状态可显示。漏挂不会报错，只会
-  // 让每张卡都显示「这次没查到」，所以这一处有专门的用例断言它真的被调用。
-  mountSignalAnalysisReader({
-    addReader: reader => intelligenceModule.publicQueryService.addSignalAnalysisReader(reader),
-    repository: intelligenceModule.marketAnalysisRuntime.repository,
-    analysisOffByReader: async () => !(await intelligenceModule.marketAnalysisRuntime.getSettings()).enabled
-  })
-  // 产品旧查询面仍供旧分析读路径使用：值全部来自能力公开读口（能力自建运行时持有唯一数据源）。
-  intelligenceModule.publicQueryService.setMacroEconomicCalendarQuery({
-    queryMonth: (input: unknown) => eventWatchReadPorts.queryMacroEconomicCalendarMonth(input as never)
-  } as never)
-  intelligenceModule.publicQueryService.setMacroMarketSnapshotQuery({
-    snapshot: () => macroResearchReadPorts.queryMacroMarketSnapshot() as never
-  })
-  intelligenceModule.publicQueryService.setMacroRatesSnapshotQuery({
-    snapshot: () => macroResearchReadPorts.queryMacroRatesSnapshot() as never
-  })
-  intelligenceModule.publicQueryService.setMacroHistoryAsOfQuery({
-    read: (input) => macroResearchReadPorts.queryMacroHistoryAsOf(input) as never
-  })
-  intelligenceModule.publicQueryService.setPolicyPathQuery({
-    read: (input) => macroResearchReadPorts.queryPolicyPath(input)
-  })
-  intelligenceModule.setPolicyPathQuery({
-    read: (input) => macroResearchReadPorts.policyPathQuery.read(input)
+    queryModuleSignalRead: async (input) =>
+      currentCapabilityQueryDispatch()?.queryModuleSignalRead(input) ?? { state: 'unavailable', failureCode: 'contract-invalid' }
   })
   intelligenceModule.bindCalendarStandardWriteLayer(() => eventWatchReadPorts.calendarBackend()?.writeLayer as never)
   setMacroMarketSnapshotToolReader(() => marketWatchReadPorts.queryMacroMarketSnapshot())

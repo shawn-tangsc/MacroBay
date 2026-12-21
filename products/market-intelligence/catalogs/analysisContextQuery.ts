@@ -34,7 +34,6 @@ import {
 } from '@capabilities/shared-contracts'
 import { projectFundingDomain } from '@capabilities/derivatives'
 import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
-import type { MarketIntelligencePublicQueryService as PublicQueryService } from '../public-query/publicQueryService'
 import { projectCalendarContext, readAnalysisCalendarMonth } from '@capabilities/event-watch'
 import { marketCalendarObservationPolicy } from '@capabilities/event-watch'
 import {
@@ -63,14 +62,22 @@ import {
 
 const CONTEXT_FACT_DOMAIN_ORDER: readonly AnalysisDomain[] = ['macro', 'cross-asset', 'capital', 'sentiment', 'funding']
 
-type MarketAnalysisContextQueryService = Pick<PublicQueryService, 'queryFearGreedSnapshot' | 'queryFundingRateHistory' | 'queryOpenInterestHistory' | 'queryCapitalConditionsSnapshot' | 'queryCrossAssetSnapshot' | 'getSourceHealth'> &
-  // Optional so a test double or an older wiring still compiles; the projection treats an absent
-  // reader exactly like an unavailable answer.
-  Partial<Pick<PublicQueryService, 'queryMarketDivergence' | 'querySentimentOptionsCard'>> &
-  Partial<Pick<PublicQueryService,
-    'queryMacroEconomicCalendarMonth' | 'queryMarketCalendarMonth' | 'queryMacroMarketSnapshot' | 'queryMacroRatesSnapshot' | 'queryPolicyPath'>> &
-  // 「上一次跨资产读取为什么没答」：四态（未接线 / 抛错 / 校验拒 / 读到了）分开记，读者面只留一句。
-  Partial<Pick<PublicQueryService, 'getCrossAssetQueryFailure'>>
+/** 平台 `CapabilityQueryDispatch` 的结构视图：领域结果由各能力投影收窄。 */
+type MarketAnalysisContextQueryService = Readonly<{
+  queryMarketCalendarMonth?: (input: any) => any
+  queryMacroMarketSnapshot?: () => any
+  queryMacroRatesSnapshot?: () => any
+  queryPolicyPath?: (input: Readonly<{ asOf: string }>) => Promise<any>
+  queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<any>
+  queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<any>
+  queryFearGreedSnapshot: (input: Readonly<{ asOf: string }>) => Promise<any>
+  querySentimentOptionsCard?: (input: any) => Promise<any>
+  queryFundingRateHistory: (input: Readonly<{ asOf: string }>) => Promise<any>
+  queryOpenInterestHistory: (input: any) => Promise<any>
+  queryCrossAssetSnapshot: (input: any) => Promise<any>
+  getSourceHealth: (input: Readonly<{ asOf: string }>) => Promise<any>
+  getCrossAssetQueryFailure?: () => string | null
+}>
 
 export async function buildMarketAnalysisContext(
   input: MarketAnalysisContextInput,
@@ -247,7 +254,7 @@ export async function buildMarketAnalysisContext(
     missingDomains: Object.freeze(missingDomains),
     caveats: Object.freeze([...caveats]),
     evidenceRefs: Object.freeze([...evidenceRefs.values()]),
-    sourceHealth: Object.freeze(sourceHealth?.data.sources.map(source => toSourceHealthFlag(source, input.asOf)) ?? []),
+    sourceHealth: Object.freeze(sourceHealth?.data.sources.map((source: any) => toSourceHealthFlag(source, input.asOf)) ?? []),
     domainAccess: matrix.domains
   }
   if (utf8JsonBytes(output) > MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelOutputBytes) {

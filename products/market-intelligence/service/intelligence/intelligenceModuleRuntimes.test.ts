@@ -155,7 +155,7 @@ describe('intelligenceModule 运行时段', () => {
       storyKey: 'story:2026-11-20:exchange-listing'
     })
 
-    const entries = await runtimes.publicQueryService.queryModuleSignals({ asOf: '2026-11-20T10:15:00.000Z' })
+    const entries = await runtimes.publicQueryService.queryModuleSignals({ asOf: '2026-11-20T10:15:00.000Z' }) as readonly { signal: { moduleId: string; dedupeKey: string; severity: string } }[]
     const newsLeg = entries.filter((entry) => entry.signal.moduleId === 'news-sentiment')
     expect(newsLeg).toHaveLength(1)
     expect(newsLeg[0]!.signal.dedupeKey).toBe('story:2026-11-20:exchange-listing')
@@ -186,7 +186,7 @@ describe('intelligenceModule 运行时段', () => {
       storyKey: 'story:2026-11-20:before-baseline'
     })
 
-    const entries = await runtimes.publicQueryService.queryModuleSignals({ asOf: '2026-11-20T10:15:00.000Z' })
+    const entries = await runtimes.publicQueryService.queryModuleSignals({ asOf: '2026-11-20T10:15:00.000Z' }) as readonly { signal: { moduleId: string } }[]
     expect(entries.filter((entry) => entry.signal.moduleId === 'news-sentiment')).toHaveLength(0)
   })
 })

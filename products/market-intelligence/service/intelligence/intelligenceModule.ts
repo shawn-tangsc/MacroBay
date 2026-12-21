@@ -16,7 +16,7 @@ import { createIntelligenceArchiveService } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import { createIntelligenceReplayService } from '@capabilities/data-sources'
 import type { IntelligenceSourcesService } from './intelligenceModuleStores'
-import { createMarketIntelligencePublicQueryService } from '../../public-query/publicQueryService'
+import type { CapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
 import { createRawRecordStore } from '@capabilities/data-sources'
@@ -30,10 +30,9 @@ import { analysisAuthorZodiacKeys, analysisRoleForTrigger, analysisRoleForZodiac
 import { analysisAllowedToolsFor } from '@capabilities/intelligence'
 import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
-import { createPolicyPathContextRead } from '@capabilities/macro-research'
 import { randomUUID } from 'node:crypto'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
-import type { PolicyPathQueryService } from '@capabilities/macro-research'
+import { setConfiguredSentimentVixRecentReader } from '@capabilities/sentiment'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { INTELLIGENCE_REPLAY_WINDOW_JOB } from '@capabilities/data-sources'
@@ -103,7 +102,7 @@ export type IntelligenceModule = {
   workerRuntime: ManagedWorkerRuntime
   replayService: ReturnType<typeof createIntelligenceReplayService>
   archiveService: ReturnType<typeof createIntelligenceArchiveService>
-  publicQueryService: ReturnType<typeof createMarketIntelligencePublicQueryService>
+  publicQueryService: CapabilityQueryDispatch
   rawRecordStore: ReturnType<typeof createRawRecordStore>
   macroCalendarEvidenceArchive: ReturnType<typeof createMacroCalendarEvidenceArchive>
   macroCalendarEvidenceReady: boolean
@@ -145,7 +144,6 @@ export type IntelligenceModule = {
   dashboardFeedStatus: Pick<DashboardFeedStatusQuery, 'status'>
   /** 通知提交口（平台注入）：装配层用它给「品种被永久拒绝」这类事件发一次提醒（用户 2026-11-16）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
-  setPolicyPathQuery: (query: PolicyPathQueryService) => void
   /** 绑定写入层读口；`sourcesService` 取视图时现读，不缓存。 */
   bindCalendarStandardWriteLayer: (read: CalendarStandardWriteLayerReader) => void
   /** The gold price stream. Reads only: it never appends to the macro-market series store. */
@@ -271,10 +269,10 @@ export function getIntelligenceModule(
     /* 名字在这里解构出来：表面与启动链引用一个字没改。 */
     const { archiveService, replayService, publicQueryService, marketAnalysisRuntime, sourcesService, modelNetworkReadiness } = runtimes
     /* VIX 那条线的只读读取器（用户 2026-12-13）：宏观库日频 series 最近 60 天，卡片自己按窗口裁。 */
-    publicQueryService.setVixRecentReader(() => [...macroMarketStore.series('vix', Date.now() - 60 * 86_400_000, Date.now())].reverse())
+    setConfiguredSentimentVixRecentReader(() => [...macroMarketStore.series('vix', Date.now() - 60 * 86_400_000, Date.now())].reverse())
     const manualMacroReads = createManualMacroReadsFor({ runtime: marketAnalysisRuntime, now: () => new Date().toISOString(), idFactory: () => randomUUID(),
-      queryMacroRatesSnapshot: () => publicQueryService.queryMacroRatesSnapshot(),
-      queryPolicyPath: (asOf: string) => publicQueryService.queryPolicyPath({ asOf }) })
+      queryMacroRatesSnapshot: () => publicQueryService.queryMacroRatesSnapshot() as never,
+      queryPolicyPath: (asOf: string) => publicQueryService.queryPolicyPath({ asOf }) as never })
     const startup = createIntelligenceStartup({
       jobRuntime,
       dataDir,
@@ -367,15 +365,6 @@ export function getIntelligenceModule(
       },
       macroMarketLive, structuredModelInvocation, dashboardFeedStatus,
       dailyBriefingAiSettings: dailyBriefingSettings,
-      setPolicyPathQuery: (query: PolicyPathQueryService) => {
-        // 包装的判据在能力包 `createPolicyPathContextRead`（源关掉回答 disabled），这里只绑一次。
-        publicQueryService.setPolicyPathQuery({
-          read: createPolicyPathContextRead({
-            query,
-            isSourceEnabled: async () => (await profileStore.resolveProfile('policy-path-market')).enabled
-          })
-        })
-      },
       /* 写入层读口：装配根在日历后端建好之后绑；绑之前视图里不出现写失败字段。 */
       bindCalendarStandardWriteLayer: calendarWritePort.bind
     }

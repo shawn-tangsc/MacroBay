@@ -14,9 +14,13 @@ import type { JobRuntime } from '@platform/jobs'
 import { createIntelligenceArchiveService, createIntelligenceReplayService } from '@capabilities/data-sources'
 import { createIntelligenceSourcesService } from './intelligenceModuleStores'
 import {
-  createMarketIntelligencePublicQueryService,
-  intelligenceSourceCoveragePolicy
-} from '../../public-query/publicQueryService'
+  createCapabilityQueryDispatch,
+  currentCapabilityQueryDispatch,
+  registerCapabilityQuerySignalProducer
+} from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
+import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
+import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
+import { currentAnalysisRepository } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
 import { queryFearGreedSnapshot } from '@capabilities/sentiment'
 import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
@@ -274,20 +278,13 @@ export function createIntelligenceRuntimes(input: {
   // 启动时对一次表：读者关掉的项不该还挂着作业。
   void futuresCrowdingCollector?.sync()
 
-  const publicQueryService = createMarketIntelligencePublicQueryService({
-    pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore
-  })
+  const publicQueryService = currentCapabilityQueryDispatch() ?? createCapabilityQueryDispatch(
+    createCapabilityReadPortLookup(capabilityReadPorts),
+    { analysisRepository: currentAnalysisRepository() }
+  )
   // funds-ledger 的进程内读口同样晚绑定到这一份服务；其他能力经统一 readPorts
   // 取它时不再落回未配置占位。derivatives / intelligence 的读口由各能力从统一端口自建。
   configureFundsLedgerReadPorts({ capitalConditionsQuery })
-  // The divergence card asks whether the day's news was priced; that needs the same scored
-  // headlines the news page and the analysis read, not the sentiment aggregate (which only
-  // exists for market-wide scopes).
-  const syncNewsSentimentPublicQuery = (): void => {
-    const query = newsSentimentExposure.query
-    publicQueryService.setNewsSentimentQuery(query ? { query: (input) => query.query(input) } : undefined)
-  }
-  syncNewsSentimentPublicQuery()
   // 读者主动重建：库正常 → 清空重抓；库打不开 → 先隔离现场、再建新库，并把新服务接回所有出口。
   newsSentimentExposure.rebuildStorage = () => {
     const existing = newsSentimentExposure.store
@@ -305,7 +302,6 @@ export function createIntelligenceRuntimes(input: {
       enrichItems: pieces.enrichment.enrichItems,
       scoreItems: pieces.scoring.scoreItems
     }
-    syncNewsSentimentPublicQuery()
     return rebuilt.quarantinedCopy ? { quarantinedCopy: rebuilt.quarantinedCopy } : {}
   }
   const marketAnalysisSettingsService = createMarketAnalysisSettingsService({
@@ -399,7 +395,7 @@ export function createIntelligenceRuntimes(input: {
   setNewsSentimentAnalysisTrigger(newsEventTriggers.analysis)
   setNewsSentimentEscalationTrigger(newsEventTriggers.escalation)
   /* 舆情这条腿：把「强到值得分析」的新闻喂进信号列表；闸不在这里，判据仍只有策略那一份。 */
-  publicQueryService.addModuleSignalProducer(createNewsSentimentSignalQuery({
+  registerCapabilityQuerySignalProducer('intelligence', createNewsSentimentSignalQuery({
     // 判定行与待升级行两个读口：同一张库、同一条「库打不开就抛」的规矩，抽在 readers 一处。
     ...newsSentimentSignalReaders(() => newsSentimentExposure.store),
     /* 冷启动基线：第一次扫描那一刻就是「什么时候打开的」。 */

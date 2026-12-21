@@ -10,7 +10,7 @@ import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { regimeVerificationObservationOf } from '@capabilities/market-watch'
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '@capabilities/market-watch'
 import type { IntelligencePipeline } from '@capabilities/data-sources'
-import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import type { CapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../catalogs/analysisSignificanceGate'
 import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
@@ -103,7 +103,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   webEvidence?: Readonly<{ lookup: import('@platform/ai/analysis-run/evidence/webEvidence').WebEvidenceLookup; now: () => string; timeoutMs?: number }>
   jobRuntime: JobRuntime
   pipeline: IntelligencePipeline
-  publicQueryService: MarketIntelligencePublicQueryService
+  /** 平台 AR 查询分发（`currentCapabilityQueryDispatch()`）；字段名保留给现有调用点。 */
+  publicQueryService: CapabilityQueryDispatch
   structuredModelInvocation: Pick<import('@platform/ai/invocation/structuredModelInvocation').StructuredModelInvocationService, 'invoke'>
   /** 启动窗口网络就绪门：只在启动引导装配时注入，缺席（headless/测试）不等待；不覆盖网络抖动。 */
   networkReadiness?: Readonly<{ wait: () => Promise<'ready' | 'not-ready'> }>
@@ -243,7 +244,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // 连续读不到的计数落在当天窗口里（UTC 日 + 侧），跨重启不清零。
     readCalendarReadStreak: (utcDay) => repository.readCalendarReadStreak(utcDay),
     writeCalendarReadStreak: (input) => repository.writeCalendarReadStreak(input),
-    queryMacroRoute: ({ asOf, months }) => queryMacroRoute(input.publicQueryService, { asOf, months }),
+    queryMacroRoute: ({ asOf, months }) => queryMacroRoute(input.publicQueryService as never, { asOf, months }),
     // 返回行 id：盘口/日历的行是闸门自己写的，冻结之后要把它链到运行上，原因码才反查得到。
     recordDecision: (decision) => runs.recordDecision(decision),
     updateDecision: (rowId, decision, reasonCode) => repository.updateTriggerLedgerDecision(rowId, decision, reasonCode),
@@ -367,7 +368,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       const result = predictionVerification.verifyDue({
         asOf,
         observations: buildMarketAnalysisVerificationObservations(asOf, input.pipeline.listItems(), {
-          funding: await readFundingHistory(input.publicQueryService, asOf),
+          funding: await readFundingHistory(input.publicQueryService as never, asOf),
           crossAsset: crossAssetQuery ? { query: readWireSnapshot } : undefined,
           regime: regimeVerificationObservationOf(readWireSnapshot({ range: '24h', asOf }), asOf)
         })
@@ -481,7 +482,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   // 扫描器与通知相位的装配在 `@capabilities/intelligence`（装配文件只许变短）。
   const runSignalScan = createRuntimeSignalScanRunner({
     now,
-    querySignals: query => input.publicQueryService.queryModuleSignals(query),
+    querySignals: query => input.publicQueryService.queryModuleSignals(query) as never,
     requestAnalysis: request => requestSignalAnalysis(request),
     log: async input => { await jobLog?.(input) },
     database: analysisSqlite.database,

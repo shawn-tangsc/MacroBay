@@ -88,6 +88,29 @@ export function sentimentReadPortsConfigured(): boolean {
   return configuredReadPort !== undefined
 }
 
+/** 晚绑定读数设置口：源采集/宏观库建好后由装配调；未配置时不报错（后续快照回显 unavailable）。 */
+export function setConfiguredSentimentOptionSkewReader(reader: (() => OptionSkewStoreRead) | undefined): void {
+  configuredReadPort?.setOptionSkewReader(reader)
+}
+
+export function setConfiguredSentimentVixRecentReader(
+  reader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
+): void {
+  configuredReadPort?.setVixRecentReader(reader)
+}
+
+export function setConfiguredSentimentDvolReader(
+  reader: ((index: DvolIndex) => DvolReadResult) | undefined
+): void {
+  configuredReadPort?.setDvolReader(reader)
+}
+
+export function setConfiguredSentimentBtcDayCloseReader(
+  reader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
+): void {
+  configuredReadPort?.setBtcDayCloseReader(reader)
+}
+
 /**
  * 公开读口方法（平台按 manifest 的 `readPorts` / `entrypoints.handler` 调用）：
  * 未配置时显式 unavailable / not-connected，绝不把一个没装配的读口答成空数据。

@@ -8,7 +8,7 @@ import {
   MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS
 } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '@capabilities/data-sources'
-import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import type { CapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from './analysisContextQuery'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
@@ -55,7 +55,8 @@ export type PreparedMarketAnalysisSnapshot = Readonly<{
 }>
 
 export type PreparationDependencies = Readonly<{
-  publicQueryService: MarketIntelligencePublicQueryService
+  /** 平台 AR 查询分发（由 `currentCapabilityQueryDispatch()` 组装）；旧字段名保留给现有测试/调用点。 */
+  publicQueryService: CapabilityQueryDispatch
   pipeline: Pick<IntelligencePipeline, 'listItems' | 'listRevisions'>
   repository: Pick<MarketAnalysisRepository, 'getEventGroup' | 'listEventGroups' | 'getSnapshot' | 'getSummaryForRun' | 'listSnapshots' | 'listRuns'>
   newsSentimentQuery?: AnalysisNewsSentimentQuery
@@ -161,7 +162,7 @@ export async function prepareMarketAnalysisSnapshot(
     buildContext: async ({ eventGroupId, asOf, triggeredEventKeys }) => {
       const context = await buildMarketAnalysisContext(
         { eventGroupId, asOf },
-        deps.publicQueryService,
+        deps.publicQueryService as never,
         { triggeredEventKeys }
       )
       return context.state === 'available' ? context : { state: 'unavailable', errorCode: context.errorCode }
@@ -177,13 +178,13 @@ export async function prepareMarketAnalysisSnapshot(
       const group = deps.repository.getEventGroup(context.eventGroupId)
       return group === undefined
         ? context
-        : appendAnalysisEventEvidence(context, group, deps.publicQueryService,
+        : appendAnalysisEventEvidence(context, group, deps.publicQueryService as never,
           () => deps.pipeline.listRevisions())
     },
     enrichNewsSentiment: async (context, { previousAsOf, asOf }) => {
       const runHistory = deps.repository.listRuns()
       const sentimentSince = newsSentimentSince(runHistory as readonly AnalysisRun[], previousAsOf)
-      return appendAnalysisNewsSentiment(context, deps.publicQueryService,
+      return appendAnalysisNewsSentiment(context, deps.publicQueryService as never,
         deps.newsSentimentQuery, { timeZone: deps.timeZone(), asOf, ...(sentimentSince ? { since: sentimentSince } : {}) },
         () => deps.pipeline.listRevisions())
     },
@@ -192,7 +193,7 @@ export async function prepareMarketAnalysisSnapshot(
       // 触发的这一条从持久化读口取；其余条目只有自动那条链会用到（它自己有输入）。
       items,
       verdict: triggeredItemId ? deps.latestNewsSentiment?.(triggeredItemId, asOf) : undefined,
-      query: deps.publicQueryService,
+      query: deps.publicQueryService as never,
       listRevisions: () => deps.pipeline.listRevisions()
     }),
     enrichWebEvidence: async (context) => {

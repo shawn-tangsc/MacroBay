@@ -11,7 +11,7 @@ import type { EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
-import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import type { CapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 import { registerMarketAnalysisRuntime } from './registerMarketAnalysisRuntime'
@@ -41,7 +41,7 @@ describe('market analysis run links', () => {
     const runtime = registerMarketAnalysisRuntime({
       jobRuntime,
       pipeline: { listItems: () => [], listRevisions: () => [] } as unknown as IntelligencePipeline,
-      publicQueryService: {} as MarketIntelligencePublicQueryService,
+      publicQueryService: {} as CapabilityQueryDispatch,
       structuredModelInvocation: { invoke: vi.fn() } as never,
       settingsService: createMarketAnalysisSettingsService({
         store: createMarketAnalysisSettingsStore(
