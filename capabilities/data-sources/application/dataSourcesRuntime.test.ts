@@ -10,6 +10,7 @@ import {
 } from './dataSourcesRuntime'
 import { configureSourceRegistry } from './sourceRegistry'
 import type { SourceDefinition } from './providerRegistryTypes'
+import { resetProductRunTerminalListenersForTest, runTerminalListeners } from '@platform/desktop/main/runTerminalFanOut'
 
 const injectedCatalogEntry: IntelligenceSourceDefinition = {
   sourceId: 'injected-test-source',
@@ -65,6 +66,7 @@ beforeEach(() => {
 
 afterEach(() => {
   configureDataSourcesRuntime(undefined)
+  resetProductRunTerminalListenersForTest()
 })
 
 function ports(productId: string, calendarFeeds: typeof calendarOfficialFeeds | undefined = undefined) {
@@ -110,6 +112,17 @@ describe('data-sources runtime configuration', () => {
 
     // 默认读口注册进通用服务：不传 reader 的 settingsView 读到注入的源。
     expect(runtime.services.settingsView().counts.total).toBe(1)
+  })
+
+  it('wires the intelligence data-changed emitter once per product from configure', () => {
+    resetProductRunTerminalListenersForTest()
+    configureDataSourcesRuntime(ports('fixture-product'))
+    configureDataSourcesRuntime(ports('fixture-product'))
+    expect(runTerminalListeners()).toHaveLength(1)
+    // 平台监听表被测试工具清空后，下一次 configure 会重新挂上（幂等不是「再也不挂」）。
+    resetProductRunTerminalListenersForTest()
+    configureDataSourcesRuntime(ports('fixture-product'))
+    expect(runTerminalListeners()).toHaveLength(1)
   })
 
   it('defaults source job ownership to empty when none is injected', () => {

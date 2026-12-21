@@ -40,6 +40,8 @@ import { createSourceRegistryReaders, type SourceRegistryReaders } from './sourc
 import { createProfileJsonStorage, createSourceProfileStore, type SourceProfileStore } from './sourceProfileStore'
 import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
 import { configureSourceServices, sourceServices } from './sourceServices'
+import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDataChanged'
+import { intelligenceDataChangedTarget } from '../jobs/dataChangedJobMap'
 
 /**
  * data-sources 的运行时配置出口（§4.1.17 / §4.1.19 / §4.1.20.6，`runtime.configure` 指向本函数）。
@@ -325,6 +327,8 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     lastPlatform = { productId: ports.productId, register: ports.ipc.register }
     registerDataSourcesIpc()
   }
+  // 采集写了库 → intelligence.dataChanged 的运行终态发射器：能力自己挂到平台扇出上（幂等）。
+  registerIntelligenceDataChangedEvents(ports.productId, { resolveTarget: intelligenceDataChangedTarget })
   configuredRuntime = Object.freeze({
     productId: ports.productId,
     providerRegistry,
