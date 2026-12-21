@@ -1,5 +1,3 @@
-import { join } from 'node:path'
-
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { allSources } from '@capabilities/data-sources/browser'
 import {
@@ -14,13 +12,10 @@ import { createCryptoEtfFlowClient } from '../etf/cryptoEtfFlowClient'
 import { createZeroXRouterEtfFlowHistoryClient } from '../etf/zeroXRouterEtfFlowHistoryClient'
 import { etfMergePrecedence, readMergedEtfRows, tagEtfSourceRows } from '../etf/etfSourceMerge'
 import type { EtfFlowHistoryRow } from '../etf/etfFlowHistoryParser'
-import { createEtfCurrentStateSqliteStorage, createEtfCurrentStateStore } from '../store/etfCurrentStateStore'
+import type { EtfCurrentStateStore } from '../store/etfCurrentStateStore'
 import { createCapitalConditionsRefreshService } from './capitalConditionsRefreshService'
 import { createCapitalConditionsHttpClient } from './capitalConditionsHttpClient'
-import {
-  createCapitalConditionsCurrentStateStore,
-  createCapitalConditionsStateJsonStorage
-} from './stablecoinCapitalCurrentStateStore'
+import type { CapitalConditionsCurrentStateStore } from './stablecoinCapitalCurrentStateStore'
 import { notifyStablecoinCapitalUpdate } from './stablecoinCapitalUpdateNotifier'
 import { readStablecoinRefreshState, stablecoinRefreshLogMessage } from './stablecoinRefreshLog'
 import { etfFlowAnomalyHandoff } from '../signals/etfFlowAnomalyHandoff'
@@ -35,17 +30,17 @@ export type FundsLedgerSourceRefreshPort = Readonly<{
 }>
 
 export type FundsLedgerSourceRefreshPorts = Readonly<{
-  dataDir: CapabilityRuntimePorts['dataDir']
+  /** 与快照查询共用同一对 store 实例（由运行时入口建好传入），避免各自缓存导致刷新后读不到新值。 */
+  capitalConditionsStore: CapitalConditionsCurrentStateStore
+  etfCurrentStateStore: EtfCurrentStateStore
   platformFetch: CapabilityRuntimePorts['platformFetch']
   jobRuntime: CapabilityRuntimePorts['jobRuntime']
   readPorts: CapabilityRuntimePorts['readPorts']
   notifications?: CapabilityRuntimePorts['notifications']
   getTimeZone?: CapabilityRuntimePorts['getTimeZone']
-  log?: CapabilityRuntimePorts['log']
 }>
 
 export function createFundsLedgerSourceRefresh(ports: FundsLedgerSourceRefreshPorts): FundsLedgerSourceRefreshPort {
-  const dataDir = ports.dataDir
   const platformFetch = ports.platformFetch
   const timeZone = () => ports.getTimeZone?.() ?? 'UTC'
   const submit = ports.notifications?.submit
@@ -78,13 +73,7 @@ export function createFundsLedgerSourceRefresh(ports: FundsLedgerSourceRefreshPo
     return record?.apiKey
   }
   const requestGovernanceQueue = () => dataSources()?.requestGovernanceQueue ?? fallbackQueue
-  const etfCurrentStateStore = createEtfCurrentStateStore({
-    storage: createEtfCurrentStateSqliteStorage(join(dataDir, 'etf-current-state.sqlite'))
-  })
-  const capitalConditionsStore = createCapitalConditionsCurrentStateStore({
-    storage: createCapitalConditionsStateJsonStorage(join(dataDir, 'capital-conditions-state.json')),
-    ...(ports.log === undefined ? {} : { log: ports.log })
-  })
+  const { capitalConditionsStore, etfCurrentStateStore } = ports
   const resolveEtfFactSource = async (): Promise<EtfSourceResolution> => {
     const scheduled = new Set(ports.jobRuntime.listSchedules().map(definition => definition.id))
     const registration = projectJobRegistration(allSources(), scheduled)
