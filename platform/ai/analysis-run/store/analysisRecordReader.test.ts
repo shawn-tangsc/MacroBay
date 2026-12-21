@@ -5,13 +5,40 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import type {
-  AnalysisRun, AnalysisSummary, EvidenceSnapshot, EventGroup, TimelineEntry
-} from '@capabilities/briefing/browser'
-import type { AnalysisKind } from '@capabilities/briefing/browser'
-import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { createMarketAnalysisRepository, type MarketAnalysisRepository } from './marketAnalysisRepository'
-import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
+import type { AnalysisRun } from '../contracts/analysisRun'
+import type { AnalysisSummary, EventGroup, TimelineEntry } from '../contracts/analysisOutput'
+import type { EvidenceSnapshot } from '../contracts/analysisEvidence'
+import type { AnalysisKind } from '../contracts/analysisKinds'
+import { buildAnalysisSnapshotHash } from '../freeze/hash'
+import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisSqlite } from './sqlite'
+
+/**
+ * 仓库的注入端口：测试只关心运行/摘要/类别过滤与迁移，不写工作记录、不写信号账本。
+ * 工作记录的落库与文案由各能力包测试和产品装配测试覆盖。
+ */
+function createTestRepository(input: Readonly<{ filePath: string } | { storage: ReturnType<typeof createMarketAnalysisSqlite> }>) {
+  return createMarketAnalysisRepository({
+    ...input,
+    createWorkLogStore: () => ({} as never),
+    createWorkLogWritePoints: () => ({ runLogRowFor: () => undefined, refusalRecorded: () => false, triggerDecided: () => false } as never),
+    signalEvidence: {
+      adapter: {} as never,
+      parse: () => null,
+      json: () => null,
+      mostSevereSkipped: (queued) => queued
+    } as never,
+    rewriteRefusedError: () => new Error('signal-ledger-rewrite-refused'),
+    triggerPolicy: {
+      moduleIdOfTriggerKey: () => undefined,
+      mismatchError: 'analysis-module-id-mismatch',
+      analysisRunLineOf: () => 'market'
+    },
+    timelinePageItems: 20
+  })
+}
+
+type MarketAnalysisRepository = ReturnType<typeof createTestRepository>
 
 /**
  * R39 §1.2b / §5 的四条判据（先红后绿，红证在本次提交说明里）：
@@ -104,7 +131,7 @@ function publish(repository: MarketAnalysisRepository, value: AnalysisRun): void
 }
 
 it('refuses a run or a summary written without an analysis kind', () => {
-  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  const repository = createTestRepository({ filePath: ':memory:' })
   try {
     seed(repository)
     const bareRun = { ...run('mi-ar-bare', 'market', 'bare-run') } as Record<string, unknown>
@@ -135,7 +162,7 @@ it('refuses a run or a summary written without an analysis kind', () => {
 })
 
 it('reports an unknown kind as invalid, never as a missing one', () => {
-  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  const repository = createTestRepository({ filePath: ':memory:' })
   try {
     seed(repository)
     // 有值但不在闭集：是「传错了」，不是「没传」——两种失败必须分得开，否则排障会找错方向。
@@ -159,7 +186,7 @@ it('reports an unknown kind as invalid, never as a missing one', () => {
 
 it('reads a row with a null kind as market when it had no backfill chance', () => {
   const sqlite = createMarketAnalysisSqlite(':memory:')
-  const repository = createMarketAnalysisRepository({ storage: sqlite })
+  const repository = createTestRepository({ storage: sqlite })
   try {
     seed(repository)
     const market = repository.enqueueRun(run('mi-ar-1', 'market', 'run-1')).run
@@ -186,7 +213,7 @@ it('migrates a database that predates the kind column without touching anything 
   const filePath = join(directory, 'analysis.db')
   try {
     const firstSqlite = createMarketAnalysisSqlite(filePath)
-    const first = createMarketAnalysisRepository({ storage: firstSqlite })
+    const first = createTestRepository({ storage: firstSqlite })
     seed(first)
     const market = first.enqueueRun(run('mi-ar-1', 'market', 'run-1')).run
     publish(first, market)
@@ -204,7 +231,7 @@ it('migrates a database that predates the kind column without touching anything 
     stripped.close()
 
     const reopenedSqlite = createMarketAnalysisSqlite(filePath)
-    const reopened = createMarketAnalysisRepository({ storage: reopenedSqlite })
+    const reopened = createTestRepository({ storage: reopenedSqlite })
     try {
       const runColumns = (reopenedSqlite.database.prepare('pragma table_info(mi_analysis_runs)').all() as Record<string, unknown>[]).map(row => String(row.name))
       const summaryColumns = (reopenedSqlite.database.prepare('pragma table_info(mi_analysis_summaries)').all() as Record<string, unknown>[]).map(row => String(row.name))
@@ -230,7 +257,7 @@ it('migrates a database that predates the kind column without touching anything 
 })
 
 it('keeps a newer succeeded news run out of the latest market attempt', () => {
-  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  const repository = createTestRepository({ filePath: ':memory:' })
   try {
     seed(repository)
     const market = repository.enqueueRun(run('mi-ar-market', 'market', 'market-run', asOf)).run
@@ -247,7 +274,7 @@ it('keeps a newer succeeded news run out of the latest market attempt', () => {
 })
 
 it('matches latestForItem on the exact event reference of the requested item', () => {
-  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  const repository = createTestRepository({ filePath: ':memory:' })
   try {
     const itemA = 'item-rss:guid:news-a'
     const itemB = 'item-rss:guid:news-b'
