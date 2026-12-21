@@ -3,7 +3,7 @@ const { createSourceProfileStore, createDefaultSourceProfile } = sourceServices
 import { describe, expect, it } from 'vitest'
 
 import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
-import { createIntelligencePipeline } from './intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
 describe('intelligenceSourceCoverage', () => {

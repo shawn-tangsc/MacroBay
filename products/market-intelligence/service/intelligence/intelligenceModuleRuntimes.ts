@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 
 import { createIntelligenceArchiveService, createIntelligenceReplayService } from '@capabilities/data-sources'
-import { createIntelligenceSourcesService } from '../../application/intelligenceSourcesService'
+import { createIntelligenceSourcesService } from './intelligenceModuleStores'
 import { createMarketIntelligencePublicQueryService } from '../../public-query/publicQueryService'
 import { queryFearGreedSnapshot } from '@capabilities/sentiment'
 import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
@@ -29,7 +29,7 @@ import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 import { getSource } from '@capabilities/data-sources/browser'
 import { agentRoles } from '../../catalogs/agentRoleCatalog'
 import { readStablecoinRefreshState, stablecoinRefreshLogMessage } from '@capabilities/funds-ledger'
-import type { createIntelligencePipeline } from '../../application/intelligencePipeline'
+import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { RawRecordStore } from '@capabilities/data-sources'
@@ -67,7 +67,7 @@ export function createIntelligenceRuntimes(input: {
   dataDir: string
   timeZone: () => string
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  pipeline: ReturnType<typeof createIntelligencePipeline>
+  pipeline: IntelligencePipeline
   rawRecordStore: RawRecordStore
   translationService: ReturnType<typeof createIntelligenceTranslationService>
   capitalConditions: ReturnType<typeof createCapitalConditionsSourceIntegration>

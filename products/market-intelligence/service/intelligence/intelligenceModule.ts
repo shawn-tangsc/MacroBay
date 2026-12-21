@@ -14,9 +14,9 @@ import { firstReboundSingletonHook } from './intelligenceModuleHooks'
 import { app } from 'electron'
 
 import { createIntelligenceArchiveService } from '@capabilities/data-sources'
-import { createIntelligencePipeline } from '../../application/intelligencePipeline'
+import type { IntelligencePipeline } from '@capabilities/data-sources'
 import { createIntelligenceReplayService } from '@capabilities/data-sources'
-import { createIntelligenceSourcesService } from '../../application/intelligenceSourcesService'
+import type { IntelligenceSourcesService } from './intelligenceModuleStores'
 import { createMarketIntelligencePublicQueryService } from '../../public-query/publicQueryService'
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
@@ -107,8 +107,8 @@ export type IntelligenceModule = {
   startupReady: Promise<void>
   /** Re-anchor the brief schedule after the reader changes their display zone (no settings save). */
   rescheduleBriefingForDisplayTimeZone: (timeZone: string) => Promise<void>
-  pipeline: ReturnType<typeof createIntelligencePipeline>
-  sourcesService: ReturnType<typeof createIntelligenceSourcesService>
+  pipeline: IntelligencePipeline
+  sourcesService: IntelligenceSourcesService
   translationService: ReturnType<typeof createIntelligenceTranslationService>
   newsSentiment: {
     store?: ReturnType<typeof createNewsSentimentSqliteStore>

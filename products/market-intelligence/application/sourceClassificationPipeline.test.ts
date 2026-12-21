@@ -7,7 +7,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createIntelligencePipeline } from './intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { parseProcessingLabels } from '@capabilities/intelligence'
 

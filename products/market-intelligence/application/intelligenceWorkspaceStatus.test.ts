@@ -7,7 +7,7 @@ import {
   buildWorkspaceStatus as buildCapabilityWorkspaceStatus,
   resolveFearGreedBucket
 } from '@capabilities/intelligence'
-import { createIntelligencePipeline } from './intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import type { IntelligenceSentimentAggregateRow } from '@capabilities/intelligence'

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB, createSourceCollectionStreamLineDeps, registerIntelligenceJobs, sourceCollectionActorOf, beginSourceCollectionStreamLine } from '@capabilities/data-sources'
 import type { HallStreamLanguage } from '@platform/agent-hall'

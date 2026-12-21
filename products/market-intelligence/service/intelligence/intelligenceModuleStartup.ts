@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 
 import { intelligenceRawRecordStartupRecoveryPolicy } from './intelligenceModuleContracts'
-import type { createIntelligenceSourcesService } from '../../application/intelligenceSourcesService'
+import type { IntelligenceSourcesService } from './intelligenceModuleStores'
 import type { MarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
@@ -26,7 +26,7 @@ export function createIntelligenceStartup(input: {
   jobRuntime: JobRuntime
   dataDir: string
   profileStore: SourceProfileStore
-  sourcesService: ReturnType<typeof createIntelligenceSourcesService>
+  sourcesService: IntelligenceSourcesService
   marketAnalysisRuntime: MarketAnalysisRuntime
   /** 启动窗口的网络就绪门。可选：headless / 窄测试没有它。 */
   modelNetworkReadiness?: Readonly<{ start: () => void }>

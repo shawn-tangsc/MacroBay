@@ -7,8 +7,8 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createIntelligencePipeline } from './intelligencePipeline'
-import { createIntelligenceSourcesService } from './intelligenceSourcesService'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
+import { createIntelligenceSourcesService } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import {
   createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries,

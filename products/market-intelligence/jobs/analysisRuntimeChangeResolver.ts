@@ -18,7 +18,7 @@ import {
   type ChangeResolution as PlatformChangeResolution
 } from '@platform/ai/analysis-run/run/analysisRuntimeChangeResolver'
 
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { AnalysisChange as PlatformAnalysisChange } from '@platform/ai/analysis-run/run/eventGroupService'
 
 export type AnalysisChange = PlatformAnalysisChange<AnalysisDomain, EventGroupType>

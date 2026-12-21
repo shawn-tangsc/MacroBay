@@ -3,8 +3,8 @@ const { createSourceProfileStore } = sourceServices
 import { createJobRuntime } from '@platform/jobs'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createIntelligencePipeline } from './intelligencePipeline'
-import { createIntelligenceSourcesService } from './intelligenceSourcesService'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
+import { createIntelligenceSourcesService } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 

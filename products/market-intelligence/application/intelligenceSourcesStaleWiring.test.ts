@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createJobRuntime } from '@platform/jobs'
 
-import { createIntelligenceSourcesService } from './intelligenceSourcesService'
+import { createIntelligenceSourcesService } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import type { IntelligencePipeline } from './intelligencePipeline'
+import type { IntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import type {SourceStaleReason } from '@capabilities/data-sources'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 

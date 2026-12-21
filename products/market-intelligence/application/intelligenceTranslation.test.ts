@@ -5,7 +5,7 @@ import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
-import { createIntelligencePipeline } from './intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import {computeTranslationSourceHash, createDefaultTranslationSettings, resolveTargetLocale } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'

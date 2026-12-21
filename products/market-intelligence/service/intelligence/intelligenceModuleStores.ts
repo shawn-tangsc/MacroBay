@@ -6,20 +6,77 @@ import { join } from 'node:path'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createIntelligencePipeline } from '../../application/intelligencePipeline'
+import {
+  createCredentialedProviderProbes,
+  createIntelligencePipeline as createIntelligencePipelineBase,
+  createIntelligenceSourcesService as createIntelligenceSourcesServiceBase,
+  createSourceRequestGovernanceQueue,
+  probeSourceConnection,
+  projectJobRegistration,
+  type CredentialedProviderProbeSource,
+  type IntelligencePipelineBindings,
+  type IntelligenceSourcesService as BaseSourcesService,
+  type IntelligenceSourcesServiceDeps as BaseSourcesServiceDeps,
+  type IntelligenceSourceConfig,
+  type SourceConnectionProbeDeps,
+  type SourceConnectionTestResult
+} from '@capabilities/data-sources'
 import { createSourceIssueWiring } from '@capabilities/data-sources'
-import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
+import {
+  aggregateSentimentSignals,
+  buildAssessmentFromImpacts,
+  buildNeutralAssessment,
+  buildSentimentSignalFromAssessment,
+  buildSentimentSignalFromImpact,
+  classifyParsedIntelligence,
+  createEmptyIntelligencePipelineSnapshot,
+  createIntelligenceEventPublisher,
+  DEFAULT_AGGREGATE_SCOPES,
+  enrichDraftWithClassification,
+  evaluateImpact,
+  getIntelligenceAdapter,
+  mapImpactHorizonToSentimentHorizon,
+  mergeProcessingLabels,
+  NEWS_SENTIMENT_SOURCE_IDS,
+  parseProcessingLabels,
+  resolveCluster,
+  resolveIsBackfillLabel,
+  serializeProcessingLabels,
+  SOURCE_CLASSIFIER_VERSION
+} from '@capabilities/intelligence'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import {createProfileJsonStorage } from '@capabilities/data-sources'
-import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
-import { DEFAULT_SOURCE_FRESHNESS_MS, resolveMacroFreshnessWindowMs } from '@capabilities/macro-research'
+import {
+  getIntelligenceSourceDefinition,
+  sourceCatalogReader as productSourceCatalogReader,
+  sourceItemReader as productSourceItemReader
+} from '@capabilities/data-sources/browser'
+import {
+  DEFAULT_SOURCE_FRESHNESS_MS,
+  fredRatesConnectionProbePolicy,
+  isSafeFredRatesApiKey,
+  probeFredRatesConnection,
+  resolveMacroFreshnessWindowMs,
+  resolveMacroProbeTarget
+} from '@capabilities/macro-research'
+import { isMacroSourceId } from '@capabilities/macro-research/browser'
 import {createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshotSync } from '@capabilities/intelligence'
 import {createIntelligenceRuntimeStateJsonStorage, readIntelligenceRuntimeStateSync } from '@capabilities/data-sources'
 import {createIntelligenceRuntimeStateHistoryJsonStorage, readIntelligenceRuntimeStateHistorySync } from '@capabilities/data-sources'
 import {createIntelligenceTranslationJsonStorage } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
-import { createMacroMarketStore, macroMarketStoragePolicy } from '@capabilities/market-watch'
+import {
+  createMacroMarketStore,
+  isSafeRealMarketApiKey,
+  isSafeTwelveDataApiKey,
+  macroMarketPolicy,
+  macroMarketStoragePolicy,
+  probeRealMarketApiConnection,
+  probeTwelveDataConnection,
+  realMarketApiConnectionProbePolicy,
+  syncSourceOwnedJobSchedules
+} from '@capabilities/market-watch'
 import { createMacroMarketMetricWindowSink } from '@capabilities/macro-research'
 import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
 import {contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
@@ -27,7 +84,11 @@ import { configureDataSourcesRuntime } from '@capabilities/data-sources'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { installDerivativesDataSourcePorts } from '@capabilities/derivatives'
 import { calendarOfficialFeedsProjectionPort, installLegacyCalendarPorts } from '@capabilities/event-watch'
-import { installFundsLedgerDataSourcePorts } from '@capabilities/funds-ledger'
+import {
+  cryptoEtfSourcePolicy,
+  installFundsLedgerDataSourcePorts,
+  probeCryptoEtfConnection
+} from '@capabilities/funds-ledger'
 import { installMacroResearchDataSourcePorts } from '@capabilities/macro-research'
 import { installMarketWatchDataSourcePorts } from '@capabilities/market-watch'
 import { installSentimentDataSourcePorts } from '@capabilities/sentiment'
@@ -49,6 +110,37 @@ installMacroResearchDataSourcePorts()
 installMarketWatchDataSourcePorts()
 installSentimentDataSourcePorts()
 installLegacyCalendarPorts()
+
+const INTELLIGENCE_PRODUCT_IDENTITY = 'market-intelligence'
+
+const intelligencePipelineBindings: IntelligencePipelineBindings = {
+  productId: INTELLIGENCE_PRODUCT_IDENTITY,
+  judgement: {
+    newsSentimentSourceIds: NEWS_SENTIMENT_SOURCE_IDS,
+    sourceClassifierVersion: SOURCE_CLASSIFIER_VERSION,
+    defaultAggregateScopes: DEFAULT_AGGREGATE_SCOPES,
+    parseProcessingLabels,
+    serializeProcessingLabels,
+    mergeProcessingLabels,
+    resolveIsBackfillLabel,
+    classifyParsedIntelligence,
+    enrichDraftWithClassification,
+    resolveCluster,
+    evaluateImpact,
+    buildAssessmentFromImpacts,
+    buildNeutralAssessment,
+    mapImpactHorizonToSentimentHorizon,
+    buildSentimentSignalFromImpact,
+    buildSentimentSignalFromAssessment,
+    aggregateSentimentSignals,
+    createEmptySnapshot: createEmptyIntelligencePipelineSnapshot
+  },
+  resolveSourceDefinition: getIntelligenceSourceDefinition,
+  getAdapter: getIntelligenceAdapter,
+  catalogReader: productSourceCatalogReader,
+  sourceItems: productSourceItemReader,
+  queuedJobsForNewItems: ['market-intelligence.normalizeRawRecords']
+}
 
 /**
  * `intelligenceModule` 的本地存储与采集底座（拆分 M2，2026-11-15，**只搬不改**）。
@@ -180,7 +272,8 @@ export function createIntelligenceStores(input: {
    * 与 DXY / 金价共用同一张表、同一套读法，所以只能有一个写入口和一份连接。
    */
   const macroMarketStore = createMacroMarketStore(join(dataDir, macroMarketStoragePolicy.fileName))
-  const pipeline = createIntelligencePipeline({
+  const pipeline = createIntelligencePipelineBase({
+    bindings: intelligencePipelineBindings,
     profileStore,
     rawRecordStore,
     fetchText,
@@ -210,5 +303,100 @@ export function createIntelligenceStores(input: {
     fetchText,
     pipeline,
     macroMarketStore
+  }
+}
+
+export type IntelligenceSourcesService = BaseSourcesService & Readonly<{
+  /** 期权偏斜采集器的探针：`bootstrap` 在装配完采集运行时后绑定。 */
+  setOptionSkewProbe(probe?: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>): void
+}>
+
+export type IntelligenceSourcesServiceDeps = Omit<
+  BaseSourcesServiceDeps,
+  'productId' | 'probeConnection' | 'credentialedProviderProbes' | 'syncSourceOwnedSchedules' | 'sourceConnectionProbes' | 'hasAdapter' | 'projectJobRegistration'
+> & Readonly<{
+  requestGovernanceQueue?: ReturnType<typeof createSourceRequestGovernanceQueue>
+  /** Proxy-aware platform transport for credentialed-provider probes; defaults to the platform fetch. */
+  platformFetch?: typeof fetch
+}>
+
+/** 其他能力公开入口提供的带凭据供应商探针（站点底座只留自有 0xRouter/Narwhal）。 */
+function productCredentialedProviderSources(): readonly CredentialedProviderProbeSource[] {
+  return [
+    {
+      sourceId: macroMarketPolicy.sourceId,
+      isValidCredentialShape: isSafeTwelveDataApiKey,
+      probe: (apiKey, deps) => probeTwelveDataConnection(apiKey, deps.platformFetch === undefined ? {} : { platformFetch: deps.platformFetch })
+    },
+    {
+      sourceId: realMarketApiConnectionProbePolicy.sourceId,
+      isValidCredentialShape: isSafeRealMarketApiKey,
+      probe: (apiKey, deps) => probeRealMarketApiConnection(apiKey, deps.platformFetch === undefined ? {} : { platformFetch: deps.platformFetch })
+    },
+    {
+      sourceId: fredRatesConnectionProbePolicy.sourceId,
+      isValidCredentialShape: isSafeFredRatesApiKey,
+      probe: (apiKey, deps) => probeFredRatesConnection(apiKey, {
+        ...(deps.platformFetch === undefined ? {} : { platformFetch: deps.platformFetch }),
+        maxBodyBytes: deps.maxBodyBytes
+      })
+    },
+    {
+      sourceId: cryptoEtfSourcePolicy.sourceId,
+      isValidCredentialShape: (credentialDraft) => {
+        const trimmed = credentialDraft.trim()
+        return trimmed.length > 0 && trimmed.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(trimmed)
+      },
+      probe: (apiKey, deps) => probeCryptoEtfConnection(apiKey, deps.platformFetch === undefined ? {} : { platformFetch: deps.platformFetch }),
+      requestGovernancePolicy: cryptoEtfSourcePolicy.requestGovernance
+    }
+  ]
+}
+
+function probeIntelligenceSourceConnection(
+  config: IntelligenceSourceConfig,
+  deps?: SourceConnectionProbeDeps
+): Promise<SourceConnectionTestResult> {
+  return probeSourceConnection(
+    config,
+    {
+      getAdapter: getIntelligenceAdapter,
+      catalog: productSourceCatalogReader,
+      isMacroSource: isMacroSourceId,
+      resolveMacroProbeTarget
+    },
+    deps
+  )
+}
+
+export function createIntelligenceSourcesService(deps: IntelligenceSourcesServiceDeps): IntelligenceSourcesService {
+  const sourceConnectionProbes = new Map<string, () => Promise<Readonly<{ ok: boolean }>>>()
+  if (deps.capitalConditions !== undefined) {
+    const probe = deps.capitalConditions.probe
+    sourceConnectionProbes.set('defillama-stablecoins', async () => ({ ok: (await probe())?.ok === true }))
+  }
+  const base = createIntelligenceSourcesServiceBase({
+    ...deps,
+    productId: INTELLIGENCE_PRODUCT_IDENTITY,
+    probeConnection: (config, probeDeps?: SourceConnectionProbeDeps): Promise<SourceConnectionTestResult> =>
+      probeIntelligenceSourceConnection(config, probeDeps),
+    credentialedProviderProbes: createCredentialedProviderProbes({
+      ...(deps.requestGovernanceQueue === undefined ? {} : { requestGovernanceQueue: deps.requestGovernanceQueue }),
+      ...(deps.platformFetch === undefined ? {} : { platformFetch: deps.platformFetch }),
+      providers: productCredentialedProviderSources()
+    }),
+    syncSourceOwnedSchedules: input => syncSourceOwnedJobSchedules(input),
+    sourceConnectionProbes,
+    hasAdapter: sourceId => Boolean(getIntelligenceAdapter(sourceId)),
+    projectJobRegistration
+  })
+  return {
+    ...base,
+    setOptionSkewProbe(probe) {
+      base.setSourceConnectionProbe('deribit-options', async () => {
+        const outcome = probe === undefined ? undefined : await probe()
+        return { ok: outcome?.state === 'available' }
+      })
+    }
   }
 }

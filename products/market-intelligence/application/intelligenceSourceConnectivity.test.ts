@@ -9,7 +9,7 @@ import { httpRequest } from '@platform/jobs/transport/httpClient'
 import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 
 import {macroAdapterConfigForSource } from '@capabilities/macro-research/browser'
-import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
+import { probeIntelligenceSourceConnection } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore, defaultIntelligenceCredentialRef } from '@capabilities/data-sources'

@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 import { createJobRuntime, type JobRuntime } from '@platform/jobs'
 
-import { createIntelligenceSourcesService } from './intelligenceSourcesService'
+import { createIntelligenceSourcesService } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createIntelligencePipeline } from './intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'

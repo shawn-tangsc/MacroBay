@@ -5,7 +5,7 @@ import { createDefaultProviderState } from '@platform/ai/providers/providerStore
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { ProductIpcHandler } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { createIntelligencePipeline } from '../application/intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from './registerIntelligenceTranslationIpc'

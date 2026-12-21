@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import { createIntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'

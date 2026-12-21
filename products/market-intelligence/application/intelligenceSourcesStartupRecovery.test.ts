@@ -6,13 +6,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createJobRuntime } from '@platform/jobs'
 
-import { createIntelligenceSourcesService } from './intelligenceSourcesService'
+import { createIntelligenceSourcesService } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import {createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import { createIntelligencePipeline } from './intelligencePipeline'
+import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
-import type { IntelligencePipeline } from './intelligencePipeline'
+import type { IntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 describe('intelligence source startup recovery', () => {

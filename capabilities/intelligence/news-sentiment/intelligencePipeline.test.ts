@@ -13,12 +13,12 @@ import { createJobRuntime } from '@platform/jobs'
 import { createEventBusJsonStorage, createEventBusRuntime } from '@platform/message-bus'
 import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 
-import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from './intelligencePipeline'
+import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
-import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import { queryFearGreedSnapshot } from '@capabilities/sentiment'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
 
@@ -476,9 +476,8 @@ describe('intelligencePipeline', () => {
       expect(pipeline.listRawRecordSummaries()).toHaveLength(3)
       expect(pipeline.listRawRecordSummaries().every((record) => record.processingState === 'normalized')).toBe(true)
     })
-    const publicQuery = createMarketIntelligencePublicQueryService({ pipeline })
     const asOf = new Date(Date.now() + 1_000).toISOString()
-    await expect(publicQuery.queryFearGreedSnapshot({ asOf })).resolves.toMatchObject({
+    expect(queryFearGreedSnapshot({ pipeline, asOf })).toMatchObject({
       state: 'available', score: 73, observedAt: '2026-08-24T00:00:00.000Z'
     })
   })
@@ -554,9 +553,8 @@ describe('intelligencePipeline', () => {
       })
       expect(pipeline.listRawRecordSummaries()).toHaveLength(3)
       expect(pipeline.listRawRecordSummaries().every((record) => record.processingState === 'normalized')).toBe(true)
-      const publicQuery = createMarketIntelligencePublicQueryService({ pipeline })
       const asOf = new Date(Date.now() + 1_000).toISOString()
-      await expect(publicQuery.queryFearGreedSnapshot({ asOf })).resolves.toMatchObject({
+      expect(queryFearGreedSnapshot({ pipeline, asOf })).toMatchObject({
         state: 'available', score: 73, observedAt: '2026-08-24T00:00:00.000Z'
       })
     } finally {
@@ -1012,8 +1010,8 @@ async function seedBlsSentimentPipeline(pipeline: ReturnType<typeof createIntell
 function loadFixture(name: string): string {
   // 宏观四支 fixtures 随 G11-3 迁入 macro-research，其余仍在 data-sources。
   const roots = [
-    path.join(__dirname, '../../../capabilities/macro-research/adapters/fixtures'),
-    path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures')
+    path.join(__dirname, '../../macro-research/adapters/fixtures'),
+    path.join(__dirname, '../../data-sources/adapters/fixtures')
   ]
   for (const root of roots) {
     try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }
