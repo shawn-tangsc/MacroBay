@@ -40,14 +40,9 @@ type ConfiguredWeMediaRuntime = Readonly<{
 
 let configuredRuntime: ConfiguredWeMediaRuntime | undefined
 
-/** 从平台统一端口取工作记录存储：平台契约暂时缺 `workLog` 字段，先从 analysisRepository 上的 workLogStore 取。 */
+/** 平台统一端口直接提供工作记录存储。 */
 function workLogOf(ports: CapabilityRuntimePorts): WeMediaWorkLogPort | undefined {
-  const direct = (ports as CapabilityRuntimePorts & { workLog?: WeMediaWorkLogPort }).workLog
-  if (direct !== undefined) return direct
-  const repository = ports.analysisRepository as unknown as
-    | { workLogStore?: WeMediaWorkLogPort; workLog?: WeMediaWorkLogPort }
-    | undefined
-  return repository?.workLogStore ?? repository?.workLog
+  return ports.workLog
 }
 
 function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {

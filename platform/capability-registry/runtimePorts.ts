@@ -14,6 +14,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import type { AnalysisOrchestratorRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'
+import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 
 export type CapabilityReadPortLookup = Readonly<{
   get<T = unknown>(capabilityId: string): T | undefined
@@ -54,6 +55,8 @@ export type CapabilityRuntimePorts = Readonly<{
   structuredModelInvocation: StructuredModelInvocationService
   /** 平台 AI 分析仓（运行/快照/结论/预测/IO 的读写口）。 */
   analysisRepository: AnalysisOrchestratorRepository
+  /** 平台工作记录存储（殿写点/工作记录的唯一写入口与读口）。 */
+  workLog: WorkLogStoreCore
   onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[] }>) => void) => () => void
   registerCache?: ProductCacheRegistrar
   registerDisposer?: ProductServiceDisposerRegistrar
