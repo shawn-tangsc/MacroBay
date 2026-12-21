@@ -23,7 +23,7 @@ import {
   configureSentimentRuntime as configureSentimentRuntimeCore,
   type SentimentRuntimePorts
 } from '../analysis/fearGreedSnapshot'
-import { wireOptionSkew, type OptionSkewReadyParts, type OptionSkewWiring } from '../jobs/optionSkewWiring'
+import { wireOptionSkew } from '../jobs/optionSkewWiring'
 import { OPTION_SKEW_COLLECT_JOB_ID } from '../option-skew/optionSkewJobId'
 import { optionSkewPolicy } from '../option-skew/optionSkewPolicy'
 import type { FearGreedPipeline } from '../public-query/fearGreedDailyPoints'
@@ -34,6 +34,12 @@ import {
   setConfiguredSentimentOptionSkewReader,
   setConfiguredSentimentVixRecentReader
 } from '../public-query/sentimentReadPorts'
+import {
+  clearConfiguredOptionSkewControl,
+  setConfiguredOptionSkewControl
+} from './optionSkewControl'
+
+export { sentimentOnSourceEnabledChanged, sentimentOptionSkewProbe } from './optionSkewControl'
 
 export type SentimentPlatformRuntimePorts = SentimentRuntimePorts
   & Partial<Pick<CapabilityRuntimePorts, 'dataDir' | 'jobRuntime' | 'platformFetch' | 'log' | 'registerDisposer'>>
@@ -62,25 +68,7 @@ type MarketWatchReadPortShape = Readonly<{
   ) => Readonly<{ value: number; observedAt: string }> | undefined
 }>
 
-type OptionSkewProbe = OptionSkewReadyParts['probe']
-
 let configuredLifecycle: SentimentRuntimeLifecycle | undefined
-let configuredOptionSkew: OptionSkewWiring | undefined
-let configuredOptionSkewProbe: OptionSkewProbe | undefined
-
-/** 当前期权偏斜采集器的连接探针（数据源设置页「测试连接」用；连上后由统一装配接给源服务）。 */
-export function sentimentOptionSkewProbe(): OptionSkewProbe | undefined {
-  return configuredOptionSkewProbe
-}
-
-/**
- * 源开关变化的通知口（统一 data-sources 的源开关回调接这一处）：
- * `deribit-options` 一拨就排期/撤期，并在打开时立刻跑一轮（这一轮就是真探测）。
- */
-export function sentimentOnSourceEnabledChanged(sourceId: string): void {
-  if (sourceId !== optionSkewPolicy.sourceId) return
-  configuredOptionSkew?.sync({ collectNow: true })
-}
 
 /** 平台装配按统一 `CapabilityRuntimePorts` 调用；传 `undefined` 只供用例清理。 */
 export function configureSentimentRuntime(
@@ -91,8 +79,7 @@ export function configureSentimentRuntime(
   if (ports === undefined) {
     configureSentimentRuntimeCore(undefined)
     configureSentimentReadPorts(undefined)
-    configuredOptionSkew = undefined
-    configuredOptionSkewProbe = undefined
+    clearConfiguredOptionSkewControl()
     setConfiguredSentimentOptionSkewReader(undefined)
     setConfiguredSentimentDvolReader(undefined)
     setConfiguredSentimentBtcDayCloseReader(undefined)
@@ -148,14 +135,14 @@ export function configureSentimentRuntime(
         return (await profileStore.resolveProfile(optionSkewPolicy.sourceId))?.enabled === true
       },
       onReady: (parts) => {
-        configuredOptionSkewProbe = parts.probe
+        setConfiguredOptionSkewControl({ probe: parts.probe })
         setConfiguredSentimentOptionSkewReader(() => parts.readSnapshot())
         setConfiguredSentimentDvolReader(parts.readDvol)
         setConfiguredSentimentBtcDayCloseReader((day, asOfMs) =>
           ports.readPorts.get<MarketWatchReadPortShape>('market-watch')?.readBtcDayClose?.(day, asOfMs))
       }
     })
-    configuredOptionSkew = wiring
+    setConfiguredOptionSkewControl({ wiring })
     setConfiguredSentimentVixRecentReader(() => {
       const store = marketWatchMacroMarket()?.store
       if (store === undefined) throw new Error('vix-series-store-unavailable')
@@ -166,8 +153,7 @@ export function configureSentimentRuntime(
   const dispose = (): void => {
     if (disposed) return
     disposed = true
-    configuredOptionSkew = undefined
-    configuredOptionSkewProbe = undefined
+    clearConfiguredOptionSkewControl()
     setConfiguredSentimentOptionSkewReader(undefined)
     setConfiguredSentimentDvolReader(undefined)
     setConfiguredSentimentBtcDayCloseReader(undefined)

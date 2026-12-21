@@ -52,6 +52,10 @@ export {
   wireOptionSkew, type OptionSkewWiring, type OptionSkewWiringDeps
 } from './jobs/optionSkewWiring'
 export {
+  sentimentOnSourceEnabledChanged,
+  sentimentOptionSkewProbe
+} from './entry/optionSkewControl'
+export {
   createOptionSkewRuntime, needsStartupCatchUp, type OptionSkewRunResult, type OptionSkewRuntime
 } from './jobs/optionSkewRuntime'
 

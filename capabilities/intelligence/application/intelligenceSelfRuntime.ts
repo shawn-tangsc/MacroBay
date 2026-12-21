@@ -42,6 +42,10 @@ import {
 } from '@capabilities/data-sources/browser'
 import { syncSourceOwnedJobSchedules } from '@capabilities/market-watch'
 import { createMarketEventJsonStorage, createMarketEventStore } from '@capabilities/event-watch'
+import {
+  sentimentOnSourceEnabledChanged,
+  sentimentOptionSkewProbe
+} from '@capabilities/sentiment'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 
@@ -444,9 +448,15 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     credentialedProviderProbes: createCredentialedProviderProbes({
       ...(ports.platformFetch === undefined ? {} : { platformFetch: ports.platformFetch })
     }),
+    onSourceEnabledChanged: (sourceId) => { sentimentOnSourceEnabledChanged(sourceId) },
     syncSourceOwnedSchedules: input => syncSourceOwnedJobSchedules(input),
     hasAdapter: sourceId => Boolean(getIntelligenceAdapter(sourceId)),
     projectJobRegistration
+  })
+  sourcesService.setSourceConnectionProbe('deribit-options', async () => {
+    const probe = sentimentOptionSkewProbe()
+    const outcome = probe === undefined ? undefined : await probe()
+    return { ok: outcome?.state === 'available' }
   })
   const marketEventStore = createMarketEventStore(
     createMarketEventJsonStorage(join(dataDir, 'market-events.json'))

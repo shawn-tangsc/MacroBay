@@ -10,23 +10,16 @@ import { createPlatformWebSocketFactory } from '@platform/network/platformWebSoc
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { webSearchHooksOf } from '@platform/ai/web-search'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
-import { getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
+import { getIntelligenceModule } from './intelligence/intelligenceModule'
 import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from '../catalogs/analysisRunIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 
-import {
-  OPTION_SKEW_COLLECT_JOB_ID,
-  setConfiguredSentimentBtcDayCloseReader,
-  setConfiguredSentimentDvolReader,
-  setConfiguredSentimentOptionSkewReader,
-  wireOptionSkew
-} from '@capabilities/sentiment'
-import { marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
+import { sentimentOnSourceEnabledChanged, sentimentOptionSkewProbe } from '@capabilities/sentiment'
 import { eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
-import { macroResearchReadPorts, macroResearchSyncPolicyPathSchedules } from '@capabilities/macro-research'
+import { macroResearchSyncPolicyPathSchedules } from '@capabilities/macro-research'
 
 /**
  * 产品启动依赖 = 宿主注入面 + 产品自己的会话端口 + **平台的智能体会话契约**。
@@ -64,8 +57,6 @@ export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
 
 export function registerServices(deps: ProductBootstrapDependencies): void {
   const register: ProductIpcRegistrar = deps.register
-  // A product-owned job arms its own schedule from the switch; the module only forwards the event.
-  const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
   // AI 轮次端口（§9.7.2 的 AgentTurnPort）随殿端口装配在 registerProductAgentHallPorts 注册。
   const intelligenceModule = getIntelligenceModule(deps.jobRuntime, {
@@ -85,40 +76,15 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       ? { createPlatformWebSocket: () => createPlatformWebSocketFactory({ getNetworkSettings: deps.getNetworkSettings! }) }
       : {}),
     ...(deps.onSettingsCommitted ? { onSettingsCommitted: deps.onSettingsCommitted } : {}), onCalendarEnabledChanged: () => { void eventWatchSyncCalendarSchedules() },
-    // 读者一拨开关，产品自有作业就跟着排期/撤期（`sourceEnableListeners` 在下面装配时登记）。
+    // 读者一拨开关：期权偏斜、日历/宏观作业按各自能力的回调重排期；
     // 通用采集作业与宏观市场、DXY、Nasdaq 100 那几条不由这里管：它们的闸是服务里的同一处。
     onSourceEnabledChanged: (sourceId) => {
-      sourceEnableListeners.get(sourceId)?.()
+      sentimentOnSourceEnabledChanged(sourceId)
       eventWatchOnSourceEnabledChanged(sourceId)
       if (sourceId === 'policy-path-market') void macroResearchSyncPolicyPathSchedules()
     },
     ...(deps.capturePoster === undefined ? {} : { capturePoster: deps.capturePoster })
   })
-  // A reader who changes their display zone means "08:05 is my 08:05 from now on", and they will not
-  // also open the briefing setting to press save. The platform tells us after the new zone is in
-  // effect, and the module moves its stored zone and re-registers the run.
-  // 期权偏斜（合并卡右半）：采集归产品自有作业（一小时一轮），开关一拨就排期/撤期；
-  // 探针同时接给「数据源 → Deribit 期权 → 测试连接」，失败如实报「需要代理」。
-  const optionSkewWiring = wireOptionSkew({
-    jobRuntime: deps.jobRuntime,
-    platformFetch,
-    productId: 'market-intelligence',
-    jobId: OPTION_SKEW_COLLECT_JOB_ID,
-    dataDir: getIntelligenceProductDataDir(),
-    ...(eventWatchReadPorts.calendarBackend() === undefined ? {} : { database: eventWatchReadPorts.calendarBackend()!.database }),
-    // 这一轮的「采到没采到 / 聚合几行 / 写进去几行」必须进主进程日志，否则又是「跑完了、什么也没说」。
-    ...(deps.log === undefined ? {} : { log: deps.log }),
-    isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
-    // DVOL 与偏斜同一组采集、同一份存储：读口在这里一起接上，「未接」与「没有读数」才分得开。
-    // 卡底那句的 BTC 日收盘也在这里接：日界归跨资产 `closeAtUtcDay`，`asOfMs` 每次查询由卡带进来，这里不固化时刻。
-    onReady: (parts) => {
-      setConfiguredSentimentOptionSkewReader(() => parts.readSnapshot())
-      setConfiguredSentimentDvolReader(parts.readDvol)
-      setConfiguredSentimentBtcDayCloseReader(marketWatchReadPorts.readBtcDayClose)
-      intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe())
-    }
-  })
-  sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   deps.registerProductDisposer?.(async () => {
     // The gold stream closes first: it must not survive the module whose store it reports against.
     await intelligenceModule.macroMarketLive.dispose()
@@ -138,6 +104,12 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       await macroResearchSyncPolicyPathSchedules()
     }
   })
+  // 统一期权偏斜运行时（sentiment configure）的连接探针接给「数据源 → Deribit 期权 → 测试连接」。
+  intelligenceModule.sourcesService.setSourceConnectionProbe('deribit-options', async () => {
+    const probe = sentimentOptionSkewProbe()
+    const outcome = probe === undefined ? undefined : await probe()
+    return { ok: outcome?.state === 'available' }
+  })
   if (currentPlatformAnalysisRuntime() === undefined) registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.
     queryMacroEconomicCalendarMonth: (input) => eventWatchReadPorts.queryMacroEconomicCalendarMonth(input as never),
@@ -153,7 +125,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       currentCapabilityQueryDispatch()?.queryModuleSignalRead(input) ?? { state: 'unavailable', failureCode: 'contract-invalid' }
   })
   intelligenceModule.bindCalendarStandardWriteLayer(() => eventWatchReadPorts.calendarBackend()?.writeLayer as never)
-  setMacroMarketSnapshotToolReader(() => marketWatchReadPorts.queryMacroMarketSnapshot())
   // Read-only startup diagnostic. The timeline renders the same empty state for "the
   // table is empty" and "the read failed", so the main process states the count it
   // can actually read. Counts only: no row contents and no credentials.
