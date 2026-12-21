@@ -14,7 +14,7 @@ import { useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
 import { useDashboardSentimentOptionsCard } from '@capabilities/sentiment/ui'
 import { useDashboardFundingRateHistory, useDashboardOpenInterest } from '@capabilities/derivatives/ui'
 import { useCalendarCardData } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from '../../features/macro/economic-calendar/calendarTestWrappers'
+import { calendarCardDataRuntime } from './calendarHostTestWrappers'
 
 /**
  * 每个读口一条：**桩永不返回**（模拟 IPC 挂起）时，过了同一 deadline 必须落终态，

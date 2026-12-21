@@ -7,7 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import type { MacroEconomicCalendarClient } from '@capabilities/event-watch/ui'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
-import { renderSelectedCalendarEventBody } from '../../features/macro/economic-calendar/calendarTestWrappers'
+import { renderSelectedCalendarEventBody } from './calendarHostTestWrappers'
 
 /**
  * The dashboard's event detail.

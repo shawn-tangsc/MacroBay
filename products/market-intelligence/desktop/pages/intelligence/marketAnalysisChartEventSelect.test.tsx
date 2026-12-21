@@ -9,7 +9,7 @@ import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browse
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from '@capabilities/event-watch/ui'
-import { renderSelectedCalendarEventBody } from '../../features/macro/economic-calendar/calendarTestWrappers'
+import { renderSelectedCalendarEventBody } from './calendarHostTestWrappers'
 import type { SelectedCalendarEvent } from '@capabilities/event-watch/ui'
 import { DASHBOARD_SOURCE_MODULES } from '../../settings/intelligence-sources/dashboardSourceModules'
 

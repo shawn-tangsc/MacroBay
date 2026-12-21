@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from '../../features/macro/economic-calendar/calendarTestWrappers'
+import { calendarCardDataRuntime } from './calendarHostTestWrappers'
 
 /**
  * 日历卡按**来源启停**过滤（2026-11-11 三态规范）。

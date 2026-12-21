@@ -7,7 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { calendarDayStatusSlot } from '@capabilities/event-watch/ui'
 import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from '../../features/macro/economic-calendar/calendarTestWrappers'
+import { calendarCardDataRuntime } from './calendarHostTestWrappers'
 
 /**
  * 休市标记那一路的三态**必须真的走到卡片上**（R47 §5.2 契约字段 `dayNotesState`）。

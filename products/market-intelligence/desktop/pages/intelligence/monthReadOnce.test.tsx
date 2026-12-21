@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { marketCalendarClient } from '@capabilities/event-watch/ui'
 import { readMonthOnce, resetMonthReadOnce } from '@capabilities/event-watch/ui'
 import { useCalendarCardData, type CalendarCardDataState } from '@capabilities/event-watch/ui'
-import { calendarCardDataRuntime } from '../../features/macro/economic-calendar/calendarTestWrappers'
+import { calendarCardDataRuntime } from './calendarHostTestWrappers'
 import { useCalendarMonthReleases, type CalendarMonthReleases } from '@capabilities/event-watch/ui'
 
 /**
