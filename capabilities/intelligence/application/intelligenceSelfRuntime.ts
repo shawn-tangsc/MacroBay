@@ -9,10 +9,12 @@ import {
   createIntelligenceCredentialJsonStorage,
   createIntelligenceCredentialStore,
   createIntelligenceFetchText,
+  createCredentialedProviderProbes,
   createIntelligencePipeline,
   createIntelligenceRuntimeStateHistoryJsonStorage,
   createIntelligenceRuntimeStateJsonStorage,
   createIntelligenceTranslationJsonStorage,
+  createIntelligenceSourcesService,
   createIntelligenceTranslationService,
   enqueueIntelligencePipelineJobs,
   createProfileJsonStorage,
@@ -23,6 +25,8 @@ import {
   readPayload as readContentAddressedPayload,
   readIntelligenceRuntimeStateHistorySync,
   readIntelligenceRuntimeStateSync,
+  probeSourceConnection,
+  projectJobRegistration,
   readRawRecordSnapshotSync,
   resolvePayloadDirectory,
   writeVerifiedPayload,
@@ -36,6 +40,7 @@ import {
   sourceCatalogReader,
   sourceItemReader
 } from '@capabilities/data-sources/browser'
+import { syncSourceOwnedJobSchedules } from '@capabilities/market-watch'
 import { createMarketEventJsonStorage, createMarketEventStore } from '@capabilities/event-watch'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
@@ -106,6 +111,9 @@ export type IntelligenceSelfPorts = Pick<
 
 export type IntelligenceSelfRuntime = Readonly<{
   pipeline: ReturnType<typeof createIntelligencePipeline>
+  service: ReturnType<typeof createIntelligenceService>
+  sourcesService: IntelligenceSourcesService
+  profileStore: SourceProfileStore
   newsStore: () => NewsSentimentStore | undefined
   storageReason: () => NewsSentimentStorageReason | undefined
   readPort: IntelligenceReadPort
@@ -409,10 +417,26 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       isRetiredSource: () => false
     }
   })
-  const sourcesService = {
-    listDefinitions: () => listIntelligenceSourceDefinitions(),
-    listProfiles: () => profileStore.listProfiles()
-  } as unknown as IntelligenceSourcesService
+  const sourcesService = createIntelligenceSourcesService({
+    productId: ports.productId,
+    profileStore,
+    pipeline,
+    jobRuntime: ports.jobRuntime,
+    ...(ports.workerRuntime === undefined ? {} : { workerRuntime: ports.workerRuntime }),
+    credentialStore,
+    probeConnection: (config, probeDeps) => probeSourceConnection(config, {
+      getAdapter: sourceId => getIntelligenceAdapter(sourceId),
+      catalog: sourceCatalogReader,
+      isMacroSource: sourceId => getIntelligenceSourceDefinition(sourceId)?.intelligenceLayer === 'macro',
+      resolveMacroProbeTarget: () => undefined
+    }, probeDeps),
+    credentialedProviderProbes: createCredentialedProviderProbes({
+      ...(ports.platformFetch === undefined ? {} : { platformFetch: ports.platformFetch })
+    }),
+    syncSourceOwnedSchedules: input => syncSourceOwnedJobSchedules(input),
+    hasAdapter: sourceId => Boolean(getIntelligenceAdapter(sourceId)),
+    projectJobRegistration
+  })
   const marketEventStore = createMarketEventStore(
     createMarketEventJsonStorage(join(dataDir, 'market-events.json'))
   )
@@ -470,6 +494,10 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
   }
   return {
     pipeline,
+    service,
+    sourcesService,
+    translationService,
+    profileStore,
     newsStore: () => newsSentimentStore,
     storageReason: () => storageReason,
     readPort,
@@ -485,7 +513,6 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     },
     ipc,
     squareHotTopicsJob,
-    translationService,
     rawRecordStore
   }
 }

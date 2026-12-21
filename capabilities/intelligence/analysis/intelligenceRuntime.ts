@@ -20,6 +20,14 @@ import { registerMarketRetention, registerTranslationRecordsCache } from '@capab
 import { wireNewsWorkflow } from '../askbot/wireNewsWorkflow'
 import { setNewsSentimentLogSink } from '../news-sentiment/newsSentimentScoringLog'
 import { installIntelligenceReadPortForRuntime } from '../public-query/intelligenceReadPorts'
+import { allSources } from '@capabilities/data-sources/browser'
+import { setIntelligenceReadToolsPort } from '../tools/intelligenceReadTools'
+import { setIntelligenceSourceOpsToolsPort } from '../tools/intelligenceSourceOpsTools'
+import {
+  handleGetDailyPulseWithDeps,
+  handleGetIntelligenceTimelineWithDeps,
+  handleGetLatestConclusionWithDeps
+} from '../tools/intelligenceReadHandlers'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
@@ -98,6 +106,59 @@ function syncIpc(): void {
   registerIntelligenceIpc(ports.ipc.register, ports.productId, configuredSelf.ipc)
 }
 
+/** 3 条读工具 + 4 条源运维/翻译状态工具的服务端口：直接接自建运行时与跨能力读口。 */
+function bindIntelligenceToolPorts(ports: IntelligenceRuntimePorts, self: IntelligenceSelfRuntime): void {
+  const service = self.service
+  setIntelligenceReadToolsPort({
+    getIntelligenceTimeline: (input) =>
+      handleGetIntelligenceTimelineWithDeps(input, { service: service as never }),
+    getLatestConclusion: (input) =>
+      handleGetLatestConclusionWithDeps(input, { repository: ports.analysisRepository as never }),
+    getDailyPulse: (input) =>
+      handleGetDailyPulseWithDeps(input, {
+        publicQueryService: {
+          queryFearGreedSnapshot: async (queryInput: Readonly<{ asOf: string }>) => {
+            const sentiment = ports.readPorts?.get<{ queryFearGreedSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<unknown> }>('sentiment')
+            if (sentiment?.queryFearGreedSnapshot === undefined) throw new Error('fear-greed-read-port-unavailable')
+            return sentiment.queryFearGreedSnapshot(queryInput) as never
+          },
+          queryFundingRateHistory: async (queryInput: Readonly<{ asOf: string }>) => {
+            const derivatives = ports.readPorts?.get<{
+              queryFundingRateHistory?: (input: Readonly<{ asOf: string }>) => Promise<unknown>
+              funding?: { queryFundingRateHistory?: (input: Readonly<{ asOf: string }>) => Promise<unknown> }
+            }>('derivatives')
+            const read = derivatives?.funding?.queryFundingRateHistory ?? derivatives?.queryFundingRateHistory
+            if (read === undefined) throw new Error('funding-read-port-unavailable')
+            return read(queryInput) as never
+          },
+          queryCapitalConditionsSnapshot: async (queryInput: Readonly<{ asOf: string }>) => {
+            const fundsLedger = ports.readPorts?.get<{ queryCapitalConditionsSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<unknown> }>('funds-ledger')
+            if (fundsLedger?.queryCapitalConditionsSnapshot === undefined) throw new Error('capital-conditions-read-port-unavailable')
+            return fundsLedger.queryCapitalConditionsSnapshot(queryInput) as never
+          }
+        } as never,
+        newsSentiment: {
+          get query() { return self.ipc.newsSentiment?.query }
+        } as never,
+        sourceProfileStore: self.profileStore,
+        sourceDeclarations: () => allSources() as never
+      })
+  })
+  setIntelligenceSourceOpsToolsPort({
+    sourceRead: {
+      productId: ports.productId,
+      jobRuntime: ports.jobRuntime,
+      sources: {
+        getOperationsHealth: () => service.getOperationsHealth(),
+        listDefinitions: () => self.sourcesService.listDefinitions(),
+        listProfiles: () => self.sourcesService.listProfiles(),
+        getDetail: (sourceId) => self.sourcesService.getDetail(sourceId)
+      }
+    },
+    translationStatus: self.translationService
+  })
+}
+
 export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | undefined): void {
   if (ports === undefined) {
     configuredPorts = undefined
@@ -109,12 +170,15 @@ export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | u
     setNewsSentimentQueryPort(undefined)
     setNewsMaterialsToolReader(undefined)
     setNewsMaterialItemResolver(undefined)
+    setIntelligenceReadToolsPort(undefined)
+    setIntelligenceSourceOpsToolsPort(undefined)
     return
   }
   configuredPorts = ports
   configuredSelf = createIntelligenceSelfRuntime(ports)
   configureNewsSentimentProductId(ports.productId)
   installIntelligenceReadPortForRuntime(configuredSelf.readPort)
+  bindIntelligenceToolPorts(ports, configuredSelf)
   if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))
   wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: ports.dataDir, ...(ports.log === undefined ? {} : { log: ports.log }) })
   registerMarketRetention({ jobRuntime: ports.jobRuntime, rawRecordStore: configuredSelf.rawRecordStore })

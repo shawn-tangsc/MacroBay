@@ -8,6 +8,16 @@ import { createJobRuntime } from '@platform/jobs'
 import { configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
 import { handleGetSourceHealthTool, handleQueryRelatedEventsTool } from './intelligenceQueryTools'
 import { handleGetNewsMaterial, handleQueryNewsSentiment } from './newsTools'
+import {
+  handleGetOperationsHealthTool,
+  handleGetTranslationStatusTool,
+  handleListIntelligenceSourcesTool
+} from './intelligenceSourceOpsTools'
+import {
+  handleGetDailyPulseTool,
+  handleGetIntelligenceTimelineTool,
+  handleGetLatestConclusionTool
+} from './intelligenceReadTools'
 
 const AS_OF = '2026-12-21T00:00:00.000Z'
 let dir: string | undefined
@@ -39,7 +49,11 @@ describe('intelligence tool runtime binding', () => {
       notifications: { submit: vi.fn(), resolvePushChannels: vi.fn() },
       platformFetch: vi.fn(async () => new Response('{}')),
       structuredModelInvocation: { invoke: vi.fn(async () => ({})) },
-      analysisRepository: {},
+      analysisRepository: {
+        listTimeline: () => ({ items: [] }),
+        getSummary: () => undefined,
+        listPredictions: () => []
+      },
       readPorts: { get: () => undefined },
       getAppLanguage: async () => 'zh-CN',
       getTimeZone: () => 'UTC',
@@ -62,5 +76,15 @@ describe('intelligence tool runtime binding', () => {
       state: 'unavailable',
       reason: 'item-not-found'
     })
+
+    // 源运维 / 翻译状态 4 条工具：getDetail 走自建 sourcesService，翻译状态走自建 translationService。
+    await expect(handleListIntelligenceSourcesTool({})).resolves.toBeDefined()
+    await expect(handleGetOperationsHealthTool({})).resolves.toBeDefined()
+    await expect(handleGetTranslationStatusTool({})).resolves.toBeDefined()
+
+    // 情报读口 3 条工具：时间线走自建 service，最新结论走 AR 仓储，脉搏走跨能力读口。
+    await expect(handleGetIntelligenceTimelineTool({ view: 'timeline', limit: 5 })).resolves.toBeDefined()
+    await expect(handleGetLatestConclusionTool({ asOf: AS_OF })).resolves.toMatchObject({ state: 'empty', asOf: AS_OF })
+    await expect(handleGetDailyPulseTool({ asOf: AS_OF })).resolves.toBeDefined()
   })
 })
