@@ -9,8 +9,8 @@ import { createNotificationEventCatalog } from '@platform/notifications/contract
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 
-import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
-import { marketIntelligenceProductNotifications } from '../../../productNotifications'
+import { marketIntelligenceNotificationCopy } from '../desktop/shared/i18n/text/notifications'
+import { marketIntelligenceProductNotifications } from '../productNotifications'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignalRequest } from '@capabilities/funds-ledger'
@@ -100,7 +100,7 @@ describe('signal notification sentences', () => {
   it('has exactly one way to vary a title: the headline sheet', () => {
     // 标题分档只走句子表里的 `headline` 一行。生产者若同时用平台标题变体，就会出现两套机制、
     // 下次改标题漏一处——这条扫描把第二套挡在门外。
-    const dir = join(process.cwd(), 'products/market-intelligence/service/intelligence/signals')
+    const dir = join(process.cwd(), 'products/market-intelligence/signals')
     const offenders = readdirSync(dir)
       .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
       .filter((name) => /titleVariant|titleKeyByVariant/.test(readFileSync(join(dir, name), 'utf8')))

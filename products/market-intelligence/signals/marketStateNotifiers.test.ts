@@ -4,7 +4,7 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { marketIntelligenceAgents } from '../../../contracts/productAgents'
+import { marketIntelligenceAgents } from '../contracts/productAgents'
 import type { MarketStateLegChange } from '@capabilities/market-watch/browser'
 import {
   buildLegStatusRequest,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { productText } from '../../../desktop/shared/i18n/productText'
+import { productText } from '../desktop/shared/i18n/productText'
 import { derivativesText } from '@capabilities/derivatives'
 import { marketStateSharpMoveRuleIds } from '@capabilities/market-watch'
 import { rangeBreakRuleIds } from '@capabilities/market-watch'
