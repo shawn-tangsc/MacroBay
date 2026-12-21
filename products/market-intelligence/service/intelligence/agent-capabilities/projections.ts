@@ -1,7 +1,7 @@
 import {agentRegistry, getSource } from '../application/providerRegistry'
 import type {IntelligenceDesiredRuntimeState, IntelligenceSourceConfig, IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type {SafeIntelligenceSourceHealthView, SafeSourceScheduleRule } from '@capabilities/data-sources'
-import type { IntelligenceTimelineRow } from '@capabilities/intelligence'
+export { projectTimelineRow, projectTimelineItem } from '@capabilities/intelligence'
 
 export type SourceDomain = 'dashboard' | 'calendar'
 
@@ -205,17 +205,4 @@ function resolveSchedule(input: {
     return { mode: 'manual' }
   }
   return { mode: 'interval', intervalSeconds }
-}
-
-/**
- * Timeline rows are already the user-facing workspace contract. Drop only the internal row key,
- * the raw matching structure (which carries watchlist/position inputs), and the aggregate cluster
- * identifier; the item id stays so `get_evidence_excerpt` remains callable.
- */
-export function projectTimelineRow(row: IntelligenceTimelineRow): Omit<
-  IntelligenceTimelineRow,
-  'rowId' | 'clusterId' | 'match'
-> {
-  const { rowId: _rowId, clusterId: _clusterId, match: _match, ...visible } = row
-  return visible
 }

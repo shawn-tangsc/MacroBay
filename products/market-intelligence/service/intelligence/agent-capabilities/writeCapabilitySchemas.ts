@@ -1,4 +1,6 @@
 import type { CapabilityActionRules } from '@platform/ai/product-tools/strictInputGuard'
+import { intelligenceSourceWriteActionRules } from '@capabilities/intelligence'
+import { calendarWriteActionRules } from '@capabilities/event-watch'
 
 /**
  * Input and output schemas for the write surface (design 152 §4–§5).
@@ -21,63 +23,6 @@ const auditProperties = {
 } as const
 
 const auditRequired = ['revisionBefore', 'revisionAfter', 'changed'] as const
-
-const sourceConfigOutputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['state', ...auditRequired],
-  properties: {
-    state: { type: 'string', enum: ['saved'] },
-    sourceId: { type: 'string' },
-    enabled: { type: 'boolean' },
-    ...auditProperties
-  }
-} as const
-
-const sourceOperationOutputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: [...auditRequired],
-  properties: {
-    sourceId: { type: 'string' },
-    itemId: { type: 'string' },
-    action: { type: 'string' },
-    queuedAt: { type: 'string' },
-    ok: { type: 'boolean' },
-    message: { type: 'string' },
-    testedAt: { type: 'string' },
-    failureCode: { type: 'string' },
-    state: { type: 'string' },
-    assessmentCount: { type: 'integer' },
-    failedCount: { type: 'integer' },
-    ...auditProperties
-  }
-} as const
-
-const calendarOutputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: [...auditRequired],
-  properties: {
-    state: { type: 'string' },
-    providerId: { type: 'string' },
-    outcome: { type: 'string' },
-    eventKey: { type: 'string' },
-    scheduledAt: { type: 'string' },
-    scheduledDate: { type: 'string' },
-    failureCode: { type: 'string' },
-    schedule: { type: 'string' },
-    values: { type: 'object' },
-    totalEvents: { type: 'integer' },
-    supportedReleaseGroups: { type: 'integer' },
-    generatedEvents: { type: 'integer' },
-    unsupportedEvents: { type: 'integer' },
-    insertedCount: { type: 'integer' },
-    rescheduledCount: { type: 'integer' },
-    unchangedCount: { type: 'integer' },
-    ...auditProperties
-  }
-} as const
 
 const translationOutputSchema = {
   type: 'object',
@@ -104,62 +49,6 @@ const crossAssetOutputSchema = {
     assets: { type: 'object' },
     testedAt: { type: 'number' },
     ...auditProperties
-  }
-} as const
-
-export const configureIntelligenceSourceInputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['action'],
-  properties: {
-    action: actionSchema(['save-profile', 'set-enabled']),
-    sourceId: { type: 'string', 'x-maxStringLength': 160 },
-    collectionPreset: { type: 'string', enum: ['manual', 'balanced', 'frequent'] },
-    monitoredSymbols: { type: 'array', maxItems: 200, items: { type: 'string' } },
-    enabled: { type: 'boolean' },
-    // Declared only so the action guard can name it; no action accepts it.
-    credentialRef: { type: 'string' }
-  }
-} as const
-
-export const operateIntelligenceSourceInputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['action'],
-  properties: {
-    action: actionSchema(['run-now', 'test-connection', 'retry-assessment']),
-    sourceId: { type: 'string', 'x-maxStringLength': 160 },
-    itemId: { type: 'string', 'x-maxStringLength': 160 }
-  }
-} as const
-
-export const operateMacroCalendarInputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['action'],
-  properties: {
-    action: actionSchema([
-      'save-provider-profile',
-      'run-provider-now',
-      'test-provider-connection',
-      'set-release-time',
-      'clear-release-time',
-      'refresh-bls-employment',
-      'refresh-fed-fomc',
-      'sync-bls-schedule',
-      'preview-manual-ics',
-      'import-manual-ics'
-    ]),
-    providerId: { type: 'string', 'x-maxStringLength': 128 },
-    enabled: { type: 'boolean' },
-    eventKey: { type: 'string', 'x-maxStringLength': 160 },
-    scheduledAt: { type: 'string', 'x-maxStringLength': 40 },
-    scheduledDate: { type: 'string', 'x-maxStringLength': 10 },
-    // The model's acknowledgement; `confirmed: true` stays private to the handler.
-    acknowledgeOverwrite: { type: 'boolean' },
-    year: { type: 'string', 'x-maxStringLength': 4 },
-    body: { type: 'string', 'x-maxStringLength': 512 * 1024 },
-    truncated: { type: 'boolean' }
   }
 } as const
 
@@ -231,9 +120,6 @@ export const requestSourceCredentialOutputSchema = {
   }
 } as const
 
-export const configureIntelligenceSourceOutputSchema = sourceConfigOutputSchema
-export const operateIntelligenceSourceOutputSchema = sourceOperationOutputSchema
-export const operateMacroCalendarOutputSchema = calendarOutputSchema
 export const configureTranslationOutputSchema = translationOutputSchema
 export const configureCrossAssetInterfaceOutputSchema = crossAssetOutputSchema
 
@@ -246,43 +132,8 @@ export const configureCrossAssetInterfaceOutputSchema = crossAssetOutputSchema
  * injected by the handler after the reader acknowledged the overwrite.
  */
 export const intelligenceWriteActionRules: Readonly<Record<string, CapabilityActionRules>> = {
-  configure_intelligence_source: {
-    'save-profile': {
-      fields: [
-        'sourceId',
-        'collectionPreset',
-        'monitoredSymbols'
-      ],
-      required: ['sourceId']
-    },
-    'set-enabled': { fields: ['sourceId', 'enabled'], required: ['sourceId', 'enabled'] }
-  },
-  operate_intelligence_source: {
-    'run-now': { fields: ['sourceId'], required: ['sourceId'] },
-    'test-connection': { fields: ['sourceId'], required: ['sourceId'] },
-    'retry-assessment': { fields: ['itemId'], required: ['itemId'] }
-  },
-  operate_macro_calendar: {
-    'save-provider-profile': { fields: ['providerId', 'enabled'], required: ['providerId', 'enabled'] },
-    'run-provider-now': { fields: ['providerId'], required: ['providerId'] },
-    'test-provider-connection': { fields: ['providerId'], required: ['providerId'] },
-    'set-release-time': {
-      fields: ['eventKey', 'scheduledAt', 'scheduledDate'],
-      required: ['eventKey', 'scheduledAt', 'scheduledDate']
-    },
-    'clear-release-time': { fields: ['eventKey'], required: ['eventKey'] },
-    'refresh-bls-employment': {
-      fields: ['eventKey', 'acknowledgeOverwrite'],
-      required: ['eventKey', 'acknowledgeOverwrite']
-    },
-    'refresh-fed-fomc': {
-      fields: ['eventKey', 'acknowledgeOverwrite'],
-      required: ['eventKey', 'acknowledgeOverwrite']
-    },
-    'sync-bls-schedule': { fields: ['year'], required: ['year'] },
-    'preview-manual-ics': { fields: ['body', 'truncated'], required: ['body'] },
-    'import-manual-ics': { fields: ['body', 'truncated'], required: ['body'] }
-  },
+  ...intelligenceSourceWriteActionRules,
+  ...calendarWriteActionRules,
   configure_translation: {
     'save-settings': {
       fields: [

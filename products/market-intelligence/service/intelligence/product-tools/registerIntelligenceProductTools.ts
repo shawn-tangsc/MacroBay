@@ -4,7 +4,9 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { explainFigureTool, handleExplainFigure } from '@capabilities/intelligence'
-import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
+import { handleGetMarketAnalysisContext, setMarketAnalysisContextToolReader } from '@capabilities/market-watch'
+import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
+import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
 import type {
   EvidenceExcerptQueryInput,
   MarketIntelligenceTimeBoundQueryInput
@@ -28,7 +30,14 @@ export function registerIntelligenceProductTools(
 ): void {
   const publicQueryService = () => intelligenceModule.publicQueryService
 
-  registerMarketAnalysisProductTool(register, publicQueryService)
+  setMarketAnalysisContextToolReader(async (input) =>
+    buildMarketAnalysisContext(input as MarketAnalysisContextInput, publicQueryService()))
+
+  register({
+    productId: PRODUCT_ID,
+    handlerId: 'market-intelligence.get-market-analysis-context',
+    handle: (input) => handleGetMarketAnalysisContext(input)
+  })
 
   register({
     productId: PRODUCT_ID,

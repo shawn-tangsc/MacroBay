@@ -1,56 +1,88 @@
 import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
+import { buildCapabilityAgentToolCapabilities } from '@platform/ai/product-tools/capabilityToolCapabilities'
 import {
-  marketAnalysisContextInputSchema,
-  marketAnalysisContextOutputSchema,
   marketIntelligenceEvidenceInputSchema,
   marketIntelligenceQueryOutputSchema,
-  marketIntelligenceTimeBoundInputSchema,
-  provenanceExplainInputSchema,
-  provenanceExplainOutputSchema
+  marketIntelligenceTimeBoundInputSchema
 } from './capabilitySchemas'
-import { releaseLookupCapabilities } from '@capabilities/event-watch'
-import { rosterCapabilities } from './rosterCapability'
 import {
-  calendarStateInputSchema,
-  calendarStateOutputSchema,
-  crossAssetSnapshotInputSchema,
-  crossAssetSnapshotOutputSchema,
+  eventWatchCalendarCapabilities,
+  releaseLookupCapabilities
+} from '@capabilities/event-watch'
+import {
+  configureIntelligenceSourceInputSchema,
+  configureIntelligenceSourceOutputSchema,
   dailyPulseInputSchema,
   dailyPulseOutputSchema,
+  explainFigureTool,
   latestConclusionInputSchema,
   latestConclusionOutputSchema,
+  operateIntelligenceSourceInputSchema,
+  operateIntelligenceSourceOutputSchema,
+  timelineInputSchema,
+  timelineOutputSchema
+} from '@capabilities/intelligence'
+import {
+  crossAssetSnapshotTool,
+  marketAnalysisContextTool
+} from '@capabilities/market-watch'
+import { rosterCapabilities } from './rosterCapability'
+import {
   describeCapabilitiesInputSchema,
   describeCapabilitiesOutputSchema,
   listSourcesInputSchema,
   listSourcesOutputSchema,
-  macroCalendarMonthInputSchema,
-  macroCalendarMonthOutputSchema,
   operationsHealthInputSchema,
   operationsHealthOutputSchema,
   sourceDetailInputSchema,
   sourceDetailOutputSchema,
-  timelineInputSchema,
-  timelineOutputSchema,
   translationStatusInputSchema,
   translationStatusOutputSchema
 } from './readCapabilitySchemas'
 import {
   configureCrossAssetInterfaceInputSchema,
   configureCrossAssetInterfaceOutputSchema,
-  configureIntelligenceSourceInputSchema,
-  configureIntelligenceSourceOutputSchema,
   configureTranslationInputSchema,
   configureTranslationOutputSchema,
-  operateIntelligenceSourceInputSchema,
-  operateIntelligenceSourceOutputSchema,
-  operateMacroCalendarInputSchema,
-  operateMacroCalendarOutputSchema,
   requestSourceCredentialInputSchema,
   requestSourceCredentialOutputSchema
 } from './writeCapabilitySchemas'
 
 const READ_OUTPUT_BYTES = 64 * 1024
 const ANALYSIS_OUTPUT_BYTES = 256 * 1024
+
+function requireDeclaredCapability(
+  list: readonly IntelligenceAgentCapability[],
+  id: string
+): IntelligenceAgentCapability {
+  const found = list.find((capability) => capability.id === id)
+  if (found === undefined) throw new Error(`capability-declaration-missing:${id}`)
+  return found
+}
+
+const marketWatchDeclared = buildCapabilityAgentToolCapabilities({
+  productId: 'market-intelligence',
+  tools: [
+    { toolName: 'get_market_analysis_context', metadata: marketAnalysisContextTool },
+    { toolName: 'get_cross_asset_snapshot', metadata: crossAssetSnapshotTool }
+  ],
+  domainOf: (toolName) => (toolName === 'get_cross_asset_snapshot' ? 'cross-asset' : undefined)
+})
+const marketAnalysisContextCapability: IntelligenceAgentCapability = {
+  ...requireDeclaredCapability(marketWatchDeclared, 'get_market_analysis_context'),
+  maxOutputBytes: ANALYSIS_OUTPUT_BYTES
+}
+const crossAssetSnapshotCapability = requireDeclaredCapability(marketWatchDeclared, 'get_cross_asset_snapshot')
+const explainFigureCapability = requireDeclaredCapability(
+  buildCapabilityAgentToolCapabilities({
+    productId: 'market-intelligence',
+    tools: [{ toolName: 'explain_figure', metadata: explainFigureTool }]
+  }),
+  'explain_figure'
+)
+const calendarQueryCapability = requireDeclaredCapability(eventWatchCalendarCapabilities, 'query_macro_calendar')
+const calendarStateCapability = requireDeclaredCapability(eventWatchCalendarCapabilities, 'get_calendar_state')
+const operateMacroCalendarCapability = requireDeclaredCapability(eventWatchCalendarCapabilities, 'operate_macro_calendar')
 
 /**
  * The single source of truth for the read surface (design 152 §3).
@@ -60,32 +92,8 @@ const ANALYSIS_OUTPUT_BYTES = 256 * 1024
  * are reads over local stores or a bounded month query, never an analysis run.
  */
 export const intelligenceAgentCapabilities = [
-  {
-    id: 'get_market_analysis_context',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '市场分析上下文', 'en-US': 'Market analysis context' },
-    description:
-      '读取某个事件组在给定 asOf 时刻已冻结的市场分析五域事实上下文。只回答当时已存在的事实；缺失的域列在 missingDomains 里，不用默认值补齐，也不触发任何分析。',
-    inputSchema: marketAnalysisContextInputSchema,
-    outputSchema: marketAnalysisContextOutputSchema,
-    handlerId: 'market-intelligence.get-market-analysis-context',
-    timeoutMs: 5_000,
-    maxOutputBytes: ANALYSIS_OUTPUT_BYTES
-  },
-  {
-    id: 'explain_figure',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '数字来源与算式', 'en-US': 'Figure provenance' },
-    description:
-      '回答「这个数从哪来、怎么算的」：给出该族的来源路线、观测时刻规则、算式，以及**这次回答现读**的阈值与现值，让模型能原原本本复述前因后果。不带 family 调用返回可查族的索引。限制：算式与数字在回答时向 owner 现读，不是这份说明里的快照，所以复述时必须引用返回里的数值；有一族（日频行的 bp 取整）在渲染侧，不在本进程，问到它要明说不在这一侧、不要替它编来源。只读，不触发分析，不要时间边界。',
-    inputSchema: provenanceExplainInputSchema,
-    outputSchema: provenanceExplainOutputSchema,
-    handlerId: 'market-intelligence.explain-figure',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
+  marketAnalysisContextCapability,
+  explainFigureCapability,
   {
     id: 'query_sentiment_snapshot',
     domain: 'query',
@@ -222,32 +230,8 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 10_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  {
-    id: 'query_macro_calendar',
-    domain: 'calendar',
-    kind: 'read',
-    title: { 'zh-CN': '宏观日历月查询', 'en-US': 'Macro calendar month' },
-    description:
-      '按 YYYY-MM 查询某个月的宏观日历，同时返回「官方日历」（BLS/Fed/BEA 等官方发布）与「市场日历」（0xRouter 的市场事件），并在 events 里给出带 source 标记的合并时间线。官方侧回答官方发布与发布值，市场侧回答市场预期（consensus）、前值与已公布值，两者口径不同，不要混用。每个事件带 surprise（beat/miss/inline/consensus-unavailable）；可比时另有 surpriseValue 与 surpriseUnit（pp=百分点，relative-percent=相对预期偏离百分比），不可比或缺少一侧时给 surpriseReason，不要自己再做减法或换算单位。官方源不提供 consensus，所以官方事件恒为 consensus-unavailable。限制：asOf 之后才发生的事件修订不会出现；某一侧不可用时该侧为 unavailable 并写进 caveats，另一侧照常返回；市场日历是分页读取的，工具会翻完所有页，但 events 默认只保留前 120 条，截断时 truncated=true 且 totalEvents 给出总数，问某一天时请用 from/to 收窄（ISO 时间，含时区）；events 为空表示两侧都没有该月条目，不是「当天没有数据发布」；maxEvents 最大 300。',
-    inputSchema: macroCalendarMonthInputSchema,
-    outputSchema: macroCalendarMonthOutputSchema,
-    handlerId: 'market-intelligence.query-macro-calendar',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'get_calendar_state',
-    domain: 'calendar',
-    kind: 'read',
-    title: { 'zh-CN': '日历供应商状态', 'en-US': 'Calendar provider state' },
-    description:
-      '读取宏观日历供应商的开关与读者自己改过的发布时间覆盖。providers 里 configured=false 且 enabled=null 表示该供应商从未保存过设置，不是「已停用」；releaseTimes 逐条给出被读者覆盖的 eventKey、发布时间与发布日，没有覆盖时为空数组，不编造约定默认时间。限制：只回答供应商设置与发布时间覆盖，事件、发布值与预期差由 query_macro_calendar 回答；不返回任何凭据、URL、原始 HTTP 响应或调度内部结构。',
-    inputSchema: calendarStateInputSchema,
-    outputSchema: calendarStateOutputSchema,
-    handlerId: 'market-intelligence.get-calendar-state',
-    timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
+  calendarQueryCapability,
+  calendarStateCapability,
   {
     id: 'get_translation_status',
     domain: 'translation',
@@ -261,19 +245,7 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 10_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  {
-    id: 'get_cross_asset_snapshot',
-    domain: 'cross-asset',
-    kind: 'read',
-    title: { 'zh-CN': '跨资产快照', 'en-US': 'Cross-asset snapshot' },
-    description:
-      '读取跨资产观察快照：给定 range（1h/24h/7d）的收益曲线、已收盘窗口收益、相关性、相对收益与读数口径，并同时返回 interface（配置 state、enabled 与租约 lease）。interface 不表示数据好坏，只表示通道状态：state=unknown 或 lease=unknown 是「判定不了」，不是「确定没有」；lease=none 才是确定没有租约，expired 表示租约曾存在但已过期。限制：asOf 可省略，省略时取现在；没有可用快照时 state=unavailable，但仍带 interface，不编造读数；不返回 leaseId、端点、URL 或接口凭据。',
-    inputSchema: crossAssetSnapshotInputSchema,
-    outputSchema: crossAssetSnapshotOutputSchema,
-    handlerId: 'market-intelligence.get-cross-asset-snapshot',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
+  crossAssetSnapshotCapability,
   {
     id: 'get_latest_conclusion',
     domain: 'query',
@@ -339,19 +311,7 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 15_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  {
-    id: 'operate_macro_calendar',
-    domain: 'calendar',
-    kind: 'write',
-    title: { 'zh-CN': '维护宏观日历', 'en-US': 'Operate macro calendar' },
-    description:
-      '维护宏观日历供应商与发布时间，每次调用都会先请用户确认。动作：save-provider-profile（启用/停用供应商）、run-provider-now、test-provider-connection、set-release-time 与 clear-release-time（读者自己的发布时间覆盖，写入后立即回读）、refresh-bls-employment 与 refresh-fed-fomc（会改写已发布数值，必须同时传 acknowledgeOverwrite=true；真正的二次确认由产品注入，模型不能传 confirmed）、sync-bls-schedule（按年份同步 BLS 日程）、preview-manual-ics 与 import-manual-ics（先预览再导入手工 ICS）。限制：不返回原始 HTTP 响应、证据正文或凭据；预览不落库，导入才是显式写入。',
-    inputSchema: operateMacroCalendarInputSchema,
-    outputSchema: operateMacroCalendarOutputSchema,
-    handlerId: 'market-intelligence.operate-macro-calendar',
-    timeoutMs: 15_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
+  operateMacroCalendarCapability,
   {
     id: 'configure_translation',
     domain: 'translation',
