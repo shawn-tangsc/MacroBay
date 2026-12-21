@@ -16,7 +16,8 @@ import {
   marketAnalysisSectionFields,
   type ModuleSignalModuleId
 } from '@capabilities/briefing/browser'
-import { isMarketReactionFact, marketAnalysisUnsafeOutputPolicy, marketAnalysisValidationPolicy } from './analysisConstants'
+import { marketAnalysisUnsafeOutputPolicy, marketAnalysisValidationPolicy } from '@capabilities/shared-contracts'
+import { isMarketReactionFact } from '@capabilities/market-watch'
 import { analysisValidationRules, type AnalysisValidationRule } from '@platform/ai/analysis-run/validation/rules'
 export { analysisValidationRules, type AnalysisValidationRule } from '@platform/ai/analysis-run/validation/rules'
 import {

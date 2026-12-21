@@ -48,10 +48,12 @@ import {
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import {
+  marketAnalysisValidationPolicy
+} from '@capabilities/shared-contracts'
+import {
   isMarketReactionFact,
-  marketAnalysisValidationPolicy,
   marketReactionFactCoverageIncomplete
-} from './analysisConstants'
+} from '@capabilities/market-watch'
 import type { AnalysisLineValidationResult } from './analysisLines'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { analysisModelVocabulary } from './analysisModelVocabulary'

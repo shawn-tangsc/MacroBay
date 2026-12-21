@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
+import { marketAnalysisUnsafeOutputPolicy } from '@capabilities/shared-contracts'
 import { analysisValidationRules, formatMarketAnalysisAcceptanceMarker, validateAnalysisModelOutput } from './analysisOutputValidator'
 
 describe('analysisOutputValidator', () => {
