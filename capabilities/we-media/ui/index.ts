@@ -52,3 +52,4 @@ export { registerSnakeHallDetailContent } from './postRunDetail/registerSnakeHal
 export { setPostDetailClient, currentPostDetailClient, type PostDetailClient } from './postDetailClient'
 export { registerPostAgentDirectory, postAgentInfoOf, postAgentIdByTitle, isPostAgentName, type PostAgentInfo } from '../agents/agentDirectory'
 export { createPostRunSourceClient, type PostRunSourceClient } from './read/postRunSourceClient'
+export * from './agentAvatar'

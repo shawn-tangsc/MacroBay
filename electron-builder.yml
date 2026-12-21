@@ -97,11 +97,8 @@ extraResources:
   # 相对路径一字不差，`scripts/release/avatar-packaging.test.mjs` 钉住。
   - from: assets/avatars
     to: assets/avatars
-  # 产品角色包头像（十二生肖）：头像属产品身份，文件和路径都归产品角色表；平台按
-  # `products/market-intelligence/contracts/agentRoles.ts` 生成的 avatarAsset 读。
-  # 整目录拷到同一相对路径，打包后 `process.resourcesPath` + avatarAsset 命中。
-  - from: products/market-intelligence/desktop/pages/intelligence/assets
-    to: products/market-intelligence/desktop/pages/intelligence/assets
+  # 十二生肖头像已随能力包 ui 资源（`capabilities/<name>/ui/assets/`）由渲染层 Vite 打包，
+  # 不再走 extraResources；产品 `assets/` 只剩页面内 Vite 引用的 `mi-*-analyst.jpg`，同样不进 extraResources。
 
 # No native modules are rebuilt: the app uses Node built-ins only (node:sqlite).
 npmRebuild: false
