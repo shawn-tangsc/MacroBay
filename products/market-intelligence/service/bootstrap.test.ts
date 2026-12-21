@@ -74,9 +74,12 @@ const PLATFORM_OWNED_METHODS = new Set<string>([
   'intelligence.coreIndicatorSources.read',
   'intelligence.coreIndicatorSources.set',
   // 平台装配 / 能力 configure 已接管的通道：溯源在平台 `runCapabilityAssembly`，
-  // 数据源连接测试在 funds-ledger 能力 configure。
+  // 数据源连接测试在 funds-ledger 能力 configure，手工宏观三条在 macro-research 能力 configure。
   'intelligence.provenance.explainFigure',
-  DASHBOARD_SOURCE_CONNECTION_IPC_METHOD
+  DASHBOARD_SOURCE_CONNECTION_IPC_METHOD,
+  'marketAnalysis.startManualMacroRead',
+  'marketAnalysis.getManualMacroState',
+  'marketAnalysis.pushManualMacroConclusion'
 ])
 
 const productOwnedServiceRoutes = (): readonly string[] =>
