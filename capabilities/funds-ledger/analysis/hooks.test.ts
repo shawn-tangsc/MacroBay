@@ -180,11 +180,14 @@ describe('funds-ledger analysis hook contribution', () => {
     configureFundsLedgerRuntime({
       now: () => context.now,
       idFactory: () => 'mi-es-runtime-1',
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' }),
-        queryCrossAssetSnapshot: async () => undefined
+      readPorts: {
+        get: <T = unknown>(id: string): T | undefined => {
+          if (id === 'funds-ledger') {
+            return { queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' }) } as T
+          }
+          if (id === 'market-watch') return { queryCrossAssetSnapshot: async () => undefined } as T
+          return undefined
+        }
       }
     })
     const snapshot = await hooks.buildSnapshot(context)

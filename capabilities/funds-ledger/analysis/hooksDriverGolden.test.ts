@@ -119,12 +119,15 @@ function configureSnapshotRuntime(): void {
   configureFundsLedgerRuntime({
     now: () => AS_OF,
     idFactory: () => 'mi-es-golden-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryCapitalConditionsSnapshot: async () => capital() as never,
-      queryMarketDivergence: async () => divergence as never,
-      queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range) as never
+    readPorts: {
+      get: <T = unknown>(id: string): T | undefined => {
+        if (id === 'funds-ledger') return { queryCapitalConditionsSnapshot: async () => capital() } as T
+        if (id === 'market-watch') return {
+          queryMarketDivergence: async () => divergence,
+          queryCrossAssetSnapshot: async ({ range }: { range: '1h' | '24h' | '7d' }) => crossAssetSnapshotFor(range)
+        } as T
+        return undefined
+      }
     }
   })
 }

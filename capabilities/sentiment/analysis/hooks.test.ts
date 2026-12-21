@@ -138,17 +138,24 @@ describe('sentiment analysis hook contribution', () => {
     configureSentimentRuntime({
       now: () => context.now,
       idFactory: () => 'mi-es-runtime-1',
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryFearGreedSnapshot: async () => ({ state: 'unavailable', failureCode: 'fear-greed-query-unavailable' }),
-        queryCrossAssetSnapshot: async () => undefined,
-        funding: {
-          queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
-          queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
-          hasFuturesCrowding: () => false
-        },
-        queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
+      readPorts: {
+        get: <T = unknown>(id: string): T | undefined => {
+          if (id === 'sentiment') {
+            return { queryFearGreedSnapshot: async () => ({ state: 'unavailable', failureCode: 'fear-greed-query-unavailable' }) } as T
+          }
+          if (id === 'market-watch') return { queryCrossAssetSnapshot: async () => undefined } as T
+          if (id === 'derivatives') {
+            return {
+              queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
+              queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
+              hasFuturesCrowding: () => false
+            } as T
+          }
+          if (id === 'funds-ledger') {
+            return { queryCapitalConditionsSnapshot: async () => ({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' }) } as T
+          }
+          return undefined
+        }
       }
     })
     const snapshot = await hooks.buildSnapshot(context)

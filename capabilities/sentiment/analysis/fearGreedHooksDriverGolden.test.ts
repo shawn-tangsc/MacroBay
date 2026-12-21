@@ -124,22 +124,29 @@ function driverVerdictOf(verdict: GoldenVerdict): Record<string, unknown> {
 }
 
 function runtimeOf(reads: GoldenInput['snapshotReads']) {
+  const queryFearGreedSnapshot = async () => reads.fearGreed as never
+  const querySentimentOptionsCard = async () => reads.sentimentOptionsCard as never
+  const queryCrossAssetSnapshot = async () => (reads.crossAsset === null ? undefined : reads.crossAsset as never)
+  const funding = {
+    queryFundingRateHistory: async () => reads.funding.fundingRate as never,
+    queryOpenInterestHistory: async () => reads.funding.openInterest as never,
+    hasFuturesCrowding: () => reads.funding.hasFuturesCrowding
+  }
+  const queryCapitalConditionsSnapshot = async () => reads.capital as never
   return {
     now: () => asOf,
     idFactory: () => snapshot.id,
-    schemaVersion: 3 as const,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryFearGreedSnapshot: async () => reads.fearGreed as never,
-      querySentimentOptionsCard: async () => reads.sentimentOptionsCard as never,
-      queryCrossAssetSnapshot: async () => (reads.crossAsset === null ? undefined : reads.crossAsset as never),
-      funding: {
-        queryFundingRateHistory: async () => reads.funding.fundingRate as never,
-        queryOpenInterestHistory: async () => reads.funding.openInterest as never,
-        hasFuturesCrowding: () => reads.funding.hasFuturesCrowding
-      },
-      queryCapitalConditionsSnapshot: async () => reads.capital as never,
-      ...(reads.sourceHealth === null ? {} : { querySourceHealth: async () => reads.sourceHealth as never })
+    readPorts: {
+      get: <T = unknown>(id: string): T | undefined => {
+        if (id === 'sentiment') return { queryFearGreedSnapshot, querySentimentOptionsCard } as T
+        if (id === 'market-watch') return { queryCrossAssetSnapshot } as T
+        if (id === 'derivatives') return funding as T
+        if (id === 'funds-ledger') return { queryCapitalConditionsSnapshot } as T
+        if (id === 'intelligence' && reads.sourceHealth !== null) {
+          return { getSourceHealth: async () => reads.sourceHealth } as T
+        }
+        return undefined
+      }
     }
   }
 }

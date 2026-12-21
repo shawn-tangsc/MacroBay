@@ -8,6 +8,7 @@ import type { MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import {
   buildCapitalSnapshot,
   configureFundsLedgerRuntime,
+  type CapitalSnapshotReadPorts,
   type FundsLedgerRuntimePorts
 } from './capitalSnapshot'
 
@@ -71,17 +72,37 @@ const divergence: MarketDivergenceResult = {
   }]
 }
 
-function runtime(overrides: Partial<FundsLedgerRuntimePorts['reads']> = {}): FundsLedgerRuntimePorts {
+function runtime(overrides: Partial<CapitalSnapshotReadPorts> = {}): FundsLedgerRuntimePorts {
+  const reads: CapitalSnapshotReadPorts = {
+    queryCapitalConditionsSnapshot: async () => capital(),
+    queryMarketDivergence: async () => divergence,
+    queryCrossAssetSnapshot: async () => undefined,
+    ...overrides
+  }
   return {
     now: () => AS_OF,
     idFactory: () => 'mi-es-capital-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryCapitalConditionsSnapshot: async () => capital(),
-      queryMarketDivergence: async () => divergence,
-      queryCrossAssetSnapshot: async () => undefined,
-      ...overrides
+    readPorts: {
+      get: <T = unknown>(id: string): T | undefined => {
+        if (id === 'funds-ledger') return { queryCapitalConditionsSnapshot: reads.queryCapitalConditionsSnapshot } as T
+        if (id === 'market-watch') return {
+          queryMarketDivergence: reads.queryMarketDivergence,
+          queryCrossAssetSnapshot: reads.queryCrossAssetSnapshot,
+          ...(reads.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: reads.getCrossAssetQueryFailure })
+        } as T
+        if (id === 'intelligence' && reads.querySourceHealth !== undefined) {
+          return {
+            getSourceHealth: async (input: Readonly<{ asOf: string }>) => {
+              const health = await reads.querySourceHealth!(input)
+              return {
+                data: { sources: [] },
+                evidenceRefs: health?.evidenceRefs ?? []
+              }
+            }
+          } as T
+        }
+        return undefined
+      }
     }
   }
 }

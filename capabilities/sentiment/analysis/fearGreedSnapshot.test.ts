@@ -87,25 +87,30 @@ function capital(): CapitalConditionsSnapshotResult {
 }
 
 function runtime(): SentimentRuntimePorts {
+  const queryFearGreedSnapshot = async () => ({
+    state: 'available' as const, asOf: AS_OF, score: 29, bucket: 'fear' as const, observedAt: dayInstant(DAY)
+  })
+  const querySentimentOptionsCard = async () => ({
+    asOf: AS_OF, windowDays: 30, timeZone: 'UTC', fearGreed: FEAR_GREED_CARD, optionSkew: OPTION_SKEW_CARD
+  } as never)
+  const queryCrossAssetSnapshot = async () => undefined
+  const funding = {
+    queryFundingRateHistory: async () => ({ state: 'unavailable' as const, failureCode: 'funding-rate-history-query-unavailable' as const }),
+    queryOpenInterestHistory: async () => ({ state: 'unavailable' as const, failureCode: 'open-interest-history-query-unavailable' as const }),
+    hasFuturesCrowding: () => false
+  }
+  const queryCapitalConditionsSnapshot = async () => capital()
   return {
     now: () => AS_OF,
     idFactory: () => 'mi-es-fg-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryFearGreedSnapshot: async () => ({
-        state: 'available', asOf: AS_OF, score: 29, bucket: 'fear', observedAt: dayInstant(DAY)
-      }),
-      querySentimentOptionsCard: async () => ({
-        asOf: AS_OF, windowDays: 30, timeZone: 'UTC', fearGreed: FEAR_GREED_CARD, optionSkew: OPTION_SKEW_CARD
-      } as never),
-      queryCrossAssetSnapshot: async () => undefined,
-      funding: {
-        queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
-        queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
-        hasFuturesCrowding: () => false
-      },
-      queryCapitalConditionsSnapshot: async () => capital()
+    readPorts: {
+      get: <T = unknown>(id: string): T | undefined => {
+        if (id === 'sentiment') return { queryFearGreedSnapshot, querySentimentOptionsCard } as T
+        if (id === 'market-watch') return { queryCrossAssetSnapshot } as T
+        if (id === 'derivatives') return funding as T
+        if (id === 'funds-ledger') return { queryCapitalConditionsSnapshot } as T
+        return undefined
+      }
     }
   }
 }

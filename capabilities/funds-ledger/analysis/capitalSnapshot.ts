@@ -1,12 +1,17 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AgentEvidenceRef, AgentFact, EvidenceSnapshot, SourceHealthFlag } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import {
+  MARKET_ANALYSIS_CONTRACT_POLICY,
   observation,
+  safeSourceHealth,
   safeProject,
   safeQuery,
+  toSourceHealthFlag,
   type AnalysisDomain,
-  type MarketAnalysisDomainObservation
+  type MarketAnalysisDomainObservation,
+  type SourceCoverageAsOf
 } from '@capabilities/shared-contracts'
 import {
   crossAssetAnalysisRanges,
@@ -16,6 +21,7 @@ import {
 } from '@capabilities/market-watch'
 import type { CrossAssetRange, CrossAssetSnapshot, MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { CapitalConditionsSnapshotResult } from '../contracts/capitalConditionsQueryTypes'
+import { capitalConditionsSnapshotPolicy } from '../contracts/capitalConditionsQueryContracts'
 import { projectCapital } from '../public-query/capitalFactProjection'
 
 /**
@@ -47,6 +53,17 @@ export type CapitalSnapshotReadPorts = Readonly<{
 }>
 
 export type FundsLedgerRuntimePorts = Readonly<{
+  now: CapabilityRuntimePorts['now']
+  readPorts: CapabilityRuntimePorts['readPorts']
+  /**
+   * 快照 id 生成器：统一 `CapabilityRuntimePorts` 暂未带该字段（归 Agent 框架/平台补）。
+   * 缺省用 `mi-es-${randomUUID()}`，测试可注入固定值。
+   */
+  idFactory?: () => string
+}>
+
+/** 过渡契约：产品旧装配 `analysisCapabilityRuntimeWiring` 仍按定制形调用，装配删除后移除。 */
+export type FundsLedgerLegacyRuntimePorts = Readonly<{
   now: () => string
   idFactory: () => string
   schemaVersion: EvidenceSnapshot['schemaVersion']
@@ -54,10 +71,110 @@ export type FundsLedgerRuntimePorts = Readonly<{
   reads: CapitalSnapshotReadPorts
 }>
 
-let configuredRuntime: FundsLedgerRuntimePorts | undefined
+type ConfiguredFundsLedgerRuntime = Readonly<{
+  now: () => string
+  idFactory: () => string
+  schemaVersion: EvidenceSnapshot['schemaVersion']
+  policyVersion: string
+  reads: CapitalSnapshotReadPorts
+}>
+
+const FUNDS_LEDGER_ANALYSIS_POLICY_VERSION = 'cryptoMarketAnalysisTriggerPolicy.v1'
+
+type FundsLedgerOwnReadPort = Readonly<{
+  queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
+}>
+type MarketWatchReadPort = Readonly<{
+  queryCrossAssetSnapshot?: (
+    input: Readonly<{ range: CrossAssetRange; asOf: string; knowledgeAt: string }>
+  ) => Promise<CrossAssetSnapshot | undefined>
+  queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
+  getCrossAssetQueryFailure?: () => string | null
+}>
+type SourceHealthEvidenceRef = Readonly<{
+  evidenceRefId: string
+  sourceId: string
+  itemId?: string
+  occurredAt?: string
+  publishedAt?: string
+  detectedAt?: string
+  computedAt?: string
+  visibleAt: string
+  excerptHash?: string
+  sourceUrl?: string
+}>
+type SourceHealthReadResult = Readonly<{
+  data: Readonly<{ sources: readonly SourceCoverageAsOf[] }>
+  evidenceRefs: readonly SourceHealthEvidenceRef[]
+}>
+type SourceHealthReadPort = Readonly<{
+  getSourceHealth: (input: Readonly<{ asOf: string }>) => Promise<SourceHealthReadResult>
+}>
+
+/** 统一端口下的跨能力读法：每次调用时 `readPorts.get(...)` 取，不静态 import 别的能力。 */
+function unifiedReads(readPorts: CapabilityRuntimePorts['readPorts']): CapitalSnapshotReadPorts {
+  const marketWatch = (): MarketWatchReadPort | undefined => readPorts.get<MarketWatchReadPort>('market-watch')
+  const intelligence = (): SourceHealthReadPort | undefined => readPorts.get<SourceHealthReadPort>('intelligence')
+  return {
+    queryCapitalConditionsSnapshot: async (input) => {
+      const self = readPorts.get<FundsLedgerOwnReadPort>('funds-ledger')
+      if (self === undefined) {
+        return { state: 'unavailable', failureCode: capitalConditionsSnapshotPolicy.unavailableFailureCode }
+      }
+      return self.queryCapitalConditionsSnapshot(input)
+    },
+    queryMarketDivergence: async (input) => {
+      const read = marketWatch()?.queryMarketDivergence
+      if (read === undefined) throw new Error('market-watch-read-port-missing')
+      return read(input)
+    },
+    queryCrossAssetSnapshot: async (input) => marketWatch()?.queryCrossAssetSnapshot?.(input),
+    getCrossAssetQueryFailure: () => marketWatch()?.getCrossAssetQueryFailure?.() ?? null,
+    querySourceHealth: async (input) => {
+      const source = intelligence()
+      if (source === undefined) return undefined
+      const result = await safeSourceHealth(source, input.asOf)
+      if (result === undefined) return undefined
+      return {
+        sourceHealth: result.data.sources.map(entry => toSourceHealthFlag(entry, input.asOf)),
+        evidenceRefs: result.evidenceRefs.map(ref => ({
+          evidenceRefId: ref.evidenceRefId,
+          sourceId: ref.sourceId,
+          sourceLabel: ref.sourceId,
+          itemId: ref.itemId ?? null,
+          occurredAt: ref.occurredAt ?? null,
+          publishedAt: ref.publishedAt ?? null,
+          detectedAt: ref.detectedAt ?? null,
+          computedAt: ref.computedAt ?? null,
+          visibleAt: ref.visibleAt,
+          excerptHash: ref.excerptHash ?? '',
+          ...(ref.sourceUrl ? { sourceUrl: ref.sourceUrl } : {})
+        }))
+      }
+    }
+  }
+}
+
+let configuredRuntime: ConfiguredFundsLedgerRuntime | undefined
 
 /** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureFundsLedgerRuntime(ports: FundsLedgerRuntimePorts | undefined): void {
+export function configureFundsLedgerRuntime(
+  ports: FundsLedgerRuntimePorts | FundsLedgerLegacyRuntimePorts | undefined
+): void {
+  if (ports === undefined) {
+    configuredRuntime = undefined
+    return
+  }
+  if ('readPorts' in ports) {
+    configuredRuntime = {
+      now: ports.now,
+      idFactory: ports.idFactory ?? (() => `mi-es-${globalThis.crypto.randomUUID()}`),
+      schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+      policyVersion: FUNDS_LEDGER_ANALYSIS_POLICY_VERSION,
+      reads: unifiedReads(ports.readPorts)
+    }
+    return
+  }
   configuredRuntime = ports
 }
 
