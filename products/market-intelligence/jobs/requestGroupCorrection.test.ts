@@ -7,7 +7,11 @@ import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
-import { createGroupCorrectionRequest } from './requestInitialMarketAnalysis'
+import { createGroupCorrectionRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
+import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
+
+const createGroupCorrectionRequest = (deps: Record<string, unknown>) =>
+  createGroupCorrectionRequestForProduct(deps as never, marketAnalysisInitialRequestIdentity)
 
 /**
  * 读者点「重新生成」时的按组入口。

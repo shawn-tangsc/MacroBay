@@ -61,15 +61,15 @@ import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure
 import { resolveItemDomain } from '@capabilities/shared-contracts'
 import { acceptsNewsTriggerPointer } from '@capabilities/intelligence'
 import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
-import { createAnalysisRunHousekeeping } from '@platform/ai/analysis-run'
+import { createAnalysisRunHousekeeping, initialMarketAnalysisRequestPolicy } from '@platform/ai/analysis-run'
 import { join } from 'node:path'
-import { createNewsDeepReviewRecorder, createNewsDeepReviewStoreOrUndefined, createNewsReadingHistoryLookup, createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabilities/intelligence'
-import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from '@capabilities/intelligence'
+import { createNewsDeepReviewRecorder, createNewsDeepReviewStoreOrUndefined, createNewsReadingHistoryLookup, createNewsMaterialStoreOrUndefined, readNewsMaterialsOf, createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from '@capabilities/intelligence'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
-import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
+import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
+import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
 import { DAILY_MACRO_ANALYSIS_JOB, startScheduledDailyMacro } from '@capabilities/macro-research'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
@@ -86,7 +86,7 @@ export type MarketAnalysisRuntime = Readonly<{
   startRecovery: () => Promise<void>
   getSettings: () => Promise<MarketAnalysisSettings>
   updateSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettings>
-  requestInitialAnalysis: ReturnType<typeof createInitialMarketAnalysisRequest>
+  requestInitialAnalysis: ReturnType<typeof createInitialAnalysisRequestForProduct>
   /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）也能重跑一次。 */
   requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   /** 最后一跳：规则线把一条模块信号交给它（见 `requestSignalAnalysis`）。 */
@@ -442,7 +442,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     enqueue: createAnalysisRunEnqueuerForProduct({ jobRuntime: input.jobRuntime, repository, now, productId: 'market-intelligence', definitionIdPrefix: 'market-analysis:manual-freeze:', titleOf: phase => phase.analysisPhase === 'correction' ? 'Refresh market analysis snapshot' : 'Freeze first market analysis snapshot' })
   })
 
-  const requestInitialAnalysis = createInitialMarketAnalysisRequest({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled,
+  const requestInitialAnalysis = createInitialAnalysisRequestForProduct({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled,
       createGroup: async itemId => {
         const resolved = await resolveChange({ changeId: itemId })
         // 读者点「立即分析」：认不出域与找不到条目都给同一句口径（「这条内容不满足分析条件」），
@@ -452,14 +452,14 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
         repository.appendEventGroup(group)
         return group
       }
-    })
+    }, { identity: marketAnalysisInitialRequestIdentity, resolveTriggerKey })
 
   /**
    * 读者点「重新生成」的按组入口：模块信号与定时盘口建的组 `eventRefs` 为空，条目入口必然挑不到条目，
    * 所以「用现在的数据再出一份」只能按组走。与条目入口共用同一张失败码表与同一道开关/模型门。
    */
-  const requestGroupCorrection = createGroupCorrectionRequest({ repository, jobRuntime: input.jobRuntime, now, isEnabled,
-    })
+  const requestGroupCorrection = createGroupCorrectionRequestForProduct({ repository, jobRuntime: input.jobRuntime, now, isEnabled,
+    }, marketAnalysisInitialRequestIdentity)
 
   // 最后一跳的接收端：规则线把一条信号交给它，它建组、写账本行、入 freeze。额度在闸门里判，
   // 这里只保证入口认得 `signal.*`（事件线）并把尝试行的 id 带进载荷。

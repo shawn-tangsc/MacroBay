@@ -3,8 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MARKET_ANALYSIS_ERROR_CODES, type EventGroup } from '@capabilities/briefing/browser'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
-import type { AnalysisDiagnosticLog } from './requestInitialMarketAnalysis'
-import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest } from './requestInitialMarketAnalysis'
+import type { AnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/requestInitialMarketAnalysis'
+import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
+import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
+import { resolveTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+
+const createGroupCorrectionRequest = (deps: Record<string, unknown>) =>
+  createGroupCorrectionRequestForProduct(deps as never, marketAnalysisInitialRequestIdentity)
+const createInitialMarketAnalysisRequest = (deps: Record<string, unknown>) =>
+  createInitialAnalysisRequestForProduct(deps as never, { identity: marketAnalysisInitialRequestIdentity, resolveTriggerKey })
 
 /**
  * 拒绝事实必须落进**产品日志**（`app.log`），不是 stdout。

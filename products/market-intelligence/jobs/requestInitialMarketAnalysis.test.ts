@@ -8,7 +8,12 @@ import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
-import { createInitialMarketAnalysisRequest } from './requestInitialMarketAnalysis'
+import { createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
+import { marketAnalysisInitialRequestIdentity } from '../contracts/analysisRunRequestIdentity'
+import { resolveTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+
+const createInitialMarketAnalysisRequest = (deps: Record<string, unknown>) =>
+  createInitialAnalysisRequestForProduct(deps as never, { identity: marketAnalysisInitialRequestIdentity, resolveTriggerKey })
 
 const asOf = '2026-10-04T00:00:00.000Z'
 const cleanups: (() => void)[] = []
