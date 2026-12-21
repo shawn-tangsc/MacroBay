@@ -1,4 +1,4 @@
-import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
+import '@products/market-intelligence/catalogs/agentHallPorts'
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../catalogs/analysisSignificanceGate'

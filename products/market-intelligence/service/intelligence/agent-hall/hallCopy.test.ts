@@ -10,7 +10,7 @@ import { resetAgentRosterForTests } from '@platform/agent-hall/contracts/rosterR
 import { resetHallRecordVerdictPortForTests } from '@platform/agent-hall/contracts/verdict'
 
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { ensureProductAgentHallPorts } from './registerProductAgentHallPorts'
+import { ensureProductAgentHallPorts } from '../../../catalogs/agentHallPorts'
 
 const store = {
   list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }),

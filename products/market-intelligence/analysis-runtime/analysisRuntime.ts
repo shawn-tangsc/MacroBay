@@ -1,4 +1,3 @@
-import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { StructuredModelTaskResult, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'

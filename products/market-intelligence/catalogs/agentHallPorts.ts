@@ -14,8 +14,8 @@ import { createHallRecordVerdictPort, currentPostRunSourceReader } from '@capabi
 import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivity'
 import { registerWorkLogRunContentProviders } from '@platform/agent-hall/contracts/workLogRunContent'
 import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
-import { agentRoles } from '../../../catalogs/agentRoleCatalog'
-import { analysisRoleForTrigger } from '../../../catalogs/agentRoleCatalog'
+import { agentRoles } from './agentRoleCatalog'
+import { analysisRoleForTrigger } from './agentRoleCatalog'
 import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'
@@ -57,9 +57,9 @@ import {
   type WorkLogStore
 } from '@platform/agent-hall'
 import { registerMarketAnalysisRepositoryExtension } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
-import { analysisModelVocabulary } from '../../../catalogs/analysisModelVocabulary'
-import { analysisRunLineOf } from '../../../catalogs/analysisTriggerSourcePolicy'
-import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
+import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { registerAgentTurnForRoles } from '@platform/agent-hall/ai/agentTurnRegistration'
 

@@ -1,4 +1,5 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import '../catalogs/agentHallPorts'
 import type { JobRuntime } from '@platform/jobs'
 import { getNotificationRuntime } from '@platform/notifications'
 import type { EventBusRuntime } from '@platform/message-bus'

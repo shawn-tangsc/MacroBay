@@ -15,7 +15,7 @@ import { resetHallRecordVerdictPortForTests } from '@platform/agent-hall/contrac
 import { resetAgentHallCopyPortForTests } from '@platform/agent-hall/contracts/copy'
 import { resetAgentDirectoryForTests } from '@platform/agent-hall/contracts/actorDirectory'
 
-import { ensureProductAgentHallPorts } from './registerProductAgentHallPorts'
+import { ensureProductAgentHallPorts } from '../../../catalogs/agentHallPorts'
 import { createWorkLogStore } from '@platform/agent-hall'
 
 /**

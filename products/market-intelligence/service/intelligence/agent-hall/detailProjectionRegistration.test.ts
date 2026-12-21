@@ -14,7 +14,7 @@ import {
   workLogDetailProjection
 } from '@platform/agent-hall/contracts/detailProjection'
 
-import { configureProductWorkLogDetailProjection } from './registerProductAgentHallPorts'
+import { configureProductWorkLogDetailProjection } from '../../../catalogs/agentHallPorts'
 
 let database: DatabaseSync
 

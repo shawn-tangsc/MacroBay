@@ -1,4 +1,3 @@
-import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { randomUUID } from 'node:crypto'
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import type {

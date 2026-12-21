@@ -1,4 +1,4 @@
-import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
+import '@products/market-intelligence/catalogs/agentHallPorts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 import type { EventGroup } from '@capabilities/briefing/browser'

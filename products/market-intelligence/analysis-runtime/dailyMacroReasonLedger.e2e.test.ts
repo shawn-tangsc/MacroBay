@@ -1,4 +1,4 @@
-import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
+import '@products/market-intelligence/catalogs/agentHallPorts'
 import { describe, expect, it } from 'vitest'
 
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
