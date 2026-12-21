@@ -38,21 +38,13 @@ import {
   setConfigureCrossAssetWriteToolDeps,
   setCrossAssetSnapshotToolPort,
   setDashboardFeedStatusToolReader,
-  setMarketDivergenceToolReader,
   setMarketAnalysisContextToolReader,
   setPriceCandlesToolAccess
 } from '@capabilities/market-watch'
-import { setCapitalConditionsToolReader } from '@capabilities/funds-ledger'
 import {
-  setFearGreedSnapshotToolReader,
   setSentimentOptionsCardTimeZoneReader,
-  setSentimentOptionsCardToolReader,
   setSentimentQueryToolPort
 } from '@capabilities/sentiment'
-import {
-  setFundingRateHistoryToolReader,
-  setOpenInterestHistoryToolReader
-} from '@capabilities/derivatives'
 import {
   handleGetDailyPulseWithDeps,
   handleGetIntelligenceTimelineWithDeps,
@@ -177,12 +169,6 @@ export function registerIntelligenceAgentToolHandlers(
     publicQuery ??= deps.intelligenceModule.publicQueryService
     return publicQuery
   }
-  setCapitalConditionsToolReader(input =>
-    getPublicQuery().queryCapitalConditionsSnapshot(input as Parameters<IntelligenceModule['publicQueryService']['queryCapitalConditionsSnapshot']>[0]))
-  setFearGreedSnapshotToolReader(input =>
-    getPublicQuery().queryFearGreedSnapshot(input as Parameters<IntelligenceModule['publicQueryService']['queryFearGreedSnapshot']>[0]))
-  setSentimentOptionsCardToolReader(input =>
-    getPublicQuery().querySentimentOptionsCard(input as Parameters<IntelligenceModule['publicQueryService']['querySentimentOptionsCard']>[0]))
   setSentimentOptionsCardTimeZoneReader(currentReaderTimeZone)
   setSentimentQueryToolPort({
     querySentimentSnapshot: (input) => getPublicQuery().querySentimentSnapshot(
@@ -190,12 +176,6 @@ export function registerIntelligenceAgentToolHandlers(
     querySentimentSeries: (input) => getPublicQuery().querySentimentSeries(
       input as Parameters<IntelligenceModule['publicQueryService']['querySentimentSeries']>[0])
   })
-  setFundingRateHistoryToolReader(input =>
-    getPublicQuery().queryFundingRateHistory(input as Parameters<IntelligenceModule['publicQueryService']['queryFundingRateHistory']>[0]))
-  setOpenInterestHistoryToolReader(input =>
-    getPublicQuery().queryOpenInterestHistory(input as Parameters<IntelligenceModule['publicQueryService']['queryOpenInterestHistory']>[0]))
-  setMarketDivergenceToolReader(input =>
-    getPublicQuery().queryMarketDivergence(input as Parameters<IntelligenceModule['publicQueryService']['queryMarketDivergence']>[0]))
   // 跨资产两个旧工具已由能力 manifest 声明：读工具的读口与写工具的跨资产动作端口在此绑一次，
   // 未绑定时能力侧 fail-closed（与日历工具同一接法）。
   // 包装壳只在真正调用时摸 crossAssetOps：注册期测试夹具不提供端口（访问即抛 proxy）。

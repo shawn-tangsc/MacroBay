@@ -30,6 +30,7 @@ import type { FundingDomainQueryService } from '../contracts/fundingDomainQueryS
 import { projectFundingDomain } from './fundingDomainContext'
 import { registerDerivativesQueryIpc } from '../ipc/derivativesQueryIpc'
 import { derivativesQueryReadServices } from '../public-query/derivativesReadPorts'
+import { setFundingRateHistoryToolReader, setOpenInterestHistoryToolReader } from '../tools/dashboardFactTools'
 import {
   attachQueryEvidence,
   DERIVATIVES_SNAPSHOT_CAVEATS,
@@ -127,11 +128,22 @@ export function configureDerivativesRuntime(
   if (ports === undefined) {
     configuredRuntime = undefined
     configuredPlatformPorts = undefined
+    setFundingRateHistoryToolReader(undefined)
+    setOpenInterestHistoryToolReader(undefined)
     return
   }
   if (isPlatformPorts(ports)) {
     configuredRuntime = undefined
     configuredPlatformPorts = ports
+    // 工具与快照共用本能力的公开读口：derivatives 读口对象本身晚绑定（存储/服务稍后注入也生效）。
+    const funding = ports.readPorts.get<DerivativesOwnReadPort>('derivatives')?.funding
+    if (funding === undefined) {
+      setFundingRateHistoryToolReader(undefined)
+      setOpenInterestHistoryToolReader(undefined)
+    } else {
+      setFundingRateHistoryToolReader(input => funding.queryFundingRateHistory(input as Parameters<FundingDomainQueryService['queryFundingRateHistory']>[0]))
+      setOpenInterestHistoryToolReader(input => funding.queryOpenInterestHistory(input as Parameters<FundingDomainQueryService['queryOpenInterestHistory']>[0]))
+    }
     if (ports.productId !== undefined && ports.ipc !== undefined) {
       registerDerivativesQueryIpc(
         ports.productId,
@@ -144,6 +156,8 @@ export function configureDerivativesRuntime(
   }
   configuredPlatformPorts = undefined
   configuredRuntime = ports
+  setFundingRateHistoryToolReader(input => ports.reads.funding.queryFundingRateHistory(input as Parameters<FundingDomainQueryService['queryFundingRateHistory']>[0]))
+  setOpenInterestHistoryToolReader(input => ports.reads.funding.queryOpenInterestHistory(input as Parameters<FundingDomainQueryService['queryOpenInterestHistory']>[0]))
 }
 
 export function derivativesRuntimeConfigured(): boolean {

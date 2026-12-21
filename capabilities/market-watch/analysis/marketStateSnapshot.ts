@@ -35,6 +35,8 @@ import { registerMarketWatchIpcHandlers, resetMarketWatchIpcRegistration } from 
 import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
 import { configureMarketWatchReadPortLookup } from '../public-query/marketWatchReadRuntime'
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
+import { queryMarketDivergenceFromReadPorts } from '../public-query/divergenceReadPortQuery'
+import { setMarketDivergenceToolReader } from '../tools/marketDivergenceTool'
 
 /**
  * 市场状态快照的读口装配（§4.1.14 裁定 C：本能力 + dependsOn 公开入口）。
@@ -110,6 +112,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     configuredRuntime = undefined
     configureMarketWatchReadPortLookup(undefined)
     configureMarketWatchRetentionStores(undefined)
+    setMarketDivergenceToolReader(undefined)
     resetMarketWatchIpcRegistration()
     return
   }
@@ -129,6 +132,12 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     }
   }
   configureMarketWatchReadPortLookup(ports.readPorts)
+  if (ports.readPorts === undefined) {
+    setMarketDivergenceToolReader(undefined)
+  } else {
+    const readPorts = ports.readPorts
+    setMarketDivergenceToolReader(input => queryMarketDivergenceFromReadPorts(readPorts, input as Readonly<{ asOf: string }>))
+  }
   if (ports.ipc !== undefined) {
     registerMarketWatchIpcHandlers({
       register: ports.ipc.register,
@@ -145,6 +154,8 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
  */
 export function configureMarketWatchAnalysisPorts(ports: MarketStateAnalysisPorts | undefined): void {
   configuredRuntime = ports
+  const divergence = ports?.reads.queryMarketDivergence
+  setMarketDivergenceToolReader(divergence === undefined ? undefined : input => divergence(input as Readonly<{ asOf: string }>))
 }
 
 export function marketWatchRuntimeConfigured(): boolean {
