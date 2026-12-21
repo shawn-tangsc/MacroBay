@@ -20,12 +20,10 @@ import { createIntelligenceTranslationService } from '@capabilities/data-sources
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../../application/sourceServices'
-import { createNewsSentimentSettingsStore } from '@capabilities/intelligence'
-import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
-import { createNewsSentimentEnrichmentService } from '@capabilities/intelligence'
-import { sanitizeIntelligenceText } from '@capabilities/intelligence'
-import { createNewsSentimentScoringService } from '../../application/newsSentimentScoringService'
-import { createNewsSentimentQuery } from '@capabilities/intelligence'
+import {
+  createNewsSentimentSettingsStore, createNewsSentimentSqliteStore, createNewsSentimentEnrichmentService,
+  sanitizeIntelligenceText, createNewsSentimentScoringService, createNewsSentimentQuery
+} from '@capabilities/intelligence'
 import { allSources } from '../../application/providerRegistry'
 import { sourceJobIds } from '../../application/sourceJobRegistration'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'

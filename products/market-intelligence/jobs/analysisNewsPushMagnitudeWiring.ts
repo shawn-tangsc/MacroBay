@@ -15,7 +15,7 @@ import {
   type NewsMaterialStore,
   type NewsPushMagnitudeOf
 } from '@capabilities/intelligence'
-import { createNewsSentimentNotificationEvent } from '../application/newsSentimentPortAdapters'
+import { createNewsSentimentNotificationEvent } from '@capabilities/intelligence'
 
 export type { NewsMagnitude } from '@capabilities/intelligence'
 export {

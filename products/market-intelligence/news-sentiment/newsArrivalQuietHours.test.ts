@@ -7,9 +7,9 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { isCenterRecord } from '@platform/notifications/runtime/notificationRuntimeQuery'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
-import { marketIntelligenceProductNotifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from '@capabilities/intelligence'
-import { createNewsSentimentNotificationEvent } from '../application/newsSentimentPortAdapters'
+import { createNewsSentimentNotificationEvent } from '@capabilities/intelligence'
 
 /**
  * 判据④（R40 §2）：**免打扰时段一条桌面都不弹**，而同一条在免打扰外照发。

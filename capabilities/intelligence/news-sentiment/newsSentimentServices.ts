@@ -6,7 +6,7 @@ import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platfor
 import type { RuntimeStateRecord } from '@platform/jobs'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { IntelligenceSourceDefinition, SourceProfileStore } from '@capabilities/data-sources'
-import { INTELLIGENCE_DEFAULT_USER_AGENT, intelligenceHttpRequest } from '@capabilities/data-sources'
+import { INTELLIGENCE_DEFAULT_USER_AGENT, intelligenceHttpRequest, resolveRuntimeConfig } from '@capabilities/data-sources'
 
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 import type { IntelligenceItem } from '../schema/intelligenceItem'
@@ -18,6 +18,7 @@ import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentS
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
 import { createNewsSentimentScoringService } from './newsSentimentScoringService'
+import { createNewsSentimentSourcePorts } from './newsSentimentPortAdapters'
 import { createNewsMaterialStoreOrUndefined } from '../store/newsMaterialStore'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
@@ -57,14 +58,14 @@ export type NewsSentimentServiceDeps = Readonly<{
    * 装配方不碰这条线时，卡片也不许编一个原因。
    */
   readAutoAnalysis?: NewsSentimentAutoAnalysisRead
-  /** 源目录/覆盖端口：实现是产品适配器（源覆盖构建仍在产品），由装配注入。 */
-  sourcePorts: Readonly<{ injection: SourceInjectionPort; coverage: SourceCoveragePort }>
-  /** 轮询周期解析：产品装配用已注册默认读口的 `resolveRuntimeConfig` 实现。 */
+  /** 源目录/覆盖端口：缺省用本包按 data-sources 已配置源注册表构建的端口。 */
+  sourcePorts?: Readonly<{ injection: SourceInjectionPort; coverage: SourceCoveragePort }>
+  /** 轮询周期解析：缺省用 data-sources 的 `resolveRuntimeConfig`（与调度同一份解析）。 */
   resolvePollingIntervalSec?: (input: Readonly<{
     definition: IntelligenceSourceDefinition
     profile: Awaited<ReturnType<SourceProfileStore['listProfiles']>>[number] | undefined
   }>) => number | undefined
-  /** 任务 id 前缀由产品装配注入（能力包不持产品 id）。 */
+  /** 任务 id 前缀：缺省取平台经 runtime.configure 注入的产品身份（能力包不写死产品 id）。 */
   taskIdPrefixes?: Readonly<{ sentiment: string; admission: string }>
   dataDir: string
   now?: () => string
@@ -129,6 +130,14 @@ export function createNewsSentimentServices(
   } = deps
   const structuredModelInvocation = { invoke: deps.invoke }
   const now = deps.now ?? ((): string => new Date().toISOString())
+  const sourcePorts = deps.sourcePorts ?? createNewsSentimentSourcePorts()
+  const resolvePollingIntervalSec = deps.resolvePollingIntervalSec ?? ((input: Readonly<{
+    definition: IntelligenceSourceDefinition
+    profile: Awaited<ReturnType<SourceProfileStore['listProfiles']>>[number] | undefined
+  }>) => resolveRuntimeConfig({
+    definition: input.definition,
+    ...(input.profile === undefined ? {} : { profile: input.profile })
+  }, sourcePorts.injection.sourceItems).pollingIntervalSec)
   const enrichment = createNewsSentimentEnrichmentService({
     pipeline,
     store,
@@ -217,7 +226,7 @@ export function createNewsSentimentServices(
       const profiles = await profileStore.listProfiles()
       const enabledSourceIds = new Set(profiles.filter((profile) => profile.enabled).map((profile) => profile.sourceId))
       const profileBySource = new Map(profiles.map((profile) => [profile.sourceId, profile]))
-      const { injection, coverage } = deps.sourcePorts
+      const { injection, coverage } = sourcePorts
       const definitions = injection.catalog.list().filter((definition) =>
         (NEWS_SENTIMENT_SOURCE_IDS as readonly string[]).includes(definition.sourceId)
       )
@@ -233,7 +242,7 @@ export function createNewsSentimentServices(
         // "old" cannot drift away from how often this source is really collected.
         const definition = definitions.find((entry) => entry.sourceId === row.sourceId)
         const pollingIntervalSec = definition
-          ? deps.resolvePollingIntervalSec?.({ definition, profile: profileBySource.get(row.sourceId) })
+          ? resolvePollingIntervalSec({ definition, profile: profileBySource.get(row.sourceId) })
           : undefined
         return {
           ...row,

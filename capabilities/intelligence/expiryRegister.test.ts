@@ -29,7 +29,10 @@ const DELETED_SHELLS = [
   'products/market-intelligence/service/intelligence/monkey-work/monkeyNewsWorkStore.ts',
   'products/market-intelligence/service/intelligence/jobs/newsInterpretationPreparationPorts.ts',
   'products/market-intelligence/service/intelligence/jobs/newsInterpretationGroupEnsurer.ts',
-  'products/market-intelligence/desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts'
+  'products/market-intelligence/desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts',
+  'products/market-intelligence/application/newsSentimentScoringService.ts',
+  'products/market-intelligence/application/newsSentimentServices.ts',
+  'products/market-intelligence/application/newsSentimentPortAdapters.ts'
 ] as const
 
 const CAPABILITY_IMPLEMENTATIONS = [
@@ -41,9 +44,10 @@ const CAPABILITY_IMPLEMENTATIONS = [
   'capabilities/intelligence/askbot/newsWorkflow.ts'
 ] as const
 
-const PRODUCT_THIN_PATHS = [
+const PRODUCT_EXPIRED_PATHS = [
   'products/market-intelligence/application/newsSentimentScoringService.ts',
-  'products/market-intelligence/application/newsSentimentServices.ts'
+  'products/market-intelligence/application/newsSentimentServices.ts',
+  'products/market-intelligence/application/newsSentimentPortAdapters.ts'
 ] as const
 
 describe('intelligence 临时件与到期登记', () => {
@@ -53,22 +57,16 @@ describe('intelligence 临时件与到期登记', () => {
     }
   })
 
-  it('真实实现已归能力包，产品旧路径只留薄壳/薄装配', () => {
+  it('真实实现已归能力包，产品薄壳/薄装配已删（§4.1.19 ②）', () => {
     for (const file of CAPABILITY_IMPLEMENTATIONS) {
       expect(existsSync(join(ROOT, file)), file).toBe(true)
     }
-    for (const file of PRODUCT_THIN_PATHS) {
-      const source = read(file)
-      expect(source, file).toContain('@capabilities/intelligence')
-      expect(source, file).not.toContain('news_material')
-      expect(source, file).not.toContain('DatabaseSync')
+    for (const file of PRODUCT_EXPIRED_PATHS) {
+      expect(existsSync(join(ROOT, file)), `${file} 应已删除`).toBe(false)
     }
-  })
-
-  it('产品适配器 newsSentimentPortAdapters 仍留产品（源覆盖构建未落能力包）', () => {
-    const adapter = 'products/market-intelligence/application/newsSentimentPortAdapters.ts'
-    expect(existsSync(join(ROOT, adapter)), adapter).toBe(true)
-    expect(read(adapter)).toContain('buildSourceCoverageAsOf')
+    // 端口适配本体在能力包内，不再由产品注入源覆盖/事件身份。
+    expect(read('capabilities/intelligence/news-sentiment/newsSentimentPortAdapters.ts')).toContain('buildSourceCoverageAsOf')
+    expect(read('capabilities/intelligence/news-sentiment/newsSentimentIdentity.ts')).toContain('productId')
   })
 
   it('README 登记了剩余项、阻塞与到期条件', () => {

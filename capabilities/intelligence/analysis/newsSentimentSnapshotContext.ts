@@ -119,6 +119,11 @@ export type IntelligenceRuntimeReads = IntelligenceNewsReadPorts & Readonly<{
 }>
 
 export type IntelligenceRuntimePorts = Readonly<{
+  /**
+   * 产品身份：平台按 `product.manifest.id` 经 `configureIntelligenceRuntime(ports)` 注入（§4.1.19 ②）。
+   * 能力包不写死产品 id；舆情的任务 id 前缀与到达通知身份由它派生。未注入时回落到包内既有常量。
+   */
+  productId?: string
   now: () => string
   idFactory: () => string
   schemaVersion: EvidenceSnapshot['schemaVersion']

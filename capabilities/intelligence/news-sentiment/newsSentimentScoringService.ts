@@ -32,6 +32,7 @@ import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { NewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { NewsSentimentStore } from './newsSentimentStore'
 import type { NewsMaterialRow } from '../contracts/newsMaterialFields'
+import { newsSentimentTaskIdPrefixes } from './newsSentimentIdentity'
 
 export { NEWS_SENTIMENT_FIELD_PROMPT_VERSION } from './newsSentimentItemJudge'
 export type { NewsSentimentInvoke, NewsSentimentInvokeText } from './newsSentimentItemJudge'
@@ -97,12 +98,14 @@ export function createNewsSentimentScoringService(deps: {
    */
   translationOnly?: boolean
   /**
-   * 任务 id 前缀：能力包不持产品 id，由产品装配传入（旧值见产品适配壳与值级用例）；
-   * 缺省用不含产品身份的通用前缀，只给单测/独立调用。
+   * 任务 id 前缀：缺省按平台经 runtime.configure 注入的产品身份派生（`<productId>.news-sentiment` /
+   * `<productId>.news-admission`，与旧值逐字一致）；能力包不写死产品 id。调用时现取，
+   * 以免装配顺序（服务先构造、运行时后配置）把前缀钉成未注入的回落值。
    */
   taskIdPrefixes?: Readonly<{ sentiment: string; admission: string }>
 }) {
-  const taskIdPrefixes = deps.taskIdPrefixes ?? { sentiment: 'news-sentiment', admission: 'news-admission' }
+  const taskIdPrefixesOf = (): Readonly<{ sentiment: string; admission: string }> =>
+    deps.taskIdPrefixes ?? newsSentimentTaskIdPrefixes()
   /** 连续失败轮数与首次失败时刻：模型健康是评分自己的账，与已退役的推送链无关。 */
   const modelHealth = createModelHealthTracker()
 
@@ -193,7 +196,7 @@ export function createNewsSentimentScoringService(deps: {
       const host = providerHost
 
       const itemJudge = createNewsSentimentItemJudge({
-        taskIdPrefix: taskIdPrefixes.sentiment,
+        taskIdPrefix: taskIdPrefixesOf().sentiment,
         invoke: deps.invoke,
         ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
         language,
@@ -235,7 +238,7 @@ export function createNewsSentimentScoringService(deps: {
         /* 本地只做翻译（2026-12-16）：不调用判定模型问任何判断问题，只翻译标题，写准入记录并触发申猴。 */
         if (deps.translationOnly === true) {
           await admitNewsItemByTranslation({
-            taskIdPrefix: taskIdPrefixes.admission,
+            taskIdPrefix: taskIdPrefixesOf().admission,
             item: { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt as string, title: item.title,
               ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust }) },
             body,

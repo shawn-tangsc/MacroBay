@@ -32,7 +32,8 @@ export type SourceInjectionPort = Readonly<{
 }>
 
 /**
- * 覆盖构建：实现是产品侧的 `buildSourceCoverageAsOf`。
+ * 覆盖构建：实现是共享的 `buildSourceCoverageAsOf`（`capabilities/shared-contracts`）；产品适配器
+ * 2026-12-21 起随端口本体迁到 `news-sentiment/newsSentimentPortAdapters.ts`，缺省由能力包自建。
  *
  * **入参是可变容器**（真实 `SourceCoverageInput` 用 `IntelligenceSourceDefinition[]`、
  * `RuntimeStateRecord[]`、`IntelligenceItem[]`、`Set<string>`）。适配器必须复制成可变容器

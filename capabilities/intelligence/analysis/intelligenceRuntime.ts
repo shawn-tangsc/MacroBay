@@ -1,4 +1,5 @@
 import type { IntelligenceRuntimePorts } from './newsSentimentSnapshotContext'
+import { configureNewsSentimentProductId } from '../news-sentiment/newsSentimentIdentity'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.14 C / §4.1.15 W2）。
@@ -12,6 +13,7 @@ let configuredRuntime: IntelligenceRuntimePorts | undefined
 /** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
 export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | undefined): void {
   configuredRuntime = ports
+  configureNewsSentimentProductId(ports?.productId)
 }
 
 export function intelligenceRuntimeConfigured(): boolean {

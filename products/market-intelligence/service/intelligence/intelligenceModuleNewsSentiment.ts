@@ -6,7 +6,7 @@ import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStor
 import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from '@capabilities/intelligence'
 import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from '@capabilities/intelligence'
-import { createNewsSentimentServices } from '../../application/newsSentimentServices'
+import { createNewsSentimentServices } from '@capabilities/intelligence'
 import { readNewsSentimentAutoAnalysis } from '@capabilities/intelligence'
 import { resolveNewsSentimentModel } from '@capabilities/intelligence'
 import type { JobRuntime } from '@platform/jobs'

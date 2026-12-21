@@ -254,6 +254,8 @@ export {
   type NewsSentimentServiceDeps,
   type NewsSentimentServiceHooks
 } from './news-sentiment/newsSentimentServices'
+export { createNewsSentimentAnalysisPorts, createNewsSentimentNotificationEvent, createNewsSentimentSourcePorts } from './news-sentiment/newsSentimentPortAdapters'
+export { newsSentimentTaskIdPrefixes } from './news-sentiment/newsSentimentIdentity'
 export {
   fallbackJudgementOf,
   postNewsReadPort,
