@@ -1,25 +1,27 @@
-import type { AgentFact, SourceHealthFlag } from '@capabilities/briefing/browser'
-import { safeQuery } from '@capabilities/shared-contracts'
-import type {
-  MarketIntelligenceQueryResult,
-  SourceCoverageAsOf,
-  SourceHealthData
-} from '@capabilities/intelligence/browser'
-import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
+import type { AgentFact, SourceHealthFlag } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+
+import { safeQuery } from './safeQuery'
+import type { SourceCoverageAsOf } from './sourceCoverageAsOf'
 
 /**
  * 上下文装配用的公共小工具：安全读取、信封守卫、来源健康标记、证据哈希、字节数。
  *
- * 从 `marketAnalysisContextProjection` 抽出来（那个文件越过 500 行软上限）：这里没有一个投影
- * 规则，只有「读失败怎么答」「这个形状认不认」「同一份证据怎么取哈希」这类与业务无关的判断，
- * 事实投影与上下文构造共用它们。
+ * 没有一个投影规则，只有「读失败怎么答」「这个形状认不认」「同一份证据怎么取哈希」这类
+ * 与业务无关的判断；事实投影与上下文构造共用它们。
  */
-
 export { safeQuery }
 
-export async function safeSourceHealth(service: Pick<PublicQueryService, 'getSourceHealth'>, asOf: string): Promise<MarketIntelligenceQueryResult<SourceHealthData> | undefined> {
+export async function safeSourceHealth<T extends Readonly<{
+  data: Readonly<{ sources: readonly SourceCoverageAsOf[] }>
+  evidenceRefs: readonly unknown[]
+}>>(
+  service: Readonly<{ getSourceHealth: (input: Readonly<{ asOf: string }>) => Promise<T> }>,
+  asOf: string
+): Promise<T | undefined> {
   const result = await safeQuery(() => service.getSourceHealth({ asOf }))
-  return isEnvelope(result) && isSourceHealthData(result.data) ? result as MarketIntelligenceQueryResult<SourceHealthData> : undefined
+  return result !== undefined && isEnvelope(result) && isSourceHealthData(result.data)
+    ? result
+    : undefined
 }
 
 export function hashSafeEvidenceIdentity(value: unknown): string {
@@ -34,11 +36,11 @@ export function compareObservedAt(left: AgentFact, right: AgentFact): number {
   return (right.observedAt ?? '').localeCompare(left.observedAt ?? '')
 }
 
-export function isEnvelope(value: unknown): value is MarketIntelligenceQueryResult<unknown> {
+export function isEnvelope(value: unknown): value is Readonly<{ data: unknown; evidenceRefs: readonly unknown[] }> {
   try { return !!value && typeof value === 'object' && 'data' in value && 'evidenceRefs' in value } catch { return false }
 }
 
-export function isSourceHealthData(value: unknown): value is SourceHealthData {
+export function isSourceHealthData(value: unknown): value is Readonly<{ sources: readonly SourceCoverageAsOf[] }> {
   try { return !!value && typeof value === 'object' && Array.isArray((value as { sources?: unknown }).sources) } catch { return false }
 }
 

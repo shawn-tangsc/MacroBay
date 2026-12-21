@@ -60,7 +60,7 @@ import {
   safeSourceHealth,
   toSourceHealthFlag,
   utf8JsonBytes
-} from './marketAnalysisContextSupport'
+} from '@capabilities/shared-contracts'
 
 const CONTEXT_FACT_DOMAIN_ORDER: readonly AnalysisDomain[] = ['macro', 'cross-asset', 'capital', 'sentiment', 'funding']
 

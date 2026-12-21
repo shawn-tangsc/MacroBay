@@ -31,7 +31,7 @@ import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEv
 
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import { safeSourceHealth, toSourceHealthFlag } from '../public-query/marketAnalysisContextSupport'
+import { safeSourceHealth, toSourceHealthFlag } from '@capabilities/shared-contracts'
 import { pushDivergenceFacts } from '../public-query/marketAnalysisContextProjection'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
