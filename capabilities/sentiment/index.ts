@@ -26,6 +26,7 @@ export {
 } from './analysis/fearGreedSnapshot'
 export * from './public-query/fearGreedDailyPoints'
 export * from './public-query/fearGreedSnapshotQuery'
+export * from './public-query/btcDayCloseReader'
 export * from './public-query/sentimentOptionsCardPolicy'
 export * from './public-query/sentimentOptionsCardQuery'
 export * from './public-query/sentimentFactProjection'

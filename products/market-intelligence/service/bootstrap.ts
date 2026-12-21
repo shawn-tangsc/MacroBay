@@ -32,7 +32,6 @@ import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDat
 import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registerAgentTurnPort'
 import { webSearchHooksOf } from './intelligence/webSearchHooksOf'
 import { chainSourceToggle } from './wiring/sourceToggleChain'
-import { createBtcDayCloseReader } from './intelligence/public-query/btcDayCloseReader'
 import { registerIntelligenceIpc } from './intelligence/ipc/registerIntelligenceIpc'
 import { createNotificationTestWiring } from './intelligence/ipc/notificationTestWiring'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
@@ -71,7 +70,7 @@ import { createMacroCalendarScheduleJobRuntime } from './intelligence/macro-cale
 import { createMacroCalendarJobsWiring } from './wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
+import { createBtcDayCloseReader, OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
 import {allSources } from './intelligence/application/providerRegistry'
 import { syncOfficialStandardRows } from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
