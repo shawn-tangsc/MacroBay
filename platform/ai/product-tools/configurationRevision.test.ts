@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   computeCalendarRevision,
   computeConfigurationRevision,
   computeCrossAssetRevision,
   computeTranslationRevision
 } from '@platform/ai/product-tools/configurationRevision'
+
+type IntelligenceSourceProfile = Parameters<typeof computeConfigurationRevision>[0]['profiles'][number]
 
 function profile(overrides: Partial<IntelligenceSourceProfile> = {}): IntelligenceSourceProfile {
   return {
