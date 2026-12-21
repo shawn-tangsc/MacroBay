@@ -278,13 +278,6 @@ export {
   handleConfigureTranslation,
   type TranslationWriteHandlerDeps
 } from './application/translationWriteHandlers'
-export {
-  handleConfigureIntelligenceSource,
-  handleOperateIntelligenceSource,
-  handleRequestSourceCredential,
-  type SourceWriteHandlerDeps,
-  type SourceWriteServicePort
-} from './application/sourceWriteHandlers'
 
 export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
 

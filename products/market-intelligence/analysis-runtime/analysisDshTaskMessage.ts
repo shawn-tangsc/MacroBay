@@ -9,30 +9,31 @@ import {
   type AnalysisTask,
   type AnalysisTaskMessageInput
 } from '@platform/ai/analysis-run/prompt/taskMessage'
-
-import { buildNewsAnalysisTaskMessage } from './newsTaskMessage'
+import { buildNewsAnalysisTaskMessage } from '@capabilities/intelligence'
 
 /** 产出字段结构示例的公共策略：语言无关契约来自 shared-contracts，中文方向话术来自平台。 */
-const taskPromptSchemaPolicy = Object.freeze({
+const dshTaskPromptSchemaPolicy = Object.freeze({
   ...analysisOutputValidationPolicy,
   ...marketAnalysisDirectionCopy
 })
 
 /**
- * 发给分析作者的任务消息：通用消息外壳在平台 `prompt/taskMessage`；舆情档的新闻专用内容
- * 走 `buildNewsAnalysisTaskMessage`；这里保留市场档的领域契约文案与角色分派。
+ * 发给生肖 bot 的任务消息（产品绑定壳）。
+ *
+ * 通用消息外壳在平台 `prompt/taskMessage`；舆情档的新闻专用内容归 intelligence 能力的
+ * `buildNewsAnalysisTaskMessage`；这里只保留市场档的领域契约文案与角色分派。
  * 人设与写法不在这里（归 bot 自己的 SKILL.md），也没有系统消息。
  */
 export type { AnalysisTask } from '@platform/ai/analysis-run/prompt/taskMessage'
 
-export function buildAnalysisTaskMessages(input: AnalysisTaskMessageInput): readonly StructuredModelMessage[] {
+export function buildDshAnalysisTaskMessages(input: AnalysisTaskMessageInput): readonly StructuredModelMessage[] {
   const { task } = input
   if (task.role === 'news-sentiment') return buildNewsAnalysisTaskMessage(input)
   const bodyLines = [
     '## 你要交什么',
     '按你自己那份 skill 的写法，把下面这份**冻结证据**写成一份结论，并且只输出一个 JSON 对象（不要 Markdown、不要额外顶层或嵌套字段）。',
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
-    JSON.stringify(analysisPromptSchemaExample(taskPromptSchemaPolicy, {
+    JSON.stringify(analysisPromptSchemaExample(dshTaskPromptSchemaPolicy, {
       assetPlaceholder: 'BTC 或 ETH',
       eventKeyDescription: '<可选：输入里那条日历事实的 calendarEventKey 原文；不指向具体某一场就删掉这个键>'
     })),

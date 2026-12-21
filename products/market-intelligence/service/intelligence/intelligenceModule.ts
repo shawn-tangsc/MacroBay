@@ -45,7 +45,7 @@ import { createDailyBriefRunnerForRuntime } from '@capabilities/briefing'
 import { configureAnalysisAuthors, registerAnalysisAuthorForRole } from '@platform/ai/analysis-run/run/authors'
 import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../analysis-runtime/analysisDshRoles'
 import { analysisAllowedToolsFor } from '@capabilities/intelligence'
-import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
+import { buildDshAnalysisTaskMessages } from '../../analysis-runtime/analysisDshTaskMessage'
 import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
 import { createPolicyPathContextRead } from '@capabilities/macro-research'
 import { randomUUID } from 'node:crypto'
@@ -390,7 +390,7 @@ export function getIntelligenceModule(
       roleForZodiacKey: dshAnalysisRoleForZodiacKey,
       roleForTrigger: dshAnalysisRoleForTrigger,
       allowedToolsFor: analysisAllowedToolsFor,
-      buildTaskMessages: buildAnalysisTaskMessages
+      buildTaskMessages: buildDshAnalysisTaskMessages
     })
     for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
       registerAnalysisAuthorForRole({

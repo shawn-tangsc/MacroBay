@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
+import { acceptsNewsTriggerPointer } from './newsTriggerPointerGuard'
 
 /**
  * R39 那道闸的判据（2026-12-02 放宽到「舆情模块信号」）。

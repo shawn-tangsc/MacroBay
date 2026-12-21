@@ -57,7 +57,7 @@ import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
-import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
+import { acceptsNewsTriggerPointer } from '@capabilities/intelligence'
 import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createAnalysisRunHousekeeping } from '@platform/ai/analysis-run'
 import { join } from 'node:path'

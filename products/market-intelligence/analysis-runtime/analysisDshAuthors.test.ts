@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configureAnalysisAuthors, analysisAuthorFor, registerAnalysisAuthor, registerAnalysisAuthorForRole, resetAnalysisAuthors } from '@platform/ai/analysis-run/run/authors'
 import { DSH_AUTHOR_ZODIAC_KEYS, MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
 import { analysisAllowedToolsFor } from '@capabilities/intelligence'
-import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
+import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
 
 beforeEach(() => {
@@ -11,7 +11,7 @@ beforeEach(() => {
     roleForZodiacKey: dshAnalysisRoleForZodiacKey,
     roleForTrigger: dshAnalysisRoleForTrigger,
     allowedToolsFor: analysisAllowedToolsFor,
-    buildTaskMessages: buildAnalysisTaskMessages
+    buildTaskMessages: buildDshAnalysisTaskMessages
   })
 })
 
