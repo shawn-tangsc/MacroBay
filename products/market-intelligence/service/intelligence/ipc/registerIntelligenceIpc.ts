@@ -10,14 +10,13 @@ import { app } from 'electron'
 import type { NormalizedMarketEvent } from '@capabilities/event-watch/browser'
 import {
   createIntelligenceService,
-  createMarketEventJsonStorage
-} from '../../../application/intelligenceService'
-import { createMarketEventStore } from '@capabilities/event-watch'
-import type {
-  IntelligenceWorkspaceFilters,
-  IntelligenceWorkspaceView
-} from '../../../application/intelligenceWorkspaceQueries'
-import type { NewsSentimentQuery } from '@capabilities/intelligence'
+  type IntelligenceWorkspaceFilters,
+  type IntelligenceWorkspaceView,
+  type NewsSentimentQuery
+} from '@capabilities/intelligence'
+import { createMarketEventJsonStorage, createMarketEventStore } from '@capabilities/event-watch'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import { buildSourceCoverage } from '../../../application/intelligenceSourceCoverage'
 import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
@@ -67,7 +66,15 @@ export function getIntelligenceService(intelligenceModule: IntelligenceModule) {
       ),
       pipeline: module.pipeline,
       sourcesService: module.sourcesService,
-      translationService: module.translationService
+      translationService: module.translationService,
+      sourceCatalog: {
+        list: listIntelligenceSourceDefinitions,
+        get: getIntelligenceSourceDefinition
+      },
+      buildSourceCoverage: (input) => buildSourceCoverage({
+        profileById: input.profileById,
+        pipeline: input.pipeline
+      })
     })
   }
   return intelligenceService
