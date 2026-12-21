@@ -1,4 +1,5 @@
 import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import type { JobRuntime } from '@platform/jobs'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
@@ -7,19 +8,19 @@ import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
 
-type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+
+/** we-media 用到的 WorkLog 端口（形状取自平台 `WorkLogStoreCore`，不是产品类型）。 */
+type WeMediaWorkLogPort = Pick<WorkLogStoreCore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
 
 /**
- * we-media 的运行时出口（§4.1.19 ①）：平台自动装配按 manifest 的 `runtime.configure` 调一次。
+ * 产品 bootstrap 的过渡端口形状（2026-12-21 平台统一 `CapabilityRuntimePorts` 落地前的调用方）。
  *
- * 产品 id 由平台端口注入，能力包不写死产品 id。端口只收平台/装配已有的对象：
- * - `workLog`、`jobRuntime`、`dataDir`、`log`：发帖线与兜底监看的装配依赖；
- * - `submitNotification`：推手机；事件 id / producer id 由本包通知身份常量补齐；
- * - `registerIpc`：有则把发帖记录只读口注册到产品 IPC（`postRunSource`）。
+ * 只是兼容期；平台装配切到统一端口后删除本形状与下面的重载，只保留 `configureWeMediaRuntime(CapabilityRuntimePorts)`。
  */
-export type WeMediaRuntimePorts = Readonly<{
+export type WeMediaLegacyRuntimePorts = Readonly<{
   productId: string
-  workLog: Pick<WorkLogStoreCore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
+  workLog: WeMediaWorkLogPort
   dataDir: string
   jobRuntime: JobRuntime
   log?: LogFn
@@ -27,9 +28,29 @@ export type WeMediaRuntimePorts = Readonly<{
   registerIpc?: ProductIpcRegistrar
 }>
 
-let configuredRuntime: WeMediaRuntimePorts | undefined
+type ConfiguredWeMediaRuntime = Readonly<{
+  productId: string
+  workLog: WeMediaWorkLogPort
+  dataDir: string
+  jobRuntime: JobRuntime
+  log?: LogFn
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
+  registerIpc?: ProductIpcRegistrar
+}>
 
-export function configureWeMediaRuntime(ports: WeMediaRuntimePorts | undefined): void {
+let configuredRuntime: ConfiguredWeMediaRuntime | undefined
+
+/** 从平台统一端口取工作记录存储：平台契约暂时缺 `workLog` 字段，先从 analysisRepository 上的 workLogStore 取。 */
+function workLogOf(ports: CapabilityRuntimePorts): WeMediaWorkLogPort | undefined {
+  const direct = (ports as CapabilityRuntimePorts & { workLog?: WeMediaWorkLogPort }).workLog
+  if (direct !== undefined) return direct
+  const repository = ports.analysisRepository as unknown as
+    | { workLogStore?: WeMediaWorkLogPort; workLog?: WeMediaWorkLogPort }
+    | undefined
+  return repository?.workLogStore ?? repository?.workLog
+}
+
+function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
   configuredRuntime = ports
   if (ports === undefined) return
   const withLog = ports.log === undefined ? {} : { log: ports.log }
@@ -41,6 +62,51 @@ export function configureWeMediaRuntime(ports: WeMediaRuntimePorts | undefined):
     ...(ports.submitNotification === undefined ? {} : { submitNotification: ports.submitNotification })
   })
   if (ports.registerIpc !== undefined) registerPostRunSourceIpc(ports.productId, ports.registerIpc)
+}
+
+/**
+ * we-media 的运行时出口（§4.1.19 ① / §4.1.20.6）：平台自动装配按 manifest 的 `runtime.configure` 调一次。
+ *
+ * 收统一的 `CapabilityRuntimePorts`：平台能力走 `ports.*`（productId／dataDir／jobRuntime／log／
+ * ipc.register／notifications.submit），不读产品自定义形状。读其他能力的口按 `ports.readPorts.get(...)`
+ * 取（晚绑定）。
+ *
+ * 过渡：产品 bootstrap 仍传旧形状（`WeMediaLegacyRuntimePorts`），由同名重载接住；
+ * 平台装配切换后删旧形状与重载。
+ */
+export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | undefined): void
+export function configureWeMediaRuntime(ports: WeMediaLegacyRuntimePorts): void
+export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | WeMediaLegacyRuntimePorts | undefined): void {
+  if (ports === undefined) {
+    applyRuntime(undefined)
+    return
+  }
+  if ('notifications' in ports && 'ipc' in ports) {
+    const workLog = workLogOf(ports)
+    if (workLog === undefined) {
+      throw new Error('we-media-runtime-worklog-port-missing')
+    }
+    applyRuntime({
+      productId: ports.productId,
+      workLog,
+      dataDir: ports.dataDir,
+      jobRuntime: ports.jobRuntime,
+      ...(ports.log === undefined ? {} : { log: ports.log }),
+      submitNotification: (request) => ports.notifications.submit(request),
+      registerIpc: ports.ipc.register
+    })
+    return
+  }
+  const legacy = ports
+  applyRuntime({
+    productId: legacy.productId,
+    workLog: legacy.workLog,
+    dataDir: legacy.dataDir,
+    jobRuntime: legacy.jobRuntime,
+    ...(legacy.log === undefined ? {} : { log: legacy.log }),
+    ...(legacy.submitNotification === undefined ? {} : { submitNotification: legacy.submitNotification }),
+    ...(legacy.registerIpc === undefined ? {} : { registerIpc: legacy.registerIpc })
+  })
 }
 
 export function weMediaRuntimeConfigured(): boolean {
