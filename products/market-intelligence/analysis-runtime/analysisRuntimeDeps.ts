@@ -28,7 +28,7 @@ import { resolveAnalysisRunFailureDetail } from '@platform/ai/analysis-run/run/f
 import type { AnalysisManualFailure } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from '@platform/ai/analysis-run/run/upstreamRetry'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
-import type { AnalysisSessionInput } from './analysisSessionInput'
+import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { lineOf, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { sessionBriefForTriggerKey } from '@capabilities/market-open'
 import { slotInstantAtOrBefore } from '@capabilities/market-open'

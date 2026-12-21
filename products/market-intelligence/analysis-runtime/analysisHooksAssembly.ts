@@ -53,7 +53,7 @@ import {
   marketReactionFactCoverageIncomplete
 } from './analysisConstants'
 import type { AnalysisLineValidationResult } from './analysisLines'
-import type { AnalysisSessionInput } from './analysisSessionInput'
+import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'

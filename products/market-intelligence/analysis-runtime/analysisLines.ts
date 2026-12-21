@@ -20,7 +20,7 @@ import type {
 } from './analysisLineContracts'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 import type { AnalysisTriggerNews } from '@capabilities/intelligence'
-import type { AnalysisSessionInput } from './analysisSessionInput'
+import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
