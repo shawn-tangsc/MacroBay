@@ -23,7 +23,6 @@ import type {
 } from '@platform/capability-registry/types'
 import { macroResearchSourceEntries } from './sources/entries'
 import { dashboardFeedStatusPublicPolicy, macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS } from './contracts/coreIndicatorSourcePrefsIpc'
 import { macroRatesSnapshotPublicPolicy } from './contracts/macroRatesSnapshotContracts'
 import { macroSeriesReadingsPublicPolicy } from './contracts/macroSeriesReadingsContracts'
@@ -104,8 +103,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
       methods: Object.freeze([
         macroMarketSnapshotPublicPolicy.method,
         macroSeriesReadingsPublicPolicy.method,
-        dashboardFeedStatusPublicPolicy.method,
-        OX_DIVISION_IPC_METHODS.members
+        dashboardFeedStatusPublicPolicy.method
       ])
     }),
     Object.freeze({

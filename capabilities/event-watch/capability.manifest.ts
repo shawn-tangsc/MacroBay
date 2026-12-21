@@ -12,7 +12,13 @@ import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
 import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { eventWatchSourceEntries } from './sources/entries'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from './contracts/economicCalendarQueryContracts'
-import { MACRO_INDICATOR_IPC_METHODS } from './contracts/eventWatchIpcMethodContracts'
+import {
+  CALENDAR_BROADCAST_RETRY_IPC_METHODS,
+  CALENDAR_REMINDER_IPC_METHODS,
+  MACRO_INDICATOR_IPC_METHODS
+} from './contracts/eventWatchIpcMethodContracts'
+import { marketCalendarPublicPolicy } from './contracts/marketCalendarQueryContracts'
+import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { OX_CALENDAR_TASK_IPC_METHODS } from './contracts/oxCalendarTaskIpc'
 import {
   eventWatchAgentDeclarations, type EventWatchAgentDeclaration, EVENT_WATCH_OX_AGENT_ID
@@ -42,11 +48,10 @@ export type EventWatchSettingDeclaration = Readonly<{
   sources?: readonly string[]
 }>
 
-/** 日历 IPC 声明：注册入口（包内相对路径 + 导出名）与它挂出的方法名清单。 */
+/** 日历 IPC 声明（§4.1.20.3 新形）：逻辑 id + 产品 serviceRoutes 内的通道名；handler 由 configure 注册。 */
 export type EventWatchIpcDeclaration = Readonly<{
-  module: string
-  export: string
-  methods: readonly string[]
+  id: string
+  channel: string
 }>
 
 export type EventWatchCapabilityManifest = Readonly<{
@@ -76,7 +81,7 @@ export type EventWatchCapabilityManifest = Readonly<{
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureEventWatchRuntime' }) }),
   id: 'event-watch',
-  version: 5,
+  version: 6,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),
   dependsOn: Object.freeze([]),
   agents: eventWatchAgentDeclarations,
@@ -99,21 +104,16 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     ...CALENDAR_MARKET_REFRESH_JOBS
   ].map((id) => Object.freeze({ id }))),
   ipc: Object.freeze([
-    Object.freeze({
-      module: './macro-calendar/ipc/registerMacroEconomicCalendarIpc.ts',
-      export: 'registerMacroEconomicCalendarIpc',
-      methods: Object.freeze(Object.values(MACRO_ECONOMIC_CALENDAR_IPC_METHODS))
-    }),
-    Object.freeze({
-      module: './macro-calendar/ipc/registerMacroIndicatorIpc.ts',
-      export: 'registerMacroIndicatorIpc',
-      methods: Object.freeze([MACRO_INDICATOR_IPC_METHODS.read])
-    }),
-    Object.freeze({
-      module: './ipc/oxCalendarTaskIpc.ts',
-      export: 'registerOxCalendarTaskIpc',
-      methods: Object.freeze([OX_CALENDAR_TASK_IPC_METHODS.runNow])
-    })
+    ...Object.entries(MACRO_ECONOMIC_CALENDAR_IPC_METHODS).map(([key, channel]) =>
+      Object.freeze({ id: `calendar.${key}`, channel })),
+    ...Object.entries(marketCalendarPublicPolicy.methods).map(([key, channel]) =>
+      Object.freeze({ id: `marketCalendar.${key}`, channel })),
+    Object.freeze({ id: 'calendar.indicator.read', channel: MACRO_INDICATOR_IPC_METHODS.read }),
+    Object.freeze({ id: 'calendar.task.runNow', channel: OX_CALENDAR_TASK_IPC_METHODS.runNow }),
+    Object.freeze({ id: 'calendar.oxDivision.members', channel: OX_DIVISION_IPC_METHODS.members }),
+    Object.freeze({ id: 'calendar.reminder.read', channel: CALENDAR_REMINDER_IPC_METHODS.read }),
+    Object.freeze({ id: 'calendar.reminder.write', channel: CALENDAR_REMINDER_IPC_METHODS.write }),
+    Object.freeze({ id: 'calendar.broadcast.retry', channel: CALENDAR_BROADCAST_RETRY_IPC_METHODS.retryCalendarBroadcast })
   ]),
   settings: Object.freeze([
     Object.freeze({
@@ -135,11 +135,26 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     })
   ]),
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'query_macro_calendar', access: 'public' as const })
+    Object.freeze({
+      id: 'query_macro_calendar',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'queryMacroCalendarTool' }),
+      handler: Object.freeze({ module: './tools/calendarToolHandlers.ts', export: 'handleQueryMacroCalendarTool' })
+    })
   ]),
   internalTools: Object.freeze([
-    Object.freeze({ id: 'get_calendar_state', access: 'internal' as const }),
-    Object.freeze({ id: 'operate_macro_calendar', access: 'internal' as const })
+    Object.freeze({
+      id: 'get_calendar_state',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'getCalendarStateTool' }),
+      handler: Object.freeze({ module: './tools/calendarToolHandlers.ts', export: 'handleGetCalendarStateTool' })
+    }),
+    Object.freeze({
+      id: 'operate_macro_calendar',
+      access: 'internal' as const,
+      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'operateMacroCalendarTool' }),
+      handler: Object.freeze({ module: './tools/calendarToolHandlers.ts', export: 'handleOperateMacroCalendarTool' })
+    })
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'market-calendar', component: './ui/calendar/MarketCalendarCard' })

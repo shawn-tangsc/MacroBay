@@ -68,6 +68,9 @@ describe('event-watch 包声明：与产品角色表一致', () => {
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(eventWatchCapabilityManifest)).not.toContain('market-intelligence')
+    // 通知事件 id 与作业定义 id 按契约保留旧产品命名空间（迁移期字符串零变化），
+    // 其余声明（agents/settings/entrypoints/ipc/runtime/sources）不许点名产品。
+    const { notifications: _notifications, jobs: _jobs, ...rest } = eventWatchCapabilityManifest
+    expect(JSON.stringify(rest)).not.toContain('market-intelligence')
   })
 })

@@ -484,6 +484,13 @@ export {
   type CalendarWriteConfigurationState
 } from './tools/calendarWriteState'
 export {
+  setCalendarToolDeps,
+  handleQueryMacroCalendarTool,
+  handleGetCalendarStateTool,
+  handleOperateMacroCalendarTool,
+  type CalendarToolDeps
+} from './tools/calendarToolHandlers'
+export {
   handleGetCalendarState,
   handleQueryMacroCalendar,
   type CalendarReleaseTimeOverride,
