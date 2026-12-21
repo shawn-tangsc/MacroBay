@@ -247,7 +247,7 @@ const api = {
     listCacheOperations: (query?: unknown) => ipcRenderer.invoke(IpcChannels.storageListCacheOperations, query),
     listQuarantineCopies: () => ipcRenderer.invoke(IpcChannels.storageListQuarantineCopies)
   },
-  /** 产品模块 IPC：platform 只做路由，语义由各 product 的 service/bootstrap 注册。 */
+  /** 产品模块 IPC：platform 只做路由，语义由各能力运行时注册。 */
   products: {
     invoke: (productId: string, method: string, payload?: unknown) =>
       ipcRenderer.invoke(IpcChannels.productIpcInvoke, productId, method, payload),

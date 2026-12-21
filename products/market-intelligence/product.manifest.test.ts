@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
@@ -186,8 +186,13 @@ describe('the cell-enabled methods are registered by data-sources, not the produ
     expect(capability).toContain('registerCellEnabledIpc(')
     const manifest = readFileSync(resolve(process.cwd(), 'capabilities/data-sources/capability.manifest.ts'), 'utf8')
     expect(manifest).toContain('CELL_ENABLED_IPC_METHOD_KEYS')
-    const product = readFileSync(resolve(process.cwd(), 'products/market-intelligence/ipc/registerIntelligenceIpc.ts'), 'utf8')
-    expect(product).not.toContain('registerCellEnabledIpc(')
+    const productIpcDir = resolve(process.cwd(), 'products/market-intelligence/ipc')
+    const productIpcSources = existsSync(productIpcDir)
+      ? readdirSync(productIpcDir).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+      : []
+    for (const name of productIpcSources) {
+      expect(readFileSync(resolve(productIpcDir, name), 'utf8'), name).not.toContain('registerCellEnabledIpc(')
+    }
   })
 })
 

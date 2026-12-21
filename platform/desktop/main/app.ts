@@ -406,8 +406,8 @@ export type DesktopAppBootstrapOptions = {
   /** 产品级旧工具注册（生成物注入；平台不 import 产品代码）。 */
   productAgentToolRegistrations?: readonly ProductAgentToolRegistration[]
   /**
-   * 由 generated/productServices 模块注入。
-   * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
+   * 由 generated/productServices 模块注入（能力迁移完成前的产品侧装配入口）；
+   * platform 不包含产品域逻辑。
    */
   registerProductServices?: (deps: {
     register: ReturnType<typeof createProductIpcRegistry>['register']
