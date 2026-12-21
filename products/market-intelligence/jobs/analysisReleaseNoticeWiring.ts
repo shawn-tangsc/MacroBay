@@ -14,7 +14,8 @@ import {
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 
 /** 分析失败通知的产品绑定：事件 id、产品动作键、产品/页面 id 与生产者 job id 留在产品侧注入。 */
 export const analysisFailureNoticeBindings: AnalysisFailureNoticeBindings = Object.freeze({

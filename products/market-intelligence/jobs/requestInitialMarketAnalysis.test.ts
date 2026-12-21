@@ -5,7 +5,8 @@ import type { IntelligenceItem } from '@capabilities/intelligence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { createInitialMarketAnalysisRequest } from './requestInitialMarketAnalysis'
 
 const asOf = '2026-10-04T00:00:00.000Z'

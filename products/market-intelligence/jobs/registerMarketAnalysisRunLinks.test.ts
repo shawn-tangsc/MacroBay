@@ -11,7 +11,8 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 import { registerMarketAnalysisRuntime } from './registerMarketAnalysisRuntime'
 
 const asOf = '2026-11-05T00:00:00.000Z'

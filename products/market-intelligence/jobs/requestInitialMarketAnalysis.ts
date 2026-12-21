@@ -21,7 +21,8 @@ import {
 
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 
 export { initialMarketAnalysisRequestPolicy }

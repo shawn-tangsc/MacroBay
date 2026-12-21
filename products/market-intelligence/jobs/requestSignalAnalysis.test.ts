@@ -9,7 +9,8 @@ import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-
 import { moduleSignalEvidencePolicy, signalEvidenceJson } from '@capabilities/intelligence'
 import { signalTriggerRetryPolicy } from '../store/marketAnalysisRepository'
 import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 
 const asOf = '2026-11-03T06:30:00.000Z'

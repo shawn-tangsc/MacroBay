@@ -16,7 +16,11 @@ import {
 } from './registerMarketAnalysisRuntime'
 import { formatAnalysisContextDiagnostic } from '@platform/ai/analysis-run/run/contextDiagnostic'
 import { CALENDAR_RELEASE_ANALYSIS_JOB } from '@capabilities/event-watch'
-import { ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
+import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, recoverRuns: RECOVER_MARKET_ANALYSIS_RUNS_JOB, run: RUN_MARKET_ANALYSIS_JOB, sweepStalledRuns: SWEEP_STALLED_ANALYSIS_RUNS_JOB, verifyPredictions: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } = analysisRunJobIds('market-intelligence')
+const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
 
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'

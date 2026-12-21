@@ -31,7 +31,8 @@ import { signalWakeCooldownPolicy } from '@platform/ai/analysis-run/run/signalWa
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { queuedSignalEvidence, type SignalWithWindow } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 
 configureEventGroupPolicy({
   version: 'cryptoMarketAnalysisTriggerPolicy.v1',

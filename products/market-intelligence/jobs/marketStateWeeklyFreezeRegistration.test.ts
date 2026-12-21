@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobHandler, JobRuntime } from '@platform/jobs'
 
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 
 /**

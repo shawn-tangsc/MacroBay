@@ -10,7 +10,8 @@ import {
 } from '@platform/ai/analysis-run/run/enqueue'
 import { createAnalysisRunEnqueuer as createPlatformAnalysisRunEnqueuer } from '@platform/ai/analysis-run/run/analysisRunEnqueue'
 
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
+const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 
 export { analysisRunEnqueuePolicy }
 export type EnqueueAnalysisRunOutcome = AnalysisRunFreezeEnqueueOutcome
