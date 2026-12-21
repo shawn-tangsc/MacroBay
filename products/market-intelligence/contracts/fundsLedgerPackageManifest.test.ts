@@ -57,7 +57,9 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
-    expect(JSON.stringify(fundsLedgerCapabilityManifest)).not.toContain('market-intelligence')
+    // 通知事件 id 本身带产品前缀，由 identity 分段拼出（G2）；这里查声明本体，不查事件 id。
+    const { notifications: _notifications, ...declaration } = fundsLedgerCapabilityManifest
+    expect(JSON.stringify(declaration)).not.toContain('market-intelligence')
   })
 
   it('dependsOn 是真实的边：连续交易日判据确实从丑牛包入口取', () => {
