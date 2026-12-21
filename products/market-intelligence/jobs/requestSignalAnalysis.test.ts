@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { EventGroup, EventGroupType } from '@capabilities/briefing/browser'
 import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
-import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
+import { createAnalysisSignificanceGate } from '../catalogs/analysisSignificanceGate'
 import { analysisRunLineOf, phaseForSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '@capabilities/market-open'
 import { SignalLedgerError, isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'

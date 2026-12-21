@@ -1,7 +1,7 @@
 import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
+import { createAnalysisSignificanceGate } from '../catalogs/analysisSignificanceGate'
 import { projectPreviousBaseline } from '@capabilities/macro-research'
 import { projectTriggerStatus } from '@capabilities/market-open'
 import { signalEvidenceOptions } from '@capabilities/intelligence'

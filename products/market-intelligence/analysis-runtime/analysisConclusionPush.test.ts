@@ -21,7 +21,7 @@ import { marketAnalysisSignalPolicy as signalAnalysisPolicy } from '../catalogs/
 
 const analysisConclusionPushesPhone = (input: Parameters<typeof platformConclusionPushesPhone>[0]) =>
   platformConclusionPushesPhone(input, analysisConclusionPushPolicy.perBucketDailyLimit)
-import { significanceBypassTriggerKeys } from './analysisSignificanceGate'
+import { significanceBypassTriggerKeys } from '../catalogs/analysisSignificanceGate'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
 
 /**

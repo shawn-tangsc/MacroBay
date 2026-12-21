@@ -13,7 +13,7 @@ import { buildMarketAnalysisVerificationObservations, readFundingHistory } from 
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
-import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
+import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../catalogs/analysisSignificanceGate'
 import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
 import { isRegisteredTriggerKey, isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../catalogs/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'

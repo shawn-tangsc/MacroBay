@@ -5,8 +5,8 @@ import {
   configuredAnalysisModuleGates,
   moduleGateFor
 } from '@platform/ai/analysis-run/run/analysisModuleGates'
-import './analysisSignificanceGate'
-import type { ModuleGateInput } from './analysisSignificanceGate'
+import '../catalogs/analysisSignificanceGate'
+import type { ModuleGateInput } from '../catalogs/analysisSignificanceGate'
 
 const analysisModuleGates = configuredAnalysisModuleGates<ModuleGateInput>()
 

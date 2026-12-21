@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { isSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 import { configuredAnalysisModuleGates } from '@platform/ai/analysis-run/run/analysisModuleGates'
-import './analysisSignificanceGate'
-import type { ModuleGateInput } from './analysisSignificanceGate'
+import '../catalogs/analysisSignificanceGate'
+import type { ModuleGateInput } from '../catalogs/analysisSignificanceGate'
 import { queuedReasonCodeOf as platformQueuedReasonCodeOf } from '@platform/ai/analysis-run/run/signalAnalysisRequest'
 import { marketAnalysisSignalPolicy } from '../catalogs/analysisSignalPolicy'
 
