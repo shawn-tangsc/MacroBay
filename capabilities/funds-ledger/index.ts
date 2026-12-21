@@ -198,6 +198,15 @@ export {
   projectCapital
 } from './public-query/capitalFactProjection'
 export {
+  configureFundsLedgerReadPorts,
+  createCapitalConditionsReadPort,
+  fundsLedgerReadPorts,
+  fundsLedgerReadPortsConfigured,
+  type CapitalConditionsQueryLike,
+  type CapitalConditionsReadPort,
+  type CapitalConditionsReadPortInput
+} from './public-query/capitalConditionsReadPorts'
+export {
   readStablecoinRefreshState,
   stablecoinRefreshLogMessage
 } from './capital-conditions/stablecoinRefreshLog'

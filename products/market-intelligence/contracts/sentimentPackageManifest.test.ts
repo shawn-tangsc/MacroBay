@@ -102,9 +102,19 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
   })
 
   it('入口只认本领两条工具读口（均 internal），不认领产品的跨能力聚合读口', () => {
-    expect(sentimentCapabilityManifest.entrypoints).toEqual([
+    expect(sentimentCapabilityManifest.entrypoints.map(({ id, access }) => ({ id, access }))).toEqual([
       { id: 'query_sentiment_snapshot', access: 'public' },
-      { id: 'query_sentiment_series', access: 'public' }
+      { id: 'query_sentiment_series', access: 'public' },
+      { id: 'queryFearGreedSnapshot', access: 'public' },
+      { id: 'querySentimentOptionsCard', access: 'public' }
+    ])
+    expect(sentimentCapabilityManifest.readPorts).toEqual({
+      module: './public-query/sentimentReadPorts.ts',
+      export: 'sentimentReadPorts'
+    })
+    expect(sentimentCapabilityManifest.ipc?.methods).toEqual([
+      'intelligence.queryFearGreedSnapshot',
+      'intelligence.querySentimentOptionsCard'
     ])
     expect(sentimentCapabilityManifest.internalTools?.map(({ id, access }) => ({ id, access }))).toEqual([
       { id: 'get_fear_greed_snapshot', access: 'internal' },

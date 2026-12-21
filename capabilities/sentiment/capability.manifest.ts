@@ -11,8 +11,10 @@
  *   两者的站点底座都在 `capabilities/data-sources`。
  * - `settings` 只有本批的 fear-greed 两格源项配置（恐惧与贪婪 / 期权偏斜）；组件在包内 `settings/`，
  *   公开组件经 `ui/index.ts` 转出（`component` 文件名即导出名）。
- * - `entrypoints` 只声明本能力自己的两条工具读口；`get_daily_pulse` / `get_latest_conclusion` /
+ * - `entrypoints` 只声明本能力自己的读口：两条工具箱入口，加 `queryFearGreedSnapshot` /
+ *   `querySentimentOptionsCard`（§4.1.20.2 读口）；`get_daily_pulse` / `get_latest_conclusion` /
  *   `get_evidence_excerpt` 是产品跨能力聚合读口，留产品，不在这里认领。
+ * - `readPorts` 指向 `sentimentReadPorts`；`ipc` 声明两条情绪查询通道（注册入口在 `./ipc/`）。
  * - `cards` 声明看板上的恐贪合并卡；`surfaces` 声明殿里寅虎的运行详情抽屉（内容由
  *   `registerFearGreedDetail` 注册到平台抽屉，壳的部分不在包内）。
  * - `texts` 指向包内两语码表（设置、卡片、详情、workLog 文案都从包内取）。
@@ -21,6 +23,7 @@ import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
 import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration } from '@platform/capability-registry/types'
 import { sentimentSourceEntries } from './sources/entries'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './option-skew/optionSkewJobId'
+import { SENTIMENT_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 import {
   SENTIMENT_TIGER_AGENT_ID, sentimentAgentDeclarations, type SentimentAgentDeclaration
 } from './agents/roles'
@@ -43,6 +46,8 @@ export type SentimentCapabilityManifest = Readonly<{
   surfaces: readonly SentimentSurfaceDeclaration[]
   texts?: Readonly<{ module: string }>
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
+  readPorts?: Readonly<{ module: string; export: string }>
+  ipc?: Readonly<{ module: string; export: string; methods: readonly string[] }>
 }>
 
 export type SentimentSourceDeclaration = CapabilitySourceEntry
@@ -92,7 +97,23 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
   ]),
   entrypoints: Object.freeze([
     Object.freeze({ id: 'query_sentiment_snapshot', access: 'public' as const }),
-    Object.freeze({ id: 'query_sentiment_series', access: 'public' as const })
+    Object.freeze({ id: 'query_sentiment_series', access: 'public' as const }),
+    Object.freeze({
+      id: 'queryFearGreedSnapshot',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/sentimentReadPorts.ts',
+        export: 'queryFearGreedSnapshot'
+      })
+    }),
+    Object.freeze({
+      id: 'querySentimentOptionsCard',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/sentimentReadPorts.ts',
+        export: 'querySentimentOptionsCard'
+      })
+    })
   ]),
   internalTools: Object.freeze([
     Object.freeze({
@@ -109,6 +130,16 @@ export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.f
     })
   ]),
   jobs: Object.freeze([Object.freeze({ id: OPTION_SKEW_COLLECT_JOB_ID })]),
+  readPorts: Object.freeze({
+    module: './public-query/sentimentReadPorts.ts',
+    export: 'sentimentReadPorts'
+  }),
+  /** 恐贪快照与情绪/期权合并卡两条 IPC 声明（通道值 = 产品封版基线里既有值，零变化）。 */
+  ipc: Object.freeze({
+    module: './ipc/sentimentQueryIpc.ts',
+    export: 'registerSentimentQueryIpc',
+    methods: Object.freeze(Object.values(SENTIMENT_PUBLIC_QUERY_METHODS))
+  }),
   analysis: Object.freeze({
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'sentimentAnalysisHookContributions' }),
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'sentimentAnalysisHooksSwitch' })

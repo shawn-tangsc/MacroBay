@@ -13,7 +13,10 @@
  *   解析器仍由各自链路按既有方式取。
  * - `cards` 只声明随卡搬入的那个组件；弹层在卡内，所以没有 `detail`。
  * - `texts` 指向本包 `i18n/index.ts`（T1，两语）：资金卡文案随包；缺 provider 时包内组件用这张表，
- *   产品挂载处仍可注入解析器覆盖。`entrypoints` 无新增。
+ *   产品挂载处仍可注入解析器覆盖。
+ * - `readPorts` / `entrypoints`（§4.1.19 ① / §4.1.20.2）：资金面快照读口对象
+ *   `fundsLedgerReadPorts`（`public-query/capitalConditionsReadPorts.ts`）与公开入口方法；
+ *   `ipc` 声明本包的 `intelligence.queryCapitalConditionsSnapshot` 通道（注册入口在 `./ipc/`）。
  * - `settings` 声明 capital 三格的源项配置（S3）：`component` 的**文件名即导出名**，由 `ui/index.ts`
  *   转出；`sources` 三格必须都在本包 `sources` 里，且一个源项只被一个设置面声明。
  */
@@ -25,6 +28,7 @@ import type {
 } from '@platform/capability-registry/types'
 import { fundsLedgerSourceEntries } from './sources/entries'
 import { fundsLedgerNotificationEvents } from './notifications/events'
+import { FUNDS_LEDGER_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 export { fundsLedgerNotificationEvents } from './notifications/events'
 import {
   FUNDS_LEDGER_GOAT_AGENT_ID, fundsLedgerAgentDeclarations, type FundsLedgerAgentDeclaration
@@ -46,6 +50,9 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   texts?: Readonly<{ module: string }>
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
+  readPorts?: Readonly<{ module: string; export: string }>
+  ipc?: Readonly<{ module: string; export: string; methods: readonly string[] }>
 }>
 
 export type FundsLedgerSettingDeclaration = Readonly<{
@@ -69,6 +76,7 @@ export type FundsLedgerCardDeclaration = Readonly<{
 export type FundsLedgerSourceDeclaration = CapabilitySourceEntry
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureFundsLedgerRuntime' }) }),
   id: 'funds-ledger',
   version: 9,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
@@ -94,6 +102,27 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
       handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetCapitalConditionsSnapshot' })
     })
   ]),
+  /** 公开读口（§4.1.19 ① / §4.1.20.2）：资金面快照读口对象与入口方法。 */
+  entrypoints: Object.freeze([
+    Object.freeze({
+      id: 'queryCapitalConditionsSnapshot',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/capitalConditionsReadPorts.ts',
+        export: 'queryCapitalConditionsSnapshot'
+      })
+    })
+  ]),
+  readPorts: Object.freeze({
+    module: './public-query/capitalConditionsReadPorts.ts',
+    export: 'fundsLedgerReadPorts'
+  }),
+  /** 资金面快照 IPC 方法声明（通道值 = 产品封版基线里既有值，零变化）。 */
+  ipc: Object.freeze({
+    module: './ipc/capitalConditionsQueryIpc.ts',
+    export: 'registerCapitalConditionsQueryIpc',
+    methods: Object.freeze(Object.values(FUNDS_LEDGER_PUBLIC_QUERY_METHODS))
+  }),
   sources: fundsLedgerSourceEntries,
   /** 资金卡（稳定币与 ETF 净流同一张面板）；弹层在卡内，故无 `detail`。 */
   cards: Object.freeze([

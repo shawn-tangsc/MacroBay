@@ -30,7 +30,19 @@ export * from './public-query/btcDayCloseReader'
 export * from './public-query/sentimentOptionsCardPolicy'
 export * from './public-query/sentimentOptionsCardQuery'
 export * from './public-query/sentimentFactProjection'
+export {
+  configureSentimentReadPorts,
+  createSentimentReadPort,
+  sentimentReadPorts,
+  sentimentReadPortsConfigured,
+  type SentimentReadPort,
+  type SentimentReadPortInput
+} from './public-query/sentimentReadPorts'
 export * from './ipc/sentimentOptionsCardSanitizer'
+export {
+  registerSentimentQueryIpc,
+  type SentimentQueryIpcService
+} from './ipc/sentimentQueryIpc'
 export {
   wireOptionSkew, type OptionSkewWiring, type OptionSkewWiringDeps
 } from './jobs/optionSkewWiring'
