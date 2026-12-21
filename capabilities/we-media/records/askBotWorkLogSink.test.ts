@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createWorkLogStore } from '../store/workLogStore'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { actorKeyOfBotName, writeAskBotWorkLog } from '@capabilities/we-media'
 
 /**
@@ -12,9 +13,14 @@ import { actorKeyOfBotName, writeAskBotWorkLog } from '@capabilities/we-media'
  */
 afterEach(() => { vi.restoreAllMocks() })
 
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
+
 function seeded() {
   const database = new DatabaseSync(':memory:')
-  return { database, workLog: createWorkLogStore(database) }
+  return { database, workLog: createWorkLogStoreCore(database) }
 }
 
 function rows(database: DatabaseSync): readonly Record<string, unknown>[] {

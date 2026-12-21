@@ -127,7 +127,7 @@ export * from './store/publishBoardStore'
 export { createPublishBoardStoreIfAvailable, wirePostBoard } from './entry/wirePostBoard'
 export { wirePostRevise } from './entry/wirePostRevise'
 export { wirePostGenerationStack } from './entry/wirePostGenerationStack'
-export { createPostRunSourceIpcHandler } from './ipc/postRunSourceIpc'
+export { createPostRunSourceIpcHandler, registerPostRunSourceIpc } from './ipc/postRunSourceIpc'
 export * from './contracts/postRunSourceIpcMethods'
 export {
   WE_MEDIA_NOTIFICATION_EVENT_IDS,

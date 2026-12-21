@@ -95,7 +95,7 @@ import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
 import { wirePostGenerationStack } from '@capabilities/we-media'
 import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
-import { registerPostRunSourceIpc } from './intelligence/ipc/registerPostRunSourceIpc'
+import { registerPostRunSourceIpc } from '@capabilities/we-media'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import { registerTraceabilityOwners } from './wiring/traceabilityOwners'
@@ -524,7 +524,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // 发帖线一组装配（只读留痕口 / 续单改稿 / 兜底监看），并共用同一个 workLog。
   wirePostGenerationStack({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, jobRuntime: deps.jobRuntime, ...(deps.log === undefined ? {} : { log: deps.log }) })
   wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
-  registerPostRunSourceIpc(register)
+  registerPostRunSourceIpc('market-intelligence', register)
   registerMacroMarketIpc('market-intelligence', register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and

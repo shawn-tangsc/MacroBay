@@ -2,15 +2,17 @@ import { existsSync, readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { agentRoles, writerRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-
 import {
   BRIEF_BOUNDARY, GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, parseNoticeResult, planGroupName
 } from '@capabilities/we-media'
-import { KICKOFF_FIXED_LINES_MAX_CHARS } from '@capabilities/we-media'
-import { registerPostCapabilityWiring } from './postNewsReadAdapter'
+import {
+  KICKOFF_FIXED_LINES_MAX_CHARS,
+  registerPostAgentDirectory, registerPostKickoffCopy, registerPostNewsReadPort, weMediaRoleRows
+} from '@capabilities/we-media'
+import { postNewsReadPort } from '@capabilities/intelligence'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 
 /**
  * 一帖一群的请求与回执（2026-12-11）。
@@ -18,8 +20,15 @@ import { registerPostCapabilityWiring } from './postNewsReadAdapter'
  * 守三件：① 请求里点名「小道童一卦」与群名规则（`一帖·<requestKey>`），并要求只回一行；
  * ② 回执**只认整行开头**，写在句子里的不算；③ 没有那一行就是 `null`——调用方落回一帖一会话。
  */
-// 开场素材整形的读者句子由装配期送进能力包（不抄第二份）。
-registerPostCapabilityWiring()
+// 能力包自带的角色行与新闻读口：用例自己登记一次，不 import 产品。
+registerPostAgentDirectory(weMediaRoleRows.map((role) => ({
+  agentId: role.agentId, title: role.title, en: role.en, zh: role.zh, emoji: role.emoji
+})))
+registerPostNewsReadPort(postNewsReadPort)
+registerPostKickoffCopy({
+  receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
+  sectionTitles: newsInterpretationTemplateText.sectionTitles['zh-CN']
+})
 
 describe('一帖一群：请求与回执', () => {
   it('建群请求：群名规则＋八个成员全名（宿主、巳蛇、六个写手）＋只回一行', () => {
@@ -100,7 +109,7 @@ describe('一帖一群：请求与回执', () => {
   })
 
   it('角色表缺一个写手：其余成员照给、缺的记下来（不拦建群）', () => {
-    const roles = [...agentRoles, ...writerRoles].filter((role) => role.agentId !== 'publish-writer-bailin')
+    const roles = weMediaRoleRows.filter((role) => role.agentId !== 'publish-writer-bailin')
     const { names, missing } = groupMemberNames({ roles })
     expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 观点评论', '金鳞 · 盘口', '银鳞 · 深评', '苍鳞 · 素材'])
     expect(missing).toEqual(['publish-writer-bailin'])

@@ -17,7 +17,8 @@ import {
 } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
-import { createWorkLogStore } from '../store/workLogStore'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createPostGenerationRunner, reviewVerdictOf } from '@capabilities/we-media'
 import { registerPostRecordReader } from '@capabilities/we-media'
 import { planFormOf, prepOfCardAndOutline } from '@capabilities/we-media'
@@ -157,15 +158,31 @@ const expectHumanFailureOf = (detail: string): void => {
 
 function seededStore() {
   const db = new DatabaseSync(':memory:')
-  return { db, store: createWorkLogStore(db) }
+  return { db, store: createWorkLogStoreCore(db) }
 }
 
 import { publishedReceiptOf } from '@capabilities/we-media'
 import { finalAfterRunOf } from '@capabilities/we-media'
-import { registerPostCapabilityWiring } from './postNewsReadAdapter'
+import {
+  registerPostAgentDirectory, registerPostKickoffCopy, registerPostNewsReadPort, weMediaRoleRows
+} from '@capabilities/we-media'
+import { postNewsReadPort } from '@capabilities/intelligence'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 
-// 角色显示名与新闻读口由装配期送进能力包；用例直接建 runner 时要显式登记一次。
-registerPostCapabilityWiring()
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
+
+// 能力包自带的角色行与新闻读口：用例直接建 runner 时自己登记一次，不 import 产品。
+registerPostAgentDirectory(weMediaRoleRows.map((role) => ({
+  agentId: role.agentId, title: role.title, en: role.en, zh: role.zh, emoji: role.emoji
+})))
+registerPostNewsReadPort(postNewsReadPort)
+registerPostKickoffCopy({
+  receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
+  sectionTitles: newsInterpretationTemplateText.sectionTitles['zh-CN']
+})
 
 describe('生成帖子：新线走群任务运行时', () => {
   it('十一步接力：群名带新闻标题，记录挂巳蛇名下，开工卡 14 项与大纲都进 payload', async () => {
@@ -1020,7 +1037,7 @@ describe('引用原文与读者原话分开传/分开存（2026-12-14 用户「�
  */
 describe('祖师爷不进生成群（查找走记录，不靠进群）', () => {
   it('任务卡成员里不含频道 bot：一行都不许把祖师爷拉进群', () => {
-    const source = readFileSync(join(__dirname, '../../../../../capabilities/we-media/workflow/postGenerationWorkflow.ts'), 'utf8')
+    const source = readFileSync(join(__dirname, 'postGenerationWorkflow.ts'), 'utf8')
     // 只有「不拉它进群」这一条成立，才谈得上「靠记录找」。写进成员表就会多一只吃上下文的。
     expect(source).not.toContain('CHANNEL_BOT_NAME')
   })

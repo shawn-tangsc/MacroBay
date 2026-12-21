@@ -2,10 +2,16 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogStore } from '../store/workLogStore'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { postGenerationFinishStateOf } from '@capabilities/we-media'
 import { RESTART_INTERRUPTED_DETAIL, closeRestartOrphanedPostOrders } from '@capabilities/we-media'
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
 
 /**
  * 重启丢单（2026-12-14 真机）：进程重启后运行时的在跑表是空的，那一单既查不到、也没人收口。
@@ -16,7 +22,7 @@ const room = '巳蛇 · 生成帖子 · Cayman 法院 20:21:23'
 
 function storeOf() {
   const db = new DatabaseSync(':memory:')
-  const store = createWorkLogStore(db)
+  const store = createWorkLogStoreCore(db)
   return { db, store }
 }
 

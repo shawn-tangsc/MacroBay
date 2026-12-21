@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { WorkLogStore } from '../store/workLogStore'
+import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import {
   REVISION_WAKE_PENDING,
   REVISION_WAKE_SENT,
@@ -36,7 +36,7 @@ const storeOf = (rows: Row[]) => {
     })) }),
     appendWorkLog: (entry: Row) => { appended.push(entry); rows.push(entry); return entry },
     list: () => ({ items: rows.filter((row) => row.workKey === 'postgen:某群@t').slice(-1) })
-  } as unknown as Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'> & { appended: Row[] }
+  } as unknown as Pick<WorkLogStoreCore, 'appendWorkLog' | 'detail' | 'list'> & { appended: Row[] }
 }
 
 const rowOf = (wake: string | undefined): Row => ({

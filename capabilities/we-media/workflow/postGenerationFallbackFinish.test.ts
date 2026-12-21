@@ -7,22 +7,40 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogStore } from '../store/workLogStore'
-import { BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf, postGenerationFallbackFinishPortOf, postGenerationFinishStateOf } from '@capabilities/we-media'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import {
+  BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf,
+  postGenerationFallbackFinishPortOf, postGenerationFinishStateOf,
+  registerPostAgentDirectory, registerPostKickoffCopy, registerPostNewsReadPort, weMediaRoleRows
+} from '@capabilities/we-media'
+import { postNewsReadPort } from '@capabilities/intelligence'
+import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
-import { registerPostCapabilityWiring } from './postNewsReadAdapter'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
 const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC（1.8585 亿美元）挪进新地址——链上动了，交易所一枚没进。\n\n所以这是潜在卖压，不是已经卖出的抛压。'
 
 function storeOf() {
   const db = new DatabaseSync(':memory:')
-  const store = createWorkLogStore(db)
+  const store = createWorkLogStoreCore(db)
   return { db, store }
 }
 
-// 角色显示名与新闻读口由装配期送进能力包；用例直接建 runner 时要显式登记一次。
-registerPostCapabilityWiring()
+// 能力包自带的角色行与新闻读口：用例直接建 runner 时自己登记一次，不 import 产品。
+registerPostAgentDirectory(weMediaRoleRows.map((role) => ({
+  agentId: role.agentId, title: role.title, en: role.en, zh: role.zh, emoji: role.emoji
+})))
+registerPostNewsReadPort(postNewsReadPort)
+registerPostKickoffCopy({
+  receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
+  sectionTitles: newsInterpretationTemplateText.sectionTitles['zh-CN']
+})
 
 describe('小道童兜底补记：正文逐字、署名不变、标清谁代报', () => {
   it('① 正文与群里最后一版逐字相等；payload 标「小道童兜底补记（业务侧未上报）」', () => {

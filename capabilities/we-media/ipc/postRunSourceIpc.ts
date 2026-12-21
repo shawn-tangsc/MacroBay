@@ -1,6 +1,7 @@
-import type { ProductIpcHandler } from '@platform/desktop/ipc/productIpcRegistry'
+import type { ProductIpcHandler, ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { currentPostRunSourceReader, type PostRunSourceReader } from '../contracts/postRunSourceReader'
+import { POST_RUN_SOURCE_IPC_METHODS } from '../contracts/postRunSourceIpcMethods'
 
 /**
  * 发帖记录（只读）IPC 的**处理逻辑**（2026-12-20 从产品 `registerPostRunSourceIpc` 迁入）。
@@ -24,4 +25,15 @@ export function createPostRunSourceIpcHandler(postRunSource?: PostRunSourceReade
       return { state: 'unavailable', reasonCode: 'post-run-source-unreadable' }
     }
   }
+}
+
+/**
+ * 产品装配只把 productId 与方法名绑上（产品身份由调用方传入，能力包不认识产品名）。
+ */
+export function registerPostRunSourceIpc(
+  productId: string,
+  register: ProductIpcRegistrar,
+  postRunSource?: PostRunSourceReader
+): void {
+  register(productId, POST_RUN_SOURCE_IPC_METHODS.postRunSource, createPostRunSourceIpcHandler(postRunSource))
 }
