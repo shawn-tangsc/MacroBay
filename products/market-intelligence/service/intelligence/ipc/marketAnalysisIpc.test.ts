@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
-import { registerMarketAnalysisIpc } from './marketAnalysisIpc'
+import { registerMarketAnalysisIpc } from '../../../catalogs/analysisRunIpc'
 
 const timelineEntry = {
   id: 'mi-tl-1', schemaVersion: 1 as const, eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1',

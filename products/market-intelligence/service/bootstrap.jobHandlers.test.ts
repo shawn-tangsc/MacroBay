@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import '../catalogs/agentHallPorts'
 
 // bootstrap 的存储路径来自 `app.getPath('userData')`：这里给一个临时目录，不碰用户数据。
 vi.mock('electron', () => ({

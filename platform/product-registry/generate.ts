@@ -331,9 +331,13 @@ function renderProductServicesFile(products: readonly DiscoveredProduct[]): stri
     })
     .filter((entry): entry is { productId: string; importPath: string } => entry !== null)
 
-  const imports = bootstraps
-    .map((entry) => `import { registerServices as register${toManifestExportName(entry.productId)}Services } from '${entry.importPath}'`)
-    .join('\n')
+  const sideEffectImports = products
+    .filter((product) => existsSync(resolve(product.productDir, 'catalogs/agentHallPorts.ts')))
+    .map((product) => `import '../${product.productId}/catalogs/agentHallPorts'`)
+  const imports = [
+    ...bootstraps.map((entry) => `import { registerServices as register${toManifestExportName(entry.productId)}Services } from '${entry.importPath}'`),
+    ...sideEffectImports
+  ].join('\n')
 
   // 每个产品单独包一层：注册失败时把产品 id 挂在错误上，启动失败日志与失败页共用这一条，
   // 不做第二份记录（聚合调用本身看不出是谁失败了）。

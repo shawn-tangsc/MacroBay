@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { analysisManualEntryWiring } from './marketAnalysisIpc'
+import { analysisManualEntryWiring } from '../../../catalogs/analysisRunIpc'
 import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 import { sessionProfileIdForRun } from '../../../catalogs/agentRoleCatalog'
 

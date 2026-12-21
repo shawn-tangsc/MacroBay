@@ -1,5 +1,4 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import '../catalogs/agentHallPorts'
 import type { JobRuntime } from '@platform/jobs'
 import { getNotificationRuntime } from '@platform/notifications'
 import type { EventBusRuntime } from '@platform/message-bus'
@@ -13,7 +12,7 @@ import { webSearchHooksOf } from '@platform/ai/web-search'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
 import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
-import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
+import { analysisManualEntryWiring, registerMarketAnalysisIpc } from '../catalogs/analysisRunIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 
@@ -26,7 +25,7 @@ import {
 } from '@capabilities/sentiment'
 import { marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
-import { macroResearchReadPorts, macroResearchSyncPolicyPathSchedules, recordDragonHallWithConfiguredWriter } from '@capabilities/macro-research'
+import { macroResearchReadPorts, macroResearchSyncPolicyPathSchedules } from '@capabilities/macro-research'
 
 /**
  * 产品启动依赖 = 宿主注入面 + 产品自己的会话端口 + **平台的智能体会话契约**。
@@ -74,7 +73,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     getTimeZone: deps.getTimeZone,
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,
-    recordDragonHall: recordDragonHallWithConfiguredWriter,
     ...webSearchHooksOf(deps), // 平台联网三条口（就绪/检索/正文抓取）：deps 没给就不带键。
     // 通知运行时是平台单例，等用的时候再取：装配完成在注册产品服务之后。
     submitNotification: async (request) => getNotificationRuntime().submit(request),

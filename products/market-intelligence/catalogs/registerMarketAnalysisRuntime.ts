@@ -15,7 +15,7 @@ import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabili
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../catalogs/analysisSignificanceGate'
 import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
 import { isRegisteredTriggerKey, isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../catalogs/analysisTriggerSourcePolicy'
-import { queryMacroRoute } from '@capabilities/macro-research'
+import { queryMacroRoute, recordDragonHallWithConfiguredWriter } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../catalogs/analysisLines'
 import { configureEventGroupPolicy, createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
 import { createAnalysisChangeResolverForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
@@ -197,7 +197,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) })
   })
   const analysisRuntime = createAnalysisRuntime({
-    ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
+    // 殿写点的 writer 已由 macro-research configure 安装；不再需要产品 bootstrap 注入钩子。
+    recordDragonHall: input.recordDragonHall ?? recordDragonHallWithConfiguredWriter,
     recordNewsDeepReview,
     ...(newsMaterials === undefined ? {} : { recordNewsMaterials: createNewsMaterialWriter(newsMaterials) }),
     /**
