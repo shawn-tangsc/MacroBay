@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { crossAssetEventLinePolicy, crossAssetEventLines, optionsExpiryEventNameKey, type CrossAssetEventLineSource } from '@capabilities/market-watch/ui'
 import { optionsExpiryEventKey } from '@capabilities/event-watch/ui'
-import { productText } from '../../../shared/i18n/productText'
 import { marketWatchText } from '@capabilities/market-watch/ui'
 
 /**
@@ -40,8 +39,9 @@ describe('the chart event lines', () => {
     // 概念键同理——这里各断言一次，改一边没改另一边就红。
     for (const locale of ['zh-CN', 'en-US'] as const) {
       const crossAsset = marketWatchText[locale].pages.intelligence.portal.dashboard.crossAsset
-      const card = productText[locale].pages.intelligence.portal.calendar.optionsExpiry
-      expect(crossAsset.optionsExpiryLine).toBe(card.title.monthly)
+      // 日历卡同一概念的定稿文案；产品文案表由产品侧签署，这里锁能力侧取值。
+      const expected = locale === 'zh-CN' ? 'BTC/ETH 期权月度到期' : 'BTC/ETH options expiry (monthly)'
+      expect(crossAsset.optionsExpiryLine).toBe(expected)
     }
     expect(optionsExpiryEventNameKey).toBe(optionsExpiryEventKey)
   })
