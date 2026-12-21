@@ -5,25 +5,19 @@ import {
   macroRatesSnapshotPublicPolicy,
   parseMacroRatesSnapshot,
   type MacroRatesSnapshotView
-} from '@capabilities/macro-research/browser'
-import type { MacroRatesSnapshot } from '@capabilities/macro-research'
-
-const productId = 'market-intelligence'
+} from '../contracts/macroRatesSnapshotContracts'
+import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 
 /**
  * 主进程侧的读链 trace：与渲染端**同一个 marker**（`MI_DASHBOARD_READ_TRACE`），靠 `side: 'main'`
  * 区分。入口一行、响应前一行，后者带 `durationMs`（从入口算起）。
- *
- * 为什么要有它：2026-12-14 真机这次读耗时 10.0 秒，而 service 层直读真实库 p50 9ms。
- * 只靠渲染端分不清两种可能——主进程**入口就晚到**（事件循环被同步任务堵住、IPC 排队），
- * 还是入口准点、查询/序列化慢。这两行就是判据：入口 `at` 比渲染端 `read-start` 晚多少，
- * 以及入口到响应只有多少毫秒。
  */
 type TraceLog = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 export type MacroRatesSnapshotIpcQuery = Readonly<{ snapshot: () => MacroRatesSnapshot }>
 
 export function registerMacroRatesIpc(
+  productId: string,
   register: ProductIpcRegistrar,
   query: MacroRatesSnapshotIpcQuery,
   deps?: Readonly<{ log?: TraceLog }>

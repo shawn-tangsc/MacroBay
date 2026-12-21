@@ -1,9 +1,7 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { POLICY_PATH_IPC_METHODS } from '@capabilities/macro-research/browser'
-import type { PolicyPathQueryService } from '@capabilities/macro-research'
-
-const productId = 'market-intelligence'
+import { POLICY_PATH_IPC_METHODS } from '../contracts/policyPathIpc'
+import type { PolicyPathQueryService } from '../policy-path/policyPathQueryService'
 
 export { POLICY_PATH_IPC_METHODS }
 
@@ -12,6 +10,7 @@ export const policyPathIpcPolicy = {
 } as const
 
 export function registerPolicyPathIpc(
+  productId: string,
   register: ProductIpcRegistrar,
   service: Pick<PolicyPathQueryService, 'read'>,
   now: () => string = () => new Date().toISOString()

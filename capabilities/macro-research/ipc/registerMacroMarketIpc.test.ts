@@ -1,17 +1,15 @@
-import { DatabaseSync } from 'node:sqlite'
-
 import { describe, expect, it } from 'vitest'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
-import { createWorkLogStore } from '../../store/workLogStore'
 import { goldLivePolicy } from '@capabilities/market-watch/browser'
 import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
 import type { MacroMarketStore } from '@capabilities/market-watch'
 import { registerMacroMarketIpc } from './registerMacroMarketIpc'
 
 const now = Date.parse('2026-09-14T12:00:00.000Z')
+const PRODUCT_ID = 'market-intelligence'
 const intervalMs = 15 * 60_000
 /** One point per bar over the last day, so every window the table shows has an answer. */
 function series(points = 97): { atMs: number; value: number }[] {
@@ -32,7 +30,7 @@ function registered(
   const handlers = new Map<string, (payload: unknown) => unknown>()
   const register: ProductIpcRegistrar = (productId, method, handler) => { handlers.set(`${productId}:${method}`, handler) }
   const query = createMacroMarketSnapshotQuery({ store: store(fixtures), now: () => now, ...(live ? { live } : {}) })
-  registerMacroMarketIpc(register, { snapshot: query.snapshot, readiness })
+  registerMacroMarketIpc(PRODUCT_ID, register, { snapshot: query.snapshot, readiness })
   return handlers.get(`market-intelligence:${macroMarketSnapshotPublicPolicy.method}`)!
 }
 
@@ -74,7 +72,7 @@ describe('macro market snapshot IPC', () => {
 
   it('collapses a failing query to unavailable rather than inventing a reading', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
-    registerMacroMarketIpc(((productId, method, handler) => { handlers.set(`${productId}:${method}`, handler) }) as ProductIpcRegistrar,
+    registerMacroMarketIpc(PRODUCT_ID, ((productId, method, handler) => { handlers.set(`${productId}:${method}`, handler) }) as ProductIpcRegistrar,
       { snapshot: () => { throw new Error('store-unavailable') }, readiness: async () => ({ enabled: true, hasCredential: true }) })
     expect(await handlers.get(`market-intelligence:${macroMarketSnapshotPublicPolicy.method}`)!({})).toEqual({ state: 'unavailable' })
   })
@@ -172,19 +170,17 @@ describe('the read-only ports handed in with the snapshot', () => {
     const query = createMacroMarketSnapshotQuery({ store: store({}), now: () => now })
     const readiness = async () => ({ enabled: true, hasCredential: true })
 
-    registerMacroMarketIpc(register, { snapshot: query.snapshot, readiness })
+    registerMacroMarketIpc(PRODUCT_ID, register, { snapshot: query.snapshot, readiness })
     expect([...handlers.keys()]).toEqual([`market-intelligence:${macroMarketSnapshotPublicPolicy.method}`])
 
     const source = { sourceId: 'realmarketapi-market', enabled: true, hasCredential: false } as const
-    registerMacroMarketIpc(register, { snapshot: query.snapshot, readiness }, {
+    registerMacroMarketIpc(PRODUCT_ID, register, { snapshot: query.snapshot, readiness }, {
       feedStatus: { status: async () => [source] },
-      workLog: createWorkLogStore(new DatabaseSync(':memory:'))
+      workLog: { setInterpretationBodyReader: () => undefined, setAnalysisBodyReader: () => undefined }
     })
     expect([...handlers.keys()]).toEqual([
       `market-intelligence:${macroMarketSnapshotPublicPolicy.method}`,
-      `market-intelligence:${dashboardFeedStatusPublicPolicy.method}`,
-      // B2：殿的五个读口改走平台通道 agentHall.*；产品只留发帖来源一格（值班条走平台投影）。
-      `market-intelligence:intelligence.postRunSource`,
+      `market-intelligence:${dashboardFeedStatusPublicPolicy.method}`
     ])
     // 登记不是空壳：抽样几个 handler 都真的读到底下的只读口。
     expect(await handlers.get(`market-intelligence:${dashboardFeedStatusPublicPolicy.method}`)!({}))

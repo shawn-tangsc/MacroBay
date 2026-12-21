@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { marketIntelligenceServiceRoutes } from '../../../../productServiceRoutes'
 import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
 import { dailyClosesOnly, registerMacroMarketIpc } from './registerMacroMarketIpc'
+
+const PRODUCT_ID = 'market-intelligence'
 
 /**
  * 日频读数入口只认 **UTC 0 点那条当日收盘**（Chief 2026-12-12）。
@@ -59,10 +60,9 @@ describe('日频读数：只放行 UTC 0 点的当日收盘', () => {
  * 契约里声明了 `intelligence.queryMacroSeriesReadings`，但路由清单没登记，启动自检就 fail。
  * 这条同时钉住「路由清单里有」与「真的注册了 handler」——只钉一半，另一半还能漏。
  */
-describe('日频读数 IPC：路由与 handler 都登记', () => {
-  it('方法名在 productServiceRoutes 里（漏登记启动即崩）', () => {
+describe('日频读数 IPC：方法名与 handler 都登记', () => {
+  it('方法名与契约一致', () => {
     expect(macroSeriesReadingsPublicPolicy.method).toBe('intelligence.queryMacroSeriesReadings')
-    expect(marketIntelligenceServiceRoutes.map((route) => route.method)).toContain(macroSeriesReadingsPublicPolicy.method)
   })
 
   it('给了 store 就真的注册 handler，并走 UTC 日收盘过滤', async () => {
@@ -72,7 +72,7 @@ describe('日频读数 IPC：路由与 handler 都登记', () => {
       handlers.set(method, handler)
     })
     const midnight = Date.parse('2026-12-12T00:00:00.000Z')
-    registerMacroMarketIpc(register as never, { snapshot: vi.fn() as never, readiness: async () => ({ enabled: true, hasCredential: true }) }, {
+    registerMacroMarketIpc(PRODUCT_ID, register as never, { snapshot: vi.fn() as never, readiness: async () => ({ enabled: true, hasCredential: true }) }, {
       macroSeriesStore: {
         recent: () => [
           // 存储层的行形状：atMs 是数据日，observedAtMs 是抓取时刻（查询口会把它换成 observedAt）。

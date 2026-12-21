@@ -60,8 +60,12 @@ import type {
 import { createMacroCalendarScheduleBackend } from '@capabilities/event-watch'
 import { landedFilterReader, registerCalendarEventReminder } from '@capabilities/event-watch'
 import { createCalendarReminderSettingsStore } from '@capabilities/event-watch'
-import { createPolicyPathQueryService } from '@capabilities/macro-research'
-import { registerPolicyPathIpc } from './intelligence/policy-path/ipc/registerPolicyPathIpc'
+import {
+  createPolicyPathQueryService,
+  registerMacroMarketIpc,
+  registerMacroRatesIpc,
+  registerPolicyPathIpc
+} from '@capabilities/macro-research'
 import { readFredObservationForPeriod } from '@capabilities/event-watch/browser'
 import { readPublishedTargetRange } from '@capabilities/macro-research'
 import { createPolicyPathRuntime } from '@capabilities/macro-research'
@@ -90,9 +94,8 @@ import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
 import { wirePostGenerationStack } from '@capabilities/we-media'
-import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
-import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
+import { registerPostRunSourceIpc } from './intelligence/ipc/registerPostRunSourceIpc'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import { registerTraceabilityOwners } from './wiring/traceabilityOwners'
@@ -495,7 +498,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   } catch (error) {
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_READ_DIAGNOSTIC', state: 'failed', errorCode: error instanceof Error ? error.message : 'unknown' }))
   }
-  registerPolicyPathIpc(register, policyPathQueryService)
+  registerPolicyPathIpc('market-intelligence', register, policyPathQueryService)
   // 三张指标卡的只读接线整段在能力包 `@capabilities/macro-research` 的 `wireMacroIndicatorReadings`：这里只给出口与库。
   const { fredObservations } = wireMacroIndicatorReadings({
     register,
@@ -521,7 +524,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // 发帖线一组装配（只读留痕口 / 续单改稿 / 兜底监看），并共用同一个 workLog。
   wirePostGenerationStack({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, jobRuntime: deps.jobRuntime, ...(deps.log === undefined ? {} : { log: deps.log }) })
   wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
-  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
+  registerPostRunSourceIpc(register)
+  registerMacroMarketIpc('market-intelligence', register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
   // the window each row draws comes from the same points.
@@ -532,7 +536,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     listMetricEvents: () => intelligenceModule.pipeline.listMetricEvents()
   })
   // 主进程侧同一条读链 trace：入口与响应前各一行，判「IPC 排队」还是「查询慢」。
-  registerMacroRatesIpc(register, { snapshot: macroRatesSnapshot.snapshot },
+  registerMacroRatesIpc('market-intelligence', register, { snapshot: macroRatesSnapshot.snapshot },
     deps.log === undefined ? {} : { log: deps.log })
   // The daily brief's backfill tool reads those same two stores as of an earlier instant — the stored
   // macro-market points for the dollar and gold, and the stored FRED closes for the two 10-year yields.

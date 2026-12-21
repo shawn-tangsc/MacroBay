@@ -4,6 +4,8 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { dashboardFeedStatusPublicPolicy, type DashboardFeedSourceStatus } from '@capabilities/market-watch/browser'
 import { registerDashboardFeedStatusIpc } from './registerMacroMarketIpc'
 
+const PRODUCT_ID = 'market-intelligence'
+
 const entries: readonly DashboardFeedSourceStatus[] = [
   { sourceId: 'realmarketapi-market', enabled: true, hasCredential: false },
   { sourceId: 'twelve-data-market', enabled: true, hasCredential: true, lastSuccessAtMs: 1_700_000_000_000 },
@@ -13,6 +15,7 @@ const entries: readonly DashboardFeedSourceStatus[] = [
 function registered(status: () => Promise<readonly DashboardFeedSourceStatus[]>) {
   const handlers = new Map<string, (payload: unknown) => unknown>()
   registerDashboardFeedStatusIpc(
+    PRODUCT_ID,
     ((productId, method, handler) => { handlers.set(`${productId}:${method}`, handler) }) as ProductIpcRegistrar,
     { status }
   )

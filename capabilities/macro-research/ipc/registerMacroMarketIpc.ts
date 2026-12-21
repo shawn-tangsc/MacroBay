@@ -12,22 +12,21 @@ import {
   parseDashboardFeedStatus
 } from '@capabilities/market-watch/browser'
 import type { DashboardFeedStatusQuery } from '@capabilities/market-watch/browser'
-import type { MacroMarketSnapshot } from '@capabilities/market-watch'
-import type { WorkLogStore } from '../../store/workLogStore'
-import { wireInterpretationBodyReader } from '@capabilities/event-watch'
+import type { MacroMarketSnapshot, MacroMarketStore } from '@capabilities/market-watch'
+import {
+  OX_DIVISION_IPC_METHODS,
+  createOxDivisionIpcHandler,
+  wireInterpretationBodyReader
+} from '@capabilities/event-watch'
 import { wireWorkLogBodyReader } from '@platform/agent-hall/read/workLogBodyResolver'
 import { analysisBodyOf, type AnalysisBodyReader } from '@platform/ai/analysis-run/store/bodyRead'
-import { createMacroSeriesReadingsQuery } from '@capabilities/macro-research'
+import { createMacroSeriesReadingsQuery } from '../macro-rates/macroSeriesReadingsQuery'
 import {
   isMacroSeriesReadingsInput,
   macroSeriesReadingsPublicPolicy,
   type MacroSeriesReadingsResultDto
-} from '@capabilities/macro-research/browser'
-import { registerPostRunSourceIpc } from '../../ipc/registerPostRunSourceIpc'
-import { registerOxDivisionIpc } from '../../ipc/registerOxDivisionIpc'
+} from '../contracts/macroSeriesReadingsContracts'
 import type { OxDivisionMemberStore } from '@capabilities/event-watch'
-
-const productId = 'market-intelligence'
 
 /**
  * Read-only door for the macro-market snapshot. The stored series come from the snapshot query;
@@ -41,21 +40,24 @@ export type MacroMarketSnapshotIpcQuery = Readonly<{
 
 /**
  * The handler validates the empty request, re-parses the service's own snapshot through the
- * product boundary, and collapses every failure to `unavailable` — the dashboard must show 未接入
- * rather than a stale or invented level.
+ * product boundary, and collapses every failure to `unavailable`.
  */
 export function registerMacroMarketIpc(
+  productId: string,
   register: ProductIpcRegistrar,
   query: MacroMarketSnapshotIpcQuery,
-  /** 顺带登记同一产品的只读读口（放在这里是为了让 `bootstrap.ts` 不因新增一行越过体积基线）。 */
-  readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
+  /** 顺带登记同一产品的只读读口（保留了旧入口的形状，装配方决定给哪些）。 */
+  readOnly: Readonly<{
+    feedStatus?: DashboardFeedStatusQuery
+    workLog?: unknown
     oxDivision?: Pick<OxDivisionMemberStore, 'list'>
     /** 解读表所在的库（日历库）：殿行展开正文要跨库读。 */
     interpretationCalendarDatabase?: Parameters<typeof wireInterpretationBodyReader>[1]
-    /** 分析库读口（`getSummaryForRun` + `getRun`）：殿详情展开「这次分析写了什么」。 */
+    /** 分析库读口（`getSummaryForRun` + `getRun`）。 */
     analysisReader?: AnalysisBodyReader
-    /** 日频读数（信用利差 / 逆回购 / 日元）：资金面卡「外部资金条件」那一块读它。 */
-    macroSeriesStore?: Pick<import('@capabilities/market-watch').MacroMarketStore, 'recent'> }> = {}
+    /** 日频读数（信用利差 / 逆回购 / 日元）。 */
+    macroSeriesStore?: Pick<MacroMarketStore, 'recent'>
+  }> = {}
 ): void {
   register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
     try {
@@ -70,28 +72,21 @@ export function registerMacroMarketIpc(
       return unavailable()
     }
   })
-  if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(register, readOnly.feedStatus)
-  if (readOnly.workLog !== undefined) registerPostRunSourceIpc(register)
+  if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(productId, register, readOnly.feedStatus)
   if (readOnly.workLog !== undefined && readOnly.interpretationCalendarDatabase !== undefined) {
     wireInterpretationBodyReader(
       readOnly.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0],
       readOnly.interpretationCalendarDatabase)
   }
-  /**
-   * 殿详情的「分析」正文与「触发来源」（Chief 2026-12-12）：用户问「你的一大段内容呢」。
-   * 有读口没有调用方等于没有——这里就是那个调用方。
-   */
   if (readOnly.workLog !== undefined && readOnly.analysisReader !== undefined) {
     const analysisReader = readOnly.analysisReader
     wireWorkLogBodyReader(
       readOnly.workLog as unknown as Parameters<typeof wireWorkLogBodyReader>[0],
       (runId, options) => analysisBodyOf(analysisReader, runId, options))
   }
-  if (readOnly.oxDivision !== undefined) registerOxDivisionIpc(register, readOnly.oxDivision)
-  /**
-   * 日频读数的只读口（用户 2026-12-13）：资金面卡的「外部资金条件」按序列取最近 N 条。
-   * 三态原样返回（available / no-readings / read-failed），不在这里把「没有」写成空数组。
-   */
+  if (readOnly.oxDivision !== undefined) {
+    register(productId, OX_DIVISION_IPC_METHODS.members, createOxDivisionIpcHandler(readOnly.oxDivision))
+  }
   if (readOnly.macroSeriesStore !== undefined) {
     const readings = createMacroSeriesReadingsQuery({ store: readOnly.macroSeriesStore })
     register(productId, macroSeriesReadingsPublicPolicy.method, async payload => {
@@ -111,17 +106,12 @@ function unavailable(): MacroMarketSnapshotView {
   return Object.freeze({ state: 'unavailable' as const })
 }
 
-/**
- * The door behind the 来源状态 strip's per-feed lines. It answers with the reader's own switches (the
- * profile and the credential store) plus the collection's own verdict, and re-parses its own answer
- * through the public boundary — so a source that is not configured, not enabled, or has just failed
- * reaches the strip as that, and never as a working source.
- */
 export function registerDashboardFeedStatusIpc(
+  productId: string,
   register: ProductIpcRegistrar,
   query: Pick<DashboardFeedStatusQuery, 'status'>
 ): void {
-  register('market-intelligence', dashboardFeedStatusPublicPolicy.method, async payload => {
+  register(productId, dashboardFeedStatusPublicPolicy.method, async payload => {
     try {
       if (!isDashboardFeedStatusQuery(payload)) return feedStatusUnavailable()
       return parseDashboardFeedStatus({ state: 'available', sources: await query.status() }) ?? feedStatusUnavailable()
@@ -132,13 +122,11 @@ export function registerDashboardFeedStatusIpc(
 }
 
 function feedStatusUnavailable() {
-  // 走到这里的 throw 来自查询内部（目前只剩 notes 读取这条路径），码只给诊断用。
   return Object.freeze({ state: 'unavailable' as const, reason: 'notes-unreadable' as const })
 }
 
 /**
- * **只认 UTC 0 点那条当日收盘**（Chief 2026-12-12 指出）：`usd-jpy` 这个键上同时躺着盘中
- * 15 分钟 bar 与 FRED 日线，按 `recent` 取最近 N 条会把 17:17 的盘中价当成「昨日收盘」。
+ * **只认 UTC 0 点那条当日收盘**：按 `recent` 取最近 N 条会把盘中 15 分钟 bar 当成昨日收盘。
  * 日频读数的入口只放行数据日（`atMs` 落在 UTC 0 点）的行；过滤后一条不剩 → `no-readings`。
  */
 export function dailyClosesOnly(result: MacroSeriesReadingsResultDto): MacroSeriesReadingsResultDto {

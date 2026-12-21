@@ -8,6 +8,7 @@ import { registerMacroRatesIpc } from './registerMacroRatesIpc'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 
 const now = Date.parse('2026-10-14T12:00:00.000Z')
+const PRODUCT_ID = 'market-intelligence'
 
 function event(overrides: Partial<MetricIntelligenceEvent> = {}): MetricIntelligenceEvent {
   return {
@@ -23,7 +24,7 @@ function handler(metrics: MetricIntelligenceEvent[], clock = () => now) {
   const handlers = new Map<string, (payload: unknown) => unknown>()
   const register: ProductIpcRegistrar = (productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }
   const query = createMacroRatesSnapshotQuery({ listMetricEvents: () => metrics, now: clock })
-  registerMacroRatesIpc(register, { snapshot: query.snapshot })
+  registerMacroRatesIpc(PRODUCT_ID, register, { snapshot: query.snapshot })
   return handlers.get(`market-intelligence:${macroRatesSnapshotPublicPolicy.method}`)!
 }
 
@@ -51,7 +52,7 @@ describe('macro rates snapshot IPC', () => {
     'rejects the non-empty request %o without touching the store', async payload => {
       let reads = 0
       const handlers = new Map<string, (payload: unknown) => unknown>()
-      registerMacroRatesIpc(((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar,
+      registerMacroRatesIpc(PRODUCT_ID, ((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar,
         { snapshot: () => { reads += 1; return { state: 'empty', asOf: new Date(now).toISOString(), readings: [], spreads: [], caveats: [] } } })
 
       expect(await handlers.get(`market-intelligence:${macroRatesSnapshotPublicPolicy.method}`)!(payload)).toEqual({ state: 'unavailable' })
@@ -60,7 +61,7 @@ describe('macro rates snapshot IPC', () => {
 
   it('collapses a failing query to unavailable rather than inventing a reading', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
-    registerMacroRatesIpc(((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar,
+    registerMacroRatesIpc(PRODUCT_ID, ((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar,
       { snapshot: () => { throw new Error('store-unavailable') } })
 
     expect(await handlers.get(`market-intelligence:${macroRatesSnapshotPublicPolicy.method}`)!({})).toEqual({ state: 'unavailable' })
@@ -68,7 +69,7 @@ describe('macro rates snapshot IPC', () => {
 
   it('refuses to publish a reading whose period is not an observation date', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
-    registerMacroRatesIpc(((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar, {
+    registerMacroRatesIpc(PRODUCT_ID, ((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar, {
       snapshot: () => ({
         state: 'available' as const, asOf: new Date(now).toISOString(), caveats: ['official-daily-close'],
         spreads: [],
@@ -88,6 +89,7 @@ describe('macro rates IPC main-side trace', () => {
     const lines: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
     const handlers = new Map<string, (payload: unknown) => unknown>()
     registerMacroRatesIpc(
+      PRODUCT_ID,
       ((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar,
       { snapshot: () => ({ state: 'empty', asOf: new Date(now).toISOString(), readings: [], spreads: [], caveats: [] }) },
       { log: (level, event, fields) => { lines.push({ level, event, fields: fields ?? {} }) } }
