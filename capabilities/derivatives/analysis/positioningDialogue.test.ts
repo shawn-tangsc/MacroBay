@@ -1,32 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { composeSessionNarrative } from './analysisSessionDialoguePrototype'
-import { positioningProfile } from './analysisSessionProfiles'
+import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
+import { runSessionDialogueForProfile, type SessionDialogueEngineFact } from '@platform/ai/analysis-run/run/sessionDialogueEngine'
+
+import { derivativesAnalysisVocabulary } from './analysisVocabulary'
+import { positioningNarrativeSectionLabels, positioningProfile } from './positioningProfile'
 
 /**
- * 戌狗六问的**配置守卫**：问法点名要引用的读数，必须在该问的白名单里。
+ * 戌狗六问的配置与对话守卫（B4-4 从产品 `analysisSessionProfilesPositioning.test.ts` 迁回）。
  *
- * 2026-12-07 真机 `mi-ar-0ada0efa`：第二问的问法要求「同时给出持仓与费率两个数」，白名单却只有
- * 费率与组合态；模型照着问题作答（引用了「BTC 持仓 24 小时增加 1.66%」），核出处时被判
- * `number-not-traced`，而第二问是骨架 → 整条失败。
- *
- * 这条不变式只能靠配置守：白名单是手抄的、问法是手写的，两边一漂就变成「问题要的数不许引用」。
- * 守卫按**问题 id** 断言白名单里的指标，不从问法里抽词——词表会过期，配置不会。
- *
- * 2026-12-07 用户定的四段结构：持仓×价格 / 费率与拥挤 / 环境与接下来盯什么 / 操作建议。
- * 持仓那一问必须同时带价格（单看持仓会把方向读反），费率那一问只讲费率，环境那一问带
- * 资金面、宏观与情绪三块。
+ * 能力包只经平台 `runSessionDialogueForProfile` 跑 positioningProfile，不再 import 产品
+ * 对话适配器（`analysisSessionDialogueExecution` / `analysisSessionDialogueRecord` /
+ * `analysisSessionDialoguePrototype`）：题面/白名单/四段映射归本包，对话引擎归平台。
  */
 
-const fact = (metric: string, value: number | string, unit: string | null, subject = 'BTC'): SessionDialogueExecutionInput['facts'][number] => ({
+const fact = (metric: string, value: number | string, unit: string | null, subject = 'BTC'): SessionDialogueEngineFact => ({
   metric, value, unit, subject, observedAt: '2026-12-07T04:40:00.000Z', asOf: '2026-12-07T04:43:00.000Z',
   sourceLabel: '来源', factId: `f-${metric}-${subject}`, evidenceRefId: `e-${metric}-${subject}`
 })
 
 /** 那次失败运行的读数形状，加上环境三块与一条代币化纳指（用来证明价格只取币）。 */
-const positioningFacts: readonly SessionDialogueExecutionInput['facts'][number][] = [
+const positioningFacts: readonly SessionDialogueEngineFact[] = [
   fact('open-interest-notional-usd', 5_254_000_000, 'USD', 'BTC'),
   fact('open-interest-change-24h-pct', 1.66, 'percent', 'BTC'),
   fact('open-interest-notional-usd', 3_927_000_000, 'USD', 'ETH'),
@@ -61,16 +55,20 @@ const answers = [
 async function runPositioning() {
   let index = 0
   const prompts: string[] = []
-  const result = await runSessionOpenDialogueForRun({
+  const result = await runSessionDialogueForProfile({
     runId: 'mi-ar-positioning',
     asOf: '2026-12-07T04:43:00.000Z',
+    profile: positioningProfile,
     facts: positioningFacts,
     evidenceRefs: [],
     language: 'zh-CN',
-    profile: positioningProfile,
+    directionTerms: ANALYSIS_DIRECTION_TERMS,
+    metricName: metric => (metric === 'price-return-24h'
+      ? '价格收益'
+      : (derivativesAnalysisVocabulary.metric as Readonly<Record<string, string>>)[metric] ?? metric),
     signal: undefined,
     now: () => '2026-12-07T04:43:00.000Z',
-    log: () => {},
+    timeoutMs: 30_000,
     invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
       prompts.push(messages.map(message => message.content).join('\n'))
       return { ok: true as const, text: answers[index++] ?? '' }
@@ -82,13 +80,10 @@ async function runPositioning() {
 describe('戌狗：问法要引用的读数必须在白名单里', () => {
   it('第一问带持仓与价格两条腿，价格只要 24 小时', () => {
     const metrics = metricsOf('previous')
-    // 问法：「持仓名义额与 24 小时变化，配上 24 小时价格收益」——单看持仓会把方向读反。
     for (const metric of ['open-interest-notional-usd', 'open-interest-change-24h-pct', 'price-return-24h']) {
       expect(metrics).toContain(metric)
     }
-    // 题面只点名 24 小时：留 2 小时会诱导拿短窗口收益解释 24 小时的持仓变化。
     expect(metrics).not.toContain('price-return-2h')
-    // 同一族 metric 还有代币化纳指：这一问只许 BTC / ETH，否则读者会在持仓段读到一条指数。
     expect(subjectsOf('previous')).toEqual(['BTC', 'ETH'])
   })
 
@@ -96,15 +91,12 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
     const metrics = metricsOf('judgement')
     expect(metrics).toContain('funding-rate-percent')
     expect(metrics).toContain('positioning-state')
-    // 费率×价格那一支在这一问（用户 2026-12-07 定）：用同一个 24 小时窗口的价格收益。
     expect(metrics).toContain('price-return-24h')
-    // 与持仓同向/背离归第一段；这里再引持仓，两段就会互相重复。
     expect(metrics).not.toContain('open-interest-change-24h-pct')
   })
 
   it('第三问的环境三块都在白名单里', () => {
     const metrics = metricsOf('transmission')
-    // 资金面（稳定币 + ETF）、宏观（最近一场发布的名字与时刻）、情绪（档位）。
     for (const metric of ['change-1d-usd', 'etf-net-flow-usd', 'event-name', 'scheduled-at', 'fear-greed-band']) {
       expect(metrics).toContain(metric)
     }
@@ -117,29 +109,24 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
   })
 
   it('照问法作答不会被判「查无出处」，整条不失败', async () => {
-    // 这条是那次真机的回归：持仓 +1.66%/5.33% 与价格 +2.1% 都是本次运行记下的读数。
     const { result } = await runPositioning()
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    const record = dialogueRecordOf({ dialogue: result, profile: positioningProfile })
-    expect(String(record.value.sessionNarrative.previous)).toContain('价涨仓增')
-    expect(String(record.value.sessionNarrative.judgement)).not.toContain('持仓')
+    expect(String(result.narrative.previous)).toContain('价涨仓增')
+    expect(String(result.narrative.judgement)).not.toContain('持仓')
   })
 
   it('时间轴那一行的四段用戌狗自己那套标题', async () => {
     const { result } = await runPositioning()
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    const record = dialogueRecordOf({ dialogue: result, profile: positioningProfile })
-    // 沿用盘口那套就会印出「过去 8 小时」——持仓看的是 24 小时变化，那是错的说法。
-    const body = composeSessionNarrative({
-      previous: String(record.value.sessionNarrative.previous),
-      judgement: String(record.value.sessionNarrative.judgement),
-      expectation: String(record.value.sessionNarrative.expectation),
-      suggested: record.value.sessionPlan.suggested,
-      avoid: record.value.sessionPlan.avoid,
-      kind: 'positioning'
-    })
+    const labels = positioningNarrativeSectionLabels['zh-CN']
+    const body = [
+      `${labels.previous}\n${result.narrative.previous}`,
+      `${labels.judgement}\n${result.narrative.judgement}`,
+      `${labels.expectation}\n${result.narrative.expectation}`,
+      `${labels.plan}\n建议：${result.sessionPlan.suggested}\n避免：${result.sessionPlan.avoid}`
+    ].join('\n\n')
     expect(body).toContain('持仓与价格')
     expect(body).toContain('费率与拥挤')
     expect(body).not.toContain('过去 8 小时')
@@ -148,23 +135,13 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
   it('第一问的读数里没有代币化纳指', async () => {
     const { prompts } = await runPositioning()
     const first = prompts[0] ?? ''
-    // 读数行 2026-12-13 起是读者话（`BTC 价格收益 3.7%`），不再带 `[e…]` 句柄，所以按读数名找行。
     const readings = first.split('\n').filter(line => line.includes('价格收益'))
     expect(readings.length).toBeGreaterThan(0)
     expect(readings.some(line => line.startsWith('BTC'))).toBe(true)
-    // 同一族 metric 还有代币化纳指：这一问只许 BTC / ETH，读数里不许出现 QQQUSDT。
     expect(first).not.toContain('QQQUSDT')
   })
 })
 
-/**
- * 精度要求写在**问法**里（用户 2026-12-09 拍板）。
- *
- * 读侧已经不裁小数（`analysisSessionDialogueSlices.ts` 按原始精度给），但「不许把 0.000178% 写成 0%」
- * 与「两个资产不同象限不许取平均」是模型侧的写法要求，只能写在题面里。这两段 12-09 落进
- * `analysisSessionProfiles.ts`，当晚 profile 拆成一档一个文件时丢了；这里把「问法里必须有」
- * 钉住——再拆一次文件、再抄一遍问法，丢了就红。
- */
 describe('戌狗：精度与不取平均的要求写在问法里', () => {
   const questionOf = (id: string) => positioningProfile.questions.find(question => question.id === id)
 

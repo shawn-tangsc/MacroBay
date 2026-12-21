@@ -4,14 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import {
-  configureDerivativesRuntime,
-  derivativesAnalysisHookContributions,
-  derivativesWorkLogRunContentProvider,
-  type DerivativesRuntimePorts
-} from '@capabilities/derivatives'
-import { recordDragonHallEntry } from '@capabilities/macro-research'
-import { eventKeyOfEvidenceRef } from '@capabilities/macro-research/browser'
+import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
+import { isMarketReactionFact, marketReactionFactCoverageIncomplete } from '@capabilities/market-watch'
 import {
   createAnalysisHookRegistry,
   assembleAnalysisCapabilityHooks
@@ -22,17 +16,19 @@ import {
   type AnalysisGoldenFixture
 } from '@platform/ai/analysis-run/run/goldenConformance'
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
+import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/directionCopy'
+import {
+  buildAnalysisSummary,
+  buildPredictionRecords,
+  buildPublishedTimeline,
+  type AnalysisRecordBuilderPolicy
+} from '@platform/ai/analysis-run/run/recordBuilders'
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 
-import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { createAnalysisConclusionNotifier } from '../notifications/analysisConclusionNotifier'
-import { marketRuntimeLine } from './marketRuntimeLine'
-import {
-  isMarketReactionFact,
-  marketAnalysisValidationPolicy,
-  marketReactionFactCoverageIncomplete
-} from './analysisConstants'
+import { derivativesAnalysisHookContributions } from './hooks'
+import { configureDerivativesRuntime, type DerivativesRuntimePorts } from './positioningSnapshot'
+import { derivativesWorkLogRunContentProvider } from '../store/analysisWorkLogContentOfRun'
 
 /** buildSnapshot 的读入夹具：与 capability `positioningSnapshot.test.ts` 同一组投影输入。 */
 const snapshotRuntimeData = JSON.parse(readFileSync(
@@ -50,6 +46,35 @@ const snapshotRuntimeData = JSON.parse(readFileSync(
 }>
 
 const GOLDEN_ROOT = join(process.cwd(), 'capabilities/derivatives/analysis/__fixtures__')
+const goldenVocabulary = JSON.parse(readFileSync(join(GOLDEN_ROOT, 'goldenVocabulary.json'), 'utf8')) as never
+
+/** 与产品 `marketRuntimeLine` 的写库策略同值（仅测试装配用，不进能力生产代码）。 */
+const RECORD_POLICY: AnalysisRecordBuilderPolicy = Object.freeze({
+  summaryIdPrefix: 'mi-as-',
+  predictionIdPrefix: 'mi-pr-',
+  timelineIdPrefix: 'mi-tl-',
+  summarySchemaVersion: 3,
+  predictionSchemaVersion: 1,
+  timelineSchemaVersion: 1,
+  defaultTimelineTitle: '市场分析已生成',
+  horizonMs: Object.freeze({
+    '0-15m': 15 * 60_000,
+    '15m-2h': 2 * 60 * 60_000,
+    '2h-24h': 24 * 60 * 60_000,
+    '1d-3d': 3 * 24 * 60 * 60_000
+  })
+})
+
+/** `macro-calendar:<sourceId>:<eventKey>` → eventKey（与能力侧同一解析；测试里不引别包）。 */
+function eventKeyOfEvidenceRef(evidenceRefId: string | null | undefined): string | null {
+  if (typeof evidenceRefId !== 'string') return null
+  const first = evidenceRefId.indexOf(':')
+  if (first < 0) return null
+  const rest = evidenceRefId.slice(first + 1)
+  const second = rest.indexOf(':')
+  if (second < 0) return null
+  return rest.slice(second + 1) || null
+}
 
 /** 同一份 positioning 档位、两条 canonical 身份（open-interest / funding-rate）各自冻结的切前夹具。 */
 function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-rate') {
@@ -58,7 +83,10 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
   const snapshot = readJson<EvidenceSnapshot>('snapshot.json')
   const messages = readJson<readonly Readonly<{ role: string; content: string }>[]>('messages.json')
   const validateCases = readJson<Readonly<{ cases: readonly Readonly<{ name: string; raw: string; verdict: unknown }>[] }>>('validateOutput.json')
-  const records = readJson<Readonly<Record<string, unknown>>>('records.json')
+  const records = readJson<Readonly<{
+    committed: unknown
+    workRecord: Readonly<{ workLogContent: unknown }>
+  }>>('records.json')
   const golden: AnalysisGoldenFixture = {
     identity: { capabilityId: 'derivatives', analysisKind: 'market', analysisId },
     input: { run: runJson.run, snapshot, proseLanguage: runJson.proseLanguage },
@@ -66,7 +94,10 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
       messages,
       validateOutput: validateCases.cases,
       snapshot: { id: snapshot.id, snapshotHash: snapshot.snapshotHash, fields: snapshot },
-      persistence: records
+      persistence: {
+        committed: records.committed,
+        workRecord: { workLogContent: records.workRecord.workLogContent }
+      }
     }
   }
   const run = runJson.run
@@ -98,74 +129,32 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
   }
 
   /**
-   * records 对拍：用 hooks 校验后的输出走产品仍保留的 persist 路径（S2 切装配后
-   * `persist` 端口仍由产品/平台装配注入），连同 capability 的 workLogContent provider，
-   * 复现 golden `records.json` 的 committed / push / workRecord。
+   * records 对拍：用 hooks 校验后的输出走平台 recordBuilders 复现 committed，
+   * 再用能力 workLogContent provider 复现 workRecord.workLogContent。
+   * push 与殿指针是产品/宏研究装配，仍由产品侧用例覆盖，这里不比。
    */
-  async function recordsFromHooks(validatedOutput: unknown): Promise<unknown> {
+  function recordsFromHooks(validatedOutput: unknown): Readonly<Record<string, unknown>> {
     const now = asOf
     let sequence = 0
     const idFactory = () => `golden-${++sequence}`
-    const commits: unknown[] = []
-    const pushOutcomes: unknown[] = []
-    const hallEntries: Array<{ entry: unknown; attempt?: number }> = []
-    const repository = {
-      getEventGroup: () => ({ id: run.eventGroupId, currentSummaryId: null }),
-      commitSuccessfulAnalysis: (value: unknown) => { commits.push(value) },
-      triggerReasonOf: () => undefined,
-      recordPushOutcome: (value: unknown) => { pushOutcomes.push(value) }
-    }
-    let notice: unknown
-    let request: unknown
-    const notifier = createAnalysisConclusionNotifier({
-      submit: async (value) => {
-        request = value
-        return { kind: 'accepted' as const, recordId: 'mi-notify-golden-1', levels: [], suppressedLevels: [] }
-      },
-      now: () => now,
-      timeZone: () => 'Asia/Shanghai',
-      log: () => {}
-    })
-    await marketRuntimeLine.persist(run as never, validatedOutput as never, {
-      repository: repository as never,
-      snapshot: snapshot as never,
-      now,
-      idFactory,
-      proseLanguage: 'zh-CN',
-      timeZone: 'Asia/Shanghai',
-      recordDragonHall: (input: Readonly<{
-        run: Parameters<typeof recordDragonHallEntry>[0]['run']
-        summary: Parameters<typeof recordDragonHallEntry>[0]['summary']
-      }>) => {
-        recordDragonHallEntry({
-          writer: {
-            record: (entry: unknown, attempt?: number) => {
-              hallEntries.push({ entry, ...(attempt === undefined ? {} : { attempt }) })
-            }
-          },
-          run: input.run,
-          summary: input.summary
-        })
-      },
-      notifyAnalysisConclusion: async (value: Parameters<ReturnType<typeof createAnalysisConclusionNotifier>>[0]) => {
-        notice = value
-        return notifier(value)
-      },
-      logPushDiagnostic: () => {}
-    } as never)
+    const summary = buildAnalysisSummary(
+      run as never, validatedOutput as never, 1, now, idFactory, RECORD_POLICY, 'zh-CN'
+    )
+    const predictions = buildPredictionRecords(summary as never, validatedOutput as never, now, idFactory, RECORD_POLICY)
+    const timeline = buildPublishedTimeline(run as never, summary as never, idFactory, RECORD_POLICY)
     const database = new DatabaseSync(':memory:')
     database.exec(`
       create table mi_analysis_runs (id text primary key, module_id text, snapshot_id text, trigger_key text);
       create table mi_analysis_snapshots (id text primary key, facts_json text);
       create table mi_analysis_summaries (analysis_run_id text, payload_json text, created_at text);
     `)
-    const summary = (validatedOutput as { conclusion: { summary: string } }).conclusion.summary
+    const summaryText = (validatedOutput as { conclusion: { summary: string } }).conclusion.summary
     database.prepare('insert into mi_analysis_runs (id, module_id, snapshot_id, trigger_key) values (?, ?, ?, ?)')
       .run(String(run.id), String(run.moduleId ?? 'open-interest'), snapshot.id, String(run.triggerKey))
     database.prepare('insert into mi_analysis_snapshots (id, facts_json) values (?, ?)')
       .run(snapshot.id, JSON.stringify(snapshot.facts))
     database.prepare('insert into mi_analysis_summaries (analysis_run_id, payload_json, created_at) values (?, ?, ?)')
-      .run(String(run.id), JSON.stringify({ conclusion: { summary } }), now)
+      .run(String(run.id), JSON.stringify({ conclusion: { summary: summaryText } }), now)
     const workLogContent = derivativesWorkLogRunContentProvider({
       database,
       runId: String(run.id),
@@ -175,9 +164,8 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
     }) ?? null
     database.close()
     return {
-      committed: commits[0],
-      push: { notice, request, outcome: pushOutcomes[0] ?? null },
-      workRecord: { hallEntries, workLogContent }
+      committed: { runId: run.id, summary, predictions, timeline },
+      workRecord: { workLogContent }
     }
   }
 
@@ -213,8 +201,8 @@ describe('S2 derivatives hooks 驱动 golden 四项对拍', () => {
           return {
             snapshot: snapshotWithChange as never,
             language: 'zh-CN',
-            vocabulary: analysisModelVocabulary,
-            outputPolicy: marketAnalysisValidationPolicy,
+            vocabulary: goldenVocabulary,
+            outputPolicy: { ...analysisOutputValidationPolicy, ...marketAnalysisDirectionCopy },
             outputSchemaOptions: {
               assetPlaceholder: 'BTC 或 ETH',
               eventKeyDescription: '<可选：输入里那条日历事实的 calendarEventKey 原文；不指向具体某一场就删掉这个键>'
@@ -224,8 +212,8 @@ describe('S2 derivatives hooks 驱动 golden 四项对拍', () => {
               profile: { id: '06-positioning@1', text: profileText }
             },
             callbacks: {
-              isMarketReactionFact: fact => isMarketReactionFact(fact),
-              marketReactionFactCoverageIncomplete: fact => marketReactionFactCoverageIncomplete(fact),
+              isMarketReactionFact: fact => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),
+              marketReactionFactCoverageIncomplete: fact => marketReactionFactCoverageIncomplete({ comparability: fact.comparability ?? '' }),
               calendarEventKeyOfEvidenceRef: evidenceRefId => evidenceRefId?.startsWith('macro-calendar:') === true
                 ? eventKeyOfEvidenceRef(evidenceRefId)
                 : null
