@@ -1,30 +1,29 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { describe, expect, it } from 'vitest'
-
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
-import { createWorkLogStore } from './workLogStore'
-import { createWorkLogWritePoints } from './workLogWritePoints'
-import { recordRunLog } from '@platform/agent-hall/runtime/workLogRunLogTestHelper'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
+import { marketAnalysisStoragePolicy } from '@platform/ai/analysis-run/store/marketAnalysisRepository'
+import {
+  registerWorkLogRunContentProviders,
+  runContentOf,
+  currentWorkLogRunContentProviders
+} from '@platform/agent-hall/contracts/workLogRunContent'
+
+import { capitalWorkLogRunContentProvider } from './capitalWorkLogContentOfRun'
 
 /**
- * 殿上「未羊 · 资金账房」**运行行**那两格（Chief 2026-12-11）。
+ * 殿上「未羊 · 资金账房」运行行的内容（原产品 store/capitalWorkLogRunWiring 用例迁回本包）。
  *
- * 用户每天看到的正是运行行（`ai-action`），规则触发行一年十几次；只接规则行这格仍然是打卡。
- * 运行行没有触发行可继承（`run:<id>` 与 `trigger:<ledgerId>` 是两个键），只能从**这次运行
- * 自己的快照**算：`capitalWorkLogContentOfRun` → `capitalWorkLogContent`。
- *
- * 判据落在写出来的那一行上：`title_params_json.object` 是「指标 · 数值」，`payload_json.summary`
- * 是两行读数。读不到快照时写缺口句而不是 `{}`，也不替别的模块编内容。
+ * 能力只交内容：平台 `runContentOf` 依次问注册的 provider，本包 provider 从本次运行自己的快照
+ * 算出对象与摘要；写进行记录由写点负责。两例守「有读数」与「一个资金面读数都没有」两种结果。
  */
 const T0 = '2026-12-11T00:00:00.000Z'
 const T1 = '2026-12-11T00:01:00.000Z'
 
-function seed(facts: readonly Record<string, unknown>[]): DatabaseSync {
+function seed(facts: readonly Record<string, unknown>[]): ReturnType<typeof createMarketAnalysisSqlite>['database'] {
   const sqlite = createMarketAnalysisSqlite(':memory:')
   const database = sqlite.database
-  createMarketAnalysisRepository({ storage: sqlite })
+  migrateAnalysisSchema(database, marketAnalysisStoragePolicy.schemaVersion)
   database.prepare(`insert into mi_analysis_event_groups
     (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
     values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
@@ -40,12 +39,21 @@ function seed(facts: readonly Record<string, unknown>[]): DatabaseSync {
   return database
 }
 
-const points = (database: DatabaseSync) => createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+const previousProviders = currentWorkLogRunContentProviders()
+afterEach(() => registerWorkLogRunContentProviders(previousProviders))
 
-const goatRows = (database: DatabaseSync): readonly Record<string, unknown>[] =>
-  database.prepare("select * from agent_hall_work_log where actor_key='zodiac-goat' order by seq asc").all() as Record<string, unknown>[]
+function contentOf(database: ReturnType<typeof createMarketAnalysisSqlite>['database']) {
+  registerWorkLogRunContentProviders([capitalWorkLogRunContentProvider])
+  return runContentOf({
+    database,
+    runId: 'run-goat',
+    status: 'succeeded',
+    triggerKey: 'signal.capital.stablecoin-daily-arrival',
+    queuedAt: T0
+  })
+}
 
-describe('资金面运行行：写点接上了对象与摘要，不是空 {}', () => {
+describe('资金面运行行：provider 接上了对象与摘要，不是空 {}', () => {
   it('成功那一行带「稳定币 1 日净流 · -1.2 亿」与两行读数', () => {
     // 到货规则比的是 1 日净流；总量给万亿档，摘要要读得出量级。
     const database = seed([
@@ -53,13 +61,10 @@ describe('资金面运行行：写点接上了对象与摘要，不是空 {}', (
       { metric: 'change-1d-usd', value: -120_000_000 },
       { metric: 'change-7d-usd', value: -1_200_000_000 }
     ])
-    const workLog = points(database)
-    expect(recordRunLog(workLog, 'run-goat', 'succeeded', T1)).toBe(true)
-
-    const rows = goatRows(database)
-    expect(rows).toHaveLength(1)
-    const title = JSON.parse(String(rows[0]!.title_params_json)) as Record<string, unknown>
-    const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    const content = contentOf(database)
+    expect(content).toBeDefined()
+    const title = content!.titleParams as Record<string, unknown>
+    const payload = content!.payload as Record<string, unknown>
     expect(title.object).toBe('稳定币 1 日净流 · -1.2 亿')
     expect(title).not.toEqual({})
     const summary = String(payload.summary)
@@ -72,11 +77,10 @@ describe('资金面运行行：写点接上了对象与摘要，不是空 {}', (
 
   it('快照里一个资金面读数都没有时写缺口句，不写 {}、也不编数', () => {
     const database = seed([])
-    const workLog = points(database)
-    recordRunLog(workLog, 'run-goat', 'succeeded', T1)
-    const row = goatRows(database)[0]!
-    const title = JSON.parse(String(row.title_params_json)) as Record<string, unknown>
-    const payload = JSON.parse(String(row.payload_json)) as Record<string, unknown>
+    const content = contentOf(database)
+    expect(content).toBeDefined()
+    const title = content!.titleParams as Record<string, unknown>
+    const payload = content!.payload as Record<string, unknown>
     expect(title.object).toBe('资金面读数 · 这次没读到')
     expect(String(payload.summary)).toContain('没有读到')
   })
