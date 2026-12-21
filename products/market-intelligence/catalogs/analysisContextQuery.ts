@@ -34,13 +34,13 @@ import {
 } from '@capabilities/shared-contracts'
 import { projectFundingDomain } from '@capabilities/derivatives'
 import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
-import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
+import type { MarketIntelligencePublicQueryService as PublicQueryService } from '../public-query/publicQueryService'
 import { projectCalendarContext, readAnalysisCalendarMonth } from '@capabilities/event-watch'
 import { marketCalendarObservationPolicy } from '@capabilities/event-watch'
 import {
   MATRIX_DOMAIN_ORDER,
   buildMarketAnalysisDomainAccessMatrix
-} from '../catalogs/analysisSourceAccess'
+} from './analysisSourceAccess'
 import { projectCapital } from '@capabilities/funds-ledger'
 import { projectSentiment, readSentimentLegs } from '@capabilities/sentiment'
 
@@ -49,8 +49,8 @@ export {
   compareMarketAnalysisAgentToolRegistration,
   formatMarketAnalysisDataAccessHarness,
   listMarketAnalysisSourceAccess
-} from '../catalogs/analysisSourceAccess'
-export type { MarketAnalysisDomainAccessMatrix, MarketAnalysisSourceAccess } from '../catalogs/analysisSourceAccess'
+} from './analysisSourceAccess'
+export type { MarketAnalysisDomainAccessMatrix, MarketAnalysisSourceAccess } from './analysisSourceAccess'
 import {
   compareObservedAt,
   hashSafeEvidenceIdentity,

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { marketCalendarObservationEventKey } from '@capabilities/event-watch'
-import { buildMarketAnalysisContext } from './marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from '../catalogs/analysisContextQuery'
 
 it('keeps the triggering event facts in the context when the budget is tight', async () => {
   const asOf = '2026-10-09T12:00:00.000Z'

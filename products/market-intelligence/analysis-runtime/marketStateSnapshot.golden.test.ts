@@ -12,7 +12,7 @@ import {
   macroMarketStoragePolicy,
   marketWatchReadPorts
 } from '@capabilities/market-watch'
-import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from '../catalogs/analysisContextQuery'
 
 vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 

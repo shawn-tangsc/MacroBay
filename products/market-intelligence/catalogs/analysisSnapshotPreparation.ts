@@ -10,7 +10,7 @@ import {
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from './analysisContextQuery'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { appendAnalysisEventEvidence } from '@capabilities/intelligence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from '@capabilities/intelligence'
@@ -24,7 +24,7 @@ import {
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import { buildSwitchedAnalysisSnapshot } from '@platform/ai/analysis-run/run/switchedAnalysisSnapshot'
 import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
-import { createProductAnalysisHookRegistry } from '../analysis-runtime/analysisHooksAssembly'
+import { createProductAnalysisHookRegistry } from './analysisHooksAssembly'
 
 type PipelineItem = ReturnType<IntelligencePipeline['listItems']>[number]
 

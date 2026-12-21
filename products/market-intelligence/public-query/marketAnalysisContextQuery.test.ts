@@ -29,7 +29,7 @@ import {
   compareMarketAnalysisAgentToolRegistration,
   formatMarketAnalysisDataAccessHarness,
   listMarketAnalysisSourceAccess
-} from './marketAnalysisContextQuery'
+} from '../catalogs/analysisContextQuery'
 import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
