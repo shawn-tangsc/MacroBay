@@ -7,7 +7,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { intelligenceRawRecordStartupRecoveryPolicy } from './intelligenceModuleContracts'
 import type { IntelligenceSourcesService } from './intelligenceModuleStores'
-import type { MarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
+import type { MarketAnalysisRuntime } from '../../catalogs/registerMarketAnalysisRuntime'
 import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 

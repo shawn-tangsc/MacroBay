@@ -37,7 +37,7 @@ import type { PolicyPathQueryService } from '@capabilities/macro-research'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { INTELLIGENCE_REPLAY_WINDOW_JOB } from '@capabilities/data-sources'
-import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
+import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from '../../catalogs/registerMarketAnalysisRuntime'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import { createCapitalConditionsSourceIntegration } from '@capabilities/funds-ledger'
 import {
