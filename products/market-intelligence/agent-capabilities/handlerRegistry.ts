@@ -17,7 +17,6 @@ import { buildPlatformCapabilityCatalog, setPlatformAgentRosterSources } from '@
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
-import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
@@ -26,14 +25,6 @@ import {
   setDashboardFeedStatusToolReader,
   setMarketAnalysisContextToolReader
 } from '@capabilities/market-watch'
-import {
-  handleGetDailyPulseWithDeps,
-  handleGetIntelligenceTimelineWithDeps,
-  handleGetLatestConclusionWithDeps,
-  setIntelligenceReadToolsPort,
-  setIntelligenceSourceOpsToolsPort
-} from '@capabilities/intelligence'
-import { allSources } from '@capabilities/data-sources/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -114,35 +105,5 @@ export function registerIntelligenceAgentToolHandlers(
   setConfigureCrossAssetWriteToolDeps({
     crossAssetOps,
     openChangeLog
-  })
-  setIntelligenceReadToolsPort({
-    getIntelligenceTimeline: (input) =>
-      handleGetIntelligenceTimelineWithDeps(input, { service: getIntelligenceService(deps.intelligenceModule) }),
-    getLatestConclusion: (input) =>
-      handleGetLatestConclusionWithDeps(input, {
-        repository: deps.intelligenceModule.marketAnalysisRuntime.repository
-      }),
-    getDailyPulse: (input) =>
-      handleGetDailyPulseWithDeps(input, {
-        publicQueryService: deps.intelligenceModule.publicQueryService,
-        newsSentiment: deps.intelligenceModule.newsSentiment,
-        ...(deps.intelligenceModule.sourceProfileStore === undefined
-          ? {}
-          : { sourceProfileStore: deps.intelligenceModule.sourceProfileStore }),
-        sourceDeclarations: () => allSources()
-      })
-  })
-  setIntelligenceSourceOpsToolsPort({
-    sourceRead: {
-      productId: PRODUCT_ID,
-      jobRuntime: deps.jobRuntime,
-      sources: {
-        getOperationsHealth: () => getIntelligenceService(deps.intelligenceModule).getOperationsHealth(),
-        listDefinitions: () => deps.intelligenceModule.sourcesService.listDefinitions(),
-        listProfiles: () => deps.intelligenceModule.sourcesService.listProfiles(),
-        getDetail: (sourceId) => deps.intelligenceModule.sourcesService.getDetail(sourceId)
-      }
-    },
-    get translationStatus() { return deps.intelligenceModule.translationService }
   })
 }
