@@ -18,7 +18,7 @@ export {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
   renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisHooksSwitchesFile,
   renderCapabilityAnalysisRoleProjectionFile, renderCapabilityToolsFile,
-  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile, renderCapabilityAssemblyFile
+  renderCapabilityWorkLogActorsFile, renderSourceRegistryFile, renderCapabilityAssemblyFile, renderCapabilityReadPortsFile
 } from './render'
 export {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
@@ -26,7 +26,7 @@ export {
   CAPABILITY_ANALYSIS_HOOKS_SWITCHES_PATH,
   CAPABILITY_ANALYSIS_ROLE_PROJECTION_PATH,
   CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
-  CAPABILITY_TOOLS_PATH, CAPABILITY_ASSEMBLY_PATH, analysisHooksSwitchRowsOf, auditCapabilitySources, auditCapabilityTools, generateCapabilityRegistry,
+  CAPABILITY_TOOLS_PATH, CAPABILITY_ASSEMBLY_PATH, CAPABILITY_READ_PORTS_PATH, analysisHooksSwitchRowsOf, auditCapabilitySources, auditCapabilityTools, generateCapabilityRegistry,
   type BuildCapabilityRegistryResult, type GenerateCapabilityRegistryOptions,
   type GenerateCapabilityRegistryResult
 } from './generate'

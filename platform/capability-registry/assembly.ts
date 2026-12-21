@@ -8,7 +8,14 @@ export type CapabilityRuntimeConfigurator = (...args: never[]) => void
 
 export type CapabilityAssemblyEntry = Readonly<{
   capabilityId: string
+  kind?: 'common'
+  reads?: readonly string[]
   configureRuntime?: CapabilityRuntimeConfigurator
+}>
+
+export type CapabilityReadPortsEntry = Readonly<{
+  capabilityId: string
+  readPorts: unknown
 }>
 
 export function enabledCapabilityEntries(

@@ -121,6 +121,17 @@ export type CapabilityTextsDeclaration = Readonly<{
 }>
 
 /**
+ * 能力 runtime 配置出口（设计 §4.1.17）：平台自动装配按 capability.manifest 的声明调用
+ * `configure<Capability>Runtime(ports)`；平台不认识能力领域类型，只把平台端口交给这个入口。
+ * 声明只写模块引用（包内相对路径 + 导出名），生成器校验文件存在并汇总到 capabilityAssembly。
+ */
+export type CapabilityRuntimeDeclaration = Readonly<{
+  configure: CapabilityModuleRef
+  /** Capability ids whose read ports this runtime reads (validated in the generated assembly). */
+  reads?: readonly string[]
+}>
+
+/**
  * 能力分析钩子声明：包的 `analysis/hooks.ts` 导出 `readonly AnalysisCapabilityHookContribution[]`，
  * 生成器按此聚合出 `capabilities/generated/capabilityAnalysisHooks.ts`（平台不 import 能力）。
  */
@@ -153,8 +164,18 @@ export type CapabilitySettingDeclaration = Readonly<{
   sources?: readonly string[]
 }>
 
+export type CapabilityIpcDeclaration = Readonly<{
+  module: string
+  export: string
+  methods?: readonly string[]
+  channel?: string
+  handler?: string
+}>
+
 export interface CapabilityManifest {
   id: string
+  /** Common capabilities are always enabled and run before product capabilities. */
+  kind?: 'common'
   version: number
   name: LocalizedText
   summary?: LocalizedText
@@ -170,6 +191,10 @@ export interface CapabilityManifest {
   texts?: CapabilityTextsDeclaration
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
+  runtime?: CapabilityRuntimeDeclaration
+  /** In-process read ports (not IPC): module reference exporting the capability read-port object. */
+  readPorts?: CapabilityModuleRef
+  ipc?: CapabilityIpcDeclaration | readonly CapabilityIpcDeclaration[]
 }
 
 /**
