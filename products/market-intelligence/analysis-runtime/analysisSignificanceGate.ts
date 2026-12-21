@@ -3,6 +3,8 @@ import {
   projectPreviousBaseline,
   type MacroRoute
 } from '@capabilities/macro-research'
+import { moduleSignalPolicy } from '@capabilities/briefing/browser'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import type { NewsSentimentEscalationRow, NewsSentimentTriggerInput } from '@capabilities/intelligence'
 import {
   createAnalysisSignificanceGate as createPlatformAnalysisSignificanceGate,
@@ -11,15 +13,34 @@ import {
   type SignificanceGateOutcome as PlatformSignificanceGateOutcome,
   type SignificanceModuleGateInput
 } from '@platform/ai/analysis-run/run/analysisSignificanceGate'
-import type { ModuleGate } from '@platform/ai/analysis-run/run/analysisModuleGates'
+import {
+  configureAnalysisModuleGates,
+  moduleGateFor as platformModuleGateFor,
+  type ModuleGate
+} from '@platform/ai/analysis-run/run/analysisModuleGates'
 import { analysisSignificancePolicy, evaluateSignificance } from './analysisSignificancePolicy'
-import { moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
 import {
   analysisRunLineOf,
   isDailyMacroTriggerKey,
   isGateEligible,
-  isWeeklyRegimeTriggerKey
+  isWeeklyRegimeTriggerKey,
+  signalModuleOf
 } from './analysisTriggerSourcePolicy'
+
+export type ModuleGateInput = Readonly<{
+  triggerKey: string
+  asOf: string
+  eventGroupId: string
+  newsSentiment?: NewsSentimentTriggerInput | 'missing'
+  escalation?: NewsSentimentEscalationRow
+  newsEnabledAt?: string
+}>
+
+configureAnalysisModuleGates<ModuleGateInput>({
+  modules: moduleSignalPolicy.modules,
+  contributions: capabilityAnalysisHookContributions,
+  moduleIdOf: signalModuleOf
+})
 
 /**
  * 产品侧绑定壳：闸门引擎在 `platform/ai/analysis-run/run/analysisSignificanceGate`；
@@ -64,7 +85,7 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
     ...(dependencies.readCalendarReadStreak === undefined ? {} : { readCalendarReadStreak: dependencies.readCalendarReadStreak }),
     ...(dependencies.writeCalendarReadStreak === undefined ? {} : { writeCalendarReadStreak: dependencies.writeCalendarReadStreak }),
     moduleGateFor: (triggerKey) => {
-      const gate = moduleGateFor(triggerKey)
+      const gate = platformModuleGateFor<ModuleGateInput>(triggerKey)
       return gate === undefined
         ? undefined
         : ((input: SignificanceModuleGateInput) => gate(input as unknown as ModuleGateInput)) as ModuleGate<SignificanceModuleGateInput>

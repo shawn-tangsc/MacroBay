@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisModuleGates, moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
 import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
+import {
+  configuredAnalysisModuleGates,
+  moduleGateFor
+} from '@platform/ai/analysis-run/run/analysisModuleGates'
+import './analysisSignificanceGate'
+import type { ModuleGateInput } from './analysisSignificanceGate'
+
+const analysisModuleGates = configuredAnalysisModuleGates<ModuleGateInput>()
 
 /**
  * 模块闸表（用户 2026-11-27 定）。

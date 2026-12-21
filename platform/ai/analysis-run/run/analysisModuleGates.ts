@@ -92,3 +92,52 @@ export function createAnalysisModuleGatesFromContributions<TInput extends Analys
     return [moduleId, gated]
   })))
 }
+
+type ConfiguredAnalysisModuleGates = Readonly<{
+  gates: Readonly<Record<string, ModuleGate<AnalysisModuleGateInput>>>
+  moduleIdOf: (triggerKey: string) => string | undefined
+}>
+
+let configuredGates: ConfiguredAnalysisModuleGates | undefined
+
+/**
+ * 装配处把能力贡献与模块闭集注入一次；平台只保存按模块 id 建好的闸表和触发键 → 模块解析。
+ */
+export function configureAnalysisModuleGates<TInput extends AnalysisModuleGateInput>(
+  input: Readonly<{
+    modules: readonly string[]
+    contributions: readonly AnalysisCapabilityHookContribution[]
+    moduleIdOf: (triggerKey: string) => string | undefined
+  }>
+): void {
+  configuredGates = Object.freeze({
+    gates: createAnalysisModuleGatesFromContributions<TInput>({
+      modules: input.modules,
+      contributions: input.contributions
+    }) as Readonly<Record<string, ModuleGate<AnalysisModuleGateInput>>>,
+    moduleIdOf: input.moduleIdOf
+  })
+}
+
+export function configuredAnalysisModuleGates<TInput extends AnalysisModuleGateInput = AnalysisModuleGateInput>(
+): Readonly<Record<string, ModuleGate<TInput>>> {
+  if (configuredGates === undefined) throw new Error('analysis-run: analysis-module-gates-not-configured')
+  return configuredGates.gates as Readonly<Record<string, ModuleGate<TInput>>>
+}
+
+/** 按装配时注入的触发键 → 模块解析取该模块的闸门；键形不对/模块未登记都返回 undefined。 */
+export function moduleGateFor<TInput extends AnalysisModuleGateInput = AnalysisModuleGateInput>(
+  triggerKey: string
+): ModuleGate<TInput> | undefined {
+  if (configuredGates === undefined) throw new Error('analysis-run: analysis-module-gates-not-configured')
+  return moduleGateForTrigger(
+    triggerKey,
+    configuredGates.moduleIdOf,
+    configuredGates.gates
+  ) as ModuleGate<TInput> | undefined
+}
+
+/** 只给测试清场用。 */
+export function resetAnalysisModuleGatesForTests(): void {
+  configuredGates = undefined
+}

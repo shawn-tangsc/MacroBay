@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
-import { analysisModuleGates } from './analysisModuleGates'
+import { configuredAnalysisModuleGates } from '@platform/ai/analysis-run/run/analysisModuleGates'
+import './analysisSignificanceGate'
+import type { ModuleGateInput } from './analysisSignificanceGate'
 import { queuedReasonCodeOf } from '../jobs/requestSignalAnalysis'
 import {
   decideNewsSentimentEscalation,
@@ -16,6 +18,8 @@ import {
   type NewsSentimentEscalationRow,
   type NewsSentimentTriggerInput
 } from '@capabilities/intelligence'
+
+const analysisModuleGates = configuredAnalysisModuleGates<ModuleGateInput>()
 
 /**
  * 重点舆情自动触发（2026-12-16 起：新新闻一条都不筛内容，只挡历史）。
