@@ -6,7 +6,8 @@ import {agentRegistry, allSources, getPanel, getProvider, getSource, panelRegist
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from './sourceRegistryPorts'
 import { productSourceProjectionInput } from './sourceProjectionInput'
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 import {resolveSourceCapabilities as resolveSourceCapabilitiesBase } from '@capabilities/data-sources'
 import {agentView as agentViewBase, countAgentGroups as countAgentGroupsBase, panelView as panelViewBase, settingsView as settingsViewBase } from '@capabilities/data-sources'
 

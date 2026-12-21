@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 const P0_CORE_SOURCE_IDS = [
   'federal-reserve-rss',

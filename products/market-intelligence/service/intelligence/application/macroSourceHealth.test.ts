@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 import { isSourceStaleAsOf, readMacroReleaseCadence, resolveMacroFreshnessWindowMs } from '@capabilities/macro-research'
 
 describe('macroSourceHealth', () => {

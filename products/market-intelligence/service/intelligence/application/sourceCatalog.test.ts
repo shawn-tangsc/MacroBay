@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import {getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 import { sourceDisplayNameFor } from './sourceServices'
 import { macroMarketPolicy } from '@capabilities/market-watch'
 import { realMarketApiPolicy } from '@capabilities/market-watch'

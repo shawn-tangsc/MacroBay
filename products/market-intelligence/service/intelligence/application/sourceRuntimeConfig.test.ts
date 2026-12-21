@@ -1,7 +1,8 @@
 import './dataSourcePortBindings'
 import { describe, expect, it } from 'vitest'
 
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 import {resolveMonitoredSymbols, resolveSafeDashboardSourceScheduleRule } from '@capabilities/data-sources'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from './sourceRegistryPorts'

@@ -61,4 +61,10 @@ export { agentRegistry, activationGroupSourceViolations, panelRegistry } from '.
 export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'
 export type { CapabilitySourceEntry, CapabilitySourceParserRef } from './schema/sourceEntry'
 export { createSourceCatalog, type SourceCatalog } from './application/sourceCatalog'
-export { configureSourceRegistry, currentSourceRegistry, type SourceRegistryData } from './application/sourceRegistry'
+export {
+  configureSourceRegistry,
+  currentSourceRegistry,
+  getIntelligenceSourceDefinition,
+  listIntelligenceSourceDefinitions,
+  type SourceRegistryData
+} from './application/sourceRegistry'

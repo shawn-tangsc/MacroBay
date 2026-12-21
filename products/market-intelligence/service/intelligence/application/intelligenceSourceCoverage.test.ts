@@ -5,7 +5,8 @@ import { createIntelligencePipeline } from './intelligencePipeline'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createDefaultSourceProfile } from './sourceServices'
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 describe('intelligenceSourceCoverage', () => {
   it('marks planned and fixture-only sources without treating them as fresh live coverage', () => {

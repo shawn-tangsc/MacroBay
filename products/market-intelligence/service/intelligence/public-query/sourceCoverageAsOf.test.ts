@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import '../application/sourceRegistryConfiguration.ts'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'

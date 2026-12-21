@@ -1,6 +1,7 @@
 import {type CalendarOfficialFeedsProjectionPort, type IntelligenceCollectionOwner, type ProviderDefinition, type SourceProjectionInput } from '@capabilities/data-sources'
 import {agentRegistry, allSources, panelRegistry, providerRegistry } from './providerRegistry'
-import {listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 /**
  * 产品侧给 `settingsView` / `panelView` / `agentView` 的投影输入：站点级与源项级分开。

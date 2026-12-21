@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {auditSourceRegistries, reportSourceSiteUsage, type RegistryAuditInput } from '@capabilities/data-sources'
 import {allSources, providerRegistry } from './providerRegistry'
-import {listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 import { calendarFeedRegistry } from '@capabilities/event-watch'
 

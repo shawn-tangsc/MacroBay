@@ -7,7 +7,8 @@ import {
   type IntelligenceService as CapabilityIntelligenceService
 } from '@capabilities/intelligence'
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 export { createMarketEventJsonStorage } from '@capabilities/event-watch'
 export type { IntelligenceService } from '@capabilities/intelligence'

@@ -10,7 +10,8 @@ import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
 import { createDefaultSourceProfile } from './sourceServices'
-import {getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   sourceOwnedJobDefinitions,

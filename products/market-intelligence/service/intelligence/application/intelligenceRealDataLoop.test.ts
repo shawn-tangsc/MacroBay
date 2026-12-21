@@ -15,7 +15,8 @@ import {
   type WorkspaceMatchContext
 } from '@capabilities/intelligence'
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 const productSourceCatalog = {
   list: listIntelligenceSourceDefinitions,

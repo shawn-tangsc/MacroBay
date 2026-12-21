@@ -15,7 +15,8 @@ import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../ap
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { resolveRuntimeConfig } from '../application/sourceServices'
-import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import '../application/sourceRegistryConfiguration.ts'
 import { realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 

@@ -6,7 +6,8 @@ import {
   resolveFearGreedBucket
 } from '@capabilities/intelligence'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 import { createDefaultSourceProfile } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'

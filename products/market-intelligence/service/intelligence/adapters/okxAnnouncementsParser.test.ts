@@ -3,7 +3,8 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import '../application/sourceRegistryConfiguration.ts'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
 import { productSourceItemReader } from '../application/sourceRegistryPorts'
 import {htmlPagePollerAdapter } from '@capabilities/data-sources'
