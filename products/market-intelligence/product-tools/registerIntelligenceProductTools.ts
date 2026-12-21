@@ -3,7 +3,6 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import { explainFigureTool, handleExplainFigure } from '@capabilities/intelligence'
 import { handleGetMarketAnalysisContext, setMarketAnalysisContextToolReader } from '@capabilities/market-watch'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
@@ -13,7 +12,6 @@ import type {
 } from '@capabilities/intelligence/browser'
 
 const PRODUCT_ID = 'market-intelligence'
-const PROVENANCE_EXPLAIN_HANDLER_ID = `market-intelligence.${explainFigureTool.handlerKey ?? 'explain_figure'}`
 
 function asTimeBoundInput(input: unknown): MarketIntelligenceTimeBoundQueryInput {
   return (input ?? {}) as MarketIntelligenceTimeBoundQueryInput
@@ -55,13 +53,6 @@ export function registerIntelligenceProductTools(
     productId: PRODUCT_ID,
     handlerId: 'market-intelligence.get-source-health',
     handle: async (input) => publicQueryService().getSourceHealth(asTimeBoundInput(input))
-  })
-
-  // 数字来源与算式（设计 144）：handler 本体在能力公开入口，这里只做产品侧注册绑定。
-  register({
-    productId: PRODUCT_ID,
-    handlerId: PROVENANCE_EXPLAIN_HANDLER_ID,
-    handle: (input) => handleExplainFigure(input)
   })
 
   register({

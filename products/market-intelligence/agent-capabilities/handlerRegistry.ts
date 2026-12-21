@@ -120,7 +120,6 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_market_analysis_context: adapter('market-intelligence.get-market-analysis-context'),
   // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
   search_release_value: read(handleSearchReleaseValue),
-  explain_figure: adapter('market-intelligence.explain-figure'),
   query_sentiment_snapshot: read(handleQuerySentimentSnapshot),
   query_sentiment_series: read(handleQuerySentimentSeries),
   query_related_events: adapter('market-intelligence.query-related-events'),

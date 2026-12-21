@@ -361,7 +361,8 @@ describe('market analysis data-access matrix', () => {
 
     expect(manifestToolNames).toEqual(intelligenceAgentCapabilities.map(capability => capability.id))
     expect(manifestToolNames).toContain('get_market_analysis_context')
-    expect(manifestToolNames).toEqual(expect.arrayContaining(['explain_figure']))
+    // explain_figure 由能力 manifest 声明、经 capabilityTools 注册，不再出现在产品旧目录里。
+    expect(manifestToolNames).not.toContain('explain_figure')
     expect(manifestToolNames).not.toEqual(expect.arrayContaining([
       'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'get_square_hot_topics'
     ]))

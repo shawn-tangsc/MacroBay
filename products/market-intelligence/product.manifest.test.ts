@@ -14,6 +14,7 @@ import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { registerIntelligenceIpc } from './ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
 import { marketIntelligenceProductAgentTools } from './productAgentTools'
+import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 
 describe('market-intelligence product manifest', () => {
@@ -96,15 +97,10 @@ describe('market-intelligence product manifest', () => {
     expect(tool?.description).toContain('市场分析')
   })
 
-  it('declares the figure-provenance tool as read-only, with no temporal boundary and the index in its instructions', () => {
-    const tool = marketIntelligenceProductAgentTools.find(item => item.toolName === 'explain_figure')
-    expect(tool).toMatchObject({
-      handlerId: 'market-intelligence.explain-figure', readOnly: true, requiresTemporalBoundary: false, timeoutMs: 5_000
-    })
-    // 说明里必须交代两件事，否则模型会编：数字是回答时现读的；有一族不在本进程。
-    expect(tool?.description).toContain('现读')
-    expect(tool?.description).toContain('不在这一侧')
-    expect(marketIntelligenceProductAgentTools.some(item => item.toolName === 'explain_figure')).toBe(true)
+  it('leaves explain_figure to the capability manifest instead of registering a second copy', () => {
+    // 能力 manifest 已声明 explain_figure 的 tool + handler；产品旧目录再报一份会把元数据登记两次。
+    expect(marketIntelligenceProductAgentTools.some(item => item.toolName === 'explain_figure')).toBe(false)
+    expect(capabilityTools.some(tool => tool.toolName === 'explain_figure')).toBe(true)
   })
 
   it('allows only the approved read-only IPC clients in page composition and keeps portal components isolated', () => {

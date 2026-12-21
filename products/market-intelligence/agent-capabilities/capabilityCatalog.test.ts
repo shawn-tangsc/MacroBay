@@ -6,11 +6,12 @@ import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
-    // 42 = 41 + `get_news_material`（2026-12-13 巳蛇直接问申猴要某条新闻的判读素材：只读、一行一个字段）。
-    expect(intelligenceAgentCapabilities).toHaveLength(27)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(27)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(27)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(20)
+    // explain_figure 已改由能力 manifest 的 `entrypoints[].tool` 声明（生成物 capabilityTools 注册），
+    // 产品旧目录不再保留副本，避免启动时重复登记同一工具。
+    expect(intelligenceAgentCapabilities).toHaveLength(26)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(26)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(26)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(19)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
@@ -18,6 +19,7 @@ describe('intelligence agent capability catalog', () => {
 
   it('keeps capability-declared tools in the combined agent view', () => {
     expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual([
+      'explain_figure',
       'get_capital_conditions_snapshot',
       'get_dashboard_feed_status',
       'get_fear_greed_snapshot',

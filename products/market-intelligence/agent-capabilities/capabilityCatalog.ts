@@ -14,7 +14,6 @@ import {
   configureIntelligenceSourceOutputSchema,
   dailyPulseInputSchema,
   dailyPulseOutputSchema,
-  explainFigureTool,
   latestConclusionInputSchema,
   latestConclusionOutputSchema,
   operateIntelligenceSourceInputSchema,
@@ -74,13 +73,6 @@ const marketAnalysisContextCapability: IntelligenceAgentCapability = {
   maxOutputBytes: ANALYSIS_OUTPUT_BYTES
 }
 const crossAssetSnapshotCapability = requireDeclaredCapability(marketWatchDeclared, 'get_cross_asset_snapshot')
-const explainFigureCapability = requireDeclaredCapability(
-  buildCapabilityAgentToolCapabilities({
-    productId: 'market-intelligence',
-    tools: [{ toolName: 'explain_figure', metadata: explainFigureTool }]
-  }),
-  'explain_figure'
-)
 const calendarQueryCapability = requireDeclaredCapability(eventWatchCalendarCapabilities, 'query_macro_calendar')
 const calendarStateCapability = requireDeclaredCapability(eventWatchCalendarCapabilities, 'get_calendar_state')
 const operateMacroCalendarCapability = requireDeclaredCapability(eventWatchCalendarCapabilities, 'operate_macro_calendar')
@@ -94,7 +86,6 @@ const operateMacroCalendarCapability = requireDeclaredCapability(eventWatchCalen
  */
 export const intelligenceAgentCapabilities = [
   marketAnalysisContextCapability,
-  explainFigureCapability,
   ...sentimentQueryAgentCapabilities,
   {
     id: 'query_related_events',
