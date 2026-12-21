@@ -206,7 +206,7 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
       id: 'quotes',
       title: Object.freeze({ 'zh-CN': '行情源项', 'en-US': 'Market quote sources' }),
       component: './settings/QuotesSourceSettings.tsx',
-      sources: Object.freeze(['realmarketapi-market', 'twelve-data-market'])
+      sources: Object.freeze(['realmarketapi-market', 'twelve-data-market', 'binance-xau-futures', 'binance-xau-spot'])
     })
   ]),
   /** 卡面：子鼠行情卡（跨资产观察面板）；挂载位置归产品看板。 */

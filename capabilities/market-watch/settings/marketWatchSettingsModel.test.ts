@@ -8,8 +8,8 @@ import {
 } from './marketWatchSettingsModel'
 
 /**
- * S6 的源项清单纯数据守卫：格键、格 id、源 id 必须与旧产品 `dashboardSourceModules` 的
- * quotes 美元/黄金主备四格逐值相同——同一份数据渲染、同一格 id 写入。
+ * S6 的源项清单纯数据守卫：格键、格 id 与 quotes 美元/黄金主备四格保持稳定；黄金主备两格
+ * 改由币安 XAU 永续（主）与现货（备）供数。
  */
 describe('market-watch 设置清单（S6）', () => {
   it('quotes 的美元/黄金主备四格，名称与旧屏逐字一致', () => {
@@ -25,8 +25,8 @@ describe('market-watch 设置清单（S6）', () => {
         cells: [
           ['settings.cells.usd', 'usd', 'realmarketapi-market'],
           ['settings.cells.usd-fallback', 'usd-fallback', 'twelve-data-market'],
-          ['settings.cells.gold', 'gold', 'realmarketapi-market'],
-          ['settings.cells.gold-fallback', 'gold-fallback', 'twelve-data-market']
+          ['settings.cells.gold', 'gold', 'binance-xau-futures'],
+          ['settings.cells.gold-fallback', 'gold-fallback', 'binance-xau-spot']
         ]
       }
     ])
@@ -45,7 +45,9 @@ describe('market-watch 设置清单（S6）', () => {
     expect(Object.entries(MARKET_WATCH_SETTINGS_CELL_SOURCE)).toEqual(entries)
   })
 
-  it('声明的源项恰好是 manifest 的两条，顺序稳定', () => {
-    expect([...MARKET_WATCH_SETTINGS_SOURCE_IDS]).toEqual(['realmarketapi-market', 'twelve-data-market'])
+  it('声明的源项与 manifest 一致，顺序稳定', () => {
+    expect([...MARKET_WATCH_SETTINGS_SOURCE_IDS]).toEqual([
+      'realmarketapi-market', 'twelve-data-market', 'binance-xau-futures', 'binance-xau-spot'
+    ])
   })
 })

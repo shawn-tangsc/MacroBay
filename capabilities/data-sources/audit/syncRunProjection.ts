@@ -63,6 +63,8 @@ export const syncRunHandlerCatalog: Readonly<Record<string, CatalogEntry>> = {
   [jobDefinitionIdOf('market-intelligence', 'collect-macro-market')]: { taskLabel: '宏观行情', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
   [jobDefinitionIdOf('market-intelligence', 'collect-cross-asset-index')]: { taskLabel: '纳指指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
   [jobDefinitionIdOf('market-intelligence', 'collect-realmarketapi-dxy')]: { taskLabel: '美元指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
+  [jobDefinitionIdOf('market-intelligence', 'collect-binance-xau')]: { taskLabel: 'Binance 黄金合约', action: 'collect', sourceId: 'binance-xau-futures', sourceLabel: 'Binance XAU 永续' },
+  [jobDefinitionIdOf('market-intelligence', 'collect-binance-xau-spot')]: { taskLabel: 'Binance 黄金现货', action: 'collect', sourceId: 'binance-xau-spot', sourceLabel: 'Binance XAU 现货' },
   [jobDefinitionIdOf('market-intelligence', 'collect-policy-path')]: { taskLabel: 'Fed 决议盘口', action: 'collect', sourceId: 'policy-path-market', sourceLabel: 'Fed 决议盘口' },
   [jobDefinitionIdOf('market-intelligence', 'runMarketAnalysis')]: { taskLabel: 'AI 分析', action: 'analysis', producesAnalysis: true },
   [jobDefinitionIdOf('market-intelligence', 'freezeMarketAnalysisSnapshot')]: { taskLabel: '分析快照', action: 'analysis' },

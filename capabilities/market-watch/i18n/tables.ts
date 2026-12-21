@@ -255,7 +255,9 @@ export const marketWatchText = {
         },
         sourceNames: {
           'realmarketapi-market': 'RealMarketAPI 美元指数',
-          'twelve-data-market': 'Twelve Data 宏观行情'
+          'twelve-data-market': 'Twelve Data 宏观行情',
+          'binance-xau-futures': '币安 XAU 永续',
+          'binance-xau-spot': '币安 XAU 现货'
         },
         openSourceConfig: '打开 {name} 的配置',
         cellEnabled: { disable: '停用 {cell} 这一格', enable: '启用 {cell} 这一格' },
@@ -494,7 +496,9 @@ export const marketWatchText = {
         },
         sourceNames: {
           'realmarketapi-market': 'RealMarketAPI dollar index',
-          'twelve-data-market': 'Twelve Data macro market data'
+          'twelve-data-market': 'Twelve Data macro market data',
+          'binance-xau-futures': 'Binance XAU perpetual',
+          'binance-xau-spot': 'Binance XAU spot'
         },
         openSourceConfig: 'Open the settings for {name}',
         cellEnabled: { disable: 'Stop reading the {cell} cell', enable: 'Read the {cell} cell again' },

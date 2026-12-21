@@ -7,7 +7,9 @@
  */
 export const MARKET_WATCH_SETTINGS_SOURCE_IDS = [
   'realmarketapi-market',
-  'twelve-data-market'
+  'twelve-data-market',
+  'binance-xau-futures',
+  'binance-xau-spot'
 ] as const
 
 export type MarketWatchSettingsSourceId = (typeof MARKET_WATCH_SETTINGS_SOURCE_IDS)[number]
@@ -34,8 +36,8 @@ export const MARKET_WATCH_SETTINGS_GROUPS: readonly MarketWatchSettingsGroupDefi
     cells: Object.freeze([
       Object.freeze({ labelKey: 'settings.cells.usd', cellKey: 'usd', sourceId: 'realmarketapi-market' as const }),
       Object.freeze({ labelKey: 'settings.cells.usd-fallback', cellKey: 'usd-fallback', sourceId: 'twelve-data-market' as const }),
-      Object.freeze({ labelKey: 'settings.cells.gold', cellKey: 'gold', sourceId: 'realmarketapi-market' as const }),
-      Object.freeze({ labelKey: 'settings.cells.gold-fallback', cellKey: 'gold-fallback', sourceId: 'twelve-data-market' as const })
+      Object.freeze({ labelKey: 'settings.cells.gold', cellKey: 'gold', sourceId: 'binance-xau-futures' as const }),
+      Object.freeze({ labelKey: 'settings.cells.gold-fallback', cellKey: 'gold-fallback', sourceId: 'binance-xau-spot' as const })
     ])
   })
 ])

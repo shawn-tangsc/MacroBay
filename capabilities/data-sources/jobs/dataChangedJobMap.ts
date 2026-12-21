@@ -41,6 +41,7 @@ export type { DataChangedTarget }
 /** 其它能力包拥有的作业 id（迁移期字符串，与各 owner 的契约一致；见文件头）。 */
 const MACRO_MARKET_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-macro-market')
 const REAL_MARKET_API_DXY_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-realmarketapi-dxy')
+const BINANCE_XAU_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-binance-xau')
 const CROSS_ASSET_INDEX_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-cross-asset-index')
 const OPTION_SKEW_COLLECT_JOB_ID = jobDefinitionIdOf('market-intelligence', 'collect-option-skew')
 const DAILY_BRIEFING_JOB = jobDefinitionIdOf('market-intelligence', 'dailyBriefing')
@@ -70,6 +71,7 @@ const BY_HANDLER_ID: Readonly<Record<string, DataChangedTarget>> = {
   // 行情/自有作业：看板。
   [MACRO_MARKET_COLLECT_JOB_ID]: { panels: DASHBOARD, sources: [] },
   [REAL_MARKET_API_DXY_COLLECT_JOB_ID]: { panels: DASHBOARD, sources: [] },
+  [BINANCE_XAU_COLLECT_JOB_ID]: { panels: DASHBOARD, sources: [] },
   [CROSS_ASSET_INDEX_COLLECT_JOB_ID]: { panels: DASHBOARD, sources: [] },
   // 期权偏斜写的是看板在读的点库；来源固定是它自己那一格。
   [OPTION_SKEW_COLLECT_JOB_ID]: { panels: DASHBOARD, sources: ['deribit-options'] },
@@ -108,6 +110,7 @@ export const REGISTERED_DATA_CHANGED_HANDLER_IDS: readonly string[] = [
   CALENDAR_EVENT_REMINDER_JOB_ID,
   MACRO_MARKET_COLLECT_JOB_ID,
   REAL_MARKET_API_DXY_COLLECT_JOB_ID,
+  BINANCE_XAU_COLLECT_JOB_ID,
   CROSS_ASSET_INDEX_COLLECT_JOB_ID,
   OPTION_SKEW_COLLECT_JOB_ID,
   MARKET_HISTORY_RETENTION_JOB_ID,

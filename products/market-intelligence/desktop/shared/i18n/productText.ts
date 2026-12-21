@@ -757,8 +757,10 @@ mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
                 'stablecoin-capital-conditions': { name: 'DeFiLlama 稳定币资金面', description: '已验证的美元稳定币资金面', status: '来源设置' },
                 'zero-x-router-aggregate-provider': { name: '0xRouter', description: '聚合数据供应商配置', status: '来源设置' },
                 'policy-path-market': { name: 'FOMC 决议市场', description: 'Polymarket 对下一次 FOMC 会议各结果档的定价；只存衍生读数与链接。', status: '来源设置' },
-                'twelve-data-market': { name: 'Twelve Data', description: '美元（ICE 篮子合成）、黄金与稳定币溢价；免费额度 8 次/分钟、800 次/天。', status: '来源设置' },
-                'realmarketapi-market': { name: 'RealMarketAPI', description: '真实 ICE 美元指数（DXY）；每 5 分钟采集一次，未配置或数据失效时回退到 ICE 篮子合成值。', status: '来源设置' }
+                'twelve-data-market': { name: 'Twelve Data', description: '美元（ICE 篮子合成）、离岸人民币与稳定币溢价；免费额度 8 次/分钟、800 次/天。', status: '来源设置' },
+                'realmarketapi-market': { name: 'RealMarketAPI', description: '真实 ICE 美元指数（DXY）；每 5 分钟采集一次，未配置或数据失效时回退到 ICE 篮子合成值。', status: '来源设置' },
+                'binance-xau-futures': { name: '币安 XAU 永续', description: '币安 XAUUSDT 永续合约；黄金主源，每 5 分钟采集，免凭据。', status: '来源设置' },
+                'binance-xau-spot': { name: '币安 XAU 现货', description: '币安 XAU 现货；黄金备用源，永续不可用时接手。', status: '来源设置' }
               }
             },
             macroReleaseDynamics: {
@@ -2411,8 +2413,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 'stablecoin-capital-conditions': { name: 'DeFiLlama Stablecoin Capital Conditions', description: 'Verified USD stablecoin capital conditions', status: 'Source settings' },
                 'zero-x-router-aggregate-provider': { name: '0xRouter', description: 'Aggregate data provider configuration', status: 'Source settings' },
                 'policy-path-market': { name: 'FOMC decision market', description: 'Polymarket prices for each outcome of the next FOMC meeting; only derived readings and links are stored.', status: 'Source settings' },
-                'twelve-data-market': { name: 'Twelve Data', description: 'Synthetic dollar index (ICE basket), gold, offshore yuan and the stablecoin peg; free tier 8 requests/minute, 800/day.', status: 'Source settings' },
-                'realmarketapi-market': { name: 'RealMarketAPI (real DXY)', description: 'The real ICE dollar index (DXY), collected every 5 minutes; falls back to the ICE-basket synthesis when unconfigured or stale.', status: 'Source settings' }
+                'twelve-data-market': { name: 'Twelve Data', description: 'Synthetic dollar index (ICE basket), offshore yuan and the stablecoin peg; free tier 8 requests/minute, 800/day.', status: 'Source settings' },
+                'realmarketapi-market': { name: 'RealMarketAPI (real DXY)', description: 'The real ICE dollar index (DXY), collected every 5 minutes; falls back to the ICE-basket synthesis when unconfigured or stale.', status: 'Source settings' },
+                'binance-xau-futures': { name: 'Binance XAU perpetual', description: 'Binance XAUUSDT perpetual contract; primary gold source, five-minute bars, keyless.', status: 'Source settings' },
+                'binance-xau-spot': { name: 'Binance XAU spot', description: 'Binance XAU spot; fallback gold source when the perpetual is unavailable.', status: 'Source settings' }
               }
             },
             macroReleaseDynamics: {

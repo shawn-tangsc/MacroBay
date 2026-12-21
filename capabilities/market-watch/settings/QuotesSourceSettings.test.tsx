@@ -106,7 +106,7 @@ describe('market-watch 设置（S6）：quotes 美元/黄金主备四格', () =>
     expect([...host.querySelectorAll<HTMLElement>('[data-cell-id]')].map((node) => node.getAttribute('data-cell-id')))
       .toEqual(['quotes:usd', 'quotes:usd-fallback', 'quotes:gold', 'quotes:gold-fallback'])
     expect([...host.querySelectorAll<HTMLElement>('.business-card__label')].map((node) => node.textContent))
-      .toEqual(['RealMarketAPI 美元指数', 'Twelve Data 宏观行情', 'RealMarketAPI 美元指数', 'Twelve Data 宏观行情'])
+      .toEqual(['RealMarketAPI 美元指数', 'Twelve Data 宏观行情', '币安 XAU 永续', '币安 XAU 现货'])
   })
 
   it('writes the same cell payloads: disable writes only the cell, enable also selects its source', async () => {

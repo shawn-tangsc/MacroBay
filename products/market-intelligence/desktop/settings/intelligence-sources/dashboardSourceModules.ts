@@ -154,8 +154,8 @@ export const DASHBOARD_SOURCE_MODULES: readonly DashboardSourceModule[] = [
     ['纳指', 'binance-futures-positioning'],
     ['美元', 'realmarketapi-market'],
     ['美元（备用）', 'twelve-data-market', true],
-    ['黄金', 'realmarketapi-market'],
-    ['黄金（备用）', 'twelve-data-market', true],
+    ['黄金', 'binance-xau-futures'],
+    ['黄金（备用）', 'binance-xau-spot', true],
     /* 卡片标题用读者能看懂的名字：`10Y` 不是每个人都当它是美债十年期（用户 2026-11-11）。 */
     ['美债 10 年期', 'fred-rates-liquidity']
   ]),

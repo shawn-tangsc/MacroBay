@@ -20,6 +20,8 @@ const ACTOR_BY_SOURCE_ID: Readonly<Record<string, string>> = Object.freeze({
   'coingecko-market': 'zodiac-rat',
   'realmarketapi-market': 'zodiac-rat',
   'twelve-data-market': 'zodiac-rat',
+  'binance-xau-futures': 'zodiac-rat',
+  'binance-xau-spot': 'zodiac-rat',
   '0xrouter-aggregate-provider': 'zodiac-rat',
   'defillama-stablecoins': 'zodiac-goat',
   'defillama-tvl': 'zodiac-goat',

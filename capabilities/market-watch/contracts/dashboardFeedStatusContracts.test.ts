@@ -94,6 +94,7 @@ describe('dashboard feed status boundary', () => {
     // 与 dashboardSourceModules 的格一一对得上：扩源时这张表跟着改，测试钉住「没有漏也没有多」。
     expect(dashboardFeedStatusPublicPolicy.sourceIds).toEqual([
       'realmarketapi-market', 'twelve-data-market', 'fred-rates-liquidity',
+      'binance-xau-futures', 'binance-xau-spot',
       'binance-futures-positioning', 'defillama-stablecoins', '0xrouter-aggregate-provider',
       'alternative-fear-greed', 'policy-path-market',
       'macro-calendar-fed', 'macro-calendar-bea', 'macro-calendar-bls',

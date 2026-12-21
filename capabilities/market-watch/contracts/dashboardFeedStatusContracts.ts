@@ -28,6 +28,7 @@ const dashboardFeedStatusFailureCodes = Object.freeze([
  */
 const dashboardFeedSourceIds = Object.freeze([
   'realmarketapi-market', 'twelve-data-market', 'fred-rates-liquidity',
+  'binance-xau-futures', 'binance-xau-spot',
   'binance-futures-positioning', 'defillama-stablecoins', '0xrouter-aggregate-provider',
   'alternative-fear-greed', 'policy-path-market',
   'macro-calendar-fed', 'macro-calendar-bea', 'macro-calendar-bls',
@@ -61,6 +62,16 @@ export const dashboardFeedStatusPublicPolicy = Object.freeze({
       lastSuccessAtMs: 'realmarketapi.lastRunAtMs'
     }),
     'twelve-data-market': Object.freeze({ lastSuccessAtMs: 'lastRunAtMs' }),
+    'binance-xau-futures': Object.freeze({
+      outcome: 'binanceXau.lastOutcome',
+      failureCode: 'binanceXau.lastFailureCode',
+      lastSuccessAtMs: 'binanceXau.lastRunAtMs'
+    }),
+    'binance-xau-spot': Object.freeze({
+      outcome: 'binanceXau.lastOutcome',
+      failureCode: 'binanceXau.lastFailureCode',
+      lastSuccessAtMs: 'binanceXau.lastRunAtMs'
+    }),
     'fred-rates-liquidity': Object.freeze({})
   }) as Readonly<Partial<Record<DashboardFeedSourceId, Readonly<{
     outcome?: string
@@ -70,7 +81,7 @@ export const dashboardFeedStatusPublicPolicy = Object.freeze({
   }>>>>,
   /** `unavailable:<code>` is the one outcome spelling that names a failure. */
   unavailableOutcomePrefix: 'unavailable:',
-  maximumSources: 16,
+  maximumSources: 18,
   /** One tick collects a handful of instruments; a long list would be data, not this source's shape. */
   maximumSymbolFailures: 8,
   maximumSnapshotBytes: 8 * 1024

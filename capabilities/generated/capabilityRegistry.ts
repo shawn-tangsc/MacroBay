@@ -1211,7 +1211,9 @@ export const capabilityRegistry = [
           "component": "./settings/QuotesSourceSettings.tsx",
           "sources": [
             "realmarketapi-market",
-            "twelve-data-market"
+            "twelve-data-market",
+            "binance-xau-futures",
+            "binance-xau-spot"
           ]
         }
       ],
