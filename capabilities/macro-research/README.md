@@ -347,6 +347,7 @@
 
 ## 仍留产品侧（及到期条件）
 
+- **统一运行时自足（2026-12-22）**：`configureMacroResearchRuntime(ports)` 在 `start()` 里自建利率快照 / 宏观历史 as-of 读口、政策路径查询与采集运行时（`createPolicyPathRuntime` 起停）、`intelligence.queryMacroSeriesReadings` / `intelligence.macro.ratesSnapshot.query` / `intelligence.macro.policyPath.read` 三条 IPC 与辰龙殿写点（writer 取 `eventWatchReadPorts.calendarBackend()` 的同一份日历库）。`macroResearchReadPorts` 绑定与源开关回调经能力导出 `macroResearchSyncPolicyPathSchedules` 提供；`bootstrap.ts` 不再构造 `policyPathRuntime`、`policyPathQueryService`、`macroRatesSnapshot`、`macroHistoryAsOf` 或这些 IPC（仅保留把读口值喂给旧 `intelligenceModule.publicQueryService` 的过渡绑定）。
 - **旧路径收口核对（2026-12-22）**：macro-research 已进 `platformCapabilities`，统一路径只走 `configureMacroResearchRuntime(ports)`；`configureMacroResearchIpc` 已不再作为公开入口导出。产品 `service/bootstrap.ts` 仍保留的旧 IPC/接线调用待殿开发摘除：`registerMacroMarketIpc`、`registerMacroRatesIpc`、`registerPolicyPathIpc`、`wireMacroIndicatorReadings`、`createPolicyPathRuntime`（及产品侧 `recordDragonHallEntry` 装配）；这些调用摘掉后，能力包内对应只服务旧路径的导出同批删除。
 
 - **已无产品侧转发壳**：`jobs/{manualDailyMacro,manualMacroRead}`、`public-query/macroRouteQuery`、

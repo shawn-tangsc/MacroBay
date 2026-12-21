@@ -243,6 +243,11 @@ export function intelligenceRuntimeConfigured(): boolean {
   return configuredSelf !== undefined || testInput !== undefined
 }
 
+/** 自建运行时持有的共享存储（profile / raw records / 取文）与流水线读数：供跨能力读口晚绑定取用。 */
+export function configuredIntelligenceSelfRuntime(): IntelligenceSelfRuntime | undefined {
+  return configuredSelf
+}
+
 /** 源开关变化时由装配处调它：重算广场热点那条 30 分钟调度的启停。 */
 export async function syncIntelligenceSquareHotTopics(): Promise<void> {
   await configuredSelf?.squareHotTopicsJob?.sync()

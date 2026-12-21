@@ -1,10 +1,11 @@
 import type { IntelligenceItem } from '../schema/intelligenceItem'
+import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
-import type { RetainedStore } from '@capabilities/data-sources'
-import { configuredIntelligenceRuntime, configuredNewsRetentionStore } from '../analysis/intelligenceRuntime'
+import type { RawRecordStore, RetainedStore, SourceProfileStore } from '@capabilities/data-sources'
+import { configuredIntelligenceRuntime, configuredIntelligenceSelfRuntime, configuredNewsRetentionStore } from '../analysis/intelligenceRuntime'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
@@ -43,6 +44,15 @@ export type IntelligenceReadPorts = Readonly<{
    * 晚取）；没有留存库时为 undefined，清理那一站跳过而不是当成「零行要删」。
    */
   readonly newsRetentionTarget: RetainedStore | undefined
+  /**
+   * 共享存储（source profile / raw records / 带凭据取文）与流水线指标事件：
+   * event-watch 与 macro-research 经 `ports.readPorts.get('intelligence')` 晚取同一份实例，
+   * 不在各自能力里另建第二份覆盖同一文件。未配置时返回 undefined。
+   */
+  readonly sourceProfileStore: SourceProfileStore | undefined
+  readonly rawRecordStore: RawRecordStore | undefined
+  readonly fetchText: ((url: string, sourceId: string) => Promise<string>) | undefined
+  readonly listMetricEvents: () => readonly MetricIntelligenceEvent[]
 }>
 
 let configuredReadPort: IntelligenceReadPort | undefined
@@ -122,5 +132,17 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   get newsRetentionTarget() {
     const store = configuredNewsRetentionStore()
     return store === undefined ? undefined : createNewsSentimentRetentionTarget(store)
+  },
+  get sourceProfileStore() {
+    return configuredIntelligenceSelfRuntime()?.profileStore
+  },
+  get rawRecordStore() {
+    return configuredIntelligenceSelfRuntime()?.rawRecordStore
+  },
+  get fetchText() {
+    return configuredIntelligenceSelfRuntime()?.fetchText
+  },
+  get listMetricEvents() {
+    return configuredIntelligenceSelfRuntime()?.pipeline.listMetricEvents ?? (() => [])
   }
 })

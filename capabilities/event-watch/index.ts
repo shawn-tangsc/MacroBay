@@ -513,7 +513,7 @@ export {
 } from './tools/searchReleaseValueHandler'
 
 export * from './public-query/exports'
-export { configureEventWatchReadPorts, eventWatchReadPorts } from './public-query/eventWatchReadPorts'
+export { configureEventWatchReadPorts, configureEventWatchCalendarBackend, eventWatchReadPorts, type EventWatchCalendarBackendHandle } from './public-query/eventWatchReadPorts'
 export {
   configureEventWatchIpc,
   setEventWatchIpcDeps,
@@ -539,6 +539,7 @@ export {
 } from './analysis/analysisTimelineBroadcast'
 export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { dedupeCalendarEventLanguages, projectCalendarContext } from './analysis/calendarContextProjection'
+export { eventWatchMacroCalendarOps, eventWatchOnSourceEnabledChanged, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from './application/eventWatchCalendarRuntime'
 export {
   configureEventWatchRuntime,
   eventWatchRuntimeConfigured,

@@ -64,7 +64,7 @@ const bootServices = (
  * we-media 的 postRunSource 目前未写 manifest `ipc`，这里显式补上。
  */
 const PLATFORM_OWNED_METHODS = new Set<string>([
-  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment'].flatMap((capabilityId) => {
+  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment', 'event-watch', 'macro-research'].flatMap((capabilityId) => {
     const entry = capabilityAssembly.find((candidate) => candidate.capabilityId === capabilityId) as
       | Readonly<{ ipcChannels?: readonly string[] }>
       | undefined
@@ -153,13 +153,15 @@ describe('market-intelligence product bootstrap', () => {
     } finally { resetIntelligenceModuleForTests() }
   })
 
-  it('registers manual market query and refresh without issuing a startup market request', () => {
+  it('leaves manual market query and refresh to the event-watch runtime without issuing a startup market request', () => {
     const fetch = vi.fn()
     const methods: string[] = []
     bootServices({ register: (_id, method) => methods.push(method), jobRuntime: createJobRuntime(),
       eventBusRuntime: createEventBusRuntime(), registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch })
-    expect(methods).toContain(marketCalendarPublicPolicy.methods.refresh)
-    expect(methods).toContain(marketCalendarPublicPolicy.methods.query)
+    // 两条方法由 event-watch 能力运行时自注册（manifest 声明仍在）；产品 bootstrap 不再注册它们。
+    expect(methods).not.toContain(marketCalendarPublicPolicy.methods.refresh)
+    expect(methods).not.toContain(marketCalendarPublicPolicy.methods.query)
+    expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(marketCalendarPublicPolicy.methods.refresh)
     expect(fetch).not.toHaveBeenCalled()
   })
   it('declares manual market methods in the sealed product baseline', () => {
@@ -194,39 +196,9 @@ describe('market-intelligence product bootstrap', () => {
     const fetch = vi.fn()
     const registeredMethods: string[] = []
     bootServices({ register: (_id, method) => registeredMethods.push(method), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(), registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch })
-    expect(registeredMethods).toContain(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease)
+    expect(registeredMethods).not.toContain(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease)
+    expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease)
     expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('drops a product-owned schedule when the reader switches its source off, and puts it back on', async () => {
-    resetTempDir()
-    const jobRuntime = createJobRuntime()
-    bootServices({
-      platformFetch: vi.fn(),
-      register: vi.fn(),
-      jobRuntime,
-      eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(),
-      registerProductCache: vi.fn(),
-      secretVault: vault()
-    })
-    const sources = getIntelligenceModule(jobRuntime).sourcesService
-    const jobId = 'market-intelligence.collect-policy-path'
-    try {
-      // 免钥匙 + live + 被政策路径模块用到 → 默认开着，启动就该有这条排期。
-      await vi.waitFor(() => expect(jobRuntime.listSchedules().map((definition) => definition.id)).toContain(jobId))
-
-      // 产品自有作业的排期由 `onSourceEnabledChanged` 这条接线驱动（`sourceEnableListeners` →
-      // `policyPathRuntime.sync`）。把接线拆掉，下面这句就会一直等到超时。
-      await sources.setEnabled({ sourceId: 'policy-path-market', enabled: false })
-      await vi.waitFor(() => expect(jobRuntime.listSchedules().map((definition) => definition.id)).not.toContain(jobId))
-
-      await sources.setEnabled({ sourceId: 'policy-path-market', enabled: true })
-      await vi.waitFor(() => expect(jobRuntime.listSchedules().map((definition) => definition.id)).toContain(jobId))
-    } finally {
-      resetTempDir()
-      resetIntelligenceModuleForTests()
-    }
   })
 
   it('registers the static product IPC baseline before the registry becomes active', () => {
@@ -327,7 +299,9 @@ describe('market-intelligence product bootstrap', () => {
     const manifestMacroMethods = marketIntelligenceProductManifest.serviceRoutes
       .map(({ method }) => method)
       .filter((method) => method.startsWith('intelligence.macro.economicCalendar.'))
-    expect(macroMethods).toEqual([
+    // 这些方法已由 event-watch 能力运行时经 ports.ipc.register 自注册；产品侧一条都不再注册。
+    expect(macroMethods).toEqual([])
+    expect([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth,
       // 手动触发丑牛播报（用户 2026-12-04）：紧跟月查询注册。
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone,
@@ -357,7 +331,7 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillDayState,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill
-    ])
+    ]).toEqual(expect.arrayContaining(manifestMacroMethods))
     expect(manifestMacroMethods).toEqual([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderHealth,
@@ -392,7 +366,7 @@ describe('market-intelligence product bootstrap', () => {
     const registeredMethods: string[] = []
     bootServices({ register: (_productId, method) => registeredMethods.push(method), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(), registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), secretVault: vault(), platformFetch: vi.fn() })
 
-    expect(registeredMethods).toEqual(expect.arrayContaining([
+    expect(registeredMethods).not.toEqual(expect.arrayContaining([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderPageState,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.saveProviderProfile,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.runProviderNow,

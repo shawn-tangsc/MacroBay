@@ -43,9 +43,12 @@ import { marketCalendarObservationPolicy } from '../macro-calendar/marketCalenda
 import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
 import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { projectCalendarContext } from './calendarContextProjection'
-import { configureEventWatchIpc } from '../ipc/registerEventWatchIpc'
 import { setCalendarToolDeps } from '../tools/calendarToolHandlers'
 import { setSearchReleaseValueToolDeps } from '../tools/searchReleaseValueToolHandler'
+import {
+  installEventWatchCalendarRuntime,
+  type EventWatchCalendarLifecycle
+} from '../application/eventWatchCalendarRuntime'
 import {
   addSafeEvidenceRefs,
   attachQueryEvidence,
@@ -108,16 +111,23 @@ export type EventWatchPlatformPorts = Readonly<{
   newId: CapabilityRuntimePorts['newId']
   productId?: CapabilityRuntimePorts['productId']
   dataDir?: CapabilityRuntimePorts['dataDir']
+  jobRuntime?: CapabilityRuntimePorts['jobRuntime']
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   getAppLanguage?: CapabilityRuntimePorts['getAppLanguage']
+  getTimeZone?: CapabilityRuntimePorts['getTimeZone']
+  platformFetch?: CapabilityRuntimePorts['platformFetch']
   webSearch?: CapabilityRuntimePorts['webSearch']
   readPorts?: CapabilityRuntimePorts['readPorts']
+  structuredModelInvocation?: CapabilityRuntimePorts['structuredModelInvocation']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   webEvidence?: CapabilityRuntimePorts['webEvidence']
+  workLog?: CapabilityRuntimePorts['workLog']
+  registerDisposer?: CapabilityRuntimePorts['registerDisposer']
   log?: CapabilityRuntimePorts['log']
 }>
 
 let configuredRuntime: EventWatchRuntimePorts | undefined
+let configuredCalendarRuntime: EventWatchCalendarLifecycle | undefined
 
 /**
  * 平台自动装配调用的入口：只收统一 `CapabilityRuntimePorts` 的窄口。
@@ -125,23 +135,21 @@ let configuredRuntime: EventWatchRuntimePorts | undefined
  * 快照所需读口从 `ports.readPorts.get(...)` 取；跨域投影（反向依赖四域）目前不在统一端口内，
  * 缺时显式失败而不是返回空快照。
  */
-export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | undefined): void {
+export function configureEventWatchRuntime(
+  ports: EventWatchPlatformPorts | undefined
+): EventWatchCalendarLifecycle | undefined {
   if (ports === undefined) {
     configuredRuntime = undefined
+    configuredCalendarRuntime?.dispose()
+    configuredCalendarRuntime = undefined
     setCalendarToolDeps(undefined)
     setSearchReleaseValueToolDeps(undefined)
-    return
+    return undefined
   }
   configuredRuntime = eventWatchRuntimeFromPlatformPorts(ports)
-  if (ports.productId !== undefined && ports.ipc !== undefined) {
-    configureEventWatchIpc({
-      productId: ports.productId,
-      ipc: ports.ipc,
-      ...(ports.dataDir === undefined ? {} : { dataDir: ports.dataDir }),
-      ...(ports.getAppLanguage === undefined ? {} : { getAppLanguage: ports.getAppLanguage }),
-      ...(ports.webSearch === undefined ? {} : { webSearch: ports.webSearch })
-    })
-  }
+  configuredCalendarRuntime?.dispose()
+  configuredCalendarRuntime = installEventWatchCalendarRuntime(ports)
+  return configuredCalendarRuntime
 }
 
 export function eventWatchRuntimeConfigured(): boolean {

@@ -6,15 +6,13 @@ import type { NotificationSubmitRequest } from '@platform/notifications'
 
 import type { ReleaseValueLookupHooks, ReleaseValueLookupSettingsView } from '../release-lookup/releaseValueLookupPort'
 
-type CalendarReadingsIntelligenceModule = Readonly<{
+/** 日历读侧装配依赖：跨域读走能力侧统一端口，不再拿产品 intelligenceModule 实例。 */
+export type CalendarReadingsDependencies = Readonly<{
   sourceProfileStore: Readonly<{ listProfiles: () => Promise<readonly Readonly<{ sourceId?: string; enabled?: boolean }>[]> }>
   sourceCredentials: Readonly<{ getByRef: (ref: string) => Promise<Readonly<{ apiKey?: string }> | null | undefined> }>
-  publicQueryService: Readonly<{
-    setMarketCalendarQuery: (input: any) => unknown
-    queryMacroEconomicCalendarMonth?: (input: any) => unknown
-  }>
-  marketAnalysisRuntime: Readonly<{ repository: Readonly<{ workLogWrites: Parameters<typeof wireCalendarBroadcastWorkLog>[0]['workLogWrites'] }> }>
-  dailyBriefingAiSettings: Readonly<{ getView: () => Promise<ReleaseValueLookupSettingsView> }>
+  queryMacroEconomicCalendarMonth?: (input: unknown) => unknown
+  workLogWrites: Parameters<typeof wireCalendarBroadcastWorkLog>[0]['workLogWrites']
+  getDailyBriefingSettingsView: () => Promise<ReleaseValueLookupSettingsView>
 }>
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '@capabilities/event-watch'
@@ -98,12 +96,12 @@ function officialSourceOverrideFor(metricKey: string, dataDir: string): Official
  * 3. 取证口只读、不碰库：落库仍由作业那一侧校验后写覆盖层（唯一写入口）。
  */
 function wireWebMetadataAnalyst(
-  intelligenceModule: Pick<CalendarReadingsIntelligenceModule, 'dailyBriefingAiSettings'>,
+  getSettingsView: () => Promise<ReleaseValueLookupSettingsView>,
   hooks: ReleaseValueLookupHooks | undefined
 ): WebMetadataAnalyst {
   const access = releaseSearchAccessFromHooks({
     hooks,
-    getSettingsView: () => intelligenceModule.dailyBriefingAiSettings.getView()
+    getSettingsView
   })
   return createWebMetadataAnalystFromSearch(access === undefined ? {} : {
     searchWeb: access.searchWeb,
@@ -125,7 +123,7 @@ export function wireCalendarReadings(input: Readonly<{
   database: DatabaseSync
   jobRuntime: JobRuntime
   calendarReminderSettings: CalendarReminderSettingsStore
-  intelligenceModule: CalendarReadingsIntelligenceModule
+  dependencies: CalendarReadingsDependencies
   dataDir: string
   hooks?: ReleaseValueLookupHooks
   submitNotification: (request: NotificationSubmitRequest) => Promise<unknown>
@@ -192,7 +190,7 @@ export function wireCalendarReadings(input: Readonly<{
   let dayNotesSourceEnabled = true
   const refreshDayNotesSourceEnabled = async () => {
     try {
-      const profiles = await input.intelligenceModule.sourceProfileStore.listProfiles()
+      const profiles = await input.dependencies.sourceProfileStore.listProfiles()
       dayNotesSourceEnabled = profiles.find((profile) => profile.sourceId === narwhalHolidaysPolicy.sourceId)?.enabled ?? true
     } catch {
       // 读档案失败不改变开关的已知值：把「读不到档案」当成「关掉了」，会把开着的源画成关掉。
@@ -206,7 +204,7 @@ export function wireCalendarReadings(input: Readonly<{
   let optionsExpirySourceEnabled = true
   const refreshOptionsExpirySourceEnabled = async () => {
     try {
-      const profiles = await input.intelligenceModule.sourceProfileStore.listProfiles()
+      const profiles = await input.dependencies.sourceProfileStore.listProfiles()
       optionsExpirySourceEnabled = profiles.find((profile) => profile.sourceId === optionsExpirySnapshotPolicy.sourceId)?.enabled ?? true
     } catch {
       // 读档案失败不改变已知值：把「读不到档案」当成「关掉了」，会把开着的源画成关掉。
@@ -316,18 +314,17 @@ export function wireCalendarReadings(input: Readonly<{
       })
     }
   }
-  input.intelligenceModule.publicQueryService.setMarketCalendarQuery(marketCalendarBinding)
-  // 能力公开读口（manifest `readPorts`）与产品旧查询面绑同一份月读口，统一端口路径取到的是同一数据。
+  // 能力公开读口（manifest `readPorts`）：月读口与官方日历月查询都从实际服务绑进来。
   configureEventWatchReadPorts({
     marketCalendarQuery: marketCalendarBinding,
-    ...(typeof input.intelligenceModule.publicQueryService.queryMacroEconomicCalendarMonth === 'function'
-      ? {
+    ...(input.dependencies.queryMacroEconomicCalendarMonth === undefined
+      ? {}
+      : {
           macroEconomicCalendarQuery: {
             queryMonth: (queryInput: unknown) =>
-              input.intelligenceModule.publicQueryService.queryMacroEconomicCalendarMonth!(queryInput) as never
+              input.dependencies.queryMacroEconomicCalendarMonth!(queryInput) as never
           }
-        }
-      : {})
+        })
   })
   // **休市表年度拉取**（R47 §4）：和上面三件作业同一处注册——日历自己的装配点。
   // 启用才注册；启动补拉一次（表新鲜时 0 请求，判据与计数在 runtime 里）。
@@ -342,8 +339,8 @@ export function wireCalendarReadings(input: Readonly<{
       return { status: response.status, body }
     },
     // 密钥与 Narwhal 日历同一条（挂在第一 feed 上）；这一层只借出口，不缓存。
-    readApiKey: async () => (await input.intelligenceModule.sourceCredentials.getByRef(narwhalCalendarCredentialRef))?.apiKey,
-    isSourceEnabled: async () => (await input.intelligenceModule.sourceProfileStore.listProfiles())
+    readApiKey: async () => (await input.dependencies.sourceCredentials.getByRef(narwhalCalendarCredentialRef))?.apiKey,
+    isSourceEnabled: async () => (await input.dependencies.sourceProfileStore.listProfiles())
       .find((profile) => profile.sourceId === narwhalHolidaysPolicy.sourceId)?.enabled ?? true,
     ...(input.log === undefined ? {} : { log: input.log }),
     announce: (message) => {
@@ -366,7 +363,7 @@ export function wireCalendarReadings(input: Readonly<{
   // 实时那一跳与启动对账在同一处装配：两处必须落在同一个 `work_key` 上（否则同一批两行）。
   const { log: broadcastLog, backfill: backfillBroadcastWorkLog } = wireCalendarBroadcastWorkLog({
     database: input.database,
-    workLogWrites: input.intelligenceModule.marketAnalysisRuntime.repository.workLogWrites
+    workLogWrites: input.dependencies.workLogWrites
   })
   // W5 启动对账：日历库里已经有行、殿上还缺的补一次（幂等；失败不影响日历）。
   try {
@@ -477,11 +474,11 @@ export function wireCalendarReadings(input: Readonly<{
    */
   const releaseValueLookup = createReleaseValueLookupFromHooks({
     hooks: input.hooks,
-    getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView(),
+    getSettingsView: () => input.dependencies.getDailyBriefingSettingsView(),
     // 「搜不到」三档解释的日志转发（字段只在 releaseValueSearchExplainLog 一处拼）。
     ...(input.log === undefined ? {} : { log: releaseValueSearchExplainLog(input.log) })
   })
-  const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule, input.hooks)
+  const webMetadataAnalyst = wireWebMetadataAnalyst(() => input.dependencies.getDailyBriefingSettingsView(), input.hooks)
 
   return Object.freeze({
     standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,

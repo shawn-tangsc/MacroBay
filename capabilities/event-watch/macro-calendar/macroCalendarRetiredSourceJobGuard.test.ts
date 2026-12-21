@@ -39,7 +39,6 @@ describe('已下线源的作业定义不再被引用', () => {
    * **多一处就红、少一处也红**——涨了说明有人又接上旧源，减了说明删源推进了，必须同笔改这份数。
    */
   const KNOWN_OFFENDERS = [
-    'products/market-intelligence/service/bootstrap.ts: refreshNarwhalCalendarTick',
     'capabilities/data-sources/audit/syncRunProjection.ts: refreshNarwhalCalendarTick',
     'capabilities/data-sources/audit/syncRunProjection.ts: refreshNarwhalCalendarSweep'
   ]

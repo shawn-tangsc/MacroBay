@@ -69,15 +69,12 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.analysisSessionSlots',
   'market-intelligence.archiveCompaction',
   'market-intelligence.assessChangedItems',
+  'market-intelligence.calendarReleaseAnalysis',
   // AI 解读的「补生成」作业已撤（用户 2026-12-15：「我不需要你补生成」）：
   // 自动解读改由「发布到点」那条链触发（播报那一拍），不再有独立作业——这一格里不该出现它。
-  'market-intelligence.calendar-event-reminder',
   // 下面两条是**HEAD 上已注册**、而这份快照当初漏登记的（2026-12-15 补）：
   // 快照的价值是「缺/多皆空」，不是「恰好我记得的那几条」。
-  'market-intelligence.refreshMacroCalendar.webEvidence',
-  'market-intelligence.calendar-integrity-audit',
   // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
-  'market-intelligence.calendarReleaseAnalysis',
   // market-watch 的周档与跨资产指数作业归能力 `runtime.configure`（平台生成装配注册），
   // 产品 bootstrap 不再注册它们，因此不在这份产品侧快照里。
   // 合约拥挤度落库（2026-12-07）：三个能力各一个每小时定义，读者关掉哪项就摘掉哪个。
@@ -85,7 +82,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.collect-futures-crowding-liquidation',
   'market-intelligence.collect-futures-crowding-ratio',
   'market-intelligence.collect-macro-market',
-  'market-intelligence.collect-policy-path',
   'market-intelligence.collect-realmarketapi-dxy',
   'market-intelligence.collectSource',
   // 每日宏观（2026-12-08 用户定）：辰龙每天 22:15Z 一次，UTC 日桶。
@@ -101,16 +97,10 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.recoverPendingRawRecords',
   'market-intelligence.reevaluateClusters',
   'market-intelligence.reevaluateSentimentScopes',
-  'market-intelligence.refreshBeaOfficialReleases',
-  'market-intelligence.refreshMacroCalendar',
   // 0xrouter 三路日历：每条 feed 一个定义（2026-11-16 接回装配；此前全仓没有生产调用点，
   // 所以「设置里打开了」并不等于「有作业在跑」）。
-  'market-intelligence.refreshMarketCalendar.central-bank-activities',
-  'market-intelligence.refreshMarketCalendar.economic-data',
-  'market-intelligence.refreshMarketCalendar.financial-events',
   // 休市表年度拉取（R47）：注册在日历读侧装配（`wiring/calendarReadings.ts`），
   // 启用才排期；漏登记＝这条作业第一次跑才会炸。
-  'market-intelligence.refreshNarwhalHolidays',
   'market-intelligence.refreshSentimentAggregates',
   'market-intelligence.reindex',
   'market-intelligence.replayWindow',
@@ -121,9 +111,10 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.sweepStalledAnalysisRuns',
   // 发布落地后的一次性同步（2026-11-25）：BEA 作业 `updated` 时入队，**不进调度表**
   // （一次性定义没有 `audience`）。不登记它，这条链路要等真机第一次发布才会被发现没接线。
-  'market-intelligence.syncLandedRelease',
   'market-intelligence.translateItems',
   'market-intelligence.verifyMarketAnalysisPredictions',
+  // event-watch 的 11 条日历作业与 macro-research 的政策路径作业已由能力运行时注册（端口 start），
+  // 产品 bootstrap 不再注册它们，因此不在这份产品侧快照里。
 ]
 
 beforeEach(() => {

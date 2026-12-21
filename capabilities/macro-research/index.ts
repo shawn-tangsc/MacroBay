@@ -108,6 +108,10 @@ export * from './analysis/manualRatesBrief'
 export * from './analysis/ustRatesProfile'
 export { macroResearchAnalysisHookContributions } from './analysis/hooks'
 export {
+  macroResearchSyncPolicyPathSchedules,
+  recordDragonHallWithConfiguredWriter
+} from './analysis/macroResearchRuntime'
+export {
   buildMacroResearchSnapshot,
   configureMacroResearchRuntime,
   type MacroResearchPlatformPorts,

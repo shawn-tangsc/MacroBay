@@ -1,6 +1,34 @@
 import { calendarOfficialFeedsProjectionPort } from '../application/officialCalendarAvailability'
 import { createCalendarReadPort, type MacroEconomicCalendarQuery } from './calendarReadPort'
 import type { MarketCalendarBinding } from '../macro-calendar/marketCalendarReadSurface'
+import type { MacroCalendarRepository } from '../macro-calendar/macroCalendarRepository'
+import type { MacroEconomicCalendarQueryService } from '../macro-calendar/macroEconomicCalendarQueryService'
+import type { PolicyPathFactStore } from '@capabilities/macro-research'
+import type { PolicyPathObservationStore } from '@capabilities/macro-research'
+import type { PolicyPathMarketLinkStore } from '@capabilities/macro-research'
+import type { ZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
+
+/** event-watch 日历后端对 macro-research 暴露的同进程句柄（政策路径存储与分析/查询共用同一个库句柄）。 */
+export type EventWatchCalendarBackendHandle = Readonly<{
+  repository: MacroCalendarRepository
+  policyPathFacts: PolicyPathFactStore
+  policyPathObservations: PolicyPathObservationStore
+  policyPathMarketLinks: PolicyPathMarketLinkStore
+  calendarQueryService: MacroEconomicCalendarQueryService
+  zodiacHallWriter: ZodiacHallWriter
+  /** 日历库句柄：情绪期权偏斜/到期快照与工作日志正文读取共用同一份连接。 */
+  database: import('node:sqlite').DatabaseSync
+  writeLayer: import('../macro-calendar/calendarStandardWriteLayer').CalendarStandardWriteLayer
+}>
+
+let boundCalendarBackend: EventWatchCalendarBackendHandle | undefined
+
+/** 日历运行时 `start()` 建好后端后绑定；`undefined` 只供用例/热重配清理。 */
+export function configureEventWatchCalendarBackend(
+  input: EventWatchCalendarBackendHandle | undefined
+): void {
+  boundCalendarBackend = input
+}
 
 /**
  * event-watch 的进程内公开读口（manifest `readPorts` 指向这里）。
@@ -42,5 +70,7 @@ export const eventWatchReadPorts = Object.freeze({
       boundRefreshNow === undefined
         ? Promise.resolve({ state: 'failed', failureCode: 'host-hook-missing' } as const)
         : boundRefreshNow(input)
-  })
+  }),
+  /** 政策路径（macro-research）与事件解读共用日历库，经此句柄取同一份存储。 */
+  calendarBackend: () => boundCalendarBackend
 })

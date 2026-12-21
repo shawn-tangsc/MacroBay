@@ -17,6 +17,7 @@ import { buildMacroAnalysisContext } from './macroSnapshotContext'
 import { configureMacroResearchIpc } from '../ipc/configureMacroResearchIpc'
 import type { ManualMacroReads } from '../jobs/manualMacroRead'
 import type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
+import { installMacroResearchRuntime, type MacroResearchRuntimeLifecycle } from './macroResearchRuntime'
 
 export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
 
@@ -33,6 +34,7 @@ export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroS
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
 
 let configuredRuntime: MacroResearchRuntimePorts | undefined
+let configuredMacroResearchLifecycle: MacroResearchRuntimeLifecycle | undefined
 
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
 export type MacroResearchPlatformPorts = Readonly<{
@@ -42,6 +44,9 @@ export type MacroResearchPlatformPorts = Readonly<{
   dataDir?: CapabilityRuntimePorts['dataDir']
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   readPorts?: CapabilityRuntimePorts['readPorts']
+  jobRuntime?: CapabilityRuntimePorts['jobRuntime']
+  platformFetch?: CapabilityRuntimePorts['platformFetch']
+  registerDisposer?: CapabilityRuntimePorts['registerDisposer']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   webEvidence?: CapabilityRuntimePorts['webEvidence']
   manualMacroReads?: ManualMacroReads
@@ -54,10 +59,14 @@ export type MacroResearchPlatformPorts = Readonly<{
  * 读口从 `ports.readPorts.get(...)` 取（event-watch / market-watch / funds-ledger / derivatives /
  * sentiment / intelligence / 本能力）；缺某个能力的读口时该域按不可用/缺口降级，不伪造数据。
  */
-export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | undefined): void {
+export function configureMacroResearchRuntime(
+  ports: MacroResearchPlatformPorts | undefined
+): MacroResearchRuntimeLifecycle | undefined {
   if (ports === undefined) {
     configuredRuntime = undefined
-    return
+    configuredMacroResearchLifecycle?.dispose()
+    configuredMacroResearchLifecycle = undefined
+    return undefined
   }
   configuredRuntime = macroResearchRuntimeFromPlatformPorts(ports)
   if (ports.productId !== undefined && ports.dataDir !== undefined && ports.ipc !== undefined) {
@@ -68,6 +77,9 @@ export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts 
       ...(ports.manualMacroReads === undefined ? {} : { manualMacroReads: ports.manualMacroReads })
     })
   }
+  configuredMacroResearchLifecycle?.dispose()
+  configuredMacroResearchLifecycle = installMacroResearchRuntime(ports)
+  return configuredMacroResearchLifecycle
 }
 
 export function macroResearchRuntimeConfigured(): boolean {

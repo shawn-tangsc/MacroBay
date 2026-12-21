@@ -357,6 +357,7 @@
 
 ## 仍留产品侧（与到期条件）
 
+- **统一运行时自足（2026-12-22）**：`configureEventWatchRuntime(ports)` 在 `start()` 里自建全部日历运行时——`createMacroCalendarScheduleBackend`、政策路径存储（供 macro-research 读口取用）、日历读侧 `wireCalendarReadings`、`wireZeroXRouterCalendarSchedule`、`macroCalendarJobs`/BEA/BLS/Narwhal 作业、提醒/重试/任务/日历 24+11/指标/oxDivision 共 41 条 IPC 与工具依赖（经 `ports.ipc.register`、`ports.jobRuntime`、`ports.dataDir`、`ports.readPorts`）。跨能力共享存储经 `ports.readPorts.get('intelligence')`（source profile / raw records / fetchText）与 `get('data-sources')`（凭据 / 治理队列）取同一份实例；日历库/政策路径存储经 `eventWatchReadPorts.calendarBackend()` 对 macro-research 暴露。`bootstrap.ts` 的日历后端、作业、IPC、`configureEventWatchIpc` 与 `macroCalendarOps` 构造已移除；产品侧只剩过渡适配：把事件日历/市场日历/宏观读口喂给旧 `intelligenceModule.publicQueryService`、给旧期权偏斜接日历库句柄、以及旧 `sourceEnableListeners` 转发本能力的开关回调（待旧查询面与旧分析读路径退场后一起删）。
 - **旧路径收口核对（2026-12-22）**：event-watch 已进 `platformCapabilities`，统一路径只走 `configureEventWatchRuntime(ports)`。产品 `service/bootstrap.ts` 仍有 legacy 调用待殿开发摘除：`createEnabledCalendarFeeds`/`createEnabledZeroXRouterFeeds`、`wireZeroXRouterCalendarSchedule`、`registerMacroEconomicCalendarIpc`、`configureEventWatchIpc`（剩余日历工具依赖绑定）、`scheduleHistoricalValueFill`（死 import）；这些调用摘掉后，能力包内 `registerMacroEconomicCalendarIpc` 与 `implementationExports.ts` 中只服务旧路径的导出同批删除。`wireCrossAsset` 的 `installBriefBackfill` 已交回 briefing：`briefingReadPorts.installBriefBackfill` 暴露给 market-watch 统一入口读取。
 
 | 留产品的部分 | 在哪 | 到期条件 |

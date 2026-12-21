@@ -132,6 +132,8 @@ export type IntelligenceSelfRuntime = Readonly<{
   /** 供装配层注册缓存/保留期时复用的同一份实例（不新建第二份）。 */
   translationService: ReturnType<typeof createIntelligenceTranslationService>
   rawRecordStore: ReturnType<typeof createRawRecordStore>
+  /** 带凭据的取文出口：日历/宏观能力经读口复用同一份 profile/credential 存储，不另建一套。 */
+  fetchText: (url: string, sourceId: string) => Promise<string>
 }>
 
 function newsSentimentReasonOf(error: unknown): NewsSentimentStorageReason {
@@ -513,6 +515,7 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
     },
     ipc,
     squareHotTopicsJob,
-    rawRecordStore
+    rawRecordStore,
+    fetchText
   }
 }
