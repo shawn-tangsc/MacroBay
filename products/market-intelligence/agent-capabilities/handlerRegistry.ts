@@ -17,7 +17,7 @@ import type {
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
-import { registerIntelligenceProductTools } from '../service/intelligence/product-tools/registerIntelligenceProductTools'
+import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import { handleConfigureCrossAssetInterface } from '@capabilities/market-watch'

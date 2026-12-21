@@ -1,11 +1,11 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { explainFigureTool, handleExplainFigure } from '@capabilities/intelligence'
 import { handleGetMarketAnalysisContext, setMarketAnalysisContextToolReader } from '@capabilities/market-watch'
-import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
+import { buildMarketAnalysisContext } from '../service/intelligence/public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
 import type {
   EvidenceExcerptQueryInput,

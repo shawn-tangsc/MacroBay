@@ -4,7 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import { ProductAgentToolRegistry } from '@platform/ai/product-tools/ProductAgentToolRegistry'
 
-import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
+import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 import { registerIntelligenceProductTools } from './registerIntelligenceProductTools'
 
 const CONTEXT_HANDLER_ID = 'market-intelligence.get-market-analysis-context'

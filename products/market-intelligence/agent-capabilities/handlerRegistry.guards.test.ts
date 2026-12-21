@@ -5,9 +5,9 @@ import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-t
 
 const fixture = vi.hoisted(() => ({ adaptersAvailable: true, forceUnguarded: false }))
 
-vi.mock('../service/intelligence/product-tools/registerIntelligenceProductTools', async (importOriginal) => {
+vi.mock('../product-tools/registerIntelligenceProductTools', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../service/intelligence/product-tools/registerIntelligenceProductTools')>()
+    await importOriginal<typeof import('../product-tools/registerIntelligenceProductTools')>()
   return {
     registerIntelligenceProductTools: (
       register: Parameters<typeof actual.registerIntelligenceProductTools>[0],
