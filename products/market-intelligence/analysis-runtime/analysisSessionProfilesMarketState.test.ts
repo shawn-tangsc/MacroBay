@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../catalogs/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
 import { marketStateProfile } from '../catalogs/agentRoleCatalog'
 
 /**

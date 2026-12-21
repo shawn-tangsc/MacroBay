@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { marketStateProfile } from '../catalogs/agentRoleCatalog'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
 import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
 import { parseSessionChip } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
 import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
-import { runSessionOpenDialogueForRun } from './analysisSessionDialogueExecution'
+import { runSessionOpenDialogueForRun } from '../catalogs/analysisSessionDialogueExecution'
 import { marketStateWeeklyProfile } from '@capabilities/market-watch'
 
 /**

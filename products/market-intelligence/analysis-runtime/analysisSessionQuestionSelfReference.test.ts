@@ -74,7 +74,7 @@ describe('运行时代码拼出来的句子也不许自指', () => {
       .join('\n')
 
   it('dialogue run and record never emit 「这一问」 in code, only in comments', () => {
-    for (const file of ['../../../platform/ai/analysis-run/run/sessionDialogueRun.ts', 'analysisSessionDialogueRecord.ts']) {
+    for (const file of ['../../../platform/ai/analysis-run/run/sessionDialogueRun.ts', '../catalogs/analysisSessionDialogueRecord.ts']) {
       expect(sourceOf(file), file).not.toMatch(/这一问/u)
     }
   })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { sessionProfileOf } from '../catalogs/agentRoleCatalog'
-import { PROFILE_SECTION_KEYS, dialogueRecordOf } from './analysisSessionDialogueRecord'
-import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
+import { PROFILE_SECTION_KEYS, dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
+import type { SessionDialogueOutcome } from '../catalogs/analysisSessionDialogueExecution'
 
 /**
  * 「四段齐全」是**所有分析档的输出契约**（用户 2026-12-07 定：手动/自动都是四段，

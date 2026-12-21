@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MARKET_STATE_WEEKLY_QUESTIONS } from '@capabilities/market-watch'
 import { marketStateWeeklyProfile } from '@capabilities/market-watch'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
 
 /**
  * 周档读数的清单（2026-12-14 真机 `mi-ar-3dede523`）。

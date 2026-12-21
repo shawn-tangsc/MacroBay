@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../catalogs/analysisSessionDialogueExecution'
+import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
 import { fearGreedProfile, marketStateProfile, positioningProfile } from '../catalogs/agentRoleCatalog'
 
 /**
@@ -147,7 +147,7 @@ describe('手动运行不交代「为什么跑」', () => {
     // 反向探针（2026-12-07 真机那条的来源）：把常量加回 `triggerBriefGap` 的 manual 分支，这条必须红。
     // 行为断言管不到它——那一支今天没有生产调用点（手动运行走 `manualRatesBrief`），
     // 常量躺着就是给下一个人一个「照着接就能用」的陷阱，所以按**源码里不许出现**钉住。
-    const source = readFileSync(new URL('./analysisSessionDialogueExecution.ts', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../catalogs/analysisSessionDialogueExecution.ts', import.meta.url), 'utf8')
     for (const constant of ['这次是你手动点的', 'no rule fired just now', '到点自动跑的一次']) {
       expect(source, `执行层仍硬拼「${constant}」`).not.toContain(constant)
     }

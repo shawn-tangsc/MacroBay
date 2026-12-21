@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { dragonGapCodes } from '@capabilities/macro-research'
 import { calendarEventProfile } from '@capabilities/event-watch/browser'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
 
 /**
  * 产品对话记录把能力辰龙六段写入摘要的集成断言；纯能力六段/结构化量用例已迁回
