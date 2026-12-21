@@ -1,20 +1,22 @@
 import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 import { createPortal } from 'react-dom'
 
-import type { productText } from '../../shared/i18n/productText'
-import type { CellReadDecision } from './dashboardCellEnabled'
-import { dashboardCellId } from './dashboardCellEnabled'
-import { ClockCard } from '@capabilities/event-watch/ui'
-import { buildClockCardModel } from '@capabilities/event-watch/ui'
-import { clockScheduleMetrics } from '@capabilities/event-watch/ui'
-import { clockCardText } from '@capabilities/event-watch/ui'
-import { useClockCalendarWindow } from '@capabilities/event-watch/ui'
-import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
+import { dashboardCellId, type CellReadDecision } from '@capabilities/data-sources/ui'
 import { metricConceptOf } from '@capabilities/macro-research/browser'
+import { ClockCard } from './ClockCard'
+import { buildClockCardModel } from './clockCardModel'
+import { clockScheduleMetrics } from './clockScheduleMetrics'
+import { clockCardText } from './clockCardText'
+import { useClockCalendarWindow } from './useUpcomingStructureDays'
+import type { MarketCalendarMonthRead } from '../calendar/readMarketCalendarMonth'
 
-type DashboardText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']
 /** 这里只用到政策路径那几句文案；收窄到用到的部分，免得为了它把整份看板文案传进来。 */
-type PolicyPathCopy = DashboardText['policyPath']
+export type ClockPolicyPathCopy = Readonly<{
+  dependencySourceOff: string
+  bothCellsOff: string
+  fedCellOff: string
+  probabilityCellOff: string
+}>
 type ClockSourceEvent = Readonly<{ at: string; measureKeys?: readonly string[] }>
 type ClockFact = Parameters<typeof clockScheduleMetrics>[0]['facts'][number]
 
@@ -32,7 +34,7 @@ export function ClockCardSlot({
   probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, slot, readCalendarMonth
 }: Readonly<{
   locale: 'zh-CN' | 'en-US'
-  text: Readonly<{ policyPath: PolicyPathCopy }>
+  text: Readonly<{ policyPath: ClockPolicyPathCopy }>
   /** 显示时区的「今天」（`YYYY-MM-DD`）。 */
   today: string
   /** 此刻的 ISO 时刻：中央 ±24 小时窗口按它算（与 `today` 取自同一次）。 */
@@ -122,7 +124,7 @@ function SlotHost({ slot, children }: { slot?: HTMLDivElement | null; children: 
  * 单格没开时动作**落到那一格**，不退化成「打开设置首页」。
  */
 export function policyPresentation(input: Readonly<{
-  text: Readonly<{ policyPath: PolicyPathCopy }>
+  text: Readonly<{ policyPath: ClockPolicyPathCopy }>
   probability: CellReadDecision
   fed: CellReadDecision
   unavailable: boolean

@@ -1,6 +1,6 @@
 import { helpTrigger } from '@platform/ui/components/popover'
 
-import type { HolidayDayStatusCopy } from '@capabilities/event-watch/ui'
+import type { HolidayDayStatusCopy } from './holidayDayStatusCopy'
 
 /**
  * 当日列表上方**那一句**「这一天是什么日子」（休市 / 半日市 / 延后开市 / 联邦假日）。

@@ -5,7 +5,7 @@
  * 纯声明、没有任何运行时依赖——搬家不改行为，改的人也不用在 480 行里翻自己的那一行。
  */
 import type { SettingsHubEntryId } from '@capabilities/settings-hub/ui'
-import type { CellEnabledIo } from './dashboardCellEnabled'
+import type { CellEnabledIo } from '@capabilities/data-sources/ui'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import type { createCrossAssetObservationClient } from '@capabilities/market-watch/ui'
 import type { DashboardFeedStatusClient } from '@capabilities/market-watch/ui'

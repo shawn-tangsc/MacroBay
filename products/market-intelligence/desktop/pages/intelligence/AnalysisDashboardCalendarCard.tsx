@@ -12,7 +12,8 @@ import { formatReadableAnalysisValue, readableAnalysisName } from '@capabilities
 import { crossAssetSignedValue } from '@capabilities/market-watch/ui'
 import { formatDashboardNotional } from '@capabilities/derivatives/ui'
 import type { CalendarCardFormat } from '@capabilities/event-watch/ui'
-import { useDataChangeRevision } from './useDataChangeRevision'
+import { useDataChangeRevision } from '@capabilities/data-sources/ui'
+import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 
 const calendarCardDataRuntime = createCalendarCardDataRuntime({
   official: macroEconomicCalendarClient,
@@ -37,7 +38,7 @@ export function AnalysisDashboardCalendarCard({ asOf, locale, readReaction, text
   onSelectEvent: (eventKey: string, label: string, month: string) => void
 }>): ReactElement {
   const resolveText = useProductTextKey()
-  const revision = useDataChangeRevision({ panel: 'economic-calendar' })
+  const revision = useDataChangeRevision({ productId: analysisWorkspacePolicy.productId, panel: 'economic-calendar' })
   return <CapabilityAnalysisDashboardCalendarCard
     asOf={asOf}
     locale={locale}

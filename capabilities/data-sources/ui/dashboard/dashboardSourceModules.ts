@@ -13,8 +13,6 @@
  * - 一个源被多个模块用就**在每个模块下各出现一次**（读者按模块找源）。
  * - 格 id 统一由 `cellIdOf` 算，别处不拼字符串。
  */
-import type { MarketFactId } from '@capabilities/briefing/browser'
-
 export type DashboardCell = Readonly<{
   /** 格名（读数格叫法，取自冻结文档 §1/§3）；`''` = 这一行不写格名、只列源名。 */
   label: string
@@ -29,7 +27,8 @@ export type DashboardCell = Readonly<{
    * 这一格要的是哪个**事实**。声明了它，供数源就由 `resolveFactSource` 现算——换源只改注册表，
    * 不改这里；`cellKey` 仍是格的身份，换源不会让读者对 `capital:etf` 的开关失效。
    */
-  fact?: MarketFactId
+  /** 这一格要的是哪个事实（由解析侧按源注册表解析；这里是事实键字符串）。 */
+  fact?: string
   /** 这一行是主源的备用回落（格名写成「美元（备用）」这种）。 */
   fallback?: boolean
   /**
@@ -85,7 +84,7 @@ const CELL_SLUGS: Readonly<Record<string, string>> = {
 function moduleOf(
   id: string,
   labelKey: string,
-  rows: ReadonlyArray<readonly [string, string, boolean?, string?, MarketFactId?, boolean?]>
+  rows: ReadonlyArray<readonly [string, string, boolean?, string?, string?, boolean?]>
 ): DashboardSourceModule {
   const cells: DashboardCell[] = rows.map(([label, sourceId, fallback, explicitKey, fact, onDemand]) => ({
     label,

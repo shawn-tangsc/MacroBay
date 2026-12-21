@@ -1,13 +1,26 @@
-import '@products/market-intelligence/desktop/main/agentHallPorts'
 import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { validateAnalysisModelOutput } from '@capabilities/market-open'
-import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
+import { validateAnalysisModelOutput } from './analysisOutputValidator'
+import {
+  createMarketAnalysisRepository,
+  registerMarketAnalysisRepositoryExtension
+} from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { sanitizeSummary } from '@platform/ai/analysis-run/read/marketAnalysisTimelineSanitizers'
+
+// 这条守卫只需要平台分析库的写读链路；仓库扩展用最小桩，避免把产品装配拉进能力测试。
+registerMarketAnalysisRepositoryExtension({
+  signalEvidence: {},
+  rewriteRefusedError: () => new Error('section-guard-stub'),
+  triggerPolicy: {
+    moduleIdOfTriggerKey: () => undefined,
+    mismatchError: 'section-guard-stub',
+    analysisRunLineOf: () => 'market'
+  }
+})
 
 /**
  * **体系守卫**：模型输出每一段的「这一段认哪些键」，写入侧判据与渲染侧校验器读同一份

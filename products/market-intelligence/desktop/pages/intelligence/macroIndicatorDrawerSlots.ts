@@ -33,14 +33,14 @@ import {
   useUnmappedMonthObservations as useCapabilityUnmappedMonthObservations,
   type EconomicCalendarText
 } from '@capabilities/event-watch/ui'
-import { DayStatusRows } from './DayStatusRows'
+import { DayStatusRows } from '@capabilities/event-watch/ui'
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { OxDivisionBlock as ProductOxDivisionBlock } from './OxDivisionBlock'
 import { useCalendarDrawerPosition } from '@capabilities/event-watch/ui'
 import { resolveProductTextKey, useProductTextKey } from '../../shared/i18n/productTextKey'
 import { useAnalysisConclusionSendReadiness } from '@platform/ai/analysis-run/ui/useAnalysisConclusionSendReadiness'
 import { productText } from '../../shared/i18n/productText'
-import { holidayMarkersCopy } from './macroIndicatorDrawerText'
+import { holidayMarkersCopy } from './cryptoDashboardText'
 import { optionsExpiryCopyForDay } from '@capabilities/event-watch/ui'
 import {
   optionsExpiryTierCopy,

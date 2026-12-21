@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
 
-import type { PanelId } from '@capabilities/data-sources'
+import type { PanelId } from '../application/providerRegistryTypes'
 import {
   subscribeIntelligenceDataChanged,
   type IntelligenceDataChangedPayload,
@@ -24,13 +24,15 @@ export const dataChangeFallbackIntervalMs = 5 * 60_000
  * - 兜底 5 分钟一轮，只在页面可见时走。
  */
 export function useDataChangeRevision(input: Readonly<{
+  /** 事件通道按当前产品绑定，由调用方注入；能力层不写死产品 id。 */
+  productId: string
   panel: PanelId
   /** 用例注入的订阅口；真实宿主走产品事件通道。 */
   subscribe?: ProductEventSubscribe
 }>): number {
   const [revision, setRevision] = useState(0)
   const bump = useCallback(() => { setRevision(current => current + 1) }, [])
-  const { panel, subscribe } = input
+  const { panel, productId, subscribe } = input
   /**
    * **看不见就不重读**（2026-12-12 用户报「打开 AI 页很卡」）。
    *
@@ -48,10 +50,10 @@ export function useDataChangeRevision(input: Readonly<{
 
   /** 产品事件通道由产品侧按自己的产品 id 绑定；能力包只认事件名与载荷形状。 */
   const subscribeEvent = useCallback<IntelligenceDataChangedSubscribe>((event, listener) => {
-    if (subscribe !== undefined) return subscribe('market-intelligence', event, listener)
+    if (subscribe !== undefined) return subscribe(productId, event, listener)
     const products = typeof window === 'undefined' ? undefined : window.platform?.products
-    return typeof products?.onEvent === 'function' ? products.onEvent('market-intelligence', event, listener) : () => {}
-  }, [subscribe])
+    return typeof products?.onEvent === 'function' ? products.onEvent(productId, event, listener) : () => {}
+  }, [productId, subscribe])
 
   useEffect(() => subscribeIntelligenceDataChanged((payload: IntelligenceDataChangedPayload) => {
     if (!payload.panels.includes(panel)) return

@@ -26,6 +26,7 @@ import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
 import { moduleSignalClient } from '../../shared/analysisClients'
+import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 
 import { projectPositioningCells, useDashboardFundingRateHistory } from '@capabilities/derivatives/ui'
 import { useDashboardFeedStatus } from '@capabilities/market-watch/ui'
@@ -37,10 +38,15 @@ import {
   resolveDashboardReadGates,
   selectedDollarSourceId,
   useDashboardCellEnabled,
+  useDataChangeRevision,
+  cellOffFor,
+  firstDisabledQuotesCellKey,
+  quoteRowPresentation,
+  quotesRowLabelCell,
   type CellEnabledIo,
   type CellReadDecision,
   type SourceEnabledMap
-} from './dashboardCellEnabled'
+} from '@capabilities/data-sources/ui'
 
 import './cryptoDashboard.css'
 import { CrossAssetObservationPanel } from '@capabilities/market-watch/ui'
@@ -67,16 +73,12 @@ import { createPortal } from 'react-dom'
 import { MacroIndicatorDrawer, type CalendarDrawerRequest } from '@capabilities/macro-research/ui'
 import { macroIndicatorDrawerSlots } from './macroIndicatorDrawerSlots'
 import { useCurveReleaseEvents, useDashboardEconomicCalendar } from '@capabilities/event-watch/ui'
-import { DashboardMacroRow } from './DashboardMacroRow'
+import { DashboardMacroRow, useMacroIndicatorFacts } from '@capabilities/macro-research/ui'
 import { SentimentOptionsCard, intelligenceSentimentOptionsCardClient, useDashboardSentimentOptionsCard, type IntelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/ui'
 import { cardZodiacIdentityFor } from '@platform/ai/analysis-run/ui/cardZodiacIdentity'
 import { useCoalescedRevision } from './useCoalescedRevision'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { usePolicyPathReading } from '@capabilities/macro-research/ui'
-import { useMacroIndicatorFacts } from './useMacroIndicatorFacts'
-import { cellOffFor } from './dashboardCellOff'
-import { firstDisabledQuotesCellKey, quoteRowPresentation, quotesRowLabelCell } from './dashboardQuotesRows'
-import { useDataChangeRevision } from './useDataChangeRevision'
 import { SettingsHubMount } from './SettingsHubMount'
 import { dashboardCrossAssetText, type CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
@@ -108,7 +110,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
    * （保留旧值、不置 loading、失败沿用上一次）。卡片不订阅，也不写「我依赖哪些源」的映射——
    * 那层换算在发射端按来源注册表做。
    */
-  const dataRevision = useDataChangeRevision({ panel: 'dashboard' })
+  const dataRevision = useDataChangeRevision({ productId: analysisWorkspacePolicy.productId, panel: 'dashboard' })
   /** 只有这张卡吃的合并 revision：5 秒合并、30 秒上限、隐藏不发、回前台补一次；共用源不动。 */
   const cardRevision = useCoalescedRevision(dataRevision)
   const readGates = resolveDashboardReadGates(cellState.cells)
@@ -169,7 +171,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
     sourceName: (sourceId) => resolveProductKey(`settings.intelligenceSources.sourceNames.${sourceId}`)
   })
   const firstDisabledQuotesCell = firstDisabledQuotesCellKey(rowStates)
-  const calendarRevision = useDataChangeRevision({ panel: 'economic-calendar' })
+  const calendarRevision = useDataChangeRevision({ productId: analysisWorkspacePolicy.productId, panel: 'economic-calendar' })
   const calendarState = useDashboardEconomicCalendar({ client, now, revision: calendarRevision })
   const timeZone = useShellTimeZone()
   /**

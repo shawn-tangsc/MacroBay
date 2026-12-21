@@ -2,9 +2,12 @@ import type { ReactNode, Ref } from 'react'
 import { X } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { drawerSlidePercent } from '@capabilities/briefing/ui'
-import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
-import type { SideLayerSlot } from './sideLayerOrder'
+import { drawerSlidePercent } from '../page/analysisDrawerDrag'
+
+/** 分析抽屉的宽/窄形态（与页面布局的同一组字面量）。 */
+export type AnalysisDrawerTier = 'side' | 'full'
+/** 自绘层槽位：后开的那层拿 `above`。 */
+export type AnalysisDrawerLayerSlot = 'above' | 'below'
 
 /**
  * 窄档右缘那张抽屉（最新 AI 结论 + 重点舆情）：**只负责画**。
@@ -41,7 +44,7 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, heade
   edge: 'left' | 'right'
   gripRef: Ref<HTMLButtonElement>
   /** 这一层在这屏里的槽位：后开的那层拿 `above`（槽位与数字都在样式表一处，见 `sideLayerOrder.ts`）。 */
-  layerSlot: SideLayerSlot
+  layerSlot: AnalysisDrawerLayerSlot
   newsHostRef: (node: HTMLDivElement | null) => void
   /** 跟手位移（px），0 = 合上。 */
   offset: number
@@ -54,7 +57,7 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, heade
   settling: boolean
   text: Readonly<{ openAnalysisDrawer: string; analysisDrawerTitle: string }>
   /** 并排档（看板让位不了、仍可读）还是整幅档（模态）。 */
-  tier: MarketAnalysisDrawerTier
+  tier: AnalysisDrawerTier
   /** 抽屉宽（并排 454、整幅页宽）：位移百分比按它算。 */
   width: number
   /**

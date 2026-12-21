@@ -7,6 +7,7 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
 import {
   DATA_SOURCES_SOURCE_ROWS,
+  DASHBOARD_SOURCE_MODULES,
   intelligenceSourcesClient,
   isNetworkConnectionFailure,
   setSourceEnabled,
@@ -15,7 +16,6 @@ import {
 import { testSourceConnectionWithCalendarProbe } from '@capabilities/settings-hub/ui'
 import { openProxySettings } from '../../shared/navigation/productShellNavigation'
 import { calendarFeedRegistry } from '@capabilities/event-watch/browser'
-import { DASHBOARD_SOURCE_MODULES } from './dashboardSourceModules'
 
 /**
  * 产品侧对**站点级数据源配置界面**的端口实现（挂载处注入）。

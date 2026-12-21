@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import type { MacroIndicatorCardFact } from '@capabilities/event-watch/browser'
+import { macroIndicatorClient } from '@capabilities/event-watch/ui'
 
 export type MacroIndicatorFactsReadResult =
   | Readonly<{ state: 'available'; asOf: string; facts: readonly MacroIndicatorCardFact[] }>
@@ -18,7 +19,11 @@ export type MacroIndicatorFactsClient = Readonly<{
  * 读失败保留上一次成功的结果（不把有数的卡擦成空白）；一次都没读成功时由宿主把
  * `cardFactsUnreadable` 传给抽屉，卡上写「暂时读不到」，不写「未提供」。
  */
-export function useMacroIndicatorFacts(client: MacroIndicatorFactsClient, enabled: boolean, revision?: number): Readonly<{
+export function useMacroIndicatorFacts(
+  enabled: boolean,
+  revision?: number,
+  client: MacroIndicatorFactsClient = macroIndicatorClient
+): Readonly<{
   result?: MacroIndicatorFactsReadResult
   reload: () => void
 }> {

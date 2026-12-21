@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
-import { dashboardCellId, QUOTES_STATUS_ROW_CELLS, resetDashboardCellEnabledCacheForTests, useDashboardCellEnabled, type CellEnabledIo } from './dashboardCellEnabled'
+import { dashboardCellId, QUOTES_STATUS_ROW_CELLS, resetDashboardCellEnabledCacheForTests, useDashboardCellEnabled, type CellEnabledIo } from '@capabilities/data-sources/ui'
 import { notifySettingsRevision } from '@capabilities/data-sources/ui'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 

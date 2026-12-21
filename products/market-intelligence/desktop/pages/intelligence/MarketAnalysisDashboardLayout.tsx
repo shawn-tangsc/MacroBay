@@ -14,9 +14,11 @@ import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSent
 import { AnalysisHallNode } from './AnalysisHallNode'
 import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
 import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from '@capabilities/briefing/ui'
-import { useAnalysisDrawerDrag } from './useAnalysisDrawerDrag'
-import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
-import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'
+import {
+  AnalysisDrawerSurface,
+  useAnalysisDrawerDrag,
+  useAnalysisDrawerWheel
+} from '@capabilities/briefing/ui'
 import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
 import type { CrossAssetEventLine } from '@capabilities/market-watch/ui'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from '@capabilities/event-watch/ui'

@@ -9,8 +9,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
-import { cellOffLabel } from '../../../pages/intelligence/dashboardCellOff'
-import { decideCellRead } from '../../../pages/intelligence/dashboardCellEnabled'
+import { cellOffLabel, decideCellRead } from '@capabilities/data-sources/ui'
 import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from '@capabilities/funds-ledger/ui'
 import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
 

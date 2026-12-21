@@ -1,13 +1,17 @@
-import type { PolicyPathReading } from '@capabilities/macro-research'
-import type { productText } from '../../shared/i18n/productText'
-import type { CellReadDecision } from './dashboardCellEnabled'
+import type { CellReadDecision } from '@platform/contracts/cellReadDecision'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { calendarDisplayDate } from '@capabilities/event-watch/ui'
-import { ClockCardSlot } from './ClockCardSlot'
-import { clockCardGeometry } from '@capabilities/event-watch/ui'
-import { ExpectationPanel, type ExpectationSeriesEvent } from '@capabilities/macro-research/ui'
+import {
+  calendarDisplayDate,
+  ClockCardSlot,
+  clockCardGeometry,
+  type ClockPolicyPathCopy
+} from '@capabilities/event-watch/ui'
+import type { PolicyPathReading } from '../../policy-path/policyPathQueryService'
+import type { PolicyPathCardText } from '../policy-path/PolicyPathCard'
+import { ExpectationPanel } from '../expectation/ExpectationPanel'
+import type { ExpectationSeriesEvent } from '../expectation/useExpectationSeries'
 
-type DashboardText = Readonly<{ policyPath: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']['policyPath'] }>
+type DashboardText = Readonly<{ policyPath: PolicyPathCardText & ClockPolicyPathCopy }>
 
 /**
  * 看板左栏顶部那一排（用户 2026-11-15）：钟表卡 + 利率数学期望。

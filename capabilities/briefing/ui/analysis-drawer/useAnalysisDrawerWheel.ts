@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { wheelGesture, type WheelSession } from '@capabilities/briefing/ui'
+import { wheelGesture, type WheelSession } from '../page/analysisDrawerDrag'
 
 /**
  * 触摸板两指横向滑：往左滑弹出右侧抽屉，开着时反向滑收起。

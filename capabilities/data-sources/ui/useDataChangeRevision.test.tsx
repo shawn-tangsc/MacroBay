@@ -34,7 +34,7 @@ async function render(panel: 'dashboard' | 'economic-calendar', options: { activ
   let rounds = 0
 
   function Probe(): null {
-    const revision = useDataChangeRevision({ panel, subscribe })
+    const revision = useDataChangeRevision({ productId: 'fixture-product', panel, subscribe })
     const seen = useRef(revision)
     useEffect(() => {
       // 首次挂载不算一轮重读：与各读口「首读」和「后台重读」的区分一致。
@@ -120,7 +120,7 @@ describe('useDataChangeRevision', () => {
     }
     let rounds = 0
     function Probe(): null {
-      const revision = useDataChangeRevision({ panel: 'dashboard', subscribe })
+      const revision = useDataChangeRevision({ productId: 'fixture-product', panel: 'dashboard', subscribe })
       const seen = useRef(revision)
       useEffect(() => {
         if (seen.current === revision) return

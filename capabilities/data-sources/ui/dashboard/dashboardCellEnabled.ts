@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { CrossAssetStatusId } from '@capabilities/market-watch/ui'
-import { DASHBOARD_SOURCE_MODULES, cellIdOf } from '../../settings/intelligence-sources/dashboardSourceModules'
-import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
+import type { CellReadDecision } from '@platform/contracts/cellReadDecision'
+import { subscribeSettingsRevision } from '../events/settingsRevision'
+import { DASHBOARD_SOURCE_MODULES, cellIdOf } from './dashboardSourceModules'
 
 /**
  * 看板按「格级启用」读不读、画不画。
@@ -37,7 +37,10 @@ export function dashboardCellId(moduleId: string, cellKey: string): string {
  * 一行可能有两个格：美元 / 黄金各有主源与备用源，两格同属一行——**任一启用**就算这行在读。
  * `realRate` 与 `10Y` 同读 FRED 那一份快照，所以共用 `quotes:ust10y`。
  */
-export const QUOTES_STATUS_ROW_CELLS: Readonly<Record<CrossAssetStatusId, readonly string[]>> = Object.freeze({
+/** 行情状态表的行 id（与 market-watch 的跨资产/宏观行同一组字面量；data-sources 不反向 import 能力包）。 */
+export type DashboardQuotesStatusId = 'index' | 'btc' | 'eth' | 'dxy' | 'gold'
+
+export const QUOTES_STATUS_ROW_CELLS: Readonly<Record<DashboardQuotesStatusId, readonly string[]>> = Object.freeze({
   index: [dashboardCellId('quotes', 'ndx')],
   btc: [dashboardCellId('quotes', 'btc')],
   eth: [dashboardCellId('quotes', 'eth')],
@@ -112,9 +115,6 @@ export type SourceEnabledMap = Readonly<Record<string, boolean>>
  * - `source-disabled`：选中的源被停用 → **数据未被启用**；
  * - `source-unknown`：源状态读不到 → **暂时读不到**（不许默认成启用）。
  */
-/** 决策形状归共享契约（一侧定义、多处读）；这里只保留判定函数与格表。 */
-import type { CellReadDecision } from '@capabilities/shared-contracts'
-
 export type { CellReadDecision }
 
 export function decideCellRead(input: Readonly<{
@@ -149,7 +149,7 @@ export function isAnyCellEnabled(cells: Readonly<Record<string, boolean>>, cellI
 
 export type DashboardReadGates = Readonly<{
   /** 不画的行（不是画 0、不是占位）：交给市场状态表按 id 过滤。 */
-  hiddenStatusRows: readonly CrossAssetStatusId[]
+  hiddenStatusRows: readonly DashboardQuotesStatusId[]
   /** 这一路读还有没有任何一格要看；没有就不发请求。 */
   crossAsset: boolean
   macroMarket: boolean
@@ -161,8 +161,8 @@ export type DashboardReadGates = Readonly<{
 }>
 
 export function resolveDashboardReadGates(cells: Readonly<Record<string, boolean>>): DashboardReadGates {
-  const rowEnabled = (row: CrossAssetStatusId): boolean => isAnyCellEnabled(cells, QUOTES_STATUS_ROW_CELLS[row])
-  const rows = Object.keys(QUOTES_STATUS_ROW_CELLS) as CrossAssetStatusId[]
+  const rowEnabled = (row: DashboardQuotesStatusId): boolean => isAnyCellEnabled(cells, QUOTES_STATUS_ROW_CELLS[row])
+  const rows = Object.keys(QUOTES_STATUS_ROW_CELLS) as DashboardQuotesStatusId[]
   return {
     hiddenStatusRows: rows.filter((row) => !rowEnabled(row)),
     // 图表与三行同读一份跨资产快照：三格都关掉才停这一路。
