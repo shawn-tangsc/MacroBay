@@ -210,109 +210,10 @@ describe('publicQueryService hindsight regressions', () => {
     expect(await service.queryCrossAssetSnapshot({ range: '1h', asOf: AS_OF, knowledgeAt: AS_OF })).toBeUndefined()
   })
 
-  it('reads the macro history through one late-bound reader, and fails closed when it is unwired', () => {
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createIntelligencePipeline({ rawRecordStore: createRawRecordStore() }), listSourceDefinitions: () => []
-    })
 
-    // Unwired is "no historical answer exists in this build", not an empty store.
-    expect(service.queryMacroHistoryAsOf({ series: 'dxy', asOf: AS_OF })).toBeUndefined()
 
-    const read = vi.fn(() => ({
-      state: 'unavailable' as const, series: 'dxy', asOf: AS_OF,
-      gapCode: 'historical-as-of-unavailable' as const, detail: 'the store holds no point at or before this instant.'
-    }))
-    service.setMacroHistoryAsOfQuery({ read })
-    expect(service.queryMacroHistoryAsOf({ series: 'dxy', asOf: AS_OF }))
-      .toMatchObject({ state: 'unavailable', gapCode: 'historical-as-of-unavailable' })
-    expect(read).toHaveBeenCalledWith({ series: 'dxy', asOf: AS_OF })
 
-    service.setMacroHistoryAsOfQuery({ read: () => { throw new Error('store down') } })
-    expect(service.queryMacroHistoryAsOf({ series: 'gold', asOf: AS_OF })).toBeUndefined()
-  })
 
-  it('does not return events whose detectedAt is after asOf even when publishedAt is earlier', async () => {
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createMockPipeline({
-        items: [item()],
-        impacts: [],
-        aggregates: []
-      }),
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
-
-    const result = await service.queryRelatedEvents({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' }
-    })
-
-    expect(result.data.events).toHaveLength(0)
-    expect(result.caveats).not.toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.eventDetectedAfterActionTime)
-  })
-
-  it('returns visible events without impacts when impact is computed after asOf', async () => {
-    const visibleItem = item({
-      itemId: 'item-visible',
-      detectedAt: '2026-07-08T10:00:00.000Z',
-      publishedAt: '2026-07-08T09:30:00.000Z'
-    })
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createMockPipeline({
-        items: [visibleItem],
-        impacts: [impact({ itemId: 'item-visible', createdAt: '2026-07-08T11:00:00.000Z' })],
-        aggregates: []
-      }),
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
-
-    const result = await service.queryRelatedEvents({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' }
-    })
-
-    expect(result.data.events).toHaveLength(1)
-    expect(result.data.events[0]?.impacts).toHaveLength(0)
-    expect(result.data.events[0]?.caveats).toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.impactNotComputedAsOf)
-  })
-
-  it('returns unknown sentiment instead of neutral zero when no aggregate is visible asOf', async () => {
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createMockPipeline({
-        aggregates: [aggregate({ updatedAt: '2026-07-08T11:00:00.000Z' })]
-      }),
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
-
-    const result = await service.querySentimentSnapshot({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' }
-    })
-
-    expect(result.data.status).toBe('unknown')
-    expect(result.data.score).toBeUndefined()
-    expect(result.caveats).toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.sentimentNotComputedAsOf)
-  })
-
-  it('uses only aggregates visible at each series point', async () => {
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createMockPipeline({
-        aggregates: [
-          aggregate({ aggregateId: 'agg-old', updatedAt: '2026-07-08T09:00:00.000Z', aggregateScore: 0.2 }),
-          aggregate({ aggregateId: 'agg-new', updatedAt: '2026-07-08T11:00:00.000Z', aggregateScore: 0.9 })
-        ]
-      }),
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
-
-    const result = await service.querySentimentSeries({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' },
-      from: '2026-07-08T08:00:00.000Z'
-    })
-
-    expect(result.data.points).toHaveLength(1)
-    expect(result.data.points[0]?.score).toBe(0.2)
-  })
 
   it('rejects evidence excerpt when detectedAt is after asOf', async () => {
     const service = createMarketIntelligencePublicQueryService({
@@ -330,45 +231,7 @@ describe('publicQueryService hindsight regressions', () => {
     expect(result.caveats).toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.evidenceNotVisibleAsOf)
   })
 
-  it('returns the same resultHash for repeated identical queries but different queryIds', async () => {
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createMockPipeline({
-        aggregates: [aggregate({ updatedAt: '2026-07-08T10:00:00.000Z' })]
-      }),
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
 
-    const first = await service.querySentimentSnapshot({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' }
-    })
-    const second = await service.querySentimentSnapshot({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' }
-    })
-
-    expect(first.resultHash).toBe(second.resultHash)
-    expect(first.queryId).not.toBe(second.queryId)
-  })
-
-  it('returns stable query envelopes with resultHash', async () => {
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline: createMockPipeline({
-        aggregates: [aggregate({ updatedAt: '2026-07-08T10:00:00.000Z' })]
-      }),
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
-
-    const result = await service.querySentimentSnapshot({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' }
-    })
-
-    expect(result.schemaVersion).toBe(1)
-    expect(result.queryType).toBe('query_sentiment_snapshot')
-    expect(result.resultHash).toMatch(/^[a-f0-9]{64}$/)
-    expect(result.data.status).toBe('available')
-  })
 
   it('evaluates source health from revision history instead of latest overwritten state', async () => {
     const revisions = [
@@ -527,42 +390,6 @@ describe('publicQueryService hindsight regressions', () => {
     expect(byCluster.caveats).toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.evidenceNotVisibleAsOf)
   })
 
-  it('filters impact timeline by sourceIds', async () => {
-    const binanceItem = item({
-      itemId: 'item-binance',
-      sourceId: 'binance-announcements',
-      detectedAt: '2026-07-08T10:00:00.000Z',
-      symbolsJson: '["BTCUSDT"]'
-    })
-    const coindeskItem = item({
-      itemId: 'item-coindesk',
-      sourceId: 'coindesk-rss',
-      detectedAt: '2026-07-08T10:00:00.000Z',
-      symbolsJson: '["BTCUSDT"]'
-    })
-    const pipeline = createMockPipeline({
-      items: [binanceItem, coindeskItem],
-      impacts: [
-        impact({ impactId: 'impact-binance', itemId: 'item-binance', createdAt: '2026-07-08T10:05:00.000Z' }),
-        impact({ impactId: 'impact-coindesk', itemId: 'item-coindesk', createdAt: '2026-07-08T10:05:00.000Z' })
-      ]
-    })
-
-    const service = createMarketIntelligencePublicQueryService({
-      pipeline,
-      listSourceDefinitions: () => [sourceDefinition()]
-    })
-
-    const result = await service.queryImpactTimeline({
-      asOf: AS_OF,
-      scope: { symbol: 'BTCUSDT' },
-      filters: { sourceIds: ['binance-announcements'] }
-    })
-
-    expect(result.data.impacts).toHaveLength(1)
-    expect(result.data.impacts[0]?.impactId).toBe('impact-binance')
-    expect(result.data.impacts[0]?.sourceId).toBe('binance-announcements')
-  })
 
   it('evaluates source health as-of and ignores health updates after asOf', async () => {
     const revisions = [
@@ -604,57 +431,9 @@ describe('publicQueryService hindsight regressions', () => {
     expect(source?.caveats).toContain(MARKET_INTELLIGENCE_QUERY_CAVEATS.sourceFailedBeforeAsOf)
   })
 
-  it('fails closed on the 0xRouter market calendar route until a query is wired', () => {
-    const service = createMarketIntelligencePublicQueryService({ pipeline: createMockPipeline({ items: [] }), listSourceDefinitions: () => [] })
 
-    expect(service.queryMarketCalendarMonth({ month: '2026-09', locale: 'zh', asOf: AS_OF }))
-      .toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
-  })
 
-  it('serves the wired 0xRouter market calendar page and stops serving it after it is unset', () => {
-    const page = { state: 'available' as const, month: '2026-09', locale: 'zh' as const, asOf: AS_OF, events: [],
-      sources: (['economic-indicator', 'financial-event', 'central-bank-activity'] as const).map(eventType => ({ eventType,
-        status: 'success' as const, sourceObservedAt: AS_OF })) }
-    const service = createMarketIntelligencePublicQueryService({ pipeline: createMockPipeline({ items: [] }), listSourceDefinitions: () => [] })
-    service.setMarketCalendarQuery({ queryMonth: () => page })
 
-    expect(service.queryMarketCalendarMonth({ month: '2026-09', locale: 'zh', asOf: AS_OF })).toBe(page)
-
-    service.setMarketCalendarQuery(undefined)
-    expect(service.queryMarketCalendarMonth({ month: '2026-09', locale: 'zh', asOf: AS_OF }))
-      .toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
-  })
-
-  it('answers "not readable" for the calendar freshness until a reader is wired', () => {
-    const service = createMarketIntelligencePublicQueryService({ pipeline: createMockPipeline({ items: [] }), listSourceDefinitions: () => [] })
-
-    // ① 构建期缺装配：连月份读取都没有绑定。读者看到的是「读不到」，不是「没有」。
-    return expect(service.queryMarketCalendarFreshness())
-      .resolves.toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
-  })
-
-  it('forwards the calendar freshness reader and degrades a failing one to unavailable', async () => {
-    const service = createMarketIntelligencePublicQueryService({ pipeline: createMockPipeline({ items: [] }), listSourceDefinitions: () => [] })
-    // `sources` 必须**恰好按当前 `feedByKind` 对齐**（换源之后是三个 Narwhal feed）：
-    // 拿旧源 id 当夹具，读侧校验会判形状不合格，于是这条用例红成「读不到」——那是夹具过期，
-    // 不是「读失败 → 可用但陈旧」的语义问题。
-    const freshness = { state: 'available' as const, asOf: AS_OF, lastCollectedAt: null,
-      sources: marketCalendarPublicPolicy.feedByKind.map((descriptorId) => ({ descriptorId, lastCollectedAt: null })) }
-    service.setMarketCalendarQuery({ queryMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }), readCollectionFreshness: async () => freshness })
-    await expect(service.queryMarketCalendarFreshness()).resolves.toBe(freshness)
-
-    // ② 接了线但读失败：抛错的读数口，同样只能是「读不到」。
-    service.setMarketCalendarQuery({ queryMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }),
-      readCollectionFreshness: async () => { throw new Error('calendar store closed') } })
-    await expect(service.queryMarketCalendarFreshness())
-      .resolves.toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
-
-    // ③ 接了线但回了个连契约都不满足的形状：不许转发半个读数。
-    service.setMarketCalendarQuery({ queryMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }),
-      readCollectionFreshness: async () => ({ lastCollectedAt: AS_OF }) })
-    await expect(service.queryMarketCalendarFreshness())
-      .resolves.toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
-  })
 })
 
 /** The canonical historical cross-asset snapshot, in the shape `parseCrossAssetSnapshot` accepts. */

@@ -7,7 +7,6 @@ import { crossAssetNotWired, crossAssetRejected, crossAssetThrew, readCrossAsset
 import { parseCrossAssetSnapshot, type CrossAssetRange, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { createIntelligenceReadPort } from '@capabilities/intelligence'
 import {
-  type AgentSafeEvidenceRef,
   type FundingRateHistoryQueryInput,
   type FundingRateHistoryResult,
   type CapitalConditionsSnapshotQueryInput,
@@ -18,17 +17,8 @@ import {
   type SentimentOptionsCardQueryInput,
   type SentimentOptionsCardResult,
   type EvidenceExcerptResult,
-  type ImpactTimelineData,
-  type MarketIntelligenceQueryCaveat,
-  type MarketIntelligenceQueryFilters,
   type MarketIntelligenceQueryResult,
-  type MarketIntelligenceQueryScope,
-  type MarketIntelligenceQueryType,
   type MarketIntelligenceTimeBoundQueryInput,
-  type PublicImpactView,
-  type RelatedEventsData,
-  type SentimentSeriesData,
-  type SentimentSnapshotData,
   type SourceHealthData
 } from '@capabilities/intelligence/browser'
 import { configureSentimentReadPorts, queryFearGreedSnapshot, querySentimentOptionsCard } from '@capabilities/sentiment'
@@ -62,17 +52,11 @@ import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'
 import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
-import type {
-  MacroHistoryAsOfQuery,
-  MacroHistoryAsOfRequest,
-  MacroHistoryAsOfResult
-} from '@capabilities/briefing'
+import type { MacroHistoryAsOfQuery } from '@capabilities/briefing'
 import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
-import type { MarketCalendarFreshness } from '@capabilities/event-watch/browser'
 import { createCalendarReadPort, type MarketCalendarBinding } from '@capabilities/event-watch'
-import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
 
 export const intelligenceSourceCoveragePolicy = Object.freeze({
@@ -89,18 +73,6 @@ export const intelligenceSourceCoveragePolicy = Object.freeze({
 })
 
 export type MarketIntelligencePublicQueryService = {
-  querySentimentSnapshot: (
-    input: MarketIntelligenceTimeBoundQueryInput
-  ) => Promise<MarketIntelligenceQueryResult<SentimentSnapshotData>>
-  querySentimentSeries: (
-    input: MarketIntelligenceTimeBoundQueryInput
-  ) => Promise<MarketIntelligenceQueryResult<SentimentSeriesData>>
-  queryRelatedEvents: (
-    input: MarketIntelligenceTimeBoundQueryInput
-  ) => Promise<MarketIntelligenceQueryResult<RelatedEventsData>>
-  queryImpactTimeline: (
-    input: MarketIntelligenceTimeBoundQueryInput
-  ) => Promise<MarketIntelligenceQueryResult<ImpactTimelineData>>
   getSourceHealth: (
     input: MarketIntelligenceTimeBoundQueryInput
   ) => Promise<MarketIntelligenceQueryResult<SourceHealthData>>
@@ -152,11 +124,6 @@ export type MarketIntelligencePublicQueryService = {
   queryMacroEconomicCalendarMonth: (input: { month: string; asOf: string; maxEvents?: number }) => Promise<MacroEconomicCalendarMonthResult>
   setMacroEconomicCalendarQuery: (query: Pick<MacroEconomicCalendarQuery, 'queryMonth'> | undefined) => void
   queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
-  setMarketCalendarQuery: (query: MarketCalendarBinding | undefined) => void
-  /** 交易日口径的事实（R47 §6，同步）：未绑 / 那年没拉到 = `undefined`，由调用方走规则兜底。 */
-  readUsEquityTradingDayClosures: (years: readonly number[]) => UsEquityTradingDayClosures | undefined
-  /** 日历实际有多旧、最后一次尝试为什么结束（`A0.8`）；语义与两种失败见 `marketCalendarReadSurface`。 */
-  queryMarketCalendarFreshness: () => Promise<MarketCalendarFreshness>
   /**
    * The cross-asset snapshot the analysis reads for price and relative returns.
    *
@@ -188,15 +155,6 @@ export type MarketIntelligencePublicQueryService = {
    */
   queryMacroRatesSnapshot: () => MacroRatesSnapshot | undefined
   setMacroRatesSnapshotQuery: (query: Pick<MacroRatesSnapshotQuery, 'snapshot'> | undefined) => void
-  /**
-   * The dollar, gold and the two 10-year yields as they stood at an instant: the one historical read
-   * of those series, and the reader the daily brief's backfill tool is built on.
-   *
-   * Late-bound and synchronous for the same reasons as the two snapshots above. `undefined` means no
-   * historical reader is wired in this build — a caller has to report that as unavailable, never as
-   * an empty store and never by substituting the current snapshot.
-   */
-  queryMacroHistoryAsOf: (input: MacroHistoryAsOfRequest) => MacroHistoryAsOfResult | undefined
   setMacroHistoryAsOfQuery: (query: Pick<MacroHistoryAsOfQuery, 'read'> | undefined) => void
   /**
    * The policy path the analysis reads: the next FOMC meeting, the market's odds for it, the target
@@ -292,7 +250,8 @@ export function createMarketIntelligencePublicQueryService(
   })
 
   const service = {
-    ...intelligenceReadPort,
+    getSourceHealth: intelligenceReadPort.getSourceHealth,
+    getEvidenceExcerpt: intelligenceReadPort.getEvidenceExcerpt,
     queryFearGreedSnapshot: async (queryInput) => queryFearGreedSnapshot({ ...queryInput, pipeline: input.pipeline }),
     querySentimentOptionsCard: async (queryInput) => querySentimentOptionsCard({
       ...queryInput,
@@ -332,7 +291,9 @@ export function createMarketIntelligencePublicQueryService(
     queryCapitalConditionsSnapshot: async (queryInput) => input.capitalConditionsQuery?.query(queryInput) ?? ({
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
     }),
-    ...calendarReadPort,
+    queryMacroEconomicCalendarMonth: calendarReadPort.queryMacroEconomicCalendarMonth,
+    setMacroEconomicCalendarQuery: calendarReadPort.setMacroEconomicCalendarQuery,
+    queryMarketCalendarMonth: calendarReadPort.queryMarketCalendarMonth,
     async queryCrossAssetSnapshot(queryInput) {
       // Fail closed, but never silently: the snapshot stays `undefined` (every consumer keeps its
       // behaviour) and the reason is recorded, because "not wired", "threw" and "failed validation"
@@ -361,7 +322,9 @@ export function createMarketIntelligencePublicQueryService(
     setNewsSentimentQuery(query) {
       newsSentimentQuery = query
     },
-    ...macroReadPort,
+    queryMacroMarketSnapshot: macroReadPort.queryMacroMarketSnapshot,
+    queryMacroRatesSnapshot: macroReadPort.queryMacroRatesSnapshot,
+    queryPolicyPath: macroReadPort.queryPolicyPath,
     // 能力公开读口（manifest `readPorts`）与产品查询面绑同一份晚绑定：统一端口路径取到同一数据。
     setMacroMarketSnapshotQuery(query) {
       macroReadPort.setMacroMarketSnapshotQuery(query)
