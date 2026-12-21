@@ -33,7 +33,7 @@ export { classifyFreezeFailure, classifyFreezeFailureDetailed, signalFreezeFailu
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   ...platformStoragePolicy,
-  owner: 'products/market-intelligence/service/intelligence/store',
+  owner: 'products/market-intelligence/store',
   defaultTimelinePageSize: marketAnalysisTimelineLimits.pageItems,
   maximumTimelinePageSize: marketAnalysisTimelineLimits.pageItems
 })

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 const ROOT = join(import.meta.dirname, '../../..')
 
 const FILES = [
-  'service/intelligence/store/marketAnalysisRepository.ts',
+  'store/marketAnalysisRepository.ts',
   'service/intelligence/analysis-runtime/analysisRuntime.ts',
   'service/intelligence/analysis-runtime/analysisRuntimeDeps.ts',
   'service/intelligence/analysis-runtime/analysisLines.ts',
