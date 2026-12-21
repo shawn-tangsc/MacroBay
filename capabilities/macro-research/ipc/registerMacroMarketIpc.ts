@@ -45,7 +45,11 @@ export type MacroMarketSnapshotIpcQuery = Readonly<{
 export function registerMacroMarketIpc(
   productId: string,
   register: ProductIpcRegistrar,
-  query: MacroMarketSnapshotIpcQuery,
+  /**
+   * 宏观市场快照的读口。统一装配下这条通道由 market-watch 能力自注册，产品过渡装配只保留
+   * 下面的只读附加口时传 `undefined`，不再重复注册同一通道。
+   */
+  query: MacroMarketSnapshotIpcQuery | undefined,
   /** 顺带登记同一产品的只读读口（保留了旧入口的形状，装配方决定给哪些）。 */
   readOnly: Readonly<{
     feedStatus?: DashboardFeedStatusQuery
@@ -59,19 +63,21 @@ export function registerMacroMarketIpc(
     macroSeriesStore?: Pick<MacroMarketStore, 'recent'>
   }> = {}
 ): void {
-  register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
-    try {
-      if (!isMacroMarketSnapshotQuery(payload)) return unavailable()
-      const snapshot = query.snapshot(payload)
-      const readiness = await query.readiness()
-      return parseMacroMarketSnapshot({
-        ...snapshot,
-        source: { enabled: readiness?.enabled === true, hasCredential: readiness?.hasCredential === true }
-      }) ?? unavailable()
-    } catch {
-      return unavailable()
-    }
-  })
+  if (query !== undefined) {
+    register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
+      try {
+        if (!isMacroMarketSnapshotQuery(payload)) return unavailable()
+        const snapshot = query.snapshot(payload)
+        const readiness = await query.readiness()
+        return parseMacroMarketSnapshot({
+          ...snapshot,
+          source: { enabled: readiness?.enabled === true, hasCredential: readiness?.hasCredential === true }
+        }) ?? unavailable()
+      } catch {
+        return unavailable()
+      }
+    })
+  }
   if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(productId, register, readOnly.feedStatus)
   if (readOnly.workLog !== undefined && readOnly.interpretationCalendarDatabase !== undefined) {
     wireInterpretationBodyReader(

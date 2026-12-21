@@ -220,8 +220,10 @@ export * from './public-query/marketWatchRetentionPorts'
 export * from './public-query/divergenceReadPortQuery'
 export {
   marketWatchCrossAssetOps,
+  marketWatchMacroMarket,
   readMarketWatchBtcDayClose,
-  type MarketWatchCrossAssetOps
+  type MarketWatchCrossAssetOps,
+  type MarketWatchMacroMarketAccess
 } from './public-query/marketWatchRuntimeAccess'
 
 export {

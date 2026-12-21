@@ -135,7 +135,12 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   configureMarketWatchRuntimeAccess({
     ...(wired.crossAssetRuntime === undefined ? {} : { runtime: wired.crossAssetRuntime }),
     configuration: wired.crossAssetConfiguration,
-    ...(wired.crossAssetStore === undefined ? {} : { store: wired.crossAssetStore })
+    ...(wired.crossAssetStore === undefined ? {} : { store: wired.crossAssetStore }),
+    macroMarket: {
+      store: wired.macroMarketStore,
+      runtime: wired.macroMarketRuntime,
+      live: wired.macroMarketLive
+    }
   })
   const readPorts = ports.readPorts
   configuredPlatformRuntime = {

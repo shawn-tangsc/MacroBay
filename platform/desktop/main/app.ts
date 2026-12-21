@@ -760,7 +760,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
           serviceRoutes: productManifests.flatMap((manifest) => (manifest.serviceRoutes ?? []).map((route) => route.method)),
           jobRuntime,
           ...(platformProductId === undefined ? {} : { productId: platformProductId }),
-          ...(platformPorts === undefined ? {} : { ports: platformPorts, platformCapabilities: ['briefing', 'data-sources', 'event-watch', 'macro-research', 'market-open', 'derivatives', 'funds-ledger', 'intelligence', 'sentiment', 'we-media', 'retrospect', 'trading-desk'] }),
+          ...(platformPorts === undefined ? {} : { ports: platformPorts, platformCapabilities: ['briefing', 'data-sources', 'event-watch', 'macro-research', 'market-open', 'derivatives', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment', 'we-media', 'retrospect', 'trading-desk'] }),
           legacyConfigureRuntime: () => options.registerProductServices?.({
               register: productIpcRegistry.register,
               jobRuntime,

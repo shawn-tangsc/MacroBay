@@ -63,7 +63,7 @@ const bootServices = (
  * we-media 的 postRunSource 目前未写 manifest `ipc`，这里显式补上。
  */
 const PLATFORM_OWNED_METHODS = new Set<string>([
-  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence', 'sentiment'].flatMap((capabilityId) => {
+  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment'].flatMap((capabilityId) => {
     const entry = capabilityAssembly.find((candidate) => candidate.capabilityId === capabilityId) as
       | Readonly<{ ipcChannels?: readonly string[] }>
       | undefined

@@ -72,6 +72,7 @@ import {
   isSafeTwelveDataApiKey,
   macroMarketPolicy,
   macroMarketStoragePolicy,
+  marketWatchMacroMarket,
   probeRealMarketApiConnection,
   probeTwelveDataConnection,
   realMarketApiConnectionProbePolicy,
@@ -262,7 +263,9 @@ export function createIntelligenceStores(input: {
    * 宏观市场历史表在这里建，不在下游的市场运行时里：日频国债收盘由 pipeline 的整窗出口写进来，
    * 与 DXY / 金价共用同一张表、同一套读法，所以只能有一个写入口和一份连接。
    */
-  const macroMarketStore = createMacroMarketStore(join(dataDir, macroMarketStoragePolicy.fileName))
+  // 能力 `configureMarketWatchRuntime` 已按统一端口建好同一份 store（含采集 runtime 与金价实时流）；
+  // 产品过渡期共用这一份，避免对同一文件再开一条写连接。能力未配置（如独立用例）才按原路径自建。
+  const macroMarketStore = marketWatchMacroMarket()?.store ?? createMacroMarketStore(join(dataDir, macroMarketStoragePolicy.fileName))
   const pipeline = createIntelligencePipelineBase({
     bindings: intelligencePipelineBindings,
     profileStore,

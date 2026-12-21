@@ -162,6 +162,15 @@ describe('macro market snapshot IPC', () => {
  *    且 handler 能读到底下的只读口（不是登记了一个回 unavailable 的空壳）。
  */
 describe('the read-only ports handed in with the snapshot', () => {
+  it('registers nothing for the snapshot channel when the unified market-watch runtime owns it', () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const register: ProductIpcRegistrar = (productId, method, handler) => {
+      handlers.set(`${productId}:${method}`, handler)
+    }
+    registerMacroMarketIpc(PRODUCT_ID, register, undefined, {})
+    expect(handlers.size).toBe(0)
+  })
+
   it('registers the work log and feed status ports only when the third argument carries them', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const register: ProductIpcRegistrar = (productId, method, handler) => {

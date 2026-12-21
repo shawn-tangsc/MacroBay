@@ -31,6 +31,7 @@ import { etfFlowAnomalyHandoff, notifyEtfCapitalFlowUpdates, notifyStablecoinCap
 import { createMacroMarketRuntime } from '@capabilities/market-watch'
 import type { MacroMarketStore } from '@capabilities/market-watch'
 import { createMacroMarketLive } from '@capabilities/market-watch'
+import { marketWatchMacroMarket } from '@capabilities/market-watch'
 import { macroMarketPolicy } from '@capabilities/market-watch'
 import { createDashboardFeedStatusQuery } from '@capabilities/market-watch'
 import { createCapitalConditionsHttpClient, type CapitalConditionsPlatformFetch } from '@capabilities/funds-ledger'
@@ -129,7 +130,10 @@ export function createIntelligenceMarketData(input: {
   // REST provider, read through the same profile/credential pair every other source uses. The real
   // licensed dollar index is collected by the same runtime into the same store, so the log line
   // takes the failing source id from the collector rather than naming one of the two sources.
-  const macroMarket = createMacroMarketRuntime({
+  // 能力 `configureMarketWatchRuntime` 已建好采集 runtime（及其作业）与金价实时流；产品过渡期
+  // 共用这一份，避免重复注册作业与对同一张表开第二个采集器。能力未配置（如独立用例）才自建。
+  const sharedMacroMarket = marketWatchMacroMarket()
+  const macroMarket = sharedMacroMarket?.runtime ?? createMacroMarketRuntime({
     jobRuntime,
     store: macroMarketStore,
     resolveProfile: sourceId => profileStore.resolveProfile(sourceId),
@@ -142,7 +146,7 @@ export function createIntelligenceMarketData(input: {
   })
   // The gold stream shares that source's switch and credential but never its store: it is built only
   // when the desktop shell could hand over the platform socket, so a headless run has no stream.
-  const macroMarketLive = createMacroMarketLive({
+  const macroMarketLive = sharedMacroMarket?.live ?? createMacroMarketLive({
     source: {
       resolveProfile: sourceId => profileStore.resolveProfile(sourceId),
       getCredential: credentialRef => credentialStore.getByRef(credentialRef as never)

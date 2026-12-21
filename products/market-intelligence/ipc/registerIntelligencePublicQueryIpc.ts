@@ -5,7 +5,6 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { isExactDataRecord } from '@capabilities/sentiment'
-import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import type { ModuleSignalRead } from '@capabilities/briefing/browser'
 
@@ -17,16 +16,6 @@ export function registerIntelligencePublicQueryIpc(
   intelligenceModule: IntelligenceModule
 ): void {
   const publicQueryService = () => intelligenceModule.publicQueryService
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryMarketDivergence, async (payload) => {
-    try {
-      const input = asMarketDivergenceInput(payload)
-      // The three faults are kept apart so a reader (and a developer) can tell which layer refused.
-      if (!input) return divergenceUnavailable('bad-payload')
-      const value = await publicQueryService().queryMarketDivergence(input)
-      return isMarketDivergenceResult(value, input.asOf) ? value : divergenceUnavailable('bad-answer')
-    } catch { return divergenceUnavailable('query-failed') }
-  })
 
   /**
    * The signals with each one's analysis state beside them — the one read the two cards use.
@@ -49,10 +38,4 @@ export function registerIntelligencePublicQueryIpc(
     }
   })
 
-}
-
-/** Exported for its guard test: the payload shape is what broke the two-pass read once. */
-export function asMarketDivergenceInput(value: unknown): { asOf: string } | undefined {
-  if (!isExactDataRecord(value, ['asOf'])) return undefined
-  return isCanonicalDivergenceTime(value.asOf) ? { asOf: value.asOf } : undefined
 }

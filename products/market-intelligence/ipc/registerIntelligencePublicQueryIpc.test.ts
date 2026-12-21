@@ -5,7 +5,6 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { registerIntelligencePublicQueryIpc } from './registerIntelligencePublicQueryIpc'
-import { asMarketDivergenceInput } from './registerIntelligencePublicQueryIpc'
 
 const mockPublicQueryService = {
   queryModuleSignalRead: vi.fn(async (): Promise<unknown> => ({
@@ -35,7 +34,7 @@ const mockPublicQueryService = {
 const moduleUnderTest = { publicQueryService: mockPublicQueryService } as never
 
 describe('registerIntelligencePublicQueryIpc', () => {
-  it('does not register the two sentiment channels owned by the capability runtime', () => {
+  it('does not register channels owned by capability runtimes', () => {
     const handlers = new Map<string, ProductIpcHandler>()
     registerIntelligencePublicQueryIpc(
       (_productId: string, method: string, handler: ProductIpcHandler) => { handlers.set(method, handler) },
@@ -44,24 +43,7 @@ describe('registerIntelligencePublicQueryIpc', () => {
     )
     expect(handlers.has(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot)).toBe(false)
     expect(handlers.has(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)).toBe(false)
-  })
-})
-
-describe('market divergence route', () => {
-  const asMarketDivergenceInputForTest = asMarketDivergenceInput
-  const asOf = '2026-10-30T12:00:00.000Z'
-
-  it('accepts the bare form', () => {
-    expect(asMarketDivergenceInputForTest({ asOf })).toEqual({ asOf })
-  })
-
-  it.each([
-    ['an unknown field', { asOf, mode: 'auto' }],
-    ['a stray field', { asOf, window: '7d' }],
-    ['no asOf', { other: 1 }],
-    ['a non-canonical asOf', { asOf: '2026-10-30 12:00' }]
-  ])('refuses %s', (_name, payload) => {
-    expect(asMarketDivergenceInputForTest(payload)).toBeUndefined()
+    expect(handlers.has(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryMarketDivergence)).toBe(false)
   })
 })
 

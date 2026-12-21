@@ -2,6 +2,9 @@ import { closeAtUtcDay } from '../cross-asset/closesAtUtcDay'
 import type { createCrossAssetRuntime } from '../cross-asset/crossAssetRuntime'
 import type { createCrossAssetSourceConfiguration } from '../cross-asset/crossAssetSourceConfiguration'
 import type { createCrossAssetStore } from '../cross-asset/crossAssetStore'
+import type { createMacroMarketLive } from '../macro-market/macroMarketLive'
+import type { createMacroMarketRuntime } from '../macro-market/macroMarketRuntime'
+import type { createMacroMarketStore } from '../macro-market/macroMarketStore'
 
 /**
  * 统一 `configureMarketWatchRuntime(ports)` 建好的跨资产运行期句柄的晚绑定访问口。
@@ -24,10 +27,18 @@ export type MarketWatchCrossAssetOps = Readonly<{
   readLeaseState: () => Promise<'none' | 'active' | 'expired' | 'unknown'>
 }>
 
+/** 本能力自建的宏观行情 store / 采集 runtime / 金价实时流（产品过渡期共用同一份实例）。 */
+export type MarketWatchMacroMarketAccess = Readonly<{
+  store: ReturnType<typeof createMacroMarketStore>
+  runtime: ReturnType<typeof createMacroMarketRuntime>
+  live: ReturnType<typeof createMacroMarketLive>
+}>
+
 type RuntimeHandle = Readonly<{
   runtime?: ReturnType<typeof createCrossAssetRuntime>
   configuration: ReturnType<typeof createCrossAssetSourceConfiguration>
   store?: ReturnType<typeof createCrossAssetStore>
+  macroMarket?: MarketWatchMacroMarketAccess
 }>
 
 let current: RuntimeHandle | undefined
@@ -35,6 +46,11 @@ let current: RuntimeHandle | undefined
 /** 由 `configureMarketWatchRuntime` 登记；传 `undefined` 清空。 */
 export function configureMarketWatchRuntimeAccess(next: RuntimeHandle | undefined): void {
   current = next
+}
+
+/** 宏观行情运行期访问口：产品过渡期共享能力建好的那一份，未配置时返回 undefined。 */
+export function marketWatchMacroMarket(): MarketWatchMacroMarketAccess | undefined {
+  return current?.macroMarket
 }
 
 /** 跨资产租约动作（agent 写工具用）：调用时现取当前运行期，未配置按 unavailable 处理。 */
