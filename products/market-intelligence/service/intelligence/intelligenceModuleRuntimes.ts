@@ -1,7 +1,8 @@
 import {
   createBinanceLongShortRatioRead, createFuturesCrowdingCollector, createFuturesCrowdingRead,
   createFuturesCrowdingReader, createFuturesCrowdingSqliteStore, createCockpitRuntime,
-  createCockpitExtrasQuery, FUTURES_CROWDING_FRESHNESS_MS, futuresCrowdingStoragePolicy
+  createCockpitExtrasQuery, FUTURES_CROWDING_FRESHNESS_MS, futuresCrowdingStoragePolicy,
+  configureDerivativesReadPorts
 } from '@capabilities/derivatives'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerAgentHallWorkLogWiring } from '@platform/agent-hall/runtime/workLogWiring'
@@ -349,6 +350,19 @@ export function createIntelligenceRuntimes(input: {
       liquidationMap: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).liquidationMap(queryInput),
       footprint: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).footprint(queryInput)
     }
+  })
+  // derivatives 公开查询 IPC 已由统一端口 `configureDerivativesRuntime(ports)` 自注册；这里把
+  // 进程内读口绑到同一份 store/服务上。handler 每次请求延迟取绑定，绑定早于/晚于自注册都成立。
+  configureDerivativesReadPorts({
+    fundingRateHistoryStore: input.fundingRateHistoryStore,
+    perpetualPositioningStore: input.perpetualPositioningStore,
+    hasFuturesCrowding: () => publicQueryService.hasFuturesCrowding?.() ?? false,
+    ...(queryFuturesCrowdingSnapshot === undefined ? {} : { queryFuturesCrowdingSnapshot }),
+    ...(publicQueryService.queryCockpitReadings === undefined ? {} : { queryCockpitReadings: publicQueryService.queryCockpitReadings }),
+    ...(publicQueryService.queryCockpitExtras === undefined ? {} : { queryCockpitExtras: publicQueryService.queryCockpitExtras }),
+    queryLongShortRatio: publicQueryService.queryLongShortRatio,
+    queryLiquidationMapReference: publicQueryService.queryLiquidationMapReference,
+    queryFootprintDensity: publicQueryService.queryFootprintDensity
   })
   // The divergence card asks whether the day's news was priced; that needs the same scored
   // headlines the news page and the analysis read, not the sentiment aggregate (which only

@@ -5,7 +5,6 @@ import {
   type AnalysisDomain
 } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
-import { configureDerivativesRuntime } from '@capabilities/derivatives'
 import { configureEventWatchAnalysisPorts } from '@capabilities/event-watch'
 import { configureFundsLedgerRuntime, fundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { projectCapital } from '@capabilities/funds-ledger'
@@ -134,19 +133,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
       queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
       ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
-      querySourceHealth
-    }
-  })
-
-  configureDerivativesRuntime({
-    ...common,
-    reads: {
-      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
-      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
-      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
-      ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
-      funding: query,
       querySourceHealth
     }
   })

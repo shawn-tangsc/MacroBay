@@ -5,16 +5,8 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { registerCapitalConditionsQueryIpc } from '@capabilities/funds-ledger'
-import {
-  registerCockpitExtrasQueryIpc,
-  registerCockpitQueryIpc,
-  registerFuturesCrowdingQueryIpc
-} from '@capabilities/derivatives'
 import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import type {
-  FundingRateDayCloses,
-  FundingRateHistoryQueryInput,
-  FundingRateHistoryResult,
   FearGreedSnapshotQueryInput,
   FearGreedSnapshotResult,
   FearGreedCardSection,
@@ -31,20 +23,10 @@ import {
   isFearGreedSnapshotScore,
   resolveFearGreedSnapshotBucket
 } from '@capabilities/intelligence/browser'
-import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives'
-import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { isValidTimeZone } from '@capabilities/sentiment'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import type { ModuleSignalRead } from '@capabilities/briefing/browser'
-import {
-  isCanonicalOpenInterestTime,
-  isOpenInterestHistoryResult,
-  isOpenInterestWindow,
-  openInterestHistoryPolicy,
-  type OpenInterestHistoryResult,
-  type OpenInterestWindow
-} from '@capabilities/derivatives/browser'
 
 export const PRODUCT_ID = 'market-intelligence'
 
@@ -73,31 +55,6 @@ export function registerIntelligencePublicQueryIpc(
     } catch {
       return sentimentOptionsCardUnavailable(payload)
     }
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory, async (payload) => {
-    try {
-      const input = asFundingRateHistoryInput(payload)
-      if (!input) return fundingRateHistoryUnavailable()
-      return fundingRateHistoryResult(await publicQueryService().queryFundingRateHistory(input), input)
-    } catch { return fundingRateHistoryUnavailable() }
-  })
-
-  // 驾驶舱读数（2026-12-08）：一个页面一次读；读口由模块装配，未接线时如实回 unavailable。
-  registerCockpitExtrasQueryIpc(PRODUCT_ID, register, () => publicQueryService().queryCockpitExtras); registerCockpitQueryIpc(PRODUCT_ID, register, () => publicQueryService().queryCockpitReadings,
-    (failure) => getModulePlatformHooks()?.log?.('warn', 'MI_COCKPIT_READ_FAILED', failure))
-  registerFuturesCrowdingQueryIpc(PRODUCT_ID, register, publicQueryService, (failure) => {
-    // 落盘日志（app.log）：handler 的失败也要进日志，不能只在终端里。
-    getModulePlatformHooks()?.log?.('warn', 'MI_FUTURES_CROWDING_READ_FAILED', failure)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryOpenInterestHistory, async (payload) => {
-    try {
-      const input = asOpenInterestHistoryInput(payload)
-      if (!input) return openInterestUnavailable()
-      const value = await publicQueryService().queryOpenInterestHistory(input)
-      return isOpenInterestHistoryResult(value, input.asOf, input.window) ? value : openInterestUnavailable()
-    } catch { return openInterestUnavailable() }
   })
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryMarketDivergence, async (payload) => {
@@ -161,55 +118,6 @@ export function asMarketDivergenceInput(value: unknown): { asOf: string } | unde
   return isCanonicalDivergenceTime(value.asOf) ? { asOf: value.asOf } : undefined
 }
 
-function asOpenInterestHistoryInput(value: unknown): { asOf: string; window: OpenInterestWindow; includeDailyCloses?: boolean } | undefined {
-  if (isExactDataRecord(value, ['asOf', 'window'])) {
-    return isCanonicalOpenInterestTime(value.asOf) && isOpenInterestWindow(value.window) ? { asOf: value.asOf, window: value.window } : undefined
-  }
-  if (!isExactDataRecord(value, ['asOf', 'window', 'includeDailyCloses'])) return undefined
-  if (!isCanonicalOpenInterestTime(value.asOf) || !isOpenInterestWindow(value.window)) return undefined
-  if (typeof value.includeDailyCloses !== 'boolean') return undefined
-  return { asOf: value.asOf, window: value.window, includeDailyCloses: value.includeDailyCloses }
-}
-
-function asFundingRateHistoryInput(value: unknown): FundingRateHistoryQueryInput | undefined {
-  if (isExactDataRecord(value, ['asOf'])) return isCanonicalFundingRateHistoryTime(value.asOf) ? { asOf: value.asOf } : undefined
-  if (!isExactDataRecord(value, ['asOf', 'includeDailyCloses'])) return undefined
-  if (!isCanonicalFundingRateHistoryTime(value.asOf) || typeof value.includeDailyCloses !== 'boolean') return undefined
-  return { asOf: value.asOf, includeDailyCloses: value.includeDailyCloses }
-}
-
-function fundingRateHistoryResult(value: unknown, input: FundingRateHistoryQueryInput): FundingRateHistoryResult {
-  if (isExactDataRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
-  if (isExactDataRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === fundingRateHistoryPolicy.unavailableFailureCode) return fundingRateHistoryUnavailable()
-  // 带不带日收盘是两个合法形状，各查各的：多出来的一段必须自己过校验，缺的那一段不用补。
-  const withDayCloses = isExactDataRecord(value, ['state', 'asOf', 'btc', 'eth', 'dailyCloses'])
-  const plain = isExactDataRecord(value, ['state', 'asOf', 'btc', 'eth'])
-  if ((!plain && !withDayCloses) || (value as Record<string, unknown>).state !== 'available' || (value as Record<string, unknown>).asOf !== input.asOf) return fundingRateHistoryUnavailable()
-  const record = value as Record<string, unknown>
-  const btc = fundingHistoryRows(record.btc, input.asOf)
-  const eth = fundingHistoryRows(record.eth, input.asOf)
-  if (!btc || !eth) return fundingRateHistoryUnavailable()
-  const dayCloses = withDayCloses ? fundingDayCloses(record.dailyCloses) : undefined
-  if (withDayCloses && !dayCloses) return fundingRateHistoryUnavailable()
-  const result = { state: 'available' as const, asOf: input.asOf, btc, eth, ...(dayCloses ? { dailyCloses: dayCloses } : {}) }
-  try { return new TextEncoder().encode(JSON.stringify(result)).byteLength <= fundingRateHistoryPolicy.maximumDtoBytes ? result : fundingRateHistoryUnavailable() } catch { return fundingRateHistoryUnavailable() }
-}
-
-/** 两个资产成对、样本数等于点数：一份缺了或补齐了的分位序列不许过 IPC。 */
-function fundingDayCloses(value: unknown): FundingRateDayCloses | undefined {
-  if (!isExactDataRecord(value, ['btc', 'eth'])) return undefined
-  const btc = (value as Record<string, unknown>).btc
-  const eth = (value as Record<string, unknown>).eth
-  return isUtcDayCloseSeries(btc) && isUtcDayCloseSeries(eth) ? { btc, eth } : undefined
-}
-
-function fundingHistoryRows(value: unknown, asOf: string): readonly { observedAt: string; ratePercent: number }[] | undefined {
-  if (!Array.isArray(value) || value.length > fundingRateHistoryPolicy.maximumPointsPerAsset) return undefined
-  let previous = ''
-  return value.every((row) => isExactDataRecord(row, ['observedAt', 'ratePercent']) && isCanonicalFundingRateHistoryTime(row.observedAt) && row.observedAt <= asOf && row.observedAt > previous && isFundingRateHistoryRate(row.ratePercent) && (previous = row.observedAt) === row.observedAt)
-    ? value.map((row) => ({ observedAt: row.observedAt as string, ratePercent: row.ratePercent as number })) : undefined
-}
-
 function asSentimentOptionsCardInput(value: unknown): SentimentOptionsCardQueryInput | undefined {
   if (!isExactDataRecord(value, ['asOf', 'timeZone', 'windowDays'])) return undefined
   if (!isCanonicalFearGreedSnapshotTime(value.asOf)) return undefined
@@ -225,12 +133,4 @@ function asSentimentOptionsCardInput(value: unknown): SentimentOptionsCardQueryI
  */
 function snapshotUnavailable(): Extract<FearGreedSnapshotResult, { state: 'unavailable' }> {
   return { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode }
-}
-
-function openInterestUnavailable(): Extract<OpenInterestHistoryResult, { state: 'unavailable' }> {
-  return { state: 'unavailable', failureCode: openInterestHistoryPolicy.unavailableFailureCode }
-}
-
-function fundingRateHistoryUnavailable(): Extract<FundingRateHistoryResult, { state: 'unavailable' }> {
-  return { state: 'unavailable', failureCode: fundingRateHistoryPolicy.unavailableFailureCode }
 }
