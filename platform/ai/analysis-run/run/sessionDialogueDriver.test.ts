@@ -26,7 +26,7 @@ const hooks: AnalysisCapabilityHooks = {
   analysisKind: 'market',
   analysisId: 'session-open',
   matchTrigger: () => undefined,
-  buildPrompt: async () => ({ promptVersion: 'v1', outputSchemaVersion: 3 }),
+  buildPrompt: async () => ({ promptVersion: 'v1', outputSchemaVersion: 3, sections: [] }),
   buildSnapshot: async () => snapshot,
   validateOutput: async () => ({ ok: true, output: {} }),
   dialogue: {

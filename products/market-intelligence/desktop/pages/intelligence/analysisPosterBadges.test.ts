@@ -8,7 +8,7 @@ import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY, DAILY_BRIEFING_ENTRY_TRIGGER_KEY 
 import {
   analysisPosterBadgeFor, analysisPosterBadgeForRun, analysisPosterBadgeNameOf, analysisPosterModuleBadges,
   analysisPosterNonModuleBadges, analysisPosterNonModuleKeys
-} from './analysisPosterBadges'
+} from '@platform/ai/analysis-run/ui/analysisPosterBadges'
 
 /**
  * 徽记表与模块闭集必须**完全相等**（缺一红、多一红）。

@@ -11,7 +11,7 @@ import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identi
 import { SignalReadIssue } from '@platform/ui/components/signal-read-issue'
 import { SignalDetail } from '@platform/ui/components/signal-detail'
 import { moduleSignalReadCopyBase } from '../../../shared/i18n/productText'
-import { cardZodiacIdentityFor } from '../../../pages/intelligence/cardZodiacIdentity'
+import { cardZodiacIdentityFor } from '@platform/ai/analysis-run/ui/cardZodiacIdentity'
 
 /**
  * 资金卡片的产品侧槽位实现（生产页与集成测试共用）：

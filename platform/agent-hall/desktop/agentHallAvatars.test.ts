@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   agentAvatarUrlOf,
   resetAgentAvatarUrlsForTests
-} from '@platform/agent-hall/desktop/avatarUrls'
+} from './avatarUrls'
 
 /**
  * 头像登记（2026-12-18 验收阻断 1）：注册由产品 manifest 的 `rendererBootModules` 在壳启动时加载；

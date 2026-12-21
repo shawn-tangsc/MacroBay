@@ -6,11 +6,6 @@ import { LoadingSpinner } from '@platform/ui/components/loading'
 import { ContextMenu, type MenuAnchor, type MenuItem } from '@platform/ui/components/menu'
 
 import { ANALYSIS_RUN_TARGET_KEYS, ANALYSIS_WEEKLY_REGIME_RUN_TARGET, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
-import {
-  OX_CALENDAR_TASK_KEYS, OX_CALENDAR_TASK_LABEL_KEY_PREFIX,
-  type OxCalendarTaskKey, type OxCalendarTaskRunResult
-} from '@capabilities/event-watch/browser'
-import { createOxCalendarTaskClient } from '@capabilities/event-watch/ui'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from './analysisPosterBadges'
 
 /**
@@ -25,6 +20,12 @@ import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from './ana
  *
  * 焦点：菜单关闭后回到这颗按钮（`ContextMenu` 的约定：调用方卸载并还焦点）。
  */
+export type OxCalendarTaskKey = string
+export type OxCalendarTaskRunResult =
+  | Readonly<{ state: 'completed'; dispatched: number }>
+  | Readonly<{ state: 'skipped' }>
+  | Readonly<{ state: 'failed'; failureCode: string }>
+
 export type AnalysisRunTargetText = Readonly<{
   /** 菜单自己的可访问名。 */
   aria: string
@@ -34,7 +35,7 @@ export type AnalysisRunTargetText = Readonly<{
    * **丑牛四个任务**的名称（用户 2026-12-15 06:1x）。它们不是分析档，与上面六项并排放在同一个
    * 下拉里，靠「丑牛徽记 + 名字」分得清：点一下跑的是那一拍现成的实现，不产出一份分析判断。
    */
-  ox: Readonly<Record<OxCalendarTaskKey, string>>
+  ox: Readonly<Record<string, string>>
   /** 手动那一拍的回执（可判定）：跑完几条 / 已有一条在跑 / 失败具名码。 */
   oxReceipt: Readonly<{ running: string; completed: string; skipped: string; failed: string }>
 }>
@@ -72,7 +73,7 @@ export function AnalysisRunTargetButton(props: Readonly<{
   size?: 'small' | 'middle'
   variant?: 'default' | 'text'
   /** 丑牛四个任务的执行口（默认走 IPC）；只给用例替换。 */
-  oxRunner?: (task: OxCalendarTaskKey) => Promise<OxCalendarTaskRunResult>
+  oxRunner?: (task: string) => Promise<unknown>
 }>): React.ReactElement {
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
   const menuTriggerRef = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null)
@@ -82,14 +83,20 @@ export function AnalysisRunTargetButton(props: Readonly<{
    */
   const [oxPending, setOxPending] = useState<OxCalendarTaskKey | null>(null)
   const [oxReceipt, setOxReceipt] = useState<string | null>(null)
-  const oxRun = props.oxRunner ?? createOxCalendarTaskClient().run
+  const oxRun = props.oxRunner ?? (async (): Promise<unknown> => {
+    throw new Error('ox-calendar-task-unavailable')
+  })
 
   const runOxTask = useCallback(async (task: OxCalendarTaskKey): Promise<void> => {
     const name = props.text.ox[task]
     setOxPending(task)
     setOxReceipt(`${name} · ${props.text.oxReceipt.running}`)
     try {
-      const result = await oxRun(task)
+      const raw = await oxRun(task)
+      const result = raw as OxCalendarTaskRunResult | null
+      if (result === null || typeof result !== 'object' || typeof result.state !== 'string') {
+        throw new Error('ox-calendar-task-unavailable')
+      }
       setOxReceipt(result.state === 'completed'
         ? `${name} · ${props.text.oxReceipt.completed.replace('{count}', String(result.dispatched))}`
         : result.state === 'skipped'
@@ -107,9 +114,9 @@ export function AnalysisRunTargetButton(props: Readonly<{
   const items: readonly MenuItem[] = [
     ...ANALYSIS_RUN_TARGET_KEYS.map(target => ({ key: target, labelKey: `${LABEL_KEY_PREFIX}${target}` })),
     // 丑牛四项：同一份下拉、同一套 `ContextMenu`，只是键落在另一个命名空间（不是分析档）。
-    ...OX_CALENDAR_TASK_KEYS.map(task => ({
+    ...Object.keys(props.text.ox).map(task => ({
       key: `${OX_ITEM_PREFIX}${task}`,
-      labelKey: `${OX_CALENDAR_TASK_LABEL_KEY_PREFIX}${task}`,
+      labelKey: `${OX_ITEM_PREFIX}label:${task}`,
       ...(oxPending === null ? {} : { disabled: true })
     }))
   ]
@@ -117,9 +124,9 @@ export function AnalysisRunTargetButton(props: Readonly<{
   const resolveText = useCallback((key: string): string => {
     if (key === ARIA_LABEL_KEY) return props.text.aria
     // `resolveText` 拿到的是**文案键**（不是菜单项 key）：两套键各认各的，不互相猜。
-    if (key.startsWith(OX_CALENDAR_TASK_LABEL_KEY_PREFIX)) {
-      const task = OX_CALENDAR_TASK_KEYS.find(candidate => key === `${OX_CALENDAR_TASK_LABEL_KEY_PREFIX}${candidate}`)
-      return task === undefined ? '' : `${OX_BADGE_EMOJI} ${props.text.ox[task]}`
+    if (key.startsWith(`${OX_ITEM_PREFIX}label:`)) {
+      const task = key.slice(`${OX_ITEM_PREFIX}label:`.length)
+      return Object.hasOwn(props.text.ox, task) ? `${OX_BADGE_EMOJI} ${props.text.ox[task]}` : ''
     }
     const target = ANALYSIS_RUN_TARGET_KEYS.find(candidate => `${LABEL_KEY_PREFIX}${candidate}` === key)
     return target === undefined ? '' : `${badgeEmojiOf(target)} ${props.text.options[target]}`
@@ -163,7 +170,8 @@ export function AnalysisRunTargetButton(props: Readonly<{
       onClose={closeMenu}
       onSelect={(key) => {
         if (key.startsWith(OX_ITEM_PREFIX)) {
-          const task = OX_CALENDAR_TASK_KEYS.find(candidate => key === `${OX_ITEM_PREFIX}${candidate}`)
+          const task = key.slice(OX_ITEM_PREFIX.length)
+          if (!Object.hasOwn(props.text.ox, task)) return
           if (task !== undefined) void runOxTask(task)
           return
         }

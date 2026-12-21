@@ -11,8 +11,8 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextTable'
 import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
-import { cardZodiacIdentityFor } from './cardZodiacIdentity'
-import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
+import { cardZodiacIdentityFor } from '@platform/ai/analysis-run/ui/cardZodiacIdentity'
+import { analysisZodiacBadgeImageOf } from '@platform/ai/analysis-run/ui/zodiacBadgeImages'
 
 /**
  * 卡标题前的身份徽记 —— **产品侧那一半**：模块 id → 哪只动物 / 哪个形状 / 哪枚色 / 哪个名字。
@@ -111,7 +111,7 @@ describe('CardZodiacMark', () => {
 
   it('never spells an emoji or a stem name itself: both come from the one table', () => {
     for (const file of ['cardZodiacIdentity.ts']) {
-      const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence', file), 'utf8')
+      const source = readFileSync(resolve(process.cwd(), 'platform/ai/analysis-run/ui', file), 'utf8')
       for (const emoji of ['🐭', '🐯', '🐐', '🐶', '🐉', '🐵', '🐷', '🐰', '🐍', '🐴', '🐔']) {
         expect(source, `${file} ${emoji}`).not.toContain(emoji)
       }
@@ -150,7 +150,7 @@ describe('CardZodiacMark', () => {
 describe('the four board cards mount the same identity', () => {
   const wiring = [
     [
-      'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetStatusHeading.tsx',
+      'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx',
       "moduleId: 'market-state'"
     ],
     [

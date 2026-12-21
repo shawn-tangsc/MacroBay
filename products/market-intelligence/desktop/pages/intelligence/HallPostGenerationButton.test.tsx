@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { HallPostGenerationButton } from './HallPostGenerationButton'
+import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostGenerationButton'
 
 /**
  * 殿头部「生成帖子」按钮的三条判据（2026-12-18 用户真机：首页那颗是静态 disabled 占位，
@@ -40,7 +40,11 @@ const render = (bridge?: Readonly<{ postGeneration: PostGeneration }>, language:
   act(() => {
     root.render(
       <ShellLanguageProvider language={language}>
-        <HallPostGenerationButton label={zh(KEY.label)} />
+        <HallPostGenerationButton
+          label={zh(KEY.label)}
+          notWiredText={language === 'zh-CN' ? zh(KEY.notWired) : en(KEY.notWired)}
+          runningText={language === 'zh-CN' ? zh(KEY.running) : en(KEY.running)}
+        />
       </ShellLanguageProvider>
     )
   })

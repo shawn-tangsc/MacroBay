@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
+import { AnalysisRunTargetButton, type AnalysisRunTargetText } from '@platform/ai/analysis-run/ui/AnalysisRunTargetButton'
 
 /**
  * 「立即分析」的链路下拉（用户 2026-12-07 09:5x）。

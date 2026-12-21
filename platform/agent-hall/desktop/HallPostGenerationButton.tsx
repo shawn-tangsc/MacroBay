@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { Button } from 'antd'
 
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
-
 /**
  * 殿头部的「生成帖子」按钮（用户 2026-12-13）：紧挨「测试群能力」，与它并列一颗文本按钮。
  *
@@ -22,12 +20,12 @@ type PostGenerationBridge = Readonly<{ postGeneration: () => Promise<PostGenerat
 const bridgeOf = (): PostGenerationBridge | undefined =>
   (globalThis as unknown as { platform?: { dsh?: PostGenerationBridge } }).platform?.dsh
 
-const NOT_WIRED_KEY = 'pages.intelligence.portal.analysisTimeline.postGenerationNotWired'
-const RUNNING_KEY = 'pages.intelligence.portal.analysisTimeline.postGenerationRunning'
-
-export function HallPostGenerationButton(props: Readonly<{ label: string }>): React.ReactElement {
+export function HallPostGenerationButton(props: Readonly<{
+  label: string
+  notWiredText: string
+  runningText: string
+}>): React.ReactElement {
   const [running, setRunning] = useState(false)
-  const resolveText = useProductTextKey()
   // 每次渲染都重取：桥在挂载前由 preload 装好，挂载时没有就是没有（不猜、不假装）。
   const wired = bridgeOf() !== undefined
 
@@ -47,14 +45,14 @@ export function HallPostGenerationButton(props: Readonly<{ label: string }>): Re
   return (
     <span className="mi-analysis-drawer__self-test">
       <Button
-        aria-label={wired ? undefined : resolveText(NOT_WIRED_KEY)}
+        aria-label={wired ? undefined : props.notWiredText}
         disabled={!wired || running}
         /* 禁用态下悬停也看得到「为什么点不了」；接了线就不挂这条说明。 */
-        title={wired ? undefined : resolveText(NOT_WIRED_KEY)}
+        title={wired ? undefined : props.notWiredText}
         onClick={() => void run()}
         size="small"
         type="text"
-      >{running ? resolveText(RUNNING_KEY) : props.label}</Button>
+      >{running ? props.runningText : props.label}</Button>
     </span>
   )
 }

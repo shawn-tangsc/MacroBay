@@ -3,10 +3,11 @@ import { HomeHeaderStatusPortal } from '@platform/home/headerStatusSlot'
 
 import { ANALYSIS_RUN_TARGET_KEYS, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { OX_CALENDAR_TASK_KEYS, type OxCalendarTaskKey } from '@capabilities/event-watch/browser'
+import { createOxCalendarTaskClient } from '@capabilities/event-watch/ui'
 import { AnalysisRequestStatusNote, type AnalysisRequestStatusNoteText } from '@platform/ai/analysis-run/ui/AnalysisRequestStatusNote'
-import { AnalysisRunTargetButton, type AnalysisRunTargetText } from '../pages/intelligence/AnalysisRunTargetButton'
+import { AnalysisRunTargetButton, type AnalysisRunTargetText } from '@platform/ai/analysis-run/ui/AnalysisRunTargetButton'
 import { useAnalysisRunInFlight } from '@platform/ai/analysis-run/ui/analysisRunInFlight'
-import { HallPostGenerationButton } from '../pages/intelligence/HallPostGenerationButton'
+import { HallPostGenerationButton } from '@platform/agent-hall/desktop/HallPostGenerationButton'
 import { useProductTextKey } from '../shared/i18n/productTextKey'
 import { useHomeAnalysisRun } from './useHomeAnalysisRun'
 
@@ -67,11 +68,16 @@ export function HomeHeaderActions(): React.ReactElement {
       inFlight={inFlight}
       label={resolve(`${TEXT_PREFIX}.refreshAnalysis`)}
       onRun={(target) => void run.start(target)}
+      oxRunner={(task) => createOxCalendarTaskClient().run(task as OxCalendarTaskKey)}
       size="small"
       text={runTargetText}
       variant="text"
     />
-    <HallPostGenerationButton label={resolve(`${TEXT_PREFIX}.postGeneration`)} />
+    <HallPostGenerationButton
+      label={resolve(`${TEXT_PREFIX}.postGeneration`)}
+      notWiredText={resolve(`${TEXT_PREFIX}.postGenerationNotWired`)}
+      runningText={resolve(`${TEXT_PREFIX}.postGenerationRunning`)}
+    />
     {/* 首页没有空态块与错误横幅：这一行是唯一能说清「跑没跑、为什么没跑」的地方，
         交给壳放在页头下沿之外的内容区第一行（产品独立挂载时仍就地渲染）。 */}
     <HomeHeaderStatusPortal>

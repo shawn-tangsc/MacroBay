@@ -4,18 +4,14 @@ import {
   calendarBroadcastInterpretationMaxChars, type CalendarBroadcastCandidate,
   type CalendarBroadcastInterpretationText
 } from './calendarReleaseBroadcast'
+import { calendarBroadcastBadge } from '@platform/agent-hall/desktop/calendarBroadcastBadge'
+export { calendarBroadcastBadge }
 
 /**
  * 丑牛播报的**徽记与名字，只此一处**（用户 2026-12-04）：自动播报与手动「未来 24 小时发到手机」
  * 共用同一个构造器。徽记不占 AI 分析时间轴的生肖表（那条线不为播报占键），但手机通知必须看得出
  * 是谁播的——所以这份常量是播报自己的唯一来源，不许在别处再写 🐂/丑牛 的字面量。
  */
-export const calendarBroadcastBadge = Object.freeze({
-  emoji: '🐂',
-  'zh-CN': { stem: '丑牛', source: '日历播报' },
-  'en-US': { stem: 'Ox', source: 'Calendar broadcast' }
-})
-
 /** `🐂 丑牛 · 日历播报` / `🐂 Ox · Calendar broadcast`。 */
 export function calendarBroadcastNotifTitle(language: 'zh-CN' | 'en-US' = 'zh-CN'): string {
   const words = language === 'en-US' ? calendarBroadcastBadge['en-US'] : calendarBroadcastBadge['zh-CN']

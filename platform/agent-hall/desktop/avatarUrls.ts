@@ -5,7 +5,9 @@
  * 这轮明确延后（用户：全局换头像另开一笔）。所以头像由**产品渲染层在页面模块 init 时**注册
  * 自己静态 import 的资源，壳按 agentId 取；缺了就退化色环，不编图。
  */
-const urls = new Map<string, string>()
+import { AGENT_HALL_AVATAR_URLS } from './agentAvatarDefaults'
+
+const urls = new Map<string, string>(Object.entries(AGENT_HALL_AVATAR_URLS))
 
 export function registerAgentAvatarUrls(map: Readonly<Record<string, string>>): void {
   for (const [agentId, url] of Object.entries(map)) {
