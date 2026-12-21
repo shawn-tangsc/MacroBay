@@ -13,16 +13,13 @@ import type {
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
-import { buildPlatformCapabilityCatalog, setPlatformAgentRosterSources } from '@platform/ai/product-tools'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
-import { allAgentRoles } from '../catalogs/agentRoleCatalog'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
 import {
   setConfigureCrossAssetWriteToolDeps,
-  setDashboardFeedStatusToolReader,
   setMarketAnalysisContextToolReader
 } from '@capabilities/market-watch'
 
@@ -65,11 +62,6 @@ export function registerIntelligenceAgentToolHandlers(
 ): void {
   setMarketAnalysisContextToolReader(async (input) =>
     buildMarketAnalysisContext(input as MarketAnalysisContextInput, deps.intelligenceModule.publicQueryService))
-  setPlatformAgentRosterSources({
-    roles: allAgentRoles,
-    // 能力目录由平台从生成的 capabilityTools 构建；不再读产品目录表。
-    catalog: buildPlatformCapabilityCatalog({ productId: PRODUCT_ID })
-  })
 
   // One audit store per registration, opened on the first write that needs it rather than at boot.
   let openedChangeLog: AgentChangeLog | undefined
@@ -88,7 +80,6 @@ export function registerIntelligenceAgentToolHandlers(
     crossAssetOps: deps.crossAssetOps,
     openChangeLog
   }
-  setDashboardFeedStatusToolReader(() => deps.intelligenceModule.dashboardFeedStatus.status())
   // 跨资产两个旧工具已由能力 manifest 声明：读工具的读口与写工具的跨资产动作端口在此绑一次，
   // 未绑定时能力侧 fail-closed（与日历工具同一接法）。
   // 包装壳只在真正调用时摸 crossAssetOps：注册期测试夹具不提供端口（访问即抛 proxy）。

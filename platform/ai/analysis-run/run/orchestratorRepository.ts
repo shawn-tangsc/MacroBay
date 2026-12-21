@@ -31,7 +31,14 @@ export type AnalysisOrchestratorRepository<
    * 领域组类型由调用方用 `TGroupType` 收窄，平台统一端口用默认的 string 开放形状。
    */
   getEventGroup: (id: string) => EventGroup<TGroupType> | undefined
-  getSummary?: (id: string) => { version: number } | undefined
+  getSummary?: (id: string) => TSummary | undefined
+  /** 时间线分页读口（最新结论/工具读口用）；窄测试替身可不给。 */
+  listTimeline?: (input: Readonly<{ eventGroupId?: string; cursor?: string | null; limit?: number }>) => Readonly<{
+    items: readonly TTimeline[]
+    nextCursor?: string | null
+  }>
+  /** 某份摘要下的预测列表；窄测试替身可不给。 */
+  listPredictions?: (summaryId: string) => readonly TPrediction[]
   /** 平台 AR 的保留期清理（日跑一次）与失败码落库；窄测试替身可不给。 */
   retention?: (input: MarketAnalysisRetentionInput) => MarketAnalysisRetentionResult
   note?: (key: string, value: string) => void

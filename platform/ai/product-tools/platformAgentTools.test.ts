@@ -75,11 +75,12 @@ describe('registerPlatformAgentTools', () => {
     expect(registry.listToolsForProduct('demo-product')[0]?.description).toBe('legacy')
   })
 
-  it('fails closed when sources were never configured', async () => {
+  it('serves from the generated role registry and capability catalog when nothing is injected', async () => {
     const registry = new ProductAgentToolRegistry()
     setPlatformAgentRosterSources(undefined)
     registerPlatformAgentTools(registry, [manifest], { getAppLanguage: async () => 'zh-CN' })
     const resolved = registry.resolve('demo-product', 'get_agent_roster')
-    await expect(resolved!.handle({}, {} as never)).rejects.toThrow(/agent-roster-tool-unconfigured/u)
+    const result = await resolved!.handle({}, {} as never) as { agents: readonly { agentId: string }[] }
+    expect(result.agents.map((agent) => agent.agentId)).toContain('zodiac-rat')
   })
 })

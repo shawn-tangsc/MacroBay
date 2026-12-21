@@ -40,6 +40,7 @@ import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { DataSourcesReadPorts } from '@capabilities/data-sources'
 import { setMarketDivergenceToolReader } from '../tools/marketDivergenceTool'
 import { setCrossAssetSnapshotToolPort } from '../tools/crossAssetSnapshotTool'
+import { setConfigureCrossAssetWriteToolDeps } from '../tools/marketWatchToolHandlers'
 import { setDashboardFeedStatusToolReader } from '../tools/dashboardFeedStatusTool'
 import { createPriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import { setPriceCandlesToolAccess } from '../tools/priceCandlesTool'
@@ -122,6 +123,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     setCrossAssetSnapshotToolPort(undefined)
     setDashboardFeedStatusToolReader(undefined)
     setPriceCandlesToolAccess(undefined)
+    setConfigureCrossAssetWriteToolDeps(undefined)
     resetMarketWatchIpcRegistration()
     return
   }
@@ -153,6 +155,11 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
       runtime: wired.macroMarketRuntime,
       live: wired.macroMarketLive
     }
+  })
+  // 跨资产写工具的审计库由平台统一端口按 dataDir 打开；动作端口用本能力自建的那一份。
+  setConfigureCrossAssetWriteToolDeps(ports.openAgentChangeLog === undefined ? undefined : {
+    crossAssetOps: marketWatchCrossAssetOps(),
+    openChangeLog: () => ports.openAgentChangeLog!({ tableName: 'intelligence_agent_change_log' })
   })
   const readPorts = ports.readPorts
   configuredPlatformRuntime = {

@@ -10,6 +10,8 @@ import { createStructuredModelInvocationService } from '@platform/ai/invocation/
 import { createDeferredAnalysisRepository, createDeferredWorkLog } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
 import { createManagedWorkerRuntime } from '@platform/jobs'
+import { createAgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
+import { join } from 'node:path'
 
 export type DesktopCapabilityRuntimePortsInput = Readonly<{
   productId: string
@@ -81,6 +83,8 @@ export function createDesktopCapabilityRuntimePorts(
     structuredModelInvocation,
     analysisRepository: input.analysisRepository ?? createDeferredAnalysisRepository(),
     workLog: createDeferredWorkLog(),
+    openAgentChangeLog: (request: Readonly<{ tableName: string; fileName?: string }>) =>
+      createAgentChangeLog(join(input.dataDir, request.fileName ?? 'agent-change-log.sqlite'), { tableName: request.tableName }),
     ...(input.onSettingsCommitted === undefined ? {} : { onSettingsCommitted: input.onSettingsCommitted }),
     ...(input.registerCache === undefined ? {} : { registerCache: input.registerCache }),
     ...(input.registerDisposer === undefined ? {} : { registerDisposer: input.registerDisposer })

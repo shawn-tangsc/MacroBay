@@ -117,6 +117,7 @@ export type CrossAssetCapabilityPorts = Readonly<{
   readPorts: CapabilityRuntimePorts['readPorts']
   analysisRepository: CapabilityRuntimePorts['analysisRepository']
   analysisCommands?: CapabilityRuntimePorts['analysisCommands']
+  openAgentChangeLog?: CapabilityRuntimePorts['openAgentChangeLog']
   registerDisposer?: CapabilityRuntimePorts['registerDisposer']
 }>
 

@@ -18,6 +18,7 @@ import type { ProductServiceDisposerRegistrar } from '@platform/product-registry
 import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
+import type { AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 
 export type CapabilityReadPortLookup = Readonly<{
   get<T = unknown>(capabilityId: string): T | undefined
@@ -95,6 +96,11 @@ export type CapabilityRuntimePorts = Readonly<{
   analysisCommands?: Readonly<{ requestGroupCorrection: CapabilityRequestGroupCorrection }>
   /** 平台工作记录存储（殿写点/工作记录的唯一写入口与读口）。 */
   workLog: WorkLogStoreCore
+  /**
+   * 产品写工具的审计库（平台 `agentChangeLog` 实现）：能力自建写工具时从 `dataDir` 按表名打开，
+   * 不再由产品 `handlerRegistry` 注入 `openChangeLog`。
+   */
+  openAgentChangeLog?: (input: Readonly<{ tableName: string; fileName?: string }>) => AgentChangeLog
   onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[] }>) => void) => () => void
   registerCache?: ProductCacheRegistrar
   registerDisposer?: ProductServiceDisposerRegistrar

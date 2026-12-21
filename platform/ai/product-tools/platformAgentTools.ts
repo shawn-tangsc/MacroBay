@@ -4,6 +4,8 @@ import type { ProductManifest } from '../../product-manifest'
 import type { ProductAgentToolRegistry } from './ProductAgentToolRegistry'
 import { rosterCapabilities } from './rosterCapability'
 import { toManifestRegistrations } from './toManifestRegistrations'
+import { capabilityAgentRoles } from '@capabilities/generated/capabilityAgentRoles'
+import { buildPlatformCapabilityCatalog } from './capabilityCatalog'
 
 /**
  * 平台级 agent 工具注册入口（不归属任何能力包）。
@@ -13,8 +15,8 @@ import { toManifestRegistrations } from './toManifestRegistrations'
  * 由装配处在启动时经 `setPlatformAgentRosterSources` 注入；平台本文件不 import 产品。
  */
 export type PlatformAgentRosterSources = Readonly<{
-  roles: readonly AgentRosterRole[]
-  catalog: readonly AgentRosterCatalogEntry[]
+  roles?: readonly AgentRosterRole[]
+  catalog?: readonly AgentRosterCatalogEntry[]
 }>
 
 let rosterSources: PlatformAgentRosterSources | undefined
@@ -43,13 +45,12 @@ export function registerPlatformAgentTools(
         productId: manifest.id,
         handlerId,
         handle: async (input) => {
-          if (rosterSources === undefined) {
-            throw new Error('agent-roster-tool-unconfigured')
-          }
+          const roles = rosterSources?.roles ?? capabilityAgentRoles
+          const catalog = rosterSources?.catalog ?? buildPlatformCapabilityCatalog({ productId: manifest.id })
           return handleGetAgentRoster(input, {
             getAppLanguage: deps.getAppLanguage,
-            roles: rosterSources.roles,
-            catalog: rosterSources.catalog
+            roles,
+            catalog
           })
         }
       })

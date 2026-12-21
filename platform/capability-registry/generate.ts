@@ -9,7 +9,7 @@ import {
   renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisHooksSwitchesFile,
   renderCapabilityAnalysisRoleProjectionFile, renderCapabilityToolsFile,
   renderCapabilityWorkLogActorsFile, renderCapabilityJobsFile, renderSourceRegistryFile,
-  renderCapabilityAssemblyFile, renderCapabilityReadPortsFile
+  renderCapabilityAssemblyFile, renderCapabilityReadPortsFile, renderCapabilityAgentRolesFile
 } from './render'
 import type { CapabilityAnalysisRoleProjectionEntry } from '@platform/ai/analysis-run/contracts/analysisRoleProjection'
 import type { CapabilityAnalysisHooksSwitch } from './types'
@@ -42,6 +42,8 @@ export const CAPABILITY_JOBS_PATH = 'capabilities/generated/capabilityJobs.ts'
 export const CAPABILITY_ASSEMBLY_PATH = 'capabilities/generated/capabilityAssembly.ts'
 /** 能力进程内读口汇总（manifest.readPorts）。 */
 export const CAPABILITY_READ_PORTS_PATH = 'capabilities/generated/capabilityReadPorts.ts'
+/** 能力角色行注册表（各能力 `agents/roles.ts` 完整角色行）。 */
+export const CAPABILITY_AGENT_ROLES_PATH = 'capabilities/generated/capabilityAgentRoles.ts'
 
 export interface BuildCapabilityRegistryResult {
   capabilities: readonly DiscoveredCapability[]
@@ -58,6 +60,7 @@ export interface BuildCapabilityRegistryResult {
   capabilityJobsContent: string
   capabilityAssemblyContent: string
   capabilityReadPortsContent: string
+  capabilityAgentRolesContent: string
 }
 
 export interface GenerateCapabilityRegistryOptions {
@@ -79,6 +82,7 @@ export interface GenerateCapabilityRegistryResult {
   capabilityJobsFilePath: string
   capabilityAssemblyFilePath: string
   capabilityReadPortsFilePath: string
+  capabilityAgentRolesFilePath: string
   changed: boolean
   capabilityIds: readonly string[]
 }
@@ -331,6 +335,27 @@ async function collectAnalysisHooksSwitches(
   return rows
 }
 
+async function collectCapabilityAgentRoleExports(
+  capabilities: readonly DiscoveredCapability[]
+): Promise<readonly Readonly<{ capabilityId: string; module: string; export: string }>[]> {
+  const rows: Array<Readonly<{ capabilityId: string; module: string; export: string }>> = []
+  for (const { capabilityId, directory } of capabilities) {
+    const rolePath = resolve(directory, 'agents/roles.ts')
+    if (!existsSync(rolePath)) continue
+    const loaded = await import(pathToFileURL(rolePath).href) as Record<string, unknown>
+    const candidates = Object.entries(loaded)
+      .filter(([, value]) => Array.isArray(value) && value.length > 0
+        && value.every((item) => typeof item === 'object' && item !== null
+          && typeof (item as { agentId?: unknown }).agentId === 'string'
+          && typeof (item as { zodiacKey?: unknown }).zodiacKey === 'string'))
+      .map(([name, value]) => ({ name, length: (value as unknown[]).length }))
+      .sort((left, right) => right.length - left.length)
+    if (candidates.length === 0) continue
+    rows.push({ capabilityId, module: `@capabilities/${capabilityId}/agents/roles`, export: candidates[0]!.name })
+  }
+  return rows
+}
+
 export async function buildCapabilityRegistry(workspaceRoot: string): Promise<BuildCapabilityRegistryResult> {
   const capabilities = await discoverCapabilityManifests(workspaceRoot)
   const commonCapabilities = await discoverCommonCapabilityManifests(workspaceRoot)
@@ -341,6 +366,9 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
   await collectAnalysisHooksSwitches(capabilities)
   const analysisRoleProjectionContent = renderCapabilityAnalysisRoleProjectionFile(
     await collectAnalysisRoleProjection(capabilities)
+  )
+  const capabilityAgentRolesContent = renderCapabilityAgentRolesFile(
+    await collectCapabilityAgentRoleExports(capabilities)
   )
   return {
     capabilities,
@@ -356,7 +384,8 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     capabilityToolsContent: renderCapabilityToolsFile(assemblyCapabilities),
     capabilityJobsContent: renderCapabilityJobsFile(capabilities),
     capabilityAssemblyContent: renderCapabilityAssemblyFile(assemblyCapabilities),
-    capabilityReadPortsContent: renderCapabilityReadPortsFile(assemblyCapabilities)
+    capabilityReadPortsContent: renderCapabilityReadPortsFile(assemblyCapabilities),
+    capabilityAgentRolesContent
   }
 }
 
@@ -368,7 +397,7 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
 export async function generateCapabilityRegistry(
   options: GenerateCapabilityRegistryOptions
 ): Promise<GenerateCapabilityRegistryResult> {
-  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, windowLoadersContent, workLogActorsContent, analysisHooksContent, analysisHooksSwitchesContent, analysisRoleProjectionContent, sourceRegistryContent, capabilityToolsContent, capabilityJobsContent, capabilityAssemblyContent, capabilityReadPortsContent } = await buildCapabilityRegistry(options.workspaceRoot)
+  const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, windowLoadersContent, workLogActorsContent, analysisHooksContent, analysisHooksSwitchesContent, analysisRoleProjectionContent, sourceRegistryContent, capabilityToolsContent, capabilityJobsContent, capabilityAssemblyContent, capabilityReadPortsContent, capabilityAgentRolesContent } = await buildCapabilityRegistry(options.workspaceRoot)
   const outputDir = options.outputDir ?? join(options.workspaceRoot, 'capabilities/generated')
   const filePath = resolve(outputDir, 'capabilityRegistry.ts')
   const settingsLoadersFilePath = resolve(outputDir, 'capabilitySettingsLoaders.ts')
@@ -383,6 +412,7 @@ export async function generateCapabilityRegistry(
   const capabilityJobsFilePath = resolve(outputDir, 'capabilityJobs.ts')
   const capabilityAssemblyFilePath = resolve(outputDir, 'capabilityAssembly.ts')
   const capabilityReadPortsFilePath = resolve(outputDir, 'capabilityReadPorts.ts')
+  const capabilityAgentRolesFilePath = resolve(outputDir, 'capabilityAgentRoles.ts')
   mkdirSync(dirname(filePath), { recursive: true })
   const writeIfChanged = (path: string, next: string): boolean => {
     const previous = existsSync(path) ? readFileSync(path, 'utf8') : undefined
@@ -403,6 +433,7 @@ export async function generateCapabilityRegistry(
   const capabilityJobsChanged = writeIfChanged(capabilityJobsFilePath, capabilityJobsContent)
   const capabilityAssemblyChanged = writeIfChanged(capabilityAssemblyFilePath, capabilityAssemblyContent)
   const capabilityReadPortsChanged = writeIfChanged(capabilityReadPortsFilePath, capabilityReadPortsContent)
+  const capabilityAgentRolesChanged = writeIfChanged(capabilityAgentRolesFilePath, capabilityAgentRolesContent)
   return {
     filePath,
     settingsLoadersFilePath,
@@ -417,7 +448,8 @@ export async function generateCapabilityRegistry(
     capabilityJobsFilePath,
     capabilityAssemblyFilePath,
     capabilityReadPortsFilePath,
-    changed: registryChanged || loadersChanged || surfaceLoadersChanged || windowLoadersChanged || workLogActorsChanged || analysisHooksChanged || analysisHooksSwitchesChanged || analysisRoleProjectionChanged || sourceRegistryChanged || capabilityToolsChanged || capabilityJobsChanged || capabilityAssemblyChanged || capabilityReadPortsChanged,
+    capabilityAgentRolesFilePath,
+    changed: registryChanged || loadersChanged || surfaceLoadersChanged || windowLoadersChanged || workLogActorsChanged || analysisHooksChanged || analysisHooksSwitchesChanged || analysisRoleProjectionChanged || sourceRegistryChanged || capabilityToolsChanged || capabilityJobsChanged || capabilityAssemblyChanged || capabilityReadPortsChanged || capabilityAgentRolesChanged,
     capabilityIds: capabilities.map((entry) => entry.capabilityId)
   }
 }
