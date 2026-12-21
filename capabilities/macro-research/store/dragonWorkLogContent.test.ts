@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dragonWorkLogContentOf } from '@capabilities/macro-research'
+import { DatabaseSync } from 'node:sqlite'
+
+import { dragonWorkLogContentOf, dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 
 /**
  * 殿上辰龙那一行的**对象与摘要**（Chief 2026-12-11：`title_params_json` / `payload_json` 不能是 `{}`）。
@@ -114,5 +116,79 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
       facts: RATES,
       conclusion: { summary: VERDICT }
     })).toBeUndefined()
+  })
+})
+
+const T0 = '2026-12-10T21:46:00.000Z'
+
+/** 真库那两行空 `{}` 的同一种运行：曲线触发、快照里有美债读数、摘要里有结论。 */
+function seedRun(database: DatabaseSync, input: Readonly<{
+  runId: string
+  triggerKey: string
+  moduleId: string | null
+  facts: readonly Record<string, unknown>[]
+  summary: Record<string, unknown> | null
+}>): void {
+  database.prepare('insert into mi_analysis_snapshots (id,facts_json) values (?,?)')
+    .run('s1', JSON.stringify(input.facts))
+  database.prepare('insert into mi_analysis_runs (id,module_id,trigger_key,snapshot_id) values (?,?,?,?)')
+    .run(input.runId, input.moduleId, input.triggerKey, 's1')
+  if (input.summary !== null) {
+    database.prepare('insert into mi_analysis_summaries (id,analysis_run_id,version,payload_json) values (?,?,?,?)')
+      .run('sum-1', input.runId, 1, JSON.stringify(input.summary))
+  }
+}
+
+function freshDatabase(): DatabaseSync {
+  const database = new DatabaseSync(':memory:')
+  database.exec(`
+    create table mi_analysis_snapshots (id text primary key, facts_json text);
+    create table mi_analysis_runs (id text primary key, module_id text, trigger_key text, snapshot_id text);
+    create table mi_analysis_summaries (id text primary key, analysis_run_id text, version integer, payload_json text);
+  `)
+  return database
+}
+
+describe('写点调用口：从这条运行自己的库读回内容', () => {
+  it('曲线运行：对象＝美债 10Y · 4.32%，摘要＝读数 + 这条运行的结论', () => {
+    const database = freshDatabase()
+    seedRun(database, {
+      runId: 'run-curve', triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates',
+      facts: [
+        { metric: 'us-10y-yield', value: 4.32, unit: 'percent' },
+        { metric: 'us-10y-yield-change-1d', value: -9, unit: 'bp' }
+      ],
+      summary: { conclusion: { summary: '长端下行压住美元指数，风险资产的折现成本略降。' } }
+    })
+    const content = dragonWorkLogContentOfRun(database, 'run-curve')
+    expect(content?.titleParams.object).toBe('美债 10Y · 4.32%')
+    expect(content?.payload.summary).toContain('长端下行压住美元指数')
+    expect(content?.payload.summary?.split('\n')).toHaveLength(2)
+    database.close()
+  })
+
+  it('摘要缺 `conclusion` 时用四段式的「接下来」兜底，不写空、不写内部串', () => {
+    const database = freshDatabase()
+    seedRun(database, {
+      runId: 'run-narrative', triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates',
+      facts: [{ metric: 'us-10y-yield', value: 4.92, unit: 'percent' }],
+      summary: { sessionNarrative: { kind: 'ust-rates', expectation: '情景：若美元继续走强，风险资产承压。' } }
+    })
+    const content = dragonWorkLogContentOfRun(database, 'run-narrative')
+    expect(content?.titleParams.object).toBe('美债 10Y · 4.92%')
+    expect(content?.payload.summary).toContain('情景：若美元继续走强')
+    expect(content?.payload.summary).not.toContain('change10yBp')
+    database.close()
+  })
+
+  it('不属于辰龙的运行返回 undefined（别的线不在这一手上编内容）', () => {
+    const database = freshDatabase()
+    seedRun(database, {
+      runId: 'run-rat', triggerKey: 'signal.market-state.range-break-btc', moduleId: 'market-state',
+      facts: [{ metric: 'us-10y-yield', value: 4.32, unit: 'percent' }],
+      summary: { conclusion: { summary: '子鼠的结论。' } }
+    })
+    expect(dragonWorkLogContentOfRun(database, 'run-rat')).toBeUndefined()
+    database.close()
   })
 })
