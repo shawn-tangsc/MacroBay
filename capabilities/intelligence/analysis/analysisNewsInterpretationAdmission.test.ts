@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import { interpretationAdmission as baseInterpretationAdmission } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { createSourceCatalog } from '@capabilities/data-sources/browser'
+import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
+import { interpretationAdmission as baseInterpretationAdmission } from './analysisNewsInterpretationAdmission'
 
+const catalog = createSourceCatalog(sourceCatalogEntries)
 const interpretationAdmission = (
   item: Parameters<typeof baseInterpretationAdmission>[0],
   deps: Omit<Parameters<typeof baseInterpretationAdmission>[1], 'catalog'>
-) => baseInterpretationAdmission(item, { ...deps, catalog: productSourceCatalogReader })
+) => baseInterpretationAdmission(item, { ...deps, catalog })
 
 /**
  * 准入只有一处（R39 S1 §3）：四个例子在三个调用点必须同果。
