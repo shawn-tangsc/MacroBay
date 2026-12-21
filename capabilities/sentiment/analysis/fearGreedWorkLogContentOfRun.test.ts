@@ -2,16 +2,17 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
-import { fearGreedWorkLogContentOfRun } from '@capabilities/sentiment'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
+import { fearGreedWorkLogContentOfRun, fearGreedWorkLogRunContentProvider } from './fearGreedWorkLogContentOfRun'
 
 const T0 = '2026-12-11T05:00:00.000Z'
 const T1 = '2026-12-11T05:01:00.000Z'
 
 function seed(runInput: Readonly<{ id: string; moduleId: string | null }>): DatabaseSync {
   const sqlite = createMarketAnalysisSqlite(':memory:')
-  createMarketAnalysisRepository({ storage: sqlite }) // 建仓储会跑迁移：表齐了才插得进夹具。
+  // 建表走平台的分析库迁移（当前 schema 版本 7）：表齐了才插得进夹具。
+  migrateAnalysisSchema(sqlite.database, 7)
   const database = sqlite.database
   database.prepare(`insert into mi_analysis_event_groups
     (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
@@ -85,5 +86,49 @@ describe('一句判断从本次结论取首句', () => {
     const content = fearGreedWorkLogContentOfRun(database, 'r5')
     expect(String(content?.payload.summary)).toContain('判断：情绪已转到贪婪，但资金面没有跟上。')
     expect(String(content?.payload.summary)).not.toContain('若费率转正')
+  })
+})
+
+describe('平台运行内容 provider：跑级内容与空值边界', () => {
+  const input = (database: DatabaseSync, runId: string, status: 'running' | 'succeeded' = 'succeeded') => ({
+    database,
+    runId,
+    status,
+    triggerKey: 'signal.fear-greed.fear-greed-index-move',
+    queuedAt: T0
+  }) as const
+
+  it('成功那一行给出对象与两行摘要（含跨档与走向）', () => {
+    const database = seed({ id: 'p1', moduleId: 'fear-greed' })
+    insertSummary(database, 'p1', [
+      { metric: 'fear-greed-index', value: 62 },
+      { metric: 'fear-greed-band', value: 'greed' },
+      { metric: 'fear-greed-previous-band', value: 'fear' },
+      { metric: 'fear-greed-change-points', value: 9 },
+      { metric: 'fear-greed-band-streak-days', value: 1 }
+    ])
+    const content = fearGreedWorkLogRunContentProvider(input(database, 'p1'))
+    expect(content?.titleParams).toEqual({ object: '恐惧贪婪 62 · 贪婪档' })
+    const lines = String(content?.payload?.summary).split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('较上次发布 +9 点')
+    expect(lines[0]).toContain('跨档：恐惧→贪婪')
+    expect(lines[1]).toContain('情绪在走高')
+  })
+
+  it('没有摘要时返回 undefined，由写点层通用推导兜底', () => {
+    const database = seed({ id: 'p2', moduleId: 'fear-greed' })
+    expect(fearGreedWorkLogRunContentProvider(input(database, 'p2', 'running'))).toBeUndefined()
+  })
+
+  it('有摘要但没有指数读数：只留 completeness，不写对象与占位串', () => {
+    const database = seed({ id: 'p3', moduleId: 'fear-greed' })
+    insertSummary(database, 'p3', [{ metric: 'fear-greed-band', value: 'greed' }])
+    const content = fearGreedWorkLogRunContentProvider(input(database, 'p3'))
+    expect(content?.titleParams).toEqual({})
+    expect(content?.payload?.completeness).toBe('no-reading')
+    expect(content?.payload?.summary).toBeUndefined()
+    expect(JSON.stringify(content)).not.toContain('没读到')
+    expect(JSON.stringify(content)).not.toContain('对象未提供')
   })
 })
