@@ -11,7 +11,7 @@ import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 
 import type { PostRunSource } from '@capabilities/we-media/ui'
 import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall'
-import { resolveProductTextKey } from '../../../../shared/i18n/productTextKey'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { buildPostRunDetail, PostRunDetailBody } from '@capabilities/we-media/ui'
 
 /**

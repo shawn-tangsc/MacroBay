@@ -5,7 +5,7 @@ import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { HallOutlet } from '@platform/agent-hall/desktop/HallOutlet'
 // 业务详情页的注册由产品页面模块自己加载（壳不 import 产品、不替产品加载业务注册）。
-import './zodiacHall/zodiacHallDetailModules'
+import './agentHallDetailModules'
 // 头像 URL 表在这里求值；首页冷启动另由 manifest 的 rendererBootModules 保证（壳启动时求值）。
 import './agentHallAvatars'
 
