@@ -9,8 +9,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { allIntelligenceAgentCapabilities } from '../products/market-intelligence/agent-capabilities/capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 import { renderReference } from './agentCapabilityReference'
+
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outputPath = resolve(
