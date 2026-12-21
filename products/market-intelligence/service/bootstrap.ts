@@ -13,8 +13,6 @@ import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
 import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
-import { setNewsSentimentLogSink, wireNewsWorkflow } from '@capabilities/intelligence'
-import { registerMarketRetention } from '@capabilities/data-sources'
 import { createZodiacHallWriter } from '@capabilities/event-watch'
 import { createOxDivisionMemberFileStorage, createOxDivisionMemberStore } from '@capabilities/event-watch'
 import { recordDragonHallEntry } from '@capabilities/macro-research'
@@ -25,12 +23,11 @@ import { chainSourceToggle } from '@capabilities/data-sources'
 import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
-import { configureDataSourcesServicePorts, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, enqueueIntelligencePipelineJobs, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { configureDataSourcesServicePorts, createSyncAuditStoreIfAvailable, enqueueIntelligencePipelineJobs, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
 import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
-import { registerTranslationRecordsCache } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
@@ -70,17 +67,12 @@ import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 import { configureEventWatchIpc } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
-import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { createMacroMarketSnapshotQuery, marketWatchCrossAssetOps, marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
-import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
-import { registerTraceabilityOwners } from '@capabilities/market-watch'
 import {
   createMacroRatesSnapshotQuery,
   setMacroResearchPolicyPathQueryReader
 } from '@capabilities/macro-research'
-import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
-import { parseStablecoinCapitalSnapshot } from '@capabilities/funds-ledger'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
 import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch/browser'
 import { createBlsEmploymentMvpEvidence } from '@capabilities/event-watch'
@@ -134,15 +126,8 @@ export function getBlsApiCompatibilityProbe(): BlsApiCompatibilityProbe | undefi
 }
 
 export function registerServices(deps: ProductBootstrapDependencies): void {
-  // 评分链的结构化日志原来走裸 console，桌面端 `logs/app.log` 只收平台日志口写出的行——
-  // 于是「受众标签一条都没落库」时，日志里连一行都查不到。这个口在这里登记一次。
-  if (deps.log !== undefined) {
-    setNewsSentimentLogSink((level, marker, fields) => deps.log?.(level, marker, fields))
-  }
   blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: deps.platformFetch }))
   const register: ProductIpcRegistrar = deps.register
-  // 口径溯源的服务侧 owner 装配：策略值/函数引用由能力提供，平台机制只拿 id（B1）。
-  registerTraceabilityOwners()
   // A product-owned job arms its own schedule from the switch; the module only forwards the event.
   const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
@@ -241,13 +226,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.publicQueryService.setBtcDayCloseReader(marketWatchReadPorts.readBtcDayClose); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
-  // 保留期：每日一跑与启动各看一眼；macro / crossAsset / 分析仓 / 舆情库由 data-sources 在作业执行时
-  // 经统一端口读口晚取（market-watch 的 retentionStores、平台 analysisRepository、intelligence 的
-  // newsRetentionTarget），原始记录库仍由产品装配传入它现有的 store。
-  registerMarketRetention({
-    jobRuntime: deps.jobRuntime,
-    rawRecordStore: intelligenceModule.rawRecordStore
-  })
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,
     evidence: intelligenceModule.macroCalendarEvidenceReady
@@ -421,14 +399,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     intelligenceModule.marketAnalysisRuntime.dispose()
     syncAudit?.close()
   })
-  // 翻译记录缓存的注册细节搬到了 `wiring/translation.ts`（组合根按域拆的第一段）：这个文件每涨一行
-  // 都要有人问「为什么必须在这里」。
-  registerTranslationRecordsCache({
-    productId: 'market-intelligence',
-    registerProductCache: deps.registerProductCache,
-    translation: intelligenceModule.translationService
-  })
-
   // Audit the reader's own actions on the IPC seam: one place sees the payload, the duration and
   // the failure, so no service has to grow a logging dependency for it.
   const auditedRegister = syncAudit ? withSyncAudit(register, syncAudit) : register
@@ -447,14 +417,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       await narwhalCalendarAssembly.syncSchedule()
     }
   })
-  registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService({
-    transportPolicy: {
-      requestTimeoutMs: macroCalendarTransportPolicy.requestTimeoutMs,
-      responseAcceptedMaxBytes: macroCalendarTransportPolicy.responseAcceptedMaxBytes,
-      redirectMode: macroCalendarTransportPolicy.redirectMode
-    },
-    parseStablecoinCore: parseStablecoinCapitalSnapshot
-  }))
   registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.
     queryMacroEconomicCalendarMonth: macroEconomicCalendarQueryService.queryMonth,
@@ -511,7 +473,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
-  wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: getIntelligenceProductDataDir(), ...(deps.log === undefined ? {} : { log: deps.log }) })
   // 宏观市场快照与看板来源状态两条已由 market-watch 能力自注册；这里只保留同壳的其余只读口。
   registerMacroMarketIpc('market-intelligence', register, undefined, { workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
@@ -533,8 +494,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     macroMarket: intelligenceModule.macroMarket.store,
     listMetricEvents: () => intelligenceModule.pipeline.listMetricEvents()
   })
-  // 口径查询：只读；策略值由能力 owner 注入（见 registerTraceabilityOwners），agent 侧按需问"这个数从哪来"用。
-  registerProvenanceIpc(register, 'market-intelligence')
   // The analysis reads the same two snapshots the panel reads, through the public query service rather
   // than through the IPC handlers: one producer, one shape, and no second read path that could drift
   // from the table the reader is looking at.

@@ -114,7 +114,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.refreshSentimentAggregates',
   'market-intelligence.reindex',
   'market-intelligence.replayWindow',
-  'market-intelligence.retain-market-history',
   'market-intelligence.runMarketAnalysis',
   'market-intelligence.scoreNewsSentiment',
   // 分析线的收尸作业（`SWEEP_STALLED_ANALYSIS_RUNS_JOB`）：它确实在注册面上，

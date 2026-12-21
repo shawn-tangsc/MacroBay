@@ -34,11 +34,17 @@ import { registerMarketWatchIpcHandlers, resetMarketWatchIpcRegistration } from 
 import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
 import { configureMarketWatchReadPortLookup } from '../public-query/marketWatchReadRuntime'
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
-import { configureMarketWatchRuntimeAccess } from '../public-query/marketWatchRuntimeAccess'
+import { configureMarketWatchRuntimeAccess, marketWatchCrossAssetOps } from '../public-query/marketWatchRuntimeAccess'
 import { queryMarketDivergenceFromReadPorts } from '../public-query/divergenceReadPortQuery'
+import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
+import type { DataSourcesReadPorts } from '@capabilities/data-sources'
 import { setMarketDivergenceToolReader } from '../tools/marketDivergenceTool'
+import { setCrossAssetSnapshotToolPort } from '../tools/crossAssetSnapshotTool'
+import { createPriceCandlesAccess } from '../market-candles/priceCandlesAccess'
+import { setPriceCandlesToolAccess } from '../tools/priceCandlesTool'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
 import { configureMarketWatchSignalProducers } from '../signals/marketWatchSignalProducers'
+import { registerTraceabilityOwners } from './traceabilityOwners'
 
 /**
  * 市场状态快照的读口装配（§4.1.14 裁定 C：本能力 + dependsOn 公开入口）。
@@ -112,10 +118,14 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     configureMarketWatchRuntimeAccess(undefined)
     configureMarketWatchSignalProducers(undefined)
     setMarketDivergenceToolReader(undefined)
+    setCrossAssetSnapshotToolPort(undefined)
+    setPriceCandlesToolAccess(undefined)
     resetMarketWatchIpcRegistration()
     return
   }
   const newId = ports.newId
+  // 口径溯源的 owner 属本能力；平台机制只拿 ref id，策略值与函数引用在装配期从这里注入。
+  registerTraceabilityOwners()
   // 先登记 IPC（配置了统一 ipc 时），wireCrossAsset 之后不会再重复注册 cross-asset 8 条。
   registerMarketWatchIpcHandlers({
     register: ports.ipc.register,
@@ -162,6 +172,29 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   configureMarketWatchReadPortLookup(readPorts)
   configureMarketWatchSignalProducers(wired.signalProducers)
   setMarketDivergenceToolReader(input => queryMarketDivergenceFromReadPorts(readPorts, input as Readonly<{ asOf: string }>))
+  setCrossAssetSnapshotToolPort({
+    queryCrossAssetSnapshot: input => wired.queryCrossAssetSnapshot(input),
+    readConfiguration: async () => {
+      const configuration = await marketWatchCrossAssetOps().readConfiguration()
+      return configuration.state === 'unknown'
+        ? { state: 'unknown' as const, enabled: null }
+        : configuration
+    },
+    readLeaseState: () => marketWatchCrossAssetOps().readLeaseState(),
+    readFailure: () => readCrossAssetFailure()
+  })
+  const dataSources = ports.readPorts.get<Partial<DataSourcesReadPorts>>('data-sources')
+  if (dataSources?.crossAssetProfiles === undefined || dataSources.sourceCredentials === undefined) {
+    setPriceCandlesToolAccess(undefined)
+  } else {
+    const crossAssetProfiles = dataSources.crossAssetProfiles
+    const sourceCredentials = dataSources.sourceCredentials
+    setPriceCandlesToolAccess(createPriceCandlesAccess({
+      dataDir: () => ports.dataDir,
+      profileStore: crossAssetProfiles,
+      credentialStore: { getByRef: async credentialRef => (await sourceCredentials.getByRef(credentialRef)) ?? null }
+    }))
+  }
 }
 
 export function marketWatchRuntimeConfigured(): boolean {

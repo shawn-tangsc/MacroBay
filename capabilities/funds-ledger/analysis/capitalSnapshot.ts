@@ -25,6 +25,9 @@ import { capitalConditionsSnapshotPolicy } from '../contracts/capitalConditionsQ
 import { projectCapital } from '../public-query/capitalFactProjection'
 import { registerCapitalConditionsQueryIpc } from '../ipc/capitalConditionsQueryIpc'
 import { setCapitalConditionsToolReader } from '../tools/dashboardFactTools'
+import { createDashboardSourceConnectionService, registerDashboardSourceConnectionIpc } from '@capabilities/data-sources'
+import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
+import { parseStablecoinCapitalSnapshot } from '../capital-conditions/stablecoinCapitalParser'
 
 /**
  * 资金面（未羊）的分析快照装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
@@ -179,6 +182,14 @@ export function configureFundsLedgerRuntime(ports: FundsLedgerRuntimePorts | und
       () => ({ queryCapitalConditionsSnapshot: (input) => reads.queryCapitalConditionsSnapshot(input) }),
       log === undefined ? undefined : (fields) => log('warn', 'MI_CAPITAL_READ_UNAVAILABLE', fields)
     )
+    registerDashboardSourceConnectionIpc(ports.productId, ports.ipc.register, createDashboardSourceConnectionService({
+      transportPolicy: {
+        requestTimeoutMs: macroCalendarTransportPolicy.requestTimeoutMs,
+        responseAcceptedMaxBytes: macroCalendarTransportPolicy.responseAcceptedMaxBytes,
+        redirectMode: macroCalendarTransportPolicy.redirectMode
+      },
+      parseStablecoinCore: parseStablecoinCapitalSnapshot
+    }))
   }
 }
 

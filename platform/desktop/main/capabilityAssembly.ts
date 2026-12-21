@@ -7,6 +7,8 @@ import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
 import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { registerDeclaredCapabilityJobs, type JobRuntime } from '@platform/jobs'
+import { provenanceMethods } from '@platform/ai/analysis-run/contracts/provenanceContracts'
+import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import type { CapabilityAssemblyEntry, CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
@@ -177,6 +179,13 @@ export async function runCapabilityAssembly(input: Readonly<{
   const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities, input.serviceRoutes, platformRequiredReads)
   if (failures.length > 0) {
     throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
+  }
+  if (
+    input.ports !== undefined
+    && input.productId !== undefined
+    && input.serviceRoutes?.includes(provenanceMethods.explainFigure) === true
+  ) {
+    registerProvenanceIpc(input.ports.ipc.register, input.productId)
   }
   if (input.legacyConfigureRuntime !== undefined) {
     if (input.platformCapabilities !== undefined && input.platformCapabilities.length > 0) {

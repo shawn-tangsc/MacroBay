@@ -22,7 +22,9 @@ import {
   type SnapshotPreparationSteps
 } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
-import { buildSwitchedAnalysisSnapshot } from '../analysis-runtime/analysisHooksAssembly'
+import { buildSwitchedAnalysisSnapshot } from '@platform/ai/analysis-run/run/switchedAnalysisSnapshot'
+import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
+import { createProductAnalysisHookRegistry } from '../analysis-runtime/analysisHooksAssembly'
 
 type PipelineItem = ReturnType<IntelligencePipeline['listItems']>[number]
 
@@ -141,7 +143,9 @@ export async function prepareMarketAnalysisSnapshot(
       },
       eventGroupId: input.eventGroupId,
       asOf: input.asOf,
-      timeZone: deps.timeZone
+      timeZone: deps.timeZone,
+      registry: createProductAnalysisHookRegistry(),
+      switchedIdentities: capabilityAnalysisHooksSwitches
     })
     if (switched !== undefined) return preparedFromSwitchedSnapshot(switched)
   }

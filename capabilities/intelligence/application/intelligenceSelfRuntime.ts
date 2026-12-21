@@ -121,6 +121,9 @@ export type IntelligenceSelfRuntime = Readonly<{
   }
   ipc: IntelligenceIpcServicePorts
   squareHotTopicsJob?: ReturnType<typeof createSquareHotTopicsJob>
+  /** 供装配层注册缓存/保留期时复用的同一份实例（不新建第二份）。 */
+  translationService: ReturnType<typeof createIntelligenceTranslationService>
+  rawRecordStore: ReturnType<typeof createRawRecordStore>
 }>
 
 function newsSentimentReasonOf(error: unknown): NewsSentimentStorageReason {
@@ -481,6 +484,8 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       getSourceHealth: readPort.getSourceHealth
     },
     ipc,
-    squareHotTopicsJob
+    squareHotTopicsJob,
+    translationService,
+    rawRecordStore
   }
 }

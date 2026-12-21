@@ -1,4 +1,5 @@
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { MARKET_ANALYSIS_CONTRACT_POLICY, type EventGroup } from '@capabilities/briefing/browser'
 import type { CrossAssetRange, CrossAssetSnapshot, MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { FundingDomainQueryService } from '@capabilities/derivatives'
@@ -15,12 +16,23 @@ import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
 import { configureNewsSentimentProductId } from '../news-sentiment/newsSentimentIdentity'
 import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
 import { createIntelligenceSelfRuntime, type IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntime'
+import { registerMarketRetention, registerTranslationRecordsCache } from '@capabilities/data-sources'
+import { wireNewsWorkflow } from '../askbot/wireNewsWorkflow'
+import { setNewsSentimentLogSink } from '../news-sentiment/newsSentimentScoringLog'
 import { installIntelligenceReadPortForRuntime } from '../public-query/intelligenceReadPorts'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
 } from '@platform/ai/product-tools/capabilityCatalog'
 import { setIntelligenceCapabilitiesCatalogPort } from '../tools/describeCapabilitiesTool'
+import { setIntelligenceQueryToolsPort } from '../tools/intelligenceQueryTools'
+import {
+  setNewsMaterialItemResolver,
+  setNewsMaterialsToolReader,
+  setNewsSentimentQueryPort,
+  type NewsSentimentQueryPort
+} from '../tools/newsTools'
+import { createNewsMaterialReadAccess } from '../store/newsMaterialReadAccess'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.20.6 ①）。
@@ -34,6 +46,7 @@ export type IntelligenceRuntimePorts = Pick<
   | 'productId' | 'dataDir' | 'now' | 'newId' | 'jobRuntime' | 'workerRuntime' | 'eventBusRuntime'
   | 'ipc' | 'notifications' | 'platformFetch' | 'structuredModelInvocation' | 'analysisRepository'
   | 'readPorts' | 'webSearch' | 'webEvidence' | 'readPlatformPage' | 'getAppLanguage' | 'getTimeZone' | 'getProviderState'
+  | 'registerCache'
 > & Readonly<{ log?: CapabilityRuntimePorts['log'] }>
 
 /** 测试注入面：只给用例用，不参与产品装配（生产只走 `configureIntelligenceRuntime(ports)`）。 */
@@ -92,17 +105,51 @@ export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | u
     configureNewsSentimentProductId(undefined)
     installIntelligenceReadPortForRuntime(undefined)
     setIntelligenceCapabilitiesCatalogPort(undefined)
+    setIntelligenceQueryToolsPort(undefined)
+    setNewsSentimentQueryPort(undefined)
+    setNewsMaterialsToolReader(undefined)
+    setNewsMaterialItemResolver(undefined)
     return
   }
   configuredPorts = ports
   configuredSelf = createIntelligenceSelfRuntime(ports)
   configureNewsSentimentProductId(ports.productId)
   installIntelligenceReadPortForRuntime(configuredSelf.readPort)
+  if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))
+  wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: ports.dataDir, ...(ports.log === undefined ? {} : { log: ports.log }) })
+  registerMarketRetention({ jobRuntime: ports.jobRuntime, rawRecordStore: configuredSelf.rawRecordStore })
+  if (ports.registerCache !== undefined) {
+    registerTranslationRecordsCache({
+      productId: ports.productId,
+      registerProductCache: ports.registerCache,
+      translation: configuredSelf.translationService
+    })
+  }
   // 能力清单由平台从生成的 capabilityTools 构建；不再由产品目录表注入。
   setIntelligenceCapabilitiesCatalogPort({
     getAppLanguage: ports.getAppLanguage,
     domainOrder: CAPABILITY_DISCOVERY_DOMAIN_ORDER,
     capabilities: () => buildPlatformCapabilityCatalog({ productId: ports.productId })
+  })
+  // 本能力自建的读口/新闻库直接接到自己的工具端口，不再由产品装配注入第二份。
+  const readPort = configuredSelf.readPort
+  setIntelligenceQueryToolsPort({
+    queryRelatedEvents: input => readPort.queryRelatedEvents(input as never),
+    queryImpactTimeline: input => readPort.queryImpactTimeline(input as never),
+    getEvidenceExcerpt: input => readPort.getEvidenceExcerpt(input as never),
+    getSourceHealth: input => readPort.getSourceHealth(input as never)
+  })
+  setNewsSentimentQueryPort(() => configuredSelf?.ipc.newsSentiment?.query as NewsSentimentQueryPort | undefined)
+  setNewsMaterialsToolReader(createNewsMaterialReadAccess({ dataDir: () => ports.dataDir }))
+  setNewsMaterialItemResolver(({ title, publishedAt }) => {
+    const store = configuredSelf?.newsStore()
+    if (store === undefined) return { reason: '新闻库未接线' }
+    try {
+      const itemId = store.findItemIdByTitle({ title, publishedAt })
+      return itemId === undefined ? {} : { itemId }
+    } catch (error) {
+      return { reason: error instanceof Error ? error.message : String(error) }
+    }
   })
   syncIpc()
 }
