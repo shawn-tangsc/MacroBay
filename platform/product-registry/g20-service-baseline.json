@@ -17,7 +17,6 @@
     "products/market-intelligence/service/intelligence/agent-capabilities/translationWriteHandlers.ts",
     "products/market-intelligence/service/intelligence/agent-capabilities/writeAudit.ts",
     "products/market-intelligence/service/intelligence/agent-capabilities/writeCapabilitySchemas.ts",
-    "products/market-intelligence/service/intelligence/agent-capabilities/writeState.ts",
-    "products/market-intelligence/service/intelligence/analysis-runtime/analysisTriggerSourcePolicy.ts"
+    "products/market-intelligence/service/intelligence/agent-capabilities/writeState.ts"
   ]
 }
