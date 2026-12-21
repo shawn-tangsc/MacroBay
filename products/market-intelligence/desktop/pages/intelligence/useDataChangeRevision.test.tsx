@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
-import type { ProductEventSubscribe } from '../../shared/ipc/productsInvoke'
+import type { ProductEventSubscribe } from '@platform/desktop/ipc/productsInvoke'
 import { dataChangeFallbackIntervalMs, useDataChangeRevision } from './useDataChangeRevision'
 
 let root: Root | undefined

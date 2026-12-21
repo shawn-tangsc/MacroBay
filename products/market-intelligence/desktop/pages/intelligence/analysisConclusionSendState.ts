@@ -1,4 +1,11 @@
-import type { NotificationSuppressedLevel } from '@platform/notifications/contracts/notificationSubmitContracts'
+import type {
+  DeliveryReading,
+  PushChannelReading,
+  PushDeliveryReading,
+  SendReceiptView,
+  SuppressionReason
+} from '@platform/ai/analysis-run/read/analysisConclusionSendView'
+export type { DeliveryReading, PushChannelReading, PushDeliveryReading, SendReceiptView, SuppressionReason }
 
 /**
  * 「发送到频道」的回执判定：**回执 → 读者要看的那一种情况**。
@@ -19,47 +26,6 @@ import type { NotificationSuppressedLevel } from '@platform/notifications/contra
  * 这里**不认识平台契约类型**：入参是本模块自己的中性形状，接口长什么样由**一个函数边界**翻一次。
  * 文案也不在这里：说法在 `analysisConclusionSendText` 那张表里，口径改了只改表。
  */
-
-/** 平台记录上手机投递那一档，状态名原样照抄（`queued`/`sent-accepted`/`sent-unconfirmed`/`failed`）。 */
-export type PushChannelReading = Readonly<{
-  /** 读者在通道页看到的那个名字；平台没给就不编一个品牌名。 */
-  channelName?: string
-  state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'
-  /** 平台给的原因码：界面翻成人话，**码不上屏**。 */
-  reason?: string
-}>
-
-export type PushDeliveryReading = Readonly<{
-  /** 聚合档：有一条没送到就不许是 `sent-accepted`（平台侧同一条硬判据）。 */
-  state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'
-  reason?: string
-  /**
-   * 逐通道结果（多通道方案）：**读者看到的总括数字只从这些行数出来**，不从聚合档反推。
-   * 老记录没有它——那时确实只有一条通道，按聚合档单条渲染，不回填、不报错。
-   */
-  channels?: readonly PushChannelReading[]
-}>
-
-/**
- * 被压下的原因。**值域直接取契约**（`NotificationSuppressedLevel['reason']`），不在这里另抄一份：
- * 平台多一个码，这张表跟着多一条；平台少一个码，多余的人话也不会留下。
- */
-export type SuppressionReason = NotificationSuppressedLevel['reason']
-
-export type DeliveryReading = Readonly<{
-  /** 手机那一档；**缺席**＝没排上（免打扰摘掉的就是这种）。 */
-  push?: PushDeliveryReading | undefined
-    /**
-   * 平台报的压下原因；有它时优先于「缺席」的默认解释。
-   * `reason` 收成 `string`：认不出的码也要**如实说「没认出来」**，不许当成「没发」或「已发」。
-   */
-  suppressed?: readonly Readonly<{ level: string; reason: string }>[] | undefined
-}>
-
-/** 一次提交的回执，按判定需要的最小形状。 */
-export type SendReceiptView =
-  | Readonly<{ kind: 'accepted'; delivery?: DeliveryReading | undefined }>
-  | Readonly<{ kind: 'rejected'; reason: string }>
 
 /** 读者面前只有这几种情况；`sending` 是过程，不在这支里。 */
 /**

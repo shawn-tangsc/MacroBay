@@ -10,6 +10,8 @@ import {
   type SignalReadiness,
   type SignalSeverity
 } from '@capabilities/shared-contracts'
+import { MODULE_SIGNAL_MODULE_IDS } from '@platform/ai/analysis-run/contracts/moduleSignalModuleIds'
+import type { ModuleSignalModuleId } from '@platform/ai/analysis-run/contracts/moduleSignalModuleIds'
 
 /**
  * 形态、窗口、去重键、触发键与校验器：共享契约在 `@capabilities/shared-contracts`。
@@ -36,8 +38,7 @@ export {
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate', 'capital', 'fear-greed'] as const)
-export type ModuleSignalModuleId = (typeof moduleIds)[number]
+export type { ModuleSignalModuleId }
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
 const moduleBoardsByModule = Object.freeze({
@@ -92,7 +93,7 @@ const moduleBoardsByModule = Object.freeze({
 
 export const moduleSignalPolicy = Object.freeze({
   ...moduleSignalContract,
-  modules: moduleIds,
+  modules: MODULE_SIGNAL_MODULE_IDS,
   /**
    * The board each module's analysis belongs to.
    *

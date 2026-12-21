@@ -5,8 +5,8 @@
  * 声明全部原样搬，客户端只留「调 IPC + 交给校验器」。对外路径不变——
  * `marketAnalysisTimelineClient` 仍把这些名字原样转出，调用点一处不用改。
  */
-import type { AnalysisConclusion, AnalysisConclusionDirection } from '@capabilities/briefing/browser'
-import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
+import type { AnalysisConclusion, AnalysisConclusionDirection } from '../contracts/analysisOutput'
+import type { ModuleSignalModuleId } from '../contracts/moduleSignalModuleIds'
 import type { AnalysisManualRunTarget } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import type { MarketAnalysisTimelineReadFailure } from '@platform/ai/analysis-run/read/marketAnalysisTimelineReadFailure'
 

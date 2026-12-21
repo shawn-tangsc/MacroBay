@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ANALYSIS_SUMMARY_PERSISTED_KEYS } from '@capabilities/briefing/browser'
 import { analysisOutputTopLevelKeys } from '@capabilities/market-open'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS, missingSummaryWhitelistKeys } from '@platform/ai/analysis-run/read/marketAnalysisSummaryWhitelist'
-import { sanitizeSummary } from './marketAnalysisTimelineSanitizers'
+import { sanitizeSummary } from '@platform/ai/analysis-run/read/marketAnalysisTimelineSanitizers'
 
 /**
  * **体系守卫**：服务侧落库摘要的顶层键，与渲染端白名单必须逐字对齐。

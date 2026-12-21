@@ -1,5 +1,5 @@
 /**
- * Owner: products/market-intelligence/desktop/shared/ipc。
+ * Owner: platform/ai/analysis-run/read。
  *
  * 运行详情里「数据来源」与「触发证据」两栏的清洗：从 `marketAnalysisTimelineSanitizers` 抽出来
  * （那份文件贴着体积门禁）。判据不变，只是换了文件：
@@ -40,4 +40,3 @@ export function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnaly
   if (ruleId === undefined && Object.keys(values).length === 0) return undefined
   return { ...(ruleId === undefined ? {} : { ruleId }), values }
 }
-

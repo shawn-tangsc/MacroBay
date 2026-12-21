@@ -1,7 +1,7 @@
 import type { NotificationSubmitOutcome } from '@platform/notifications/contracts/notificationContracts'
 
 import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
-import type { DeliveryReading, PushChannelReading, PushDeliveryReading, SendReceiptView } from '../../pages/intelligence/analysisConclusionSendState'
+import type { DeliveryReading, PushChannelReading, PushDeliveryReading, SendReceiptView } from './analysisConclusionSendView'
 
 /**
  * 抽屉里「发送到频道」的渲染层入口：**只传运行 id**。
@@ -29,8 +29,6 @@ export type AnalysisConclusionSendReceipt = SendReceiptView
 export type ReceiptCarriesDelivery = 'delivery' extends keyof Extract<NotificationSubmitOutcome, { kind: 'accepted' }> ? true : false
 
 export const SEND_ACTION_READY: ReceiptCarriesDelivery = true
-
-const PRODUCT_ID = 'market-intelligence'
 
 const PUSH_STATES: readonly PushDeliveryReading['state'][] = ['queued', 'sent-accepted', 'sent-unconfirmed', 'failed']
 
@@ -126,6 +124,6 @@ export async function readAnalysisConclusionSendChannel(): Promise<SendChannelRe
   return readChannelReadiness(await window.platform.notifications.getPushChannelReadiness())
 }
 
-export async function sendAnalysisConclusion(analysisRunId: string): Promise<AnalysisConclusionSendReceipt> {
-  return readSendReceipt(await window.platform.products.invoke(PRODUCT_ID, ANALYSIS_RUN_IPC_METHODS.sendAnalysisConclusion, { analysisRunId }))
+export async function sendAnalysisConclusion(productId: string, analysisRunId: string): Promise<AnalysisConclusionSendReceipt> {
+  return readSendReceipt(await window.platform.products.invoke(productId, ANALYSIS_RUN_IPC_METHODS.sendAnalysisConclusion, { analysisRunId }))
 }

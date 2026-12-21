@@ -1,6 +1,6 @@
 import { useEffect, useId, useSyncExternalStore } from 'react'
 
-import { marketAnalysisTimelineClient } from '../../shared/ipc/marketAnalysisTimelineClient'
+import { marketAnalysisTimelineClient } from '../../shared/analysisClients'
 import { analysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import type { AnalysisRequestState } from './marketAnalysisRequestState'
 

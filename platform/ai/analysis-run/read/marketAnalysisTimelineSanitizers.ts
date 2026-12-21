@@ -6,16 +6,16 @@
  * 上限常量、白名单、注释全部原样搬，客户端只留「调 IPC + 交给校验器」。
  * 类型反向以 `import type` 取：运行时不构成环。
  */
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
-import type { AnalysisConclusion, AnalysisConclusionDirection } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../contracts/analysisContractPolicy'
+import type { AnalysisConclusion, AnalysisConclusionDirection } from '../contracts/analysisOutput'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from '@platform/ai/analysis-run/read/marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from '@platform/ai/analysis-run/read/marketAnalysisRunViewFields'
-import { marketAnalysisSectionFields } from '@capabilities/briefing/browser'
+import { marketAnalysisSectionFields } from './marketAnalysisSectionFields'
 import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
 import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
 import { sanitizeConfidence, sanitizeNarrativeSections } from './marketAnalysisNarrativeSanitizers'
 import { sanitizeDataSources, sanitizeTriggerEvidence } from './marketAnalysisRunDetailSanitizers'
-import { marketAnalysisConclusionFields } from '@capabilities/briefing/browser'
+import { marketAnalysisConclusionFields } from './marketAnalysisSectionFields'
 import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '@platform/ai/analysis-run/read/marketAnalysisChangeViewFields'
 import {
   isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isNullableScalar, isText, isTextArray,

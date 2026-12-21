@@ -1,6 +1,5 @@
 import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
-import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
-import { isModuleSignalRead } from '@capabilities/briefing/browser'
+import { isCanonicalTime } from './marketAnalysisSanitizerPrimitives'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import type { SignalAnalysisStateView } from '@platform/ai/analysis-run/run/signalAnalysisState'
 
@@ -17,16 +16,17 @@ import type { SignalAnalysisStateView } from '@platform/ai/analysis-run/run/sign
  * as "还没轮到" — the exact confusion the block exists to end. When the block is missing, the whole
  * read is unavailable (the card says it cannot read the record), never "not triggered yet".
  */
-export const moduleSignalClient = {
+export function createModuleSignalClient(productId: string) {
+  return {
   async query(input: Readonly<{ asOf: string }>): Promise<ModuleSignalAnalysisRead> {
     try {
-      if (!isCanonicalSignalTime(input.asOf)) return { state: 'unavailable', failureCode: 'invalid-as-of' }
+      if (!isCanonicalTime(input.asOf)) return { state: 'unavailable', failureCode: 'invalid-as-of' }
       // A missing bridge is a failed read, not a malformed answer: the two get different sentences
       // and only the first one is worth a retry.
       const products = window.platform?.products
       if (!products || typeof products.invoke !== 'function') return { state: 'unavailable', failureCode: 'query-failed' }
       const value = await products.invoke(
-        'market-intelligence',
+        productId,
         ANALYSIS_RUN_IPC_METHODS.queryModuleSignalRead,
         { asOf: input.asOf }
       )
@@ -36,9 +36,10 @@ export const moduleSignalClient = {
       return { state: 'unavailable', failureCode: 'query-failed' }
     }
   }
+  }
 }
 
-export type ModuleSignalClient = typeof moduleSignalClient
+export type ModuleSignalClient = ReturnType<typeof createModuleSignalClient>
 
 /** The states the projection may answer; a value outside this set is a contract defect. */
 const analysisStates = new Set<SignalAnalysisStateView['analysisState']>([
@@ -69,7 +70,7 @@ function isAnalysisState(value: unknown): value is SignalAnalysisStateView {
  *   and a missing one is not the same fact as an explicit `not-triggered`.
  */
 export function toDisplayRead(value: unknown): ModuleSignalAnalysisRead {
-  if (!isModuleSignalRead(value)) return { state: 'unavailable', failureCode: 'contract-invalid' }
+  if (!isModuleSignalReadShape(value)) return { state: 'unavailable', failureCode: 'contract-invalid' }
   if (value.state === 'unavailable') return value
   const analysis = (value as { analysis?: unknown }).analysis
   // The base read is valid without states (older bridge). No block means no states — not "none".
@@ -84,4 +85,14 @@ export function toDisplayRead(value: unknown): ModuleSignalAnalysisRead {
     return { state: 'unavailable', failureCode: 'query-failed' }
   }
   return { state: 'available', signals: value.signals, droppedInvalid: value.droppedInvalid, analysis: states }
+}
+
+function isModuleSignalReadShape(value: unknown): value is ModuleSignalAnalysisRead {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'available') {
+    return Array.isArray(record.signals) && Number.isSafeInteger(record.droppedInvalid) && (record.droppedInvalid as number) >= 0
+  }
+  return record.state === 'unavailable' && typeof record.failureCode === 'string' &&
+    (record.failureCode === 'query-failed' || record.failureCode === 'invalid-as-of' || record.failureCode === 'contract-invalid')
 }

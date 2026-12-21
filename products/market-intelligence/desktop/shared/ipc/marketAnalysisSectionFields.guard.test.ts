@@ -7,7 +7,7 @@ import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from 
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { validateAnalysisModelOutput } from '@capabilities/market-open'
 import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
-import { sanitizeSummary } from './marketAnalysisTimelineSanitizers'
+import { sanitizeSummary } from '@platform/ai/analysis-run/read/marketAnalysisTimelineSanitizers'
 
 /**
  * **体系守卫**：模型输出每一段的「这一段认哪些键」，写入侧判据与渲染侧校验器读同一份

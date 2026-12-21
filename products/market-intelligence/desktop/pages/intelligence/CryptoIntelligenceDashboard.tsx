@@ -25,7 +25,7 @@ import { CapitalConditionsCardHost } from '../../features/industry/capital-condi
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../shared/navigation/productShellNavigation'
-import { moduleSignalClient } from '../../shared/ipc/moduleSignalClient'
+import { moduleSignalClient } from '../../shared/analysisClients'
 
 import { projectPositioningCells, useDashboardFundingRateHistory } from '@capabilities/derivatives/ui'
 import { useDashboardFeedStatus } from '@capabilities/market-watch/ui'

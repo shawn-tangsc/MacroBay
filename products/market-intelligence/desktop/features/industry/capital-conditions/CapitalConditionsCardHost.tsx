@@ -8,7 +8,7 @@ import {
   type FundsLedgerCapitalConditionsClient
 } from '@capabilities/funds-ledger/ui'
 
-import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
+import { moduleSignalClient } from '../../../shared/analysisClients'
 import { useProductFundsLedgerChrome } from './useProductFundsLedgerChrome'
 
 export type CapitalConditionsCardHostProps = Readonly<Omit<CapitalConditionsPanelProps, 'state'> & {

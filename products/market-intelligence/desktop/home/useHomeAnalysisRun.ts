@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 
 import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
-import { marketAnalysisTimelineClient } from '../shared/ipc/marketAnalysisTimelineClient'
+import { marketAnalysisTimelineClient } from '../shared/analysisClients'
 import { analysisTimelineRefreshPolicy } from '../pages/intelligence/analysisTimelineRefreshPolicy'
 import { analysisRequestStateForRefusal } from '../pages/intelligence/marketAnalysisRequestRunner'
 import { useAnalysisRequestState } from '../pages/intelligence/useAnalysisRequestState'

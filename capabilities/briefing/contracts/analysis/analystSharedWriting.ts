@@ -15,7 +15,12 @@
  *
  * **每个角色怎么分析、怎么开场、动作怎么写，写在它自己的 `SKILL.md` 里**，这里不再规定。
  */
-import type { AnalysisConclusionDirection } from './marketAnalysisContracts'
+import {
+  ANALYSIS_DIRECTION_KEY_OF_TERM,
+  ANALYSIS_DIRECTION_TERMS
+} from '@platform/ai/analysis-run/contracts/analysisDirectionTerms'
+export { ANALYSIS_DIRECTION_KEY_OF_TERM, ANALYSIS_DIRECTION_TERMS }
+export type { AnalysisDirectionTerm } from '@platform/ai/analysis-run/contracts/analysisDirectionTerms'
 
 export type AnalystSharedWritingRule = Readonly<{ id: string; text: string }>
 
@@ -26,18 +31,6 @@ export type AnalystSharedWritingRule = Readonly<{ id: string; text: string }>
  * 「信号冲突」都被落成「没有方向」——读者分不出「判不出」与「证据打架」。闭集放在这里，
  * 由下面这张表一处映射到语言无关的 key，别的文件不再各写一份三个词。
  */
-export const ANALYSIS_DIRECTION_TERMS = ['偏多', '偏空', '震荡', '暂不判断', '信号冲突'] as const
-export type AnalysisDirectionTerm = (typeof ANALYSIS_DIRECTION_TERMS)[number]
-
-/** 方向词 → 语言无关的方向 key（与 `AnalysisConclusionDirection` 同一套五个 key）。 */
-export const ANALYSIS_DIRECTION_KEY_OF_TERM: Readonly<Record<AnalysisDirectionTerm, AnalysisConclusionDirection>> = Object.freeze({
-  偏多: 'bullish',
-  偏空: 'bearish',
-  震荡: 'range',
-  暂不判断: 'undecided',
-  信号冲突: 'mixed'
-})
-
 export const ANALYST_SHARED_WRITING_RULES = Object.freeze([
   {
     /** 渲染契约：界面与推送按这个闭集取色取值。 */

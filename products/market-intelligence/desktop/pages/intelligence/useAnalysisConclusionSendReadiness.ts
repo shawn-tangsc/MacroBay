@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { readAnalysisConclusionSendChannel, type SendChannelReadiness } from '../../shared/ipc/analysisConclusionSendClient'
+import { readAnalysisConclusionSendChannel, type SendChannelReadiness } from '@platform/ai/analysis-run/read/analysisConclusionSendClient'
 
 /**
  * 「现在能不能发」——**点击前**那一问，只认平台那一份派生（`resolvePushChannel`）。

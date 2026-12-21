@@ -2,7 +2,7 @@ import { isAlreadyAvailableError } from './marketAnalysisTimelineRead'
 import type { AnalysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import type {
   MarketAnalysisAttempt, MarketAnalysisTimelineClient, MarketAnalysisTimelineEntry
-} from '../../shared/ipc/marketAnalysisTimelineClient'
+} from '@platform/ai/analysis-run/read/marketAnalysisTimelineClient'
 import type { NewsInterpretationRequestClientView as NewsInterpretationRequestView } from '@capabilities/intelligence/ui'
 import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
 import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
