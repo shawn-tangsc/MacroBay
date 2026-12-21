@@ -18,7 +18,7 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import type { CapitalConditionsPlatformFetch } from '@capabilities/funds-ledger'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from '@capabilities/data-sources'
-import type { WebSearchProductHooks } from './webSearchProductHooks'
+import type { WebSearchProductHooks } from '@capabilities/briefing'
 
 const PRODUCT_ID = 'market-intelligence'
 
