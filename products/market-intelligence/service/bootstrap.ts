@@ -92,7 +92,6 @@ import {
   createMacroRatesSnapshotQuery,
   setMacroResearchPolicyPathQueryReader
 } from '@capabilities/macro-research'
-import { configureMacroResearchIpc } from '@capabilities/macro-research'
 import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
 import { parseStablecoinCapitalSnapshot } from '@capabilities/funds-ledger'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
@@ -453,18 +452,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // the failure, so no service has to grow a logging dependency for it.
   const auditedRegister = syncAudit ? withSyncAudit(register, syncAudit) : register
 
-  configureEventWatchIpc({
-    productId: INTELLIGENCE_PRODUCT_ID,
-    ipc: { register },
-    calendarReminder,
-    oxCalendarJobs: { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) },
-    retryCalendarBroadcast
-  })
-  configureMacroResearchIpc({
-    productId: INTELLIGENCE_PRODUCT_ID,
-    dataDir: getIntelligenceProductDataDir(),
-    ipc: { register }
-  })
   registerIntelligenceIpc(register, intelligenceModule, () => getNotificationRuntime().resolvePushChannels())
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   configureDataSourcesServicePorts({

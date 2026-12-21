@@ -64,13 +64,15 @@ const bootServices = (
  * we-media 的 postRunSource 目前未写 manifest `ipc`，这里显式补上。
  */
 const PLATFORM_OWNED_METHODS = new Set<string>([
-  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence'].flatMap((capabilityId) => {
+  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence', 'sentiment'].flatMap((capabilityId) => {
     const entry = capabilityAssembly.find((candidate) => candidate.capabilityId === capabilityId) as
       | Readonly<{ ipcChannels?: readonly string[] }>
       | undefined
     return entry?.ipcChannels ?? []
   }),
-  'intelligence.postRunSource'
+  'intelligence.postRunSource',
+  'intelligence.coreIndicatorSources.read',
+  'intelligence.coreIndicatorSources.set'
 ])
 
 const productOwnedServiceRoutes = (): readonly string[] =>
@@ -373,7 +375,9 @@ describe('market-intelligence product bootstrap', () => {
       registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), secretVault: vault()
     })
 
-    expect(registeredMethods).toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot)
+    // sentiment 的 IPC 已由统一端口 `configureSentimentRuntime` 自注册，产品 bootstrap 不再注册两条情绪通道。
+    expect(registeredMethods).not.toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot)
+    expect(registeredMethods).not.toContain(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
       INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot
     )

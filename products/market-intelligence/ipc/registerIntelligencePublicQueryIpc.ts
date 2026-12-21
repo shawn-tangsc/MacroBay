@@ -4,25 +4,8 @@ import type { IntelligenceModule } from '../service/intelligence/intelligenceMod
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
-import type {
-  FearGreedSnapshotQueryInput,
-  FearGreedSnapshotResult,
-  FearGreedCardSection,
-  OptionSkewCardSection,
-  OptionSkewDirection,
-  SentimentOptionsCardQueryInput,
-  SentimentOptionsCardResult,
-  VixCardSection
-} from '@capabilities/intelligence/browser'
-import { DAY_LABEL_PATTERN, isExactDataRecord, sentimentOptionsCardResult, sentimentOptionsCardUnavailable } from '@capabilities/sentiment'
-import {
-  fearGreedSnapshotPolicy as snapshotPolicy,
-  isCanonicalFearGreedSnapshotTime,
-  isFearGreedSnapshotScore,
-  resolveFearGreedSnapshotBucket
-} from '@capabilities/intelligence/browser'
+import { isExactDataRecord } from '@capabilities/sentiment'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '@capabilities/market-watch/browser'
-import { isValidTimeZone } from '@capabilities/sentiment'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
 import type { ModuleSignalRead } from '@capabilities/briefing/browser'
 
@@ -34,26 +17,6 @@ export function registerIntelligencePublicQueryIpc(
   intelligenceModule: IntelligenceModule
 ): void {
   const publicQueryService = () => intelligenceModule.publicQueryService
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot, async (payload) => {
-    try {
-      const input = asFearGreedSnapshotInput(payload)
-      if (!input) return snapshotUnavailable()
-      return snapshotResult(await publicQueryService().queryFearGreedSnapshot(input), input)
-    } catch {
-      return snapshotUnavailable()
-    }
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard, async (payload) => {
-    try {
-      const input = asSentimentOptionsCardInput(payload)
-      if (!input) return sentimentOptionsCardUnavailable(payload)
-      return sentimentOptionsCardResult(await publicQueryService().querySentimentOptionsCard(input), input)
-    } catch {
-      return sentimentOptionsCardUnavailable(payload)
-    }
-  })
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryMarketDivergence, async (payload) => {
     try {
@@ -88,41 +51,8 @@ export function registerIntelligencePublicQueryIpc(
 
 }
 
-function asFearGreedSnapshotInput(value: unknown): FearGreedSnapshotQueryInput | undefined {
-  return isExactDataRecord(value, ['asOf']) && isCanonicalFearGreedSnapshotTime(value.asOf) ? { asOf: value.asOf } : undefined
-}
-
-function snapshotResult(value: unknown, input: FearGreedSnapshotQueryInput): FearGreedSnapshotResult {
-  if (isExactDataRecord(value, ['state', 'asOf', 'score', 'bucket', 'observedAt']) && value.state === 'available' &&
-    value.asOf === input.asOf && isFearGreedSnapshotScore(value.score) &&
-    isCanonicalFearGreedSnapshotTime(value.observedAt) && value.observedAt <= input.asOf) {
-    const bucket = resolveFearGreedSnapshotBucket(value.score)
-    if (bucket && value.bucket === bucket) return { state: 'available', asOf: value.asOf, score: value.score, bucket, observedAt: value.observedAt }
-  }
-  if (isExactDataRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: value.asOf }
-  if (isExactDataRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === snapshotPolicy.unavailableFailureCode) return snapshotUnavailable()
-  return snapshotUnavailable()
-}
-
 /** Exported for its guard test: the payload shape is what broke the two-pass read once. */
 export function asMarketDivergenceInput(value: unknown): { asOf: string } | undefined {
   if (!isExactDataRecord(value, ['asOf'])) return undefined
   return isCanonicalDivergenceTime(value.asOf) ? { asOf: value.asOf } : undefined
-}
-
-function asSentimentOptionsCardInput(value: unknown): SentimentOptionsCardQueryInput | undefined {
-  if (!isExactDataRecord(value, ['asOf', 'timeZone', 'windowDays'])) return undefined
-  if (!isCanonicalFearGreedSnapshotTime(value.asOf)) return undefined
-  if (!isValidTimeZone(value.timeZone)) return undefined
-  if (value.windowDays !== 30 && value.windowDays !== 90) return undefined
-  return { asOf: value.asOf, timeZone: value.timeZone, windowDays: value.windowDays }
-}
-
-/**
- * Rebuilds the composite answer from an untrusted service result: unknown keys, getters, wrong
- * day labels and a section that does not match the requested input all fail closed to two
- * `unavailable` sections. Nothing from the payload is forwarded by reference.
- */
-function snapshotUnavailable(): Extract<FearGreedSnapshotResult, { state: 'unavailable' }> {
-  return { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode }
 }

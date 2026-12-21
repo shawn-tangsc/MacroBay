@@ -26,12 +26,10 @@ describe('analysis capability runtime wiring', () => {
     configureAnalysisCapabilityRuntimes({
       now: () => asOf,
       idFactory: () => 'mi-es-1',
-      publicQueryService: {} as never,
-      pipeline: {} as never,
-      repository: {} as never,
-      newsJudgementOf: undefined
+      publicQueryService: {} as never
     })
     expect(marketWatchRuntimeConfigured()).toBe(true)
-    expect(sentimentRuntimeConfigured()).toBe(true)
+    // sentiment 已改由平台统一 CapabilityRuntimePorts 配置（platformCapabilities），产品装配不再注入。
+    expect(sentimentRuntimeConfigured()).toBe(false)
   })
 })

@@ -31,7 +31,7 @@ import {
   type SentimentSnapshotData,
   type SourceHealthData
 } from '@capabilities/intelligence/browser'
-import { queryFearGreedSnapshot, querySentimentOptionsCard } from '@capabilities/sentiment'
+import { configureSentimentReadPorts, queryFearGreedSnapshot, querySentimentOptionsCard } from '@capabilities/sentiment'
 import type { DvolIndex, DvolReadResult } from '@capabilities/sentiment/browser'
 import { queryFundingRateHistoryAsync, queryOpenInterestHistoryAsync } from '@capabilities/derivatives'
 import type { LongShortRatioResult } from '@capabilities/derivatives'
@@ -285,6 +285,11 @@ export function createMarketIntelligencePublicQueryService(
   let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
   let dvolReader: ((index: DvolIndex) => DvolReadResult) | undefined
   let btcDayCloseReader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
+  // 情绪公开读口（manifest readPorts）与产品查询面绑同一份晚绑定：统一端口路径取到同一数据。
+  const sentimentReadPort = configureSentimentReadPorts({
+    pipeline: input.pipeline,
+    readSkewReadiness: () => getIntelligenceSourceDefinition('deribit-options')?.readiness
+  })
 
   const service = {
     ...intelligenceReadPort,
@@ -376,18 +381,22 @@ export function createMarketIntelligencePublicQueryService(
     },
     setOptionSkewReader(reader) {
       optionSkewReader = reader
+      sentimentReadPort?.setOptionSkewReader(reader)
     },
     /** VIX 日频读数（宏观市场存储的最近 N 行）。晚绑定：存储在本服务之后才建好。 */
     setVixRecentReader(reader) {
       vixRecentReader = reader
+      sentimentReadPort?.setVixRecentReader(reader)
     },
     /** DVOL 只读读数（Deribit）：偏斜那组采集装配好后晚绑定；界面「未接」与「没有读数」是两句话。 */
     setDvolReader(reader) {
       dvolReader = reader
+      sentimentReadPort?.setDvolReader(reader)
     },
     /** 卡底那句用的 BTC 日收盘：等市场状态的共享读取函数注入；不进分析快照。 */
     setBtcDayCloseReader(reader) {
       btcDayCloseReader = reader
+      sentimentReadPort?.setBtcDayCloseReader(reader)
     }
   } as MarketIntelligencePublicQueryService
 
