@@ -7,13 +7,13 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 import { createIntelligenceFetchText } from '../../application/sourceServices'
 import { executeIntelligenceFetchTarget } from '../../application/sourceServices'
 import { createIntelligencePipeline } from '../../application/intelligencePipeline'
-import { createSourceIssueWiring } from '../../application/sourceIssueWiring'
-import { createIntelligenceEventPublisher } from '../../application/intelligenceEventPublisher'
+import { createSourceIssueWiring } from '@capabilities/data-sources'
+import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import {createProfileJsonStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../../application/sourceServices'
 import { productSourceCatalogReader } from '../../application/sourceRegistryPorts'
-import { DEFAULT_SOURCE_FRESHNESS_MS } from '@capabilities/macro-research'
+import { DEFAULT_SOURCE_FRESHNESS_MS, resolveMacroFreshnessWindowMs } from '@capabilities/macro-research'
 import {createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshotSync } from '@capabilities/intelligence'
 import {createIntelligenceRuntimeStateJsonStorage, readIntelligenceRuntimeStateSync } from '@capabilities/data-sources'
@@ -144,8 +144,10 @@ export function createIntelligenceStores(input: {
     executeIntelligenceFetchTarget(target, sourceId, { profileStore, credentialStore, catalog: productSourceCatalogReader })
   const eventPublisher = eventBusRuntime === undefined
     ? undefined
-    : createIntelligenceEventPublisher(eventBusRuntime)
-  const sourceIssues = createSourceIssueWiring({ defaultFreshnessMs: DEFAULT_SOURCE_FRESHNESS_MS, timeZone,
+    : createIntelligenceEventPublisher(eventBusRuntime, 'market-intelligence')
+  const sourceIssues = createSourceIssueWiring({ productId: 'market-intelligence', defaultFreshnessMs: DEFAULT_SOURCE_FRESHNESS_MS, timeZone,
+    resolveFreshnessWindowMs: (sourceId, adapterConfig) =>
+      resolveMacroFreshnessWindowMs(sourceId, adapterConfig as Record<string, unknown> | undefined),
     ...(submitNotification === undefined ? {} : { submit: submitNotification }),
     ...(log === undefined ? {} : { log }) })
   /**

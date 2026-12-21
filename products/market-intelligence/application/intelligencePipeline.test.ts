@@ -19,7 +19,7 @@ import { createSourceProfileStore } from './sourceServices'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { createMarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
-import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
+import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
 
 describe('intelligencePipeline', () => {
   it('does not expose macro-calendar records through generic summary and replay inputs', () => {
@@ -523,7 +523,7 @@ describe('intelligencePipeline', () => {
       ]))
       const pipeline = createIntelligencePipeline({
         profileStore,
-        eventPublisher: createIntelligenceEventPublisher(eventBus),
+        eventPublisher: createIntelligenceEventPublisher(eventBus, 'market-intelligence'),
         fetchText: async (url, sourceId) => {
           if (sourceId === alternative.sourceId) {
             return '{"name":"Fear and Greed Index","data":[{"value":"73","value_classification":"Greed","timestamp":"1787529600"}]}'

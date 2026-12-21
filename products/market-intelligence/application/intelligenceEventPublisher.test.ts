@@ -4,14 +4,14 @@ import { createEventBusRuntime } from '@platform/message-bus'
 import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
-import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
+import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
 
 describe('intelligenceEventPublisher', () => {
   it('publishes impact events with stable idempotency keys', async () => {
     const store = createEventBusStore()
     const eventBus = createEventBusRuntime({ store })
     const publishDurably = vi.fn(eventBus.publishDurably.bind(eventBus))
-    const publisher = createIntelligenceEventPublisher({ publishDurably } as never)
+    const publisher = createIntelligenceEventPublisher({ publishDurably } as never, 'market-intelligence')
 
     await publisher.publishImpactCreated({
       impact: {
