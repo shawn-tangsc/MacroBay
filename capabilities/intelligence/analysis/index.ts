@@ -79,10 +79,13 @@ export {
 export {
   buildNewsSentimentSnapshot,
   configureIntelligenceRuntime,
+  configureIntelligenceServicePorts,
   intelligenceRuntimeConfigured,
   type IntelligenceNewsReadPorts,
+  type IntelligenceOwnDataPorts,
   type IntelligenceRuntimePorts,
   type IntelligenceRuntimeReads,
+  type IntelligenceServicePorts,
   type NewsSentimentSnapshotWebEvidence
 } from './newsSentimentSnapshot'
 export { buildNewsWorkRecord } from './newsWorkRecord'

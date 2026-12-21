@@ -8,7 +8,7 @@ import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contra
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { newsWorkLogRunContentProvider } from '../store/workLogNewsContent'
 import { intelligenceAnalysisHookContributions } from './hooks'
-import { configureIntelligenceRuntime, type IntelligenceRuntimePorts } from './newsSentimentSnapshot'
+import { configureIntelligenceRuntime, configureIntelligenceServicePorts } from './newsSentimentSnapshot'
 import { buildNewsWorkRecord } from './newsWorkRecord'
 
 /**
@@ -29,18 +29,31 @@ const workRecordGolden = readGolden<Readonly<Record<string, any>>>('workRecord.g
 const acceptedOutput = validateGolden.find(entry => entry.name === 'valid')!.verdict.value
 const judgement = workRecordGolden.judgement as NewsWorkLogJudgement
 
-function runtimeWithJudgement(
-  newsJudgementOf: IntelligenceRuntimePorts['reads']['newsJudgementOf']
-): IntelligenceRuntimePorts {
-  // 工作记录只读注入的判定读口；其余快照读口在这条路上用不到，按最小形状给。
-  return { reads: { newsJudgementOf } } as unknown as IntelligenceRuntimePorts
+function clearRuntime(): void {
+  configureIntelligenceRuntime(undefined)
+  configureIntelligenceServicePorts(undefined)
 }
 
 function configureJudgementLookup(
-  lookup: IntelligenceRuntimePorts['reads']['newsJudgementOf'] = (itemId) =>
+  lookup: ((itemId: string) => NewsWorkLogJudgement | undefined) = (itemId) =>
     itemId === input.snapshot.trigger.itemId ? judgement : undefined
 ): void {
-  configureIntelligenceRuntime(runtimeWithJudgement(lookup))
+  configureIntelligenceServicePorts({
+    ownData: {
+      listItems: () => [],
+      listRevisions: () => [],
+      latestNewsSentiment: () => undefined,
+      evidence: {
+        getEvidenceExcerpt: async () => ({
+          evidenceRefs: [],
+          data: { evidenceRef: { evidenceRefId: '', sourceId: '' } }
+        })
+      },
+      repository: { getEventGroup: () => undefined, listRuns: () => [], listSnapshots: () => [] },
+      newsJudgementOf: lookup
+    }
+  })
+  configureIntelligenceRuntime({ productId: 'market-intelligence' })
 }
 
 function context(overrides: Readonly<Record<string, unknown>> = {}): AnalysisWorkRecordContext {
@@ -73,7 +86,7 @@ function providerInput(database: DatabaseSync, overrides: Readonly<Record<string
   }
 }
 
-afterEach(() => configureIntelligenceRuntime(undefined))
+afterEach(clearRuntime)
 
 describe('W2 intelligence buildWorkRecord / 内容 provider', () => {
   it('buildWorkRecord 与 golden 殿行内容一致，只产内容、不带写库副作用', () => {
@@ -109,7 +122,7 @@ describe('W2 intelligence buildWorkRecord / 内容 provider', () => {
     const noTrigger = { ...input.snapshot, trigger: undefined }
     expect(buildNewsWorkRecord(context({ snapshot: noTrigger }))).toBeUndefined()
 
-    configureIntelligenceRuntime(undefined)
+    clearRuntime()
     expect(buildNewsWorkRecord(context())).toBeUndefined()
     configureJudgementLookup(() => undefined)
     expect(buildNewsWorkRecord(context())).toBeUndefined()

@@ -17,11 +17,20 @@ import {
   type IntelligenceRuntimeReads
 } from './newsSentimentSnapshotContext'
 
-export { configureIntelligenceRuntime, intelligenceRuntimeConfigured } from './intelligenceRuntime'
+export {
+  configureIntelligenceRuntime,
+  configureIntelligenceServicePorts,
+  intelligenceRuntimeConfigured
+} from './intelligenceRuntime'
+
+export type {
+  IntelligenceOwnDataPorts,
+  IntelligenceRuntimePorts,
+  IntelligenceServicePorts
+} from './intelligenceRuntime'
 
 export type {
   IntelligenceNewsReadPorts,
-  IntelligenceRuntimePorts,
   IntelligenceRuntimeReads,
   NewsSentimentSnapshotWebEvidence
 } from './newsSentimentSnapshotContext'

@@ -8,6 +8,7 @@ import type {
 } from '@capabilities/intelligence'
 import type { SourceCoveragePolicy } from '@capabilities/shared-contracts'
 import { createIntelligenceReadPort } from './intelligenceReadPort'
+import { postNewsReadPort } from '../news-sentiment/postNewsReadPort'
 import {
   configureIntelligenceReadPorts,
   intelligenceReadPorts,
@@ -147,6 +148,7 @@ describe('intelligence read port', () => {
       const events = await intelligenceReadPorts.queryRelatedEvents({ asOf: AS_OF })
       expect(events.data.events.map((event) => event.itemId)).toEqual(['item-visible'])
       expect(intelligenceReadPorts.isNewsSeveritySource('binance-announcements')).toBe(true)
+      expect(intelligenceReadPorts.postNewsReadPort).toBe(postNewsReadPort)
       expect(intelligenceReadPorts.decideItemTriggerSeverity({ itemId: 'item-visible', sourceId: 'binance-announcements', sourceCategory: 'exchange-announcement' } as never)).toBeDefined()
     } finally {
       configureIntelligenceReadPorts(undefined)

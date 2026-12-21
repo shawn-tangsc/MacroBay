@@ -3,6 +3,7 @@ import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSent
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { configuredIntelligenceRuntime } from '../analysis/intelligenceRuntime'
+import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import {
   createIntelligenceReadPort,
@@ -30,6 +31,8 @@ export type IntelligenceReadPorts = Readonly<{
   newsJudgementOf: (itemId: string) => NewsWorkLogJudgement | undefined
   decideItemTriggerSeverity: typeof decideItemTriggerSeverity
   isNewsSeveritySource: typeof isNewsSeveritySource
+  /** 发帖线读口（we-media 经 `ports.readPorts.get('intelligence')` 取；实现仍是本包 `postNewsReadPort`）。 */
+  postNewsReadPort: NewsPostReadPort
 }>
 
 let configuredReadPort: IntelligenceReadPort | undefined
@@ -96,5 +99,6 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   listLatestNewsSentiment,
   newsJudgementOf,
   decideItemTriggerSeverity,
-  isNewsSeveritySource
+  isNewsSeveritySource,
+  postNewsReadPort
 })

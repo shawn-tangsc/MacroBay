@@ -118,7 +118,8 @@ export type IntelligenceRuntimeReads = IntelligenceNewsReadPorts & Readonly<{
   webEvidence?: NewsSentimentSnapshotWebEvidence
 }>
 
-export type IntelligenceRuntimePorts = Readonly<{
+/** 解析后的内部运行时形状：由 `configuredIntelligenceRuntime()` 从统一端口与过渡服务端口合成。 */
+export type IntelligenceResolvedRuntime = Readonly<{
   /**
    * 产品身份：平台按 `product.manifest.id` 经 `configureIntelligenceRuntime(ports)` 注入（§4.1.19 ②）。
    * 能力包不写死产品 id；舆情的任务 id 前缀与到达通知身份由它派生。未注入时回落到包内既有常量。

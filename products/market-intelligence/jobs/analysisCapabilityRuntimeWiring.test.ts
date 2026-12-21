@@ -14,6 +14,7 @@ import {
 } from '@capabilities/funds-ledger'
 import {
   configureIntelligenceRuntime,
+  configureIntelligenceServicePorts,
   intelligenceRuntimeConfigured
 } from '@capabilities/intelligence'
 import {
@@ -45,6 +46,7 @@ function resetAll(): void {
   configureSentimentRuntime(undefined)
   configureFundsLedgerRuntime(undefined)
   configureIntelligenceRuntime(undefined)
+  configureIntelligenceServicePorts(undefined)
   configureMacroResearchRuntime(undefined)
 }
 

@@ -7,10 +7,11 @@ import {
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { configureDerivativesRuntime } from '@capabilities/derivatives'
 import { configureEventWatchRuntime } from '@capabilities/event-watch'
-import { configureFundsLedgerRuntime } from '@capabilities/funds-ledger'
+import { configureFundsLedgerRuntime, fundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { projectCapital } from '@capabilities/funds-ledger'
 import {
   configureIntelligenceRuntime,
+  configureIntelligenceServicePorts,
   type AnalysisNewsSentimentQuery,
   type NewsSentimentRecord,
   type PersistedNewsItemReader
@@ -24,7 +25,7 @@ import {
   readCrossAssetSnapshots,
   writeCrossAssetDiagnostic
 } from '@capabilities/market-watch'
-import { configureSentimentRuntime, projectSentiment, readSentimentLegs } from '@capabilities/sentiment'
+import { configureSentimentRuntime, projectSentiment, readSentimentLegs, sentimentReadPorts } from '@capabilities/sentiment'
 import { projectFundingDomain } from '@capabilities/derivatives'
 import { fact, observation, safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
@@ -138,11 +139,36 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
     }
   })
 
+  // 平台统一端口形状（过渡期产品装配按统一读口 lookup 传；平台自动装配接管后改传真实 readPorts）。
+  const intelligenceReadPorts = Object.freeze({
+    get: <T = unknown>(capabilityId: string): T | undefined => {
+      if (capabilityId === 'market-watch') {
+        return {
+          queryCrossAssetSnapshot: (queryInput: { range: '1h' | '24h' | '7d'; asOf: string; knowledgeAt: string }) =>
+            query.queryCrossAssetSnapshot(queryInput),
+          getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null,
+          queryMarketDivergence: (queryInput: { asOf: string }) => query.queryMarketDivergence(queryInput)
+        } as T
+      }
+      if (capabilityId === 'derivatives') return { funding: query } as T
+      if (capabilityId === 'funds-ledger') return fundsLedgerReadPorts as T
+      if (capabilityId === 'sentiment') return sentimentReadPorts as T
+      if (capabilityId === 'event-watch') {
+        return { queryMarketCalendarMonth: (queryInput: unknown) => query.queryMarketCalendarMonth(queryInput) } as T
+      }
+      return undefined
+    }
+  })
   configureIntelligenceRuntime({
-    // 产品身份：能力包不写死产品 id；平台自动装配接管后改由 product.manifest.id 注入（同一值）。
     productId: 'market-intelligence',
-    ...common,
-    reads: {
+    now: input.now,
+    readPorts: intelligenceReadPorts
+  })
+  configureIntelligenceServicePorts({
+    idFactory: input.idFactory,
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+    ownData: {
       listItems: () => input.pipeline.listItems(),
       ...(input.readItem === undefined ? {} : { readItem: input.readItem }),
       listRevisions: () => input.pipeline.listRevisions().map(revision => ({
@@ -151,24 +177,17 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       latestNewsSentiment: (itemId, asOf) => input.latestNewsSentiment?.(itemId, asOf),
       newsJudgementOf: input.newsJudgementOf,
       ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
-      evidence: query,
+      evidence: query as never,
       repository: {
-        getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId),
+        getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId) as never,
         listRuns: () => input.repository.listRuns(),
         listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId),
         triggeredItemIdOf: run => (run as Readonly<{ triggeredItemId?: string }>).triggeredItemId,
         ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey })
       },
-      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
-      ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
-      funding: query,
-      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
-      sentiment: query,
-      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
-      getSourceHealth: queryInput => query.getSourceHealth(queryInput),
-      ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
-    }
+      getSourceHealth: queryInput => query.getSourceHealth(queryInput) as never
+    },
+    ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
   })
 
   configureMacroResearchRuntime({

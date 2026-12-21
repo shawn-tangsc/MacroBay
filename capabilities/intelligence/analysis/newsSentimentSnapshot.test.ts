@@ -11,8 +11,10 @@ import { intelligenceAnalysisHookContributions } from './hooks'
 import {
   buildNewsSentimentSnapshot,
   configureIntelligenceRuntime,
+  configureIntelligenceServicePorts,
   intelligenceRuntimeConfigured,
-  type IntelligenceRuntimePorts
+  type IntelligenceRuntimePorts,
+  type IntelligenceServicePorts
 } from './newsSentimentSnapshot'
 
 /**
@@ -125,45 +127,79 @@ type RuntimeOverrides = Readonly<{
   latestNewsSentiment?: (itemId: string, at: string) => unknown
 }>
 
-function runtime(overrides: RuntimeOverrides = {}): IntelligenceRuntimePorts {
+type SnapshotRuntimeFixture = Readonly<{ ports: IntelligenceRuntimePorts; service: IntelligenceServicePorts }>
+
+function runtime(overrides: RuntimeOverrides = {}): SnapshotRuntimeFixture {
   const eventGroup = 'eventGroup' in overrides ? overrides.eventGroup : group
-  const latest = (overrides.latestNewsSentiment ?? ((itemId: string) => itemId === 'item-1' ? verdict1 : itemId === 'item-2' ? verdict2 : undefined)) as IntelligenceRuntimePorts['reads']['latestNewsSentiment']
+  const latest = (overrides.latestNewsSentiment ?? ((itemId: string) => itemId === 'item-1' ? verdict1 : itemId === 'item-2' ? verdict2 : undefined)) as NonNullable<IntelligenceServicePorts['ownData']>['latestNewsSentiment']
   return {
-    now: () => asOf,
-    idFactory: () => 'mi-es-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      listItems: () => items,
-      readItem: reader,
-      listRevisions: () => [],
-      latestNewsSentiment: latest,
-      queryNewsSentiment: { query: async () => view() } as never,
-      evidence: { getEvidenceExcerpt: getEvidenceExcerpt as never },
-      repository: {
-        getEventGroup: () => eventGroup,
-        listRuns: () => [previousRun],
-        listSnapshots: () => [],
-        triggeredItemIdOf: () => 'item-1'
+    ports: {
+      productId: 'market-intelligence',
+      now: () => asOf,
+      readPorts: Object.freeze({
+        get: <T = unknown>(capabilityId: string): T | undefined => {
+          if (capabilityId === 'market-watch') {
+            return { queryCrossAssetSnapshot: async () => undefined, getCrossAssetQueryFailure: () => null } as T
+          }
+          if (capabilityId === 'derivatives') {
+            return {
+              funding: {
+                queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
+                queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
+                hasFuturesCrowding: () => false
+              }
+            } as T
+          }
+          if (capabilityId === 'funds-ledger') {
+            return { queryCapitalConditionsSnapshot: async () => capital as never } as T
+          }
+          if (capabilityId === 'sentiment') {
+            return {
+              queryFearGreedSnapshot: async () => ({ state: 'available', asOf, score: 45, bucket: 'fear', observedAt: '2026-11-16T08:30:00.000Z' })
+            } as T
+          }
+          if (capabilityId === 'event-watch') {
+            return { queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }) } as T
+          }
+          return undefined
+        }
+      })
+    },
+    service: {
+      idFactory: () => 'mi-es-1',
+      schemaVersion: 3,
+      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+      ownData: {
+        listItems: () => items,
+        readItem: reader,
+        listRevisions: () => [],
+        latestNewsSentiment: latest,
+        queryNewsSentiment: { query: async () => view() } as never,
+        evidence: { getEvidenceExcerpt: getEvidenceExcerpt as never },
+        repository: {
+          getEventGroup: () => eventGroup,
+          listRuns: () => [previousRun],
+          listSnapshots: () => [],
+          triggeredItemIdOf: () => 'item-1'
+        }
       },
-      queryCrossAssetSnapshot: async () => undefined,
-      getCrossAssetQueryFailure: () => null,
-      funding: {
-        queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
-        queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
-        hasFuturesCrowding: () => false
-      },
-      queryCapitalConditionsSnapshot: async () => capital as never,
-      sentiment: {
-        queryFearGreedSnapshot: async () => ({ state: 'available', asOf, score: 45, bucket: 'fear', observedAt: '2026-11-16T08:30:00.000Z' })
-      },
-      queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }),
       macroDomain: ({ caveats, observations }) => {
         caveats.add('query-unavailable')
         observations.macro = mergeDomainObservation(observations.macro, observation('unavailable', 'unavailable', 0, 0, ['query-unavailable']))
       }
     }
   }
+}
+
+function configureRuntime(overrides: RuntimeOverrides = {}): void {
+  const fixture = runtime(overrides)
+  configureIntelligenceServicePorts(fixture.service)
+  configureIntelligenceRuntime(fixture.ports)
+}
+
+function clearRuntime(): void {
+  configureIntelligenceRuntime(undefined)
+  configureIntelligenceServicePorts(undefined)
 }
 
 const runContext = (): Parameters<typeof buildNewsSentimentSnapshot>[0] => ({
@@ -177,19 +213,19 @@ const runContext = (): Parameters<typeof buildNewsSentimentSnapshot>[0] => ({
 
 const golden = JSON.parse(readFileSync(new URL('./__fixtures__/golden/snapshot.golden.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
-afterEach(() => configureIntelligenceRuntime(undefined))
+afterEach(clearRuntime)
 
 describe('buildNewsSentimentSnapshot（§4.1.14 C）', () => {
   it('未配置运行时抛具名错误 analysis-read-runtime-unconfigured', async () => {
-    configureIntelligenceRuntime(undefined)
+    clearRuntime()
     expect(intelligenceRuntimeConfigured()).toBe(false)
     await expect(buildNewsSentimentSnapshot(runContext())).rejects.toThrow('analysis-read-runtime-unconfigured')
-    configureIntelligenceRuntime(runtime())
+    configureRuntime()
     expect(intelligenceRuntimeConfigured()).toBe(true)
   })
 
   it('golden 对拍：与产品同输入下冻结出的新闻快照逐字段相等', async () => {
-    configureIntelligenceRuntime(runtime())
+    configureRuntime()
     const snapshot = await buildNewsSentimentSnapshot(runContext())
 
     expect(snapshot).toEqual(golden)
@@ -219,7 +255,7 @@ describe('buildNewsSentimentSnapshot（§4.1.14 C）', () => {
   })
 
   it('经 AnalysisHookRegistry 解析的 hooks.buildSnapshot 与 golden 快照逐字段相等（S2 独立对拍）', async () => {
-    configureIntelligenceRuntime(runtime())
+    configureRuntime()
     const registry = createAnalysisHookRegistry()
     for (const hook of assembleAnalysisCapabilityHooks(intelligenceAnalysisHookContributions)) registry.register(hook)
     const resolved = registry.resolve({
@@ -235,12 +271,12 @@ describe('buildNewsSentimentSnapshot（§4.1.14 C）', () => {
   })
 
   it('事件组不存在按 analysis-event-group-not-found 失败，不产出空快照', async () => {
-    configureIntelligenceRuntime(runtime({ eventGroup: undefined }))
+    configureRuntime({ eventGroup: undefined })
     await expect(buildNewsSentimentSnapshot(runContext())).rejects.toThrow('analysis-event-group-not-found')
   })
 
   it('触发条目的判定读不到时 fail-closed，错误带具名原因 verdict-missing', async () => {
-    configureIntelligenceRuntime(runtime({ latestNewsSentiment: () => undefined }))
+    configureRuntime({ latestNewsSentiment: () => undefined })
     await expect(buildNewsSentimentSnapshot(runContext()))
       .rejects.toThrow('analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing')
   })
