@@ -7,39 +7,13 @@ import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
 import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
 import { registerDeclaredCapabilityJobs, type JobRuntime } from '@platform/jobs'
 import type { CapabilityAssemblyEntry, CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+
+export type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
 export type CapabilityRuntimeLifecycle = Readonly<{
   start?: () => Promise<void> | void
   dispose?: () => void
-}>
-
-/** 平台给所有能力的统一端口对象；各能力按自己的子类型接收。 */
-export type CapabilityRuntimePorts = Readonly<{
-  productId: string
-  dataDir: string
-  now: () => string
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
-  jobRuntime: unknown
-  workerRuntime: unknown
-  eventBusRuntime: unknown
-  ipc: Readonly<{ register: unknown; emit: (channel: string, payload: unknown) => void }>
-  notifications: unknown
-  platformFetch: typeof fetch
-  getNetworkSettings: () => Promise<unknown>
-  createPlatformWebSocket: () => new (...args: never[]) => unknown
-  getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  getTimeZone: () => string
-  getProviderState: () => Promise<unknown>
-  secretVault?: unknown
-  webSearch?: unknown
-  readPlatformPage?: (url: string, opts?: unknown) => Promise<unknown>
-  capturePoster?: (input: unknown) => Promise<unknown>
-  structuredModelInvocation: unknown
-  analysisRepository: unknown
-  onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[] }>) => void) => () => void
-  registerCache?: unknown
-  registerDisposer?: unknown
-  readPorts: Readonly<{ get<T = unknown>(capabilityId: string): T | undefined }>
 }>
 
 export type CapabilityRuntimeConfigurator = (
