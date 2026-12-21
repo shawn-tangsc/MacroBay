@@ -6,7 +6,13 @@ import { Button } from 'antd'
 import { Bot } from 'lucide-react'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
-import type { productText } from '../../shared/i18n/productText'
+import {
+  AiInterpretationSection as PlatformAiInterpretationSection,
+  type AiInterpretationSectionCopy,
+  type AiInterpretationSectionViewProps
+} from '@platform/ui/components/ai-interpretation'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
+import { productText } from '../../shared/i18n/productText'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
@@ -14,13 +20,22 @@ import { openDshAgentDrawer } from '../../shared/navigation/productShellNavigati
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { NewsSentimentFeature, NewsSentimentUiProvider, newsInterpretationClient, newsSentimentClient, readInterpretationSummary, requestNewsInterpretation, type NewsSentimentUiRuntime, usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { newsInterpretationResultCopy } from '@capabilities/intelligence/browser'
-import { AiInterpretationSection } from '../../features/shared/AiInterpretationSection'
 import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MacroCalendarEventContextResult } from '@capabilities/event-watch'
 import { formatCalendarEventFactContext } from '@capabilities/event-watch/ui'
+
+/**
+ * 「AI 解读」槽位的产品文案适配：平台件只认已按语言解析好的 `copy`，这里从当前语言
+ * 产品文案表取 `mi.aiInterpretation` 注入；平台组件本身不 import 产品词表。
+ */
+export function ProductAiInterpretationSection(props: AiInterpretationSectionViewProps): React.ReactElement | null {
+  const language = useShellLanguage()
+  const copy: AiInterpretationSectionCopy = productText[language].mi.aiInterpretation
+  return <PlatformAiInterpretationSection {...props} copy={copy} />
+}
 
 type Props = {
   text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']
@@ -160,7 +175,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
       readSummary: readInterpretationSummary
     },
     interpretationCopy: newsInterpretationResultCopy,
-    aiInterpretationSlot: AiInterpretationSection
+    aiInterpretationSlot: ProductAiInterpretationSection
   }), [resolveProductText])
   const newsNode = <NewsSentimentUiProvider runtime={newsRuntime}><NewsSentimentFeature
     {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
