@@ -10,7 +10,7 @@ import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '
 
 const PRODUCT_ID = 'market-intelligence'
 
-import type { AnalysisTriggerSource } from '../../../analysis-runtime/analysisTriggerSourcePolicy'
+import type { AnalysisTriggerSource } from '../../../catalogs/analysisTriggerSourcePolicy'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import type { AnalysisManualModuleId } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { marketStateWeeklyPolicy, marketStateWeeklyTriggerKey } from '@capabilities/market-watch'

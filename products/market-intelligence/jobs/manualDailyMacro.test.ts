@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../catalogs/analysisTriggerSourcePolicy'
 import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**

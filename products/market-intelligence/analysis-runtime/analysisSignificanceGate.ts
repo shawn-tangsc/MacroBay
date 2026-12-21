@@ -35,7 +35,7 @@ import {
   isGateEligible,
   isWeeklyRegimeTriggerKey,
   signalModuleOf
-} from './analysisTriggerSourcePolicy'
+} from '../catalogs/analysisTriggerSourcePolicy'
 
 export type ModuleGateInput = Readonly<{
   triggerKey: string

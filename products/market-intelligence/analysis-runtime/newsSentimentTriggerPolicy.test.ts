@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
+import { isSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 import { configuredAnalysisModuleGates } from '@platform/ai/analysis-run/run/analysisModuleGates'
 import './analysisSignificanceGate'
 import type { ModuleGateInput } from './analysisSignificanceGate'

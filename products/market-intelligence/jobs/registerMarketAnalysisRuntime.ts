@@ -15,7 +15,7 @@ import type { MarketIntelligencePublicQueryService } from '../public-query/publi
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
 import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
-import { isRegisteredTriggerKey, isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { isRegisteredTriggerKey, isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../catalogs/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { configureEventGroupPolicy, createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'

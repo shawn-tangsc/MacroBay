@@ -50,7 +50,7 @@ import { dialogueTriggerInputsOf } from '@platform/ai/analysis-run/run/dialogueT
 import { parseSignalEvidence } from '@capabilities/intelligence'
 import { sessionProfileIdForRun, sessionProfileOf } from '../catalogs/agentRoleCatalog'
 import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai/analysis-run/run/contentNotes'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../catalogs/analysisTriggerSourcePolicy'
 import type { AnalysisRuntimeDeps } from './analysisRuntimeDeps'
 import {
   createProductAnalysisHookRegistry,

@@ -16,7 +16,7 @@ import {
   failureEpisodeRunId,
   type AnalysisRunOutcome
 } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../catalogs/analysisTriggerSourcePolicy'
 import { analysisFailureNoticesBindings } from '@capabilities/event-watch'
 
 const analysisRunOutcomesOf = (runs: Parameters<typeof platformAnalysisRunOutcomesOf>[0]) =>

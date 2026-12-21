@@ -10,7 +10,7 @@ import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { marketAnalysisInitialRequestIdentity } from '../catalogs/analysisRunRequestIdentity'
-import { resolveTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { resolveTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 
 const createInitialMarketAnalysisRequest = (deps: Record<string, unknown>) =>
   createInitialAnalysisRequestForProduct(deps as never, { identity: marketAnalysisInitialRequestIdentity, resolveTriggerKey })

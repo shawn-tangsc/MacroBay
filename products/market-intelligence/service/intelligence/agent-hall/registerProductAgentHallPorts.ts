@@ -58,7 +58,7 @@ import {
 } from '@platform/agent-hall'
 import { registerMarketAnalysisRepositoryExtension } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { analysisModelVocabulary } from '../../../catalogs/analysisModelVocabulary'
-import { analysisRunLineOf } from '../../../analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../../../catalogs/analysisTriggerSourcePolicy'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { registerAgentTurnForRoles } from '@platform/agent-hall/ai/agentTurnRegistration'

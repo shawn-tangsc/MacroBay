@@ -8,7 +8,7 @@ import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
 import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
 import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
 import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
-import { isRegisteredTriggerKey, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { isRegisteredTriggerKey, isSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 
 const productJobWiring = {
   productId: 'market-intelligence',

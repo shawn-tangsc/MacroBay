@@ -52,7 +52,7 @@ import {
   decideAnalysisFailureNotice,
   type AnalysisFailureNoticeDecision
 } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../catalogs/analysisTriggerSourcePolicy'
 export type AnalysisRuntimeResult = PlatformRunResult
 import type { AnalysisOrchestratorRepository as PlatformRunRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 

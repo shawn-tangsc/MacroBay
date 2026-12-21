@@ -7,7 +7,7 @@ import { projectTriggerStatus } from '@capabilities/market-open'
 import { signalEvidenceOptions } from '@capabilities/intelligence'
 import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { queryMacroRoute } from '@capabilities/macro-research'
-import { phaseForNewTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { phaseForNewTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 
 /** 账本行 → 阶段。原先由 `analysisTriggerHistory` 提供；条目触发删除后只剩这一处用法。 */
 function toTriggerHistory(row: { triggerKey: string }): { phase: ReturnType<typeof phaseForNewTriggerKey> } {

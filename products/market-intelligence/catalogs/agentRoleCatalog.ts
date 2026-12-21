@@ -37,7 +37,7 @@ import {
   sessionProfileMappingsFromContributions,
   sessionProfilesFromContributions
 } from '@platform/ai/analysis-run/run/sessionProfiles'
-import { analysisTriggerSourcePolicy } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 
 export type AgentRole = CapabilityAgentRoleRow
 

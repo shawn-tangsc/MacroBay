@@ -6,7 +6,7 @@ import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/
 import type { AnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/requestInitialMarketAnalysis'
 import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { marketAnalysisInitialRequestIdentity } from '../catalogs/analysisRunRequestIdentity'
-import { resolveTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { resolveTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 
 const createGroupCorrectionRequest = (deps: Record<string, unknown>) =>
   createGroupCorrectionRequestForProduct(deps as never, marketAnalysisInitialRequestIdentity)

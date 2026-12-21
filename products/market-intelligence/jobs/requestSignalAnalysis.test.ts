@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EventGroup, EventGroupType } from '@capabilities/briefing/browser'
 import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
-import { analysisRunLineOf, phaseForSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf, phaseForSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '@capabilities/market-open'
 import { SignalLedgerError, isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { itemIdOfStoryKey, moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson, type SignalWithWindow } from '@capabilities/intelligence'
@@ -31,7 +31,7 @@ import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
 import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
 import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
 import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
-import { isRegisteredTriggerKey, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { isRegisteredTriggerKey, isSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 
 const productJobWiring = {
   productId: 'market-intelligence',
