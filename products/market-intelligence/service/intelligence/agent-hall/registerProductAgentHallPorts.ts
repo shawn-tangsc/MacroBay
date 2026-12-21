@@ -57,7 +57,7 @@ import {
   type WorkLogStore
 } from '@platform/agent-hall'
 import { registerMarketAnalysisRepositoryExtension } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
-import { analysisModelVocabulary } from '../../../analysis-runtime/analysisModelVocabulary'
+import { analysisModelVocabulary } from '../../../catalogs/analysisModelVocabulary'
 import { analysisRunLineOf } from '../../../analysis-runtime/analysisTriggerSourcePolicy'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'

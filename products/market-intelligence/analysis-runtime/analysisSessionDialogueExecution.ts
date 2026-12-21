@@ -18,7 +18,7 @@ import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import type { SelfReviewRecord } from '@capabilities/sentiment'
 
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from '../catalogs/agentRoleCatalog'
-import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
+import { analysisModelVocabulary, readableFactValueName } from '../catalogs/analysisModelVocabulary'
 
 export { dialogueFailureCodeOf, dialogueFailureDetailCodeOf }
 

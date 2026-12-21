@@ -38,7 +38,7 @@ import { frozenRunEvidenceForRun } from '@platform/ai/analysis-run/freeze/runEvi
 import { resolveTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 import type { FrozenAnalysisEvidence } from './analysisOutputValidator'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'

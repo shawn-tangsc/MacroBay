@@ -21,7 +21,7 @@ import { projectCalendarContext } from '@capabilities/event-watch'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { assessMarketCalendarSurprise } from '@capabilities/event-watch/browser'
 import { calendarFactMetricNames } from '@capabilities/event-watch/browser'
-import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
 import type {
   MacroCalendarProviderObservation,

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { analysisToolBudgetPolicy } from '@platform/ai/analysis-run/run/toolBudget'
 import { createNewsAnalysisLine } from '@capabilities/intelligence'
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { sourceAgentIdOfRun } from './marketRuntimeLine'
 
 const newsAnalysisLine = createNewsAnalysisLine({

@@ -56,7 +56,7 @@ import {
 } from '@capabilities/market-watch'
 import type { AnalysisLineValidationResult } from './analysisLines'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import type { AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
 import type { SnapshotChange } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { changeValuesForPrompt as platformChangeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { computeSnapshotChange, isUnchangedSnapshot, printedChangeValuePairs } from '@platform/ai/analysis-run/freeze/snapshotChange'
 
 const changeValuesForPrompt = <TDomain extends string>(change: SnapshotChange<TDomain> | undefined, language: 'zh-CN' | 'en-US') =>

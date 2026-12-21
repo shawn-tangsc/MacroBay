@@ -21,7 +21,7 @@ import { withFearGreedWork } from '@capabilities/sentiment'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import {

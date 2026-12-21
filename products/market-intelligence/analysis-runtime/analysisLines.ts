@@ -27,7 +27,7 @@ import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '@capabilities/briefing'
 import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 
 const newsAnalysisLine = createNewsAnalysisLine({
