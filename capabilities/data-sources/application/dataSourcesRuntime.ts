@@ -1,11 +1,13 @@
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import type { WriteAuditDeps } from '@platform/ai/product-tools/writeAudit'
+import { join } from 'node:path'
 
 import type { IntelligenceSourcesIpcService } from '../ipc/registerIntelligenceSourcesIpc'
 import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
 import type { IntelligenceTranslationIpcService } from '../ipc/registerIntelligenceTranslationIpc'
 import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
 import type { IntelligenceCollectionOwner } from '../schema/intelligenceSource'
+import { createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
 import {
   setDataSourcesToolPorts,
   type DataSourcesToolPorts
@@ -33,6 +35,8 @@ import {
   type SourceRegistryData
 } from './sourceRegistry'
 import { createSourceRegistryReaders, type SourceRegistryReaders } from './sourceRegistryPorts'
+import { createProfileJsonStorage, createSourceProfileStore, type SourceProfileStore } from './sourceProfileStore'
+import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
 import { configureSourceServices, sourceServices } from './sourceServices'
 
 /**
@@ -59,6 +63,17 @@ export type DataSourcesRuntimePorts = Readonly<{
   readPorts?: CapabilityRuntimePorts['readPorts']
 }>
 
+export type DataSourcesSourceCredentialsPort = Readonly<{
+  getByRef: (credentialRef: string) => Promise<Readonly<{ apiKey?: string }> | null | undefined>
+}>
+
+/** 进程内读口：跨资产接线从 data-sources 取的源档案/凭据/治理队列（`readPorts.get('data-sources')`）。 */
+export type DataSourcesReadPorts = Readonly<{
+  crossAssetProfiles: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
+  sourceCredentials: DataSourcesSourceCredentialsPort
+  requestGovernanceQueue: ReturnType<typeof createSourceRequestGovernanceQueue>
+}>
+
 /** 产品侧源/翻译服务端口（暂未进入 `CapabilityRuntimePorts` 的过渡注入面）。 */
 export type DataSourcesServicePorts = Readonly<{
   /** 源服务：同时满足源 IPC 与源写工具的端口形状（由产品装配注入）。 */
@@ -71,6 +86,12 @@ export type DataSourcesServicePorts = Readonly<{
   audit?: WriteAuditDeps
   /** 源档案写档后的调度对账回调（源开关 → 作业排期）。 */
   onProfilesChanged?: () => void | Promise<void>
+  /** 跨资产接线读的源档案（产品装配暂注入；缺省由能力按 dataDir 自建）。 */
+  crossAssetProfiles?: DataSourcesReadPorts['crossAssetProfiles']
+  /** 凭据读取（返回含 apiKey 的记录；产品装配暂注入；缺省由能力按 dataDir 自建）。 */
+  sourceCredentials?: DataSourcesSourceCredentialsPort
+  /** 请求治理队列（产品装配暂注入；缺省由能力按 dataDir 自建）。 */
+  requestGovernanceQueue?: DataSourcesReadPorts['requestGovernanceQueue']
 }>
 
 export type DataSourcesRuntime = Readonly<{
@@ -89,6 +110,14 @@ export type DataSourcesRuntime = Readonly<{
 
 let configuredRuntime: DataSourcesRuntime | undefined
 let configuredServicePorts: DataSourcesServicePorts = {}
+let configuredReadPorts: DataSourcesReadPorts | undefined
+let lastReaders: Readonly<{ catalog: SourceRegistryReaders['catalog']; sourceItems: SourceRegistryReaders['sourceItems'] }> | undefined
+let defaultReadPortStores: Readonly<{
+  dataDir: string
+  crossAssetProfiles: DataSourcesReadPorts['crossAssetProfiles']
+  sourceCredentials: DataSourcesSourceCredentialsPort
+  requestGovernanceQueue: DataSourcesReadPorts['requestGovernanceQueue']
+}> | undefined
 let lastDataDir: string | undefined
 let lastPlatform: Readonly<{
   productId: string
@@ -149,6 +178,58 @@ function registerDataSourcesIpc(): void {
   }
 }
 
+function refreshDataSourcesReadPorts(): void {
+  if (
+    configuredServicePorts.crossAssetProfiles !== undefined
+    && configuredServicePorts.sourceCredentials !== undefined
+    && configuredServicePorts.requestGovernanceQueue !== undefined
+  ) {
+    configuredReadPorts = Object.freeze({
+      crossAssetProfiles: configuredServicePorts.crossAssetProfiles,
+      sourceCredentials: configuredServicePorts.sourceCredentials,
+      requestGovernanceQueue: configuredServicePorts.requestGovernanceQueue
+    })
+    return
+  }
+  if (lastDataDir !== undefined && lastReaders !== undefined && defaultReadPortStores?.dataDir !== lastDataDir) {
+    defaultReadPortStores?.requestGovernanceQueue.close()
+    defaultReadPortStores = Object.freeze({
+      dataDir: lastDataDir,
+      crossAssetProfiles: createSourceProfileStore(
+        createProfileJsonStorage(join(lastDataDir, 'intelligence-source-profiles.json')),
+        lastReaders.catalog,
+        lastReaders.sourceItems
+      ),
+      sourceCredentials: createIntelligenceCredentialStore(
+        createIntelligenceCredentialJsonStorage(join(lastDataDir, 'intelligence-credentials.json'))
+      ),
+      requestGovernanceQueue: createSourceRequestGovernanceQueue({ now: () => Date.now() })
+    })
+  }
+  const crossAssetProfiles = configuredServicePorts.crossAssetProfiles ?? defaultReadPortStores?.crossAssetProfiles
+  const sourceCredentials = configuredServicePorts.sourceCredentials ?? defaultReadPortStores?.sourceCredentials
+  const requestGovernanceQueue = configuredServicePorts.requestGovernanceQueue ?? defaultReadPortStores?.requestGovernanceQueue
+  configuredReadPorts = crossAssetProfiles === undefined || sourceCredentials === undefined || requestGovernanceQueue === undefined
+    ? undefined
+    : Object.freeze({ crossAssetProfiles, sourceCredentials, requestGovernanceQueue })
+}
+
+/** 供子鼠/market-watch 经 `ports.readPorts.get('data-sources')` 读取的统一读口（属性取实时值）。 */
+export const dataSourcesReadPorts: DataSourcesReadPorts = Object.freeze({
+  get crossAssetProfiles() {
+    if (configuredReadPorts === undefined) throw new Error('data-sources: read-ports-not-configured')
+    return configuredReadPorts.crossAssetProfiles
+  },
+  get sourceCredentials() {
+    if (configuredReadPorts === undefined) throw new Error('data-sources: read-ports-not-configured')
+    return configuredReadPorts.sourceCredentials
+  },
+  get requestGovernanceQueue() {
+    if (configuredReadPorts === undefined) throw new Error('data-sources: read-ports-not-configured')
+    return configuredReadPorts.requestGovernanceQueue
+  }
+})
+
 function syncDataSourcesToolPorts(): void {
   setDataSourcesToolPorts({
     ...(configuredServicePorts.sourcesService === undefined ? {} : { sourcesService: configuredServicePorts.sourcesService }),
@@ -164,6 +245,7 @@ export function configureDataSourcesServicePorts(ports: DataSourcesServicePorts 
   configuredServicePorts = ports ?? {}
   syncDataSourcesToolPorts()
   registerDataSourcesIpc()
+  refreshDataSourcesReadPorts()
 }
 
 /** 平台自动装配按统一 `CapabilityRuntimePorts` 调用；传 `undefined` 只供用例清理。 */
@@ -174,6 +256,10 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
   if (ports === undefined) {
     configuredRuntime = undefined
     configuredServicePorts = {}
+    configuredReadPorts = undefined
+    lastReaders = undefined
+    defaultReadPortStores?.requestGovernanceQueue.close()
+    defaultReadPortStores = undefined
     lastDataDir = undefined
     lastPlatform = undefined
     lastCalendarOfficialFeeds = undefined
@@ -194,6 +280,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     all: providerRegistry.allSources
   }
   const readers = createSourceRegistryReaders({ catalog, sourceItems })
+  lastReaders = { catalog: readers.catalog, sourceItems: readers.sourceItems }
   const collectionOwnerBySourceId: Record<string, IntelligenceCollectionOwner> = {}
   for (const definition of listIntelligenceSourceDefinitions()) {
     collectionOwnerBySourceId[definition.sourceId] = definition.collectionOwner
@@ -216,6 +303,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
   })
   const sourceJobOwnership = DEFAULT_SOURCE_JOB_OWNERSHIP
   configureSourceJobOwnership(sourceJobOwnership)
+  refreshDataSourcesReadPorts()
   if (ports.ipc !== undefined) {
     lastPlatform = { productId: ports.productId, register: ports.ipc.register }
     registerDataSourcesIpc()

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 import {
+  configureDataSourcesServicePorts,
   configureDataSourcesRuntime,
+  dataSourcesReadPorts,
   dataSourcesRuntime,
   dataSourcesRuntimeConfigured
 } from './dataSourcesRuntime'
@@ -115,5 +117,18 @@ describe('data-sources runtime configuration', () => {
     const runtime = dataSourcesRuntime()
     expect(runtime.sourceJobIds({ sourceId: 'some-source', kind: 'feed', collection: 'adapter' }))
       .toEqual(['market-intelligence.collect:some-source'])
+  })
+
+  it('exposes source profiles, credentials and the request governance queue on its read port', () => {
+    const crossAssetProfiles = {
+      getProfile: async () => undefined,
+      resolveProfile: async () => { throw new Error('not-used') }
+    }
+    const sourceCredentials = { getByRef: async () => null }
+    const requestGovernanceQueue = { close: () => undefined } as never
+    configureDataSourcesServicePorts({ crossAssetProfiles, sourceCredentials, requestGovernanceQueue })
+    expect(dataSourcesReadPorts.crossAssetProfiles).toBe(crossAssetProfiles)
+    expect(dataSourcesReadPorts.sourceCredentials).toBe(sourceCredentials)
+    expect(dataSourcesReadPorts.requestGovernanceQueue).toBe(requestGovernanceQueue)
   })
 })

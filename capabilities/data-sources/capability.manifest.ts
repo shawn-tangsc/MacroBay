@@ -62,6 +62,8 @@ export type DataSourcesCapabilityManifest = Readonly<{
   jobs: readonly DataSourcesJobDeclaration[]
   entrypoints: readonly CapabilityEntrypointDeclaration[]
   ipc: readonly DataSourcesIpcDeclaration[]
+  /** 进程内公开读口对象（manifest `readPorts`，§4.1.20.6）：供 market-watch 等读源档案/凭据/治理队列。 */
+  readPorts?: Readonly<{ module: string; export: string }>
   notifications?: CapabilityNotificationsDeclaration
   runtime: Readonly<{
     configure: Readonly<{ module: string; export: string }>
@@ -72,7 +74,7 @@ export type DataSourcesCapabilityManifest = Readonly<{
 export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Object.freeze({
   id: 'data-sources',
   kind: 'common',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '数据源', 'en-US': 'Data sources' }),
   agents: Object.freeze([]),
   sources: Object.freeze([]),
@@ -125,6 +127,10 @@ export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Obje
       Object.freeze({ id: `intelligenceTranslation.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] }))
   ]),
   notifications: Object.freeze({ events: dataSourcesNotificationEvents }),
+  readPorts: Object.freeze({
+    module: './index.ts',
+    export: 'dataSourcesReadPorts'
+  }),
   runtime: Object.freeze({
     configure: Object.freeze({ module: './index.ts', export: 'configureDataSourcesRuntime' }),
     reads: Object.freeze([])

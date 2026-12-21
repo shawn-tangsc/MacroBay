@@ -154,10 +154,13 @@ export { buildSourceProjectionInput } from './application/sourceProjectionInput'
 export {
   configureDataSourcesServicePorts,
   configureDataSourcesRuntime,
+  dataSourcesReadPorts,
   dataSourcesRuntime,
   dataSourcesRuntimeConfigured,
   SOURCE_REGISTRY_READ_PORT,
+  type DataSourcesReadPorts,
   type DataSourcesServicePorts,
+  type DataSourcesSourceCredentialsPort,
   type DataSourcesRuntime,
   type DataSourcesRuntimePorts
 } from './application/dataSourcesRuntime'
