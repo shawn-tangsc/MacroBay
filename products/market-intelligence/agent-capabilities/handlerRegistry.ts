@@ -39,14 +39,13 @@ import {
 } from '@capabilities/data-sources'
 import { handleConfigureTranslation as handleConfigureTranslationCapability } from '@capabilities/data-sources'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
-import type { ReadHandlerDeps } from './readHandlerContracts'
-import { DOMAIN_ORDER } from './readHandlerContracts'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'
 import { handleGetAgentRoster as handlePlatformGetAgentRoster } from '@platform/agent-hall'
 import {
   createPriceCandlesAccess,
   readCrossAssetFailure,
+  type PriceCandlesAccess,
   setConfigureCrossAssetWriteToolDeps,
   setCrossAssetSnapshotToolPort,
   setDashboardFeedStatusToolReader,
@@ -80,6 +79,32 @@ import {
 import { allSources } from '@capabilities/data-sources/browser'
 
 const PRODUCT_ID = 'market-intelligence'
+
+type ReadHandlerDeps = {
+  /** 按需取一段 K 线：唯一实现，handler 不自己拼请求。装配处必给；测试里的其他 handler 可不给。 */
+  priceCandles?: PriceCandlesAccess
+  jobRuntime: JobRuntime
+  /** Built once by the composition root; handlers never reach for the singleton themselves. */
+  intelligenceModule: IntelligenceModule
+  getAppLanguage: () => Promise<AppLanguage>
+  macroCalendarOps: MacroCalendarOps
+  crossAssetOps: CrossAssetOps
+  /**
+   * 新闻素材读口（2026-12-13）：**现取现用**——评分库会重建换实例，不缓存 store 本身。
+   * 三态：materials / empty / unreadable；工具据此分别说「取到」「没有这条素材」「读不到素材库」。
+   * 不注入时 handler 走懒加载兜底（按数据目录自己开库）。
+   */
+  newsMaterials?: (itemId: string) => NewsMaterialReadResult
+}
+
+const DOMAIN_ORDER: readonly import('@platform/ai/product-tools/capabilityTypes').CapabilityDomain[] = [
+  'query',
+  'source-config',
+  'calendar',
+  'translation',
+  'cross-asset',
+  'operations'
+]
 
 /** Everything a write handler may reach; produced once per registration. */
 export type WriteHandlerDeps = {
