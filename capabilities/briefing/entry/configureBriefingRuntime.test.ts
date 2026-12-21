@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,70 +13,90 @@ import {
   configuredBriefingRuntime,
   configureBriefingRuntime,
   DAILY_BRIEFING_IPC_METHODS,
-  type BriefingRuntimePorts
+  DAILY_BRIEFING_JOB
 } from '@capabilities/briefing'
 
 let runtime: JobRuntime | undefined
+let dir: string | undefined
 
 afterEach(() => {
   configureBriefingRuntime(undefined)
   runtime?.stopAll()
   runtime = undefined
+  if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+  dir = undefined
 })
 
-/** 编译期断言：平台按 `capabilityAssembly` 传进来的统一端口对象能直接喂给本入口。 */
-function acceptsUnifiedPorts(ports: CapabilityRuntimePorts): void {
-  configureBriefingRuntime(ports)
-}
+type Harness = Readonly<{
+  ports: CapabilityRuntimePorts
+  registered: Array<{ productId: string; channel: string }>
+  listeners: Array<(change: Readonly<{ changedKeys: readonly string[] }>) => void>
+  setTimeZone: (timeZone: string) => void
+}>
 
-function platformPorts(readPorts: BriefingRuntimePorts['readPorts'] = { get: () => undefined }): BriefingRuntimePorts {
+function harness(readPorts: CapabilityRuntimePorts['readPorts'] = { get: () => undefined }): Harness {
+  dir = mkdtempSync(join(tmpdir(), 'briefing-rt-'))
   runtime = createJobRuntime()
-  return {
+  const registered: Array<{ productId: string; channel: string }> = []
+  const listeners: Array<(change: Readonly<{ changedKeys: readonly string[] }>) => void> = []
+  let timeZone = 'Asia/Shanghai'
+  const ports = {
     productId: 'capsule-test',
-    dataDir: '/tmp/capsule-test',
+    dataDir: dir,
     now: () => '2026-12-21T00:00:00.000Z',
+    newId: () => 'id',
     log: vi.fn(),
     jobRuntime: runtime,
-    ipc: { register: vi.fn() as never, emit: vi.fn() },
+    workerRuntime: {} as never,
+    eventBusRuntime: {} as never,
+    ipc: {
+      register: (productId: string, channel: string) => { registered.push({ productId, channel }) },
+      emit: vi.fn()
+    },
     notifications: {
-      submit: vi.fn(async () => ({ state: 'delivered' })) as never,
+      submit: vi.fn(async () => ({ kind: 'accepted' })) as never,
       redeliverPush: (async () => { throw new Error('unused') }) as never,
       clearAlarmByIdentity: (() => undefined) as never
     },
+    platformFetch: (async () => { throw new Error('unused') }) as unknown as typeof fetch,
+    getNetworkSettings: async () => ({} as never),
+    createPlatformWebSocket: () => (class {} as never),
     getAppLanguage: async () => 'zh-CN',
-    getTimeZone: () => 'Asia/Shanghai',
-    onSettingsCommitted: (() => () => undefined) as never,
+    getTimeZone: () => timeZone,
+    getProviderState: async () => ({} as never),
+    structuredModelInvocation: { invoke: vi.fn() } as never,
+    analysisRepository: {} as never,
+    workLog: {} as never,
+    onSettingsCommitted: (listener: (change: Readonly<{ changedKeys: readonly string[] }>) => void) => {
+      listeners.push(listener)
+      return () => {
+        const index = listeners.indexOf(listener)
+        if (index >= 0) listeners.splice(index, 1)
+      }
+    },
     readPorts
-  }
+  } as unknown as CapabilityRuntimePorts
+  return { ports, registered, listeners, setTimeZone: (next) => { timeZone = next } }
 }
 
-describe('briefing runtime configure declaration', () => {
-  it('manifest declares runtime.configure pointing at the public entry', () => {
+describe('briefing runtime configure (unified CapabilityRuntimePorts)', () => {
+  it('manifest declares unified runtime.configure, runtime.reads, readPorts and 16 IPC channels', () => {
     expect(briefingCapabilityManifest.runtime?.configure).toEqual({
       module: './index.ts',
       export: 'configureBriefingRuntime'
     })
-    expect(typeof configureBriefingRuntime).toBe('function')
-  })
-
-  it('manifest declares runtime.reads (the unified-port read dependencies) and readPorts', () => {
     expect(briefingCapabilityManifest.runtime?.reads).toEqual([
       'data-sources', 'intelligence', 'event-watch', 'sentiment',
       'derivatives', 'funds-ledger', 'market-watch', 'macro-research'
     ])
     expect(briefingCapabilityManifest.readPorts).toEqual({ module: './index.ts', export: 'briefingReadPorts' })
-    expect(briefingReadPorts.queryMacroHistoryAsOf).toBeTypeOf('function')
+    const ipc = briefingCapabilityManifest.ipc ?? []
+    expect(ipc).toHaveLength(16)
+    expect(ipc.map((entry) => entry.channel)).toEqual(Object.values(DAILY_BRIEFING_IPC_METHODS))
+    expect(ipc.every((entry) => entry.id.startsWith('dailyBriefing.'))).toBe(true)
   })
 
-  it('manifest declares all 16 IPC methods from the pure contract table', () => {
-    const declared = briefingCapabilityManifest.ipc
-    expect(declared?.module).toBe('./ipc/registerDailyBriefingIpc.ts')
-    expect(declared?.export).toBe('registerDailyBriefingIpc')
-    expect(declared?.methods).toEqual(Object.values(DAILY_BRIEFING_IPC_METHODS))
-    expect(declared?.methods).toHaveLength(16)
-  })
-
-  it('runtime entry takes the unified ports: no product id literal, no product-custom ipc/jobs objects', () => {
+  it('runtime entry only depends on CapabilityRuntimePorts: no product id literal, no product/generated imports, no legacy port types', () => {
     const source = readFileSync(join(import.meta.dirname, 'configureBriefingRuntime.ts'), 'utf8')
     expect(source).not.toContain('market-intelligence')
     expect(source).not.toContain('@products/')
@@ -84,16 +105,33 @@ describe('briefing runtime configure declaration', () => {
     expect(source).not.toContain('BriefingRuntimeJobPorts')
     expect(source).toContain('CapabilityRuntimePorts')
   })
-})
 
-describe('configureBriefingRuntime(ports)', () => {
-  it('accepts a full CapabilityRuntimePorts and keeps it as the configured platform ports', () => {
-    const ports = platformPorts()
-    acceptsUnifiedPorts(ports as CapabilityRuntimePorts)
+  it('self-registers the 16 IPC channels and per-period jobs from ports.ipc.register / ports.jobRuntime', async () => {
+    const { ports, registered, listeners } = harness()
+    configureBriefingRuntime(ports)
     expect(briefingRuntimeConfigured()).toBe(true)
     expect(configuredBriefingRuntime()?.productId).toBe('capsule-test')
-    expect(configuredBriefingRuntime()?.jobRuntime).toBe(ports.jobRuntime)
-    expect(configuredBriefingRuntime()?.ipc).toBe(ports.ipc)
+    expect(registered).toHaveLength(16)
+    expect(registered.every((call) => call.productId === 'capsule-test')).toBe(true)
+    expect(registered.map((call) => call.channel).sort()).toEqual([...Object.values(DAILY_BRIEFING_IPC_METHODS)].sort())
+    await vi.waitFor(() => expect(runtime!.listSchedules()).toHaveLength(1))
+    const [definition] = runtime!.listSchedules()
+    expect(definition?.id).toBe(`${DAILY_BRIEFING_JOB}.default`)
+    expect(definition?.handlerId).toBe(DAILY_BRIEFING_JOB)
+    expect(definition?.productId).toBe('capsule-test')
+    expect(definition?.trigger).toEqual({ kind: 'cron', expression: '0 7 * * *', timezone: 'Asia/Shanghai' })
+    expect(listeners).toHaveLength(1)
+  })
+
+  it('reschedules the jobs when the platform reports a timezone commit (reads ports.getTimeZone)', async () => {
+    const { ports, listeners, setTimeZone } = harness()
+    configureBriefingRuntime(ports)
+    await vi.waitFor(() => expect(runtime!.listSchedules()).toHaveLength(1))
+    setTimeZone('Europe/London')
+    listeners[0]!({ changedKeys: ['timeZone'] })
+    await vi.waitFor(() => expect(runtime!.listSchedules()[0]?.trigger).toEqual({
+      kind: 'cron', expression: '0 7 * * *', timezone: 'Europe/London'
+    }))
   })
 
   it('binds briefingReadPorts.queryMacroHistoryAsOf to the macro-research read port via ports.readPorts.get', () => {
@@ -109,32 +147,27 @@ describe('configureBriefingRuntime(ports)', () => {
     }
     const get = vi.fn((capabilityId: string) =>
       capabilityId === 'macro-research' ? { queryMacroHistoryAsOf: () => available } : undefined)
-    configureBriefingRuntime(platformPorts({ get } as never))
-    expect(briefingReadPorts.queryMacroHistoryAsOf({
-      series: 'us10y', asOf: '2026-12-20T00:00:00.000Z'
-    })).toEqual(available)
+    configureBriefingRuntime(harness({ get } as never).ports)
+    expect(briefingReadPorts.queryMacroHistoryAsOf({ series: 'us10y', asOf: '2026-12-20T00:00:00.000Z' })).toEqual(available)
     expect(get).toHaveBeenCalledWith('macro-research')
   })
 
-  it('reads nothing as a missing answer (undefined), never as fabricated data, when the read port is absent', () => {
-    configureBriefingRuntime(platformPorts())
-    expect(briefingReadPorts.queryMacroHistoryAsOf({
-      series: 'us10y', asOf: '2026-12-20T00:00:00.000Z'
-    })).toBeUndefined()
+  it('reads a missing read port as a missing answer (never fabricated data)', () => {
+    configureBriefingRuntime(harness().ports)
+    expect(briefingReadPorts.queryMacroHistoryAsOf({ series: 'us10y', asOf: '2026-12-20T00:00:00.000Z' })).toBeUndefined()
   })
 
-  it('clears the ports and read port binding when called with undefined (test cleanup)', () => {
-    configureBriefingRuntime(platformPorts({
+  it('clears the runtime and read port binding when called with undefined (platform dispose path)', () => {
+    const { ports, listeners } = harness({
       get: (capabilityId: string) => capabilityId === 'macro-research'
         ? { queryMacroHistoryAsOf: () => undefined }
         : undefined
-    } as never))
-    expect(briefingRuntimeConfigured()).toBe(true)
+    } as never)
+    configureBriefingRuntime(ports)
+    expect(listeners).toHaveLength(1)
     configureBriefingRuntime(undefined)
     expect(briefingRuntimeConfigured()).toBe(false)
     expect(configuredBriefingRuntime()).toBeUndefined()
-    expect(briefingReadPorts.queryMacroHistoryAsOf({
-      series: 'us10y', asOf: '2026-12-20T00:00:00.000Z'
-    })).toBeUndefined()
+    expect(briefingReadPorts.queryMacroHistoryAsOf({ series: 'us10y', asOf: '2026-12-20T00:00:00.000Z' })).toBeUndefined()
   })
 })

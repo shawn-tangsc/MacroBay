@@ -38,13 +38,10 @@ export type BriefingSettingDeclaration = Readonly<{
   sources?: readonly string[]
 }>
 
-/** 日报 IPC 声明：一个注册入口 + 它挂出的方法名清单（值不含产品 id 字面量）。 */
+/** 日报 IPC 声明（§4.1.20.6）：能力内唯一 id + 实际 IPC 通道名（通道值逐字沿用产品路由表）。 */
 export type BriefingIpcDeclaration = Readonly<{
-  /** 注册入口：包内相对路径 + 导出名（与 `runtime.configure` 同一口径）。 */
-  module: string
-  export: string
-  /** 这一入口注册的 IPC 方法名；产品分段由装配按其产品 id 传入。 */
-  methods: readonly string[]
+  id: string
+  channel: string
 }>
 
 export type BriefingCapabilityManifest = Readonly<{
@@ -56,7 +53,7 @@ export type BriefingCapabilityManifest = Readonly<{
   settings: readonly BriefingSettingDeclaration[]
   jobs: readonly Readonly<{ id: string }>[]
   notifications?: CapabilityNotificationsDeclaration
-  ipc?: BriefingIpcDeclaration
+  ipc?: readonly BriefingIpcDeclaration[]
   readPorts?: Readonly<{ module: string; export: string }>
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }>; reads?: readonly string[] }>
   windowEntries?: readonly CapabilityWindowEntryDeclaration[]
@@ -73,7 +70,7 @@ export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.fre
   }),
   readPorts: Object.freeze({ module: './index.ts', export: 'briefingReadPorts' }),
   id: 'briefing',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '日报社', 'en-US': 'Daily briefing' }),
   dependsOn: Object.freeze(['funds-ledger']),
   agents: briefingAgentDeclarations,
@@ -88,11 +85,9 @@ export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.fre
       })
     })
   ]),
-  ipc: Object.freeze({
-    module: './ipc/registerDailyBriefingIpc.ts',
-    export: 'registerDailyBriefingIpc',
-    methods: Object.freeze(Object.values(DAILY_BRIEFING_IPC_METHODS))
-  }),
+  /** 16 条 IPC 通道（12 日报 + 4 期次）：通道值来自 `contracts/briefingIpcMethods.ts`，由 configure 经 ports.ipc.register 注册。 */
+  ipc: Object.freeze(Object.entries(DAILY_BRIEFING_IPC_METHODS).map(([key, channel]) =>
+    Object.freeze({ id: `dailyBriefing.${key}`, channel }))),
   settings: Object.freeze([
     Object.freeze({
       id: 'daily-briefing',

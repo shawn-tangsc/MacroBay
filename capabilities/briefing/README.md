@@ -34,13 +34,14 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `runtime: { configure: { module: './index.ts', export: 'configureBriefingRuntime' }, reads: ['data-sources','intelligence','event-watch','sentiment','derivatives','funds-ledger','market-watch','macro-research'] }`、
   `readPorts: { module: './index.ts', export: 'briefingReadPorts' }`、
   `windowEntries: [{ id: 'briefing-poster', component: { module: './ui/page/BriefingPosterEntry.tsx', export: 'BriefingPosterEntry' } }]`（全局 id `briefing.briefing-poster`，§4.1.21）、
-  `ipc: { module: './ipc/registerDailyBriefingIpc.ts', export: 'registerDailyBriefingIpc', methods: <16 个方法名> }`、
+  `ipc: [{ id: 'dailyBriefing.<key>', channel: '<通道>' } x16]`（12 日报 + 4 期次，通道值取 `contracts/briefingIpcMethods.ts`）、
   `settings: [{ id: 'daily-briefing', title: '日报设置', component: './settings/DailyBriefingSettingsPanel.tsx' }]`（无 `sources`）。
-- `entry/configureBriefingRuntime.ts`：能力运行时出口 `configureBriefingRuntime(ports)`——只收平台统一契约
-  `CapabilityRuntimePorts`（`platform/capability-registry/runtimePorts.ts`，按本包用到的字段收窄：`productId`/
-  `dataDir`/`now`/`log`/`jobRuntime`/`ipc`/`notifications`/`getAppLanguage`/`getTimeZone`/`onSettingsCommitted`/
-  `readPorts`）；不再收产品定制的 `ipc`/`jobs` 对象或服务实例；不写死产品 id、不 import 产品/生成物。
-  目前只登记统一端口并绑定 `briefingReadPorts`；日报服务装配搬进来被六家读口卡住（见「仍留产品侧」）。
+- `entry/configureBriefingRuntime.ts`：能力运行时出口 `configureBriefingRuntime(ports: CapabilityRuntimePorts | undefined)`，
+  只收平台统一契约（不再收任何产品定制 `ipc`/`jobs` 对象或服务实例）；返回 `{ start, dispose }`。由能力自建：
+  `dataDir` 下的日报库/期次/设置/会话链接/事实缓存，`ports.ipc.register` 注册 16 条 IPC（按 `ports.productId`），
+  `ports.jobRuntime` 接线每期作业（`getAppLanguage`/`getTimeZone`/`notifications.submit`/`log`），订阅
+  `ports.onSettingsCommitted` 换时区重排，`start` 跑 `ensureDailyBriefFactsAtStartup`；跨能力读经
+  `ports.readPorts.get(...)` 调用时晚取（缺读口按 unavailable 结果处理，不造数）。
 - `public-query/briefingReadPorts.ts`：本包公开读口 `briefingReadPorts`（`queryMacroHistoryAsOf`，经
   `ports.readPorts.get('macro-research')` 取宏观历史读口；没配返回 `undefined`，不当成没有数据）；
   另含 `installBriefBackfill`（= `installBriefMarketBackfill`，供 market-watch 的 cross-asset 装配经
@@ -232,21 +233,15 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `MacroHistoryAsOf*` 类型早在能力公开入口导出（`read/macroHistoryAsOf.ts`），该读口方法按「宏观/政策 →
   macro-research」归 macro-research 的 `macroReadPort`。briefing 不重复声明第二个读口，产品侧删该方法随 public-query 收口。
   同一轮把纯形状 `MarketAnalysisSourceAccess`（每个源的分析访问行）补进本包分析契约，供各能力的来源访问行引用。
-- 平台 `capability.manifest` 的 `ipc` 字段尚未进 `CapabilityManifest` 类型；briefing 先按 `{ module, export, methods }`
-  在本地声明（生成器的 `normalizeDeclaration` 不序列化它，不影响现有生成物），平台接 `ipc` 后按平台形状对齐。
-- **runtime.configure 收口（2026-12-21 晚，§4.1.20.6）**：`configureBriefingRuntime(ports)` 已改收统一
-  `CapabilityRuntimePorts`（按用到的字段收窄），不再收产品 `ipc`/`jobs` 对象；服务装配搬进能力的缺口
-  （manifest `runtime.reads` 已列出）：**data-sources** 的 `sourceProfileStore`/`listSourceDefinitions`/
-  `getSourceDefinition`/`declaredSourceIdsForFact`/`sourceJobIds`/`sourceIssuePolicy`/`listRuntimeStatesAsOf`；
-  **macro-research** 的 `queryPolicyPath`/`queryMacroRatesSnapshot`/`queryMacroHistoryAsOf`；
-  **derivatives** 的 `queryFundingRateHistory`/`queryOpenInterestHistory`；
-  **market-watch** 的 `queryCrossAssetSnapshot`/`getCrossAssetQueryFailure`/`queryMacroMarketSnapshot`；
-  **event-watch** 的 `queryMacroEconomicCalendarMonth`/`queryMarketCalendarMonth`/`queryMarketCalendarFreshness`/
-  `readUsEquityTradingDayClosures` + `calendarCommands`。各家在 manifest 补 `readPorts` 声明并导出、注册表主人
-  重生成 `capabilityReadPorts.ts` 后，把 `intelligenceModule.ts` 的 `createDailyBriefingService` 等装配搬进
-  `configureBriefingRuntime`，同笔删产品侧 `bootstrap.ts`/`intelligenceModule.ts` 的日报装配。
-  另：`calendarCommands.refreshNow` 是写命令（触发日历采集），不能进 `readPorts`，统一端口也没有跨能力命令通道
-  ——口径待平台/Chief 定（`ports.jobRuntime` 按作业 id 触发，或 `CapabilityRuntimePorts` 增命令口）。
+- **runtime.configure 自建自注册（2026-12-22，§4.1.20.6）**：`configureBriefingRuntime(ports)` 已按统一 `CapabilityRuntimePorts`
+  在能力内建全部日报服务并自注册 IPC/作业（见上）；`briefingReadPorts` 提供 `queryMacroHistoryAsOf` 与
+  `installBriefBackfill`（market-watch 经 `ports.readPorts.get('briefing')` 取）。产品 `bootstrap.ts`（`registerDailyBriefingIpc`）与
+  `intelligenceModule.ts` 里的日报装配（约 240 行）待殿开发把 briefing 切进 `platformCapabilities` 时同笔删除。
+  尚未进统一读口、当前按「缺读口＝显式缺口」处理的字段：event-watch 的 `queryMacroEconomicCalendarMonth`/
+  `queryMarketCalendarFreshness`/`readUsEquityTradingDayClosures`/`calendarCommands.refreshNow`（现有读口只有月读）；
+  macro-research 的同步 `policyPathQuery`（现有只有异步 `queryPolicyPath`）；AR 仓库扩展面上的 `workLogWrites` 与
+  `listTimeline`/`listPredictions`（`ports.analysisRepository` 基础类型未声明，运行期由产品仓库对象提供，缺则记一条警告不丢装配）。
+  data-sources 的源档案/凭据/运行时状态在能力内按 `dataDir` 同文件自建读取。
 - 生成物待注册表主人重生成：`capabilityRegistry.ts`（version 5）、`capabilityReadPorts.ts`（加 briefing 读口）、
   `capabilityAssembly.ts`（加 `runtime.reads`）。
 
