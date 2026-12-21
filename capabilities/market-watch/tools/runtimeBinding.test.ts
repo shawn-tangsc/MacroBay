@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { configureMarketWatchRuntime } from '../analysis/marketStateSnapshot'
 import { unifiedRuntimePorts } from '../analysis/__fixtures__/unifiedRuntimePorts'
+import { handleGetCrossAssetSnapshot } from './crossAssetSnapshotTool'
 import { handleGetMarketDivergence } from './marketDivergenceTool'
+import { handleGetPriceCandles } from './priceCandlesTool'
 
 vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
 
@@ -40,5 +42,26 @@ describe('market-watch tool runtime binding', () => {
       asOf: AS_OF
     })
     expect(result.reason).toBeUndefined()
+  })
+})
+
+describe('market-watch unified runtime tool binding', () => {
+  it('binds price candles and cross-asset snapshot readers from unified ports', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'market-watch-tools-'))
+    tempDirs.push(dataDir)
+    configureMarketWatchRuntime(unifiedRuntimePorts({ dataDir, asOf: AS_OF }))
+
+    const candles = await handleGetPriceCandles({
+      symbol: 'QQQ',
+      interval: '1d',
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-10T00:00:00.000Z'
+    }) as Record<string, unknown>
+    expect(candles.state).not.toBe('not-wired')
+    expect(candles.failureCode).toBe('source-disabled')
+
+    const snapshot = await handleGetCrossAssetSnapshot({ range: '1h' }) as Record<string, unknown>
+    expect(snapshot.reason).not.toBe('not-wired')
+    expect(snapshot.interface).toMatchObject({ state: expect.not.stringMatching(/^unknown$/) })
   })
 })

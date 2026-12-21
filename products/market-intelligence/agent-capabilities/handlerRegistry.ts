@@ -12,7 +12,7 @@ import type {
   IntelligenceAgentCapability
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
-import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
+import { getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
 import { buildPlatformCapabilityCatalog, setPlatformAgentRosterSources } from '@platform/ai/product-tools'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
@@ -22,30 +22,16 @@ import { allAgentRoles } from '../catalogs/agentRoleCatalog'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
 import {
-  createPriceCandlesAccess,
-  readCrossAssetFailure,
-  type PriceCandlesAccess,
   setConfigureCrossAssetWriteToolDeps,
-  setCrossAssetSnapshotToolPort,
   setDashboardFeedStatusToolReader,
-  setMarketAnalysisContextToolReader,
-  setPriceCandlesToolAccess
+  setMarketAnalysisContextToolReader
 } from '@capabilities/market-watch'
-import {
-  setSentimentOptionsCardTimeZoneReader,
-  setSentimentQueryToolPort
-} from '@capabilities/sentiment'
 import {
   handleGetDailyPulseWithDeps,
   handleGetIntelligenceTimelineWithDeps,
   handleGetLatestConclusionWithDeps,
-  setIntelligenceQueryToolsPort,
   setIntelligenceReadToolsPort,
-  setIntelligenceSourceOpsToolsPort,
-  setNewsMaterialItemResolver,
-  setNewsMaterialsToolReader,
-  setNewsSentimentQueryPort,
-  type NewsMaterialReadResult
+  setIntelligenceSourceOpsToolsPort
 } from '@capabilities/intelligence'
 import { allSources } from '@capabilities/data-sources/browser'
 
@@ -111,27 +97,7 @@ export function registerIntelligenceAgentToolHandlers(
     crossAssetOps: deps.crossAssetOps,
     openChangeLog
   }
-  // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
-  const priceCandles = createPriceCandlesAccess({
-    // 注册发生在启动期，不碰 Electron 的 app.getPath，也不碰模块端口；第一次真取数才解析。
-    dataDir: () => getIntelligenceProductDataDir(),
-    profileStore: { resolveProfile: (providerId) => deps.intelligenceModule.sourceProfileStore.resolveProfile(providerId) },
-    credentialStore: { getByRef: (credentialRef) => deps.intelligenceModule.sourceCredentials.getByRef(credentialRef) }
-  })
-  setPriceCandlesToolAccess(priceCandles)
   setDashboardFeedStatusToolReader(() => deps.intelligenceModule.dashboardFeedStatus.status())
-  let publicQuery: IntelligenceModule['publicQueryService'] | undefined
-  const getPublicQuery = (): IntelligenceModule['publicQueryService'] => {
-    publicQuery ??= deps.intelligenceModule.publicQueryService
-    return publicQuery
-  }
-  setSentimentOptionsCardTimeZoneReader(currentReaderTimeZone)
-  setSentimentQueryToolPort({
-    querySentimentSnapshot: (input) => getPublicQuery().querySentimentSnapshot(
-      input as Parameters<IntelligenceModule['publicQueryService']['querySentimentSnapshot']>[0]),
-    querySentimentSeries: (input) => getPublicQuery().querySentimentSeries(
-      input as Parameters<IntelligenceModule['publicQueryService']['querySentimentSeries']>[0])
-  })
   // 跨资产两个旧工具已由能力 manifest 声明：读工具的读口与写工具的跨资产动作端口在此绑一次，
   // 未绑定时能力侧 fail-closed（与日历工具同一接法）。
   // 包装壳只在真正调用时摸 crossAssetOps：注册期测试夹具不提供端口（访问即抛 proxy）。
@@ -145,53 +111,9 @@ export function registerIntelligenceAgentToolHandlers(
     readConfiguration: () => deps.crossAssetOps.readConfiguration(),
     readLeaseState: () => deps.crossAssetOps.readLeaseState()
   }
-  setCrossAssetSnapshotToolPort({
-    queryCrossAssetSnapshot: input => getPublicQuery().queryCrossAssetSnapshot(input),
-    readConfiguration: async () => {
-      const configuration = await crossAssetOps.readConfiguration()
-      return configuration.state === 'unknown'
-        ? { state: 'unknown' as const, enabled: null }
-        : configuration
-    },
-    readLeaseState: () => crossAssetOps.readLeaseState(),
-    readFailure: () => readCrossAssetFailure()
-  })
   setConfigureCrossAssetWriteToolDeps({
     crossAssetOps,
     openChangeLog
-  })
-  setNewsSentimentQueryPort(() => deps.intelligenceModule.newsSentiment.query)
-  let fallbackNewsMaterials: ((itemId: string) => NewsMaterialReadResult) | undefined
-  setNewsMaterialsToolReader(async (itemId) => {
-    if (deps.newsMaterials !== undefined) return deps.newsMaterials(itemId)
-    if (fallbackNewsMaterials === undefined) {
-      const [{ createNewsMaterialReadAccess }, { getIntelligenceProductDataDir: getDataDir }] = await Promise.all([
-        import('@capabilities/intelligence'),
-        import('../service/intelligence/intelligenceModule')
-      ])
-      fallbackNewsMaterials = createNewsMaterialReadAccess({ dataDir: getDataDir })
-    }
-    return fallbackNewsMaterials(itemId)
-  })
-  setNewsMaterialItemResolver(({ title, publishedAt }) => {
-    const store = deps.intelligenceModule.newsSentiment.store
-    if (store === undefined) return { reason: '新闻库未接线' }
-    try {
-      const itemId = store.findItemIdByTitle({ title, publishedAt })
-      return itemId === undefined ? {} : { itemId }
-    } catch (error) {
-      return { reason: error instanceof Error ? error.message : String(error) }
-    }
-  })
-  setIntelligenceQueryToolsPort({
-    queryRelatedEvents: (input) => getPublicQuery().queryRelatedEvents(
-      input as Parameters<IntelligenceModule['publicQueryService']['queryRelatedEvents']>[0]),
-    queryImpactTimeline: (input) => getPublicQuery().queryImpactTimeline(
-      input as Parameters<IntelligenceModule['publicQueryService']['queryImpactTimeline']>[0]),
-    getEvidenceExcerpt: (input) => getPublicQuery().getEvidenceExcerpt(
-      input as Parameters<IntelligenceModule['publicQueryService']['getEvidenceExcerpt']>[0]),
-    getSourceHealth: (input) => getPublicQuery().getSourceHealth(
-      input as Parameters<IntelligenceModule['publicQueryService']['getSourceHealth']>[0])
   })
   setIntelligenceReadToolsPort({
     getIntelligenceTimeline: (input) =>

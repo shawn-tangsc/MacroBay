@@ -28,7 +28,12 @@ import { computeEtfCumulativeFlow, type CapitalConditionsSnapshotResult } from '
 import type { FearGreedSnapshotResult, OptionSkewCardSection, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '../contracts'
 import { readSentimentLegs, projectSentiment } from '../public-query/sentimentFactProjection'
 import { registerSentimentQueryIpc } from '../ipc/sentimentQueryIpc'
-import { setFearGreedSnapshotToolReader, setSentimentOptionsCardToolReader } from '../tools/dashboardFactTools'
+import {
+  setFearGreedSnapshotToolReader,
+  setSentimentOptionsCardTimeZoneReader,
+  setSentimentOptionsCardToolReader
+} from '../tools/dashboardFactTools'
+import { setSentimentQueryToolPort } from '../tools/sentimentQueryTools'
 
 /**
  * 恐惧贪婪（寅虎）的分析快照装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
@@ -71,6 +76,8 @@ export type SentimentRuntimePorts = Readonly<{
    * 缺省用 `mi-es-${randomUUID()}`，测试可注入固定值。
    */
   idFactory?: () => string
+  /** 读者显示时区：情绪/期权合并卡未显式传 timeZone 时用它。 */
+  getTimeZone?: CapabilityRuntimePorts['getTimeZone']
 }>
 
 type ConfiguredSentimentRuntime = Readonly<{
@@ -189,6 +196,8 @@ export function configureSentimentRuntime(ports: SentimentRuntimePorts | undefin
     configuredRuntime = undefined
     setFearGreedSnapshotToolReader(undefined)
     setSentimentOptionsCardToolReader(undefined)
+    setSentimentOptionsCardTimeZoneReader(undefined)
+    setSentimentQueryToolPort(undefined)
     return
   }
   const reads = unifiedReads(ports.readPorts)
@@ -199,9 +208,22 @@ export function configureSentimentRuntime(ports: SentimentRuntimePorts | undefin
     policyVersion: SENTIMENT_ANALYSIS_POLICY_VERSION,
     reads
   }
-  // 工具与快照共用同一份能力读口；时区仍由产品装配注入（timeZone 不在本能力读口里）。
+  // 工具与快照共用同一份能力读口；未显式传 timeZone 时用平台注入的读者时区。
   setFearGreedSnapshotToolReader(input => reads.queryFearGreedSnapshot(input as Readonly<{ asOf: string }>))
   setSentimentOptionsCardToolReader(input => reads.querySentimentOptionsCard!(input as SentimentOptionsCardQueryInput))
+  setSentimentOptionsCardTimeZoneReader(ports.getTimeZone)
+  const intelligence = ports.readPorts.get<Readonly<{
+    querySentimentSnapshot?: (input: unknown) => Promise<unknown>
+    querySentimentSeries?: (input: unknown) => Promise<unknown>
+  }>>('intelligence')
+  if (intelligence?.querySentimentSnapshot !== undefined && intelligence.querySentimentSeries !== undefined) {
+    setSentimentQueryToolPort({
+      querySentimentSnapshot: input => intelligence.querySentimentSnapshot!(input),
+      querySentimentSeries: input => intelligence.querySentimentSeries!(input)
+    })
+  } else {
+    setSentimentQueryToolPort(undefined)
+  }
   if (ports.productId !== undefined && ports.ipc !== undefined) {
     registerSentimentQueryIpc(ports.productId, ports.ipc.register, () => ({
       queryFearGreedSnapshot: (input) => reads.queryFearGreedSnapshot(input),
