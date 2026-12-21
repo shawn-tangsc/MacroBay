@@ -1,8 +1,10 @@
 /**
  * 采集/情报流水线作业的 handler 公开入口（能力侧本体，§4.1.19）。
  *
- * 15 个 handler + 定时回捞在这里一次登记；作业归属的产品 id、标题、采集流水角色名与
- * 跨能力端口由装配方经 `deps` 注入——能力层不写死产品 id，也不 import 其它能力包（G11）。
+ * 数据源/采集侧 9 个 handler（采集、归一化、原始记录回捞、翻译、归档、parquet、purge、
+ * replay、reindex）在这里登记；intelligence 的 6 个判读作业已迁回
+ * `capabilities/intelligence/jobs/registerIntelligencePipelineJobs.ts`。
+ * 作业归属的产品 id、标题、采集流水角色名与跨能力端口由装配方经 `deps` 注入——能力层不写死产品 id，也不 import 其它能力包（G11）。
  * 作业调度只走 `@platform/jobs`：采集按源开关排期、回捞注册时自行 `setSchedule`，
  * 其余作业由事件或读者动作入队（定义在该次入队时给出，见 `enqueueIntelligencePipelineJobs`）。
  */
@@ -253,78 +255,6 @@ export function registerIntelligenceJobs(jobRuntime: JobRuntime, deps: Intellige
         ...(result.reasons ? { reasons: result.reasons } : {})
       })
     }
-  })
-
-  jobRuntime.registerHandler(INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, async (payload, context) => {
-    const input = payload as { itemIds?: string[]; rebuild?: boolean; limit?: number; firstCollection?: boolean }
-    if (!deps.newsSentiment) {
-      await context.log({ level: 'warn', message: 'News sentiment service unavailable.' })
-      return
-    }
-    const result = await deps.newsSentiment.enrichItems(input.rebuild ? {} : { itemIds: input.itemIds, limit: input.limit })
-    await context.log({
-      level: 'info',
-      message: `Enriched ${result.processed} news item(s); ${result.available} available, ${result.tooShort} short, ${result.failed} failed.`
-    })
-    if (input.rebuild) {
-      await enqueueJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], { rebuild: true })
-    } else if (input.itemIds?.length) {
-      await enqueueJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {
-        newItemIds: input.itemIds,
-        ...(input.firstCollection ? { firstCollection: true } : {})
-      })
-    }
-  })
-
-  jobRuntime.registerHandler(INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, async (payload, context) => {
-    const input = payload as { itemIds?: string[]; rebuild?: boolean; limit?: number; firstCollection?: boolean }
-    if (!deps.newsSentiment) {
-      await context.log({ level: 'warn', message: 'News sentiment service unavailable.' })
-      return
-    }
-    if (!input.rebuild) {
-      const enriched = await deps.newsSentiment.enrichItems({ ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }) })
-      if (enriched.processed > 0) {
-        await context.log({ level: 'info', message: `Pre-score body top-up: ${enriched.available} available, ${enriched.tooShort} short, ${enriched.failed} failed.` })
-      }
-    }
-    const result = await deps.newsSentiment.scoreItems({
-      ...(input.rebuild ? { limit: 500 } : { itemIds: input.itemIds, limit: input.limit }),
-      ...(input.rebuild ? { rebuild: true } : {}),
-      ...(input.firstCollection ? { suppressArrivalNotices: true } : {})
-    })
-    await context.log({
-      level: 'info',
-      message: `Scored ${result.processed} news item(s); model ${result.model}, rules ${result.rules}, `
-        + `unjudged ${result.unjudged}, skipped ${result.skipped}.`
-    })
-  })
-
-  jobRuntime.registerHandler(INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB, async (payload, context) => {
-    const input = payload as { itemIds?: string[] }
-    await pipeline.assessChangedItems(input)
-    await context.log({ level: 'info', message: 'Assessed changed intelligence items.' })
-  })
-
-  jobRuntime.registerHandler(INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB, async (payload, context) => {
-    const input = payload as { scopeKey?: string; horizon?: '15m' | '1h' | '4h' | '24h'; itemIds?: string[] }
-    await pipeline.refreshSentimentAggregates(input)
-    await context.log({ level: 'info', message: 'Refreshed sentiment aggregates.' })
-  })
-
-  jobRuntime.registerHandler(INTELLIGENCE_REEVALUATE_CLUSTERS_JOB, async (payload, context) => {
-    const input = payload as { itemIds?: string[]; clusterId?: string }
-    await pipeline.assessChangedItems({ itemIds: input.itemIds })
-    await context.log({ level: 'info', message: `Re-evaluated cluster ${input.clusterId ?? 'scoped items'}.` })
-  })
-
-  jobRuntime.registerHandler(INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB, async (payload, context) => {
-    const input = payload as { scopeKey?: string; horizon?: '15m' | '1h' | '4h' | '24h' }
-    await pipeline.refreshSentimentAggregates({
-      scopeKey: input.scopeKey ?? 'global',
-      horizon: input.horizon ?? '1h'
-    })
-    await context.log({ level: 'info', message: 'Re-evaluated sentiment scopes.' })
   })
 
   jobRuntime.registerHandler(INTELLIGENCE_ARCHIVE_COMPACTION_JOB, async (payload, context) => {

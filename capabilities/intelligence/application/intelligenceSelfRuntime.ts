@@ -111,6 +111,15 @@ export type IntelligenceSelfPorts = Pick<
 
 export type IntelligenceSelfRuntime = Readonly<{
   pipeline: ReturnType<typeof createIntelligencePipeline>
+  /** 舆情正文补全与评分作业的依赖（每次现取，库重建后仍指向新服务）。 */
+  newsSentimentJobs: () => Readonly<{
+    enrichItems: (input: { itemIds?: string[]; limit?: number }) => Promise<Readonly<{
+      processed: number; available: number; tooShort: number; failed: number; skipped: number
+    }>>
+    scoreItems: (input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => Promise<Readonly<{
+      processed: number; model: number; rules: number; skipped: number; unjudged: number
+    }>>
+  }> | undefined
   service: ReturnType<typeof createIntelligenceService>
   sourcesService: IntelligenceSourcesService
   profileStore: SourceProfileStore
@@ -494,8 +503,13 @@ export function createIntelligenceSelfRuntime(ports: IntelligenceSelfPorts): Int
       })
     }
   }
+  const newsSentimentJobs = () => pieces === undefined ? undefined : {
+    enrichItems: pieces.enrichment.enrichItems,
+    scoreItems: pieces.scoring.scoreItems
+  }
   return {
     pipeline,
+    newsSentimentJobs,
     service,
     sourcesService,
     translationService,

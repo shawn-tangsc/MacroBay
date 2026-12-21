@@ -28,6 +28,7 @@ import {
   handleGetIntelligenceTimelineWithDeps,
   handleGetLatestConclusionWithDeps
 } from '../tools/intelligenceReadHandlers'
+import { registerIntelligencePipelineJobs } from '../jobs/registerIntelligencePipelineJobs'
 import {
   buildPlatformCapabilityCatalog,
   CAPABILITY_DISCOVERY_DOMAIN_ORDER
@@ -97,6 +98,7 @@ let configuredPorts: IntelligenceRuntimePorts | undefined
 let configuredSelf: IntelligenceSelfRuntime | undefined
 let testInput: IntelligenceRuntimeTestInput | undefined
 const registeredRegistrars = new WeakSet<object>()
+const registeredJobRuntimes = new WeakSet<object>()
 
 function syncIpc(): void {
   const ports = configuredPorts
@@ -179,6 +181,14 @@ export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | u
   configureNewsSentimentProductId(ports.productId)
   installIntelligenceReadPortForRuntime(configuredSelf.readPort)
   bindIntelligenceToolPorts(ports, configuredSelf)
+  if (!registeredJobRuntimes.has(ports.jobRuntime)) {
+    registeredJobRuntimes.add(ports.jobRuntime)
+    registerIntelligencePipelineJobs(ports.jobRuntime, {
+      productId: ports.productId,
+      pipeline: configuredSelf.pipeline,
+      getNewsSentiment: () => configuredSelf?.newsSentimentJobs()
+    })
+  }
   if (ports.log !== undefined) setNewsSentimentLogSink((level, marker, fields) => ports.log?.(level, marker, fields))
   wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: ports.dataDir, ...(ports.log === undefined ? {} : { log: ports.log }) })
   registerMarketRetention({ jobRuntime: ports.jobRuntime, rawRecordStore: configuredSelf.rawRecordStore })
