@@ -39,7 +39,7 @@ import { macroResearchAnalysisVocabulary } from './analysisVocabulary'
 import { eventKeyOfEvidenceRef } from '../browser'
 import { dragonWorkLogRunContentProvider } from '../store/dragonWorkLogContent'
 import { recordDragonHallEntry } from './dragonHallEntry'
-import { configureMacroResearchRuntime } from './macroSnapshot'
+import { configureMacroResearchAnalysisPorts } from './macroSnapshot'
 import { macroSnapshotGoldenRuntime } from './__fixtures__/macroSnapshotRuntimeFixture'
 
 /**
@@ -273,7 +273,7 @@ function projectVerdict(verdict: Readonly<Record<string, unknown>>): unknown {
   }
 }
 
-afterEach(() => configureMacroResearchRuntime(undefined))
+afterEach(() => configureMacroResearchAnalysisPorts(undefined))
 
 describe('macro-research S2 切前独立对拍（createHooksAnalysisRunDriver）', () => {
   it('messages 逐字节、validateOutput 逐项、snapshot 字段/哈希全等', async () => {
@@ -291,7 +291,7 @@ describe('macro-research S2 切前独立对拍（createHooksAnalysisRunDriver）
         return projectVerdict(verdict)
       },
       snapshot: async () => {
-        configureMacroResearchRuntime(macroSnapshotGoldenRuntime())
+        configureMacroResearchAnalysisPorts(macroSnapshotGoldenRuntime())
         const resolved = registry.resolve({
           triggerKey: String(run.triggerKey),
           moduleId: run.moduleId === undefined ? null : String(run.moduleId),

@@ -11,7 +11,7 @@ import {
   selectAnalysisCapabilityHookBase
 } from '@platform/ai/analysis-run/run/hookRegistry'
 import { observation } from '@capabilities/shared-contracts'
-import { configureEventWatchRuntime } from './calendarSnapshot'
+import { configureEventWatchAnalysisPorts } from './calendarSnapshot'
 import { eventWatchAnalysisHookContributions } from './hooks'
 
 const AS_OF = '2026-12-20T00:00:00.000Z'
@@ -50,7 +50,7 @@ function context(triggerKey = 'signal.macro-calendar.release-initial'): Analysis
   }
 }
 
-afterEach(() => configureEventWatchRuntime(undefined))
+afterEach(() => configureEventWatchAnalysisPorts(undefined))
 
 describe('event-watch base 四方法经 AnalysisHookRegistry 合并后的运行期可用性', () => {
   it('身份、触发认领、prompt、snapshot 与 validate 都从能力 base 走通', async () => {
@@ -106,7 +106,7 @@ describe('event-watch base 四方法经 AnalysisHookRegistry 合并后的运行�
     expect(prompt.sections?.some(section => section.id === 'rules')).toBe(false)
     expect(prompt.systemRules?.some(rule => rule.includes('calendarEventKey'))).toBe(true)
 
-    configureEventWatchRuntime({
+    configureEventWatchAnalysisPorts({
       now: () => AS_OF,
       idFactory: () => 'mi-es-runtime-assert',
       schemaVersion: 3,

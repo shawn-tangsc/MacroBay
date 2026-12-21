@@ -111,6 +111,8 @@ export { macroResearchAnalysisHookContributions } from './analysis/hooks'
 export {
   buildMacroResearchSnapshot,
   configureMacroResearchRuntime,
+  configureMacroResearchAnalysisPorts,
+  type MacroResearchPlatformPorts,
   macroResearchRuntimeConfigured,
   type MacroResearchReadPorts,
   type MacroResearchRuntimePorts

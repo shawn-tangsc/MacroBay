@@ -1,6 +1,8 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { AgentEvidenceRef, AgentFact, EvidenceSnapshot, SnapshotTrigger } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { randomUUID } from 'node:crypto'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '@platform/ai/analysis-run/run/contextPolicy'
@@ -92,15 +94,110 @@ export type EventWatchRuntimePorts = Readonly<{
   reads: EventWatchReadPorts
 }>
 
-let configuredRuntime: EventWatchRuntimePorts | undefined
+/** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
+export type EventWatchPlatformPorts = Readonly<{
+  now: CapabilityRuntimePorts['now']
+  readPorts?: CapabilityRuntimePorts['readPorts']
+  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  log?: CapabilityRuntimePorts['log']
+}>
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureEventWatchRuntime(ports: EventWatchRuntimePorts | undefined): void {
+let configuredRuntime: EventWatchRuntimePorts | undefined
+let configuredPlatformRuntime: EventWatchRuntimePorts | undefined
+
+/**
+ * 平台自动装配调用的入口：只收统一 `CapabilityRuntimePorts` 的窄口。
+ *
+ * 快照所需读口从 `ports.readPorts.get(...)` 取；跨域投影（反向依赖四域）与事件组完整形状
+ * 目前不在统一端口内，见文件底部的缺失说明；没有时显式失败而不是返回空快照。
+ */
+export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | undefined): void
+/** 迁移期兼容：旧产品装配仍传完整分析运行时（带 `reads`）。调用点迁到统一端口或过渡入口后删。 */
+export function configureEventWatchRuntime(ports: EventWatchRuntimePorts | undefined): void
+export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | EventWatchRuntimePorts | undefined): void {
+  if (ports === undefined) {
+    configuredPlatformRuntime = undefined
+    configuredRuntime = undefined
+    return
+  }
+  if ('reads' in ports) {
+    configuredPlatformRuntime = undefined
+    configuredRuntime = ports
+    return
+  }
+  configuredPlatformRuntime = eventWatchRuntimeFromPlatformPorts(ports)
+}
+
+/**
+ * 过渡期产品装配入口（`analysisCapabilityRuntimeWiring`）：旧读取接线按原形注入。
+ * 平台自动装配接管后删；`configureEventWatchRuntime` 不再接收这组定制 `reads`。
+ */
+export function configureEventWatchAnalysisPorts(ports: EventWatchRuntimePorts | undefined): void {
   configuredRuntime = ports
 }
 
 export function eventWatchRuntimeConfigured(): boolean {
-  return configuredRuntime !== undefined
+  return configuredPlatformRuntime !== undefined || configuredRuntime !== undefined
+}
+
+type EventWatchIntelligenceReads = Readonly<{
+  listRevisions?: NonNullable<EventWatchReadPorts['listRevisions']>
+  getSourceHealth?: NonNullable<EventWatchReadPorts['getSourceHealth']>
+  getEvidenceExcerpt?: (input: Parameters<NonNullable<EventWatchReadPorts['evidence']>['getEvidenceExcerpt']>[0]) =>
+    ReturnType<NonNullable<EventWatchReadPorts['evidence']>['getEvidenceExcerpt']>
+  queryNewsSentiment?: (input: Parameters<NonNullable<EventWatchReadPorts['queryNewsSentiment']>['query']>[0]) =>
+    ReturnType<NonNullable<EventWatchReadPorts['queryNewsSentiment']>['query']>
+}>
+
+function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): EventWatchRuntimePorts {
+  const readPorts = ports.readPorts
+  const own = readPorts?.get<Readonly<{ queryMarketCalendarMonth?: (input: unknown) => MarketCalendarPage }>>('event-watch')
+  const macro = readPorts?.get<Readonly<{
+    queryMacroMarketSnapshot?: () => Parameters<typeof projectMacroMarket>[0]
+    queryMacroRatesSnapshot?: () => Parameters<typeof projectMacroRates>[0]
+    queryPolicyPath?: (input: Readonly<{ asOf: string }>) => Promise<Parameters<typeof projectPolicyPath>[0]>
+  }>>('macro-research')
+  const marketWatch = readPorts?.get<Readonly<{
+    queryMacroMarketSnapshot?: () => Parameters<typeof projectMacroMarket>[0]
+  }>>('market-watch')
+  const intelligence = readPorts?.get<EventWatchIntelligenceReads>('intelligence')
+  const repository = ports.analysisRepository
+  const reads: EventWatchReadPorts = {
+    queryMarketCalendarMonth: own?.queryMarketCalendarMonth ?? (() => ({
+      state: 'unavailable', failureCode: 'query-unavailable'
+    })),
+    ...(macro?.queryMacroMarketSnapshot === undefined && marketWatch?.queryMacroMarketSnapshot === undefined
+      ? {}
+      : { queryMacroMarketSnapshot: macro?.queryMacroMarketSnapshot ?? marketWatch!.queryMacroMarketSnapshot! }),
+    ...(macro?.queryMacroRatesSnapshot === undefined ? {} : { queryMacroRatesSnapshot: macro.queryMacroRatesSnapshot }),
+    ...(macro?.queryPolicyPath === undefined ? {} : { queryPolicyPath: macro.queryPolicyPath }),
+    // 反向依赖四域（market-watch/derivatives/funds-ledger/sentiment 都 dependsOn 本能力，不能在这里 import 成环）
+    // 的公开投影拼装不在统一端口内：缺它必须显式失败，不能静默少掉四个域。
+    projectOtherDomains: () => {
+      throw new Error('event-watch-platform-ports-missing:projectOtherDomains')
+    },
+    getEventGroup: (eventGroupId) => {
+      const group = repository?.getEventGroup(eventGroupId) as unknown as EventGroup | undefined
+      return group
+    },
+    ...(intelligence?.getEvidenceExcerpt === undefined
+      ? {}
+      : { evidence: { getEvidenceExcerpt: (input) => intelligence.getEvidenceExcerpt!(input) } }),
+    ...(intelligence?.queryNewsSentiment === undefined
+      ? {}
+      : { queryNewsSentiment: { query: (input) => intelligence.queryNewsSentiment!(input) } }),
+    ...(intelligence?.listRevisions === undefined ? {} : { listRevisions: intelligence.listRevisions }),
+    ...(repository?.listRuns === undefined ? {} : { listRuns: () => repository.listRuns!() }),
+    listSnapshots: (eventGroupId) => (repository?.listSnapshots?.(eventGroupId) ?? []).map(snapshot => ({ asOf: snapshot.asOf })),
+    ...(intelligence?.getSourceHealth === undefined ? {} : { getSourceHealth: (input) => intelligence.getSourceHealth!(input) })
+  }
+  return {
+    now: ports.now,
+    idFactory: () => `mi-es-${randomUUID()}`,
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+    reads
+  }
 }
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
@@ -113,7 +210,7 @@ const dummyEvidenceQuery: EvidenceExcerptQuery = {
 }
 
 export async function buildCalendarEventSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredRuntime
+  const runtime = configuredPlatformRuntime ?? configuredRuntime
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const reads = runtime.reads
   const eventGroupId = input.run.eventGroupId

@@ -10,6 +10,7 @@ import {
 } from './__fixtures__/macroSnapshotRuntimeFixture'
 import {
   buildMacroResearchSnapshot,
+  configureMacroResearchAnalysisPorts,
   configureMacroResearchRuntime,
   macroResearchRuntimeConfigured,
   type MacroResearchRuntimePorts
@@ -39,19 +40,19 @@ const runContext = (): Parameters<typeof buildMacroResearchSnapshot>[0] => ({
 
 const golden = JSON.parse(readFileSync(new URL('./__fixtures__/macroSnapshot.golden.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
-afterEach(() => configureMacroResearchRuntime(undefined))
+afterEach(() => configureMacroResearchAnalysisPorts(undefined))
 
 describe('buildMacroResearchSnapshot（§4.1.14 C）', () => {
   it('未配置运行时抛具名错误 analysis-read-runtime-unconfigured', async () => {
-    configureMacroResearchRuntime(undefined)
+    configureMacroResearchAnalysisPorts(undefined)
     expect(macroResearchRuntimeConfigured()).toBe(false)
     await expect(buildMacroResearchSnapshot(runContext())).rejects.toThrow('analysis-read-runtime-unconfigured')
-    configureMacroResearchRuntime(runtime())
+    configureMacroResearchAnalysisPorts(runtime())
     expect(macroResearchRuntimeConfigured()).toBe(true)
   })
 
   it('golden 对拍：与产品同输入下冻结出的宏观快照逐字段相等', async () => {
-    configureMacroResearchRuntime(runtime())
+    configureMacroResearchAnalysisPorts(runtime())
     const snapshot = await buildMacroResearchSnapshot(runContext())
 
     expect(snapshot).toEqual(golden)
@@ -79,7 +80,14 @@ describe('buildMacroResearchSnapshot（§4.1.14 C）', () => {
 
   it('事件组不存在按 analysis-event-group-not-found 失败，不产出空快照', async () => {
     const ports = runtime()
-    configureMacroResearchRuntime({ ...ports, reads: { ...ports.reads, repository: { ...ports.reads.repository, getEventGroup: () => undefined } } })
+    configureMacroResearchAnalysisPorts({ ...ports, reads: { ...ports.reads, repository: { ...ports.reads.repository, getEventGroup: () => undefined } } })
     await expect(buildMacroResearchSnapshot(runContext())).rejects.toThrow('analysis-event-group-not-found')
+  })
+
+  it('统一端口窄口可登记运行时，清空后未配置', () => {
+    configureMacroResearchRuntime({ now: () => AS_OF })
+    expect(macroResearchRuntimeConfigured()).toBe(true)
+    configureMacroResearchRuntime(undefined)
+    expect(macroResearchRuntimeConfigured()).toBe(false)
   })
 })

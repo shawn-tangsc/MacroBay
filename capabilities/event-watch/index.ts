@@ -528,7 +528,12 @@ export {
 } from './analysis/analysisTimelineBroadcast'
 export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { dedupeCalendarEventLanguages, projectCalendarContext } from './analysis/calendarContextProjection'
-export { configureEventWatchRuntime, eventWatchRuntimeConfigured } from './analysis/calendarSnapshot'
+export {
+  configureEventWatchRuntime,
+  configureEventWatchAnalysisPorts,
+  eventWatchRuntimeConfigured,
+  type EventWatchPlatformPorts
+} from './analysis/calendarSnapshot'
 export { eventWatchCalendarCapabilities } from './tools/calendarCapabilities'
 export {
   createMarketCalendarReadSurface,

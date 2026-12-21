@@ -1,6 +1,9 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { randomUUID } from 'node:crypto'
 import type { MarketAnalysisContextAvailable, SnapshotTrigger } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/shared-contracts'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from '@platform/ai/analysis-run/evidence/webEvidence'
@@ -29,18 +32,133 @@ export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroS
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
 
 let configuredRuntime: MacroResearchRuntimePorts | undefined
+let configuredPlatformRuntime: MacroResearchRuntimePorts | undefined
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureMacroResearchRuntime(ports: MacroResearchRuntimePorts | undefined): void {
+/** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
+export type MacroResearchPlatformPorts = Readonly<{
+  now: CapabilityRuntimePorts['now']
+  readPorts?: CapabilityRuntimePorts['readPorts']
+  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  log?: CapabilityRuntimePorts['log']
+}>
+
+/**
+ * 平台自动装配调用的入口：只收统一 `CapabilityRuntimePorts` 的窄口。
+ *
+ * 读口从 `ports.readPorts.get(...)` 取（event-watch / market-watch / funds-ledger / derivatives /
+ * sentiment / intelligence / 本能力）；缺某个能力的读口时该域按不可用/缺口降级，不伪造数据。
+ */
+export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | undefined): void
+/** 迁移期兼容：旧产品装配仍传完整分析运行时（带 `reads`）。调用点迁到统一端口或过渡入口后删。 */
+export function configureMacroResearchRuntime(ports: MacroResearchRuntimePorts | undefined): void
+export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | MacroResearchRuntimePorts | undefined): void {
+  if (ports === undefined) {
+    configuredPlatformRuntime = undefined
+    configuredRuntime = undefined
+    return
+  }
+  if ('reads' in ports) {
+    configuredPlatformRuntime = undefined
+    configuredRuntime = ports
+    return
+  }
+  configuredPlatformRuntime = macroResearchRuntimeFromPlatformPorts(ports)
+}
+
+/**
+ * 过渡期产品装配入口（`analysisCapabilityRuntimeWiring`）：旧读取接线按原形注入。
+ * 平台自动装配接管后删；`configureMacroResearchRuntime` 不再接收这组定制 `reads`。
+ */
+export function configureMacroResearchAnalysisPorts(ports: MacroResearchRuntimePorts | undefined): void {
   configuredRuntime = ports
 }
 
 export function macroResearchRuntimeConfigured(): boolean {
-  return configuredRuntime !== undefined
+  return configuredPlatformRuntime !== undefined || configuredRuntime !== undefined
+}
+
+type MacroResearchIntelligenceReads = Readonly<{
+  listItems?: MacroResearchReadPorts['listItems']
+  listRevisions?: MacroResearchReadPorts['listRevisions']
+  getEvidenceExcerpt?: (input: Parameters<NonNullable<MacroResearchReadPorts['evidence']>['getEvidenceExcerpt']>[0]) =>
+    ReturnType<NonNullable<MacroResearchReadPorts['evidence']>['getEvidenceExcerpt']>
+  queryNewsSentiment?: (input: Parameters<NonNullable<MacroResearchReadPorts['queryNewsSentiment']>['query']>[0]) =>
+    ReturnType<NonNullable<MacroResearchReadPorts['queryNewsSentiment']>['query']>
+  listLatestNewsSentiment?: NonNullable<MacroResearchReadPorts['latestNewsSentiment']>
+  getSourceHealth?: NonNullable<MacroResearchReadPorts['getSourceHealth']>
+}>
+
+function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts): MacroResearchRuntimePorts {
+  const readPorts = ports.readPorts
+  const eventWatch = readPorts?.get<Readonly<{
+    queryMarketCalendarMonth?: NonNullable<MacroResearchReadPorts['queryMarketCalendarMonth']>
+  }>>('event-watch')
+  const macroOwn = readPorts?.get<Readonly<{
+    queryMacroMarketSnapshot?: NonNullable<MacroResearchReadPorts['queryMacroMarketSnapshot']>
+    queryMacroRatesSnapshot?: NonNullable<MacroResearchReadPorts['queryMacroRatesSnapshot']>
+    queryPolicyPath?: NonNullable<MacroResearchReadPorts['queryPolicyPath']>
+  }>>('macro-research')
+  const marketWatch = readPorts?.get<Readonly<{
+    queryCrossAssetSnapshot?: MacroResearchReadPorts['queryCrossAssetSnapshot']
+    getCrossAssetQueryFailure?: NonNullable<MacroResearchReadPorts['getCrossAssetQueryFailure']>
+    queryMarketDivergence?: NonNullable<MacroResearchReadPorts['queryMarketDivergence']>
+    queryMacroMarketSnapshot?: NonNullable<MacroResearchReadPorts['queryMacroMarketSnapshot']>
+  }>>('market-watch')
+  const fundsLedger = readPorts?.get<Readonly<{
+    queryCapitalConditionsSnapshot?: MacroResearchReadPorts['queryCapitalConditionsSnapshot']
+  }>>('funds-ledger')
+  const derivatives = readPorts?.get<Readonly<{ funding?: MacroResearchReadPorts['funding'] }>>('derivatives')
+  const sentimentReads = readPorts?.get<Readonly<{ queryFearGreedSnapshot?: MacroResearchReadPorts['sentiment']['queryFearGreedSnapshot'] }>>('sentiment')
+  const intelligence = readPorts?.get<MacroResearchIntelligenceReads>('intelligence')
+  const repository = ports.analysisRepository
+  const reads: MacroResearchReadPorts = {
+    ...(eventWatch?.queryMarketCalendarMonth === undefined ? {} : { queryMarketCalendarMonth: eventWatch.queryMarketCalendarMonth }),
+    ...(macroOwn?.queryMacroMarketSnapshot === undefined && marketWatch?.queryMacroMarketSnapshot === undefined
+      ? {}
+      : { queryMacroMarketSnapshot: macroOwn?.queryMacroMarketSnapshot ?? marketWatch!.queryMacroMarketSnapshot! }),
+    ...(macroOwn?.queryMacroRatesSnapshot === undefined ? {} : { queryMacroRatesSnapshot: macroOwn.queryMacroRatesSnapshot }),
+    ...(macroOwn?.queryPolicyPath === undefined ? {} : { queryPolicyPath: macroOwn.queryPolicyPath }),
+    queryCrossAssetSnapshot: marketWatch?.queryCrossAssetSnapshot ?? (async () => undefined),
+    ...(marketWatch?.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: marketWatch.getCrossAssetQueryFailure }),
+    ...(marketWatch?.queryMarketDivergence === undefined ? {} : { queryMarketDivergence: marketWatch.queryMarketDivergence }),
+    queryCapitalConditionsSnapshot: fundsLedger?.queryCapitalConditionsSnapshot ?? (async () => ({
+      state: 'unavailable' as const, failureCode: 'capital-conditions-query-unavailable' as const
+    })),
+    sentiment: sentimentReads?.queryFearGreedSnapshot === undefined
+      ? { queryFearGreedSnapshot: async () => ({ state: 'unavailable' as const, failureCode: 'fear-greed-query-unavailable' as const }) }
+      : { queryFearGreedSnapshot: sentimentReads.queryFearGreedSnapshot },
+    funding: derivatives?.funding ?? {
+      queryFundingRateHistory: async () => ({ state: 'unavailable' as const, failureCode: 'funding-rate-history-query-unavailable' as const }),
+      queryOpenInterestHistory: async () => ({ state: 'unavailable' as const, failureCode: 'open-interest-history-query-unavailable' as const })
+    },
+    ...(intelligence?.getSourceHealth === undefined ? {} : { getSourceHealth: intelligence.getSourceHealth }),
+    repository: {
+      getEventGroup: (eventGroupId) =>
+        repository?.getEventGroup(eventGroupId) as unknown as ReturnType<MacroResearchReadPorts['repository']['getEventGroup']>,
+      listRuns: () => repository?.listRuns?.() ?? [],
+      listSnapshots: (eventGroupId) => (repository?.listSnapshots?.(eventGroupId) ?? []).map(snapshot => ({ asOf: snapshot.asOf }))
+    },
+    ...(intelligence?.getEvidenceExcerpt === undefined
+      ? { evidence: { getEvidenceExcerpt: async () => { throw new Error('macro-research-read-port-missing:evidence') } } }
+      : { evidence: { getEvidenceExcerpt: (input) => intelligence.getEvidenceExcerpt!(input) } }),
+    ...(intelligence?.queryNewsSentiment === undefined
+      ? {}
+      : { queryNewsSentiment: { query: (input) => intelligence.queryNewsSentiment!(input) } }),
+    listItems: intelligence?.listItems ?? (() => []),
+    listRevisions: intelligence?.listRevisions ?? (() => []),
+    ...(intelligence?.listLatestNewsSentiment === undefined ? {} : { latestNewsSentiment: intelligence.listLatestNewsSentiment })
+  }
+  return {
+    now: ports.now,
+    idFactory: () => `mi-es-${randomUUID()}`,
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
+    reads
+  }
 }
 
 export async function buildMacroResearchSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredRuntime
+  const runtime = configuredPlatformRuntime ?? configuredRuntime
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const reads = runtime.reads
   const eventGroupId = input.run.eventGroupId
