@@ -161,11 +161,23 @@ function buildCalendarRuntime(ports: EventWatchCalendarPlatformPorts): () => voi
     writeLayer: macroCalendarBackend.writeLayer
   })
   if (ports.workLog !== undefined) {
-    const workLog = ports.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0]
-    wireInterpretationBodyReader(workLog, macroCalendarBackend.storage.database)
-    if (ports.analysisRepository !== undefined) {
-      wireWorkLogBodyReader(workLog as never, (runId, options) =>
-        analysisBodyOf(ports.analysisRepository as never, runId, options))
+    const wireBodyReaders = (): boolean => {
+      try {
+        const workLog = ports.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0]
+        wireInterpretationBodyReader(workLog, macroCalendarBackend.storage.database)
+        if (ports.analysisRepository !== undefined) {
+          wireWorkLogBodyReader(workLog as never, (runId, options) =>
+            analysisBodyOf(ports.analysisRepository as never, runId, options))
+        }
+        return true
+      } catch {
+        // 统一端口给的是延迟 work-log 代理：产品装配登记分析仓之前读它会抛，等登记后再接。
+        return false
+      }
+    }
+    if (!wireBodyReaders()) {
+      const timer = setTimeout(() => { wireBodyReaders() }, 0)
+      timer.unref?.()
     }
   }
   const analysisSqlite = createMarketAnalysisSqlite(join(dataDir, 'market-analysis.sqlite'))

@@ -366,11 +366,15 @@ export function wireCalendarReadings(input: Readonly<{
     workLogWrites: input.dependencies.workLogWrites
   })
   // W5 启动对账：日历库里已经有行、殿上还缺的补一次（幂等；失败不影响日历）。
-  try {
-    backfillBroadcastWorkLog()
-  } catch {
-    // 补记是记录：读不到就下一次启动再补，不阻断日历装配。
-  }
+  // 延到下一拍：统一端口下工作记录机械层在平台装配后段才配好，立刻写会在那一刻静默跳过。
+  const backfillTimer = setTimeout(() => {
+    try {
+      backfillBroadcastWorkLog()
+    } catch {
+      // 补记是记录：读不到就下一次启动再补，不阻断日历装配。
+    }
+  }, 0)
+  backfillTimer.unref?.()
   /**
    * 日期类那一路的**唯一一份读口**：期权到期当日列表只在这里建一次。
    *
