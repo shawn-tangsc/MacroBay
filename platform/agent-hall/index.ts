@@ -41,6 +41,11 @@ export {
   type WorkLogEventWatchWritePoints,
   type WorkLogWritePointExtension
 } from './contracts/workLogWritePointExtension'
+export {
+  installAgentHallAssembly,
+  type AgentHallAssemblyInput,
+  type AgentHallDetailProjectionInput
+} from './assembly/agentHallAssembly'
 export { createWorkLogStore, type WorkLogStore, type WorkLogStoreOptions } from './store/workLogStoreFactory'
 export { createWorkLogWritePoints, type WorkLogWritePoints, type RunLogRow } from './store/workLogWritePoints'
 

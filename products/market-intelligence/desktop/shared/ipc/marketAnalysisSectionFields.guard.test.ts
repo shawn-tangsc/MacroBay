@@ -1,4 +1,4 @@
-import '@products/market-intelligence/catalogs/agentHallPorts'
+import '@products/market-intelligence/desktop/main/agentHallPorts'
 import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
