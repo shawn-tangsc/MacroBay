@@ -6,7 +6,7 @@ import {
   handleQueryNewsSentimentWithDeps
 } from './readNewsHandlers'
 
-/** 产品旧路径的同一批断言迁入能力包（原 `agent-capabilities/readHandlers.news.test.ts`）。 */
+/** 产品旧工具目录的同一批断言迁入能力包（原 readHandlers.news.test.ts）。 */
 let injectedModule: unknown
 const injectModule = (value: unknown) => { injectedModule = value }
 

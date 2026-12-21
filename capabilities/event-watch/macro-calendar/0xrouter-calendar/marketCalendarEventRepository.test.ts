@@ -192,7 +192,7 @@ describe('market calendar independent observations', () => {
       // measurement owns the machine:
       //
       //   MI_CALENDAR_BENCH=1 pnpm exec vitest run \
-      //     products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarEventRepository.test.ts
+      //     capabilities/event-watch/macro-calendar/0xrouter-calendar/marketCalendarEventRepository.test.ts
       if (process.env.MI_CALENDAR_BENCH === '1') {
         expect(metrics.queryP95Ms).toBeLessThanOrEqual(200)
         expect(metrics.appendP95Ms).toBeLessThanOrEqual(500)

@@ -11,13 +11,13 @@
  * 要按同一份清单把这些文件从「≤15 秒/文件」的口径里排除：两处各写一份，早晚一份改了另一份不知道。
  */
 export const MEASUREMENT_TESTS = [
-  'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarEventRepository.test.ts',
-  'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarStorageReclaim.test.ts',
-  'products/market-intelligence/service/intelligence/macro-calendar/bls-ics-manual/blsManualIcsImportService.test.ts',
+  'capabilities/event-watch/macro-calendar/0xrouter-calendar/marketCalendarEventRepository.test.ts',
+  'capabilities/event-watch/macro-calendar/0xrouter-calendar/marketCalendarStorageReclaim.test.ts',
+  'capabilities/event-watch/macro-calendar/bls-ics-manual/blsManualIcsImportService.test.ts',
   // 这条测的是「有界」本身：往 512 条的账本里灌 513 条、每条带 60 个事件键和一段超长摘要，
   // 量的就是上限处的裁剪代价，不是功能对错。单跑三次 4.92s / 7.05s（超时）/ 2.63s，
   // 2.6–7 秒的抖动随机器而定，5 秒默认值下必然偶发红。
-  'products/market-intelligence/service/intelligence/macro-calendar/macroCalendarProviderRuntime.test.ts',
+  'capabilities/event-watch/macro-calendar/macroCalendarProviderRuntime.test.ts',
   // 通道的「有界清理代价」：同一提交在这台机器量到 780ms / 1107ms，代码路径没动，动的是负载。
   // 断言保留绝对预算（1 秒），但改成同机连续三次取中位，并且串行跑。
   'platform/channels/ChannelInboundPaginationCost.test.ts',

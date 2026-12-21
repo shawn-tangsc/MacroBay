@@ -1,7 +1,7 @@
 /**
  * 日历读工具（`query_macro_calendar` / `get_calendar_state`）的入参与产出声明。
  *
- * 从产品 `agent-capabilities/readCapabilitySchemas.ts` 归位到 event-watch：日历的 schema
+ * 从产品旧工具 schema 归位到 event-watch：日历的 schema
  * 与 handler（`tools/readCalendarHandlers.ts`）同住一个能力包；产品只保留聚合薄壳。
  * 顶层 name/property 形状不变，模型看到的就是这一份。
  */

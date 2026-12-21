@@ -23,7 +23,7 @@ import {
 
 /**
  * 源运维与翻译状态 4 条读工具（`get_operations_health` / `list_intelligence_sources` /
- * `get_source_detail` / `get_translation_status`）：从产品 `agent-capabilities/capabilityCatalog.ts`
+ * `get_source_detail` / `get_translation_status`）：从产品旧工具目录
  * 归位到 intelligence 公开入口（§4.1.20.4）。源读实现本体在 `@capabilities/data-sources`，这里只持有
  * 工具元数据与晚绑定端口；未接线时抛具名错误，不造空结果。
  */

@@ -1,7 +1,7 @@
 /**
  * sentiment 的 `query_sentiment_snapshot` / `query_sentiment_series` 两只工具 schema。
  *
- * 形状与产品旧 `agent-capabilities/capabilitySchemas.ts` 的同名查询 schema 逐项一致：
+ * 形状与产品旧工具 schema 文件的同名查询 schema 逐项一致：
  * 时间边界 `asOf` 必填、范围/过滤可选，输出是标准查询信封。随工具一起归能力包，
  * 产品聚合只引用这里的声明。
  */

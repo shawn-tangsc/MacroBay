@@ -10,7 +10,7 @@ import {
 import type { MacroCalendarWriteOps } from './calendarWriteHandlers'
 
 /**
- * 日历写审计的三类快照（从产品 agent-capabilities/writeState 迁入能力包）：
+ * 日历写审计的三类快照（从产品旧工具目录 writeState 迁入能力包）：
  * revision 只由 provider 开关与读者改过的发布时间算；快照值只带该动作真正动到的字段。
  */
 const configuration = {

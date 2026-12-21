@@ -12,7 +12,7 @@ import { createStandardMonthPageReader, resolveStandardRowTitle } from '@capabil
  *
  * 本机一条命令复现：
  *   MACRO_CALENDAR_DB="$HOME/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite" \
- *   npx vitest run products/market-intelligence/service/intelligence/macro-calendar/marketCalendarRealMonthPage.test.ts
+ *   npx vitest run capabilities/event-watch/macro-calendar/marketCalendarRealMonthPage.test.ts
  *
  * 路径不存在（CI、别人机器）就跳过——它验的是「真实数据形状」，没有真库时没有可验的东西。
  */

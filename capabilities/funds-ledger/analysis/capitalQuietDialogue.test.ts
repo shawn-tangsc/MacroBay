@@ -15,7 +15,7 @@ import {
 import { capitalQuietProfile } from './capitalQuietProfile'
 
 /**
- * 资金面平静日短版走通（原产品 analysis-runtime/analysisSessionCapitalQuietDialogue 迁回本包）。
+ * 资金面平静日短版走通（原产品分析运行时会话用例迁回本包）。
  *
  * 每天一次分析雷打不动，平静日只是写短：平静夹具 → 只问 short 档七问；非平静或读不到 7 日 →
  * 完整五问；短版四段用短版标题；正文没有自算百分比；动作段写数字/窗口词时照发。

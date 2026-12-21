@@ -16,7 +16,7 @@ import type { IntelligenceTimelineRow, IntelligenceWorkspaceFilters } from '../a
 import type { NewsPolarity } from '../schema/newsSentiment'
 
 /**
- * intelligence 域的读工具 handler（从产品 `agent-capabilities/readHandlers.ts` 搬入并导出，
+ * intelligence 域的读工具 handler（从产品旧工具目录的 readHandlers 搬入并导出，
  * §4.1.4 / B4-4）：
  * - `get_intelligence_timeline`；
  * - `get_daily_pulse`；

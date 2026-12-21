@@ -231,7 +231,7 @@ ETF 两源（主 CryptoETF、备 0xRouter）的读数窗口与定稿修订：
 - `profiles/`：`04-capital.md`、`05-etf-flows.md` 导读正文唯一来源。
 - `__fixtures__/golden/` + `golden.test.ts`（`0235d1055`）：由产品切前路径实跑落盘（`analysisModelPrompt.buildAnalysisMessages` / `analysisOutputValidator.validateAnalysisModelOutput` / `marketAnalysisLine.persist` / 结论 notifier / `capitalWorkLogContentOfRun` / `capitalWorkRecordOf`），含 `capital` 与 `etf-flows` 两档 run/messages/validateOutput/records 与快照哈希；golden 用例钉快照哈希、buildPrompt 形状、`validateOutput` 逐项与落库/推送/work record 基线，并锁住 6 段旧领域规则逐字出现在 `systemRules` 且顺序不变。
 - 旧路径：C6 的 `analysis/analysisCapitalQuietDay.ts` 转发壳已由 `fbf422d3c` 删除，消费方改指 `@capabilities/funds-ledger/browser`；产品 `analysis/analysisSessionProfiles.ts` 只是按能力包 browser 入口聚合档位。原留在产品的资金面能力行为测试（`fundsSkillSteps`、`stablecoinTriggerPolicy`、`capitalWorkRecordWriter`、`capitalWorkContentNoGate`、`capitalStablecoinSignal`、`capitalProfile`、`capitalFactProjection`、`capitalDialogue`、`capitalQuietDialogue` 与 golden 对拍）已全部迁入本包 `analysis/`、`store/` 或按退场实现删除；产品 `signals/capitalStablecoinSignal.ts` 已删，产品侧不再有这些测试。funds-ledger 的转发壳现为 0 个。
-- **W2 产品装配已接（`c6a039ae8`）**：产品 `products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts.ts:99` 已改挂本包公开的 `capitalWorkLogRunContentProvider`；DB 依赖列（`mi_analysis_runs.trigger_key/module_id/snapshot_id`、`mi_analysis_snapshots.facts_json`）只留在本包 provider 内部，产品不感知。
+- **W2 产品装配已接（`c6a039ae8`）**：产品 `products/market-intelligence/catalogs/agentHallPorts.ts` 已改挂本包公开的 `capitalWorkLogRunContentProvider`；DB 依赖列（`mi_analysis_runs.trigger_key/module_id/snapshot_id`、`mi_analysis_snapshots.facts_json`）只留在本包 provider 内部，产品不感知。
 
 ### `signals/`
 
@@ -402,15 +402,9 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
 
 ## 留产品侧（不在本包，含到期条件）
 
-- **旧路径转发壳：0 个（2026-12-20）**。产品侧 9 个 funds-ledger 旧路径壳已删：
-  `service/intelligence/capital-conditions/stablecoinCapitalUpdateNotifier.ts`、
-  `service/intelligence/signals/capitalFlowUpdateNotifier.ts`、`signals/etfFlowAnomalyNotifier.ts`、
-  `signals/signalNotificationSentence.ts`、`application/cryptoEtfConnectionProbe.ts`、
-  `application/zeroXRouterEtfFlowHistoryClient.ts`、`application/cryptoEtfFlowClient.ts`、
-  `signals/etfFlowAnomalyHandoff.ts`、`desktop/shared/ipc/intelligenceCapitalConditionsClient.ts`（`f8277c28b` 等清壳批）。
-  产品 `service/intelligence/capital-conditions/` 目录已不在（`service/` 中资金面专属件已清零）。此前 C8 slice 2d
-  （`bb99b384c`，2026-12-19）删的 12 个旧壳、A1 `signals/capitalStablecoinSignal.ts` 与 C6
-  `analysis/analysisCapitalQuietDay.ts` 也均已删，消费方改指 `@capabilities/funds-ledger`。
+- **旧路径转发壳：0 个（2026-12-20）**。产品侧 9 个 funds-ledger 旧路径壳已删（`f8277c28b` 等清壳批），
+  原产品资金面目录已不在（产品 `service/` 中资金面专属件已清零）。此前 C8 slice 2d（`bb99b384c`，2026-12-19）删的
+  12 个旧壳、A1 与 C6 旧壳也均已删，消费方改指 `@capabilities/funds-ledger`。
 - **资金通知编排已进包（不再是「两文件留产品」）**：`notifications/events.ts`（资金流两键声明）、
   `contracts/fundsLedgerIdentity.ts`（`FUNDS_LEDGER_NOTIFICATION_EVENT_IDS` 含 `capitalFlowEtfUpdated` /
   `capitalFlowStablecoinUpdated` / `signalTriggered` 与两个 producer id）、
@@ -420,8 +414,8 @@ capital 三格（稳定币、ETF、ETF 备用）的源项配置，按 §3.4.4 �
   `@platform/notifications/contracts/notificationSentenceTemplate`（`b99f75d53`）与 `signalNotificationSentence`
   （`b99f75d53`）；产品侧只剩投递接线（`notificationSubmitTrace`/`notifications.ts` 按能力表引用）。原两段到期条件
   （事件键进能力 manifest、`notificationSentenceTemplate` 进平台）均已关闭；产品旧 notifier 转发壳已删。
-- 产品 `service/intelligence/` 中已无资金面专属件；其余命中的 `intelligenceModuleRuntimes.ts`、
-  `public-query/marketAnalysisContextQuery.ts`、`publicQueryService.ts` 等是跨域共享装配与公共读模型。
+- 产品 `service/` 中已无资金面专属件；仍留的 `intelligenceModuleRuntimes.ts` 等是跨域共享装配；原产品
+  `public-query/` 公开查询面已删除（`8838eb4f9`），读模型归各能力读口与平台能力查询分发。
 - 产品 `desktop/features/industry/capital-conditions/`：挂载/提供与运行件（`CapitalConditionsCardHost.tsx`、
   `ProductFundsLedgerUiProvider.tsx`、`useProductFundsLedgerChrome.ts`、`runCapitalConditionsSourceNow.ts`）与
   **3 个集成用例**（`CapitalConditionsPanel.sourceBranches.test.tsx`、`CapitalConditionsPanel.test.tsx`、

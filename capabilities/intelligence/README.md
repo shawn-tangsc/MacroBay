@@ -334,8 +334,8 @@
     与请求结果/码表均从能力包再导出，只留入参校验）。`desktop/shared/ipc/newsSentimentClient.ts` /
     `newsInterpretationClient.ts` 已是转发壳（实现迁 `ui/read/`），`desktop/shared/i18n/newsInterpretationResultCopy.ts`
     等旧文案路径同样改为转发壳。**到期**：各文件所属收口批次删壳，消费者改直取 `@capabilities/intelligence` / `/ui` / `/browser`。
-    `service/intelligence/news-sentiment/newsSentimentQuery.ts` 的转发壳已在 B4-4 删除（消费者直取能力根入口）。
-- **产品服务与装配（实现与端口适配已归本包，产品薄壳已删）**：`service/intelligence/` 里 intelligence 域非测试件
+    原产品舆情查询转发壳已在 B4-4 删除（消费者直取能力根入口）。
+- **产品服务与装配（实现与端口适配已归本包，产品薄壳已删）**：原产品 intelligence 目录里非测试件
   已清零（2026-12-21）；原留在 `products/market-intelligence/application/` 的三件薄装配
   `newsSentimentScoringService.ts`、`newsSentimentServices.ts`、`newsSentimentPortAdapters.ts`
   已按 §4.1.19 ② 删除。服务本体在 `news-sentiment/{newsSentimentScoringService,newsSentimentServices}.ts`；
@@ -348,10 +348,9 @@
   原产品薄装配 `askbot/postNewsReadAdapter.ts` 已迁入 we-media `entry/registerPostCapabilityWiring.ts`（`a7bd74313`），
   `askbot/wireNewsWorkflow.ts` 已在 `4e287482c` 迁入本包 `askbot/wireNewsWorkflow.ts`。
   `intelligenceModuleNewsSentiment.ts` 及 `intelligenceModule*.ts`、`bootstrap.ts`（模块装配、store/job/reader
-  接线）；`ipc/registerIntelligenceIpc.ts` / `registerIntelligenceSourcesIpc.ts` 与
-  `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端 `invokeRegisteredMethod` 查生成路由表）；
-  `service/intelligence/analysis/*` 的新闻解读请求/准入/轮次编排；`contracts/newsInterpretationContracts.ts`、
-  `newsInterpretationTemplateText.ts`（旧路径壳）。**到期**：平台接管方法注册/能力编排，或后续批次收口时再搬；
+  接线）；`ipc/registerIntelligenceIpc.ts` 与 `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端
+  `invokeRegisteredMethod` 查生成路由表）。原产品 intelligence 目录的新闻解读、舆情与模板转发壳、
+  以及原产品工具目录均已删除，消费者直取能力入口。**到期**：平台接管方法注册/能力编排；
   在此之前只经端口注入能力包。到期清单棘轮见本包 `expiryRegister.test.ts`。
 - **产品页面、运行时注入与文案（挂载位与产品文案表）**：
   - `MarketAnalysisAgentWorkspace.tsx` 挂 `NewsSentimentFeature` 并注入五项运行时：`text`（产品
@@ -368,12 +367,10 @@
     留产品（事件键归产品/平台通知目录）。
   - 站点源页与旧设置容器：`desktop/settings/intelligence-sources/`（`sourcesUiRuntime.ts`、
     `dashboardSourceModules.ts`、`sourceSettingRows.ts` 等站点级配置 UI 与旧看板模块表）留产品；站点级源目录
-    `service/intelligence/application/sourceCatalog.ts`、`providerRegistry.ts` 与 `product.manifest.ts` 的源/工具
-    声明留产品（AGENTS 规定源注册表在产品；manifest 四个 `sources` 只是能力名下的源项声明）。
-  - 广场热点工具接线：`tools/square-hot-topics.ts`、`product-tools/registerIntelligenceProductTools.ts`
-    （调包内 `handleGetSquareHotTopics`）、`agent-capabilities/handlerRegistry.ts` / `capabilityCatalog.ts`
-    / `product.manifest.ts` 的工具声明；读口由 `intelligenceModuleNewsSentiment.ts` 的
-    `setSquareHotTopicsReader` 装配。
+    源注册表已迁入 `@capabilities/data-sources`（`application/sourceCatalog.ts`、`providerRegistry.ts`）；
+    产品只剩 `product.manifest.ts` 的源/工具声明（四个 `sources` 是能力名下的源项声明）。
+  - 广场热点工具接线：`tools/square-hot-topics.ts` 的 `handleGetSquareHotTopics` 已在本包；工具声明/注册按平台
+    `product-tools` 与 `product.manifest.ts` 走（产品工具 handler 目录已删除）；读口由能力运行时统一装配。
   - 产品侧集成/守卫用例（使用真 `productText` / 真 IPC 客户端）：`desktop/features/industry/news-sentiment/`
     的 4 个用例、`ProcessingSettingsPanel.test.tsx`、`drawerTranslationDom/Placement/drawerScreenImports`、
     `intelligencePackageManifest.test.ts`、`newsSentimentTierWords.test.ts` 等留产品。
@@ -393,8 +390,8 @@
 - 运行期断言：`analysis/hooks.test.ts` 覆盖 `news-sentiment` base 经 `selectAnalysisCapabilityHookBase` +
   `mergeAnalysisHookSlots` 合并、注册进 `AnalysisHookRegistry` 后 `resolve` 可用——四方法替换兜底、槽位生效、
   未配置运行时 `buildSnapshot` 抛 `analysis-read-runtime-unconfigured`。
-- 仍留后续批次的真实实现（README「产品服务与装配」已列，依赖产品 pipeline/端口适配器）：
-  `service/intelligence/news-sentiment/` 的 `newsSentimentServices/ScoringService/Query/PortAdapters`。
+- 原列「仍留后续批次」的 `news-sentiment` 四个实现（`newsSentimentServices/ScoringService/Query/PortAdapters`）已全部迁入
+  本包 `news-sentiment/`（B4-4 / §4.1.19 ② 收口）。
 
 ### B4/A9 续收（2026-12-21）
 
@@ -408,7 +405,7 @@
   `desktop/shared/i18n/text/pages/analysisNewsInterpretationResult.ts`（`productText` 在途改动落库后随 import 改指一起删）。
   原列的 `signals/newsSentimentEscalationHandoff.ts`、`signals/newsSentimentSignalReaders.ts` 与
   `public-query/sentimentFactProjection.ts` 已随 signals/能力迁移（`140f33770`、`2d76df9f5`）不在产品。
-- B4-4 已删 `service/intelligence/schema/intelligenceEvents.ts`（导出已在 `@capabilities/intelligence/browser`，
+- B4-4 已删原产品 schema 下的 `intelligenceEvents.ts`（导出已在 `@capabilities/intelligence/browser`，
   3 个产品用例改直引能力入口，只比对转发壳的 `intelligenceEventContracts.test.ts` 随壳删）与
   `desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/newsAnalysisDetail.css`（无产品消费方）。
 - 迁入 4 个真实实现（已随 `a7a1af04f` 入库）：`news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
@@ -477,18 +474,12 @@
 维护者：殿开发（共享文件与生成物唯一写者）；本包 `capability.manifest.ts`、`index.ts`、`agents/`、`skills/`
 由申猴单写。
 
-## 共享卡点清单（2026-12-21 13:25，供殿开发/Agent 框架照表落）
+## 共享卡点清单（2026-12-22 更新）
 
-intelligence 域在 `service/intelligence/` 的非测试件已为 0；以下为仍留在产品根、需装配线收口的件：
+原列的产品 `public-query/` 读模型（`marketAnalysisContext*`、`marketAnalysisSourceAccess`、`publicQueryService`）已全部删除
+（`8838eb4f9` 等）：各域投影与读口归 `@capabilities/*` / `shared-contracts`，上下文查询走平台能力查询分发与
+`catalogs/analysisContextQuery.ts`；`newsSentiment*` 薄装配、旧 intelligence 目录非测试件与原产品工具目录均已清理。
 
 | 文件 | 当前消费者 | 建议目标 |
 |---|---|---|
-| `products/market-intelligence/public-query/marketAnalysisContextProjection.ts` | `marketAnalysisContextQuery.ts`、`marketAnalysisContextSupport.ts`、`marketAnalysisSourceAccess.ts`、`analysisCapabilityRuntimeWiring.ts`、`ipc/marketAnalysisIpc.ts` | §4.1.17 过渡期读模型：各能力 `buildSnapshot` 接替后整组删 |
-| `products/market-intelligence/public-query/marketAnalysisContextQuery.ts` | `analysisSnapshotPreparation.ts`、`marketAnalysisSourceAccess.ts`、`product-tools/registerIntelligenceProductTools.ts` | 同上（平台/产品自动装配接管） |
-| `products/market-intelligence/public-query/marketAnalysisContextSupport.ts` | `marketAnalysisContextQuery.ts`、`marketAnalysisContextProjection.ts`、`analysisCapabilityRuntimeWiring.ts` | 同上 |
-| `products/market-intelligence/public-query/marketAnalysisSourceAccess.ts` | `marketAnalysisContextQuery.ts` | 同上 |
-| `products/market-intelligence/public-query/publicQueryService.ts` | `wiring/crossAsset.ts`、`ipc/registerIntelligencePublicQueryIpc.ts`、`agent-capabilities/*`、`jobs/*`、`service/intelligence/intelligenceModule*`、`analysisSnapshotPreparation.ts` | 平台公开读口/产品自动装配接管；本轮保留产品过渡件 |
-| ~~`products/market-intelligence/application/newsSentimentScoringService.ts`~~ | 已删（`intelligenceModule.ts`、`registerIntelligenceJobs.ts` 改直取 `@capabilities/intelligence`） | §4.1.19 ② 已到期：任务 id 前缀改由产品身份派生 |
-| ~~`products/market-intelligence/application/newsSentimentServices.ts`~~ | 已删（`intelligenceModuleNewsSentiment.ts` 改直取 `@capabilities/intelligence`） | §4.1.19 ② 已到期：源端口与轮询解析默认走本包 |
-| ~~`products/market-intelligence/application/newsSentimentPortAdapters.ts`~~ | 已删（`intelligenceModuleRuntimes.ts`、`jobs/analysisNewsPushMagnitudeWiring.ts` 改直取 `@capabilities/intelligence`） | §4.1.19 ② 已到期：适配体迁入 `news-sentiment/newsSentimentPortAdapters.ts` |
 | `products/market-intelligence/service/intelligence/askbot/chiefActionsWorkLog.test.ts`、`groupTaskMonitorWorkLogPorts.test.ts` | 真实产品 `workLogStore` | 平台/Chief 动作装配测试，归平台/殿开发 |

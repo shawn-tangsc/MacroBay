@@ -13,7 +13,7 @@ import { queryFearGreedSnapshot as queryFearGreedSnapshotWithPipeline } from './
 import { querySentimentOptionsCard as querySentimentOptionsCardWithPipeline } from './sentimentOptionsCardQuery'
 
 /**
- * 情绪读口（§4.1.19 ① / §4.1.20.2：从产品 `public-query/publicQueryService.ts` 迁回能力公开入口）。
+ * 情绪读口（§4.1.19 ① / §4.1.20.2：从原产品公开查询面迁回能力公开入口）。
  *
  * 归本能力的数据读法只有两条查询：恐贪快照与情绪/期权合并卡。合并卡的四个读数（期权偏斜、
  * VIX、DVOL、BTC 日收盘）由本能力公开入口持有：平台装配经 `configureSentimentReadPorts`

@@ -50,11 +50,11 @@
 | `sessionOpenQuestions.ts` | 盘口五问的题面（`sessionOpenQuestions`）与问题集（`sessionOpenQuestionSet`，id `session-open`）：过去 8 小时 / 是谁在推 / 后面 8 小时 / 动作 / 方向 | 包内 `sessionOpenProfile`；产品 `analysisSessionDialogueRun` 默认问题集 |
 | `sessionOpenProfile.ts` | `sessionOpenProfile`：五问的 metric 白名单、族名、四段顺序与取段（previous → judgement → expectation → plan），`planQuestionId`/`chipQuestionId` | 产品 `analysisSessionProfiles.ts` 把它注册进 `SESSION_PROFILES['session-open']`，编排器按它切读数 |
 | `sessionOpenSlices.ts` | 盘口旧切片函数 `sessionOpenSlicesOf` + `SessionOpenSliceFact`：Q1=8h 收益、Q2=持仓/费率/ETF/情绪/偏斜、Q3=只认还没到点的日历事件（`scheduled-at` > asOf） | 仅包内/产品旧测试在用；运行时切片由产品 `profileSlicesOf` 按 `sessionOpenProfile.questions[].metrics` 做 |
-| `sessionOpenContext.ts` | `analysisSessionContext` 三场常态（asia/europe/us 的流动性、波动、驱动、checkpoints）、`sessionBriefForTriggerKey`、`analysisSessionPromptRules`（先验不是结论） | 产品 `analysis-runtime/analysisRuntime.ts` / `analysisRuntimeDeps.ts`（共享运行时代理，Agent 框架收口） |
-| `sessionOpenPlanPrompt.ts` | `buildSessionOpenActionMessages`：第二轮只问两段动作（建议 / 避免），不重发快照 | 产品 `analysis-runtime/analysisRuntime.ts` 第二轮 |
-| `sessionOpenPlanRound.ts` | `runSessionPlanRound` / `sessionPlanFrom` / `sessionPlanGap` / `SessionPlanRoundOutcome`：第二轮的调用与结果判定（两段齐合入、缺段拒收、没跑起来写缺口）；A3 从产品 `analysisSessionPlanRound.ts` 搬入 | 产品 `analysis-runtime/analysisRuntimeDeps.ts` / `analysisRuntime.ts`（改引本包入口；旧产品路径已删） |
-| `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `analysis-runtime/analysisOutputValidator.ts`；包内 `sessionOpenWorkLog`、`sessionOpenPlanRound` 同判据 |
-| `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `analysis-runtime/analysisRuntime.ts` / `dshAuthorMessages.ts`（上一盘的读数） |
+| `sessionOpenContext.ts` | `analysisSessionContext` 三场常态（asia/europe/us 的流动性、波动、驱动、checkpoints）、`sessionBriefForTriggerKey`、`analysisSessionPromptRules`（先验不是结论） | 产品 `catalogs/analysisRuntime.ts` / `analysisRuntimeDeps.ts`（共享运行时代理） |
+| `sessionOpenPlanPrompt.ts` | `buildSessionOpenActionMessages`：第二轮只问两段动作（建议 / 避免），不重发快照 | 产品 `catalogs/analysisRuntime.ts` 第二轮 |
+| `sessionOpenPlanRound.ts` | `runSessionPlanRound` / `sessionPlanFrom` / `sessionPlanGap` / `SessionPlanRoundOutcome`：第二轮的调用与结果判定（两段齐合入、缺段拒收、没跑起来写缺口）；A3 从产品 `analysisSessionPlanRound.ts` 搬入 | 产品 `catalogs/analysisRuntimeDeps.ts` / `analysisRuntime.ts`（改引本包入口；旧产品路径已删） |
+| `sessionOpenPlanRule.ts` | `isSessionOpenTrigger`（三键闭集，走共享 slot 闭集）、`isSessionPlanBlock`、`sessionPlanDefect`（盘口必须两段齐，别的档写了才查） | 产品 `catalogs/analysisOutputValidator.ts`；包内 `sessionOpenWorkLog`、`sessionOpenPlanRound` 同判据 |
+| `previousSession.ts` | `previousSessionOf` / `PreviousSession` / `PreviousSessionReading`：上一次盘口运行自己的快照里可跨时比较的读数（价格、相对强弱、持仓、费率、情绪），无则 `undefined` | 产品 `catalogs/` 共享运行时代理（上一盘的读数） |
 | `slotCatchUp.ts` | `slotCatchUpOf`（按触发键）/ `sessionSlotCatchUpOf`（按场次）：这一跑服务哪个开盘、是否迟到补跑（晚于开盘 ≥ 60 秒；2 小时覆盖窗只用于调度，不上屏） | 本包 `triggerStatusProjection.ts` 的 `withSlotOpen` 与殿读口 `workLogReader.ts` 的 `lateCatchUp` 现算（同一判据） |
 | `triggerStatusProjection.ts` | `triggerStatusPolicy`（可解释原因码与可解释触发键闭集）、`isExplainableTriggerKey`、`projectTriggerStatus`（按本跑归属选账本判定并给 `signalBasis`、`slotOpenAt`/`slotDelayed`）、`signalBasisOfKey`、`TriggerStatus*` 形状；证据解析选项（模块闭集/成员上限）由调用方注入 | 产品时间轴 `analysisTimelineService`（旧路径壳绑定产品选项）、`analysisTimelineTriggerBasis`、`analysisSessionDialogueRecord`（`signalBasisOfKey`） |
 | `analysisVocabulary.ts` | `marketOpenAnalysisVocabulary`：开盘场次与盘口叫法（`term`）、开盘缺口词（`caveat`）；开盘读数指标名归各自数据系列能力，这里不抄第二份 | 包内 `hooks.ts` 的可读名与缺口槽位 |
@@ -150,8 +150,8 @@
   - `ipc/`：`marketAnalysisIpc.ts` 是薄 IPC 注册（时间线/立即分析/设置；无模块的立即分析默认盘口），
     按 §4.1.4 留产品接线。
   - `application/`：无盘口实现。
-  - `public-query/`：`publicQueryService` / `marketAnalysisContextQuery` 等是产品展示读模型（只读聚合，
-    §4.1.4 D 组），盘口快照已由本包 `sessionOpenSnapshot.ts` 从五个能力公开读口自取。
+  - 原产品 `public-query/` 已删除（`8838eb4f9`）；读模型归各能力读口与平台能力查询分发，盘口快照由本包
+    `sessionOpenSnapshot.ts` 从五个能力公开读口自取。
   - `desktop/`：`AnalysisTriggerStatusLine.tsx`、`AnalysisConclusionSessionNarrative.tsx`、
     `AnalysisConclusionDetail.tsx`、`marketAnalysisTimeline*` / `marketAnalysisSessionNarrativeRead.ts` /
     文案与徽记是展示组件与产品壳（§4.1.4 / §4.1.9①），无盘口领域实现未迁。
@@ -161,10 +161,10 @@
   `sessionSlotCatchUpOf`。各能力 base 钩子按 §4.1.14 的删除顺序接入；盘口 `session-open` 的 S2 开关
   已打开（`analysis/hooksSwitch.ts`），运行期走 hooks 驱动（`analysisCapabilityRuntimeWiring.ts` 注入
   `configureMarketOpenRuntime`）。
-- **共享分析运行时（产品根 `analysis-runtime/`，Agent 框架/殿开发收口）**：`analysisSessionProfiles.ts`
-  （注册表，只 import 包的 `sessionOpenProfile`）、`analysisSessionDialogueRecord.ts`、`analysisOutputValidator.ts`、
-  `analysisRuntime.ts` / `analysisRuntimeDeps.ts`、`dshAuthorMessages.ts`、`analysisSessionInput.ts` —— 均直接引
-  `@capabilities/market-open` 或 `@capabilities/shared-contracts`，本包不反向引用；`analysisSignificanceGate.ts`
+- **共享分析运行时（产品 `catalogs/`，Agent 框架/殿开发收口）**：`analysisSessionDialogueRecord.ts`、
+  `analysisOutputValidator.ts`、`analysisRuntime.ts` / `analysisRuntimeDeps.ts` 等 —— 均直接引
+  `@capabilities/market-open` 或 `@capabilities/shared-contracts`，本包不反向引用；原产品共享分析运行时目录已删除；
+  `analysisSignificanceGate.ts`
   的 slot 去重键调本包 `marketOpenSessionSlotChangeHash`。`triggerStatusProjection` 已在本包，产品只经
   `@capabilities/market-open` 使用。
 

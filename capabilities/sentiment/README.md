@@ -13,8 +13,8 @@
   看板恐贪合并卡与殿运行详情（`ui/`）、两语码表（`i18n/`）、寅虎技能（`skills/fear-greed/`）。
 - **不管**：站点目录、凭据、限额与源健康底座（`capabilities/data-sources`）；产品看板布局、导航与面板顺序
   （产品挂载）；角色运行时名册由能力注册表提供；通用分析运行器/编排（run/orchestrator、work record 汇总；
-  本包只提供 fear-greed profile、work 组装、规则与信号）与
-  产品聚合壳（`publicQueryService` / `marketAnalysisContextQuery` 等）；options-expiry 标准表与月排期存储归
+  本包只提供 fear-greed profile、work 组装、规则与信号）；原产品聚合壳已删除（读口与查询分发归各能力/平台）；
+  options-expiry 标准表与月排期存储归
   `capabilities/event-watch`。
 
 ## 公开入口
@@ -278,13 +278,13 @@
 
 | 留产品的东西 | 为什么留 | 到期/收口条件 |
 |---|---|---|
-| sentiment 专属非测试件（`service/` 与产品根） | 已清 0：旧转发壳、`optionSkewPolicy/optionSkewWiring`、`optionSkewPortBindings`、`btcDayCloseReader` 均已删除或迁入本包；`public-query` 仍需产品共享读模型承载的只剩 `marketAnalysisContext*` / `publicQueryService` 等跨域文件 | 随产品读模型/装配收口由殿开发统一处理 |
-| 产品根共享装配：`bootstrap.ts`、`jobs/analysisCapabilityRuntimeWiring.ts`、`jobs/dataChangedJobMap.ts`、`application/sourceJobRegistration.ts`、`application/dataSourcePortBindings.ts`、`agent-capabilities/handlerRegistry.ts`、`agent-hall/registerProductAgentHallPorts.ts` | 跨域运行时注入、源/作业登记与工具读口接线（能力定义与本包导出已齐全，产品侧只保留注入/聚合） | 平台/殿开发统一收口装配入口；本包不 import 产品 |
+| sentiment 专属非测试件（`service/` 与产品根） | 已清 0：旧转发壳、`optionSkewPolicy/optionSkewWiring`、`optionSkewPortBindings`、`btcDayCloseReader` 均已删除或迁入本包；原产品公开查询面已删除（`8838eb4f9`），读口与查询分发归能力/平台 | 随产品装配收口由殿开发统一处理 |
+| 产品根共享装配：`bootstrap.ts`、`jobs/analysisCapabilityRuntimeWiring.ts`、`jobs/dataChangedJobMap.ts`、`application/sourceJobRegistration.ts`、`application/dataSourcePortBindings.ts`、`catalogs/agentHallPorts.ts` | 跨域运行时注入、源/作业登记与工具读口接线（能力定义与本包导出已齐全，产品侧只保留注入/聚合） | 平台/殿开发统一收口装配入口；本包不 import 产品 |
 | 通用分析运行/编排：`analysisSessionProfiles.ts` 聚合器、`analysisOrchestrator*`、run/orchestrator、work record 汇总、`workLogRunContent.ts` 对包内 `fearGreedWorkLogContentOfRun` 的调用（W2 起可直用 `fearGreedWorkLogRunContentProvider`，切换归殿开发） | 2026-12-20 §4.1 新口径：通用运行机制下沉平台 `platform/ai/analysis-run`，产品只留展示/挂载；本包已提供 fear-greed profile、work、规则与信号 | 平台通用运行器 A0/A9 收口后产品编排删净；本包不再搬 |
 | `products/market-intelligence/desktop/shared/i18n/productText.ts` 的 `analysisWorkspace.triggerOrigin.zodiac.fear-greed`、产品 `analysisConclusionPushBadges` 对应词 | 产品结论详情的触发来源行与十二徽记表读**整张**干支名表，分析推送测试逐项对它；其余 sentiment 专属键已删 | C3/结论详情收口时改读包内码表或统一到名册 |
 | `products/market-intelligence/desktop/settings/intelligence-sources/dashboardSourceModules.ts` 的 `fear-greed` 模块行 | 旧业务设置/源详情按模块排顺序仍由产品持有；格→源绑定与设置模型已在包内 | S10 设置抽屉收口后按能力 `settings` 声明取用 |
 | `products/market-intelligence/desktop/shared/i18n/useProductOrSentimentTextKey.ts`、`productTextTable.ts` 的 `resolveProductOrSentimentTextKey`、设置页 `useSourcesUiRuntime` 的包回退 | 产品宿主在旧键删除后仍要解析包内句子（含 workLog tiger 行、设置模块名） | C3/C8 产品文案收口后随宿主的包入口直读一起删 |
-| 产品侧共享运行时/集成测试（如 `analysis-runtime/analysisSessionProfiles.test.ts`、`analysisSessionDialogueSlices.test.ts`、`analysisSessionProfilesManualAttribution.test.ts` 及桌面挂载/产品文案测试） | 多档共享运行时或产品展示/文案组合，不能搬进本包；寅虎专属的 `fearGreedDialogue.test.ts`、`fearGreedWorkLogContentOfRun.test.ts`、`optionSkewExpiryHealth.test.ts`、`fearGreedWorkLog*` 等已全部迁入本包 | 随共享运行时与产品挂载收口；本包测试清单见各目录 |
+| 产品侧集成测试（桌面挂载/产品文案测试；原共享分析运行时测试目录已删除或并入 `catalogs/`） | 产品展示/文案组合不能搬进本包；寅虎专属的 `fearGreedDialogue.test.ts`、`fearGreedWorkLogContentOfRun.test.ts`、`optionSkewExpiryHealth.test.ts`、`fearGreedWorkLog*` 等已全部迁入本包 | 随产品挂载收口；本包测试清单见各目录 |
 | `desktop/pages/intelligence/{CryptoIntelligenceDashboard,index}.tsx`、`zodiacHall/zodiacHallDetailModules.ts`、`desktop/settings/intelligence-sources/dashboardSourceModules.ts` 及头像/徽记/文案/白名单等展示辅助 | 只是看板布局、挂载位、页面级数据流、角色资源与产品文案；恐贪卡/看板 hook/读客户端/详情内容都从 `@capabilities/sentiment/ui` 取，产品侧核对无 sentiment 真实 UI/组件/hook | 产品壳收口时仅留挂载与布局（S10/A9 口径） |
 
 产品侧的 `productText.ts` / `text/pages/workLog.ts` 里 sentiment 专属键（`dashboard.fearGreed`、`dashboard.defensivePremium`、

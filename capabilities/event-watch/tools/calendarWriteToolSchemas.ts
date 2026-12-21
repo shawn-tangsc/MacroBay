@@ -3,7 +3,7 @@ import type { CapabilityActionRules } from '@platform/ai/product-tools/strictInp
 /**
  * 日历写工具（`operate_macro_calendar`）的入参/产出声明与动作字段规则。
  *
- * 从产品 `agent-capabilities/writeCapabilitySchemas.ts` 归位到 event-watch；动作清单与
+ * 从产品旧工具 schema 归位到 event-watch；动作清单与
  * `tools/calendarWriteHandlers.ts` 的 handler 同住一个能力包，产品只保留聚合薄壳。
  * `confirmed` 不出现在任何动作字段里：二次确认由产品 handler 注入，模型不能传。
  */

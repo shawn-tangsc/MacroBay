@@ -1,7 +1,7 @@
 import type { CapabilityActionRules } from '@platform/ai/product-tools/strictInputGuard'
 
 /**
- * intelligence 域写工具 schema（从产品 `agent-capabilities/writeCapabilitySchemas.ts`
+ * intelligence 域写工具 schema（从产品旧工具 schema 文件
  * 搬入并导出）：`configure_intelligence_source` 与 `operate_intelligence_source` 的输入/输出
  * 形状与逐动作字段允许表。
  *

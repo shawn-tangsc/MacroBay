@@ -31,10 +31,10 @@ const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
  * 加新消费者时把它加进来——这是这张表唯一的维护动作。
  */
 const CONSUMER_FILES = [
-  'service/intelligence/macro-calendar/polymarketConsensus.ts',
+  'capabilities/event-watch/macro-calendar/polymarketConsensus.ts',
   'capabilities/macro-research/contracts/policyPath.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarStandardBackfill.ts',
-  'service/intelligence/macro-calendar/macroIndicatorReadService.ts',
+  'capabilities/event-watch/macro-calendar/macroIndicatorReadService.ts',
   'capabilities/macro-research/ui/macro-indicator/MacroIndicatorDrawer.tsx',
   'capabilities/macro-research/ui/macro-indicator/IndicatorCards.tsx',
   'capabilities/event-watch/ui/calendar/useCalendarCardData.ts'
@@ -153,13 +153,13 @@ describe('守卫 D：换码后消费者一处都不用改', () => {
    */
   it('still flags a code kept in a file outside the data tables', () => {
     const probe = new Map<string, string>([
-      ['service/intelligence/macro-calendar/someFutureTable.ts', "export const rows = ['US.PCE.SA.MOM']"]
+      ['capabilities/event-watch/macro-calendar/someFutureTable.ts', "export const rows = ['US.PCE.SA.MOM']"]
     ])
     expect(codesOutsideDataTables(probe)).toEqual([
-      'service/intelligence/macro-calendar/someFutureTable.ts: US.PCE.SA.MOM'
+      'capabilities/event-watch/macro-calendar/someFutureTable.ts: US.PCE.SA.MOM'
     ])
     expect(codesOutsideDataTables(probe, new Set([
-      'service/intelligence/macro-calendar/someFutureTable.ts'
+      'capabilities/event-watch/macro-calendar/someFutureTable.ts'
     ]))).toEqual([])
   })
 })

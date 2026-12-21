@@ -67,7 +67,7 @@ describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的
       const templateExists = (polymarketConsensusPolicy.slugTemplateByConcept as Readonly<Record<string, string>>)[originalConcept] !== undefined
       if (!templateExists) continue
       if (polymarketSlugFor(row.metricKey, '2026-11') === undefined) {
-        breakages.push(`service/intelligence/macro-calendar/polymarketConsensus.ts: ${row.metricKey}（数据表）`)
+        breakages.push(`capabilities/event-watch/macro-calendar/polymarketConsensus.ts: ${row.metricKey}（数据表）`)
       }
     }
     /* 概念真改名时它**必须非空**：盘口表是按概念建的，改名必然查不到一条。
@@ -75,7 +75,7 @@ describe('守卫 D（mock 半）：概念改名后，坏只该坏在概念键的
     expect(breakages.length).toBeGreaterThan(0)
     /* 而且每一条都要点得出「文件 + 码 + 属于数据表」——不许只报「有 N 个文件红」。 */
     for (const line of breakages) {
-      expect(line).toMatch(/^(service|contracts|desktop)\/.+: US\.[A-Z0-9_.]+（数据表）$/)
+      expect(line).toMatch(/^(capabilities|contracts|desktop)\/.+: US\.[A-Z0-9_.]+（数据表）$/)
     }
   })
 })

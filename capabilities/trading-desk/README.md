@@ -86,7 +86,7 @@ manifest 的 `agents[].persona` 再指过来。
 | `agents/agents/zodiacPersonas.ts` 亥猪人设 | 仍留产品 | 人设随包迁入时搬走并在本包 `agents/` 落 persona 文件 |
 | `contracts/agentAvatarAssets.ts` 头像映射 | 仍指向 `products/market-intelligence/desktop/pages/intelligence/assets/agent-pig.jpg` | 按 capability-authoring §6 移到根 `assets/avatars/` 并在本包 manifest `agents[].avatar` 声明后删映射 |
 | 本包 `contracts/workLogActorDeclaration.ts` 的 `zodiac-pig` 占位 | `enabled: false`、payload 为空；`workLogActorPending` 写明「待交：亥猪的量化策略／回测／Polymarket 套利记录结构；启用前先有记录结构」 | 交易记录结构落地、本包建 `store/` 与记录声明后接线启用 |
-| `desktop/home/homeRoles.ts`、`desktop/pages/intelligence/agentHallAvatars.ts`、`service/intelligence/agent-hall/agentRoster.ts` 等显示映射 | 首页与殿的显示名册由注册表驱动：本包 manifest 落库后多出亥猪一格（预期占位）；这些显示映射与文案仍留产品 | 显示面收口（C3 或能力卡面迁入）时处理 |
+| `desktop/home/homeRoles.ts`、`desktop/pages/intelligence/agentHallAvatars.ts`、`catalogs/agentRoleCatalog.ts` 等显示映射 | 首页与殿的显示名册由注册表驱动：本包 manifest 落库后多出亥猪一格（预期占位）；这些显示映射与文案仍留产品 | 显示面收口（C3 或能力卡面迁入）时处理 |
 
 本包声明与产品角色表的一致性由产品侧 `products/market-intelligence/contracts/tradingDeskPackageManifest.test.ts`
 逐项钉住（id / 唯一 lead / 显示元数据 / 技能归属 / 不提前删表 / 不含产品 id）。

@@ -9,7 +9,7 @@ import {
 
 /**
  * intelligence 的 4 条查询读工具（`query_related_events` / `query_impact_timeline` /
- * `get_evidence_excerpt` / `get_source_health`）：从产品 `agent-capabilities/capabilityCatalog.ts`
+ * `get_evidence_excerpt` / `get_source_health`）：从产品旧工具目录
  * 归位到能力包（§4.1.20.4）。读口由产品装配经 `setIntelligenceQueryToolsPort` 晚绑定；未接线时
  * 抛具名错误，不拿空数据冒充「没有」。
  */

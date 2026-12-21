@@ -3,7 +3,7 @@
  *
  * 产品侧旧契约路径（`contracts/policyPath.ts`、`contracts/policyPathPhase.ts`、
  * `contracts/metricKeyConcept.ts`、`contracts/coreIndicatorSourcePrefs.ts`、
- * `service/intelligence/polymarketEventUrl.ts`）现在是转发壳，只指向这里；
+ * 原 `polymarketEventUrl` 转发壳）只指向这里；
  * 运行时入口 `index.ts` 只给主进程/服务。
  */
 export * from './contracts/policyPath'

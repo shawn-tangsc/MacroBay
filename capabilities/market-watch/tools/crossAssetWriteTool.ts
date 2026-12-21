@@ -4,7 +4,7 @@ import type { CapabilityActionRules } from '@platform/ai/product-tools/strictInp
 /**
  * 跨资产接口写工具（`configure_cross_asset_interface`）的入参/产出声明与动作字段规则。
  *
- * 从产品 `agent-capabilities/writeCapabilitySchemas.ts` 与 `capabilityCatalog.ts` 归位到本能力；
+ * 从产品旧工具 schema 与工具目录归位到本能力；
  * 工具元数据、动作规则与 handler 同住一个包，产品只保留薄装配。
  */
 const actionSchema = (values: readonly string[]) => ({ type: 'string', enum: values }) as const

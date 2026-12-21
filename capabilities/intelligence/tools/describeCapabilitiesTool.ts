@@ -13,7 +13,7 @@ import {
 /**
  * `describe_intelligence_capabilities`：能力清单（按域分组，含 id、类型、标题、说明与必填字段名）。
  *
- * 从产品 `agent-capabilities/readHandlers.ts` 归位（§4.1.20.4）。能力目录、域顺序与语言解析由
+ * 从产品旧工具目录的 readHandlers 归位（§4.1.20.4）。能力目录、域顺序与语言解析由
  * 装配经 `setIntelligenceCapabilitiesCatalogPort` 注入；未接线时抛具名错误，不返回空清单冒充「没有能力」。
  */
 export const describeCapabilitiesTool: CapabilityToolDeclaration = Object.freeze({

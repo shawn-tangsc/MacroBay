@@ -100,7 +100,7 @@ describe('盘口某一问失败：要能说出「哪个数」', () => {
 })
 
 /**
- * 接管自 `analysis-runtime/analysisOutputShapeSections.guard.test.ts`（2026-12-22 迁走）。
+ * 接管自 `analysisOutputShapeSections.guard.test.ts`（2026-12-22 迁走）。
  * 读者看到的「这一块要求哪些键」必须与提示词给模型的那份示例逐字一致。
  */
 describe('段落键表与提示词示例对账（原 analysisOutputShapeSections.guard）', () => {

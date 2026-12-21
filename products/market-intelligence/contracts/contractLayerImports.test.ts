@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest'
 /**
  * 契约层不许 import 服务层（2026-12-14 应用一启动就崩）。
  *
- * 事故：`contracts/postGenerationDeliveryFields.ts` 为了拿素材单/大纲的项名与解析，import 了
- * `service/intelligence/askbot/postGenerationTraceFields`；后者又要前者的 `parsedDeliveryFieldsOf`。
+ * 事故：`contracts/postGenerationDeliveryFields.ts` 为了拿素材单/大纲的项名与解析，import 了服务层
+ * `postGenerationTraceFields`；后者又要前者的 `parsedDeliveryFieldsOf`。
  * 打包产物 `out/main/index.js` 里 contracts 先求值，它**模块顶层**（`NESTED_KEYS`）读还没初始化的
  * `MATERIAL_SHEET_NAMES` → `ReferenceError: Cannot access 'MATERIAL_SHEET_NAMES' before initialization`，
  * `App threw an error during load`。单元测试全绿：Vitest 每个文件的模块图与求值时序和打包产物不同，
@@ -29,7 +29,7 @@ const BASELINE: readonly string[] = Object.freeze([])
 /** 事故那一对：契约侧一个字节都不许再指向这个服务文件。 */
 const CYCLE_PAIR = Object.freeze({
   contract: 'capabilities/we-media/contracts/postGenerationDeliveryFields.ts',
-  service: 'products/market-intelligence/service/intelligence/askbot/postGenerationTraceFields.ts'
+  service: 'capabilities/we-media/workflow/postGenerationTraceFields.ts'
 })
 
 type ImportEdge = Readonly<{

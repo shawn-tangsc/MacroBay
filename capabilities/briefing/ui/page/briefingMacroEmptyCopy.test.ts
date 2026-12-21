@@ -99,7 +99,7 @@ describe('the empty macro section in a daily briefing', () => {
  *    （行上的值叫「未分级」，同屏还有「日历时间：待定」，说「定档」会被读成日期没定），英文用 `rated`。
  *
  * 什么时候出哪一句（周里有事件且一条已分级的都没有 → 这句；周里零事件 → 「没有高影响事件」）
- * 是数据判据，钉在 `service/intelligence/daily-briefing/dailyBriefingEmptyCodes.test.ts`——那里能构造事件，
+ * 是数据判据，钉在 `capabilities/briefing/service/dailyBriefingEmptyCodes.test.ts`——那里能构造事件，
  * 文案表这边没有事件可判，只能钉用词与两句不同。
  */
 describe('the "next 7 days" section when importance is unknown', () => {

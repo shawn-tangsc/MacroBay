@@ -10,8 +10,8 @@ it; the product registers itself through [`product.manifest.ts`](./product.manif
 
 | Path | Responsibility |
 | --- | --- |
-| `service/intelligence` | Source registry, adapters, pipeline, storage, queries, provenance |
-| `service/intelligence/macro-calendar` | BLS, BEA, Federal Reserve, and Treasury release feeds |
+| `service/intelligence` | Remaining intelligence module assembly and product IPC wiring |
+| `capabilities/*` | Source registry, adapters, pipeline, storage, queries, provenance and capability runtimes |
 | `desktop/pages/intelligence` | Dashboard, calendar, timeline, agent workspace |
 | `desktop/settings/intelligence-sources` | Source configuration and health |
 | `desktop/shared/i18n` | Product copy in `zh-CN` and `en-US` |
@@ -23,9 +23,9 @@ it; the product registers itself through [`product.manifest.ts`](./product.manif
 
 Adding, removing, or renaming a source requires updating the registry in one change:
 
-- `service/intelligence/application/sourceCatalog.ts`
-- `service/intelligence/macro-calendar/calendarFeedRegistry.ts`
-- `service/intelligence/application/intelligenceSourceVisibility.ts`
+- `capabilities/data-sources/application/sourceCatalog.ts`
+- `capabilities/event-watch/macro-calendar/calendarFeedRegistry.ts`
+- `products/market-intelligence/application/sourceRegistryConsistency.test.ts`
 - `desktop/pages/intelligence/dashboardSourceConfigurationModel.ts`
 - both locales in `desktop/shared/i18n/productText.ts`
 

@@ -9,7 +9,7 @@ import type {
 import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 
 /**
- * 日历读口（2026-12-21 §4.1.19 ①：从产品 `public-query/publicQueryService.ts` 迁入）。
+ * 日历读口（2026-12-21 §4.1.19 ①：从原产品公开查询面迁入）。
  *
  * 官方日历（`macroEconomicCalendarQuery`）与标准表市场日历（`marketCalendarQuery`）是两个
  * 来源的读面，装配根各自晚绑定；这里只做转发与统一失败档，不替它们决定数据。

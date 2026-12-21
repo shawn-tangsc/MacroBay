@@ -15,7 +15,7 @@ import {
 
 /**
  * event-watch 的 3 个 agent 工具声明（`query_macro_calendar` / `get_calendar_state` /
- * `operate_macro_calendar`）：从产品 `agent-capabilities/capabilityCatalog.ts` 归位到能力包，
+ * `operate_macro_calendar`）：从产品旧工具目录归位到能力包，
  * 与同域 schema（`calendarToolSchemas` / `calendarWriteToolSchemas`）和 handler 同住一处。
  * handlerId 仍拼产品前缀（`CALENDAR_PRODUCT_ID`），产品聚合薄壳按 id 对回本能力 handler。
  */

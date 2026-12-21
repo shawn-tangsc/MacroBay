@@ -6,7 +6,7 @@ import { fundsLedgerReadableNames } from './capitalBase'
 import { capitalProfile } from './capitalProfile'
 
 /**
- * 未羊（资金面）这档配置的形状（原产品 analysis-runtime/analysisSessionCapitalProfile 用例迁回本包）。
+ * 未羊（资金面）这档配置的形状（原产品分析运行时 profile 用例迁回本包）。
  *
  * 守的是**配置本身**：问数、骨架、每问的读数白名单、四段归属、时间轴取哪一问。
  */

@@ -4,7 +4,7 @@ import type { MacroCalendarSettingsProviderId } from '../contracts/economicCalen
 import type { MacroCalendarConfigurationState, MacroCalendarWriteOps, WriteSnapshot } from './calendarWriteHandlers'
 
 /**
- * 日历写审计的三类快照（2026-12-21 从产品 `agent-capabilities/writeState.ts` 迁入本能力）。
+ * 日历写审计的三类快照（2026-12-21 从产品旧工具目录 writeState 迁入本能力）。
  *
  * 只读注入的动作端口，不碰产品装配：revision 由平台 `computeCalendarRevision` 按同一份
  * provider 开关与发布时间算出，与写审计的 before/after 用同一把尺。

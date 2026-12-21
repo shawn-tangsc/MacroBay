@@ -12,7 +12,7 @@ import type { NewsMaterialReadResult } from '../store/newsMaterialReadAccess'
 /**
  * 新闻读工具的能力侧依赖装配：只接收结构化窄口，不 import 产品。
  *
- * 产品旧路径 `agent-capabilities/readNewsHandlers.ts` 与未来的 Agent 框架都只是把
+ * 产品旧工具目录的 readNewsHandlers 与未来的 Agent 框架都只是把
  * 自己的读口/数据目录交进来；handler 本体与全局端口注入仍只在 `newsTools.ts` 一处。
  */
 export type NewsReadHandlerDeps = Readonly<{

@@ -157,10 +157,6 @@
       "count": 52,
       "why": "Narwhal 系列 → 主测度码：外部系列名的落地位置"
     },
-    "analysis-runtime/fixtures/calendar-release-snapshot-2026-12-01.json": {
-      "count": 1,
-      "why": "分析线的日历发布快照夹具（2026-12-01 真库那一期）：夹具必须用真实码，否则测的是假数据。"
-    },
     "capabilities/event-watch/macro-calendar/marketCalendarSameConceptCodes.ts": {
       "count": 4,
       "why": "「同一概念只留一个码」的唯一登记表（用户 / Chief 2026-12-07）：两支未季调身份各一行。码是身份事实，不在这里就得在观测回放入口与一次性迁移脚本里各写一遍（迁移脚本已按它派生）；写明「为什么不合并」比只写一个跳过判据重要"

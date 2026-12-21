@@ -8,7 +8,7 @@ import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 
 /**
- * 宏观/政策读口（2026-12-21 §4.1.19 ①：从产品 `public-query/publicQueryService.ts` 迁入）。
+ * 宏观/政策读口（2026-12-21 §4.1.19 ①：从原产品公开查询面迁入）。
  *
  * 三类晚绑定读口在这里统一成一个可导出的对象：市场快照、FRED 日频读数、历史 as-of 读数、
  * 政策路径。装配根仍按原调用顺序 `set...Query`，读口只是把闭包从产品挪回它的数据 owner。

@@ -8,7 +8,7 @@ import {
 import { capitalProfile, capitalNarrativeSectionLabels } from './capitalProfile'
 
 /**
- * 资金面（未羊）多轮问答（原产品 analysis-runtime/analysisSessionCapitalDialogue 迁回本包）。
+ * 资金面（未羊）多轮问答（原产品分析运行时会话用例迁回本包）。
  *
  * 经平台 `runSessionDialogueForProfile` 跑资金面档：问面/白名单/四段归属归本包，对话引擎归平台。
  * 守四件读者能看到的事：七问都问且只问自己的读数；四段用资金面自己的标题；「钱在进还是出」

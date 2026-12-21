@@ -201,7 +201,7 @@
 
 | 产品文件 | 为什么还在产品 | 到期条件 |
 |---|---|---|
-| 产品旧路径转发壳：`analysis/analysisSessionProfiles.positioning.ts`、`signals/openInterestSignals.ts`、`signals/fundingSignFlipSignals.ts`、`signals/openInterestSignalNotifier.ts`、`signals/fundingSignFlipNotifier.ts` | 旧引用零改过渡；`analysisSessionProfiles.ts` 已改从 `@capabilities/derivatives/browser` 取 profile，notifier/moduleSignalQuery 经旧壳取信号 | **A9** 收口删产品 `service/intelligence/analysis/` 与 signals 旧壳时一并删除 |
+| 产品旧路径转发壳（分析会话 positioning、信号 producer/notifier 旧壳） | 已全部删除；产品 `catalogs/` 与 `service/intelligence/` 中不再保留 derivatives 转发壳 | 已到期（A9 / B4 清壳） |
 
 ### `signals/` —— 信号通知出站（B3）
 
@@ -225,13 +225,9 @@
 产品 `ipc/registerIntelligencePublicQueryIpc.ts` 里的 derivatives 段（funding/OI handler、cockpit/crowding 调用）
 与 `service/bootstrap.ts:461` 的壳由 殿开发 在同批删除，避免重复注册（`productIpcRegistry.register` 重名会抛错）。
 统一端口路径下，`entry/configureDerivativesRuntime.ts` 已按 `ports.dataDir` / `ports.platformFetch` / `ports.readPorts`
-自建合约拥挤度三项、驾驶舱读数与抽屉三块、合约拥挤度快照读口并绑定到 `configureDerivativesReadPorts`；产品侧
-显式传读口的 `products/market-intelligence/service/intelligence/intelligenceModuleRuntimes.ts:361-372`
-（`configureDerivativesReadPorts({...})` 调用）与 `products/market-intelligence/public-query/publicQueryService.ts` 里的
-`queryLongShortRatio` / `queryLiquidationMapReference` / `queryFootprintDensity` / `queryCockpitReadings` /
-`queryCockpitExtras` / `hasFuturesCrowding` / `queryFuturesCrowdingSnapshot`（成员声明 :88-104、输入 :213-217、构造 :272-290）
-待 AI 助手/产品线随 `publicQueryService.ts` 清理删除；删后统一路径即由本包自建读口供 IPC 与 `readPorts.funding` 使用。
-产品壳待删：`ipc/registerIntelligencePublicQueryIpc.ts:8-12`（derivatives 导入）、`:123-146`（funding/OI/cockpit/crowding 注册段）与 `service/bootstrap.ts:461`；同批切到平台统一装配时避免与 configure 自注册重名。
+自建合约拥挤度三项、驾驶舱读数与抽屉三块、合约拥挤度快照读口并绑定到 `configureDerivativesReadPorts`；统一路径即由
+本包自建读口供 IPC 与 `readPorts.funding` 使用。产品侧显式传读口的晚绑定调用与旧公开查询服务里的
+derivatives 成员已在 `ee7c4ecdc` / `8838eb4f9` 删除，旧产品查询壳与 IPC 转发段不再存在。
 
 ### `sources/` —— G11-4 源项解析器与夹具
 
@@ -366,7 +362,7 @@
 |---|---|---|---|
 | `SentimentBucketPolicy`（`registerSentimentBucketPolicy` / `sentimentBucketPolicy`，形状在 `contracts/sentimentBucketPort.ts`） | 恐惧贪婪五档边界（`sentiment` 那只刻度归情绪能力）；驾驶舱只做分数→档位映射 | **必需端口**：抛 `sentiment-bucket-policy-unregistered` | **永久**（绑定来源：产品 `application/dataSourcePortBindings.ts` 暂以 `fearGreedSnapshotPolicy` 同值注入；`sentiment` 建包后改由它提供，derivatives 不 import sentiment） |
 | `openSourcesSettings`（导航注入：`PositioningPanel` 的 `onOpenSources`、`CockpitDrawer` 的 `openSourcesSettings`） | 打开产品现有数据源抽屉；包内只调 prop，不认识 `menuId` / `productId` | 未绑时该入口不渲染（不是灰按钮） | **永久**（产品挂载位负责接） |
-| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot, queryCockpitReadings, queryCockpitExtras, queryLongShortRatio, queryLiquidationMapReference, queryFootprintDensity })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 与 IPC handler 绑定本包存储/读口；统一端口下由 `entry/configureDerivativesRuntime.ts` 调 `createDerivativesOwnedReadPorts` 自建并绑定（产品不再传实现）；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 funding/OI/拥挤度/cockpit handler 全回显式 `unavailable`，`hasFuturesCrowding()` 为 false | 永久机制；产品侧 `intelligenceModuleRuntimes.ts:361-372` 的显式调用与 `publicQueryService.ts` 对应成员随公共读口清理删除（见上） |
+| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot, queryCockpitReadings, queryCockpitExtras, queryLongShortRatio, queryLiquidationMapReference, queryFootprintDensity })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 与 IPC handler 绑定本包存储/读口；统一端口下由 `entry/configureDerivativesRuntime.ts` 调 `createDerivativesOwnedReadPorts` 自建并绑定（产品不再传实现）；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 funding/OI/拥挤度/cockpit handler 全回显式 `unavailable`，`hasFuturesCrowding()` 为 false | 永久机制；产品侧的显式传口调用与对应成员已删除，自建读口是唯一装配路径 |
 
 包内对 data-sources 只有只读复用（`@capabilities/data-sources/ui` 的通用行控件），不反向修改，也不被 data-sources import。
 
@@ -395,59 +391,33 @@
 - **产品壳与挂载**：`desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx`、`DashboardSettingsDrawer.tsx`、
   `ConfigSettingsDrawer`（旧设置抽屉，S10 才删）、`DashboardSourcesPanel.tsx`；看板排序/格级启停/页面级
   路由与文案 Provider 仍属产品。到期：永久（产品壳职责；S10 只换成 `settings-hub`）。
-- **通用分析运行器与产品展示**：通用运行机制在 `platform/ai/analysis-run/`（A0）；产品侧
-  `service/intelligence/analysis/analysisSessionProfiles.ts` 只做档位聚合（positioning 档从
-  `@capabilities/derivatives/browser` 取）、`analysisSessionDialogue*` / `analysisOrchestrator` 过渡适配、
-  `analysisModelPrompt` / `analysisOutputValidator` / `triggerStatusProjection` 与时间线、详情、
-  结论展示、`signalAnalysisState.ts` / `signalAnalysisRead.ts` 仍留产品；产品旧路径
-  `analysisSessionProfiles.positioning.ts` 现在是转发壳。到期：A9 收口删产品 `analysis/` 残留，
-  只留展示/读投影与能力公开触发入口。
+- **通用分析运行器与产品展示**：通用运行机制在 `platform/ai/analysis-run/`（A0）；产品侧共享运行时代理已收口到
+  `products/market-intelligence/catalogs/`（`analysisRuntime.ts`、`analysisRuntimeDeps.ts`、`analysisOutputValidator.ts`
+  等），旧分析目录与转发壳已删除；时间线、详情、结论展示仍留产品，到期随 A9 展示/读投影收口。
 - **角色名册与技能注册已归本包**：`agents/roles.ts` 的 `zodiac-dog` 行、
   `skills/positioning/SKILL.md` 的技能本体、`contracts/workLogActorDeclaration.ts` 的戌狗记录声明
   都在本包；产品写点只调平台写口，`derivativesPackageManifest.test.ts` 钉住漂移。
 - **装配与共享 7 文件（只由殿开发写，本线只提清单）**：
   - `service/intelligence/intelligenceModuleRuntimes.ts`、`service/intelligence/intelligenceModuleMarketData.ts`：
     从 `@capabilities/derivatives` 取 runtime / 存储 / read 并装配；到期：平台按能力/清单注册 runtime 后回收。
-  - `service/intelligence/application/dataSourcePortBindings.ts`：绑定 `registerSentimentBucketPolicy` 与
-    `registerMetricSourceParser('binance-futures-positioning', …)`；到期：平台按 manifest/sources 自动绑定后回收。
-  - `ipc/registerIntelligencePublicQueryIpc.ts`：按方法 id 注册按需读 handler；到期：平台按入口
-    声明注册后回收（`entrypoints` 已声明读口 id；平台读口注册表契约落地后切）。同目录 `futuresCrowdingQueryIpc.ts`、`cockpitQueryIpc.ts` 现为
-    薄包装，只绑定产品 id 并转出本包 `ipc/` 的 handler，到期随旧路径清理批删除。
-  - `service/intelligence/jobs/registerIntelligenceJobs.ts`（`binance-futures-positioning` 分支调
-    `fundingRateHistory.refresh` / `openInterest.refresh`）、`jobs/sourceCollectionStreamLine.ts`（`zodiac-dog` 归属）、
-    `application/activationRegistry.ts`（funding-rate / futures-crowding 组）：到期：平台按 manifest `jobs` /
-    能力注册表接线后回收。
-- **产品读口与信号（公共读口的消费者）**：`service/intelligence/public-query/{marketAnalysisContextProjection,
-  publicQueryService}.ts`（B1-derivatives-2 后产品投影只保留其余域；`fundingDomainContext.ts` 已删除，
-  `projectFunding` / `projectPositioning` / `projectFuturesCrowding` 已迁入本包；产品
-  `marketAnalysisContextQuery.ts` 直接 import 本包的 `projectFundingDomain` 并把查询服务对象当实参传入；
-  `fundingRateHistoryQuery.ts` / `openInterestHistoryQuery.ts` 已迁入本包，产品旧路径为薄转发壳）、
-  `service/intelligence/signals/moduleSignalQuery.ts`（通用查询装配留产品；信号 producer 本体与纯模型用例
-  已进本包 `analysis/`，两条 notifier 本体已进本包 `signals/`，旧 `signals/openInterestSignals.ts` /
-  `signals/fundingSignFlipSignals.ts` / `signals/openInterestSignalNotifier.ts` /
-  `signals/fundingSignFlipNotifier.ts` 均为转发壳）、
-  `desktop/shared/ipc/{intelligenceFundingRateHistoryClient,
-  intelligenceOpenInterestClient}.ts`（实现与用例已迁入本包 `ui/read/`，产品旧路径壳已在 B4/A9 删除，
-  `pages/intelligence/index.tsx` 直接经 `@capabilities/derivatives/ui` 取）。
-  这些是产品看板/通知的读口接线；到期随产品页与通用信号/通知机制收口。
+- **端口绑定与作业注册**：`SentimentBucketPolicy`、`registerMetricSourceParser('binance-futures-positioning', …)` 与
+  `binance-futures-positioning` 的 refresh 接线由 `configureDerivativesRuntime` 与平台 manifest 装配接管；产品侧
+  `service/intelligence/intelligenceModuleRuntimes.ts` 仅余 store / 采集器装配。
+- **产品读口与信号（公共读口的消费者）**：原产品公开查询面已删除（`8838eb4f9`），读模型改由各能力读口与平台能力
+  查询分发提供；信号 producer、notifier 与纯模型用例均已在本包 `analysis/`、`signals/`，桌面读客户端在本包
+  `ui/read/`，产品页面直接经 `@capabilities/derivatives/ui` 取。产品侧不再有 derivatives 读口转发壳。
 - **产品侧回归用例**：`desktop/features/industry/{cockpit,positioning}` 的 UI 用例、
   `desktop/features/industry/shared/signalAnalysisSentence.test.ts` 已迁入本包 `ui/{cockpit,positioning,analysis}/`；
   `store/positioningWorkLogWiring.test.ts`、`analysis/analysisSessionProfilesPositioning.test.ts`、
-  `agent-capabilities/readDashboardFactHandlers.asOf.test.ts`、`analysisHooksDriverGolden.test.ts` 已分别迁入
+  原产品能力工具目录的 `readDashboardFactHandlers.asOf.test.ts`、`analysisHooksDriverGolden.test.ts` 已分别迁入
   `store/`、`analysis/positioningDialogue.test.ts`、`tools/`、`analysis/`。产品侧只剩：
   `desktop/pages/intelligence/positioningFigureRowGate.test.ts`、`contracts/derivativesPackageManifest.test.ts`、
   以及共享信号/通知集成用例（`signals/signalNotificationMerging.test.ts`、`signalNotificationSentences.test.ts`）。
   它们测产品装配/跨层契约，留在产品侧；搬可见面时不得删。
 - **产品旧路径转发壳（B4/A9 后剩余）**：无 derivatives 专属转发壳。桌面 UI/hooks/clients、读口
-  `service/intelligence/public-query/{fundingRateHistoryQuery,openInterestHistoryQuery}.ts`、IPC
-  `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts`、信号旧壳
-  `service/intelligence/signals/{openInterestSignalNotifier,fundingSignFlipNotifier,openInterestSignals,fundingSignFlipSignals}.ts`
-  均已删除；`fundingDomainContext.ts` 直接删除而非转发壳。当前产品侧只剩跨域共享装配/读模型：
-  `agent-capabilities/handlerRegistry.ts`（注入 reader setter）、`jobs/analysisCapabilityRuntimeWiring.ts`
-  （`configureDerivativesRuntime`）、`application/dataSourcePortBindings.ts`（parser 注册）、
-  `service/intelligence/{intelligenceModuleMarketData,intelligenceModuleRuntimes}.ts`、
-  `service/intelligence/agent-hall/registerProductAgentHallPorts.ts`、`service/intelligence/public-query/{marketAnalysisContextQuery,publicQueryService}.ts`
-  （公共读模型/运行时装配，归产品/平台装配线收口）。
+  产品旧读口、IPC 薄包装与信号旧壳均已删除；`fundingDomainContext.ts` 直接删除而非转发壳。当前产品侧只剩跨域
+  共享装配：`service/intelligence/{intelligenceModuleMarketData,intelligenceModuleRuntimes}.ts` 与
+  `catalogs/` 共享运行时代理（产品/平台装配线收口），不再包含 derivatives 读模型或工具 handler 目录。
 - **设置入口**：`settings-hub` 抽屉壳与生成装载表已在能力层；产品侧设置抽屉仍停在旧壳（`ConfigSettingsDrawer` /
   `DashboardSettingsDrawer`，`sourcesDataPanel` 为空），尚未挂到 `settings-hub`。本包 `settings/` 已声明但
   **未由产品旧抽屉挂载**；与旧业务设置屏的等价由产品 `derivativesSettingsEquivalence.test.tsx` 钉住（旧屏代码已在 S9 撤出）。

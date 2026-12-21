@@ -7,7 +7,7 @@ import type { PostRunSource } from './postRunSource'
  * 优先级：`publish_post.state` ＋ `attempts` ＞ 工作记录。没有账可读时返回 `null`，
  * 由调用方退回工作记录（那就不是「以账为准」，而是「还没有账」）。
  *
- * 位置（B2b-2a）：搬到主进程可用的 `service/intelligence/askbot/postRunOutcome`，
+ * 位置（B2b-2a）：搬到主进程可用的本能力 `workflow/postRunOutcome`，
  * 因为殿结论端口在主进程注册、和殿卡片/抽屉读同一份判据。
  */
 export type RunConclusion = 'ok' | 'partial' | 'fail' | 'run'

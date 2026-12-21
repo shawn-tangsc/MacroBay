@@ -12,7 +12,7 @@ import {
 
 /**
  * intelligence 的 3 条读工具（`get_intelligence_timeline` / `get_latest_conclusion` /
- * `get_daily_pulse`）：工具声明与 handler 从产品 `agent-capabilities/capabilityCatalog.ts` 归位。
+ * `get_daily_pulse`）：工具声明与 handler 从产品旧工具目录归位。
  * 时间线服务、摘要仓储与聚合读口由产品装配经 `setIntelligenceReadToolsPort` 晚绑定；
  * 未接线时抛具名错误，不造空结果。
  */

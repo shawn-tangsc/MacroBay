@@ -46,7 +46,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `ports.readPorts.get('macro-research')` 取宏观历史读口；没配返回 `undefined`，不当成没有数据）；
   另含 `installBriefBackfill`（= `installBriefMarketBackfill`，供 market-watch 的 cross-asset 装配经
   `ports.readPorts.get('briefing')` 取用，跨资产库建好后回填简报素材）。
-- `expiryRegister.test.ts`：到期棘轮——产品 `service/intelligence/daily-briefing/` 0 非测试实现、旧 IPC 壳已删、
+- `expiryRegister.test.ts`：到期棘轮——原产品日报目录 0 非测试实现、旧 IPC 壳已删、
   日报 job id 只由本包 manifest 声明、纯产品展示文件与 README 到期登记在。
 - `README.md`：本文件。
 
@@ -79,7 +79,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 ### `analysis/`
 
-- `analysisTimelineBriefing.ts`：简报自己的分析侧投影——把日报只读投影转成时间线那一行（`RendererBriefingEntry` / `rendererBriefingEntryOf`；一期一条、不造假组 id、失败行只透传原因码），经 `index.ts` 与 `browser.ts` 转出；产品旧路径 `products/market-intelligence/service/intelligence/analysis/analysisTimelineBriefing.ts` 留转发壳指 `browser`，A9 收口删壳。
+- `analysisTimelineBriefing.ts`：简报自己的分析侧投影——把日报只读投影转成时间线那一行（`RendererBriefingEntry` / `rendererBriefingEntryOf`；一期一条、不造假组 id、失败行只透传原因码），经 `index.ts` 与 `browser.ts` 转出；产品旧路径转发壳已删除（A9 收口）。
 
 ### `i18n/`
 
@@ -161,13 +161,13 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 - `registerDailyBriefingJob.ts`：每期一个作业定义、处理器按 payload 的期号重读期配、`setSchedule` 注册/移除。
 - `dailyBriefingSchedules.ts`：期次→作业定义同步（id/时区/cron、差异与孤立清理）。
-- 产品旧路径（`service/intelligence/jobs/registerDailyBriefingJob.ts` / `dailyBriefingSchedules.ts`）留转发壳。
+- 产品旧路径转发壳已删除。
 
 ### `ipc/`
 
 - `registerDailyBriefingIpc.ts`：日报 16 个 IPC handler（`DAILY_BRIEFING_IPC_METHODS` 已移到纯契约 `contracts/briefingIpcMethods.ts`，今日/列表/读取/尝试/重生成/推手机/进度/设置/存储态/重试升级/删期次；海报字节走平台 `channelPosterOutbox`）；产品 id 缺省取 `BRIEFING_PRODUCT_ID`（迁移期调用方不变），`configureBriefingRuntime` 走平台注入的 `ports.productId`。
 - `registerDailyBriefingPeriodIpc.ts`：期次增删改查四个方法（形状校验 + 期内规则），写同一个 `BriefingPeriodStore`；同样可由装配传入产品 id。
-- 产品旧路径 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接从 `@capabilities/briefing` 调 `registerDailyBriefingIpc`，注册接线仍留产品，待平台自动装配改调 `configureBriefingRuntime`。
+- 产品旧 IPC 转发壳已删；统一入口由 `configureBriefingRuntime` 自注册（见下）。
 
 ### `ui/`
 
@@ -194,13 +194,12 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 ## 仍留产品侧与到期条件
 
-- 产品 `service/intelligence/daily-briefing/` 目录已空（**0 个文件**）：16 个服务实现、2 个 IPC handler 与全部测试都在能力包；
+- 原产品日报目录已删除（**0 个文件**）：16 个服务实现、2 个 IPC handler 与全部测试都在能力包；
   最后 3 个端口适配壳（`dailyBriefingSource`、`dailyBriefFactEnsure`、`dailyBriefingReadingSources`）也已删除，
-  产品侧端口绑定移入产品装配：`service/intelligence/intelligenceModule.ts`（源注册表/源作业/源目录与静默判定注入 `createDailyBriefingSource`、`createDailyBriefFactEnsure`）、
-  `products/market-intelligence/agent-capabilities/readHandlers.ts`（`dailyBriefingEnabledFromProfiles` 注入源声明）、对应产品测试自行注入。
-  产品侧端口实现（`products/market-intelligence/application/providerRegistry`、`sourceJobRegistration`、`sourceCatalog`、
-  `store/workLogWritePoints`、`service/intelligence/public-query/publicQueryService`、`store/marketAnalysisRepository`，
-  以及 `capabilities/intelligence/news-sentiment/newsSentimentQuery`）随各自归属批次迁走或留平台。
+  产品侧端口绑定仍由 `service/intelligence/intelligenceModule.ts` 注入（源注册表/源作业/源目录与静默判定注入
+  `createDailyBriefingSource`、`createDailyBriefFactEnsure`）；原产品工具壳已删除，
+  源注册表/源目录/源作业实现已归 `@capabilities/data-sources`，旧公开查询面已删除（`8838eb4f9`），
+  `dailyBriefingEnabledFromProfiles` 声明由能力/平台源注册表路径提供。
 - 配套测试全部归能力包：`capabilities/briefing/service/` 含 `dailyBriefFactEnsureCache`、`dailyBriefingMacroBackfill`、
   `dailyBriefingMacroValueLookup`、`dailyBriefingMacroWebSource`、`dailyBriefingRenderLocalize`、`dailyBriefFactEnsure`、
   `dailyBriefingAsOfData`、`dailyBriefingCalendarCatchUp`、`dailyBriefingSource`、`dailyBriefingSourceIssues`、`dailyBriefingDocument`、
@@ -213,7 +212,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   产品签署表仍由 `products/market-intelligence/contracts/notificationApprovals.signedTable.test.ts` 钉住。
   另迁移的契约测试在 `contracts/analysis/`：`analysisFailureReasons`、`analysisTriggerOrigin`、`analysisProfileTexts`、`analysisProfiles`；
   `webSearchHooks.ts`（`WebSearchProductHooks` / `macroWebReadFromHooks`）已从产品 service 迁入本包 service；`analysisRecordReader` 的行为测试归平台 `platform/ai/analysis-run/store/`。
-- 产品 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接引用 `@capabilities/briefing` 的注册入口（到期随 C4/B4 收口）。
+- 产品旧 `registerDailyBriefing*` 转发壳已删；统一入口由 `configureBriefingRuntime` 自注册（见下）。
 - 旧 AI 分析时间轴整组（`hallBriefingRow`、`hallBriefingMerge` 及其页面测试）已于 2026-12-21 随旧时间轴 UI 删除；
   产品侧只剩 `desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`（旧摘要形状校验，到期：旧校验器收口时同删）；
   产品 `desktop/pages/briefing-poster/` 已删，海报窗走本包 manifest `windowEntries` 的全局 id `briefing.briefing-poster`（生成物 `capabilityWindowLoaders` 由注册表主人重生成）。
@@ -228,10 +227,10 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   （failure / ready / timezone invalid）及「打开日报」动作逐值同值。产品副本待文案表 owner 按 S9 清理；
   到期条件：S9 删产品副本后只保留能力包一份（或在此之前补产品侧逐值比对守卫）。
 - 生成物 `capabilities/generated/capabilityRegistry.ts` / `capabilitySettingsLoaders.ts` 由注册表主人统一重生成提交，本线 manifest 未再改。
-- **§4.1.19 ① 读口拆分（briefing 侧）**：产品 `public-query/publicQueryService.ts` 里已没有归 briefing 的查询；唯一相关的
+- **§4.1.19 ① 读口拆分（briefing 侧）**：原产品公开查询面已删除（`8838eb4f9`）；唯一相关的
   `queryMacroHistoryAsOf` / `setMacroHistoryAsOfQuery` 的实现 helper `createMacroHistoryAsOfQuery` 与
   `MacroHistoryAsOf*` 类型早在能力公开入口导出（`read/macroHistoryAsOf.ts`），该读口方法按「宏观/政策 →
-  macro-research」归 macro-research 的 `macroReadPort`。briefing 不重复声明第二个读口，产品侧删该方法随 public-query 收口。
+  macro-research」归 macro-research 的 `macroReadPort`。briefing 不重复声明第二个读口。
   同一轮把纯形状 `MarketAnalysisSourceAccess`（每个源的分析访问行）补进本包分析契约，供各能力的来源访问行引用。
 - **runtime.configure 自建自注册（2026-12-22，§4.1.20.6）**：`configureBriefingRuntime(ports)` 已按统一 `CapabilityRuntimePorts`
   在能力内建全部日报服务并自注册 IPC/作业（见上）；`briefingReadPorts` 提供 `queryMacroHistoryAsOf` 与

@@ -265,12 +265,9 @@ crossAsset 装配的唯一公开入口是 `wireCrossAssetFromRuntimePorts`（只
 
 ## 仍留产品侧 & 到期条件
 
-- **旧路径转发壳**（`products/market-intelligence/` 下 `contracts/`、`service/intelligence/`
-  `{macro-market,cross-asset,market-candles,divergence,signals,store,jobs,analysis}/`、
-  `desktop/features/industry/{cross-asset,divergence}/`、`desktop/pages/intelligence/DashboardCellState.tsx`、
-  `desktop/shared/ipc/dashboardReadTrace.ts` 等被搬走的文件）。内容为
-  `export * from '@capabilities/market-watch'` 或 `/ui`、`/browser`；旧消费方这一轮一行不改，
-  **到期条件：C8 删旧时删壳**。
+- **旧路径转发壳**：产品侧 market-watch 旧壳（原 `contracts/`、原 intelligence 目录下的市场域子目录、
+  `desktop/features/industry/{cross-asset,divergence}/` 等）已随 C8 清理删除，消费方直取
+  `@capabilities/market-watch` / `/ui` / `/browser`；不再保留转发壳。
 - **未搬的市场状态触发/信号（留产品）**：`marketStateWeeklyRegimeTrigger.ts`、
   `marketStateSignals.ts`、`marketStateRangeBreak.ts`(+`Reader`)、`attachMarketStateRangeBreak.ts`、
   `attachMarketStateReadingChange.ts`、`attachMarketStateSignals.ts`、`marketStateReadingChange.ts`、

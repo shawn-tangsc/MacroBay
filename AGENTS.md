@@ -60,19 +60,20 @@ usable generic desktop AI app.
 ## Market Intelligence Source Registry
 
 - Any change that adds, removes, or renames a market-intelligence source or calendar feed must update the registry in the same change.
-- Required files: `products/market-intelligence/service/intelligence/application/sourceCatalog.ts` (collection metadata),
-  `products/market-intelligence/service/intelligence/application/providerRegistry.ts` (visibility, capabilities,
+- Required files: `capabilities/data-sources/application/sourceCatalog.ts` (collection metadata),
+  `capabilities/data-sources/application/providerRegistry.ts` (visibility, capabilities,
   provider grouping, agent activation groups, provider links),
-  `products/market-intelligence/service/intelligence/macro-calendar/calendarFeedRegistry.ts` (calendar feeds only),
+  `capabilities/event-watch/macro-calendar/calendarFeedRegistry.ts` (calendar feeds only),
   and both locales in `products/market-intelligence/desktop/shared/i18n/productText.ts`.
 - A capability is declared once: `providerRegistry.ts` owns `capabilities.testConnection` and `capabilities.runNow`.
   `sourceCatalog.ts` carries collection metadata only — `readiness`, `visibility`, and the `supportsRunNow` it derives
   from readiness when the generic runtime cannot collect a source. A source change sets both registries, and they must
   agree on readiness, visibility and run-now: a disagreement is how a source ends up collectable but invisible, or
   offered a Run now its collector rejects.
-- Update the registry tests with the source change: `providerRegistry.test.ts` (grouping, panels, activation groups,
-  hidden/pending rules), `calendarFeedRegistry.test.ts` (feed order and capabilities), `sourceCatalog.test.ts` and
-  `sourceRegistryConsistency.test.ts`, which audits the three registries against each other — an `adapterRef` naming no
+- Update the registry tests with the source change: `products/market-intelligence/application/providerRegistry.test.ts` (grouping, panels, activation groups,
+  hidden/pending rules), `capabilities/event-watch/macro-calendar/calendarFeedRegistry.test.ts` (feed order and capabilities),
+  `products/market-intelligence/application/sourceCatalog.test.ts` and
+  `products/market-intelligence/application/sourceRegistryConsistency.test.ts`, which audits the three registries against each other — an `adapterRef` naming no
   catalog entry, a calendar feed no provider lists, a capability stated on one side only. That audit is parameterised,
   so a deliberately broken registry must fail it.
   A calendar feed that reaches the settings page also needs `MacroCalendarSettings.test.tsx`.

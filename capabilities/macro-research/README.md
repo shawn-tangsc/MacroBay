@@ -347,17 +347,15 @@
 
 ## 仍留产品侧（及到期条件）
 
-- **统一运行时自足（2026-12-22）**：`configureMacroResearchRuntime(ports)` 在 `start()` 里自建利率快照 / 宏观历史 as-of 读口、政策路径查询与采集运行时（`createPolicyPathRuntime` 起停）、`intelligence.queryMacroSeriesReadings` / `intelligence.macro.ratesSnapshot.query` / `intelligence.macro.policyPath.read` 三条 IPC 与辰龙殿写点（writer 取 `eventWatchReadPorts.calendarBackend()` 的同一份日历库）。`macroResearchReadPorts` 绑定与源开关回调经能力导出 `macroResearchSyncPolicyPathSchedules` 提供；`bootstrap.ts` 不再构造 `policyPathRuntime`、`policyPathQueryService`、`macroRatesSnapshot`、`macroHistoryAsOf` 或这些 IPC（仅保留把读口值喂给旧 `intelligenceModule.publicQueryService` 的过渡绑定）。
+- **统一运行时自足（2026-12-22）**：`configureMacroResearchRuntime(ports)` 在 `start()` 里自建利率快照 / 宏观历史 as-of 读口、政策路径查询与采集运行时（`createPolicyPathRuntime` 起停）、`intelligence.queryMacroSeriesReadings` / `intelligence.macro.ratesSnapshot.query` / `intelligence.macro.policyPath.read` 三条 IPC 与辰龙殿写点（writer 取 `eventWatchReadPorts.calendarBackend()` 的同一份日历库）。`macroResearchReadPorts` 绑定与源开关回调经能力导出 `macroResearchSyncPolicyPathSchedules` 提供；`bootstrap.ts` 不再构造 `policyPathRuntime`、`policyPathQueryService`、`macroRatesSnapshot`、`macroHistoryAsOf` 或这些 IPC；原产品公开查询面已删除（`8838eb4f9`），过渡绑定已清理。
 - **旧路径收口核对（2026-12-22）**：macro-research 已进 `platformCapabilities`，统一路径只走 `configureMacroResearchRuntime(ports)`；`configureMacroResearchIpc` 已不再作为公开入口导出。产品 `service/bootstrap.ts` 仍保留的旧 IPC/接线调用待殿开发摘除：`registerMacroMarketIpc`、`registerMacroRatesIpc`、`registerPolicyPathIpc`、`wireMacroIndicatorReadings`、`createPolicyPathRuntime`（及产品侧 `recordDragonHallEntry` 装配）；这些调用摘掉后，能力包内对应只服务旧路径的导出同批删除。
 
 - **已无产品侧转发壳**：`jobs/{manualDailyMacro,manualMacroRead}`、`public-query/macroRouteQuery`、
   `ipc/registerCoreIndicatorSourcePrefsIpc.ts`、`service/wiring/macroIndicatorReadings.ts` 已迁入本包或删除
   （`0e69f6607`、`cb2764b10` 等）；消费方已改从 `@capabilities/macro-research` 或 `/ui` 直接 import。
-  产品侧只剩装配接线与集成测试：`jobs/manualDailyMacro.test.ts`、`jobs/manualMacroRead.test.ts`、
-  `service/intelligence/public-query/policyPathFactProjection.test.ts`、`macroReserveWiring.test.ts`、
-  `analysis-runtime/analysisDragonWork.test.ts`、`store/workLogDragonWiring.test.ts`。
-  （`analysis-runtime/macroEventAnalysisSkill.test.ts` 与 `application/macroSourceHealth.test.ts`
-  已迁回本包；前者改为对照本包 manifest 的工具声明。）
+  产品侧只剩装配接线与 `catalogs/manualDailyMacro.test.ts`、`manualMacroRead.test.ts` 等集成测试；
+  原产品公开查询目录与共享分析运行时目录及其旧测试已删除；宏观事件技能测试在 `skills/macro-event-analysis/`，
+  源健康测试在 `application/macroSourceHealth.test.ts`。
 - **产品接线/适配壳（保留，不是转发壳）**：
   - `desktop/pages/intelligence/macroIndicatorDrawerSlots.ts`：按 `MacroIndicatorDrawerSlots` 收拢产品组件/hook/
     服务/文案的适配对象（含对整张日历文案的三个组件/hook 薄包装与编译期结构一致性核对），挂载位传给抽屉；
@@ -365,8 +363,8 @@
   - `desktop/pages/intelligence/useMacroIndicatorFacts.ts`：把 `macroIndicatorClient` 注入包内事实 hook；
   - `desktop/pages/intelligence/macroIndicatorDrawerText.ts`：转发包内两语表，另保留 `holidayMarkersCopy` 读产品
     `productText` 日历 holiday 键（旧键 S9 才删）；
-  - `service/intelligence/application/dataSourcePortBindings.ts`、`intelligenceModuleStores.ts` 等：采集/读口装配与
-    IPC handler 注册按设计留产品接线；`contracts/agentSkills.ts` 只把技能模块指向本包。
+  - `service/intelligence/intelligenceModuleStores.ts` 等：采集/读口装配按设计留产品；原 `dataSourcePortBindings.ts`
+    已删除，源/读口绑定由能力运行时与平台装配接管；`contracts/agentSkills.ts` 只把技能模块指向本包。
 - **共享文件待殿开发落（唯一写者）**：
   - `productText.ts`：产品旧键待 S9 删（`pages.intelligence.portal.dashboard.policyPath`、
     `calendar.holiday`，以及 `i18n/` 已持有副本的 `settings.intelligenceSources.*`）；
@@ -374,8 +372,8 @@
   - `bootstrap.ts` 等：agent 读口/tools 与 IPC handler 注册留产品接线，C 阶段平台接管时改；
   - 设置抽屉入口：`capabilitySettingsLoaders` 已生成 `macro-research/core-indicators` 与
     `macro-research/policy-treasury-sources`，旧设置抽屉壳由全局 S10（settings-hub）切换。
-- **留产品、无到期条件的域**：产品 `analysis-runtime/analysisSessionProfiles.ts` 聚合各能力 profile
-  （`ustRatesProfile` 由本包导入并转出）；`macroReleaseTriggerFacts` 已删除，无残留引用。
+- **留产品、无到期条件的域**：原产品共享分析运行时聚合器已删除；各能力 profile 由能力/平台装配使用，
+  `ustRatesProfile` 由本包导出；`macroReleaseTriggerFacts` 已删除，无残留引用。
 - **复签状态**：W3 可见面（宏观指标卡、利率路径卡/抽屉、宏观指标抽屉与 CSS）已由界面设计复签通过
   （逐字节/结构零变化、挂载位等量替换）；S7 两张设置屏待 settings-hub 挂到产品后再复签，其中 4 句新文案在
   设置中心上线时过文案签。

@@ -5,7 +5,7 @@ import type {
 } from '../contracts/capitalConditionsQueryTypes'
 
 /**
- * 资金面快照读口（§4.1.19 ①：从产品 `public-query/publicQueryService.ts` 迁回能力公开入口）。
+ * 资金面快照读口（§4.1.19 ①：从原产品公开查询面迁回能力公开入口）。
  *
  * 查询实例由装配层用 `createCapitalConditionsSnapshotQueryService` 建好后传入；本读口只保留
  * 原聚合壳的最后一层兜底语义：没接查询实例时回显式 unavailable（带同一失败码），

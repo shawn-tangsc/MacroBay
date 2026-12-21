@@ -85,7 +85,7 @@ describe('measureVitestReport', () => {
     const measured = measureVitestReport(report([
       { name: FILE, tests: [['a', 100]] },
       {
-        name: '/repo/MacroBay/products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarStorageReclaim.test.ts',
+        name: '/repo/MacroBay/capabilities/event-watch/macro-calendar/0xrouter-calendar/marketCalendarStorageReclaim.test.ts',
         tests: [['reclaim', 40_000]]
       }
     ]))
