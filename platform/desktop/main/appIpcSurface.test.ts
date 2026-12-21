@@ -254,7 +254,7 @@ describe('desktop main IPC surface', () => {
 
   it('passes the existing generic provider vault through the product service seam', () => {
     expect(appSource).toContain('secretVault: providerSecretVault')
-    expect(appSource.indexOf('secretVault: providerSecretVault')).toBeGreaterThan(
+    expect(appSource.lastIndexOf('secretVault: providerSecretVault')).toBeGreaterThan(
       appSource.indexOf('registerProductServices: async () => runCapabilityAssembly({')
     )
   })

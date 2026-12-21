@@ -19,6 +19,7 @@ import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnost
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
+import { registerAnalysisRepository } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
 import { registerMarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
@@ -449,6 +450,7 @@ export function createIntelligenceRuntimes(input: {
     networkReadiness: modelNetworkReadiness,
     dataDir
   })
+  registerAnalysisRepository(marketAnalysisRuntime.repository)
   /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
   // 殿的两处实时接线（写者叫醒 + 进程内活动）：平台机制，阈值与运行状态读口由装配注入。
   registerAgentHallWorkLogWiring({

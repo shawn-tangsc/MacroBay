@@ -100,6 +100,17 @@ describe('capability assembly runtime', () => {
     await assembly.configure(['reader'], basePorts)
     expect(seen).toHaveBeenCalledWith({ ok: true })
   })
+
+  it('configures only the selected capabilities while keeping assembly order', async () => {
+    const calls: string[] = []
+    const assembly = createCapabilityAssembly([
+      { capabilityId: 'common', kind: 'common', configureRuntime: () => { calls.push('common') } },
+      { capabilityId: 'alpha', configureRuntime: () => { calls.push('alpha') } },
+      { capabilityId: 'beta', configureRuntime: () => { calls.push('beta') } }
+    ], [])
+    await assembly.configureCapabilities(['beta', 'alpha'], ['alpha'], basePorts)
+    expect(calls).toEqual(['alpha'])
+  })
 })
 
 describe('runCapabilityAssembly transitional entry', () => {

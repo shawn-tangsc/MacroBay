@@ -80,10 +80,8 @@ import {
 import { createMacroMarketMetricWindowSink } from '@capabilities/macro-research'
 import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
 import {contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
-import { configureDataSourcesRuntime, SOURCE_REGISTRY_READ_PORT } from '@capabilities/data-sources'
-import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { installDerivativesDataSourcePorts } from '@capabilities/derivatives'
-import { calendarOfficialFeedsProjectionPort, installLegacyCalendarPorts } from '@capabilities/event-watch'
+import { installLegacyCalendarPorts } from '@capabilities/event-watch'
 import {
   cryptoEtfSourcePolicy,
   installFundsLedgerDataSourcePorts,
@@ -94,23 +92,9 @@ import { installMarketWatchDataSourcePorts } from '@capabilities/market-watch'
 import { installSentimentDataSourcePorts } from '@capabilities/sentiment'
 
 /**
- * 数据源底座运行时装配（原 `application/providerRegistry` / `sourceRegistryConfiguration` /
- * `sourceRegistryPorts` / `sourceProjectionInput` / `sourceServices` / `dataSourcePortBindings` /
- * `sourceJobRegistration` 七件产品壳的调用点）：生成的源注册表与日历端口在这里显式注入能力公开入口，
- * 各能力自带采集端口绑定随后装好。平台自动装配接管后这一块随平台装配迁走。
+ * 各能力自带采集端口绑定：data-sources 的运行时由平台自动装配按统一端口先配置，
+ * 这里只做能力侧解析器/日历通知端口的安装。
  */
-configureDataSourcesRuntime({
-  productId: 'market-intelligence',
-  readPorts: Object.freeze({
-    get: <T = unknown>(capabilityId: string): T | undefined => (
-      capabilityId === SOURCE_REGISTRY_READ_PORT
-        ? { sourceCatalogEntries, providerSourceItems } as T
-        : capabilityId === 'event-watch'
-          ? { calendarOfficialFeeds: calendarOfficialFeedsProjectionPort() } as T
-          : undefined
-    )
-  })
-})
 installDerivativesDataSourcePorts()
 installFundsLedgerDataSourcePorts()
 installMacroResearchDataSourcePorts()

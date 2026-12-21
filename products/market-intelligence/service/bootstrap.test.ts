@@ -24,6 +24,9 @@ import { marketIntelligenceProductManifest } from '../product.manifest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
+import { configureDataSourcesRuntime, SOURCE_REGISTRY_READ_PORT } from '@capabilities/data-sources'
+import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { crossAssetMethods } from '@capabilities/market-watch/browser'
 import * as crossAssetStorage from '@capabilities/market-watch'
@@ -35,7 +38,24 @@ import * as crossAssetStorage from '@capabilities/market-watch'
  */
 const bootServices = (
   deps: Omit<ProductBootstrapDependencies, 'getTimeZone'> & Partial<Pick<ProductBootstrapDependencies, 'getTimeZone'>>
-): void => registerServices({ getTimeZone: () => 'Asia/Shanghai', ...deps })
+): void => {
+  configureDataSourcesRuntime(undefined)
+  configureDataSourcesRuntime({
+    productId: 'market-intelligence',
+    dataDir: join(tmpdir(), 'market-intelligence-bootstrap-test', 'products', 'market-intelligence'),
+    ipc: { register: deps.register },
+    readPorts: Object.freeze({
+      get: <T = unknown>(capabilityId: string): T | undefined => (
+        capabilityId === SOURCE_REGISTRY_READ_PORT
+          ? { sourceCatalogEntries, providerSourceItems } as T
+          : capabilityId === 'event-watch'
+            ? { calendarOfficialFeeds: calendarOfficialFeedsProjectionPort() } as T
+            : undefined
+      )
+    })
+  })
+  registerServices({ getTimeZone: () => 'Asia/Shanghai', ...deps })
+}
 
 beforeEach(() => {
   // Each test bootstraps the product once, with its own platform fetch. The module is a process

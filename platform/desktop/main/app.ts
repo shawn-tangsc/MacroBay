@@ -79,7 +79,9 @@ import { createAgentBroadcasts } from './composition/agentBroadcast'
 import { runProductBootstrap } from './productBootstrap'
 import { runCapabilityAssembly } from './capabilityAssembly'
 import { showBootFailurePage } from './bootFailureWindow'
-import { registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
+import { emitProductIpcEvent, registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
+import { createPlatformWebSocketFactory } from '../../network/platformWebSocket'
+import { createDesktopCapabilityRuntimePorts } from './capabilityRuntimePorts'
 import { createJobRunQueryService, createJobRunSqliteStore, createJobRuntime, createJobScheduleQueryService, scheduleJobRunRetention, type JobRuntime } from '../../jobs'
 import { configureDshComposition, getDshComposition } from './composition/dshComposition'
 import { registerNotificationIpcHandlers } from '../../notifications/ipc/notificationIpcHandlers'
@@ -710,25 +712,59 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     onRejectedProxyConfig: (reason) => appLog.log('warn', 'app.proxy.invalid-config', { reason })
   })
 
+  const platformProductId = productManifests[0]?.id
+  const hiddenWindowDeps = createProductHiddenWindowDeps({
+    entryUrl: workspaceDetachedEntryUrl,
+    preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH),
+    readNetwork: async () => (await settingsStore.readStartup()).network
+  })
+  const getAppLanguage = async () => (await settingsStore.readStartup()).language
+  const getNetworkSettings = async () => (await settingsStore.readStartup()).network
+  const platformPorts = platformProductId === undefined
+    ? undefined
+    : createDesktopCapabilityRuntimePorts({
+        productId: platformProductId,
+        dataDir: join(app.getPath('userData'), 'products', platformProductId),
+        now: () => new Date().toISOString(),
+        log: appLog.log,
+        jobRuntime,
+        eventBusRuntime: getEventBusRuntime(),
+        ipc: {
+          register: productIpcRegistry.register,
+          emit: (channel, payload) => {
+            emitProductIpcEvent(platformProductId, channel, payload)
+          }
+        },
+        notifications: getNotificationRuntime(),
+        platformFetch: getPlatformFetch(),
+        getNetworkSettings,
+        createPlatformWebSocket: () => createPlatformWebSocketFactory({ getNetworkSettings }),
+        getAppLanguage,
+        getTimeZone: () => shellTimeZone.get(),
+        getProviderState: providerStore.getState,
+        secretVault: providerSecretVault,
+        webSearch: { ...composeProductAgentPlatformDeps({ webSearchService, isAgentWebSearchProviderReady }) },
+        ...(hiddenWindowDeps.readPlatformPage === undefined ? {} : { readPlatformPage: hiddenWindowDeps.readPlatformPage }),
+        ...(hiddenWindowDeps.capturePoster === undefined ? {} : { capturePoster: hiddenWindowDeps.capturePoster }),
+        onSettingsCommitted: settingsStore.onCommitted,
+        registerCache: registerProductCache,
+        registerDisposer: productServiceDisposerRegistry.register
+      })
+
   const productBootstrap = await runProductBootstrap({
       registerProductServices: async () => runCapabilityAssembly({
-        enabledCapabilities: productManifests.flatMap((manifest) => manifest.capabilities ?? []),
-        serviceRoutes: productManifests.flatMap((manifest) => (manifest.serviceRoutes ?? []).map((route) => route.method)),
-        jobRuntime,
-        ...(productManifests[0] === undefined ? {} : { productId: productManifests[0].id }),
-        legacyConfigureRuntime: () => options.registerProductServices?.({
+          enabledCapabilities: productManifests.flatMap((manifest) => manifest.capabilities ?? []),
+          serviceRoutes: productManifests.flatMap((manifest) => (manifest.serviceRoutes ?? []).map((route) => route.method)),
+          jobRuntime,
+          ...(platformProductId === undefined ? {} : { productId: platformProductId }),
+          ...(platformPorts === undefined ? {} : { ports: platformPorts, platformCapabilities: ['data-sources'] }),
+          legacyConfigureRuntime: () => options.registerProductServices?.({
               register: productIpcRegistry.register,
               jobRuntime,
               eventBusRuntime: getEventBusRuntime(),
               getProviderState: providerStore.getState,
-              getAppLanguage: async () => {
-                const settings = await settingsStore.readStartup()
-                return settings.language
-              },
-              getNetworkSettings: async () => {
-                const settings = await settingsStore.readStartup()
-                return settings.network
-              },
+              getAppLanguage,
+              getNetworkSettings,
               log: appLog.log,
               // 产品侧的「读者时区」也取自同一个提供者：日报的今天、日历月份都跟设置走。
               getTimeZone: () => shellTimeZone.get(),
@@ -738,7 +774,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
               registerProductAgentToolHandler,
               registerProductCache,
               registerProductDisposer: productServiceDisposerRegistry.register,
-              ...createProductHiddenWindowDeps({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH), readNetwork: async () => (await settingsStore.readStartup()).network }),
+              ...hiddenWindowDeps,
               // 产品能看到的智能体会话面：形状与绑定都在 `productAgentPlatformWiring`，这里只传服务。
               ...composeProductAgentPlatformDeps({
                 webSearchService,

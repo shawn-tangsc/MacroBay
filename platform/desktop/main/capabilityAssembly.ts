@@ -5,6 +5,7 @@
 import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
 import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
 import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { registerDeclaredCapabilityJobs, type JobRuntime } from '@platform/jobs'
 import type { CapabilityAssemblyEntry, CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
@@ -33,15 +34,26 @@ export type CapabilityAssemblyFailure =
   | Readonly<{ code: 'duplicate-job-id'; capabilityId: string; jobId: string }>
 
 export type CapabilityAssemblyInstance = Readonly<{
-  validate: (enabled: readonly string[], serviceRoutes?: readonly string[]) => readonly CapabilityAssemblyFailure[]
+  validate: (
+    enabled: readonly string[],
+    serviceRoutes?: readonly string[],
+    readRequiredFor?: ReadonlySet<string>
+  ) => readonly CapabilityAssemblyFailure[]
   configure: (enabled: readonly string[], ports: Omit<CapabilityRuntimePorts, 'readPorts'>, serviceRoutes?: readonly string[]) => Promise<CapabilityRuntimeLifecycle>
+  configureCapabilities: (
+    enabled: readonly string[],
+    only: readonly string[],
+    ports: Omit<CapabilityRuntimePorts, 'readPorts'>,
+    serviceRoutes?: readonly string[]
+  ) => Promise<CapabilityRuntimeLifecycle>
 }>
 
 function validate(
   enabled: readonly string[],
   entries: readonly CapabilityAssemblyEntryWithRuntime[],
   readPortIds: ReadonlySet<string>,
-  serviceRoutes?: readonly string[]
+  serviceRoutes?: readonly string[],
+  readRequiredFor?: ReadonlySet<string>
 ): readonly CapabilityAssemblyFailure[] {
   const failures: CapabilityAssemblyFailure[] = []
   const enabledSet = new Set(enabled)
@@ -53,11 +65,13 @@ function validate(
   const seenJobs = new Set<string>()
   for (const entry of entries) {
     if (!enabledSet.has(entry.capabilityId) && entry.kind !== 'common') continue
-    for (const target of entry.reads ?? []) {
-      if (!enabledSet.has(target) && !entries.some((each) => each.capabilityId === target && each.kind === 'common')) {
-        failures.push({ code: 'read-capability-disabled', capabilityId: entry.capabilityId, target })
+    if (readRequiredFor === undefined || readRequiredFor.has(entry.capabilityId)) {
+      for (const target of entry.reads ?? []) {
+        if (!enabledSet.has(target) && !entries.some((each) => each.capabilityId === target && each.kind === 'common')) {
+          failures.push({ code: 'read-capability-disabled', capabilityId: entry.capabilityId, target })
+        }
+        if (!readPortIds.has(target)) failures.push({ code: 'read-port-missing', capabilityId: entry.capabilityId, target })
       }
-      if (!readPortIds.has(target)) failures.push({ code: 'read-port-missing', capabilityId: entry.capabilityId, target })
     }
     for (const channel of entry.ipcChannels ?? []) {
       if (routes !== undefined && !routes.has(channel)) failures.push({ code: 'ipc-channel-outside-routes', capabilityId: entry.capabilityId, channel })
@@ -82,62 +96,98 @@ export function createCapabilityAssembly(
 ): CapabilityAssemblyInstance {
   const readPortMap = new Map(readPortEntries.map((entry) => [entry.capabilityId, entry.readPorts]))
   const readPortIds = new Set(readPortMap.keys())
-  return {
-    validate: (enabled, serviceRoutes) => validate(enabled, entries, readPortIds, serviceRoutes),
-    async configure(enabled, ports, serviceRoutes) {
-      const failures = validate(enabled, entries, readPortIds, serviceRoutes)
-      if (failures.length > 0) {
-        throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
-      }
-      const entryById = new Map(entries.map((entry) => [entry.capabilityId, entry]))
-      const order = [
-        ...entries.filter((entry) => entry.kind === 'common').map((entry) => entry.capabilityId),
-        ...enabled.filter((id) => !entries.some((entry) => entry.capabilityId === id && entry.kind === 'common'))
-      ]
-      const readPorts = Object.freeze({
-        get: <T = unknown>(capabilityId: string): T | undefined => readPortMap.get(capabilityId) as T | undefined
-      })
-      const runtimePorts: CapabilityRuntimePorts = Object.freeze({ ...ports, readPorts })
-      const lifecycles: CapabilityRuntimeLifecycle[] = []
-      for (const id of order) {
-        const entry = entryById.get(id)
-        if (entry?.configureRuntime === undefined) continue
-        const lifecycle = (entry.configureRuntime as (input: unknown) => CapabilityRuntimeLifecycle | void)(runtimePorts)
-        if (lifecycle !== undefined) lifecycles.push(lifecycle)
-      }
-      for (const lifecycle of lifecycles) await lifecycle.start?.()
-      return {
-        dispose: () => {
-          for (const lifecycle of [...lifecycles].reverse()) lifecycle.dispose?.()
-        }
+  const configureSubset = async (
+    enabled: readonly string[],
+    only: readonly string[] | undefined,
+    ports: Omit<CapabilityRuntimePorts, 'readPorts'>,
+    serviceRoutes?: readonly string[]
+  ): Promise<CapabilityRuntimeLifecycle> => {
+    const wanted = only === undefined ? undefined : new Set(only)
+    const failures = validate(enabled, entries, readPortIds, serviceRoutes, wanted)
+    if (failures.length > 0) {
+      throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
+    }
+    const entryById = new Map(entries.map((entry) => [entry.capabilityId, entry]))
+    const baseOrder = [
+      ...entries.filter((entry) => entry.kind === 'common').map((entry) => entry.capabilityId),
+      ...enabled.filter((id) => !entries.some((entry) => entry.capabilityId === id && entry.kind === 'common'))
+    ]
+    if (only !== undefined) {
+      const unknown = [...new Set(only)].filter((id) => !baseOrder.includes(id))
+      if (unknown.length > 0) throw new Error(`capability-assembly-unknown-capability:${unknown.join(',')}`)
+    }
+    const order = wanted === undefined ? baseOrder : baseOrder.filter((id) => wanted.has(id))
+    const readPorts = Object.freeze({
+      get: <T = unknown>(capabilityId: string): T | undefined => readPortMap.get(capabilityId) as T | undefined
+    })
+    const runtimePorts: CapabilityRuntimePorts = Object.freeze({ ...ports, readPorts })
+    const lifecycles: CapabilityRuntimeLifecycle[] = []
+    for (const id of order) {
+      const entry = entryById.get(id)
+      if (entry?.configureRuntime === undefined) continue
+      const lifecycle = (entry.configureRuntime as (input: unknown) => CapabilityRuntimeLifecycle | void)(runtimePorts)
+      if (lifecycle !== undefined) lifecycles.push(lifecycle)
+    }
+    for (const lifecycle of lifecycles) await lifecycle.start?.()
+    return {
+      dispose: () => {
+        for (const lifecycle of [...lifecycles].reverse()) lifecycle.dispose?.()
       }
     }
   }
+  return {
+    validate: (enabled, serviceRoutes, readRequiredFor) => validate(enabled, entries, readPortIds, serviceRoutes, readRequiredFor),
+    configure: (enabled, ports, serviceRoutes) => configureSubset(enabled, undefined, ports, serviceRoutes),
+    configureCapabilities: (enabled, only, ports, serviceRoutes) => configureSubset(enabled, only, ports, serviceRoutes)
+  }
 }
+
+/** 平台级读口：不属于某个能力，但能力 configure 通过 `readPorts.get(...)` 取用。 */
+const platformReadPortEntries: readonly CapabilityReadPortsEntry[] = [
+  {
+    capabilityId: 'platform.sourceRegistry',
+    readPorts: Object.freeze({ sourceCatalogEntries, providerSourceItems })
+  }
+]
 
 export const capabilityAssemblyRuntime = createCapabilityAssembly(
   capabilityAssembly as unknown as readonly CapabilityAssemblyEntryWithRuntime[],
-  capabilityReadPorts
+  [...capabilityReadPorts, ...platformReadPortEntries]
 )
 
 /**
  * 过渡期平台入口：先用生成清单做 fail-closed 校验；产品端口构建器尚未全部并入时，
  * 调用方可提供 legacyConfigureRuntime（仍由产品 bootstrap 负责本轮端口构建）。
- * 两种方式互斥：提供 legacy 时不再直接调用各能力 configure，避免端口形状未统一前误调。
+ * `platformCapabilities` 里的能力先按统一端口 configure（产品 legacy 侧须已移除对应接线）；
+ * 其余能力仍由 legacyConfigureRuntime 负责，直到逐个迁完。
  */
 export async function runCapabilityAssembly(input: Readonly<{
   enabledCapabilities: readonly string[]
   ports?: Omit<CapabilityRuntimePorts, 'readPorts'>
+  /** 已改收统一 `CapabilityRuntimePorts`、从产品 legacy 侧摘掉的能力 id。 */
+  platformCapabilities?: readonly string[]
   legacyConfigureRuntime?: () => void | Promise<void>
   serviceRoutes?: readonly string[]
   jobRuntime?: JobRuntime
   productId?: string
 }>): Promise<void> {
-  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities, input.serviceRoutes)
+  const platformRequiredReads = input.legacyConfigureRuntime !== undefined
+    ? new Set(input.platformCapabilities ?? [])
+    : undefined
+  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities, input.serviceRoutes, platformRequiredReads)
   if (failures.length > 0) {
     throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
   }
   if (input.legacyConfigureRuntime !== undefined) {
+    if (input.platformCapabilities !== undefined && input.platformCapabilities.length > 0) {
+      if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
+      await capabilityAssemblyRuntime.configureCapabilities(
+        input.enabledCapabilities,
+        input.platformCapabilities,
+        input.ports,
+        input.serviceRoutes
+      )
+    }
     await input.legacyConfigureRuntime()
   } else {
     if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
