@@ -28,7 +28,7 @@ import {
   formatMarketAnalysisDataAccessHarness,
   listMarketAnalysisSourceAccess
 } from './marketAnalysisContextQuery'
-import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
