@@ -30,7 +30,6 @@ import { recordDragonHallEntry } from '@capabilities/macro-research'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir, INTELLIGENCE_PRODUCT_ID } from './intelligence/intelligenceModule'
 import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
-import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registerAgentTurnPort'
 import { webSearchHooksOf } from '@platform/ai/web-search'
 import { chainSourceToggle } from '@capabilities/data-sources'
 import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
@@ -164,9 +163,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // A product-owned job arms its own schedule from the switch; the module only forwards the event.
   const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
-  // AI 轮次端口（§9.7.2 的 AgentTurnPort）：把现有 DSH 调用口接给殿的统一转发层。
-  // 这一笔只注册端口，现有运行逻辑不切、行为零变化；A3 才把分析编排接进转发。
-  registerAnalysisAgentTurnPort()
+  // AI 轮次端口（§9.7.2 的 AgentTurnPort）随殿端口装配在 registerProductAgentHallPorts 注册。
   const intelligenceModule = getIntelligenceModule(deps.jobRuntime, {
     ...(deps.log ? { log: deps.log } : {}), ...(deps.readPlatformPage === undefined ? {} : { readPlatformPage: deps.readPlatformPage }),
     getProviderState: deps.getProviderState, getAppLanguage: deps.getAppLanguage,

@@ -212,6 +212,11 @@ export {
   type AgentStep,
   type AgentSubDispatch
 } from './ai/agentTurn'
+export {
+  createAgentTurnPortForRoles,
+  registerAgentTurnForRoles,
+  type AgentTurnRoleKeyRow
+} from './ai/agentTurnRegistration'
 export { addAgentTurnUsage, agentTurnUsagePayloadOf, initialAgentTurnUsage } from './ai/agentTurnUsage'
 
 export type {

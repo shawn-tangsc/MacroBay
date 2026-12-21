@@ -61,6 +61,7 @@ import { analysisModelVocabulary } from '../../../analysis-runtime/analysisModel
 import { analysisRunLineOf } from '../../../analysis-runtime/analysisTriggerSourcePolicy'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+import { registerAgentTurnForRoles } from '@platform/agent-hall/ai/agentTurnRegistration'
 
 // 流水行文案的产品解析器在装配期注入（平台读口只认端口）。
 configureHallStreamTextResolvers({ productOrSentiment: resolveProductOrSentimentTextKey, product: resolveProductTextKey })
@@ -162,6 +163,7 @@ export function registerProductWorkLogActorResolver(): void {
 }
 
 registerProductWorkLogActorResolver()
+registerAgentTurnForRoles(agentRoles)
 
 function decorateProductWorkLogDetail(input: Readonly<{
   database: DatabaseSync
