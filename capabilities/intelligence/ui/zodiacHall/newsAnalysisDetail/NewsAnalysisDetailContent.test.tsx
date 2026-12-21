@@ -6,16 +6,15 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { productText } from '../../../../shared/i18n/productText'
-
 import {
   NewsAnalysisDetailContent,
   type NewsAnalysisDetailData,
   type NewsAnalysisDetailText
-} from '@capabilities/intelligence/ui'
+} from './NewsAnalysisDetailContent'
+import { newsAnalysisDetailTextOf } from './NewsAnalysisDetailSlot'
 
-const DETAIL_CSS = join(__dirname, '../../../../../../../capabilities/intelligence/ui/zodiacHall/newsAnalysisDetail/newsAnalysisDetail.css')
-const DETAIL_SOURCE = join(__dirname, '../../../../../../../capabilities/intelligence/ui/zodiacHall/newsAnalysisDetail/NewsAnalysisDetailContent.tsx')
+const DETAIL_CSS = join(__dirname, 'newsAnalysisDetail.css')
+const DETAIL_SOURCE = join(__dirname, 'NewsAnalysisDetailContent.tsx')
 
 /**
  * 详情页 v2 判据（用户 2026-12-13，原型 v2）：
@@ -176,11 +175,11 @@ describe('头部只留两行（用户 2026-12-14：这里太挤）', () => {
 })
 
 describe('区块标题与内容相符（用户 2026-12-15）', () => {
-  it('传导 → 传导机制（中英各一条，走 workLog.hall 老前缀）', () => {
-    const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.workLog.hall.naTransmission
-    const en = productText['en-US'].pages.intelligence.portal.dashboard.workLog.hall.naTransmission
-    expect(zh).toBe('传导机制')
-    expect(en).toBe('Transmission mechanism')
+  it('传导 → 传导机制，两语都走 workLog.hall.naTransmission 键（文案值由产品表注入）', () => {
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      const text = newsAnalysisDetailTextOf((key) => key, language)
+      expect(text.transmission, language).toBe('pages.intelligence.portal.dashboard.workLog.hall.naTransmission')
+    }
   })
 })
 
