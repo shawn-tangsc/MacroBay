@@ -30,7 +30,7 @@ import { enqueueIntelligencePipelineJobs } from '../../jobs/enqueueIntelligenceP
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { rebuildNewsSentimentStorage } from '@capabilities/intelligence'
 import { setNewsSentimentAnalysisPorts } from '@capabilities/intelligence'
-import { createNewsSentimentAnalysisPorts } from './news-sentiment/newsSentimentPortAdapters'
+import { createNewsSentimentAnalysisPorts } from '../../news-sentiment/newsSentimentPortAdapters'
 import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
 import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from '@capabilities/intelligence'
 import { newsSentimentEventTriggers } from '@capabilities/intelligence'

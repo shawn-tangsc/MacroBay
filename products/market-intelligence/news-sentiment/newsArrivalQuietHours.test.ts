@@ -7,7 +7,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { isCenterRecord } from '@platform/notifications/runtime/notificationRuntimeQuery'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
-import { marketIntelligenceProductNotifications } from '../../../productNotifications'
+import { marketIntelligenceProductNotifications } from '../productNotifications'
 import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from '@capabilities/intelligence'
 import { createNewsSentimentNotificationEvent } from './newsSentimentPortAdapters'
 

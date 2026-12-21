@@ -1,16 +1,16 @@
 import { buildSourceCoverageAsOf } from '@capabilities/shared-contracts'
 import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import { productSourceCatalogReader, productSourceItemReader } from '../../../application/sourceRegistryPorts'
+import { productSourceCatalogReader, productSourceItemReader } from '../application/sourceRegistryPorts'
 
 import type { AnalysisRunPort, NotificationEventPort, SignalLedgerPort } from '@capabilities/intelligence'
 import type { NotificationAction } from '@platform/notifications/contracts/notificationContracts'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   OPEN_SENTIMENT_ACTION_KEY
-} from '../../../catalogs/notificationEventKeys'
+} from '../catalogs/notificationEventKeys'
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
-import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 const sourceCoveragePolicy = {
   isSourceStale: (input: {
