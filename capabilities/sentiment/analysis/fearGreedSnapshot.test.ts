@@ -207,4 +207,34 @@ describe('buildFearGreedSnapshot', () => {
       })
     ]))
   })
+
+  it('按 manifest ipc 通道经统一 ports.ipc.register 自注册两条情绪查询 IPC', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const base = runtime()
+    configureSentimentRuntime({
+      ...base,
+      readPorts: {
+        get: <T = unknown>(id: string): T | undefined => (
+          id === 'sentiment'
+            ? {
+                queryFearGreedSnapshot: async () => ({ state: 'empty' as const, asOf: AS_OF }),
+                querySentimentOptionsCard: async () => ({}) as never
+              } as T
+            : base.readPorts.get(id)
+        )
+      },
+      productId: 'demo-product',
+      ipc: {
+        register: (productId, method, handler) => {
+          handlers.set(`${productId}:${method}`, handler as (payload: unknown) => unknown)
+        },
+        emit: () => undefined
+      }
+    })
+
+    expect(handlers.get('demo-product:intelligence.queryFearGreedSnapshot')).toBeTypeOf('function')
+    expect(handlers.get('demo-product:intelligence.querySentimentOptionsCard')).toBeTypeOf('function')
+    await expect(handlers.get('demo-product:intelligence.queryFearGreedSnapshot')?.({ asOf: AS_OF }))
+      .resolves.toEqual({ state: 'empty', asOf: AS_OF })
+  })
 })

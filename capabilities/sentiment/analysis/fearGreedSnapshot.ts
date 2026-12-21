@@ -27,6 +27,7 @@ import { computeEtfCumulativeFlow, type CapitalConditionsSnapshotResult } from '
 
 import type { FearGreedSnapshotResult, OptionSkewCardSection, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '../contracts'
 import { readSentimentLegs, projectSentiment } from '../public-query/sentimentFactProjection'
+import { registerSentimentQueryIpc } from '../ipc/sentimentQueryIpc'
 
 /**
  * 恐惧贪婪（寅虎）的分析快照装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
@@ -61,6 +62,9 @@ export type SentimentReadPorts = Readonly<{
 export type SentimentRuntimePorts = Readonly<{
   now: CapabilityRuntimePorts['now']
   readPorts: CapabilityRuntimePorts['readPorts']
+  /** 平台统一端口：装配传入时按 manifest ipc 通道自注册本能力 IPC（测试/过渡可省）。 */
+  productId?: CapabilityRuntimePorts['productId']
+  ipc?: CapabilityRuntimePorts['ipc']
   /**
    * 快照 id 生成器：统一 `CapabilityRuntimePorts` 暂未带该字段（归 Agent 框架/平台补）。
    * 缺省用 `mi-es-${randomUUID()}`，测试可注入固定值。
@@ -196,12 +200,19 @@ export function configureSentimentRuntime(
     return
   }
   if ('readPorts' in ports) {
+    const reads = unifiedReads(ports.readPorts)
     configuredRuntime = {
       now: ports.now,
       idFactory: ports.idFactory ?? (() => `mi-es-${globalThis.crypto.randomUUID()}`),
       schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
       policyVersion: SENTIMENT_ANALYSIS_POLICY_VERSION,
-      reads: unifiedReads(ports.readPorts)
+      reads
+    }
+    if (ports.productId !== undefined && ports.ipc !== undefined) {
+      registerSentimentQueryIpc(ports.productId, ports.ipc.register, () => ({
+        queryFearGreedSnapshot: (input) => reads.queryFearGreedSnapshot(input),
+        querySentimentOptionsCard: (input) => reads.querySentimentOptionsCard!(input)
+      }))
     }
     return
   }
