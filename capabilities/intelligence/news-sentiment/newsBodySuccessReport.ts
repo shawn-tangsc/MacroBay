@@ -1,4 +1,4 @@
-import { isNewsBodyUsable } from '../news-sentiment/newsDocumentExtractor'
+import { isNewsBodyUsable } from './newsDocumentExtractor'
 import type { NewsDocumentRecord } from '../schema/newsSentiment'
 
 /**

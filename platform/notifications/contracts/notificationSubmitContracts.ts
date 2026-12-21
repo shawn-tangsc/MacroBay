@@ -4,7 +4,7 @@
  * 从 `notificationContracts.ts` 抽出来的：那里已经顶到 500 行硬线，而这一段是完整概念——
  * 「怎么提交、提交回来什么」，与记录本身、设置、投递状态的形状是两件事。纯类型搬运，行为零改动。
  */
-import type { NotificationApprovedLevel, NotificationRequestedLevel } from '../contracts/notificationEventCatalog'
+import type { NotificationApprovedLevel, NotificationRequestedLevel } from './notificationEventCatalog'
 import type { NotificationCopyParam } from './notificationCopyPort'
 import type { NotificationSubmitRejection } from './notificationSubmitRejection'
 import type {

@@ -5,7 +5,7 @@
  * 形状与今天的 IPC 回包一一对应（`{state:'available', ...}` / `{state:'unavailable'}` 在 handler 那层拼）。
  */
 import type { WorkLogActivitySnapshot } from '../read/workLogActivity'
-import type { WorkLogActorStatus } from '../contracts/workLog'
+import type { WorkLogActorStatus } from './workLog'
 import type {
   WorkLogCompletenessReport,
   WorkLogDetail,

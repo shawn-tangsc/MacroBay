@@ -151,7 +151,7 @@ describe('read_channel_attachment', () => {
 
   it('注册点：旁路 MCP 工具清单里有它，但它不进产品只读工具表（快照工具表哈希不因此变）', async () => {
     const { createDshMcpToolsProvider } = await import('../../composition/dshMcpToolsProvider')
-    const { resolveProductMcpTools } = await import('../../mcp/productMcpTools')
+    const { resolveProductMcpTools } = await import('../productMcpTools')
     let listed: (() => readonly { name: string }[]) | undefined
     const provider = createDshMcpToolsProvider({
       log: () => undefined,

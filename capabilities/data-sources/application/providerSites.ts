@@ -1,4 +1,4 @@
-import type { ProviderSiteDefinition } from "./providerRegistryTypes"
+import type { ProviderSiteDefinition } from './providerRegistryTypes'
 
 export const providerSites: readonly ProviderSiteDefinition[] = [
   {
