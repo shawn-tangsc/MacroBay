@@ -13,7 +13,6 @@ import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
 import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { registerIntelligenceIpc } from './ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
-import { marketIntelligenceProductAgentTools } from './productAgentTools'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 
@@ -99,7 +98,6 @@ describe('market-intelligence product manifest', () => {
 
   it('leaves explain_figure to the capability manifest instead of registering a second copy', () => {
     // 能力 manifest 已声明 explain_figure 的 tool + handler；产品旧目录再报一份会把元数据登记两次。
-    expect(marketIntelligenceProductAgentTools.some(item => item.toolName === 'explain_figure')).toBe(false)
     expect(capabilityTools.some(tool => tool.toolName === 'explain_figure')).toBe(true)
   })
 
@@ -186,7 +184,7 @@ describe('market-intelligence product IPC baseline', () => {
    */
   it('declares every method registerIntelligenceIpc actually registers', () => {
     const registry = createProductIpcRegistry()
-    registerIntelligenceIpc(registry.register, {} as never, {} as never)
+    registerIntelligenceIpc(registry.register, {} as never)
 
     const registered = registry.seal().map(({ method }) => method)
     const declared = new Set<string>(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method))
@@ -214,7 +212,7 @@ describe('market-intelligence IPC method literals', () => {
   it('keeps every method name in the contract table, not in the registrar', () => {
     const source = readFileSync(registrarPath, 'utf8')
     // 先证明读到的是那个真文件：它必须已经在用常量表，空文件或改名都过不了这一关。
-    expect(source).toContain('INTELLIGENCE_IPC_METHODS.getTimeline')
+    expect(source).toContain('INTELLIGENCE_IPC_METHODS.sendAnalysisConclusion')
     expect(handWrittenMethodNames(source)).toEqual([])
   })
 

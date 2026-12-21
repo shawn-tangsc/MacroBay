@@ -14,7 +14,7 @@ import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
-import { setNewsSentimentLogSink, wireNewsWorkflow } from '@capabilities/intelligence'
+import { configureIntelligenceIpc, setNewsSentimentLogSink, wireNewsWorkflow } from '@capabilities/intelligence'
 import { registerMarketRetention } from '../retention/registerMarketRetention'
 import { createCrossAssetRuntime } from '@capabilities/market-watch'
 import { createBinanceCrossAssetClient } from '@capabilities/market-watch'
@@ -35,7 +35,7 @@ import { chainSourceToggle } from '@capabilities/data-sources'
 import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
-import { configureDataSourcesServicePorts, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { configureDataSourcesServicePorts, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, enqueueIntelligencePipelineJobs, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
@@ -471,7 +471,39 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     dataDir: getIntelligenceProductDataDir(),
     ipc: { register }
   })
-  registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, () => getNotificationRuntime().resolvePushChannels())
+  const newsQuery = intelligenceModule.newsSentiment.query
+  const squareHotTopics = (intelligenceModule as typeof intelligenceModule & {
+    squareHotTopics?: { readPatrol?: () => unknown }
+  }).squareHotTopics
+  const readNewsPatrol = squareHotTopics?.readPatrol?.bind(squareHotTopics)
+  configureIntelligenceIpc({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    ipc: { register },
+    service: () => getIntelligenceService(intelligenceModule),
+    newsSentiment: {
+      ...(newsQuery === undefined ? {} : {
+        query: {
+          query: (input) => newsQuery.query(input),
+          getItem: (input) => newsQuery.getItem(input)
+        }
+      }),
+      settings: {
+        get: () => intelligenceModule.newsSentiment.settings.get(),
+        save: (patch) => intelligenceModule.newsSentiment.settings.save(patch as never)
+      },
+      rebuildStorage: () => intelligenceModule.newsSentiment.rebuildStorage(),
+      ...(intelligenceModule.newsSentiment.scoring === undefined ? {} : { scoring: intelligenceModule.newsSentiment.scoring }),
+      ...(readNewsPatrol === undefined ? {} : { readPatrol: () => readNewsPatrol() })
+    },
+    queries: intelligenceModule.publicQueryService,
+    enqueuePipelineJobs: async (jobIds, payload) => {
+      await enqueueIntelligencePipelineJobs(deps.jobRuntime, jobIds, payload === undefined ? {} : { ...payload }, {
+        productId: INTELLIGENCE_PRODUCT_ID,
+        titleOf: (handlerId) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}`
+      })
+    }
+  })
+  registerIntelligenceIpc(register, intelligenceModule, () => getNotificationRuntime().resolvePushChannels())
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   configureDataSourcesServicePorts({
     sourcesService: intelligenceModule.sourcesService,

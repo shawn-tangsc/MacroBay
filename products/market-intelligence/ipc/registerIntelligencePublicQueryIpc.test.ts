@@ -5,18 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { JobRuntime } from '@platform/jobs'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
-import { MARKET_INTELLIGENCE_QUERY_TYPES } from '@capabilities/intelligence/browser'
 import { registerIntelligencePublicQueryIpc } from './registerIntelligencePublicQueryIpc'
 import { setModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import { asMarketDivergenceInput } from './registerIntelligencePublicQueryIpc'
 
 const mockPublicQueryService = {
-  querySentimentSnapshot: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sentimentSnapshot })),
-  querySentimentSeries: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sentimentSeries })),
-  queryRelatedEvents: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.relatedEvents })),
-  queryImpactTimeline: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.impactTimeline })),
-  getSourceHealth: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.sourceHealth })),
-  getEvidenceExcerpt: vi.fn(async () => ({ queryType: MARKET_INTELLIGENCE_QUERY_TYPES.evidenceExcerpt })),
   queryFearGreedSnapshot: vi.fn(async (): Promise<unknown> => ({
     state: 'available', asOf: '2026-08-06T12:00:00.000Z', score: 22, bucket: 'extreme-fear', observedAt: '2026-08-06T10:00:00.000Z'
   })),
@@ -82,67 +75,6 @@ const mockPublicQueryService = {
 const moduleUnderTest = { publicQueryService: mockPublicQueryService } as never
 
 describe('registerIntelligencePublicQueryIpc', () => {
-  it('registers public query IPC methods that delegate to publicQueryService', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    const register = (_productId: string, method: string, handler: ProductIpcHandler) => {
-      handlers.set(method, handler)
-    }
-
-    registerIntelligencePublicQueryIpc(register, {} as JobRuntime, moduleUnderTest)
-
-    await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentSnapshot)?.({
-      asOf: '2026-07-08T10:00:00.000Z',
-      scope: { symbol: 'BTCUSDT' }
-    })
-    await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.getSourceHealth)?.({
-      asOf: '2026-07-08T10:00:00.000Z'
-    })
-    await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.getEvidenceExcerpt)?.({
-      asOf: '2026-07-08T10:00:00.000Z',
-      itemId: 'item-1'
-    })
-
-    expect(mockPublicQueryService.querySentimentSnapshot).toHaveBeenCalledWith({
-      asOf: '2026-07-08T10:00:00.000Z',
-      scope: { symbol: 'BTCUSDT' }
-    })
-    expect(mockPublicQueryService.getSourceHealth).toHaveBeenCalledWith({
-      asOf: '2026-07-08T10:00:00.000Z'
-    })
-    expect(mockPublicQueryService.getEvidenceExcerpt).toHaveBeenCalledWith({
-      asOf: '2026-07-08T10:00:00.000Z',
-      itemId: 'item-1'
-    })
-  })
-
-  it('rejects time-bound queries without asOf', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    const register = (_productId: string, method: string, handler: ProductIpcHandler) => {
-      handlers.set(method, handler)
-    }
-
-    registerIntelligencePublicQueryIpc(register, {} as JobRuntime, moduleUnderTest)
-
-    await expect(
-      handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryRelatedEvents)?.({ scope: { symbol: 'BTCUSDT' } })
-    ).rejects.toThrow('asOf is required.')
-  })
-
-  it('rejects evidence excerpt queries without evidence identity', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    const register = (_productId: string, method: string, handler: ProductIpcHandler) => {
-      handlers.set(method, handler)
-    }
-
-    registerIntelligencePublicQueryIpc(register, {} as JobRuntime, moduleUnderTest)
-
-    await expect(
-      handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.getEvidenceExcerpt)?.({
-        asOf: '2026-07-08T10:00:00.000Z'
-      })
-    ).rejects.toThrow('evidenceRefId, itemId, impactId, or clusterId is required.')
-  })
-
   it('keeps a not-connected skew half instead of collapsing the card into unreadable', async () => {
     const handlers = new Map<string, ProductIpcHandler>()
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)

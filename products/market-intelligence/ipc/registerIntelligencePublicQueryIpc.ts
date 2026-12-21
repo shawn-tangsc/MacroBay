@@ -12,7 +12,6 @@ import {
 } from '@capabilities/derivatives'
 import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import type {
-  EvidenceExcerptQueryInput,
   FundingRateDayCloses,
   FundingRateHistoryQueryInput,
   FundingRateHistoryResult,
@@ -23,8 +22,7 @@ import type {
   OptionSkewDirection,
   SentimentOptionsCardQueryInput,
   SentimentOptionsCardResult,
-  VixCardSection,
-  MarketIntelligenceTimeBoundQueryInput
+  VixCardSection
 } from '@capabilities/intelligence/browser'
 import { DAY_LABEL_PATTERN, isExactDataRecord, sentimentOptionsCardResult, sentimentOptionsCardUnavailable } from '@capabilities/sentiment'
 import {
@@ -50,55 +48,12 @@ import {
 
 export const PRODUCT_ID = 'market-intelligence'
 
-function asTimeBoundInput(input: unknown): MarketIntelligenceTimeBoundQueryInput {
-  const value = (input ?? {}) as MarketIntelligenceTimeBoundQueryInput
-  if (!value.asOf?.trim()) {
-    throw new Error('asOf is required.')
-  }
-  return value
-}
-
-function asEvidenceInput(input: unknown): EvidenceExcerptQueryInput {
-  const value = (input ?? {}) as EvidenceExcerptQueryInput
-  if (!value.asOf?.trim()) {
-    throw new Error('asOf is required.')
-  }
-  if (!value.evidenceRefId?.trim() && !value.itemId?.trim() && !value.impactId?.trim() && !value.clusterId?.trim()) {
-    throw new Error('evidenceRefId, itemId, impactId, or clusterId is required.')
-  }
-  return value
-}
-
 export function registerIntelligencePublicQueryIpc(
   register: ProductIpcRegistrar,
   jobRuntime: JobRuntime,
   intelligenceModule: IntelligenceModule
 ): void {
   const publicQueryService = () => intelligenceModule.publicQueryService
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentSnapshot, async (payload) =>
-    publicQueryService().querySentimentSnapshot(asTimeBoundInput(payload))
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentSeries, async (payload) =>
-    publicQueryService().querySentimentSeries(asTimeBoundInput(payload))
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryRelatedEvents, async (payload) =>
-    publicQueryService().queryRelatedEvents(asTimeBoundInput(payload))
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryImpactTimeline, async (payload) =>
-    publicQueryService().queryImpactTimeline(asTimeBoundInput(payload))
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.getSourceHealth, async (payload) =>
-    publicQueryService().getSourceHealth(asTimeBoundInput(payload))
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.getEvidenceExcerpt, async (payload) =>
-    publicQueryService().getEvidenceExcerpt(asEvidenceInput(payload))
-  )
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFearGreedSnapshot, async (payload) => {
     try {

@@ -1,29 +1,18 @@
 import { join } from 'node:path'
 
-import type { JobRuntime } from '@platform/jobs'
-
 import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../contracts/marketAnalysisIpcContracts'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { app } from 'electron'
 
-import type { NormalizedMarketEvent } from '@capabilities/event-watch/browser'
-import {
-  createIntelligenceService,
-  type IntelligenceWorkspaceFilters,
-  type IntelligenceWorkspaceView,
-  type NewsSentimentQuery
-} from '@capabilities/intelligence'
+import { createIntelligenceService } from '@capabilities/intelligence'
 import { createMarketEventJsonStorage, createMarketEventStore } from '@capabilities/event-watch'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
-import { enqueueIntelligencePipelineJobs } from '@capabilities/data-sources'
-import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 
 const PRODUCT_ID = 'market-intelligence'
-const PIPELINE_JOB_IDENTITY = { productId: PRODUCT_ID, titleOf: (handlerId: string) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}` } as const
 
 let intelligenceService: ReturnType<typeof createIntelligenceService> | null = null
 
@@ -56,7 +45,6 @@ export function getIntelligenceService(intelligenceModule: IntelligenceModule) {
 
 export function registerIntelligenceIpc(
   register: ProductIpcRegistrar,
-  jobRuntime: JobRuntime,
   intelligenceModule: IntelligenceModule,
   /**
    * 点击前的通道可用性：平台唯一那一份派生（`resolvePushChannels`），由装配处注射。
@@ -73,11 +61,6 @@ export function registerIntelligenceIpc(
         : { state: 'unavailable' as const, enabledChannelCount: resolved.enabledChannelCount, multiple: false }
     })
   }
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getTimeline, async (payload) => {
-    const query = (payload ?? {}) as { filter?: 'active-exposure' | 'watchlist' | 'both' | 'all'; limit?: number }
-    return getIntelligenceService(intelligenceModule).getTimeline(query)
-  })
 
   /**
    * 「发送到频道」的载荷校验：**只有运行 id 一个字段**，写在这里而不是复用别人的读取器
@@ -99,119 +82,6 @@ export function registerIntelligenceIpc(
     intelligenceModule.manualMacroReads.state())
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.pushManualMacroConclusion, async () =>
     intelligenceModule.manualMacroReads.push())
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getMonitoringScope, async () =>
-    getIntelligenceService(intelligenceModule).getMonitoringScope()
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.ingestEvent, async (payload) => {
-    const event = (payload ?? {}) as NormalizedMarketEvent
-    if (!event.id?.trim() || !event.title?.trim() || !event.publishedAt || !event.detectedAt) {
-      throw new Error('id, title, publishedAt, and detectedAt are required.')
-    }
-    return getIntelligenceService(intelligenceModule).ingestNormalizedEvent(event)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getWorkspaceState, async (payload) => {
-    const input = (payload ?? {}) as {
-      view?: IntelligenceWorkspaceView
-      filters?: IntelligenceWorkspaceFilters
-      textMode?: 'translated' | 'original'
-    }
-    if (input.view && !['overview', 'timeline', 'sentiment'].includes(input.view)) {
-      throw new Error(`Unknown workspace view "${input.view}".`)
-    }
-    return getIntelligenceService(intelligenceModule).getWorkspaceState(input)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getWorkspaceTimeline, async (payload) => {
-    return getIntelligenceService(intelligenceModule).getWorkspaceTimeline((payload ?? {}) as IntelligenceWorkspaceFilters)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getSentimentAggregates, async (payload) => {
-    return getIntelligenceService(intelligenceModule).getSentimentAggregates((payload ?? {}) as IntelligenceWorkspaceFilters)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentiment, async (payload) => {
-    const module = intelligenceModule
-    if (!module.newsSentiment.query) throw new Error('News sentiment is unavailable.')
-    return module.newsSentiment.query.query((payload ?? {}) as NewsSentimentQuery)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentPatrol, async () => {
-    // 这条读口只加不改：模块的装配返回带 readPatrol，但 IntelligenceModule 的公共形状不扩，
-    // 避免动到既有装配接口；缺失时明确报不可用。
-    const module = intelligenceModule as typeof intelligenceModule & {
-      squareHotTopics?: { readPatrol?: () => import('@capabilities/intelligence').NewsSentimentPatrolView }
-    }
-    if (module.squareHotTopics?.readPatrol === undefined) throw new Error('Hot topics patrol is unavailable.')
-    return module.squareHotTopics.readPatrol()
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentItem, async (payload) => {
-    const input = (payload ?? {}) as { itemId?: string; asOf?: string }
-    if (!input.itemId?.trim() || !input.asOf?.trim()) throw new Error('itemId and asOf are required.')
-    const module = intelligenceModule
-    if (!module.newsSentiment.query) throw new Error('News sentiment is unavailable.')
-    return module.newsSentiment.query.getItem({ itemId: input.itemId, asOf: input.asOf })
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentSettings, async () =>
-    intelligenceModule.newsSentiment.settings.get()
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.rebuildNewsSentiment, async () => {
-    const module = intelligenceModule
-    // Reader-initiated only. A working store is cleared and refetched; a store that cannot be
-    // opened is first kept as a `.corrupt-*` copy and only then replaced by a new one.
-    const rebuilt = module.newsSentiment.rebuildStorage()
-    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB], { rebuild: true }, PIPELINE_JOB_IDENTITY)
-    return rebuilt.quarantinedCopy
-      ? { queued: true, quarantinedCopy: rebuilt.quarantinedCopy }
-      : { queued: true }
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.rescoreNewsSentiment, async () => {
-    const module = intelligenceModule
-    if (!module.newsSentiment.scoring) throw new Error('News sentiment is unavailable.')
-    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}, PIPELINE_JOB_IDENTITY)
-    return { queued: true }
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.saveNewsSentimentSettings, async (payload) => {
-    const patch = (payload ?? {}) as Record<string, unknown>
-    if (typeof patch !== 'object' || Array.isArray(patch)) throw new Error('A settings patch is required.')
-    const result = await intelligenceModule.newsSentiment.settings.save(patch as never)
-    // A new model or switch only affects items judged after it; rescore the recent ones now so the
-    // card does not keep showing rule judgments until the next collection happens to run.
-    await enqueueIntelligencePipelineJobs(jobRuntime, [INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}, PIPELINE_JOB_IDENTITY).catch(() => undefined)
-    return result
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getDetail, async (payload) => {
-    const input = (payload ?? {}) as {
-      clusterId?: string
-      itemId?: string
-      aggregateId?: string
-      textMode?: 'translated' | 'original'
-    }
-    if (!input.clusterId && !input.itemId && !input.aggregateId) {
-      throw new Error('clusterId, itemId, or aggregateId is required.')
-    }
-    return getIntelligenceService(intelligenceModule).getDetail(input)
-  })
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getOperationsHealth, async () =>
-    getIntelligenceService(intelligenceModule).getOperationsHealth()
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.retryItemAssessment, async (payload) => {
-    const input = (payload ?? {}) as { itemId?: string }
-    if (!input.itemId?.trim()) {
-      throw new Error('itemId is required.')
-    }
-    return getIntelligenceService(intelligenceModule).retryItemAssessment({ itemId: input.itemId })
-  })
 }
 
 export function resetIntelligenceServiceForTests(): void {
