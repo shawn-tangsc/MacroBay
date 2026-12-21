@@ -402,6 +402,8 @@ export {
   marketStructurePriorityOf
 } from './macro-calendar/marketStructureSchedule'
 export { marketCalendarReadPolicy } from './application/calendarReadPolicy'
+export { createCalendarStandardWritePort } from './application/calendarStandardWritePort'
+export type { CalendarStandardWriteLayerReader, CalendarStandardWritePort } from './application/calendarStandardWritePort'
 export type { CalendarEventReminderWiring } from './macro-calendar/registerCalendarEventReminder'
 export { createDayTypeSourceReader, landedFilterReader, registerCalendarEventReminder } from './macro-calendar/registerCalendarEventReminder'
 export { areConsecutiveUsEquityTradingDays, isUsEquityTradingDay, lastCompletedUsSession, nextUsEquityTradingDay, previousUsEquityTradingDay, tradingDayDifferences, tradingSessionsBehind, usEquityCalendarDay, usEquityHoliday } from './macro-calendar/tradingDayCalendar'
