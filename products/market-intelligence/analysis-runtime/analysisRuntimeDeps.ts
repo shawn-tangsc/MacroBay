@@ -119,7 +119,7 @@ export type AnalysisRuntimeDeps = Readonly<{
    * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
    */
-  notifyAnalysisConclusion?: (notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<import('../notifications/analysisConclusionNotifier').AnalysisConclusionPushOutcome | void>
+  notifyAnalysisConclusion?: (notice: import('@capabilities/briefing').AnalysisConclusionNotice) => Promise<import('@capabilities/briefing').AnalysisConclusionPushOutcome | void>
   /**
    * 判读推送的门槛输入（用户 2026-12-13）：评分侧 GDELT 三字段的**只读读口**。
    * 库实例由装配根传进读口（`readNewsMagnitudeOf(store, {eventGroupId, itemId})`），这里只转手；

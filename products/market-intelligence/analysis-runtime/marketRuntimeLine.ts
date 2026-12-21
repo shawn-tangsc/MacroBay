@@ -7,7 +7,7 @@ import {
   sourceAgentIdOfRun as platformSourceAgentIdOfRun
 } from '@platform/ai/analysis-run/run/sourceAgent'
 import { MODULE_ZODIAC } from './analysisDshRoles'
-import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from '../notifications/analysisConclusionPush'
+import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from '@capabilities/briefing'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
 /** 一条推送是哪个角色发的：平台 `run/sourceAgent` 保留选择顺序，这里只注入产品角色表与模块归属表。 */
 function moduleAgentIdOf(moduleId: string): string | undefined {

@@ -795,7 +795,7 @@ describe('analysisOrchestrator', () => {
     })
 
     it('submits exactly once after a signal-triggered run is written', async () => {
-      const notifyAnalysisConclusion = vi.fn(async (_notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+      const notifyAnalysisConclusion = vi.fn(async (_notice: import('@capabilities/briefing').AnalysisConclusionNotice) => undefined)
       const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisRuntime({
         repository: createRepository({ getRun: () => runFixture('signal.open-interest.oi-liquidation-proxy') }),
@@ -824,7 +824,7 @@ describe('analysisOrchestrator', () => {
       // 判据改成原因码之后，同一条运行进推送判定。
       // 2026-12-01：夹具原来用 `severity-confirmed`，那是一条生产零写入的死码，已从表里清掉；
       // 这里换成仍在写、仍在表里的 `provider-surprise-confirmed`（同属日历线的「达门槛」）。
-      const notifyAnalysisConclusion = vi.fn(async (_notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+      const notifyAnalysisConclusion = vi.fn(async (_notice: import('@capabilities/briefing').AnalysisConclusionNotice) => undefined)
       const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisRuntime({
         repository: createRepository({ getRun: () => runFixture('calendar.refresh'), triggerReasonOf: () => 'provider-surprise-confirmed' }),
@@ -1489,7 +1489,7 @@ describe('analysisOrchestrator', () => {
       ] as const
       for (const row of historical) {
         for (const ledgerStillThere of [true, false]) {
-          const notifyAnalysisConclusion = vi.fn(async (_notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+          const notifyAnalysisConclusion = vi.fn(async (_notice: import('@capabilities/briefing').AnalysisConclusionNotice) => undefined)
           const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
           const orchestrator = createAnalysisRuntime({
             repository: createRepository({
@@ -1505,7 +1505,7 @@ describe('analysisOrchestrator', () => {
         }
       }
       for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us']) {
-        const notifyAnalysisConclusion = vi.fn(async (_notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+        const notifyAnalysisConclusion = vi.fn(async (_notice: import('@capabilities/briefing').AnalysisConclusionNotice) => undefined)
         const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
         const orchestrator = createAnalysisRuntime({
           repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), triggerReasonOf: () => reasonCode }),
@@ -1520,7 +1520,7 @@ describe('analysisOrchestrator', () => {
 
     it('stays silent for a manual run and for the daily-briefing path', async () => {
       for (const triggerKey of ['manual.refresh', 'manual.initial', 'calendar.refresh']) {
-        const notifyAnalysisConclusion = vi.fn(async (_notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+        const notifyAnalysisConclusion = vi.fn(async (_notice: import('@capabilities/briefing').AnalysisConclusionNotice) => undefined)
         const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
         const orchestrator = createAnalysisRuntime({
           repository: createRepository({ getRun: () => runFixture(triggerKey) }),
@@ -1536,7 +1536,7 @@ describe('analysisOrchestrator', () => {
     it('never pushes a run that failed on shape — those already have their own events', async () => {
       /* 2026-12-09 之后，**内容**对不上不再判失败（照发 + 标注，所以要推）；能不能推这条用例改用
          「形状错」来钉：空答案/缺段那种才是「没有可发布的内容」，那种不推。 */
-      const notifyAnalysisConclusion = vi.fn(async (_notice: import('../notifications/analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+      const notifyAnalysisConclusion = vi.fn(async (_notice: import('@capabilities/briefing').AnalysisConclusionNotice) => undefined)
       const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), directions: [] }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisRuntime({
         repository: createRepository({ getRun: () => runFixture('signal.open-interest.oi-liquidation-proxy') }),

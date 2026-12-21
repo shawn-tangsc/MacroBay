@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
-import { analysisConclusionPushEligible } from '../notifications/analysisConclusionPush'
+import { analysisConclusionPushEligible } from '@capabilities/briefing'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
 import { analysisSignificancePolicy } from '../analysis-runtime/analysisSignificanceGate'
 import { sessionProfileIdForRun } from '../analysis-runtime/analysisSessionProfiles'

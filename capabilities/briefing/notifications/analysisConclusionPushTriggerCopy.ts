@@ -2,7 +2,7 @@
  * 推送正文里那句「刚刚触发」的**文案与规则名**（服务端一份，推送专用）。
  *
  * 实现已迁入平台 `platform/ai/analysis-run/run/conclusionPushTriggerCopy`：平台只保留通用句子模板，
- * 规则名/读数名通过能力可读名词表（`readableNames` 形状）注入。本文件是产品侧绑定壳：
+ * 规则名/读数名通过能力可读名词表（`readableNames` 形状）注入。本文件是能力侧绑定：
  * - 规则名取能力公开规则名表（`marketStateRuleNames`、`triggerRuleNames`），并入 `readableNames.rule`；
  * - 读数名补充表（推送会念到的 `netFlowUsd` / `thresholdPct`）并入 `readableNames.value`；
  * - 同时合并各能力钩子 `readableNames` 槽位的词表，并构造由能力 `triggerKeys`/`triggerOrigin`

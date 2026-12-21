@@ -228,3 +228,38 @@ export * from './service/dailyBriefingSource'
 export * from './service/dailyBriefingSourceIssues'
 export * from './ipc/registerDailyBriefingIpc'
 export * from './ipc/registerDailyBriefingPeriodIpc'
+
+/* AI 分析结论推送的绑定/文案（§4.1.19 ④：从产品 notifications/ 迁入 briefing 能力）。 */
+export {
+  analysisConclusionPushBadgeKeyOf,
+  analysisConclusionPushBadges,
+  analysisConclusionPushEligible,
+  analysisConclusionPushPolicy,
+  bodyLanguageOf,
+  buildAnalysisConclusionBody,
+  buildAnalysisConclusionRequest,
+  conclusionPushBindings,
+  directionTerm,
+  firstSentenceLengthOf,
+  percentCountOf,
+  sessionOpenPushBodyBudget,
+  splitConclusionLines
+} from './notifications/analysisConclusionPush'
+export {
+  analysisConclusionPushTriggerCopy,
+  composePushTriggerSentence,
+  conclusionPushReadableNames,
+  conclusionPushTriggerLineOf,
+  conclusionPushTriggerOriginOf
+} from './notifications/analysisConclusionPushTriggerCopy'
+export { analysisPushDayOf, createAnalysisConclusionNotifier } from './notifications/analysisConclusionNotifier'
+export type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './notifications/analysisConclusionNotifier'
+export { createAnalysisConclusionManualSend } from './notifications/analysisConclusionManualSend'
+export type {
+  AnalysisConclusionManualSendDeps,
+  AnalysisConclusionSend,
+  AnalysisConclusionSendChannel,
+  AnalysisConclusionSendDelivery,
+  AnalysisConclusionSendInput,
+  AnalysisConclusionSendReceipt
+} from './notifications/analysisConclusionManualSend'

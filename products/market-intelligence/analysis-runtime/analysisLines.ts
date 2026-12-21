@@ -25,7 +25,7 @@ import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysis
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
-import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '../notifications/analysisConclusionNotifier'
+import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '@capabilities/briefing'
 import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'

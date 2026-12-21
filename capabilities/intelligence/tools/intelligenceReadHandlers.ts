@@ -10,7 +10,7 @@ import {
   selectLatestPublishedEntry,
   type BriefingSourceDeclaration,
   type MarketFactId
-} from '@capabilities/briefing'
+} from '@capabilities/briefing/browser'
 
 import type { IntelligenceTimelineRow, IntelligenceWorkspaceFilters } from '../application/intelligenceWorkspaceQueries'
 import type { NewsPolarity } from '../schema/newsSentiment'

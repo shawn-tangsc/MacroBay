@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import type { AnalysisRun, AnalysisSummary } from '@capabilities/briefing/browser'
-import { createAnalysisConclusionManualSend } from '../notifications/analysisConclusionManualSend'
+import { createAnalysisConclusionManualSend } from '@capabilities/briefing'
 
 /**
  * 「发送到频道」：读者点名发那一条。这里钉住三件事——
@@ -60,7 +60,8 @@ function harness(options: Readonly<{ run?: AnalysisRun; summary?: AnalysisSummar
       getSnapshot: () => ({ asOf })
     },
     submit,
-    now: () => clickAt
+    now: () => clickAt,
+    sourceAgentIdOfRun: () => undefined
   })
   return { send, submit }
 }
@@ -158,7 +159,7 @@ describe('sending one conclusion to the channel', () => {
   })
 
   it('never claims a send when the submit entry is not wired', async () => {
-    const send = createAnalysisConclusionManualSend({ repository: { getRun: () => run(), getSummaryForRun: () => summary() }, now: () => clickAt })
+    const send = createAnalysisConclusionManualSend({ repository: { getRun: () => run(), getSummaryForRun: () => summary() }, now: () => clickAt, sourceAgentIdOfRun: () => undefined })
     await expect(send({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ kind: 'rejected', reason: 'submit-unavailable' })
   })
 })

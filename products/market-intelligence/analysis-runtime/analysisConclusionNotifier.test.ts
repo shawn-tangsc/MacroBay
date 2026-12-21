@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
-import { createAnalysisConclusionNotifier } from '../notifications/analysisConclusionNotifier'
+import { createAnalysisConclusionNotifier } from '@capabilities/briefing'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
 
 /**

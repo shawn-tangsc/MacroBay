@@ -77,6 +77,16 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 - `briefingUiText.ts`：页面复用的一小段看板文案（方向词、利率概率两词、生成横幅文案/卯兔生肖名）。
 - `ui/page/briefingProductTextCompat.ts`：页面内兼容表与 `resolveProductTextKey`/`useProductTextKey`，只暴露日报页实际用到的上述三处。
 
+### `notifications/`
+
+- `events.ts`：`briefingNotificationEvents`（日报失败/完成、时区非法、分析失败与**分析结论**
+  `market-intelligence.analysis.conclusion` 的事件声明）。
+- `analysisConclusionPush.ts`（+ `analysisConclusionPushTriggerCopy.ts`）：AI 分析结论推送的
+  判定/正文绑定与触发句词表（原产品 `notifications/` 迁入）；平台 `analysis-run` 只留机制，
+  事件 id 取 `briefingIdentity`，规则/读数名并能力 `readableNames` 钩子。
+- `analysisConclusionNotifier.ts` / `analysisConclusionManualSend.ts`：自动推送与「发送到频道」的
+  出站绑定；`sourceAgentIdOfRun` 由调用方（产品装配）传入，能力不 import 产品。
+
 ### `settings/`
 
 日报设置面（S8 已落；组件只经 `ui/index.ts` 转出，不进根 `index.ts`）：

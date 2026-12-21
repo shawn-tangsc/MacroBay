@@ -24,7 +24,8 @@ import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDeps'
 import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
-import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../notifications/analysisConclusionManualSend'
+import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '@capabilities/briefing'
+import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
 import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
@@ -503,6 +504,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     sendConclusion: createAnalysisConclusionManualSend({
       repository,
       now,
+      sourceAgentIdOfRun: (run) => sourceAgentIdOfRun({ ...run, moduleId: run.moduleId as never }),
       ...(input.submitNotification === undefined ? {} : { submit: input.submitNotification })
     }),
     getSettings: settingsService.getSettings,

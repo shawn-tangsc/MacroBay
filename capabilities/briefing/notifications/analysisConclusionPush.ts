@@ -1,9 +1,8 @@
 /**
- * AI 分析结论推送（N12）判定层的产品绑定壳。
- *
- * 实现已迁入平台 `platform/ai/analysis-run/run/conclusionPush`：平台只保留判定/构造/排版机制，
- * 触发来源分类（能力 `triggerOrigin` 钩子）、可读名（能力 `readableNames` 钩子）、通知事件 id
- * 与推送文案/徽记由本文件注入。平台不 import 能力或产品。
+ * AI 分析结论推送（N12）判定层的绑定：平台 `platform/ai/analysis-run/run/conclusionPush` 只保留
+ * 判定/构造/排版机制；触发来源分类（能力 `triggerOrigin` 钩子）、可读名（能力 `readableNames` 钩子）、
+ * 通知事件 id（briefing 声明的 `analysis.conclusion`）与推送文案/徽记由本文件提供。
+ * 平台不 import 能力或产品。
  */
 import {
   analysisConclusionPushBadgeKeyOf as platformBadgeKeyOf,
@@ -26,7 +25,7 @@ import {
   type ConclusionPushRenderedCopy
 } from '@platform/ai/analysis-run/run/conclusionPush'
 import type { AnalysisConclusionDirection } from '@platform/ai/analysis-run/contracts/analysisOutput'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../catalogs/notificationEventKeys'
+import { BRIEFING_NOTIFICATION_EVENT_IDS } from '../contracts/briefingIdentity'
 import {
   conclusionPushReadableNames,
   conclusionPushTriggerLineOf,
@@ -93,7 +92,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
 
 /** 推送绑定：能力钩子（triggerOrigin/readableNames）、能力触发句、事件 id 与产品文案。 */
 export const conclusionPushBindings: ConclusionPushBindings = Object.freeze({
-  eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
+  eventTypeId: BRIEFING_NOTIFICATION_EVENT_IDS.analysisConclusion,
   triggerOriginOf: conclusionPushTriggerOriginOf,
   readableNames: conclusionPushReadableNames,
   triggerLineOf: conclusionPushTriggerLineOf,
