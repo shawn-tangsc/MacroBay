@@ -44,14 +44,14 @@ import { createBriefingPosterRuntimeWithWorkLog, createDailyBriefFactEnsure, cre
 import type { BriefingPeriodsEditor } from '@capabilities/briefing'
 import { createDailyBriefSessionLinkStore } from '@capabilities/briefing'
 import { createDailyBriefRunnerForRuntime } from '@capabilities/briefing'
-import { configureDshAuthors, registerDshAnalysisAuthorForRole } from '@platform/ai/analysis-run/run/dshAuthors'
+import { configureAnalysisAuthors, registerAnalysisAuthorForRole } from '@platform/ai/analysis-run/run/authors'
 import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../analysis-runtime/analysisDshRoles'
 import { analysisDshAllowedToolsFor } from '@capabilities/intelligence'
 import { buildDshAnalysisTaskMessages } from '../../analysis-runtime/analysisDshTaskMessage'
 import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
 import { createPolicyPathContextRead } from '@capabilities/macro-research'
 import { randomUUID } from 'node:crypto'
-import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
 import { resolveBriefingRunAllowedTools } from '@capabilities/briefing'
 import { createDailyBriefBackfillExecutor } from '@capabilities/briefing'
 import { createEtfHistoryAsOf } from '@capabilities/briefing'
@@ -389,18 +389,18 @@ export function getIntelligenceModule(
     // 已切模块：定时盘口由酉鸡写、日历发布与国债/利率路径由辰龙写、重点舆情由申猴写
     // （2026-12-07 补上；其余模块按顺序逐个登记，不批量切）。
     // 每个角色各一枚作者、各解各的运行时：登记点里写死一个触发键会让别的角色署错名（2026-12-06）。
-    configureDshAuthors({
+    configureAnalysisAuthors({
       roleForZodiacKey: dshAnalysisRoleForZodiacKey,
       roleForTrigger: dshAnalysisRoleForTrigger,
       allowedToolsFor: analysisDshAllowedToolsFor,
       buildTaskMessages: buildDshAnalysisTaskMessages
     })
     for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
-      registerDshAnalysisAuthorForRole({
+      registerAnalysisAuthorForRole({
         zodiacKey,
         timeoutMs: 600_000,
         resolveRuntime: async (role) => {
-          const runtime = await resolveDshRuntimeForRole(role.agentId)
+          const runtime = await resolveAnalysisAuthorRuntime(role.agentId)
           return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
         }
       })

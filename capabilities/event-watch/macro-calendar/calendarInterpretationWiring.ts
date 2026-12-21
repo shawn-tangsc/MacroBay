@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
-import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
 
 import type { MarketCalendarEvent } from '../contracts/marketCalendarEventContracts'
 import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
@@ -92,7 +92,7 @@ export type CalendarInterpretationWiringDeps = Readonly<{
 }>
 
 async function defaultResolveDshRuntime(): Promise<CalendarInterpretationDshRuntime | undefined> {
-  return resolveDshRuntimeForRole(eventWatchActorDeclaration.actorKey).catch(() => undefined)
+  return resolveAnalysisAuthorRuntime(eventWatchActorDeclaration.actorKey).catch(() => undefined)
 }
 
 export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretationWiringDeps): MacroCalendarInterpretationService {

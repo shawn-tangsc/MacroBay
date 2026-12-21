@@ -6,13 +6,13 @@
  * 装配入口不该被那条守卫误伤，也不该在 bootstrap 里散落留痕依赖。
  */
 import { configureAgentTurn } from '@platform/agent-hall/ai/agentTurn'
-import { createDshAgentTurnPort } from '@platform/agent-hall/ai/dshAgentTurnPort'
+import { createAgentTurnPort } from '@platform/agent-hall/ai/turnPort'
 
 import { agentRoles } from '../../../catalogs/agentRoleCatalog'
 
 /** 装配期注册一次（纯内存写）；现有运行逻辑不切、行为零变化。 */
 export function registerAnalysisAgentTurnPort(): void {
-  configureAgentTurn(createDshAgentTurnPort({
+  configureAgentTurn(createAgentTurnPort({
     roleKeyOf: (actorId) => agentRoles.find((entry) => entry.agentId === actorId)?.zodiacKey ?? actorId
   }))
 }

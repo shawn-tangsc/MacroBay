@@ -2,21 +2,21 @@
  * 产品侧 `AgentTurnPort` 适配器（设计 §9.7.2）：把现有 DSH 调用口接成殿的「AI 轮次端口」。
  *
  * 它只做两件事：把 `actorId` 折成 DSH 的角色键（`agentRoles.zodiacKey`），再调
- * `resolveDshRuntimeForRole` → `InvocationPort.invoke`（即 `invokeText` 那条口）。
+ * `resolveAnalysisAuthorRuntime` → `InvocationPort.invoke`（即 `invokeText` 那条口）。
  * **不写殿行、不留痕**——留痕归转发层（`runAgentTask`）与分段句柄，适配器只管把 AI 跑出来的
  * 文本/用量/失败原样交回去；错误也原样透出，由转发层映射成 fail/stop。
  */
 import type { AgentTurnPort, AgentTurnRequest, AgentTurnResult } from '@platform/agent-hall/ai/agentTurn'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
-import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
 
-/** 与 `DshAnalysisRuntime` 同形，便于用例注入假运行时。 */
-export type DshAgentTurnRuntime = Readonly<{ port: InvocationPort; botId: string }>
+/** 与 `AnalysisInvocationRuntime` 同形，便于用例注入假运行时。 */
+export type AgentTurnRuntime = Readonly<{ port: InvocationPort; botId: string }>
 
-export type DshAgentTurnPortDeps = Readonly<{
-  /** 缺省走平台真实入口 `resolveDshRuntimeForRole`；用例替换它来验证转发。 */
-  resolveRuntime?: (roleKey: string) => Promise<DshAgentTurnRuntime | undefined>
+export type AgentTurnPortDeps = Readonly<{
+  /** 缺省走平台真实入口 `resolveAnalysisAuthorRuntime`；用例替换它来验证转发。 */
+  resolveRuntime?: (roleKey: string) => Promise<AgentTurnRuntime | undefined>
   /** 执行者 actorId → 角色键；缺省按 actorId 原值。 */
   roleKeyOf?: (actorId: string) => string
   /** 一次轮次的超时（缺省与 DSH 作者同一档：10 分钟）。 */
@@ -26,8 +26,8 @@ export type DshAgentTurnPortDeps = Readonly<{
 
 const DEFAULT_TIMEOUT_MS = 600_000
 
-export function createDshAgentTurnPort(deps: DshAgentTurnPortDeps = {}): AgentTurnPort {
-  const resolveRuntime = deps.resolveRuntime ?? ((roleKey: string) => resolveDshRuntimeForRole(roleKey))
+export function createAgentTurnPort(deps: AgentTurnPortDeps = {}): AgentTurnPort {
+  const resolveRuntime = deps.resolveRuntime ?? ((roleKey: string) => resolveAnalysisAuthorRuntime(roleKey))
   const roleKeyOf = deps.roleKeyOf ?? ((actorId: string) => actorId)
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const now = deps.now ?? (() => Date.now())

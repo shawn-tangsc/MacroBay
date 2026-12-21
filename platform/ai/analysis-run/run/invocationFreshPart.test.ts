@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { FreshPartOutcome } from '@platform/ai/agent/capabilities/invocation'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
-import { createDshAnalysisInvocation } from './dshInvocation'
+import { createAnalysisInvocation } from './invocation'
 import {
   beginNewsAnalysisRun,
   endNewsAnalysisRun,
@@ -35,7 +35,7 @@ function harness(input: {
       runId: 'run-1', replayed: false, mode: 'terminal' as const, fieldNames: []
     }
   })
-  const author = createDshAnalysisInvocation({
+  const author = createAnalysisInvocation({
     resolveRuntime: async () => ({ botId: 'session-monkey', port: { startFreshPart, invoke } as never }),
     timeoutMs: 1_000,
     buildTaskMessages: () => [],

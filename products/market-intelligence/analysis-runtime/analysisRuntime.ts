@@ -37,7 +37,7 @@ import { createRunActivity } from '@platform/ai/analysis-run/run/activity'
 import { workLogActorForTrigger } from '../store/workLogWritePoints'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
 import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
-import { dshAnalysisAuthorFor } from '@platform/ai/analysis-run/run/dshAuthors'
+import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
 import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
@@ -57,7 +57,7 @@ import {
   promptInputForHooks,
   validationResultForLine
 } from './analysisHooksAssembly'
-import { buildDshAuthorMessages } from '@platform/ai/analysis-run/run/dshAuthorMessages'
+import { buildAuthorMessages } from '@platform/ai/analysis-run/run/authorMessages'
 
 export { createProductAnalysisHookRegistry }
 
@@ -94,7 +94,7 @@ export function createAnalysisRuntime(
   const ports: AnalysisRunEnginePorts = {
     repository: deps.repository,
     invoke: deps.structuredModelInvocation,
-    authorFor: (run) => deps.authorInvocationFor?.(run) ?? dshAnalysisAuthorFor(run),
+    authorFor: (run) => deps.authorInvocationFor?.(run) ?? analysisAuthorFor(run),
     now: deps.now,
     timeZone: deps.timeZone,
     ...(deps.getLanguage === undefined ? {} : { getLanguage: deps.getLanguage }),
@@ -228,7 +228,7 @@ export function createAnalysisRuntime(
     async buildMessages(input) {
       const runRecord = input.run as AnalysisRun
       const { frozen, context, authorInvocation } = input
-      const dshMessages = buildDshAuthorMessages({
+      const dshMessages = buildAuthorMessages({
         runRecord, frozen, context, deps,
         authorInvocation: authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined,
         roleForTrigger: dshAnalysisRoleForTrigger, previousSessionOf

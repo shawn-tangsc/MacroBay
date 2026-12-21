@@ -5,10 +5,10 @@ import { marketAnalysisDirectionCopy } from '@platform/ai/analysis-run/prompt/di
 import { analysisOutputValidationPolicy } from '@capabilities/shared-contracts'
 import { TOP_LEVEL_SIBLING_RULE } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import {
-  buildDshTaskMessage,
-  type DshAnalysisTask,
-  type DshAnalysisTaskMessageInput
-} from '@platform/ai/analysis-run/prompt/dshTaskMessage'
+  buildAnalysisTaskMessage,
+  type AnalysisTask,
+  type AnalysisTaskMessageInput
+} from '@platform/ai/analysis-run/prompt/taskMessage'
 import { buildNewsDshAnalysisTaskMessage } from '@capabilities/intelligence'
 
 /** 产出字段结构示例的公共策略：语言无关契约来自 shared-contracts，中文方向话术来自平台。 */
@@ -20,13 +20,13 @@ const dshTaskPromptSchemaPolicy = Object.freeze({
 /**
  * 发给生肖 bot 的任务消息（产品绑定壳）。
  *
- * 通用消息外壳在平台 `prompt/dshTaskMessage`；舆情档的新闻专用内容归 intelligence 能力的
+ * 通用消息外壳在平台 `prompt/taskMessage`；舆情档的新闻专用内容归 intelligence 能力的
  * `buildNewsDshAnalysisTaskMessage`；这里只保留市场档的领域契约文案与角色分派。
  * 人设与写法不在这里（归 bot 自己的 SKILL.md），也没有系统消息。
  */
-export type { DshAnalysisTask } from '@platform/ai/analysis-run/prompt/dshTaskMessage'
+export type { AnalysisTask } from '@platform/ai/analysis-run/prompt/taskMessage'
 
-export function buildDshAnalysisTaskMessages(input: DshAnalysisTaskMessageInput): readonly StructuredModelMessage[] {
+export function buildDshAnalysisTaskMessages(input: AnalysisTaskMessageInput): readonly StructuredModelMessage[] {
   const { task } = input
   if (task.role === 'news-sentiment') return buildNewsDshAnalysisTaskMessage(input)
   const bodyLines = [
@@ -60,7 +60,7 @@ export function buildDshAnalysisTaskMessages(input: DshAnalysisTaskMessageInput)
         JSON.stringify(input.previousSession.readings, null, 0)
       ])
   ]
-  return buildDshTaskMessage({
+  return buildAnalysisTaskMessage({
     task,
     bodyLines,
     evidence: { asOf: task.asOf, facts: input.facts, evidenceRefs: input.evidenceRefs }

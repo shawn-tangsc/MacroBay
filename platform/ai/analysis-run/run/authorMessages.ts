@@ -2,13 +2,13 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import type { EvidenceSnapshot } from '../contracts/analysisEvidence'
 import type { AnalysisRun } from '../contracts/analysisRun'
-import type { DshAnalysisRole } from './dshRole'
+import type { AnalysisAuthorRole } from './role'
 
 /**
  * DSH 生肖作者的任务消息：平台只负责把当前运行、冻结证据与上下文拼成作者任务。
  * 角色解析与「上一个盘口」读取由装配方注入（平台不认识具体生肖或行情领域）。
  */
-export type DshAuthorMessagesInput = Readonly<{
+export type AnalysisAuthorMessagesInput = Readonly<{
   runRecord: AnalysisRun
   authorInvocation?: { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined
   frozen: Readonly<{
@@ -26,7 +26,7 @@ export type DshAuthorMessagesInput = Readonly<{
     }>
     timeZone: () => string
   }>
-  roleForTrigger: (triggerKey: string | undefined, moduleId?: string | null) => DshAnalysisRole | undefined
+  roleForTrigger: (triggerKey: string | undefined, moduleId?: string | null) => AnalysisAuthorRole | undefined
   previousSessionOf?: (
     current: Readonly<{ id: string; triggerKey: string; queuedAt: string; moduleId?: string | null }>,
     runs: readonly AnalysisRun[],
@@ -37,8 +37,8 @@ export type DshAuthorMessagesInput = Readonly<{
   ) => Readonly<{ triggerKey: string; asOf: string; readings: readonly unknown[] }> | undefined
 }>
 
-export function buildDshAuthorMessages(
-  input: DshAuthorMessagesInput
+export function buildAuthorMessages(
+  input: AnalysisAuthorMessagesInput
 ): readonly StructuredModelMessage[] | undefined {
   const dshMessages = input.authorInvocation?.buildMessages
   if (dshMessages === undefined) return undefined

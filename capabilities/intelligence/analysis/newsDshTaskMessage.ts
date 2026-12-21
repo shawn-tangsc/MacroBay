@@ -1,6 +1,6 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AgentFact } from '@platform/ai/analysis-run/contracts/analysisEvidence'
-import { buildDshTaskMessage, type DshAnalysisTaskMessageInput } from '@platform/ai/analysis-run/prompt/dshTaskMessage'
+import { buildAnalysisTaskMessage, type AnalysisTaskMessageInput } from '@platform/ai/analysis-run/prompt/taskMessage'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import type { AnalysisDomain } from '@capabilities/shared-contracts'
 
@@ -15,10 +15,10 @@ import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } 
  * 舆情档（申猴）DSH 任务消息的内容：新闻线单发契约 + 五段顺序 + 身份行规则。
  *
  * 从产品 `analysis/analysisDshTaskMessage.ts` 的新闻分支迁入能力包；通用消息外壳在
- * `@platform/ai/analysis-run/prompt/dshTaskMessage`。人设仍归 bot 自己的 SKILL.md，这里没有系统消息。
+ * `@platform/ai/analysis-run/prompt/taskMessage`。人设仍归 bot 自己的 SKILL.md，这里没有系统消息。
  */
 export function buildNewsDshAnalysisTaskMessage(
-  input: DshAnalysisTaskMessageInput
+  input: AnalysisTaskMessageInput
 ): readonly StructuredModelMessage[] {
   const { task } = input
   const allFacts = input.facts as readonly AgentFact<AnalysisDomain>[]
@@ -95,7 +95,7 @@ export function buildNewsDshAnalysisTaskMessage(
     newsInterpretationShapeRule(task.language),
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules])
   ]
-  const content = buildDshTaskMessage({
+  const content = buildAnalysisTaskMessage({
     task,
     bodyLines,
     evidence: {

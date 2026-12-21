@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildDshTaskMessage } from './dshTaskMessage'
+import { buildAnalysisTaskMessage } from './taskMessage'
 
 describe('platform DSH task message shell', () => {
   it('renders the task header, injected contract body, and frozen evidence without a system message', () => {
-    const messages = buildDshTaskMessage({
+    const messages = buildAnalysisTaskMessage({
       task: { role: 'role-a', slot: 'asia', asOf: '2026-01-01T00:00:00.000Z', dataCutoff: '2026-01-01T00:00:00.000Z', language: 'zh-CN', trigger: 'trigger-a' },
       bodyLines: ['## 你要交什么', '契约一句。', '', '第二段。'],
       evidence: { asOf: '2026-01-01T00:00:00.000Z', facts: [], evidenceRefs: [] }

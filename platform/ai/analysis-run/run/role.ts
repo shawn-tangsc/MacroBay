@@ -9,16 +9,16 @@ import type { CapabilityAnalysisRoleProjectionEntry } from '../contracts/analysi
  * 保留的旧规则：一个能力的全部精确触发键都落在自己 `signal.<moduleId>.` 命名空间里时，
  * 该能力只认这些精确键，不从 moduleId 做泛化信号前缀推断（宏观研究 `ust-rates` 的旧规则）。
  */
-export type DshAnalysisRole = Readonly<{ zodiacKey: string; agentId: string; skillIds?: readonly string[] }>
+export type AnalysisAuthorRole = Readonly<{ zodiacKey: string; agentId: string; skillIds?: readonly string[] }>
 
-export type AnalysisDshRoleCatalogEntry = Readonly<{
+export type AnalysisRoleCatalogEntry = Readonly<{
   zodiacKey: string
   agentId: string
   skillIds: readonly string[]
 }>
 
-export type AnalysisDshRoleResolverInput = Readonly<{
-  roles: readonly AnalysisDshRoleCatalogEntry[]
+export type AnalysisRoleResolverInput = Readonly<{
+  roles: readonly AnalysisRoleCatalogEntry[]
   projection: readonly CapabilityAnalysisRoleProjectionEntry[]
   /**
    * 这些 moduleId 在解析带 moduleId 的触发时优先于 `signal.<moduleId>.*` 泛化前缀
@@ -27,16 +27,16 @@ export type AnalysisDshRoleResolverInput = Readonly<{
   moduleBeforeSignal?: readonly string[]
 }>
 
-export type AnalysisDshRoleResolver = Readonly<{
+export type AnalysisRoleResolver = Readonly<{
   /** 已切到生肖 bot 的档位（按角色表生肖序）。 */
   authorZodiacKeys: readonly string[]
   /** 模块 id → 写着落款的生肖。 */
   moduleZodiac: Readonly<Record<string, string>>
-  roleForZodiacKey: (zodiacKey: string) => DshAnalysisRole | undefined
-  roleForTrigger: (triggerKey: string | undefined, moduleId?: string | null) => DshAnalysisRole | undefined
+  roleForZodiacKey: (zodiacKey: string) => AnalysisAuthorRole | undefined
+  roleForTrigger: (triggerKey: string | undefined, moduleId?: string | null) => AnalysisAuthorRole | undefined
 }>
 
-export function createAnalysisDshRoleResolver(input: AnalysisDshRoleResolverInput): AnalysisDshRoleResolver {
+export function createAnalysisRoleResolver(input: AnalysisRoleResolverInput): AnalysisRoleResolver {
   const { roles, projection } = input
   const moduleBeforeSignal = new Set(input.moduleBeforeSignal ?? [])
   const projectRoleKey = (entry: CapabilityAnalysisRoleProjectionEntry): string | undefined =>
@@ -80,7 +80,7 @@ export function createAnalysisDshRoleResolver(input: AnalysisDshRoleResolverInpu
   )
   const roleByZodiacKey = new Map(roles.map((role) => [role.zodiacKey, role]))
 
-  const roleOf = (zodiacKey: string): DshAnalysisRole | undefined => {
+  const roleOf = (zodiacKey: string): AnalysisAuthorRole | undefined => {
     const role = roleByZodiacKey.get(zodiacKey)
     if (role === undefined) return undefined
     return {
@@ -93,7 +93,7 @@ export function createAnalysisDshRoleResolver(input: AnalysisDshRoleResolverInpu
   const roleForTrigger = (
     triggerKey: string | undefined,
     moduleId?: string | null
-  ): DshAnalysisRole | undefined => {
+  ): AnalysisAuthorRole | undefined => {
     if (triggerKey === undefined) return undefined
     const key = triggerKey.trim()
     if (key === '') return undefined

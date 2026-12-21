@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAnalysisDshRoleResolver } from './dshRole'
+import { createAnalysisRoleResolver } from './role'
 
 const roles = [
   { zodiacKey: 'rooster', agentId: 'agent-rooster', skillIds: ['skill-rooster'] },
@@ -44,7 +44,7 @@ const projection = [
 ]
 
 describe('platform dsh role resolver', () => {
-  const resolver = createAnalysisDshRoleResolver({ roles, projection, moduleBeforeSignal: ['calendar'] })
+  const resolver = createAnalysisRoleResolver({ roles, projection, moduleBeforeSignal: ['calendar'] })
 
   it('routes session open and reader manual runs to the scheduled-open role', () => {
     for (const key of ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open', 'manual.refresh', 'manual.initial']) {

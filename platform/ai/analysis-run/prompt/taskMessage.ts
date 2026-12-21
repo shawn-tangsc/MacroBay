@@ -7,7 +7,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
  * 也不生成系统消息。各角色的契约正文由能力/装配注入（市场那份在产品装配、新闻在 intelligence，
  * 平台不 import 能力、不内置任何领域文案）。
  */
-export type DshAnalysisTask = Readonly<{
+export type AnalysisTask = Readonly<{
   /** 哪一档（与 agentRoles 的 zodiacKey 同一套）。 */
   role: string
   /** 盘口是哪个开盘（asia/europe/us）；别的档没有。 */
@@ -21,8 +21,8 @@ export type DshAnalysisTask = Readonly<{
   trigger: string
 }>
 
-export type DshAnalysisTaskMessageInput = Readonly<{
-  task: DshAnalysisTask
+export type AnalysisTaskMessageInput = Readonly<{
+  task: AnalysisTask
   facts: readonly unknown[]
   evidenceRefs: readonly unknown[]
   taskRules?: readonly string[]
@@ -40,10 +40,10 @@ export type DshAnalysisTaskMessageInput = Readonly<{
   }>
 }>
 
-export type DshTaskMessageRenderer = (input: DshAnalysisTaskMessageInput) => readonly StructuredModelMessage[]
+export type AnalysisTaskMessageRenderer = (input: AnalysisTaskMessageInput) => readonly StructuredModelMessage[]
 
-export function buildDshTaskMessage(input: Readonly<{
-  task: DshAnalysisTask
+export function buildAnalysisTaskMessage(input: Readonly<{
+  task: AnalysisTask
   /** 契约与写法正文：从「## 你要交什么」开始到证据段之前（内部空行原样保留，shell 负责与证据段之间的空行）。 */
   bodyLines: readonly string[]
   /** 本次运行的冻结证据载荷（已按该档口径切片/句柄化）。 */

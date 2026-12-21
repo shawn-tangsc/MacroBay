@@ -1,22 +1,22 @@
 import { agentRoles } from '../catalogs/agentRoleCatalog'
 import { capabilityAnalysisRoleProjection } from '@capabilities/generated/capabilityAnalysisRoleProjection'
 import {
-  createAnalysisDshRoleResolver
-} from '@platform/ai/analysis-run/run/dshRole'
+  createAnalysisRoleResolver
+} from '@platform/ai/analysis-run/run/role'
 
 /**
  * 分析运行的生肖作者解析（产品绑定壳）。
  *
- * 解析机制在平台 `run/dshRole`：平台按能力声明（生成的角色/触发投影）解析，不认识任何角色；
+ * 解析机制在平台 `run/role`：平台按能力声明（生成的角色/触发投影）解析，不认识任何角色；
  * 这里只负责把产品角色目录与能力投影注入，并按旧口径把日历发布模块置于信号前缀之前。
  */
-const resolver = createAnalysisDshRoleResolver({
+const resolver = createAnalysisRoleResolver({
   roles: agentRoles,
   projection: capabilityAnalysisRoleProjection,
   moduleBeforeSignal: ['macro-calendar']
 })
 
-export type { DshAnalysisRole } from '@platform/ai/analysis-run/run/dshRole'
+export type { AnalysisAuthorRole } from '@platform/ai/analysis-run/run/role'
 
 /** 已经切到生肖 bot 的档位（按角色表生肖序；装配处照这张表逐个登记，守卫按 SET 派生断言）。 */
 export const DSH_AUTHOR_ZODIAC_KEYS = resolver.authorZodiacKeys

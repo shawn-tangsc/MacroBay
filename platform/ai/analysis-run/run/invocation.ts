@@ -21,14 +21,14 @@ import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
  * 3. 正文必须是 JSON：`invalid-json` 原样交给现有修复环，不当成成功。
  */
 /** 给生肖 bot 的任务消息输入（编排器按这次运行填）。 */
-export type DshTaskMessageInput = Readonly<{
+export type AnalysisInvocationTaskMessageInput = Readonly<{
   task: Readonly<{ role: string; slot?: string; asOf: string; dataCutoff?: string; language: 'zh-CN' | 'en-US'; trigger: string }>
   facts: readonly unknown[]
   evidenceRefs: readonly unknown[]
   taskRules?: readonly string[]
 }>
 
-export type DshAnalysisInvocation = Readonly<{
+export type AnalysisInvocation = Readonly<{
   invoke: <TOutput>(request: StructuredModelTaskRequest<TOutput>) => Promise<StructuredModelTaskResult<TOutput>>
   /** 纯文本调用（2026-12-09 热点逐问用）：与 invoke 共用模型解析/超时/取消，只回原文。 */
   invokeText: (request: Readonly<{
@@ -44,7 +44,7 @@ export type DshAnalysisInvocation = Readonly<{
    * 这一次的**任务消息**：只有任务、冻结核据与输出契约，**没有产品侧人设/导读**
    * （人设归 bot 自己的 SKILL.md，用户 2026-12-06）。编排器优先用它替代 `line.buildMessages`。
    */
-  buildMessages: (input: DshTaskMessageInput) => StructuredModelMessage[]
+  buildMessages: (input: AnalysisInvocationTaskMessageInput) => StructuredModelMessage[]
   /**
    * 把**一次工作**整段放进该 bot 的会话车道（2026-12-09 裁定 §H）：
    * 同一 DSH 会话一次只跑一件工作，跨会话互不阻塞。多问链必须走这里，
@@ -53,22 +53,22 @@ export type DshAnalysisInvocation = Readonly<{
   runInConversationLane: <T>(workKey: string, task: () => Promise<T>) => Promise<T>
 }>
 
-export type DshAnalysisRuntime = Readonly<{ port: InvocationPort; botId: string }>
+export type AnalysisInvocationRuntime = Readonly<{ port: InvocationPort; botId: string }>
 
 const PROVIDER_ID = 'dsh'
 
 /** 一份请求变成**一条**给 bot 的消息：系统规则在上，实测数据在下（bot 端不需要多轮历史）。 */
-export function dshPromptOf(messages: readonly StructuredModelMessage[]): string {
+export function analysisPromptOf(messages: readonly StructuredModelMessage[]): string {
   return messages.map((message) => message.content).join('\n\n')
 }
 
-export function createDshAnalysisInvocation(deps: Readonly<{
-  resolveRuntime: () => Promise<DshAnalysisRuntime | undefined>
+export function createAnalysisInvocation(deps: Readonly<{
+  resolveRuntime: () => Promise<AnalysisInvocationRuntime | undefined>
   timeoutMs: number
   /**
    * 任务消息拼装（题面与输出契约归能力/产品）：平台只调用，不认识具体档位的提示词。
    */
-  buildTaskMessages: (input: DshTaskMessageInput) => readonly StructuredModelMessage[]
+  buildTaskMessages: (input: AnalysisInvocationTaskMessageInput) => readonly StructuredModelMessage[]
   /**
    * 这条分析档允许自动放行的工具（缺省不传＝沿用该 bot 自己那套，行为一字不变）。
    * 名单由 `analysisDshAllowedTools.ts` 一处决定：今天只有宏观那档（辰龙）拿到联网两件。
@@ -80,7 +80,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
    */
   freshPartBeforeRun?: boolean
   now?: () => number
-}>): DshAnalysisInvocation {
+}>): AnalysisInvocation {
   const now = deps.now ?? (() => Date.now())
   // 同一次运行会有首轮、修复轮：幂等键带上轮次，重试同一轮才命中同一个 key。
   const turns = new Map<string, number>()
@@ -147,7 +147,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
    * 成功/忙/失败/被别的链占着都只记一行 `MI_DSH_FRESH_PART`，然后照常跑这一单。
    * 2 秒上界：换段是附加动作，绝不能让第一问替它等（2026-12-07 那次白等超时的教训）。
    */
-  const ensureFreshPartBeforeRun = async (taskId: string, runtime: DshAnalysisRuntime): Promise<void> => {
+  const ensureFreshPartBeforeRun = async (taskId: string, runtime: AnalysisInvocationRuntime): Promise<void> => {
     if (deps.freshPartBeforeRun !== true) return
     const runKey = runKeyOf(taskId)
     const claim = claimFreshPartForNewsRun(runKey)
@@ -212,7 +212,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
         botId: runtime.botId,
         // 换段已在本次 task 的第一次调用前做过；这里只发消息，四问中途不再换。
         idempotencyKey: `text:${request.taskId}:${request.messages.length}:${startedAt}`,
-        text: dshPromptOf(request.messages as StructuredModelMessage[]),
+        text: analysisPromptOf(request.messages as StructuredModelMessage[]),
         timeoutMs: request.timeoutMs ?? deps.timeoutMs,
         ...(deps.allowedTools === undefined ? {} : { allowedTools: deps.allowedTools }),
         ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })
@@ -260,7 +260,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   }
 
   return Object.freeze({
-    buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...deps.buildTaskMessages(input)],
+    buildMessages: (input: AnalysisInvocationTaskMessageInput): StructuredModelMessage[] => [...deps.buildTaskMessages(input)],
     invokeText: sendText,
     runInConversationLane,
     invoke: async <TOutput>(request: StructuredModelTaskRequest<TOutput>): Promise<StructuredModelTaskResult<TOutput>> => {
@@ -276,7 +276,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
           botId: runtime.botId,
           // 换段已在本次 task 的第一次调用前做过；这里只发消息，四轮中途不再换。
           idempotencyKey: `analysis:${request.taskId}:${turn}`,
-          text: dshPromptOf(request.messages),
+          text: analysisPromptOf(request.messages),
           timeoutMs: deps.timeoutMs,
           ...(deps.allowedTools === undefined ? {} : { allowedTools: deps.allowedTools }),
           ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })

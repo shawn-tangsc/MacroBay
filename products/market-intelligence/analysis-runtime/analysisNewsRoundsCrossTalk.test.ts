@@ -46,7 +46,7 @@ vi.mock('@capabilities/intelligence/analysis/newsInterpretationRoundsRun', () =>
   }
 }))
 
-import { createDshAnalysisInvocation } from '@platform/ai/analysis-run/run/dshInvocation'
+import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
@@ -132,7 +132,7 @@ afterEach(() => {
 describe('新闻多问链走会话车道', () => {
   it('同一条会话上两单并发：每一单的四问连续，回答只含本条新闻', async () => {
     const session = fakeSession()
-    const author = createDshAnalysisInvocation({
+    const author = createAnalysisInvocation({
       resolveRuntime: async () => ({
         botId: 'session-monkey',
         port: { invoke: session.invoke } as never

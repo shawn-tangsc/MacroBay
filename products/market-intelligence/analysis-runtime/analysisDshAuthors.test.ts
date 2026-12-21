@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { configureDshAuthors, dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from '@platform/ai/analysis-run/run/dshAuthors'
+import { configureAnalysisAuthors, analysisAuthorFor, registerAnalysisAuthor, registerAnalysisAuthorForRole, resetAnalysisAuthors } from '@platform/ai/analysis-run/run/authors'
 import { DSH_AUTHOR_ZODIAC_KEYS, MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
 import { analysisDshAllowedToolsFor } from '@capabilities/intelligence'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
 
 beforeEach(() => {
-  configureDshAuthors({
+  configureAnalysisAuthors({
     roleForZodiacKey: dshAnalysisRoleForZodiacKey,
     roleForTrigger: dshAnalysisRoleForTrigger,
     allowedToolsFor: analysisDshAllowedToolsFor,
@@ -17,19 +17,19 @@ beforeEach(() => {
 
 /** 只有登记过的触发键族才换作者；没登记的模块必须回到产品侧，不猜。 */
 describe('分析作者的登记点', () => {
-  beforeEach(() => resetDshAnalysisAuthors())
+  beforeEach(() => resetAnalysisAuthors())
 
   it('routes only the registered trigger family to the DSH author', () => {
     const author = { invoke: vi.fn() }
-    registerDshAnalysisAuthor({ matches: (run) => (run.triggerKey ?? '').startsWith('schedule.'), author })
-    expect(dshAnalysisAuthorFor({ triggerKey: 'schedule.asia.open' })).toBe(author)
-    expect(dshAnalysisAuthorFor({ triggerKey: 'schedule.europe.open' })).toBe(author)
-    expect(dshAnalysisAuthorFor({ triggerKey: 'signal.market-state.x' })).toBeUndefined()
-    expect(dshAnalysisAuthorFor({})).toBeUndefined()
+    registerAnalysisAuthor({ matches: (run) => (run.triggerKey ?? '').startsWith('schedule.'), author })
+    expect(analysisAuthorFor({ triggerKey: 'schedule.asia.open' })).toBe(author)
+    expect(analysisAuthorFor({ triggerKey: 'schedule.europe.open' })).toBe(author)
+    expect(analysisAuthorFor({ triggerKey: 'signal.market-state.x' })).toBeUndefined()
+    expect(analysisAuthorFor({})).toBeUndefined()
   })
 
   it('keeps the product-side author when nothing is registered', () => {
-    expect(dshAnalysisAuthorFor({ triggerKey: 'schedule.asia.open' })).toBeUndefined()
+    expect(analysisAuthorFor({ triggerKey: 'schedule.asia.open' })).toBeUndefined()
   })
 })
 
@@ -38,12 +38,12 @@ describe('分析作者的登记点', () => {
  * 于是一条 `signal.ust-rates.*` 的运行会被酉鸡的 bot 写、署酉鸡的名）。
  */
 describe('按角色登记作者', () => {
-  beforeEach(() => resetDshAnalysisAuthors())
+  beforeEach(() => resetAnalysisAuthors())
   afterEach(() => { vi.unstubAllEnvs(); resetNewsRunContextForTest() })
 
   it('gives each role its own runtime instead of the rooster session', async () => {
     const seen: string[] = []
-    registerDshAnalysisAuthorForRole({
+    registerAnalysisAuthorForRole({
       zodiacKey: 'macro-calendar',
       timeoutMs: 1_000,
       resolveRuntime: async (role) => {
@@ -62,7 +62,7 @@ describe('按角色登记作者', () => {
         }
       }
     })
-    const author = dshAnalysisAuthorFor({ triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates' })
+    const author = analysisAuthorFor({ triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates' })
     expect(author).toBeDefined()
     await (author as unknown as {
       invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<unknown>
@@ -83,12 +83,12 @@ describe('按角色登记作者', () => {
         }))
       }
     })
-    registerDshAnalysisAuthorForRole({ zodiacKey: 'news-sentiment', timeoutMs: 1_000, resolveRuntime: async () => runtimeOf(fresh.news) })
-    registerDshAnalysisAuthorForRole({ zodiacKey: 'scheduledOpen', timeoutMs: 1_000, resolveRuntime: async () => runtimeOf(fresh.scheduled) })
-    const news = dshAnalysisAuthorFor({ triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' }) as unknown as {
+    registerAnalysisAuthorForRole({ zodiacKey: 'news-sentiment', timeoutMs: 1_000, resolveRuntime: async () => runtimeOf(fresh.news) })
+    registerAnalysisAuthorForRole({ zodiacKey: 'scheduledOpen', timeoutMs: 1_000, resolveRuntime: async () => runtimeOf(fresh.scheduled) })
+    const news = analysisAuthorFor({ triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' }) as unknown as {
       invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<unknown>
     }
-    const scheduled = dshAnalysisAuthorFor({ triggerKey: 'schedule.asia.open', moduleId: undefined }) as unknown as {
+    const scheduled = analysisAuthorFor({ triggerKey: 'schedule.asia.open', moduleId: undefined }) as unknown as {
       invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<unknown>
     }
 
@@ -104,12 +104,12 @@ describe('按角色登记作者', () => {
   })
 
   it('registers nothing for a role key the role table does not know', () => {
-    registerDshAnalysisAuthorForRole({
+    registerAnalysisAuthorForRole({
       zodiacKey: 'not-a-role',
       timeoutMs: 1_000,
       resolveRuntime: async () => undefined
     })
-    expect(dshAnalysisAuthorFor({ triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates' })).toBeUndefined()
+    expect(analysisAuthorFor({ triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates' })).toBeUndefined()
   })
 })
 
@@ -165,12 +165,12 @@ describe('已切的生肖档位', () => {
 
   /**
    * 真机那一枪的回归：按这张表逐个登记后，**每个模块的运行时都必须找得到作者**。
-   * 少登记一档时 `dshAnalysisAuthorFor` 返回 undefined，读者看到的就是那句
+   * 少登记一档时 `analysisAuthorFor` 返回 undefined，读者看到的就是那句
    * 「调用通路没接上」——所以这里断的是「有没有作者」，不是「登记循环跑过」。
    */
   it('never lets a module run fall back to the product-side author', async () => {
     for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
-      registerDshAnalysisAuthorForRole({
+      registerAnalysisAuthorForRole({
         zodiacKey,
         timeoutMs: 1_000,
         resolveRuntime: async (role) => ({
@@ -199,7 +199,7 @@ describe('已切的生肖档位', () => {
       { triggerKey: 'manual.refresh', moduleId: undefined }
     ] as const
     for (const run of runs) {
-      const author = dshAnalysisAuthorFor(run) as unknown as {
+      const author = analysisAuthorFor(run) as unknown as {
         invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<{ ok: boolean; text?: string }>
       } | undefined
       expect(author, run.triggerKey).toBeDefined()
