@@ -35,7 +35,8 @@ import { chainSourceToggle } from '@capabilities/data-sources'
 import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
-import { configureDataSourcesServicePorts, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { configureDataSourcesServicePorts, configureDataSourcesRuntime, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
@@ -471,6 +472,18 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       await zeroXRouterSchedule.syncSchedule()
       await narwhalCalendarAssembly.syncSchedule()
     }
+  })
+  configureDataSourcesRuntime({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    dataDir: getIntelligenceProductDataDir(),
+    ipc: { register: auditedRegister },
+    readPorts: Object.freeze({
+      get: <T = unknown>(capabilityId: string): T | undefined => (
+        capabilityId === 'event-watch'
+          ? { calendarOfficialFeeds: calendarOfficialFeedsProjectionPort() } as T
+          : undefined
+      )
+    })
   })
   registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService({
     transportPolicy: {
