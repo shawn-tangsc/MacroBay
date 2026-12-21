@@ -17,7 +17,6 @@ import {
   type PersistedNewsItemReader
 } from '@capabilities/intelligence'
 import { configureMacroResearchAnalysisPorts } from '@capabilities/macro-research'
-import { configureMarketOpenRuntime } from '@capabilities/market-open'
 import {
   crossAssetAnalysisRanges,
   crossAssetCaveatsOf,
@@ -110,11 +109,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       }
       return undefined
     }
-  })
-
-  configureMarketOpenRuntime({
-    now: input.now,
-    readPorts: intelligenceReadPorts
   })
 
   configureSentimentRuntime({
