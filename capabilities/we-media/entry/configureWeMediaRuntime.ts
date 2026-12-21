@@ -4,6 +4,8 @@ import type { JobRuntime } from '@platform/jobs'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
+import { postNewsReadPort as legacyPostNewsReadPort } from '@capabilities/intelligence'
+import type { PostNewsReadPort } from '../contracts/newsPort'
 import { registerPostRunSourceIpc } from '../ipc/postRunSourceIpc'
 import { wirePostGenerationStack } from './wirePostGenerationStack'
 import { wirePostAskBotWorkflow } from './wirePostAskBotWorkflow'
@@ -36,6 +38,8 @@ type ConfiguredWeMediaRuntime = Readonly<{
   log?: LogFn
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
   registerIpc?: ProductIpcRegistrar
+  /** 新闻读口：统一端口经 `ports.readPorts.get('intelligence')?.postNewsReadPort` 取。 */
+  newsReadPort?: PostNewsReadPort
 }>
 
 let configuredRuntime: ConfiguredWeMediaRuntime | undefined
@@ -54,7 +58,8 @@ function applyRuntime(ports: ConfiguredWeMediaRuntime | undefined): void {
     workLog: ports.workLog,
     dataDir: ports.dataDir,
     ...withLog,
-    ...(ports.submitNotification === undefined ? {} : { submitNotification: ports.submitNotification })
+    ...(ports.submitNotification === undefined ? {} : { submitNotification: ports.submitNotification }),
+    ...(ports.newsReadPort === undefined ? {} : { newsReadPort: ports.newsReadPort })
   })
   if (ports.registerIpc !== undefined) registerPostRunSourceIpc(ports.productId, ports.registerIpc)
 }
@@ -81,6 +86,7 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | WeMediaL
     if (workLog === undefined) {
       throw new Error('we-media-runtime-worklog-port-missing')
     }
+    const intelligence = ports.readPorts.get<{ postNewsReadPort?: PostNewsReadPort }>('intelligence')
     applyRuntime({
       productId: ports.productId,
       workLog,
@@ -88,7 +94,8 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | WeMediaL
       jobRuntime: ports.jobRuntime,
       ...(ports.log === undefined ? {} : { log: ports.log }),
       submitNotification: (request) => ports.notifications.submit(request),
-      registerIpc: ports.ipc.register
+      registerIpc: ports.ipc.register,
+      ...(intelligence?.postNewsReadPort === undefined ? {} : { newsReadPort: intelligence.postNewsReadPort })
     })
     return
   }
@@ -100,7 +107,9 @@ export function configureWeMediaRuntime(ports: CapabilityRuntimePorts | WeMediaL
     jobRuntime: legacy.jobRuntime,
     ...(legacy.log === undefined ? {} : { log: legacy.log }),
     ...(legacy.submitNotification === undefined ? {} : { submitNotification: legacy.submitNotification }),
-    ...(legacy.registerIpc === undefined ? {} : { registerIpc: legacy.registerIpc })
+    ...(legacy.registerIpc === undefined ? {} : { registerIpc: legacy.registerIpc }),
+    // 过渡：产品 bootstrap 旧路径还没有 readPorts，暂以静态读口兜底；平台装配切换后删。
+    newsReadPort: legacyPostNewsReadPort
   })
 }
 

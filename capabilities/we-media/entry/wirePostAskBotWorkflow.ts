@@ -9,6 +9,7 @@ import { wirePostGenerationFallbackFinish } from '../workflow/postGenerationFall
 import { createPostGenerationRunner } from '../workflow/postGenerationWorkflow'
 import { closeRestartOrphanedPostOrders } from '../workflow/postGenerationRestartSweep'
 import type { PostNotificationDraft } from '../workflow/postGenerationNotifier'
+import type { PostNewsReadPort } from '../contracts/newsPort'
 import {
   REVISION_WAKE_PENDING,
   resumePendingRevisionWakes,
@@ -32,8 +33,10 @@ export function wirePostAskBotWorkflow(input: Readonly<{
   log?: LogFn
   /** 推手机（生成帖子与兜底收口用）：不传就只写记录、不推——不假装推过。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
+  /** 新闻读口（经统一 `ports.readPorts.get('intelligence')` 取得；不传则读不到，不编素材）。 */
+  newsReadPort?: PostNewsReadPort
 }>): void {
-  registerPostCapabilityWiring()
+  registerPostCapabilityWiring(input.newsReadPort)
   /** 提交口：能力包给内容，事件 id 与生产者 id 在这里补齐（与产品通知目录同值）。 */
   const submitRaw = input.submitNotification
   const submitNotification = submitRaw === undefined
