@@ -13,7 +13,7 @@ describe('较上期的读数路径', () => {
   it('不读首发布快照表', () => {
     const files = [
       new URL('./macroIndicatorReadService.ts', import.meta.url),
-      new URL('../../../../../capabilities/event-watch/macro-calendar/macroIndicatorCardFacts.ts', import.meta.url)
+      new URL('./macroIndicatorCardFacts.ts', import.meta.url)
     ]
     for (const file of files) {
       const source = readFileSync(file, 'utf8')

@@ -50,7 +50,7 @@ function bea(h: ReturnType<typeof harness>) {
   })![0]!
 }
 async function fed(h: ReturnType<typeof harness>, prior: boolean, replay = false) {
-  const fixture = (path: string) => readFileSync(new URL(`../../../../../capabilities/event-watch/macro-calendar/${path.replace(/^\.\//, '')}`, import.meta.url), 'utf8')
+  const fixture = (path: string) => readFileSync(new URL(`./${path.replace(/^\.\//, '')}`, import.meta.url), 'utf8')
   const body = fixture('./fed-statements/fixtures/fed-fomc-decision-2026-07-29.html')
   const currentUrl = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm'
   const response = (descriptorId: string, text: string) => ({ ok: true as const, descriptorId, status: 200, acceptedBytes: Buffer.byteLength(text), body: text, contentType: 'text/html' })

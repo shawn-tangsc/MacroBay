@@ -88,7 +88,7 @@ describe('边界：未映射观测只给日历渲染（不进简报、不进 AI 
       'capabilities/briefing/service/dailyBriefingSource.ts',
       'capabilities/briefing/service/dailyBriefingFactPacket.ts',
       'products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts',
-      'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarPublicQueryService.ts'
+      'capabilities/event-watch/macro-calendar/0xrouter-calendar/marketCalendarPublicQueryService.ts'
     ]
     const offenders: string[] = []
     for (const file of forbidden) {
