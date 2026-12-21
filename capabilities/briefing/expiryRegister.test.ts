@@ -35,13 +35,11 @@ describe('briefing 临时件与到期登记', () => {
 
   it('产品侧只保留展示/挂载文件，README 登记了剩余项与到期条件', () => {
     for (const display of [
-      'products/market-intelligence/desktop/pages/intelligence/hallBriefingRow.ts',
-      'products/market-intelligence/desktop/pages/intelligence/hallBriefingMerge.ts',
       'products/market-intelligence/desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts',
       'products/market-intelligence/desktop/pages/briefing-poster/index.tsx'
     ]) expect(existsSync(join(ROOT, display)), display).toBe(true)
     const readme = readFileSync(join(ROOT, 'capabilities/briefing/README.md'), 'utf8')
-    for (const token of ['仍留产品侧与到期条件', 'hallBriefingRow', 'briefingUiText', 'expiryRegister.test.ts']) {
+    for (const token of ['仍留产品侧与到期条件', 'briefing-poster', 'briefingUiText', 'expiryRegister.test.ts']) {
       expect(readme, `README 缺 ${token}`).toContain(token)
     }
   })

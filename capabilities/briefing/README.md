@@ -185,9 +185,9 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `@capabilities/data-sources`（源注册表/源目录/源静默判定/`sourceJobIds`）、本包通知事件与文案表、`BRIEFING_BADGE`；
   产品签署表仍由 `products/market-intelligence/contracts/notificationApprovals.signedTable.test.ts` 钉住。
 - 产品 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接引用 `@capabilities/briefing` 的注册入口（到期随 C4/B4 收口）。
-- 产品分析时间线与海报窗展示（判据：纯产品展示/挂载，不判定、不取数、不触发）：`desktop/pages/intelligence/hallBriefingRow.ts`
-  （时间轴行徽记/激活）、`hallBriefingMerge.ts`（日报栏并入时间轴）与其测试、`desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`
-  （IPC 展示形状校验）、`desktop/pages/briefing-poster/index.tsx`（只挂载能力窗口）；到期：无（产品壳职责）。
+- 旧 AI 分析时间轴整组（`hallBriefingRow`、`hallBriefingMerge` 及其页面测试）已于 2026-12-21 随旧时间轴 UI 删除；
+  产品侧剩 `desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`（旧摘要形状校验，到期：旧校验器收口时同删）与
+  `desktop/pages/briefing-poster/index.tsx`（只挂载能力窗口）；到期：无（产品壳职责）。
 - 产品旧 `jobs/intelligenceJobIds.ts` 的调用方已由殿开发改直引能力入口，本包不再断言该文件存在（由殿开发删除）；
   产品 `jobs/dataChangedJobMap.ts` 仍登记 `'market-intelligence.dailyBriefing' → NONE`（产品作业影响面表，随产品作业表收口）。
 - `macro-calendar/macroCalendarBriefingCatchUp.test.ts` 属 event-watch 日历补采旧壳测试，不计 briefing 实现。
