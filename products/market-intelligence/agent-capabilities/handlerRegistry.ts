@@ -1,5 +1,3 @@
-import { join } from 'node:path'
-
 import type { JobRuntime } from '@platform/jobs'
 
 import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
@@ -11,19 +9,13 @@ import type {
 import type {
   IntelligenceAgentCapability
 } from '@platform/ai/product-tools/capabilityTypes'
-import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
-import { getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
+import type { AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
 import type { MarketAnalysisContextInput } from '@capabilities/briefing/browser'
-import {
-  setConfigureCrossAssetWriteToolDeps,
-  setMarketAnalysisContextToolReader
-} from '@capabilities/market-watch'
-
-const PRODUCT_ID = 'market-intelligence'
+import { setMarketAnalysisContextToolReader } from '@capabilities/market-watch'
 
 /** Everything a write handler may reach; produced once per registration. */
 export type WriteHandlerDeps = {
@@ -63,38 +55,4 @@ export function registerIntelligenceAgentToolHandlers(
   setMarketAnalysisContextToolReader(async (input) =>
     buildMarketAnalysisContext(input as MarketAnalysisContextInput, deps.intelligenceModule.publicQueryService))
 
-  // One audit store per registration, opened on the first write that needs it rather than at boot.
-  let openedChangeLog: AgentChangeLog | undefined
-  const openChangeLog = (): AgentChangeLog => {
-    if (deps.changeLog) return deps.changeLog
-    openedChangeLog ??= createAgentChangeLog(
-      join(getIntelligenceProductDataDir(), 'agent-change-log.sqlite'),
-      { tableName: 'intelligence_agent_change_log' }
-    )
-    return openedChangeLog
-  }
-  const writeDeps: WriteHandlerDeps = {
-    jobRuntime: deps.jobRuntime,
-    intelligenceModule: deps.intelligenceModule,
-    macroCalendarOps: deps.macroCalendarOps,
-    crossAssetOps: deps.crossAssetOps,
-    openChangeLog
-  }
-  // 跨资产两个旧工具已由能力 manifest 声明：读工具的读口与写工具的跨资产动作端口在此绑一次，
-  // 未绑定时能力侧 fail-closed（与日历工具同一接法）。
-  // 包装壳只在真正调用时摸 crossAssetOps：注册期测试夹具不提供端口（访问即抛 proxy）。
-  const crossAssetOps: CrossAssetOps = {
-    acquire: () => deps.crossAssetOps.acquire(),
-    renew: leaseId => deps.crossAssetOps.renew(leaseId),
-    release: leaseId => deps.crossAssetOps.release(leaseId),
-    refresh: leaseId => deps.crossAssetOps.refresh(leaseId),
-    testInterface: () => deps.crossAssetOps.testInterface(),
-    cancelInterfaceTest: () => deps.crossAssetOps.cancelInterfaceTest(),
-    readConfiguration: () => deps.crossAssetOps.readConfiguration(),
-    readLeaseState: () => deps.crossAssetOps.readLeaseState()
-  }
-  setConfigureCrossAssetWriteToolDeps({
-    crossAssetOps,
-    openChangeLog
-  })
 }

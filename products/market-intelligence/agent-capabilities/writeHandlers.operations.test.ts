@@ -100,7 +100,7 @@ vi.mock('../ipc/registerIntelligenceIpc', () => ({
 
 const { registerIntelligenceAgentToolHandlers } = await import('./handlerRegistry')
 const { configureEventWatchIpc, handleOperateMacroCalendarTool } = await import('@capabilities/event-watch')
-const { handleConfigureCrossAssetInterfaceTool } = await import('@capabilities/market-watch')
+const { handleConfigureCrossAssetInterfaceTool, setConfigureCrossAssetWriteToolDeps } = await import('@capabilities/market-watch')
 const { handleConfigureTranslationTool, setDataSourcesToolPorts } = await import('@capabilities/data-sources')
 const { ProductToolGuardError } = await import('@platform/ai/product-tools/capabilityTypes')
 
@@ -158,6 +158,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setConfigureCrossAssetWriteToolDeps(undefined)
   try {
     changeLog?.close()
   } catch {
@@ -292,6 +293,11 @@ function registrations(): Map<string, ProductAgentToolHandlerRegistration> {
     getAppLanguage: async () => 'zh-CN',
     macroCalendarOps,
     changeLog: () => changeLog!
+  })
+  // 跨资产写工具已由能力运行时按统一端口绑定；测试直接绑同一份夹具端口。
+  setConfigureCrossAssetWriteToolDeps({
+    crossAssetOps,
+    openChangeLog: () => changeLog!
   })
   registerIntelligenceAgentToolHandlers(
     (registration) => collected.set(registration.handlerId, registration),
