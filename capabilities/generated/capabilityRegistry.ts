@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "briefing",
     declaration: {
       "id": "briefing",
-      "version": 5,
+      "version": 6,
       "name": {
         "zh-CN": "日报社",
         "en-US": "Daily briefing"
@@ -56,6 +56,15 @@ export const capabilityRegistry = [
           "description": "读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。"
         }
       ],
+      "windowEntries": [
+        {
+          "id": "briefing-poster",
+          "component": {
+            "module": "./ui/page/BriefingPosterEntry.tsx",
+            "export": "BriefingPosterEntry"
+          }
+        }
+      ],
       "jobs": [
         {
           "id": "market-intelligence.dailyBriefing"
@@ -67,7 +76,7 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 8,
+      "version": 9,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
@@ -370,6 +379,18 @@ export const capabilityRegistry = [
           "handler": {
             "module": "./tools/calendarToolHandlers.ts",
             "export": "handleQueryMacroCalendarTool"
+          }
+        },
+        {
+          "id": "search_release_value",
+          "access": "public",
+          "tool": {
+            "module": "./tools/releaseLookupCapability.ts",
+            "export": "searchReleaseValueTool"
+          },
+          "handler": {
+            "module": "./tools/searchReleaseValueToolHandler.ts",
+            "export": "handleSearchReleaseValueTool"
           }
         }
       ],

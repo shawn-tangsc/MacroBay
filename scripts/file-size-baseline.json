@@ -22,7 +22,7 @@
   "capabilities/briefing/service/dailyBriefingDocument.ts": 563,
   "capabilities/briefing/service/dailyBriefAgentTurn.ts": 502,
   "capabilities/data-sources/application/intelligenceTranslationService.ts": 664,
-  "capabilities/generated/capabilityRegistry.ts": 1471,
+  "capabilities/generated/capabilityRegistry.ts": 1918,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
   "products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.tsx": 489,
   "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
