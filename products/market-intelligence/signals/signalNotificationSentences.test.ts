@@ -10,7 +10,7 @@ import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 
 import { marketIntelligenceNotificationCopy } from '../desktop/shared/i18n/text/notifications'
-import { marketIntelligenceProductNotifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { etfFlowAnomalyPolicy } from '@capabilities/funds-ledger/browser'
 import { buildEtfFlowAnomalySignalRequest } from '@capabilities/funds-ledger'

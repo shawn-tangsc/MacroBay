@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import type { NotificationRuntimeSettings } from '@platform/notifications/contracts/notificationContracts'
 import { planNotificationSubmit } from '@platform/notifications/runtime/notificationSubmitPlan'
-import { marketIntelligenceProductNotifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '@products/market-intelligence/catalogs/notificationApprovals'
 
 import {

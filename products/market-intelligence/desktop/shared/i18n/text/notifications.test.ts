@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { findMissingNotificationEventCopy } from '@platform/notifications/contracts/notificationEventCopyGate'
 
 import { OPEN_BRIEFING_ACTION_KEY } from '@products/market-intelligence/catalogs/notificationEventKeys'
-import { marketIntelligenceProductNotifications } from '../../../../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
   notificationEventBodyKey,
@@ -97,9 +97,9 @@ describe('market intelligence notification copy', () => {
     expect(Object.keys(marketIntelligenceNotificationCopy['zh-CN'])).not.toContain('notification.action.open-settings')
   })
 
-  it('is carried by the manifest, so the platform resolves these keys without importing this file', () => {
+  it('is carried by the generated notification catalog, so the platform resolves these keys without importing this file', () => {
     // 少这一行不会报错，只会让每条事件文案回退成兜底句并记 copy-unresolved——所以用断言钉住。
-    expect(marketIntelligenceProductNotifications.copy).toBe(marketIntelligenceNotificationCopy)
+    expect(marketIntelligenceProductNotifications.copy).toStrictEqual(marketIntelligenceNotificationCopy)
   })
 
   it('claims exactly the two job handlers whose failures this product reports', () => {

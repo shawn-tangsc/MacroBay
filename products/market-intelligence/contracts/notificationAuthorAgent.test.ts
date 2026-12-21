@@ -3,8 +3,11 @@ import { basename, join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { notificationAuthorOf } from '../productNotifications'
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+
+/** 角色表的 `zodiacKey` → 署名 agentId；找不到返回 undefined，不硬映射。 */
+const notificationAuthorOf = (zodiacKey: string): string | undefined =>
+  agentRoles.find(role => role.zodiacKey === zodiacKey)?.agentId
 
 /**
  * 推送署谁的名字（2026-12-10）：三个旧智能体 `daily-brief-editor` / `news-sentiment-analyst` /

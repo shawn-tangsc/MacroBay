@@ -9,7 +9,7 @@ import {
   PLATFORM_NOTIFICATION_EVENTS
 } from '@platform/notifications/contracts/platformNotificationEvents'
 
-import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications as notifications } from '@products/generated/productNotificationCatalogs'
 
 /**
  * 本产品「哪几条可以不写中心」（方案 §4，2026-11-18）。

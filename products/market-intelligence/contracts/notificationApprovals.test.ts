@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { surfaceGroupMismatches } from '@platform/notifications/contracts/notificationSurfaceSelection'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from '@products/market-intelligence/catalogs/notificationApprovals'
-import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications as notifications } from '@products/generated/productNotificationCatalogs'
 
 /**
  * 情报模块**自己**签过的批准值（契约 §4.1）。这里断的全是本产品的事：

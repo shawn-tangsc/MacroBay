@@ -14,13 +14,13 @@ import {
   assertNotificationProducerClaims,
   assertNotificationProducerPlatformDelivers
 } from './notificationManifest'
+import { buildProductNotificationCatalog } from './notificationCatalog'
 import {
   normalizeShellContributions,
   ProductRegistryValidationError,
   toAgentToolCatalogExportName,
   toGlobalContributionId,
   toManifestExportName,
-  toNotificationCatalogExportName,
   toProductRoutePath,
   validateDiscoveredProductManifest
 } from './validate'
@@ -94,29 +94,22 @@ export async function discoverProductManifests(workspaceRoot: string): Promise<D
 /**
  * 通知目录可能把各能力 manifest 与文案一起拉进来（比 manifest 本身重得多），
  * 只在真正生成注册表时加载，避免发现 manifest 的调用方多背一次模块初始化。
+ *
+ * 通知目录（§4.1.19）改由能力 manifest 的 `notifications` 声明汇总；产品侧只保留自己的
+ * 签署批准表、文案表与生产者认领数据。工具目录仍是过渡期产品根声明。
  */
 export async function withProductGeneratedCatalogs(
-  products: readonly DiscoveredProduct[]
+  products: readonly DiscoveredProduct[],
+  workspaceRoot: string
 ): Promise<DiscoveredProduct[]> {
   const attached: DiscoveredProduct[] = []
   for (const product of products) {
-    const notificationCatalogPath = resolve(product.productDir, 'productNotifications.ts')
-    let notificationCatalog: ProductNotificationCatalog | undefined
-    if (existsSync(notificationCatalogPath)) {
-      const notificationExportName = toNotificationCatalogExportName(product.productId)
-      const notificationModule = (await import(pathToFileURL(notificationCatalogPath).href)) as Record<string, ProductNotificationCatalog | undefined>
-      notificationCatalog = notificationModule[notificationExportName]
-      if (notificationCatalog === undefined) {
-        throw new ProductRegistryValidationError(
-          `Missing notification catalog export "${notificationExportName}" in products/${product.productId}/productNotifications.ts`
-        )
-      }
-      if (notificationCatalog.productId !== product.productId) {
-        throw new ProductRegistryValidationError(
-          `Notification catalog in products/${product.productId}/productNotifications.ts declares productId "${notificationCatalog.productId}"`
-        )
-      }
-    }
+    const notificationCatalog: ProductNotificationCatalog | undefined = await buildProductNotificationCatalog({
+      workspaceRoot,
+      productId: product.productId,
+      productDir: product.productDir,
+      enabledCapabilities: product.manifest.capabilities ?? []
+    })
 
     const agentToolsPath = resolve(product.productDir, 'productAgentTools.ts')
     let agentToolRegistrations: readonly ProductAgentToolRegistration[] | undefined
@@ -410,7 +403,7 @@ ${registrations || '  // No product services registered.'}
 
 export async function generateProductRegistry(options: GenerateProductRegistryOptions): Promise<GeneratedProductRegistry> {
   const outputDir = options.outputDir ?? resolve(options.workspaceRoot, 'products/generated')
-  const products = await withProductGeneratedCatalogs(await discoverProductManifests(options.workspaceRoot))
+  const products = await withProductGeneratedCatalogs(await discoverProductManifests(options.workspaceRoot), options.workspaceRoot)
   const registry = buildGeneratedProductRegistry(products)
 
   mkdirSync(outputDir, { recursive: true })

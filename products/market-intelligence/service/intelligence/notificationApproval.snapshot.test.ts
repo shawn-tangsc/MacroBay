@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 
-import { marketIntelligenceProductNotifications as notifications } from '../../productNotifications'
+import { marketIntelligenceProductNotifications as notifications } from '@products/generated/productNotificationCatalogs'
 
 /**
  * **行为快照**（用户 2026-11-08：「不希望改着改着把原本的功能改坏了」）。

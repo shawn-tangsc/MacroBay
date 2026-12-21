@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 
-import { marketIntelligenceProductNotifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 
 /**
  * 「不要有任何额度」的守卫（用户 2026-12-13，第二次明确）。

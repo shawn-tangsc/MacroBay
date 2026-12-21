@@ -5,7 +5,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { resolveDedupeKey } from '@platform/notifications/runtime/notificationSubmitValidation'
 import { planNotificationSubmit } from '@platform/notifications/runtime/notificationSubmitPlan'
 
-import { marketIntelligenceProductNotifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from '@capabilities/briefing'
 

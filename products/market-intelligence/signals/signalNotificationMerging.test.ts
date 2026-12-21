@@ -5,7 +5,7 @@ import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@
 import type { NotificationRuntimeSettings } from '@platform/notifications/contracts/notificationContracts'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductNotifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications } from '@products/generated/productNotificationCatalogs'
 import { moduleSignalPolicy, type ModuleSignal } from '@capabilities/briefing/browser'
 import { buildOpenInterestSignalRequest } from '@capabilities/derivatives'
 

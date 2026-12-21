@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketIntelligenceProductNotifications as notifications } from '../productNotifications'
+import { marketIntelligenceProductNotifications as notifications } from '@products/generated/productNotificationCatalogs'
 import { marketIntelligenceNotificationCopy } from '../desktop/shared/i18n/text/notifications'
 import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS,
