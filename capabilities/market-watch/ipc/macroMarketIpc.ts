@@ -30,7 +30,14 @@ export function createMacroMarketSnapshotIpcHandler(query: MacroMarketSnapshotIp
     try {
       if (!isMacroMarketSnapshotQuery(payload)) return unavailableSnapshot()
       const snapshot = query.snapshot(payload)
-      const readiness = await query.readiness()
+      // 源的启用/凭据状态只是读数旁的一行注记：读不到它不能把已经存在的水平一起抹成
+      // unavailable。读失败时按未启用交出快照，读数本身仍由契约校验。
+      let readiness: Readonly<{ enabled: boolean; hasCredential: boolean }> | undefined
+      try {
+        readiness = await query.readiness()
+      } catch {
+        readiness = undefined
+      }
       return parseMacroMarketSnapshot({
         ...snapshot,
         source: { enabled: readiness?.enabled === true, hasCredential: readiness?.hasCredential === true }

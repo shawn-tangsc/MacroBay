@@ -66,7 +66,7 @@ export type MarketStateReadPorts = Readonly<{
     input: Readonly<{ range: CrossAssetRange; asOf: string; knowledgeAt: string }>
   ) => Promise<CrossAssetSnapshot | undefined>
   getCrossAssetQueryFailure?: () => string | null
-  queryMacroMarketSnapshot: () => MacroMarketSnapshot | undefined
+  queryMacroMarketSnapshot: (input?: { dollarSourceId?: string }) => MacroMarketSnapshot | undefined
   queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
   queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
   /** 看板来源状态的读口实例（`createDashboardFeedStatusQuery`）；缺席＝未接，不猜健康。 */
@@ -174,7 +174,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     reads: {
       queryCrossAssetSnapshot: wired.queryCrossAssetSnapshot,
       getCrossAssetQueryFailure: wired.getCrossAssetQueryFailure,
-      queryMacroMarketSnapshot: () => wired.macroMarketSnapshot.snapshot(),
+      queryMacroMarketSnapshot: input => wired.macroMarketSnapshot.snapshot(input),
       queryMarketCalendarMonth: calendarReadOf(ports),
       queryMarketDivergence: input => queryMarketDivergenceFromReadPorts(readPorts, input),
       dashboardFeedStatus: wired.dashboardFeedStatus

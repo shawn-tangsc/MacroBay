@@ -2,6 +2,7 @@ import type { CapabilityReadPortLookup } from '@platform/capability-registry/run
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import type { MarketStateReadPorts } from '../analysis/marketStateSnapshot'
+import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import { dashboardFeedStatusPublicPolicy } from '../contracts/dashboardFeedStatusContracts'
 import { macroMarketSnapshotPublicPolicy } from '../contracts/macroMarketSnapshotContracts'
 import {
@@ -68,18 +69,22 @@ type DataSourcesReadPort = Readonly<{
 async function macroMarketReadinessOf(
   readPorts: CapabilityReadPortLookup | undefined
 ): Promise<Readonly<{ enabled: boolean; hasCredential: boolean }>> {
-  const dataSources = readPorts?.get<DataSourcesReadPort>('data-sources')
-  const resolveProfile = dataSources?.crossAssetProfiles?.resolveProfile
-  if (resolveProfile === undefined) return { enabled: false, hasCredential: false }
-  const profile = recordOf(await resolveProfile(macroMarketPolicy.sourceId))
-  const credentialRef = typeof profile?.credentialRef === 'string' && profile.credentialRef !== ''
-    ? profile.credentialRef
-    : undefined
-  const getByRef = dataSources?.sourceCredentials?.getByRef
-  const credential = credentialRef !== undefined && getByRef !== undefined
-    ? recordOf(await getByRef(credentialRef))
-    : undefined
-  return { enabled: profile?.enabled === true, hasCredential: Boolean(credential?.apiKey) }
+  try {
+    const dataSources = readPorts?.get<DataSourcesReadPort>('data-sources')
+    const resolveProfile = dataSources?.crossAssetProfiles?.resolveProfile
+    if (resolveProfile === undefined) return { enabled: false, hasCredential: false }
+    const profile = recordOf(await resolveProfile(macroMarketPolicy.sourceId))
+    const credentialRef = typeof profile?.credentialRef === 'string' && profile.credentialRef !== ''
+      ? profile.credentialRef
+      : undefined
+    const getByRef = dataSources?.sourceCredentials?.getByRef
+    const credential = credentialRef !== undefined && getByRef !== undefined
+      ? recordOf(await getByRef(credentialRef))
+      : undefined
+    return { enabled: profile?.enabled === true, hasCredential: Boolean(credential?.apiKey) }
+  } catch {
+    return { enabled: false, hasCredential: false }
+  }
 }
 
 function divergenceAsOf(payload: unknown): string | undefined {
@@ -102,6 +107,11 @@ export function registerMarketWatchIpcHandlers(input: MarketWatchIpcRegistration
   const register = (method: string, handler: (payload: unknown) => unknown | Promise<unknown>): void => {
     input.register(input.productId, method, handler)
   }
+  const macroMarketSnapshotQuery = (payload?: { dollarSourceId?: string }): MacroMarketSnapshot => {
+    const snapshot = input.reads()?.queryMacroMarketSnapshot(payload)
+    if (snapshot === undefined) throw new Error('macro-market-snapshot-unavailable')
+    return snapshot
+  }
 
   const lazyCrossAssetDeps: CrossAssetIpcDeps = {
     get runtime() {
@@ -120,11 +130,7 @@ export function registerMarketWatchIpcHandlers(input: MarketWatchIpcRegistration
   }
 
   register(macroMarketSnapshotPublicPolicy.method, createMacroMarketSnapshotIpcHandler({
-    snapshot: () => {
-      const snapshot = input.reads()?.queryMacroMarketSnapshot()
-      if (snapshot === undefined) throw new Error('macro-market-snapshot-unavailable')
-      return snapshot
-    },
+    snapshot: inputPayload => macroMarketSnapshotQuery(inputPayload),
     readiness: () => macroMarketReadinessOf(input.readPorts)
   }))
 

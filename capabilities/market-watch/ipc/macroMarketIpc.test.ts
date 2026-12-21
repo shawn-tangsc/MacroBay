@@ -37,6 +37,27 @@ describe('market-watch macro market read IPC handlers', () => {
     })
   })
 
+  it('forwards the dollar source selection to the snapshot query', async () => {
+    const snapshot = vi.fn(() => ({ state: 'empty' as const, asOf: '2026-12-20T00:00:00.000Z', readings: [], caveats: [] }))
+    const handler = createMacroMarketSnapshotIpcHandler({
+      snapshot,
+      readiness: async () => ({ enabled: true, hasCredential: true })
+    })
+    await expect(handler({ dollarSourceId: 'twelve-data-market' })).resolves.toMatchObject({ state: 'empty' })
+    expect(snapshot).toHaveBeenCalledWith({ dollarSourceId: 'twelve-data-market' })
+  })
+
+  it('keeps an already-read snapshot available when readiness alone fails', async () => {
+    const handler = createMacroMarketSnapshotIpcHandler({
+      snapshot: () => ({ state: 'empty' as const, asOf: '2026-12-20T00:00:00.000Z', readings: [], caveats: [] }),
+      readiness: async () => { throw new Error('data-sources: read-ports-not-configured') }
+    })
+    await expect(handler({})).resolves.toMatchObject({
+      state: 'empty',
+      source: { enabled: false, hasCredential: false }
+    })
+  })
+
   it('returns structured unavailable when the snapshot query or feed status throws', async () => {
     const snapshotHandler = createMacroMarketSnapshotIpcHandler({
       snapshot: () => { throw new Error('store down') },

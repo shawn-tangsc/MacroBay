@@ -31,7 +31,7 @@ function dataSourcesPort() {
   }
 }
 
-function configureWithIpc(): Map<string, (payload: unknown) => unknown | Promise<unknown>> {
+function configureWithIpc(dataSourcesOverride?: unknown): Map<string, (payload: unknown) => unknown | Promise<unknown>> {
   const handlers = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
   const dataDir = mkdtempSync(join(tmpdir(), 'mw-ipc-runtime-'))
   tempDirs.push(dataDir)
@@ -61,7 +61,7 @@ function configureWithIpc(): Map<string, (payload: unknown) => unknown | Promise
     notifications: { submit: async () => ({ accepted: true }) },
     readPorts: {
       get: (capabilityId: string) => {
-        if (capabilityId === 'data-sources') return dataSourcesPort()
+        if (capabilityId === 'data-sources') return dataSourcesOverride ?? dataSourcesPort()
         if (capabilityId === 'event-watch') return { queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }) }
         if (capabilityId === 'briefing') return { installBriefBackfill: () => undefined }
         return undefined
@@ -121,6 +121,26 @@ describe('market-watch IPC 自注册（统一 CapabilityRuntimePorts.ipc.registe
     await expect(Promise.resolve(handlers.get('intelligence.macro.dashboardFeedStatus.query')!({}))).resolves.toMatchObject({ state: 'available' })
     const divergence = await handlers.get('intelligence.queryMarketDivergence')!({ unexpected: true }) as { state: string; reason?: string }
     expect(divergence).toMatchObject({ state: 'unavailable', reason: 'bad-payload' })
+  })
+
+  it('data-sources 读口事后失效时宏观快照仍返回读数，只把来源注记置 false', async () => {
+    let readable = true
+    const base = dataSourcesPort()
+    const handlers = configureWithIpc({
+      get crossAssetProfiles() {
+        if (!readable) throw new Error('data-sources: read-ports-not-configured')
+        return base.crossAssetProfiles
+      },
+      get sourceCredentials() {
+        if (!readable) throw new Error('data-sources: read-ports-not-configured')
+        return base.sourceCredentials
+      },
+      requestGovernanceQueue: base.requestGovernanceQueue
+    })
+    readable = false
+    const result = await handlers.get('intelligence.macro.marketSnapshot.query')!({}) as { state?: string; source?: unknown }
+    expect(result.state).toBe('empty')
+    expect(result.source).toEqual({ enabled: false, hasCredential: false })
   })
 
   it('cleanup 后同一产品可重新注册；不重复注册同一产品', () => {
