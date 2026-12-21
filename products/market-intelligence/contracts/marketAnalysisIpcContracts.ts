@@ -1,16 +1,7 @@
 import { CALENDAR_BROADCAST_RETRY_IPC_METHODS } from '@capabilities/event-watch/browser'
 
 export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
-  listTimeline: 'marketAnalysis.listTimeline',
-  /** 失败页的独立读口：按运行表分页（时间轴游标语义不同，不能合并）。 */
-  listFailedRuns: 'marketAnalysis.listFailedRuns',
-  getTimelineEntry: 'marketAnalysis.getTimelineEntry',
-  getAnalysisRun: 'marketAnalysis.getAnalysisRun',
-  /** 这次运行留下的一次次模型调用（只给回答、已脱敏、已限长）。只读。 */
-  getAnalysisRunIo: 'marketAnalysis.getAnalysisRunIo',
   getSummary: 'marketAnalysis.getSummary',
-  listPredictions: 'marketAnalysis.listPredictions',
-  getWorkspaceBinding: 'marketAnalysis.getWorkspaceBinding',
   requestInitialAnalysis: 'marketAnalysis.requestInitialAnalysis',
   /** 按单条新闻发起一次解读（R37）。与旧命令共用服务层核心，但 IPC 语义独立。 */
   requestNewsInterpretation: 'marketAnalysis.requestNewsInterpretation',

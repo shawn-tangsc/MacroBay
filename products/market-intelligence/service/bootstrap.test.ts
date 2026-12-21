@@ -22,7 +22,6 @@ import { getIntelligenceModule, resetIntelligenceModuleForTests } from './intell
 import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
-import { MARKET_ANALYSIS_IPC_METHODS } from '../contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
@@ -138,25 +137,6 @@ describe('market-intelligence product bootstrap', () => {
       // 没给就不带这个键（不要写 undefined 键）。
       expect(getModulePlatformHooks() === undefined || !('searchWeb' in (getModulePlatformHooks()!))).toBe(true)
     } finally { resetIntelligenceModuleForTests() }
-  })
-
-  it('hands the analysis timeline the calendar broadcast column, so a broadcast can reach the hall', async () => {
-    // 用户 2026-12-04 20:36：手机上两条丑牛播报，殿上一条都没有。渲染与读口形状早已在 HEAD，
-    // 缺的是装配里这一根线——没有它，`broadcasts` 这一栏永远缺席，殿上永远不会有丑牛。
-    // 空数组＝「这段确实没有播报」，所以这里断言的是**这个键存在**，不是有没有内容。
-    resetTempDir()
-    const registry = createProductIpcRegistry()
-    bootServices({ register: registry.register, jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
-      getTimeZone: () => 'Asia/Shanghai' })
-    try {
-      registry.seal()
-      const page = await registry.invoke('market-intelligence', MARKET_ANALYSIS_IPC_METHODS.listTimeline, {}) as Record<string, unknown>
-      expect(page).toHaveProperty('broadcasts')
-      expect(page.broadcasts).toEqual([])
-    } finally {
-      resetIntelligenceModuleForTests()
-    }
   })
 
   it('registers all cross-asset methods without network startup and keeps queries read-only', async () => {

@@ -15,7 +15,7 @@ import { createPlatformWebSocketFactory } from '@platform/network/platformWebSoc
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { setNewsSentimentLogSink } from '@capabilities/intelligence'
-import { registerMarketRetention } from './intelligence/retention/registerMarketRetention'
+import { registerMarketRetention } from '../retention/registerMarketRetention'
 import { createCrossAssetRuntime } from '@capabilities/market-watch'
 import { createBinanceCrossAssetClient } from '@capabilities/market-watch'
 import { createBinanceCrossAssetStream } from '@capabilities/market-watch'
@@ -32,13 +32,13 @@ import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDat
 import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registerAgentTurnPort'
 import { webSearchHooksOf } from './intelligence/webSearchHooksOf'
 import { chainSourceToggle } from '../wiring/sourceToggleChain'
-import { registerIntelligenceIpc } from './intelligence/ipc/registerIntelligenceIpc'
-import { createNotificationTestWiring } from './intelligence/ipc/notificationTestWiring'
+import { registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
+import { createNotificationTestWiring } from '../ipc/notificationTestWiring'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
-import { registerIntelligencePublicQueryIpc } from './intelligence/ipc/registerIntelligencePublicQueryIpc'
-import { registerIntelligenceSourcesIpc } from './intelligence/ipc/registerIntelligenceSourcesIpc'
+import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
+import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
 import { createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
-import { registerIntelligenceTranslationIpc } from './intelligence/ipc/registerIntelligenceTranslationIpc'
+import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
 import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from '../wiring/calendarReadings'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
@@ -47,8 +47,6 @@ import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
 import { wireCrossAsset } from '../wiring/crossAsset'
 import { registerTranslationRecordsCache } from '../wiring/translation'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
-import { readBriefingTimeline } from '@capabilities/briefing'
-import { createCalendarBroadcastReader } from '@capabilities/event-watch'
 import { registerDailyBriefingIpc } from '@capabilities/briefing'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
@@ -74,7 +72,7 @@ import { createMacroCalendarJobsWiring } from '../wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { createBtcDayCloseReader, OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
-import {allSources } from './intelligence/application/providerRegistry'
+import {allSources } from '../application/providerRegistry'
 import { syncOfficialStandardRows } from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { eventTypeNameByCode, nameByMetricKey } from '@capabilities/event-watch/browser'
@@ -92,7 +90,7 @@ import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
-import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
+import { wireAskBotWorkflows } from '../askbot/wireAskBotWorkflows'
 import { wirePostGenerationStack } from '@capabilities/we-media'
 import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { registerPostRunSourceIpc } from '@capabilities/we-media'
@@ -469,8 +467,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     queryMarketCalendarMonth: standardCalendarReader.queryMonth
   }, {
     ...deps,
-    timeZone: () => currentReaderTimeZone(),
-    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts), retryCalendarBroadcast,
+    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, retryCalendarBroadcast,
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings

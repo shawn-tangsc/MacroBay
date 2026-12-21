@@ -209,59 +209,12 @@ describe('marketAnalysisIpc', () => {
       .rejects.toThrow('analysis-initial-request-unavailable')
   })
 
-  it('supports timeline pagination through the product IPC boundary', async () => {
+  it('returns the selected summary and refuses an unknown id', async () => {
     const { handlers, repository } = harness()
-    // 时间轴现在会在这一层 await 日报读口再合并，所以调用方是异步的。
-    const firstPage = await handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: 'mi-eg-1', limit: 1 }) as { schemaVersion: number; items: readonly Record<string, unknown>[]; nextCursor: string | null }
-    expect(firstPage).toMatchObject({ schemaVersion: 1, nextCursor: 'opaque-next' })
-    // 已发布行 + 一次失败运行补出来的行（那次运行没有时间轴行，读者回看时要能看到它失败了）。
-    expect(firstPage.items).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'mi-tl-1', status: 'published', runKey: 'mi-ar-1', failureCode: null }),
-      expect.objectContaining({
-        id: 'run:mi-ar-failed', status: 'failed', analysisRunId: 'mi-ar-failed',
-        runKey: 'mi-ar-failed', failureCode: 'analysis-invalid-output-schema', safeTitle: ''
-      })
-    ]))
-    // 运行行上的其它字段不进渲染层。
-    expect(JSON.stringify(firstPage.items)).not.toContain('privateBody')
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: 'mi-eg-1', cursor: 'opaque-next', limit: 1 })).toMatchObject({ items: [], nextCursor: null })
-    expect(repository.listTimeline).toHaveBeenNthCalledWith(2, { eventGroupId: 'mi-eg-1', cursor: 'opaque-next', limit: 1 })
-  })
-
-  it('rejects malformed cursor and invalid event-group payloads before repository access', async () => {
-    const { handlers, repository } = harness()
-    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ cursor: 7 })).toThrow('analysis-invalid-cursor')
-    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: '' })).toThrow('analysis-invalid-request')
-    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.getWorkspaceBinding)?.({ eventGroupId: 'missing' })).toThrow('analysis-not-available')
-    expect(repository.listTimeline).not.toHaveBeenCalled()
-  })
-
-  it('serves the failed-run page through its own read endpoint and validates its input', () => {
-    const { handlers, repository } = harness()
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.listFailedRuns)?.({ limit: 50 })).toEqual({
-      schemaVersion: 1,
-      items: [expect.objectContaining({
-        id: 'run:mi-ar-failed', analysisRunId: 'mi-ar-failed', status: 'failed', safeTitle: '',
-        summaryRef: null, runKey: 'mi-ar-failed', failureCode: 'analysis-timeout'
-      })],
-      nextCursor: null
-    })
-    expect(repository.listFailedRuns).toHaveBeenCalledWith({ limit: 50 })
-    // 边界错误与时间轴同一套：不认识的游标是 cursor 错误，页大小越界是 request 错误。
-    const handler = handlers.get(MARKET_ANALYSIS_IPC_METHODS.listFailedRuns)!
-    expect(() => handler({ limit: 0 })).toThrow('analysis-invalid-request')
-    expect(() => handler({ limit: 51 })).toThrow('analysis-invalid-request')
-    expect(() => handler({ cursor: 7 })).toThrow('analysis-invalid-cursor')
-  })
-
-  it('returns safe timeline, run, summary, prediction and workspace DTOs', async () => {
-    const { handlers } = harness()
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.getTimelineEntry)?.({ id: 'mi-tl-1' })).toEqual(expect.objectContaining({ id: 'mi-tl-1' }))
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun)?.({ id: 'mi-ar-1' })).toEqual(expect.objectContaining({ id: 'mi-ar-1', status: 'succeeded', evidenceCount: 1 }))
     expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.getSummary)?.({ id: 'mi-as-1' })).toEqual(expect.objectContaining({ id: 'mi-as-1', version: 1 }))
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.listPredictions)?.({ summaryId: 'mi-as-1' })).toEqual([expect.objectContaining({ id: 'mi-pr-1', status: 'pending' })])
-    expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.getWorkspaceBinding)?.({ eventGroupId: 'mi-eg-1' })).toEqual({ agentId: 'crypto-market-analyst', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', summaryId: 'mi-as-1' })
-    console.log(JSON.stringify({ marker: 'MI_ANALYSIS_ACCEPTANCE', package: 'MI-A06', event: 'timeline-ipc', status: 'pass', details: { pageItems: 1, nextCursor: false, summaryVersion: 1, predictionStatus: 'pending', followUpSessionCreated: false } }))
+    repository.getSummary.mockReturnValueOnce(undefined as never)
+    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.getSummary)?.({ id: 'missing' })).toThrow('analysis-summary-not-found')
+    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.getSummary)?.({})).toThrow('analysis-invalid-request')
   })
 
 })

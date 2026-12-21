@@ -3,17 +3,10 @@ import { latestAttemptView } from '@platform/ai/analysis-run/run/latestAttemptVi
 import { analysisRunDisplayStatusOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
-import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
-import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '@capabilities/event-watch'
-import { createAnalysisTimelineService } from '../analysisTimelineService'
-import { parseSignalEvidence, signalEvidenceOptions } from '@capabilities/intelligence'
-import { getSource } from '../application/providerRegistry'
-import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/failedRunRead'
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
 import { projectMacroCalendar } from '../public-query/marketAnalysisContextProjection'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
-import { readAnalysisRunRawOutput } from '@platform/ai/analysis-run/store/rawOutput'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 
 const PRODUCT_ID = 'market-intelligence'
@@ -58,32 +51,6 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     readNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationReadResult>
     /** 写：按这条新闻发起一次解读（R37 §1.1）。 */
     requestNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationRequestResult>
-    /** 读者时区：时间线的「哪个开盘」按它换算。 */
-    timeZone?: () => string
-    /**
-     * 日报给时间轴的只读投影（架构师 2026-12-04 签）。空/缺省＝这一段没有日报行；
-     * **读库失败要抛或返回 unavailable，由调用方按错误态处理**，不许当成「今天没有」。
-     */
-    readBriefings?: (range: Readonly<{ from: string; to: string }>) => Promise<
-      | Readonly<{ state: 'available'; rows: readonly Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string; /** 那一版的导读；缺席＝不画那一行。 */ lede?: string }>[] }>
-      | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
-    >
-    /**
-     * 日历播报给时间轴的只读投影（用户 2026-12-04：丑牛播报也要在殿上看到）。同样是三态：
-     * `unavailable` 或抛错＝这一栏读不到（**不给这一栏**），`available` + 空数组＝这段确实没有播报。
-     * 日历线写自己的库、给这个读口；时间轴不碰那份库。
-     *
-     * 两个数组**分开**（2026-12-09 Chief 核出来的漏接）：`rows` 只含已发布，殿上「已发布」那一栏
-     * 只读它；`attempts` 是复盘用的全部尝试（含失败那一行与失败码），进页面载荷的另一个键。
-     */
-    readCalendarBroadcasts?: (range: Readonly<{ from: string; to: string }>) => Promise<
-      | Readonly<{
-          state: 'available'
-          rows: readonly CalendarBroadcastRecord[]
-          attempts: readonly CalendarBroadcastAttemptRecord[]
-        }>
-      | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
-    >
     /**
      * 复盘区「再试一次」：把某一批（发布时刻 + 手动/自动）再发一次。写口在日历线，
      * 与自动播报同一个 submit / recordBroadcast——这里只转交，不另开通道。
@@ -93,57 +60,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
     updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
   } = {}): void {
-  const failedRuns = createAnalysisFailedRunReader(repository, { errorCodes: MARKET_ANALYSIS_ERROR_CODES })
-  const service = createAnalysisTimelineService({
-    repository,
-    timeZone: sessions.timeZone ?? (() => 'UTC'),
-    evidence: { parse: parseSignalEvidence, options: signalEvidenceOptions() },
-    sourceNameOf: sourceId => getSource(sourceId)?.displayName
-  })
-  // 时间轴 = 分析行（`items`）＋日报行（`briefings`）。日报行不在分析库里：走日报线的只读投影。
-  // **入参校验与分页仍在同步段里抛**（坏输入不该变成一个 rejected promise——那会让调用方把
-  // 「参数错」当成「读失败」重试）；只有合并那一步是异步的。
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, (payload) => {
-    const page = service.listTimeline(asTimelineInput(payload))
-    const readBriefings = sessions.readBriefings
-    const readBroadcasts = sessions.readCalendarBroadcasts
-    if (readBriefings === undefined && readBroadcasts === undefined) return page
-    const to = new Date().toISOString().slice(0, 10)
-    const from = new Date(Date.now() - 14 * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10)
-    // 读失败就是读失败：**不给这一栏**（界面按错误态处理），绝不给空数组冒充「这段没有」。
-    const briefings = readBriefings === undefined ? undefined : readBriefings({ from, to }).then(
-      (read) => (read.state === 'available' ? read.rows.map(rendererBriefingEntryOf) : undefined), () => undefined
-    )
-    // 播报那一栏带两样东西：`broadcasts`（已发布，只来自 `list`）与 `broadcastAttempts`（全部尝试，
-    // 复盘用）。**两个键**：失败尝试混进已发布那一栏，读者就会以为手机上收到过一条没发出去的消息。
-    const broadcasts = readBroadcasts === undefined ? undefined : readBroadcasts({ from, to }).then(
-      (read) => (read.state === 'available'
-        ? { rows: read.rows.map(rendererBroadcastEntryOf), attempts: read.attempts }
-        : undefined), () => undefined
-    )
-    return Promise.all([briefings, broadcasts]).then(([briefingRows, broadcastColumn]) => ({
-      ...page,
-      ...(briefingRows === undefined ? {} : { briefings: briefingRows }),
-      ...(broadcastColumn === undefined ? {} : { broadcasts: broadcastColumn.rows, broadcastAttempts: broadcastColumn.attempts })
-    }))
-  })
-  // 失败页的独立读口：只读、分页；输入校验与时间轴同一套边界（不认识的形状一律边界错误）。
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listFailedRuns, (payload) => failedRuns.list(asFailedRunsInput(payload)))
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getTimelineEntry, (payload) => service.getTimelineEntry(requiredId(payload, 'id')))
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, (payload) => service.getAnalysisRun(requiredId(payload, 'id')))
-  // 失败详情的只读读口（用户 2026-11-30）：读者要回答「为什么失败」，要能看模型回了什么。
-  // 只读、按 runId；没有留存不是错误，回空视图而不是抛错。
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunIo, (payload) =>
-    readAnalysisRunRawOutput(repository.analysisIo?.readByRunId(requiredId(payload, 'id')) ?? []))
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSummary, (payload) => service.getSummary(requiredId(payload, 'id')))
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listPredictions, (payload) => service.listPredictions(requiredId(payload, 'summaryId')))
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getWorkspaceBinding, (payload) => {
-    const eventGroupId = requiredId(payload, 'eventGroupId')
-    const group = repository.getEventGroup(eventGroupId)
-    if (!group?.currentSummaryId) throw new Error('analysis-not-available')
-    const summary = repository.getSummary(group.currentSummaryId)
-    if (!summary) throw new Error('analysis-not-available')
-    return { agentId: 'crypto-market-analyst', eventGroupId, analysisRunId: summary.analysisRunId, summaryId: summary.id }
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSummary, (payload) => {
+    const summary = repository.getSummary(requiredId(payload, 'id'))
+    if (!summary) throw new Error('analysis-summary-not-found')
+    return structuredClone(summary)
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.calendarEventContext, (payload) =>
     macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar, { projectMacroCalendar }), asCalendarEventContextInput(payload)))
@@ -252,23 +172,6 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     if (!sessions.requestNewsInterpretation) throw new Error('analysis-initial-request-unavailable')
     return sessions.requestNewsInterpretation(payload.itemId)
   })
-}
-
-function asFailedRunsInput(payload: unknown): { cursor?: string | null; limit?: number } {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {}
-  const value = payload as Record<string, unknown>
-  if (value.cursor !== undefined && value.cursor !== null && (typeof value.cursor !== 'string' || !value.cursor)) throw new Error('analysis-invalid-cursor')
-  if (value.limit !== undefined && (!Number.isSafeInteger(value.limit) || Number(value.limit) < 1 || Number(value.limit) > 50)) throw new Error('analysis-invalid-request')
-  return { ...(typeof value.cursor === 'string' ? { cursor: value.cursor } : {}), ...(value.cursor === null ? { cursor: null } : {}), ...(typeof value.limit === 'number' ? { limit: value.limit } : {}) }
-}
-
-function asTimelineInput(payload: unknown): { eventGroupId?: string; cursor?: string | null; limit?: number } {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {}
-  const value = payload as Record<string, unknown>
-  if (value.eventGroupId !== undefined && (typeof value.eventGroupId !== 'string' || !value.eventGroupId)) throw new Error('analysis-invalid-request')
-  if (value.cursor !== undefined && value.cursor !== null && (typeof value.cursor !== 'string' || !value.cursor)) throw new Error('analysis-invalid-cursor')
-  if (value.limit !== undefined && (!Number.isSafeInteger(value.limit) || Number(value.limit) < 1 || Number(value.limit) > 50)) throw new Error('analysis-invalid-request')
-  return { ...(typeof value.eventGroupId === 'string' ? { eventGroupId: value.eventGroupId } : {}), ...(typeof value.cursor === 'string' ? { cursor: value.cursor } : {}), ...(value.cursor === null ? { cursor: null } : {}), ...(typeof value.limit === 'number' ? { limit: value.limit } : {}) }
 }
 
 function requiredId(payload: unknown, key: string): string {
