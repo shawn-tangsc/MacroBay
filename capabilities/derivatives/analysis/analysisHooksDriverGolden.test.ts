@@ -25,6 +25,7 @@ import {
 } from '@platform/ai/analysis-run/run/recordBuilders'
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
+import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
 
 import { derivativesAnalysisHookContributions } from './hooks'
 import { configureDerivativesRuntime, type DerivativesRuntimePorts } from './positioningSnapshot'
@@ -110,21 +111,25 @@ function goldenCaseOf(directory: string, analysisId: 'open-interest' | 'funding-
   function snapshotRuntimePorts(): DerivativesRuntimePorts {
     return {
       now: () => snapshotRuntimeData.asOf,
-      idFactory: () => snapshot.id,
-      schemaVersion: 3,
-      policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-      reads: {
-        queryMarketCalendarMonth: () => snapshotRuntimeData.calendarPage as never,
-        queryCapitalConditionsSnapshot: async () => snapshotRuntimeData.capital as never,
-        queryMarketDivergence: async () => snapshotRuntimeData.divergence as never,
-        queryCrossAssetSnapshot: async ({ range }) => snapshotRuntimeData.crossAssetSnapshots[range] as never,
-        funding: {
+      readPorts: createCapabilityReadPortLookup([
+        { capabilityId: 'event-watch', readPorts: {
+          queryMarketCalendarMonth: () => snapshotRuntimeData.calendarPage as never
+        } },
+        { capabilityId: 'funds-ledger', readPorts: {
+          queryCapitalConditionsSnapshot: async () => snapshotRuntimeData.capital as never
+        } },
+        { capabilityId: 'market-watch', readPorts: {
+          queryMarketDivergence: async () => snapshotRuntimeData.divergence as never,
+          queryCrossAssetSnapshot: async ({ range }: Readonly<{ range: '1h' | '24h' | '7d' }>) =>
+            snapshotRuntimeData.crossAssetSnapshots[range] as never
+        } },
+        { capabilityId: 'derivatives', readPorts: { funding: {
           queryFundingRateHistory: async () => snapshotRuntimeData.fundingResult as never,
           queryOpenInterestHistory: async () => snapshotRuntimeData.openInterestResult as never,
           hasFuturesCrowding: () => true,
           queryFuturesCrowdingSnapshot: async () => snapshotRuntimeData.crowdingSnapshot as never
-        }
-      }
+        } } }
+      ])
     }
   }
 

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
+import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 import type { CrossAssetSnapshot, MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { marketCalendarPublicPolicy, type MarketCalendarPage } from '@capabilities/event-watch/browser'
@@ -33,9 +34,10 @@ const TRADING_DAYS = [
 function run(): AnalysisRun {
   return {
     id: 'mi-ar-positioning-1', schemaVersion: 1, analysisKind: 'market', moduleId: 'open-interest', authorBotId: null,
-    triggerEventKey: null, eventGroupId: 'mi-eg-golden', snapshotId: 'mi-es-1', snapshotHash: 'hash-1',
+    triggerEventKey: null, eventGroupId: 'mi-eg-golden', snapshotId: 'mi-es-positioning-1', snapshotHash: 'hash-1',
     analysisPhase: 'initial', triggerKey: 'signal.open-interest.oi-liquidation-proxy', idempotencyKey: 'idem',
-    status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null, policyVersion: 'v1',
+    status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
     promptVersion: '06-positioning@1', skillVersion: 'positioning-skill-v1', outputSchemaVersion: 3,
     jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: null,
     queuedAt: AS_OF, startedAt: null, completedAt: null
@@ -164,21 +166,20 @@ const crowdingSnapshot = {
 function runtime(): DerivativesRuntimePorts {
   return {
     now: () => AS_OF,
-    idFactory: () => 'mi-es-positioning-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryMarketCalendarMonth: () => calendarPage,
-      queryCapitalConditionsSnapshot: async () => capital(),
-      queryMarketDivergence: async () => divergence,
-      queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range),
-      funding: {
+    readPorts: createCapabilityReadPortLookup([
+      { capabilityId: 'event-watch', readPorts: { queryMarketCalendarMonth: () => calendarPage } },
+      { capabilityId: 'funds-ledger', readPorts: { queryCapitalConditionsSnapshot: async () => capital() } },
+      { capabilityId: 'market-watch', readPorts: {
+        queryMarketDivergence: async () => divergence,
+        queryCrossAssetSnapshot: async ({ range }: Readonly<{ range: '1h' | '24h' | '7d' }>) => crossAssetSnapshotFor(range)
+      } },
+      { capabilityId: 'derivatives', readPorts: { funding: {
         queryFundingRateHistory: async () => fundingResult,
         queryOpenInterestHistory: async () => openInterestResult,
         hasFuturesCrowding: () => true,
         queryFuturesCrowdingSnapshot: async () => crowdingSnapshot
-      }
-    }
+      } } }
+    ])
   }
 }
 
@@ -197,6 +198,12 @@ describe('buildPositioningSnapshot（§4.1.14 C）', () => {
       .rejects.toThrow('analysis-read-runtime-unconfigured')
     configureDerivativesRuntime(runtime())
     expect(derivativesRuntimeConfigured()).toBe(true)
+  })
+
+  it('fails closed when a dependency read port is missing', async () => {
+    configureDerivativesRuntime({ now: () => AS_OF, readPorts: createCapabilityReadPortLookup([]) })
+    await expect(buildPositioningSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' }))
+      .rejects.toThrow('analysis-read-port-missing:event-watch')
   })
 
   it('golden: 持仓/费率/资金/日历/跨资产字段与产品现快照一致，哈希走平台口径', async () => {

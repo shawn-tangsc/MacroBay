@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type {
   AgentEvidenceRef,
@@ -6,7 +8,15 @@ import type {
   SourceHealthFlag
 } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
-import { observation, safeProject, safeQuery, type AnalysisDomain, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import {
+  MARKET_ANALYSIS_CONTRACT_POLICY,
+  observation,
+  safeProject,
+  safeQuery,
+  type AnalysisDomain,
+  type MarketAnalysisDomainObservation
+} from '@capabilities/shared-contracts'
 import {
   crossAssetAnalysisRanges,
   crossAssetCaveatsOf,
@@ -32,7 +42,7 @@ import {
 /**
  * derivatives（戌狗 · 永续持仓与资金费率）`buildSnapshot` 的读口装配（§4.1.14 裁定 C）。
  *
- * 运行时由产品/平台装配在启动时经 `configureDerivativesRuntime(ports)` 注入一次；没配就抛
+ * 平台自动装配在启动时经统一 `CapabilityRuntimePorts` 调 `configureDerivativesRuntime(ports)` 一次；没配就抛
  * `analysis-read-runtime-unconfigured`，绝不静默返回空快照。
  *
  * 本档读到的读数（与 `positioningProfile` 的六问白名单对应）：
@@ -61,7 +71,11 @@ export type DerivativesReadPorts = Readonly<{
   }> | undefined>
 }>
 
-export type DerivativesRuntimePorts = Readonly<{
+/** 统一端口收窄到本能力用到的字段（平台传完整 `CapabilityRuntimePorts`）。 */
+export type DerivativesRuntimePorts = Pick<CapabilityRuntimePorts, 'now' | 'readPorts'>
+
+/** 过渡期产品装配的注入面（`analysisCapabilityRuntimeWiring`）；统一装配切走后删除。 */
+export type DerivativesLegacyRuntimePorts = Readonly<{
   now: () => string
   idFactory: () => string
   schemaVersion: EvidenceSnapshot['schemaVersion']
@@ -69,27 +83,104 @@ export type DerivativesRuntimePorts = Readonly<{
   reads: DerivativesReadPorts
 }>
 
-let configuredRuntime: DerivativesRuntimePorts | undefined
+type EventWatchReadPort = Readonly<{
+  queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
+}>
+type FundsLedgerReadPort = Readonly<{
+  queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
+}>
+type MarketWatchReadPort = Readonly<{
+  queryCrossAssetSnapshot: (
+    input: Readonly<{ range: CrossAssetRange; asOf: string; knowledgeAt: string }>
+  ) => Promise<CrossAssetSnapshot | undefined>
+  getCrossAssetQueryFailure?: () => string | null
+  queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
+}>
+type DerivativesOwnReadPort = Readonly<{ funding: FundingDomainQueryService }>
+type SourceHealthReadPort = Readonly<{
+  querySourceHealth?: (input: Readonly<{ asOf: string }>) => Promise<Readonly<{
+    sourceHealth: readonly SourceHealthFlag[]
+    evidenceRefs: readonly AgentEvidenceRef[]
+  }> | undefined>
+}>
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
-export function configureDerivativesRuntime(ports: DerivativesRuntimePorts | undefined): void {
+let configuredRuntime: DerivativesLegacyRuntimePorts | undefined
+let configuredPlatformPorts: DerivativesRuntimePorts | undefined
+
+const READ_PORT_MISSING_ERROR = 'analysis-read-port-missing'
+const DERIVATIVES_ANALYSIS_POLICY_VERSION = 'cryptoMarketAnalysisTriggerPolicy.v1'
+
+function isPlatformPorts(
+  ports: DerivativesRuntimePorts | DerivativesLegacyRuntimePorts
+): ports is DerivativesRuntimePorts {
+  return 'readPorts' in ports
+}
+
+/** 平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
+export function configureDerivativesRuntime(ports: DerivativesRuntimePorts | undefined): void
+/** 过渡期产品装配仍可按旧形注入；统一装配切走后删除此重载。 */
+export function configureDerivativesRuntime(ports: DerivativesLegacyRuntimePorts | undefined): void
+export function configureDerivativesRuntime(
+  ports: DerivativesRuntimePorts | DerivativesLegacyRuntimePorts | undefined
+): void {
+  if (ports === undefined) {
+    configuredRuntime = undefined
+    configuredPlatformPorts = undefined
+    return
+  }
+  if (isPlatformPorts(ports)) {
+    configuredRuntime = undefined
+    configuredPlatformPorts = ports
+    return
+  }
+  configuredPlatformPorts = undefined
   configuredRuntime = ports
 }
 
 export function derivativesRuntimeConfigured(): boolean {
-  return configuredRuntime !== undefined
+  return configuredRuntime !== undefined || configuredPlatformPorts !== undefined
 }
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
+
+function unifiedReadsOf(ports: DerivativesRuntimePorts): DerivativesReadPorts {
+  const readPort = <T>(capabilityId: string): T => {
+    const port = ports.readPorts.get<T>(capabilityId)
+    if (port === undefined) throw new Error(`${READ_PORT_MISSING_ERROR}:${capabilityId}`)
+    return port
+  }
+  const eventWatch = readPort<EventWatchReadPort>('event-watch')
+  const fundsLedger = readPort<FundsLedgerReadPort>('funds-ledger')
+  const marketWatch = readPort<MarketWatchReadPort>('market-watch')
+  const own = readPort<DerivativesOwnReadPort>('derivatives')
+  const sourceHealth = ports.readPorts.get<SourceHealthReadPort>('data-sources')
+  return {
+    queryMarketCalendarMonth: input => eventWatch.queryMarketCalendarMonth(input),
+    queryCapitalConditionsSnapshot: input => fundsLedger.queryCapitalConditionsSnapshot(input),
+    ...(marketWatch.queryMarketDivergence === undefined
+      ? {}
+      : { queryMarketDivergence: (input: Readonly<{ asOf: string }>) => marketWatch.queryMarketDivergence!(input) }),
+    queryCrossAssetSnapshot: input => marketWatch.queryCrossAssetSnapshot(input),
+    ...(marketWatch.getCrossAssetQueryFailure === undefined
+      ? {}
+      : { getCrossAssetQueryFailure: () => marketWatch.getCrossAssetQueryFailure!() }),
+    funding: own.funding,
+    ...(sourceHealth?.querySourceHealth === undefined
+      ? {}
+      : { querySourceHealth: (input: Readonly<{ asOf: string }>) => sourceHealth.querySourceHealth!(input) })
+  }
+}
 
 type RuntimeObservations = Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
 
 export async function buildPositioningSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
   const runtime = configuredRuntime
-  if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
+  const platformPorts = configuredPlatformPorts
+  if (runtime === undefined && platformPorts === undefined) throw new Error(UNCONFIGURED_ERROR)
   const asOf = input.now
   const eventGroupId = input.run.eventGroupId
-  const reads = runtime.reads
+  const reads = runtime !== undefined ? runtime.reads : unifiedReadsOf(platformPorts!)
+  const now = runtime !== undefined ? runtime.now : platformPorts!.now
   const facts: AgentFact<AnalysisDomain>[] = []
   const evidenceRefs = new Map<string, AgentEvidenceRef>()
   const caveats = new Set<string>()
@@ -182,9 +273,19 @@ export async function buildPositioningSnapshot(input: AnalysisRunContext): Promi
   }, { eventGroupId, asOf })
   if ('state' in prepared) throw new Error(prepared.errorCode)
 
+  const runSnapshotId = input.run.snapshotId.trim()
+  const snapshotId = runtime !== undefined
+    ? runtime.idFactory()
+    : runSnapshotId === '' ? `mi-es-${randomUUID()}` : runSnapshotId
+  const schemaVersion = runtime !== undefined
+    ? runtime.schemaVersion
+    : MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion
+  const policyVersion = runtime !== undefined
+    ? runtime.policyVersion
+    : input.run.policyVersion.trim() === '' ? DERIVATIVES_ANALYSIS_POLICY_VERSION : input.run.policyVersion
   return Object.freeze({
-    id: runtime.idFactory(),
-    schemaVersion: runtime.schemaVersion,
+    id: snapshotId,
+    schemaVersion,
     eventGroupId,
     asOf: prepared.context.asOf,
     dataCutoff: prepared.context.dataCutoff,
@@ -195,8 +296,8 @@ export async function buildPositioningSnapshot(input: AnalysisRunContext): Promi
     caveats: prepared.context.caveats,
     evidenceRefs: prepared.context.evidenceRefs,
     sourceHealth: [...sourceHealth],
-    createdAt: runtime.now(),
-    policyVersion: runtime.policyVersion
+    createdAt: now(),
+    policyVersion
   })
 }
 
