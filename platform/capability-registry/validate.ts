@@ -5,6 +5,10 @@ import type {
   CapabilityAgentDeclaration, CapabilityManifest, CapabilityModuleRef
 } from './types'
 import { EXCLUDED_CAPABILITY_DIRECTORIES, type DiscoveredCapability } from './scan'
+import {
+  fileExists, isRecord, localizedTextProblem, moduleFileProblem, nonEmptyString, runtimeDeclarationProblem,
+  windowEntriesProblems
+} from './validateModules'
 
 export class CapabilityRegistryValidationError extends Error {
   constructor(message: string) {
@@ -15,66 +19,6 @@ export class CapabilityRegistryValidationError extends Error {
 
 export interface CapabilityValidationOptions {
   workspaceRoot: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function nonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-function localizedTextProblem(value: unknown, label: string): string | undefined {
-  if (!isRecord(value)) return `${label} 必须是 { 'zh-CN', 'en-US' } 对象`
-  if (!nonEmptyString(value['zh-CN'])) return `${label} 缺少 zh-CN 文案`
-  if (!nonEmptyString(value['en-US'])) return `${label} 缺少 en-US 文案`
-  return undefined
-}
-
-function modulePathOf(value: unknown): string | undefined {
-  if (typeof value === 'string') return value
-  if (isRecord(value) && typeof value.module === 'string') return value.module
-  return undefined
-}
-
-function moduleExportProblem(value: unknown, label: string): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value === 'string') {
-    if (!value.startsWith('./') || value.includes('..')) return `${label} 必须是包内相对路径（./...）`
-    return undefined
-  }
-  if (isRecord(value)) {
-    if (!nonEmptyString(value.module) || !value.module.startsWith('./') || value.module.includes('..')) {
-      return `${label}.module 必须是包内相对路径（./...）`
-    }
-    if (!nonEmptyString(value.export)) return `${label}.export 不能为空`
-    return undefined
-  }
-  return `${label} 必须是路径字符串或 { module, export }`
-}
-
-function fileExists(basePath: string): boolean {
-  try {
-    if (existsSync(basePath) && statSync(basePath).isFile()) return true
-  } catch { /* fall through to extension candidates */ }
-  for (const suffix of ['.ts', '.tsx', '.js', '.json']) {
-    if (existsSync(`${basePath}${suffix}`)) return true
-  }
-  for (const index of ['index.ts', 'index.tsx']) {
-    if (existsSync(resolve(basePath, index))) return true
-  }
-  return false
-}
-
-function moduleFileProblem(packageDir: string, value: unknown, label: string): string | undefined {
-  const pathProblem = moduleExportProblem(value, label)
-  if (pathProblem !== undefined) return pathProblem
-  const modulePath = modulePathOf(value)
-  if (modulePath === undefined) return undefined
-  return fileExists(resolve(packageDir, modulePath))
-    ? undefined
-    : `${label} 指向的文件不存在：${modulePath}`
 }
 
 /** G7 的纯图函数：返回每个环的完整路径（末尾回到起点）。 */
@@ -366,6 +310,15 @@ export function validateCapabilityManifests(
           if (problem !== undefined) add(problem)
         }
       }
+    }
+
+    if (manifest.runtime !== undefined) {
+      const problem = runtimeDeclarationProblem(manifest.runtime, directory, label)
+      if (problem !== undefined) add(problem)
+    }
+
+    if (manifest.windowEntries !== undefined) {
+      for (const problem of windowEntriesProblems(directory, manifest.windowEntries, label)) add(problem)
     }
 
     if (manifest.settings !== undefined) {

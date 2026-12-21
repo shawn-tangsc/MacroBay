@@ -8,8 +8,10 @@ import {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
   CAPABILITY_ANALYSIS_HOOKS_SWITCHES_PATH,
   CAPABILITY_SURFACE_LOADERS_PATH, CAPABILITY_WORK_LOG_ACTORS_PATH, CAPABILITY_SOURCE_REGISTRY_PATH,
+  CAPABILITY_WINDOW_LOADERS_PATH,
   CAPABILITY_TOOLS_PATH, auditCapabilitySources, discoverCapabilityManifests, generateCapabilityRegistry, renderCapabilityRegistryFile,
   renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
+  renderCapabilityWindowLoadersFile,
   renderCapabilityToolsFile, renderCapabilityWorkLogActorsFile, renderSourceRegistryFile
 } from '@platform/capability-registry'
 
@@ -36,7 +38,7 @@ describe('G8 capability registry consistency guard', () => {
   })
 
   it('generated capabilityRegistry.ts matches the declarations read from manifests', async () => {
-    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, analysisHooksSwitchesContent, sourceRegistryContent, capabilityToolsContent } = await buildCapabilityRegistry(process.cwd())
+    const { capabilities, content, settingsLoadersContent, surfaceLoadersContent, workLogActorsContent, analysisHooksSwitchesContent, sourceRegistryContent, capabilityToolsContent, windowLoadersContent } = await buildCapabilityRegistry(process.cwd())
     const actual = readFileSync(join(process.cwd(), CAPABILITY_REGISTRY_PATH), 'utf8')
     expect(
       actual,
@@ -65,6 +67,14 @@ describe('G8 capability registry consistency guard', () => {
       '能力入口装载表与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
     ).toBe(surfaceLoadersContent)
     expect(actualSurfaceLoaders).toContain('export const capabilitySurfaceLoaders =')
+    const windowLoadersPath = join(process.cwd(), CAPABILITY_WINDOW_LOADERS_PATH)
+    expect(existsSync(windowLoadersPath), '缺少生成的 capabilityWindowLoaders.ts').toBe(true)
+    const actualWindowLoaders = readFileSync(windowLoadersPath, 'utf8')
+    expect(
+      actualWindowLoaders,
+      '能力窗口入口装载表与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
+    ).toBe(windowLoadersContent)
+    expect(actualWindowLoaders).toContain('export const capabilityWindowLoaders =')
     const workLogActorsPath = join(process.cwd(), CAPABILITY_WORK_LOG_ACTORS_PATH)
     expect(existsSync(workLogActorsPath), '缺少生成的 capabilityWorkLogActors.ts').toBe(true)
     const actualWorkLogActors = readFileSync(workLogActorsPath, 'utf8')
@@ -110,6 +120,7 @@ describe('G8 capability registry consistency guard', () => {
       const afterFirst = readFileSync(first.filePath, 'utf8')
       const loadersAfterFirst = readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')
       const surfaceLoadersAfterFirst = readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')
+      const windowLoadersAfterFirst = readFileSync(join(dir, 'capabilityWindowLoaders.ts'), 'utf8')
       const workLogActorsAfterFirst = readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')
       const analysisHooksSwitchesAfterFirst = readFileSync(join(dir, 'analysisHooksSwitches.ts'), 'utf8')
       const sourceRegistryAfterFirst = readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')
@@ -119,6 +130,7 @@ describe('G8 capability registry consistency guard', () => {
       expect(readFileSync(first.filePath, 'utf8')).toBe(afterFirst)
       expect(readFileSync(join(dir, 'capabilitySettingsLoaders.ts'), 'utf8')).toBe(loadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilitySurfaceLoaders.ts'), 'utf8')).toBe(surfaceLoadersAfterFirst)
+      expect(readFileSync(join(dir, 'capabilityWindowLoaders.ts'), 'utf8')).toBe(windowLoadersAfterFirst)
       expect(readFileSync(join(dir, 'capabilityWorkLogActors.ts'), 'utf8')).toBe(workLogActorsAfterFirst)
       expect(readFileSync(join(dir, 'analysisHooksSwitches.ts'), 'utf8')).toBe(analysisHooksSwitchesAfterFirst)
       expect(readFileSync(join(dir, 'sourceRegistry.ts'), 'utf8')).toBe(sourceRegistryAfterFirst)
@@ -240,6 +252,30 @@ describe('G8 capability registry consistency guard', () => {
     )
     expect(content).not.toContain('detail-only')
     expect(renderCapabilitySurfaceLoadersFile([])).toContain('export const capabilitySurfaceLoaders = {}')
+  })
+
+  it('renders the window loaders file keyed by capabilityId.entryId via the package ui entry', () => {
+    const content = renderCapabilityWindowLoadersFile([{
+      capabilityId: 'briefing',
+      directory: '/tmp/briefing',
+      manifestPath: '/tmp/briefing/capability.manifest.ts',
+      manifest: {
+        id: 'briefing',
+        version: 1,
+        name: { 'zh-CN': '日报', 'en-US': 'Briefing' },
+        agents: [{ id: 'briefing-lead', role: 'lead' }],
+        windowEntries: [{
+          id: 'briefing-poster',
+          component: { module: './ui/page/BriefingPosterEntry.tsx', export: 'BriefingPosterEntry' }
+        }]
+      }
+    }])
+    const load = 'import('
+    expect(content).toContain(
+      `  "briefing.briefing-poster": () => ${load}"@capabilities/briefing/ui").then((module) => module.BriefingPosterEntry)`
+    )
+    expect(content).toContain('as const satisfies Readonly<Record<string, () => Promise<unknown>>>')
+    expect(renderCapabilityWindowLoadersFile([])).toContain('export const capabilityWindowLoaders = {}')
   })
 })
 

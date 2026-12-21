@@ -3,7 +3,7 @@ export type {
   CapabilityAnalysisHooksSwitch,
   CapabilityEntrypointDeclaration, CapabilityJobDeclaration, CapabilityManifest, CapabilityModuleRef,
   CapabilitySettingDeclaration, CapabilitySourceDeclaration, CapabilitySurfaceDeclaration, CapabilityTextsDeclaration,
-  CapabilityToolDeclaration,
+  CapabilityToolDeclaration, CapabilityWindowEntryDeclaration,
   GeneratedCapabilityEntry
 } from './types'
 export {
@@ -16,12 +16,14 @@ export {
 } from './validate'
 export {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
+  renderCapabilityWindowLoadersFile,
   renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisHooksSwitchesFile,
   renderCapabilityAnalysisRoleProjectionFile, renderCapabilityToolsFile,
   renderCapabilityWorkLogActorsFile, renderSourceRegistryFile, renderCapabilityAssemblyFile, renderCapabilityReadPortsFile
 } from './render'
 export {
   buildCapabilityRegistry, CAPABILITY_REGISTRY_PATH, CAPABILITY_SETTINGS_LOADERS_PATH,
+  CAPABILITY_WINDOW_LOADERS_PATH,
   CAPABILITY_ANALYSIS_HOOKS_PATH,
   CAPABILITY_ANALYSIS_HOOKS_SWITCHES_PATH,
   CAPABILITY_ANALYSIS_ROLE_PROJECTION_PATH,

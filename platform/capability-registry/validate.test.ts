@@ -162,6 +162,150 @@ describe('capability manifest 校验规则', () => {
   it('throws a named validation error', () => {
     expect(() => validate([entry('alpha', { id: 'wrong' })])).toThrow(CapabilityRegistryValidationError)
   })
+
+  it('checks runtime.configure module reference', () => {
+    const existing = entry('event-watch')
+    existing.directory = resolve(ROOT, 'capabilities/event-watch')
+    expect(() => validate([{
+      ...existing,
+      manifest: {
+        ...existing.manifest,
+        runtime: { configure: { module: './index.ts', export: 'configureEventWatchRuntime' } }
+      }
+    }])).not.toThrow()
+    expect(() => validate([{
+      ...existing,
+      manifest: {
+        ...existing.manifest,
+        runtime: { configure: { module: './missing-runtime', export: 'configureEventWatchRuntime' } }
+      }
+    }])).toThrow(/runtime\.configure.*指向的文件不存在/u)
+    expect(() => validate([{
+      ...existing,
+      manifest: {
+        ...existing.manifest,
+        runtime: { configure: { module: '../outside', export: 'configureEventWatchRuntime' } }
+      }
+    }])).toThrow(/runtime\.configure\.module/u)
+  })
+})
+
+describe('windowEntries（能力级窗口入口声明，§4.1.21）', () => {
+  const defaultEntry = { module: './ui/page/Entry.tsx', export: 'Entry' }
+
+  function withWindowPackage(
+    manifest: Partial<CapabilityManifest>,
+    run: (entries: readonly DiscoveredCapability[]) => void,
+    options: Readonly<{ indexSource?: string }> = {}
+  ): void {
+    const dir = mkdtempSync(join(tmpdir(), 'capability-window-'))
+    try {
+      mkdirSync(join(dir, 'ui', 'page'), { recursive: true })
+      writeFileSync(join(dir, 'ui', 'page', 'Entry.tsx'), 'export function Entry() { return null }\n')
+      writeFileSync(join(dir, 'ui', 'page', 'Other.tsx'), 'export function Other() { return null }\n')
+      writeFileSync(
+        join(dir, 'ui', 'index.ts'),
+        options.indexSource ?? "export { Entry } from './page/Entry'\n"
+      )
+      run([{ ...entry('alpha', manifest), directory: dir }])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it('accepts a named component export re-exported from ui/index.ts', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: defaultEntry }]
+    }, (entries) => {
+      expect(() => validate(entries)).not.toThrow()
+    })
+  })
+
+  it('accepts a component export re-exported through export * in ui/index.ts', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: defaultEntry }]
+    }, (entries) => {
+      expect(() => validate(entries)).not.toThrow()
+    }, { indexSource: "export * from './page/Entry'\n" })
+  })
+
+  it('rejects windowEntries that is not an array', () => {
+    withWindowPackage({ windowEntries: './ui/page/Entry.tsx' as never }, (entries) => {
+      expect(() => validate(entries)).toThrow(/windowEntries 必须是数组/u)
+    })
+  })
+
+  it('rejects a window entry id that is not a non-empty kebab-case', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'Entry_One', component: defaultEntry }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/window entry id 必须是非空 kebab-case/u)
+    })
+    withWindowPackage({
+      windowEntries: [{ id: '', component: defaultEntry }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/window entry id 必须是非空 kebab-case/u)
+    })
+  })
+
+  it('rejects duplicate window entry ids inside one capability', () => {
+    withWindowPackage({
+      windowEntries: [
+        { id: 'entry-one', component: defaultEntry },
+        { id: 'entry-one', component: defaultEntry }
+      ]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/window entry id 重复 "entry-one"/u)
+    })
+  })
+
+  it('rejects a component that is not { module, export }', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: './ui/page/Entry.tsx' as never }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/window entry "entry-one" component 必须是 \{ module, export \}/u)
+    })
+  })
+
+  it('rejects a component.module outside the package or containing ..', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: { module: '../outside', export: 'Entry' } }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/component\.module 必须是包内相对路径（\.\/\.\.\.）/u)
+    })
+  })
+
+  it('rejects an empty component.export', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: { module: './ui/page/Entry.tsx', export: '   ' } }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/component\.export 不能为空/u)
+    })
+  })
+
+  it('rejects a component pointing to a file that does not exist', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: { module: './ui/page/Missing.tsx', export: 'Entry' } }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/component 指向的文件不存在：\.\/ui\/page\/Missing\.tsx/u)
+    })
+  })
+
+  it('rejects an export that the component module does not export', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: { module: './ui/page/Entry.tsx', export: 'NotExported' } }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/component\.export "NotExported" 未在 \.\/ui\/page\/Entry\.tsx 导出/u)
+    })
+  })
+
+  it('rejects an export that ui/index.ts does not re-export', () => {
+    withWindowPackage({
+      windowEntries: [{ id: 'entry-one', component: defaultEntry }]
+    }, (entries) => {
+      expect(() => validate(entries)).toThrow(/的导出 "Entry" 未从 ui\/index\.ts 转出/u)
+    }, { indexSource: "export { Other } from './page/Other'\n" })
+  })
 })
 
 describe('settings（能力包设置界面声明，G10 扩展）', () => {

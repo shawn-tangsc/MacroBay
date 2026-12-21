@@ -98,6 +98,16 @@ export type CapabilitySurfaceDeclaration = Readonly<{
   primary?: boolean
 }>
 
+/**
+ * 一次性窗口入口声明（设计 §4.1.21）：全局身份 = `<capabilityId>.<id>`，由生成器拼；
+ * 组件 `component` 为包内 `{ module, export }`，导出必须从本包 `ui/index.ts` 转出。
+ */
+export type CapabilityWindowEntryDeclaration = Readonly<{
+  /** 能力内唯一 id（kebab-case）。 */
+  id: string
+  component: CapabilityModuleRef
+}>
+
 export type CapabilitySourceDeclaration = Readonly<{
   sourceId: string
   providerId: string
@@ -187,6 +197,7 @@ export interface CapabilityManifest {
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   cards?: readonly CapabilityCardDeclaration[]
   surfaces?: readonly CapabilitySurfaceDeclaration[]
+  windowEntries?: readonly CapabilityWindowEntryDeclaration[]
   jobs?: readonly CapabilityJobDeclaration[]
   texts?: CapabilityTextsDeclaration
   notifications?: CapabilityNotificationsDeclaration
