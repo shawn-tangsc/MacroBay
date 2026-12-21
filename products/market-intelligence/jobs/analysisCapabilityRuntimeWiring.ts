@@ -139,6 +139,8 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
   })
 
   configureIntelligenceRuntime({
+    // 产品身份：能力包不写死产品 id；平台自动装配接管后改由 product.manifest.id 注入（同一值）。
+    productId: 'market-intelligence',
     ...common,
     reads: {
       listItems: () => input.pipeline.listItems(),
