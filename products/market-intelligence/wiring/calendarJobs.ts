@@ -28,7 +28,7 @@ import type { CalendarReleaseValueLookup }
  * 检索那一侧归 AI分析（`release-lookup/`）；这边只负责把待补行的身份翻成检索的期望、把三种结论分开。
  * 检索口为 `undefined`（宿主没给 `searchWeb`）时**照样接**——但要记 `no-means`，不是静默不跑。
  */
-export type MacroCalendarJobsWiringInput = Readonly<{
+type MacroCalendarJobsWiringInput = Readonly<{
   jobRuntime: Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['jobRuntime']
   profiles: Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['profiles']
   health: Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['health']

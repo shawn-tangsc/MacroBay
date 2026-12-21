@@ -29,7 +29,6 @@ import { createCalendarInterpretationGenerator } from '@capabilities/event-watch
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService } from '@capabilities/event-watch'
 import { createDayTypeSourceReader, registerCalendarEventReminder } from '@capabilities/event-watch'
 import { createCalendarPushUpcomingService } from '@capabilities/event-watch'
-import { calendarBroadcastReadout, type CalendarBroadcastReadout } from '@capabilities/event-watch/browser'
 import {
   retryCalendarBroadcastBatch, type CalendarBroadcastRetryResult, type CalendarBroadcastRetryTarget
 } from '@capabilities/event-watch'
@@ -163,11 +162,6 @@ export function wireCalendarReadings(input: Readonly<{
   monthLevelProviders: CalendarMonthLevelProviders
   /** 手动触发丑牛播报（用户 2026-12-04）：与自动播报同一份 readEvents。 */
   pushUpcomingToPhone: ReturnType<typeof createCalendarPushUpcomingService>
-  /**
-   * 播报记录行的**只读**视图（分析线的时间轴读它）：`list` 只给已发布，`listAttempts` 给全部尝试。
-   * 两把口子一起交（`calendarBroadcastReadout`）——只给 `list` 时，失败了的那一场在殿上等于没发生过。写口仍归这条线。
-   */
-  calendarBroadcasts: CalendarBroadcastReadout
   /**
    * 复盘区「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批再发一次。
    * 走的是**自动播报同一条写入口**（同一个 submit / recordBroadcast），不是第二条通道。
@@ -472,9 +466,6 @@ export function wireCalendarReadings(input: Readonly<{
     // 检索口交给后台作业装配（`createMacroCalendarJobsWiring`）：`undefined` 是「没有手段」，不是「没有内容」。
     releaseValueLookup,
     webMetadataAnalyst,
-    // 播报记录行的**只读**视图（分析线的时间轴读它）：`list`（已发布）＋`listAttempts`（全部尝试，复盘用）。
-    // 读失败由调用方按错误态处理（读口会抛），不在这里吞成空数组。
-    calendarBroadcasts: calendarBroadcastReadout(broadcastLog),
     retryCalendarBroadcast
   })
 }

@@ -266,7 +266,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
-    crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime, crossAssetQuery
+    crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
   } = wireCrossAsset({ register, deps, intelligenceModule, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,
@@ -307,7 +307,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
   // The analysis macro route reads the 0xRouter observations through the same public page service the calendar page uses, so both routes share one admission and one projection.
   // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts；新鲜度只算一次。
-  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup, webMetadataAnalyst, retryCalendarBroadcast } = wireCalendarReadings({
+  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, releaseValueLookup: webBackfillReleaseLookup, webMetadataAnalyst, retryCalendarBroadcast } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,

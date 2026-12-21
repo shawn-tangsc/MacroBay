@@ -64,7 +64,6 @@ export function wireCrossAsset(input: Readonly<{
   crossAssetStore: ReturnType<typeof createCrossAssetStore> | undefined
   crossAssetRuntime: ReturnType<typeof createCrossAssetRuntime> | undefined
   crossAssetIndexRuntime: ReturnType<typeof createCrossAssetIndexRuntime> | undefined
-  crossAssetQuery: ReturnType<typeof createCrossAssetSnapshotQuery> | undefined
 }> {
   const crossAssetConfiguration = createCrossAssetSourceConfiguration({ profileStore: input.intelligenceModule.crossAssetProfiles })
   let crossAssetStore: ReturnType<typeof createCrossAssetStore> | undefined
@@ -259,6 +258,6 @@ export function wireCrossAsset(input: Readonly<{
   }
 
   return Object.freeze({
-    crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime, crossAssetQuery
+    crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
   })
 }
