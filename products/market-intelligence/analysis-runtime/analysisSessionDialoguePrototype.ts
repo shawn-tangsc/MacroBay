@@ -40,11 +40,18 @@ export { calendarEventQuestions, calendarEventQuestionSet } from '@capabilities/
  * - **稳定币快照没有百分比读数**（`projectCapital` 只投美元金额），所以不许自己换算成百分比；
  * - **ETF 是 T+1，稳定币是完整 UTC 日**，两条腿不同天时各自写「截至哪天」。
  */
+import {
+  capitalNarrativeSectionLabels,
+  capitalQuietNarrativeSectionLabels
+} from '@capabilities/funds-ledger/browser'
+
 export {
   capitalQuestions,
   capitalQuestionSet,
   capitalQuietQuestions,
-  capitalQuietQuestionSet
+  capitalQuietQuestionSet,
+  capitalNarrativeSectionLabels,
+  capitalQuietNarrativeSectionLabels
 } from '@capabilities/funds-ledger/browser'
 
 /** 每问的返回形状：前四问是人话，第五问是唯一的结构化一行。 */
@@ -76,27 +83,6 @@ export const sessionNarrativeSectionLabels = Object.freeze({
 })
 
 /**
- * 资金面那档的四个标题（2026-12-06）：**不沿用盘口那套**。
- *
- * 「过去 8 小时」对资金面没有意义——它是日粒度的存量与净流；套上盘口标题，读者会以为在讲
- * 价格走势。四个标题各自对应一问（或两问）的语义，顺序与 `capitalProfile.narrative` 一致。
- */
-export const capitalNarrativeSectionLabels = Object.freeze({
-  'zh-CN': Object.freeze({ previous: '钱在往哪走', judgement: '是持续还是一次性', expectation: '背离与接下来', plan: '怎么做' }),
-  'en-US': Object.freeze({ previous: 'Where the money is going', judgement: 'Persistent or one-off', expectation: 'Divergence and what to watch', plan: 'What to do' })
-})
-
-/**
- * 资金面**平静日短版**的两个标题（用户 2026-12-08）：短版只有两段，用「是持续还是一次性」
- * 这种标题会留一个空段，读者会以为那段丢了。
- */
-export const capitalQuietNarrativeSectionLabels = Object.freeze({
-  // 四段（用户 2026-12-07 定，手动/自动一样）：结论 / 依据 / 判断 / 操作建议。
-  'zh-CN': Object.freeze({ previous: '结论', judgement: '论据', expectation: '判断', plan: '操作建议' }),
-  'en-US': Object.freeze({ previous: 'The call', judgement: 'Evidence', expectation: 'What is likely', plan: 'What to do' })
-})
-
-/**
  * 日历发布那档的四个标题（用户 2026-12-07）：**不沿用盘口那套**——辰龙没有「过去 8 小时」。
  * 四个标题与界面 `calendarEventNarrative` 同字，顺序是发布 → 关键变量 → 传导与定价 → 情景与动作。
  */
@@ -105,13 +91,8 @@ export const calendarEventNarrativeSectionLabels = Object.freeze({
   'en-US': Object.freeze({ previous: 'This release', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
 })
 
-/**
- * 曲线/利率路径触发那档（2026-12-10 真机）：这次没有「发布」，第一段标题是「这次变动」。
- */
-export const ustRatesNarrativeSectionLabels = Object.freeze({
-  'zh-CN': Object.freeze({ previous: '这次变动', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作' }),
-  'en-US': Object.freeze({ previous: 'This move', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
-})
+/** 曲线/利率路径触发那档的四个段标题，归能力包 `@capabilities/macro-research`。 */
+export { ustRatesNarrativeSectionLabels } from '@capabilities/macro-research'
 
 /**
  * 子鼠那档的四个标题（用户 2026-12-07 11:5x，共振视角）：**不沿用盘口那套**——
