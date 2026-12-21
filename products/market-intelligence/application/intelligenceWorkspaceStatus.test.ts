@@ -7,10 +7,10 @@ import {
 } from '@capabilities/intelligence'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import '../service/intelligence/application/sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile } from '../service/intelligence/application/sourceServices'
+import './sourceRegistryConfiguration.ts'
+import { createDefaultSourceProfile } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
+import { createSourceProfileStore } from './sourceServices'
 import type { IntelligenceSentimentAggregateRow } from '@capabilities/intelligence'
 
 const productSourceCatalog = {

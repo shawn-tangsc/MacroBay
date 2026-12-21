@@ -11,9 +11,9 @@ import {
 } from '@capabilities/data-sources'
 import { resolveMacroProbeTarget } from '@capabilities/macro-research'
 
-import { getIntelligenceAdapter } from '../service/intelligence/adapters/adapterRegistry'
+import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import { isMacroSourceId } from '@capabilities/macro-research/browser'
-import { productSourceCatalogReader } from '../service/intelligence/application/sourceRegistryPorts'
+import { productSourceCatalogReader } from './sourceRegistryPorts'
 
 export type { SourceConnectionTestResult, SourceConnectionProbeDeps }
 

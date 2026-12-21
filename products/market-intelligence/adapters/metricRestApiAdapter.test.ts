@@ -130,8 +130,8 @@ describe('metricRestApiAdapter.collect', () => {
 
 function loadFixture(name: string): string {
   const roots = [
-    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures'),
-    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures')
+    path.join(__dirname, '../../../capabilities/macro-research/adapters/fixtures'),
+    path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures')
   ]
   for (const root of roots) {
     try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }

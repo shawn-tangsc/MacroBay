@@ -4,7 +4,7 @@ import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
 import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
 import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 /**
  * 按条「AI 解读」写端点（R37 §1.1 / §9.4）。判据顺序可测：

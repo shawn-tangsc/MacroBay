@@ -7,7 +7,7 @@ import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
 import type { NewsInterpretationBody } from '@capabilities/briefing/browser'
 import { newsPushBodyOf, newsTitleOf } from '@capabilities/intelligence'
 import { parseDeepReviewAnswer } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 /**
  * 推送正文（读者唯一看得见的东西）逐条钉死（用户 2026-12-13 截图后改）：

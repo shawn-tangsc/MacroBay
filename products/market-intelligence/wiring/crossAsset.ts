@@ -14,7 +14,7 @@ import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { installBriefMarketBackfill } from '@capabilities/briefing'
-import { registerMarketRetention } from '../service/intelligence/retention/registerMarketRetention'
+import { registerMarketRetention } from '../retention/registerMarketRetention'
 import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { attachMarketStateRangeBreakSignals } from '@capabilities/market-watch'
 import { attachMarketStateReadingChangeSignals } from '@capabilities/market-watch'

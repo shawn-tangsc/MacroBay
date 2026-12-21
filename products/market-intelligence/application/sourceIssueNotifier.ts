@@ -3,7 +3,7 @@
  * `capabilities/data-sources/application/sourceIssueNotifier.ts`；这里注入本产品 id 与
  * macro-research 的新鲜度窗口，并保留旧导出形状。
  */
-import '../service/intelligence/application/sourceRegistryConfiguration'
+import './sourceRegistryConfiguration'
 import {
   createSourceIssueNotifier as createBase,
   decideSourceIssue as decideBase,

@@ -4,7 +4,7 @@ import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {allSources } from '../../../service/intelligence/application/providerRegistry'
+import {allSources } from '../../../application/providerRegistry'
 import { productText } from '../../shared/i18n/productText'
 import { SettingsSourceTree } from '@capabilities/data-sources/ui'
 

@@ -6,7 +6,7 @@ import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/refe
 import { buildNewsAnalysisMessages } from '@capabilities/intelligence'
 import { newsPromptSlicePolicy, selectNewsPromptFacts, selectNewsRelevantReadings } from '@capabilities/intelligence'
 import { validateNewsInterpretation } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 /**
  * 新闻线切片（用户 2026-12-07，Chief 派工）。

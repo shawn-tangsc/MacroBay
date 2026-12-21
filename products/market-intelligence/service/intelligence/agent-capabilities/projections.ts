@@ -1,4 +1,4 @@
-import {agentRegistry, getSource } from '../application/providerRegistry'
+import {agentRegistry, getSource } from '../../../application/providerRegistry'
 import type {IntelligenceDesiredRuntimeState, IntelligenceSourceConfig, IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type {SafeIntelligenceSourceHealthView, SafeSourceScheduleRule } from '@capabilities/data-sources'
 export { projectTimelineRow, projectTimelineItem } from '@capabilities/intelligence'

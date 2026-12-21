@@ -3,7 +3,7 @@
  * `capabilities/data-sources/application/intelligenceSourceCoverage.ts`；
  * 这里注入本产品源注册表与 macro-research 的新鲜度窗口。
  */
-import '../service/intelligence/application/sourceRegistryConfiguration'
+import './sourceRegistryConfiguration'
 import {
   buildSourceCoverage as buildBase,
   type IntelligenceSourceCoverageAction,

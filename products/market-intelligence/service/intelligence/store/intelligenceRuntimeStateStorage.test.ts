@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from '../../../application/intelligencePipeline'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../application/sourceServices'
+import { createSourceProfileStore } from '../../../application/sourceServices'
 import {createIntelligenceRuntimeStateJsonStorage, readIntelligenceRuntimeStateSync } from '@capabilities/data-sources'
 import {createIntelligenceRuntimeStateHistoryJsonStorage, readIntelligenceRuntimeStateHistorySync } from '@capabilities/data-sources'
 

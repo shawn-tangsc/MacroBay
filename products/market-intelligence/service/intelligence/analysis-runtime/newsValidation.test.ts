@@ -5,7 +5,7 @@ import type { AgentFact, EvidenceSnapshot } from '@capabilities/briefing/browser
 import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/referenceHandles'
 import { newsInterpretationRules, toSummaryParagraphs, validateNewsInterpretation } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 /**
  * 新闻线 13 条校验（R39 §4.3）。每条都用**合法基线 + 只改一处**的方式跑：

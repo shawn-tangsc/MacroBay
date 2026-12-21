@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { interpretationAdmission as baseInterpretationAdmission } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 const interpretationAdmission = (
   item: Parameters<typeof baseInterpretationAdmission>[0],

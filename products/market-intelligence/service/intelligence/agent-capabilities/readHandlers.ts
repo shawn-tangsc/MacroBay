@@ -6,7 +6,7 @@ import {
   setCrossAssetSnapshotToolPort
 } from '@capabilities/market-watch'
 import { getIntelligenceProductDataDir } from '../intelligenceModule'
-import { allSources } from '../application/providerRegistry'
+import { allSources } from '../../../application/providerRegistry'
 import {
   DOMAIN_ORDER,
   type DescribeCapabilitiesInput,

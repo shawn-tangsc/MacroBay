@@ -9,7 +9,7 @@ import type { createNewsSentimentEnrichmentService } from '@capabilities/intelli
 import type { createNewsSentimentScoringService } from '../service/intelligence/news-sentiment/newsSentimentScoringService'
 import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {isZeroXRouterSource } from '@capabilities/data-sources'
-import {getSource } from '../service/intelligence/application/providerRegistry'
+import {getSource } from '../application/providerRegistry'
 import { readStablecoinRefreshState, stablecoinRefreshLogMessage } from '@capabilities/funds-ledger'
 import type {TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import { enqueueIntelligencePipelineJobs } from './enqueueIntelligencePipelineJobs'

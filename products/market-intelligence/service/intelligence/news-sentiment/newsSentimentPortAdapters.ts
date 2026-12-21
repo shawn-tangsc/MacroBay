@@ -1,5 +1,5 @@
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
-import { productSourceCatalogReader, productSourceItemReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader, productSourceItemReader } from '../../../application/sourceRegistryPorts'
 
 import type { AnalysisRunPort, NotificationEventPort, SignalLedgerPort } from '@capabilities/intelligence'
 import type { NotificationAction } from '@platform/notifications/contracts/notificationContracts'

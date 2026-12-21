@@ -11,7 +11,7 @@ import { sanitizeIntelligenceText } from '@capabilities/intelligence'
 
 import { INTELLIGENCE_PRODUCT_ID } from '../service/intelligence/intelligenceModuleContracts'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../service/intelligence/application/sourceRegistryConfiguration.ts'
+import './sourceRegistryConfiguration.ts'
 
 export type { IntelligenceTranslationService } from '@capabilities/data-sources'
 export { createDefaultTranslationSettings } from '@capabilities/data-sources'

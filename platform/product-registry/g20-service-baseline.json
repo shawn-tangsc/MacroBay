@@ -20,7 +20,6 @@
     "products/market-intelligence/service/intelligence/agent-capabilities/writeState.ts",
     "products/market-intelligence/service/intelligence/analysis-runtime/analysisRuntime.ts",
     "products/market-intelligence/service/intelligence/analysis-runtime/analysisRuntimeDeps.ts",
-    "products/market-intelligence/service/intelligence/analysis-runtime/analysisTriggerSourcePolicy.ts",
-    "products/market-intelligence/service/intelligence/application/providerRegistry.ts"
+    "products/market-intelligence/service/intelligence/analysis-runtime/analysisTriggerSourcePolicy.ts"
   ]
 }

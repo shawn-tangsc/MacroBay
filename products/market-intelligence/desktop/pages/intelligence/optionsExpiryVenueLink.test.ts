@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {providerDefinitions } from '../../../service/intelligence/application/providerRegistry'
+import {providerDefinitions } from '../../../application/providerRegistry'
 import { deribitOptionsUrl, optionsExpiryVenueCurrencies } from '@capabilities/event-watch/ui'
 
 /**

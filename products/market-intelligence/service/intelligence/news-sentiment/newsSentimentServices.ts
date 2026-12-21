@@ -7,7 +7,7 @@ import {
   type NewsSentimentServiceDeps as CapabilityNewsSentimentServiceDeps
 } from '@capabilities/intelligence'
 
-import { resolveRuntimeConfig } from '../application/sourceServices'
+import { resolveRuntimeConfig } from '../../../application/sourceServices'
 import { createNewsSentimentSourcePorts } from './newsSentimentPortAdapters'
 import { NEWS_ADMISSION_TASK_ID_PREFIX, NEWS_SENTIMENT_TASK_ID_PREFIX } from './newsSentimentScoringService'
 

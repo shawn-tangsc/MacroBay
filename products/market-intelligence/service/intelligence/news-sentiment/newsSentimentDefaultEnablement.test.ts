@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
-import {getSource } from '../application/providerRegistry'
-import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceServices'
+import '../../../application/sourceRegistryConfiguration.ts'
+import {getSource } from '../../../application/providerRegistry'
+import { createDefaultSourceProfile, resolveRuntimeConfig } from '../../../application/sourceServices'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 
 /**

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
+import { createSourceProfileStore } from './sourceServices'
 import {
   createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries,
   createEmptyWatchlistScope,
@@ -16,7 +16,7 @@ import {
 } from '@capabilities/intelligence'
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import '../service/intelligence/application/sourceRegistryConfiguration.ts'
+import './sourceRegistryConfiguration.ts'
 
 const productSourceCatalog = {
   list: listIntelligenceSourceDefinitions,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, AnalysisSummary, EventGroup } from '@capabilities/briefing/browser'
 import { createNewsInterpretationReader } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 /**
  * 「AI 解读」的只读判读（R37 §9.2/§9.3）。

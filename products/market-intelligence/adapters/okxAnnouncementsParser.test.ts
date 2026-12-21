@@ -177,7 +177,7 @@ function runtimeConfig(sourceId: string): IntelligenceSourceConfig {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }
 
 const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>

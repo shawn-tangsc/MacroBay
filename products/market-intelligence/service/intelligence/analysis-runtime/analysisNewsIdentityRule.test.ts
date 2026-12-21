@@ -6,7 +6,7 @@ import {
   newsIdentityRuleOf as baseNewsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine
 } from '@capabilities/intelligence'
 import { buildNewsIdentityLine as baseBuildNewsIdentityLine, newsSourceLabelOf as baseNewsSourceLabelOf } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { productSourceCatalogReader } from '../../../application/sourceRegistryPorts'
 
 const catalog = productSourceCatalogReader
 const newsIdentityRuleOf = (

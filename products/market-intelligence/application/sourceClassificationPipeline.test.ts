@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
+import { createSourceProfileStore } from './sourceServices'
 import { parseProcessingLabels } from '@capabilities/intelligence'
 
 describe('source classification pipeline', () => {

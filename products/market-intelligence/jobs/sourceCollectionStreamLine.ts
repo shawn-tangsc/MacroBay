@@ -13,7 +13,7 @@ import type { HallStreamLanguage } from '@platform/agent-hall'
 import type { ZodiacActorKey } from '../catalogs/zodiacActorKeys'
 import { agentRoles } from '../catalogs/agentRoleCatalog'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../service/intelligence/application/sourceRegistryConfiguration.ts'
+import '../application/sourceRegistryConfiguration.ts'
 
 export type { SourceCollectionStreamLine, SourceCollectionStreamOutcome }
 
