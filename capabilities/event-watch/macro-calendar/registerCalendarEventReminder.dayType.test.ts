@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { registerCalendarNotificationAuthorPort, resetCalendarPortsForTest } from '../application/calendarPorts'
-import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../contracts/calendarEventReminder'
-import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
+import { registerCalendarNotificationAuthorPort, resetCalendarPortsForTest } from '@capabilities/event-watch'
+import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '@capabilities/event-watch'
+import type { MarketCalendarPage } from '@capabilities/event-watch'
 import type { JobHandler } from '@platform/jobs'
-import { registerCalendarEventReminder } from './registerCalendarEventReminder'
-import type { CalendarReminderSettingsStore } from './calendarEventReminderSettingsStore'
+import { registerCalendarEventReminder } from '@capabilities/event-watch'
+import type { CalendarReminderSettingsStore } from '@capabilities/event-watch'
 
 beforeEach(() => registerCalendarNotificationAuthorPort({ author: () => 'test-agent' }))
 afterEach(() => resetCalendarPortsForTest())

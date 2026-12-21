@@ -13,7 +13,6 @@ import { readReadyInterpretationText } from '@capabilities/event-watch/browser'
 import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarValueKey } from '@capabilities/event-watch/browser'
 import { webBackfillAlternates } from '@capabilities/event-watch/browser'
-import { officialSourceOverrideFor } from './calendarOfficialSourceOverrides'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { registerNarwhalHolidaysJob } from '@capabilities/event-watch/browser'
@@ -39,12 +38,16 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer } from '@cap
 
 import type { CalendarReminderSettingsStore } from '@capabilities/event-watch'
 
-import type { IntelligenceModule } from '../intelligence/intelligenceModule'
+import { getIntelligenceProductDataDir, type IntelligenceModule } from '../intelligence/intelligenceModule'
 import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch/browser'
 import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '@capabilities/event-watch'
-import { wireWebMetadataAnalyst } from './calendarWebMetadata'
 import type { CalendarReleaseValueLookup } from '@capabilities/event-watch'
 import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
+import {
+  createOfficialSourceOverrideStore, createOfficialSourceOverrideStoreStorage,
+  createWebMetadataAnalystFromSearch, releaseSearchAccessFromHooks,
+  type OfficialSourceOverride, type OfficialSourceOverrideStore, type WebMetadataAnalyst
+} from '@capabilities/event-watch'
 
 /**
  * 到期页那份「源状态」只由两件事构成：**开关**，以及**链有没有抓到**（`fetchFailureCode`）。
@@ -58,6 +61,51 @@ import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnviro
  * 既有调用点与用例不用改。
  */
 export { optionsExpirySourceState } from '@capabilities/event-watch'
+
+/**
+ * **官网页补录层的单例入口**（Chief 2026-12-10）。
+ *
+ * 补录存在文件里、读口是同步的（月读是同步口），所以这里做两件事：第一次问的时候建一次、
+ * 启动后读一次盘（`refresh` 放后台），之后直接读内存视图——与发布时刻覆盖层同一套用法。
+ */
+let officialSourceOverrideStore: OfficialSourceOverrideStore | undefined
+
+function officialSourceOverrideStoreOf(): OfficialSourceOverrideStore {
+  officialSourceOverrideStore ??= createOfficialSourceOverrideStore(createOfficialSourceOverrideStoreStorage(
+    join(getIntelligenceProductDataDir(), 'macro-calendar-official-source-overrides.json')))
+  // 首次建好后读一次盘；读失败就留空视图（等于「暂时没有补录」），不抛给月读。
+  void officialSourceOverrideStore.refresh()
+  return officialSourceOverrideStore
+}
+
+/** 月读那边按指标码问一次；没有补录就 `undefined`（读侧优先级：码表 > 补录 > pending）。 */
+function officialSourceOverrideFor(metricKey: string): OfficialSourceOverride | undefined {
+  return officialSourceOverrideStoreOf().get(metricKey)
+}
+
+/**
+ * **时间补齐的取证口**（用户 2026-12-10 第③句；Chief 2026-12-10 交给丑牛这条线）。
+ *
+ * 三条与值回补一致的边界：
+ * 1. **同一个检索口、同一份开关判断**（`releaseSearchAccessFromHooks`）：补时刻走的也是读者那一次
+ *    联网授权，不该有第二个开关；
+ * 2. **总是返回一个取证口**：宿主没给检索口时它自己回 `no-means`，作业因此记「没有可用手段」，
+ *    而不是整条不跑——真机上「没接线」与「没查到」必须在审计里分得开；
+ * 3. 取证口只读、不碰库：落库仍由作业那一侧校验后写覆盖层（唯一写入口）。
+ */
+function wireWebMetadataAnalyst(
+  intelligenceModule: Pick<IntelligenceModule, 'dailyBriefingAiSettings'>
+): WebMetadataAnalyst {
+  const access = releaseSearchAccessFromHooks({
+    hooks: getModulePlatformHooks(),
+    getSettingsView: () => intelligenceModule.dailyBriefingAiSettings.getView()
+  })
+  return createWebMetadataAnalystFromSearch(access === undefined ? {} : {
+    searchWeb: access.searchWeb,
+    enabled: access.enabled,
+    refusal: access.refusal
+  })
+}
 
 /**
  * 日历的**读侧**：标准表月查询 + 新鲜度 + 事件提醒 + 日报的补跑命令（方案 W5 的余下部分）。

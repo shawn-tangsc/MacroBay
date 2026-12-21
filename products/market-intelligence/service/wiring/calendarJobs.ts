@@ -3,11 +3,14 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime }
-  from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
-import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
+import { resolveProductTextKey } from '../../desktop/shared/i18n/productTextTable'
+import { beginSourceCollectionStreamLine } from '../intelligence/jobs/sourceCollectionStreamLine'
+import {
+  beginCalendarCollectionStreamLine, createEvidenceTaskRecorder,
+  createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime
+} from '@capabilities/event-watch'
 import { createWebBackfillAnalystFromLookup }
   from '@capabilities/event-watch'
 import {
@@ -113,5 +116,13 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
       ? {} : { webMetadata: { database: input.database, askAnalyst: input.webMetadataAnalyst,
         store: storeWithCache,
         ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) } })
+  }, {
+    createWebMetadataWorkLog: (database) => createWorkLogWritePoints({
+      database, workLog: createWorkLogStore(database)
+    }),
+    beginCollectionStream: (sourceId) => beginCalendarCollectionStreamLine(sourceId, {
+      resolveSourceName: (language, key) => resolveProductTextKey(language, key),
+      beginSourceCollectionStreamLine: (streamInput) => beginSourceCollectionStreamLine(streamInput)
+    })
   })
 }

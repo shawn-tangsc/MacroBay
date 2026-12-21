@@ -4,9 +4,9 @@ import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName,
-  sourceInternalIdOf } from './marketCalendarCodeNames'
-import { zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
-import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
+  sourceInternalIdOf } from '@capabilities/event-watch'
+import { zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
+import { narwhalMeasureMetricKeys } from '@capabilities/event-watch'
 
 /** 38 条已上线码名的**冻结期望值**：抄自 20 号表的现名，改一个字节这里就该红。 */
 const EXPECTED_LOCKED_NAMES: Readonly<Record<string, readonly [string, string, string, string]>> = Object.freeze({
@@ -184,7 +184,7 @@ const SOURCE_STYLE_FILES = [
     reason: '德源映射：键是德语原文串，值是德源那套码（`DE.…`），不是 US 标准码。'
   },
   {
-    path: 'products/market-intelligence/contracts/macro/crossAssetEventFamilies.ts',
+    path: 'capabilities/market-watch/ui/crossAssetEventFamilies.ts',
     reason: '跨资产名字带的事件族镜像（2026-12-04）：它按**显示族**归并同一发布的多个测度，'
       + '成员取自产品码表那套写法（含未季调变体 `US.PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM` 等）。'
       + '这是显示层的族名表，不是运行时身份——那些码不该进名字表，进名字表等于给同一概念开第二个名字。'
@@ -196,7 +196,7 @@ const SOURCE_STYLE_FILES = [
       + '它们不是运行时身份，所以不进名字表——进名字表等于给同一概念开第二个名字。'
   },
   {
-    path: 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarPendingProductCodePairs.ts',
+    path: 'capabilities/event-watch/macro-calendar/marketCalendarPendingProductCodePairs.ts',
     optional: true,
     reason: 'R45 的「一指标两码」挂起清单：picked / deferred 两个码都取自产品码表那套，'
       + '本版不并（裁定 §3.2）。文件 2026-11-25 才落地，所以标 optional：还没出现时不要求它在。'

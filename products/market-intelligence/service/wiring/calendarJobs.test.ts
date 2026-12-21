@@ -11,7 +11,7 @@ import {
   type MacroCalendarReleaseTimeOverride
 } from '@capabilities/event-watch'
 import type { WebMetadataAnalyst } from '@capabilities/event-watch'
-import { macroCalendarScheduleJobPolicy } from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
+import { macroCalendarScheduleJobPolicy } from '@capabilities/event-watch'
 import { createOxDivisionMemberStore } from '@capabilities/event-watch'
 import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 

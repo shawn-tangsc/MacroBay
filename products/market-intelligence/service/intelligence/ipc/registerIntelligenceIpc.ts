@@ -34,7 +34,7 @@ import {
 } from '@capabilities/macro-research'
 import { registerOxCalendarTaskIpc } from '@capabilities/event-watch'
 import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/browser'
-import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCalendarScheduleJobRuntime'
+import type { MacroCalendarScheduleJobRuntime } from '@capabilities/event-watch'
 
 const PRODUCT_ID = 'market-intelligence'
 
