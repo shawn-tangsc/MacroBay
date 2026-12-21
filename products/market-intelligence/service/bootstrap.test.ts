@@ -16,12 +16,13 @@ import { createJobRuntime } from '@platform/jobs'
 import { createEventBusRuntime } from '@platform/message-bus'
 import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegistry'
 
-import { getBlsApiCompatibilityProbe, registerServices } from './bootstrap'
+import { registerServices } from './bootstrap'
 import type { ProductBootstrapDependencies } from './bootstrap'
 import { getIntelligenceModule, resetIntelligenceModuleForTests } from './intelligence/intelligenceModule'
 import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
+import { getBlsApiCompatibilityProbe } from '@capabilities/event-watch'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from '@capabilities/data-sources'
 import { configureDataSourcesRuntime, SOURCE_REGISTRY_READ_PORT } from '@capabilities/data-sources'
@@ -186,7 +187,7 @@ describe('market-intelligence product bootstrap', () => {
       platformFetch: fetch
     })
 
-    expect(getBlsApiCompatibilityProbe()).toBeDefined()
+    expect(getBlsApiCompatibilityProbe()).toBeUndefined()
     expect(fetch).not.toHaveBeenCalled()
     expect(registeredMethods).not.toContain('intelligence.bls.compatibility.probe')
     expect(marketIntelligenceProductManifest.serviceRoutes).not.toContainEqual({ method: 'intelligence.bls.compatibility.probe' })

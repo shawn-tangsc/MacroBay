@@ -40,6 +40,8 @@ import {
 import { wireWorkLogBodyReader } from '@platform/agent-hall/read/workLogBodyResolver'
 import { analysisBodyOf } from '@platform/ai/analysis-run/store/bodyRead'
 import { configureEventWatchCalendarBackend } from '../public-query/eventWatchReadPorts'
+import { createBlsApiCompatibilityHost } from '../macro-calendar/bls-api/blsApiCompatibilityHost'
+import type { BlsApiCompatibilityProbe } from '../macro-calendar/bls-api/blsApiCompatibilityProbe'
 import {
   resetEventWatchCalendarRuntimeState,
   startEventWatchCalendarComposition
@@ -73,6 +75,13 @@ export type EventWatchCalendarPlatformPorts = Readonly<{
 
 export type EventWatchCalendarLifecycle = Readonly<{ start: () => void; dispose: () => void }>
 
+const blsApiCompatibilityHost = createBlsApiCompatibilityHost()
+
+/** [secret] API 兼容探针：能力运行时初始化后暴露给需要它的宿主读口（不再由产品 bootstrap 初始化）。 */
+export function getBlsApiCompatibilityProbe(): BlsApiCompatibilityProbe | undefined {
+  return blsApiCompatibilityHost.getProbe()
+}
+
 /** 装配一次日历运行时；依赖不足（缺 dataDir / jobRuntime / ipc）时返回 undefined。 */
 export function installEventWatchCalendarRuntime(
   ports: EventWatchCalendarPlatformPorts
@@ -99,6 +108,7 @@ export function installEventWatchCalendarRuntime(
 
 function buildCalendarRuntime(ports: EventWatchCalendarPlatformPorts): () => void {
   installLegacyCalendarPorts()
+  blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: ports.platformFetch }))
   const dataDir = ports.dataDir as string
   const jobRuntime = ports.jobRuntime as JobRuntime
   const productId = ports.productId as string

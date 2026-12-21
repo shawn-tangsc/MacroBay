@@ -539,7 +539,7 @@ export {
 } from './analysis/analysisTimelineBroadcast'
 export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { dedupeCalendarEventLanguages, projectCalendarContext } from './analysis/calendarContextProjection'
-export { eventWatchMacroCalendarOps, eventWatchOnSourceEnabledChanged, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from './application/eventWatchCalendarRuntime'
+export { eventWatchMacroCalendarOps, eventWatchOnSourceEnabledChanged, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules, getBlsApiCompatibilityProbe } from './application/eventWatchCalendarRuntime'
 export {
   configureEventWatchRuntime,
   eventWatchRuntimeConfigured,

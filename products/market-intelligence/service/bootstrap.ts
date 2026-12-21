@@ -27,10 +27,6 @@ import {
 import { marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
 import { macroResearchReadPorts, macroResearchSyncPolicyPathSchedules, recordDragonHallWithConfiguredWriter } from '@capabilities/macro-research'
-import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
-import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch/browser'
-
-const blsApiCompatibilityHost = createBlsApiCompatibilityHost()
 
 /**
  * 产品启动依赖 = 宿主注入面 + 产品自己的会话端口 + **平台的智能体会话契约**。
@@ -66,12 +62,7 @@ export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
   }>) => Promise<import('@platform/desktop/main/window/offscreenCaptureWindow').OffscreenCaptureOutcome>
 }
 
-export function getBlsApiCompatibilityProbe(): BlsApiCompatibilityProbe | undefined {
-  return blsApiCompatibilityHost.getProbe()
-}
-
 export function registerServices(deps: ProductBootstrapDependencies): void {
-  blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: deps.platformFetch }))
   const register: ProductIpcRegistrar = deps.register
   // A product-owned job arms its own schedule from the switch; the module only forwards the event.
   const sourceEnableListeners = new Map<string, () => void>()

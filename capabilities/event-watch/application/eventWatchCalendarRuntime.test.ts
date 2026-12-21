@@ -8,7 +8,7 @@ import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '@capabilities/data-sources'
 import { sourceCatalogReader, sourceItemReader } from '@capabilities/data-sources/browser'
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { configureEventWatchRuntime, eventWatchCapabilityManifest } from '@capabilities/event-watch'
+import { configureEventWatchRuntime, eventWatchCapabilityManifest, getBlsApiCompatibilityProbe } from '@capabilities/event-watch'
 import type { EventWatchPlatformPorts } from '@capabilities/event-watch'
 import { eventWatchReadPorts } from '@capabilities/event-watch'
 
@@ -76,7 +76,11 @@ describe('event-watch unified calendar runtime', () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'event-watch-runtime-'))
     tempDirs.push(dataDir)
     const methods: string[] = []
-    const ports = fixturePorts(dataDir, fakeJobRuntime(), methods)
+    const platformFetch = vi.fn(async () => new Response('{}', { status: 200 }))
+    const ports = {
+      ...fixturePorts(dataDir, fakeJobRuntime(), methods),
+      platformFetch: platformFetch as unknown as typeof fetch
+    }
     const lifecycle = configureEventWatchRuntime(ports)
     expect(lifecycle).toBeDefined()
     lifecycle?.start()
@@ -86,5 +90,8 @@ describe('event-watch unified calendar runtime', () => {
     // 日历后端与读口在 start 后真正可用，不是只注册了通道名。
     expect(eventWatchReadPorts.calendarBackend()).toBeDefined()
     expect(eventWatchReadPorts.queryMarketCalendarMonth({ month: '2026-12', asOf: '2026-12-22T00:00:00.000Z' })).toBeDefined()
+    // [secret] API 兼容探针由能力运行时从统一端口初始化，初始化本身不发请求。
+    expect(getBlsApiCompatibilityProbe()).toBeDefined()
+    expect(platformFetch).not.toHaveBeenCalled()
   })
 })
