@@ -1,4 +1,5 @@
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
+import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
 import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 import type { FearGreedCardSection, OptionSkewCardSection } from '@capabilities/sentiment'
@@ -216,18 +217,21 @@ const calendarPage = {
 export function marketOpenGoldenRuntime(): MarketOpenRuntimePorts {
   return {
     now: () => MARKET_OPEN_GOLDEN_AS_OF,
-    idFactory: () => 'mi-es-golden-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range),
-      funding: {
-        queryFundingRateHistory: async () => fundingResult,
-        queryOpenInterestHistory: async () => openInterestResult,
-        hasFuturesCrowding: () => false
-      },
-      queryCapitalConditionsSnapshot: async () => capital(),
-      sentiment: {
+    readPorts: createCapabilityReadPortLookup([
+      { capabilityId: 'market-watch', readPorts: {
+        queryCrossAssetSnapshot: async ({ range }: Readonly<{ range: '1h' | '24h' | '7d' }>) => crossAssetSnapshotFor(range)
+      } },
+      { capabilityId: 'derivatives', readPorts: {
+        funding: {
+          queryFundingRateHistory: async () => fundingResult,
+          queryOpenInterestHistory: async () => openInterestResult,
+          hasFuturesCrowding: () => false
+        }
+      } },
+      { capabilityId: 'funds-ledger', readPorts: {
+        queryCapitalConditionsSnapshot: async () => capital()
+      } },
+      { capabilityId: 'sentiment', readPorts: {
         queryFearGreedSnapshot: async () => ({
           state: 'available', asOf: MARKET_OPEN_GOLDEN_AS_OF, score: 29, bucket: 'fear', observedAt: '2026-12-19T00:00:00.000Z'
         }),
@@ -241,8 +245,10 @@ export function marketOpenGoldenRuntime(): MarketOpenRuntimePorts {
           dvol: { state: 'not-connected' },
           price: { state: 'empty' }
         })
-      },
-      queryMarketCalendarMonth: () => calendarPage
-    }
+      } },
+      { capabilityId: 'event-watch', readPorts: {
+        queryMarketCalendarMonth: () => calendarPage
+      } }
+    ])
   }
 }

@@ -184,38 +184,32 @@
 
 ### 接线现状：`configureMarketOpenRuntime`（§4.1.14 裁定 C）
 
-`base.buildSnapshot` 所需的运行时读口由产品/平台装配在启动时**调用一次** `configureMarketOpenRuntime(ports)`：
+平台装配在启动时用统一 `CapabilityRuntimePorts` 调用 `configureMarketOpenRuntime(ports)` 一次
+（能力按用到的字段收窄为 `Pick<CapabilityRuntimePorts, 'now' | 'readPorts'>`）；跨能力读数在
+**调用时**经 `ports.readPorts.get('<capabilityId>')` 取，缺读口抛具名 `analysis-read-port-missing:<id>`：
 
 ```ts
 import { configureMarketOpenRuntime } from '@capabilities/market-open'
-import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/briefing/browser'
 
-configureMarketOpenRuntime({
-  now,
-  idFactory: () => `mi-es-${randomUUID()}`,
-  schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-  policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-  reads: {
-    queryCrossAssetSnapshot: queryInput => publicQueryService.queryCrossAssetSnapshot(queryInput),
-    funding: publicQueryService, // queryFundingRateHistory / queryOpenInterestHistory（含可选 futures crowding 读口）
-    queryCapitalConditionsSnapshot: queryInput => publicQueryService.queryCapitalConditionsSnapshot(queryInput),
-    sentiment: publicQueryService, // queryFearGreedSnapshot / querySentimentOptionsCard
-    queryMarketCalendarMonth: queryInput => publicQueryService.queryMarketCalendarMonth(queryInput)
-  }
-})
+// 平台装配传入完整 CapabilityRuntimePorts；本能力读：
+// market-watch.queryCrossAssetSnapshot
+// derivatives.funding（queryFundingRateHistory / queryOpenInterestHistory）
+// funds-ledger.queryCapitalConditionsSnapshot
+// sentiment.queryFearGreedSnapshot / querySentimentOptionsCard
+// event-watch.queryMarketCalendarMonth
+configureMarketOpenRuntime(ports) // ports: Pick<CapabilityRuntimePorts, 'now' | 'readPorts'>
 ```
 
-`MarketIntelligencePublicQueryService` 形状已逐项满足 `MarketOpenReadPorts`；产品装配在
-`jobs/analysisCapabilityRuntimeWiring.ts`（由 `registerMarketAnalysisRuntime.ts` 每次装配调用一次
-`configureAnalysisCapabilityRuntimes`）调用 `configureMarketOpenRuntime` 一次（与 `configureMarketWatchRuntime`
-同一处）。未配置时 `base.buildSnapshot` 会抛 `analysis-read-runtime-unconfigured`（不是空快照）。所需端口类型
-`MarketOpenRuntimePorts` / `MarketOpenReadPorts` 已从本包 `index.ts` 导出。`dispose` 时清理由装配线收口
-（可调用 `configureMarketOpenRuntime(undefined)`）。
+未配置时 `base.buildSnapshot` 抛 `analysis-read-runtime-unconfigured`（不是空快照）；`snapshotId`
+取运行行的 `snapshotId`（空时用 `mi-es-${randomUUID()}`），`schemaVersion` 取
+`MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion`，`policyVersion` 取运行行的值（切换前合成运行行为空时
+回退 `cryptoMarketAnalysisTriggerPolicy.v1`）。`MarketOpenRuntimePorts` 收窄类型仍从本包 `index.ts` 导出；
+`dispose` 时清理由装配线收口（可调用 `configureMarketOpenRuntime(undefined)`）。
 
 ## 守卫与验证
 
 - `platform/product-registry/dataLayerBoundary.test.ts`：G1/G2/G3/G5/G6/G11。
-- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，24 个文件 107 条）。
+- 包内：`capabilities/market-open/**/*.test.ts`（`pnpm exec vitest run capabilities/market-open`，24 个文件 109 条）。
 - 产品侧对账：`products/market-intelligence/contracts/marketOpenPackageManifest.test.ts`（manifest ↔ 产品角色表 ↔ 技能文件；B4-5 前保留）。
 - 类型：`pnpm typecheck:products`；不提交生成物（由 Agent 框架统一落）。
 

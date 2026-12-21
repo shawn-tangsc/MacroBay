@@ -1,7 +1,16 @@
+import { randomUUID } from 'node:crypto'
+
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AgentEvidenceRef, AgentFact, EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
-import { fact, observation, type AnalysisDomain, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import {
+  fact,
+  MARKET_ANALYSIS_CONTRACT_POLICY,
+  observation,
+  type AnalysisDomain,
+  type MarketAnalysisDomainObservation
+} from '@capabilities/shared-contracts'
 import { crossAssetAnalysisRanges, readCrossAssetSnapshots, projectCrossAsset } from '@capabilities/market-watch'
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { projectFundingDomain, type FundingDomainQueryService } from '@capabilities/derivatives'
@@ -19,37 +28,39 @@ import { sessionOpenReadingCapabilities } from './sessionOpenReadings'
 /**
  * 盘口快照的读口装配（§4.1.14 裁定 C：能力经「本能力 + dependsOn 公开入口」取数）。
  *
- * 运行时实例由产品/平台装配在启动时经 `configureMarketOpenRuntime` 注入一次；没配就抛
+ * 平台装配在启动时经统一 `CapabilityRuntimePorts` 调用 `configureMarketOpenRuntime` 一次；没配就抛
  * `analysis-read-runtime-unconfigured`，绝不静默返回空快照。盘口自己不拥有数据源：
  * 行情窗口、持仓与费率、ETF 净流、情绪与偏斜、日历事件全部来自五个 `dependsOn` 能力的
- * 公开入口（`readCrossAssetSnapshots` / `projectCrossAsset`、`projectFundingDomain`、
- * `computeEtfCumulativeFlow`、`readSentimentLegs` / `projectSentiment`、`readAnalysisCalendarMonth`）。
+ * 进程内公开读口（调用时经 `ports.readPorts.get('<capabilityId>')` 取）：
+ * `market-watch.queryCrossAssetSnapshot`、`derivatives.funding`、`funds-ledger.queryCapitalConditionsSnapshot`、
+ * `sentiment.queryFearGreedSnapshot` / `querySentimentOptionsCard`、`event-watch.queryMarketCalendarMonth`。
  *
  * 事实集是盘口五问白名单要读的那几组指标；它不是产品那套跨档位通用上下文的替代品，而是
  * 盘口档自己的快照。产品通用上下文仍含宏观利率等其它域事实，两套在字段层面尚未对齐（见组内汇报）。
  */
 
-export type MarketOpenReadPorts = Readonly<{
+type MarketWatchReadPort = Readonly<{
   queryCrossAssetSnapshot: (
     input: Readonly<{ range: CrossAssetRange; asOf: string; knowledgeAt: string }>
   ) => Promise<CrossAssetSnapshot | undefined>
+}>
+type DerivativesReadPort = Readonly<{
   funding: FundingDomainQueryService
+}>
+type FundsLedgerReadPort = Readonly<{
   queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
-  sentiment: SentimentLegService
+}>
+type SentimentReadPort = SentimentLegService
+type EventWatchReadPort = Readonly<{
   queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
 }>
 
-export type MarketOpenRuntimePorts = Readonly<{
-  now: () => string
-  idFactory: () => string
-  schemaVersion: EvidenceSnapshot['schemaVersion']
-  policyVersion: string
-  reads: MarketOpenReadPorts
-}>
+/** 统一端口收窄到本能力用到的字段（平台传完整 `CapabilityRuntimePorts`）。 */
+export type MarketOpenRuntimePorts = Pick<CapabilityRuntimePorts, 'now' | 'readPorts'>
 
 let configuredRuntime: MarketOpenRuntimePorts | undefined
 
-/** 产品/平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
+/** 平台装配在启动时调用一次；传 `undefined` 只供用例清理。 */
 export function configureMarketOpenRuntime(ports: MarketOpenRuntimePorts | undefined): void {
   configuredRuntime = ports
 }
@@ -59,6 +70,16 @@ export function marketOpenRuntimeConfigured(): boolean {
 }
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
+const READ_PORT_MISSING_ERROR = 'analysis-read-port-missing'
+/** 切换前平台合成 run 的 `policyVersion` 为空时的兜底；与市场分析触发策略同字。 */
+const MARKET_OPEN_POLICY_VERSION = 'cryptoMarketAnalysisTriggerPolicy.v1'
+
+/** 调用时取别能力的进程内读口（晚绑定）；缺读口 fail-closed，不静默当空读数。 */
+function readPortOf<T>(runtime: MarketOpenRuntimePorts, capabilityId: string): T {
+  const port = runtime.readPorts.get<T>(capabilityId)
+  if (port === undefined) throw new Error(`${READ_PORT_MISSING_ERROR}:${capabilityId}`)
+  return port
+}
 
 /** 事实与证据引用共用的缺口码（与产品快照的 caveat 闭集同名）。 */
 const OPEN_CAVEATS = Object.freeze({
@@ -204,7 +225,11 @@ export async function buildSessionOpenSnapshot(input: AnalysisRunContext): Promi
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const asOf = input.now
   const eventGroupId = input.run.eventGroupId
-  const reads = runtime.reads
+  const marketWatch = readPortOf<MarketWatchReadPort>(runtime, 'market-watch')
+  const derivatives = readPortOf<DerivativesReadPort>(runtime, 'derivatives')
+  const fundsLedger = readPortOf<FundsLedgerReadPort>(runtime, 'funds-ledger')
+  const sentiment = readPortOf<SentimentReadPort>(runtime, 'sentiment')
+  const eventWatch = readPortOf<EventWatchReadPort>(runtime, 'event-watch')
   const facts: AgentFact<AnalysisDomain>[] = []
   const evidenceRefs = new Map<string, AgentEvidenceRef>()
   const caveats = new Set<string>()
@@ -214,22 +239,22 @@ export async function buildSessionOpenSnapshot(input: AnalysisRunContext): Promi
   const crossAsset = await readCrossAssetSnapshots({
     ranges: crossAssetAnalysisRanges,
     asOf,
-    query: range => reads.queryCrossAssetSnapshot({ range, asOf, knowledgeAt: asOf })
+    query: range => marketWatch.queryCrossAssetSnapshot({ range, asOf, knowledgeAt: asOf })
   })
   projectCrossAsset(crossAsset.snapshots, asOf, facts, caveats, observations)
 
   // 2) 合约持仓与费率（derivatives 公开入口）。
-  await projectFundingDomain({ queryService: reads.funding, asOf, facts, caveats, observations })
+  await projectFundingDomain({ queryService: derivatives.funding, asOf, facts, caveats, observations })
 
   // 3) ETF 净流（funds-ledger 公开入口的累计窗口计算）。
   const capitalCount = facts.filter(entry => entry.domain === 'capital').length
-  const etfOk = addEtfFacts(await reads.queryCapitalConditionsSnapshot({ asOf }), asOf, facts, caveats)
+  const etfOk = addEtfFacts(await fundsLedger.queryCapitalConditionsSnapshot({ asOf }), asOf, facts, caveats)
   observations.capital = etfOk
     ? observation('available', 'fresh', facts.filter(entry => entry.domain === 'capital').length - capitalCount, 0, [])
     : observation('unavailable', 'unavailable', 0, 0, [OPEN_CAVEATS.queryUnavailable])
 
   // 4) 情绪与期权偏斜（sentiment 公开入口）。
-  const legs = await readSentimentLegs(reads.sentiment, asOf, async (read) => {
+  const legs = await readSentimentLegs(sentiment, asOf, async (read) => {
     try { return await read() } catch { return undefined }
   })
   projectSentiment(legs.index, legs.indexSeries, legs.skew, asOf, facts, caveats, observations, {
@@ -243,7 +268,7 @@ export async function buildSessionOpenSnapshot(input: AnalysisRunContext): Promi
   })
 
   // 5) 24 小时日历事件（event-watch 公开入口）。
-  const calendar = readAnalysisCalendarMonth(reads.queryMarketCalendarMonth, { month: asOf.slice(0, 7), asOf })
+  const calendar = readAnalysisCalendarMonth(eventWatch.queryMarketCalendarMonth, { month: asOf.slice(0, 7), asOf })
   for (const caveat of calendar.caveats) caveats.add(caveat)
   const calendarBefore = facts.filter(entry => entry.domain === 'macro').length
   const calendarOk = addCalendarFacts(calendar.observations, asOf, facts, evidenceRefs, caveats)
@@ -286,9 +311,13 @@ export async function buildSessionOpenSnapshot(input: AnalysisRunContext): Promi
   }, { eventGroupId, asOf })
   if ('state' in prepared) throw new Error(prepared.errorCode)
 
+  const runSnapshotId = input.run.snapshotId.trim()
+  const policyVersion = input.run.policyVersion.trim() === ''
+    ? MARKET_OPEN_POLICY_VERSION
+    : input.run.policyVersion
   return Object.freeze({
-    id: runtime.idFactory(),
-    schemaVersion: runtime.schemaVersion,
+    id: runSnapshotId === '' ? `mi-es-${randomUUID()}` : runSnapshotId,
+    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     eventGroupId,
     asOf: prepared.context.asOf,
     dataCutoff: prepared.context.dataCutoff,
@@ -300,7 +329,7 @@ export async function buildSessionOpenSnapshot(input: AnalysisRunContext): Promi
     evidenceRefs: prepared.context.evidenceRefs,
     sourceHealth: [],
     createdAt: runtime.now(),
-    policyVersion: runtime.policyVersion
+    policyVersion
   })
 }
 

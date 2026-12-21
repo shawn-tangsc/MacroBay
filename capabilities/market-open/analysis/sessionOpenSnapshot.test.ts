@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
+import { createCapabilityReadPortLookup } from '@platform/capability-registry/runtimePorts'
 import { buildSessionOpenSnapshot, configureMarketOpenRuntime, type MarketOpenRuntimePorts } from './sessionOpenSnapshot'
 
 /**
@@ -19,9 +20,10 @@ const TRADING_DAYS = [
 function run(): AnalysisRun {
   return {
     id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', moduleId: null, authorBotId: null,
-    triggerEventKey: null, eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'hash-1',
+    triggerEventKey: null, eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-open-1', snapshotHash: 'hash-1',
     analysisPhase: 'initial', triggerKey: 'schedule.asia.open', idempotencyKey: 'idem', status: 'queued',
-    attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null, policyVersion: 'v1',
+    attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
     promptVersion: '09-session-open@1', skillVersion: 'session-open-skill-v1', outputSchemaVersion: 3,
     jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: null,
     queuedAt: AS_OF, startedAt: null, completedAt: null
@@ -31,17 +33,14 @@ function run(): AnalysisRun {
 function runtime(): MarketOpenRuntimePorts {
   return {
     now: () => AS_OF,
-    idFactory: () => 'mi-es-open-1',
-    schemaVersion: 3,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    reads: {
-      queryCrossAssetSnapshot: async () => undefined,
-      funding: {
+    readPorts: createCapabilityReadPortLookup([
+      { capabilityId: 'market-watch', readPorts: { queryCrossAssetSnapshot: async () => undefined } },
+      { capabilityId: 'derivatives', readPorts: { funding: {
         queryFundingRateHistory: async () => ({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }),
         queryOpenInterestHistory: async () => ({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }),
         hasFuturesCrowding: () => false
-      },
-      queryCapitalConditionsSnapshot: async () => ({
+      } } },
+      { capabilityId: 'funds-ledger', readPorts: { queryCapitalConditionsSnapshot: async () => ({
         state: 'available',
         asOf: AS_OF,
         conclusion: 'partial',
@@ -58,12 +57,14 @@ function runtime(): MarketOpenRuntimePorts {
           },
           eth: { asset: 'ETH', rows: [] }
         }
-      }),
-      sentiment: {
+      }) } },
+      { capabilityId: 'sentiment', readPorts: {
         queryFearGreedSnapshot: async () => ({ state: 'unavailable', failureCode: 'fear-greed-query-unavailable' })
-      },
-      queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' })
-    }
+      } },
+      { capabilityId: 'event-watch', readPorts: {
+        queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' })
+      } }
+    ])
   }
 }
 
@@ -73,6 +74,12 @@ describe('buildSessionOpenSnapshot', () => {
   it('throws a named error when the read runtime is not configured', async () => {
     await expect(buildSessionOpenSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' }))
       .rejects.toThrow('analysis-read-runtime-unconfigured')
+  })
+
+  it('fails closed when a dependency read port is missing', async () => {
+    configureMarketOpenRuntime({ now: () => AS_OF, readPorts: createCapabilityReadPortLookup([]) })
+    await expect(buildSessionOpenSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' }))
+      .rejects.toThrow('analysis-read-port-missing:market-watch')
   })
 
   it('assembles the session-open facts from the five public read ports and hashes them with the platform rule', async () => {

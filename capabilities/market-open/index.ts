@@ -94,7 +94,6 @@ export {
   marketOpenRuntimeConfigured,
   sessionOpenSnapshotDomains,
   sessionOpenSnapshotReadCapabilities,
-  type MarketOpenReadPorts,
   type MarketOpenRuntimePorts
 } from './analysis/sessionOpenSnapshot'
 export { validateSessionOpenOutput } from './analysis/sessionOpenValidate'
