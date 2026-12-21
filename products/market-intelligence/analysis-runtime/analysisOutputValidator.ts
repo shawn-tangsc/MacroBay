@@ -29,13 +29,14 @@ import {
   type AnalysisShapeDefect,
   type OutputValidatorConfig
 } from '@platform/ai/analysis-run/validation/outputValidator'
+import { contentCheckSlotsFromContributions } from '@platform/ai/analysis-run/validation/contentChecks'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { isAnalysisDivergenceBlock, type AnalysisDivergenceStance } from '@capabilities/market-watch'
 import { sessionPlanDefect } from '@capabilities/market-open'
 
 import { analysisInternalReasonCodes } from './analysisReaderVisibleText'
-import { marketAnalysisContentChecks } from './analysisContentChecks'
 import { analysisProbabilityCitationPolicy, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 
 const unsafeOutputGuards = createUnsafeOutputGuards({
@@ -124,7 +125,7 @@ function validatorConfig(): OutputValidatorConfig {
     },
     internalReasonCodes: analysisInternalReasonCodes,
     probabilityCitation: analysisProbabilityCitationPolicy,
-    contentChecks: marketAnalysisContentChecks,
+    contentChecks: contentCheckSlotsFromContributions(capabilityAnalysisHookContributions),
     isMarketReactionFact: (fact) => isMarketReactionFact({ metric: fact.metric, freshness: fact.freshness ?? '' }),
     extraShapeChecks: [
       (record, trigger) => sessionPlanDefect(record, trigger?.requireSessionPlan === true ? trigger.triggerKey : undefined)

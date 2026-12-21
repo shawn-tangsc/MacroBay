@@ -1,10 +1,24 @@
-import type { AnalysisContentCheckResult, AnalysisValidateContext } from '../contracts/hooks'
+import type {
+  AnalysisCapabilityHookContribution,
+  AnalysisContentCheckResult,
+  AnalysisValidateContext
+} from '../contracts/hooks'
 
 /**
  * 能力 `contentChecks` 槽位的同步消费口（校验器是同步 API）。
  * 每个能力槽位只报规则与细节，不判成败；`notApplicable` 带具名原因，由调用方留痕。
  */
 export type ContentCheckSlot = (input: AnalysisValidateContext) => readonly AnalysisContentCheckResult[] | undefined
+
+/** 把各能力声明的 `contentChecks` 槽位收成校验骨架可消费的列表；贡献表由装配处传入。 */
+export function contentCheckSlotsFromContributions(
+  contributions: readonly Pick<AnalysisCapabilityHookContribution, 'slots'>[]
+): readonly ContentCheckSlot[] {
+  return Object.freeze(contributions.flatMap((contribution) => {
+    const check = (contribution.slots as { contentChecks?: ContentCheckSlot }).contentChecks
+    return check === undefined ? [] : [check]
+  }))
+}
 
 export type ContentCheckProblem = Readonly<{ rule: string; detail?: string }>
 
