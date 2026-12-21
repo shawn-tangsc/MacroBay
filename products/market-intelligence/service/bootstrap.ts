@@ -14,7 +14,7 @@ import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
-import { setNewsSentimentLogSink } from '@capabilities/intelligence'
+import { setNewsSentimentLogSink, wireNewsWorkflow } from '@capabilities/intelligence'
 import { registerMarketRetention } from '../retention/registerMarketRetention'
 import { createCrossAssetRuntime } from '@capabilities/market-watch'
 import { createBinanceCrossAssetClient } from '@capabilities/market-watch'
@@ -89,8 +89,7 @@ import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
-import { wireAskBotWorkflows } from '../askbot/wireAskBotWorkflows'
-import { wirePostGenerationStack } from '@capabilities/we-media'
+import { wirePostAskBotWorkflow, wirePostGenerationStack } from '@capabilities/we-media'
 import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { registerPostRunSourceIpc } from '@capabilities/we-media'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
@@ -516,7 +515,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   // 发帖线一组装配（只读留痕口 / 续单改稿 / 兜底监看），并共用同一个 workLog。
   wirePostGenerationStack({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, jobRuntime: deps.jobRuntime, ...(deps.log === undefined ? {} : { log: deps.log }) })
-  wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
+  wirePostAskBotWorkflow({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, submitNotification: (request) => getNotificationRuntime().submit(request) })
+  wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: getIntelligenceProductDataDir(), ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerPostRunSourceIpc('market-intelligence', register)
   registerMacroMarketIpc('market-intelligence', register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
   // The same block's rate rows read the daily closes the collector stores: official trading-day

@@ -43,8 +43,7 @@ const CAPABILITY_IMPLEMENTATIONS = [
 
 const PRODUCT_THIN_PATHS = [
   'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentScoringService.ts',
-  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentServices.ts',
-  'products/market-intelligence/askbot/postNewsReadAdapter.ts'
+  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentServices.ts'
 ] as const
 
 describe('intelligence 临时件与到期登记', () => {
@@ -74,7 +73,7 @@ describe('intelligence 临时件与到期登记', () => {
 
   it('README 登记了剩余项、阻塞与到期条件', () => {
     const readme = read('capabilities/intelligence/README.md')
-    for (const token of ['仍留产品侧', '收尾核对', 'B4/A9 续收', 'newsSentimentPortAdapters', 'postNewsReadAdapter', 'expiryRegister.test.ts']) {
+    for (const token of ['仍留产品侧', '收尾核对', 'B4/A9 续收', 'newsSentimentPortAdapters', 'expiryRegister.test.ts']) {
       expect(readme, `README 缺 ${token}`).toContain(token)
     }
   })

@@ -1,57 +1,48 @@
-import type { AskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
+import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
-import type { WorkLogStore } from '../store/workLogStore'
-import { createPostGenerationRunner } from '@capabilities/we-media'
-import { closeRestartOrphanedPostOrders } from '@capabilities/we-media'
-import { wireSubmitDeliveryPorts } from '@capabilities/we-media'
-import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
-import { wireNewsWorkflow } from '@capabilities/intelligence'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../catalogs/notificationEventKeys'
-import { type PostNotificationDraft, wirePostBoard, wirePostRevise } from '@capabilities/we-media'
-import { registerPostCapabilityWiring } from './postNewsReadAdapter'
+import { registerPostCapabilityWiring } from './registerPostCapabilityWiring'
+import { wirePostBoard } from './wirePostBoard'
+import { wirePostRevise } from './wirePostRevise'
+import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
+import { wirePostGenerationFallbackFinish } from '../workflow/postGenerationFallbackFinish'
+import { createPostGenerationRunner } from '../workflow/postGenerationWorkflow'
+import { closeRestartOrphanedPostOrders } from '../workflow/postGenerationRestartSweep'
+import type { PostNotificationDraft } from '../workflow/postGenerationNotifier'
 import {
   REVISION_WAKE_PENDING,
   resumePendingRevisionWakes,
   setRevisionWakeState,
   wakeRevisionOf
-} from '@capabilities/we-media'
+} from '../workflow/postGenerationRevisionWake'
+import { WE_MEDIA_NOTIFICATION_EVENT_IDS, WE_MEDIA_PRODUCT_ID } from '../contracts/weMediaIdentity'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 /**
- * 产品侧的两条 askBot 工作流一起注册：`post`（巳蛇发帖台）与 `news`（申猴四跳新闻链）。
+ * 发帖线（`post`）的装配（2026-12-21 从产品 `askbot/wireAskBotWorkflows.ts` 迁入）。
  *
- * 为什么合成一处：两者注册表、留痕库、装配位置都相同，各写一行会让启动文件为「再加一条工作流」
- * 每次长三行，而 `bootstrap.ts` 已顶在体积基线上。新增工作流时只在这里加一行。
+ * 只接发帖能力自己的机器：帖子库/发布记账、进度读口、重启丢单收口、显式提交口、
+ * 兜底收口、生成 runner、续单改稿。新闻链的注册归 `@capabilities/intelligence` 的
+ * `wireNewsWorkflow`，由产品装配单独调用。
  */
-export function wireAskBotWorkflows(input: Readonly<{
-  register: (name: string, workflow: AskBotWorkflow) => void
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
+export function wirePostAskBotWorkflow(input: Readonly<{
+  workLog: Pick<WorkLogStoreCore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
   dataDir: string
   log?: LogFn
   /** 推手机（生成帖子与兜底收口用）：不传就只写记录、不推——不假装推过。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
-  /** @deprecated 旧发帖工作流专用；2026-12-15 旧链删除后不再使用，只为不改调用点而保留（别再用）。 */
-  registerTaskGroup?: (input: Readonly<Record<string, unknown>>) => void
-  /** @deprecated 同上：旧链的任务群登记用它建注册表，现在没有调用方。 */
-  database?: import('node:sqlite').DatabaseSync
 }>): void {
-  // 能力包不 import 产品：角色显示名与新闻读口在装配期送进去（2026-12-18 W2b）。
   registerPostCapabilityWiring()
-  /** 提交口：能力包给内容，事件 id 与生产者 id 在这里补齐（同一份产品键表）。 */
+  /** 提交口：能力包给内容，事件 id 与生产者 id 在这里补齐（与产品通知目录同值）。 */
   const submitRaw = input.submitNotification
   const submitNotification = submitRaw === undefined
     ? undefined
     : (draft: PostNotificationDraft) => submitRaw({
         ...draft,
-        eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult,
-        producerId: 'market-intelligence'
+        eventTypeId: WE_MEDIA_NOTIFICATION_EVENT_IDS.postGenerationResult,
+        producerId: WE_MEDIA_PRODUCT_ID
       })
-  /**
-   * 推送事件 id 与生产者 id **留在这里**：静态门禁只扫 platform/ 与 products/，
-   * 能力包只产出内容（`PostNotificationDraft`），提交口由产品补这两个字段。
-   */
   /**
    * 发帖台那台机器（帖子库、发布记账、死账只读口、写终态端口、殿详情只读口）照旧接上。
    * **旧发帖工作流（`workflow=post`）已在 2026-12-15 按用户要求删除**：那条路已被
@@ -62,10 +53,6 @@ export function wireAskBotWorkflows(input: Readonly<{
     dataDir: input.dataDir,
     ...(input.log === undefined ? {} : { log: input.log })
   })
-  /**
-   * 「生成帖子」新线（2026-12-13）：不碰巳蛇现有发帖链路，另起一条走群任务运行时。
-   * 素材从新闻库读，成员与留痕口径都在本文件旁边那个 runner 里。
-   */
   /**
    * 进度口（2026-12-13 用户：祖师爷要能查「这单怎么样了」）：只读——按 workKey 取最新一版，
    * 不写、不改状态、不触发任何动作。没这一行，工具如实回「查不到这一单」。
@@ -153,11 +140,5 @@ export function wireAskBotWorkflows(input: Readonly<{
     input.log?.('warn', 'post-revise-wake-resume-failed', {
       message: error instanceof Error ? error.message : String(error)
     })
-  })
-
-  wireNewsWorkflow({
-    register: input.register,
-    dataDir: input.dataDir,
-    ...(input.log === undefined ? {} : { log: input.log })
   })
 }

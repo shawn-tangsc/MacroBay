@@ -5,6 +5,7 @@
  * 运行时入口只导出主进程可用的符号；**不许静态导出 `.tsx`/CSS**（渲染层走 `./ui`）。
  */
 export * from './contracts/publishBoard'
+export { postGenerationResultCopy } from './i18n/postGenerationNotificationCopy'
 export * from './contracts/postGenerationItems'
 export * from './contracts/postGenerationPost'
 export * from './contracts/postGenerationDeliveryFields'
@@ -106,6 +107,8 @@ export * from './records/postPublishWriteBack'
 export * from './records/staleWorkSweep'
 export * from './entry/registerPostRecordReader'
 export * from './entry/submitDeliveryPorts'
+export * from './entry/registerPostCapabilityWiring'
+export * from './entry/wirePostAskBotWorkflow'
 
 // ── 素材与命名（W4）────────────────────────────────────────────────────────
 export * from './sources/publishKickoffMaterial'
@@ -133,3 +136,6 @@ export {
   WE_MEDIA_NOTIFICATION_EVENT_IDS,
   WE_MEDIA_PRODUCT_ID
 } from './contracts/weMediaIdentity'
+
+// ── 殿行结论端口（B2b-2a，2026-12-21 从产品 agent-hall 迁入）─────────────────
+export { createHallRecordVerdictPort, hallVerdictOf, HALL_VERDICT_WORK_KEY_PREFIX, type HallVerdictLatestItem, type HallVerdictSources } from './hall/verdict'

@@ -1,8 +1,8 @@
 /**
  * 发帖线取新闻事实的读口逻辑（§11.4.4）：标题找 id、细判读素材、评分判定兜底。
  *
- * 实现归 intelligence（新闻库与素材表是它的域）；we-media 只认自己的端口形状，产品装配在
- * `askbot/postNewsReadAdapter.ts` 把本对象登记进 we-media，能力包不 import we-media（避免成环）。
+ * 实现归 intelligence（新闻库与素材表是它的域）；we-media 只认自己的端口形状，由 we-media 自己的
+ * `entry/registerPostCapabilityWiring.ts` 在装配期把本对象登记进去，能力包不 import 产品（避免成环）。
  */
 import type { DatabaseSync } from 'node:sqlite'
 

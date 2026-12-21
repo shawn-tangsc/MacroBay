@@ -340,8 +340,8 @@
   `newsSentimentServices.ts`（注入产品源端口/轮询周期解析与任务前缀）已改为薄壳/薄装配，实现在本包
   `news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
   `newsSentimentPortAdapters.ts` 仍是产品适配器（源覆盖构建 `buildSourceCoverageAsOf`、源目录读口与产品通知
-  事件目录留产品，属 §4.1.4 阻塞项）；`askbot/postNewsReadAdapter.ts` 已是薄装配（只投影产品角色名册并把本包
-  `postNewsReadPort` 注册进 we-media；we-media 已 dependsOn intelligence，能力不能反向 import）。
+  事件目录留产品，属 §4.1.4 阻塞项）；原产品薄装配 `askbot/postNewsReadAdapter.ts` 已于 2026-12-21 收口：
+  角色名册与 `postNewsReadPort` 的登记已迁入 we-media `entry/registerPostCapabilityWiring.ts`。
   `intelligenceModuleNewsSentiment.ts` 及 `intelligenceModule*.ts`、`bootstrap.ts`（模块装配、store/job/reader
   接线）；`ipc/registerIntelligenceIpc.ts` / `registerIntelligenceSourcesIpc.ts` 与
   `contracts/intelligenceIpcMethods.ts`（IPC 方法名与注册；设置客户端 `invokeRegisteredMethod` 查生成路由表）；
@@ -388,9 +388,8 @@
 - 运行期断言：`analysis/hooks.test.ts` 覆盖 `news-sentiment` base 经 `selectAnalysisCapabilityHookBase` +
   `mergeAnalysisHookSlots` 合并、注册进 `AnalysisHookRegistry` 后 `resolve` 可用——四方法替换兜底、槽位生效、
   未配置运行时 `buildSnapshot` 抛 `analysis-read-runtime-unconfigured`。
-- 仍留后续批次的真实实现（README「产品服务与装配」已列，依赖产品 pipeline/端口适配器或 we-media 端口）：
-  `service/intelligence/news-sentiment/` 的 `newsSentimentServices/ScoringService/Query/PortAdapters`、
-  `askbot/postNewsReadAdapter.ts`。
+- 仍留后续批次的真实实现（README「产品服务与装配」已列，依赖产品 pipeline/端口适配器）：
+  `service/intelligence/news-sentiment/` 的 `newsSentimentServices/ScoringService/Query/PortAdapters`。
 
 ### B4/A9 续收（2026-12-21）
 
@@ -408,7 +407,8 @@
   3 个产品用例改直引能力入口，只比对转发壳的 `intelligenceEventContracts.test.ts` 随壳删）与
   `desktop/pages/intelligence/zodiacHall/newsAnalysisDetail/newsAnalysisDetail.css`（无产品消费方）。
 - 迁入 4 个真实实现（已随 `a7a1af04f` 入库）：`news-sentiment/{newsSentimentQuery,newsSentimentScoringService,newsSentimentServices,postNewsReadPort}.ts`；
-  产品旧路径保留薄壳/薄装配，`askbot/postNewsReadAdapter.ts` 只留角色名册投影与 we-media 端口登记。
+  产品旧路径保留薄壳/薄装配；原 `askbot/postNewsReadAdapter.ts` 已于 2026-12-21 迁入 we-media
+  `entry/registerPostCapabilityWiring.ts`，产品侧已删。
   阻塞项：`newsSentimentPortAdapters.ts` 依赖产品侧 `sourceCoverageAsOf`/源目录读口/通知事件目录（产品适配器，留产品）。
 - 到期登记棘轮：`capabilities/intelligence/expiryRegister.test.ts` 钉住已删壳不存在、共享壳仍指向能力入口、
   实现已在能力包且产品旧路径只留薄壳/适配器、README 登记齐。
