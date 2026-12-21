@@ -44,6 +44,8 @@ import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContrac
 import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { projectCalendarContext } from './calendarContextProjection'
 import { configureEventWatchIpc } from '../ipc/registerEventWatchIpc'
+import { setCalendarToolDeps } from '../tools/calendarToolHandlers'
+import { setSearchReleaseValueToolDeps } from '../tools/searchReleaseValueToolHandler'
 import {
   addSafeEvidenceRefs,
   attachQueryEvidence,
@@ -105,7 +107,10 @@ export type EventWatchPlatformPorts = Readonly<{
   now: CapabilityRuntimePorts['now']
   newId: CapabilityRuntimePorts['newId']
   productId?: CapabilityRuntimePorts['productId']
+  dataDir?: CapabilityRuntimePorts['dataDir']
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
+  getAppLanguage?: CapabilityRuntimePorts['getAppLanguage']
+  webSearch?: CapabilityRuntimePorts['webSearch']
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   webEvidence?: CapabilityRuntimePorts['webEvidence']
@@ -113,7 +118,6 @@ export type EventWatchPlatformPorts = Readonly<{
 }>
 
 let configuredRuntime: EventWatchRuntimePorts | undefined
-let configuredPlatformRuntime: EventWatchRuntimePorts | undefined
 
 /**
  * 平台自动装配调用的入口：只收统一 `CapabilityRuntimePorts` 的窄口。
@@ -123,27 +127,25 @@ let configuredPlatformRuntime: EventWatchRuntimePorts | undefined
  */
 export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | undefined): void {
   if (ports === undefined) {
-    configuredPlatformRuntime = undefined
     configuredRuntime = undefined
+    setCalendarToolDeps(undefined)
+    setSearchReleaseValueToolDeps(undefined)
     return
   }
-  configuredRuntime = undefined
-  configuredPlatformRuntime = eventWatchRuntimeFromPlatformPorts(ports)
+  configuredRuntime = eventWatchRuntimeFromPlatformPorts(ports)
   if (ports.productId !== undefined && ports.ipc !== undefined) {
-    configureEventWatchIpc({ productId: ports.productId, ipc: ports.ipc })
+    configureEventWatchIpc({
+      productId: ports.productId,
+      ipc: ports.ipc,
+      ...(ports.dataDir === undefined ? {} : { dataDir: ports.dataDir }),
+      ...(ports.getAppLanguage === undefined ? {} : { getAppLanguage: ports.getAppLanguage }),
+      ...(ports.webSearch === undefined ? {} : { webSearch: ports.webSearch })
+    })
   }
-}
-
-/**
- * 过渡期产品装配入口（`analysisCapabilityRuntimeWiring`）：旧读取接线按原形注入。
- * 平台自动装配接管后删；`configureEventWatchRuntime` 不再接收这组定制 `reads`。
- */
-export function configureEventWatchAnalysisPorts(ports: EventWatchRuntimePorts | undefined): void {
-  configuredRuntime = ports
 }
 
 export function eventWatchRuntimeConfigured(): boolean {
-  return configuredPlatformRuntime !== undefined || configuredRuntime !== undefined
+  return configuredRuntime !== undefined
 }
 
 type EventWatchIntelligenceReads = Readonly<{
@@ -221,7 +223,7 @@ const dummyEvidenceQuery: EvidenceExcerptQuery = {
 }
 
 export async function buildCalendarEventSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredPlatformRuntime ?? configuredRuntime
+  const runtime = configuredRuntime
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const reads = runtime.reads
   const eventGroupId = input.run.eventGroupId

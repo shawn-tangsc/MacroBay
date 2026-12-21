@@ -6,9 +6,9 @@ import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash
 import { observation } from '@capabilities/shared-contracts'
 import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../contracts/marketCalendarQueryContracts'
+import { eventWatchPlatformPortsOf } from './__fixtures__/eventWatchPlatformPorts'
 import {
   buildCalendarEventSnapshot,
-  configureEventWatchAnalysisPorts,
   configureEventWatchRuntime,
   eventWatchRuntimeConfigured,
   type EventWatchRuntimePorts
@@ -95,19 +95,19 @@ const golden = JSON.parse(readFileSync(
   new URL('./__fixtures__/calendarEventSnapshot.golden.json', import.meta.url), 'utf8'
 )) as Record<string, unknown>
 
-afterEach(() => configureEventWatchAnalysisPorts(undefined))
+afterEach(() => configureEventWatchRuntime(undefined))
 
 describe('buildCalendarEventSnapshot（§4.1.14 C）', () => {
   it('未配置运行时抛具名错误 analysis-read-runtime-unconfigured', async () => {
-    configureEventWatchAnalysisPorts(undefined)
+    configureEventWatchRuntime(undefined)
     expect(eventWatchRuntimeConfigured()).toBe(false)
     await expect(buildCalendarEventSnapshot(runContext())).rejects.toThrow('analysis-read-runtime-unconfigured')
-    configureEventWatchAnalysisPorts(runtime())
+    configureEventWatchRuntime(eventWatchPlatformPortsOf(runtime()))
     expect(eventWatchRuntimeConfigured()).toBe(true)
   })
 
   it('golden 对拍：与产品同输入下冻结出的日历快照逐字段相等', async () => {
-    configureEventWatchAnalysisPorts(runtime())
+    configureEventWatchRuntime(eventWatchPlatformPortsOf(runtime()))
     const snapshot = await buildCalendarEventSnapshot(runContext())
 
     expect(snapshot).toEqual(golden)
@@ -134,7 +134,7 @@ describe('buildCalendarEventSnapshot（§4.1.14 C）', () => {
   })
 
   it('事件组不存在按 analysis-event-group-not-found 失败，不产出空快照', async () => {
-    configureEventWatchAnalysisPorts(runtime({ eventGroup: undefined }))
+    configureEventWatchRuntime(eventWatchPlatformPortsOf(runtime({ eventGroup: undefined })))
     await expect(buildCalendarEventSnapshot(runContext())).rejects.toThrow('analysis-event-group-not-found')
   })
 

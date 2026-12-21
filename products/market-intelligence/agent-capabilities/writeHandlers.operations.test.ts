@@ -99,7 +99,7 @@ vi.mock('../ipc/registerIntelligenceIpc', () => ({
 }))
 
 const { registerIntelligenceAgentToolHandlers } = await import('./handlerRegistry')
-const { handleOperateMacroCalendarTool } = await import('@capabilities/event-watch')
+const { configureEventWatchIpc, handleOperateMacroCalendarTool } = await import('@capabilities/event-watch')
 const { handleConfigureCrossAssetInterfaceTool } = await import('@capabilities/market-watch')
 const { handleConfigureTranslationTool, setDataSourcesToolPorts } = await import('@capabilities/data-sources')
 const { ProductToolGuardError } = await import('@platform/ai/product-tools/capabilityTypes')
@@ -286,6 +286,13 @@ function registrations(): Map<string, ProductAgentToolHandlerRegistration> {
     audit: { openChangeLog: () => changeLog! }
   })
   const collected = new Map<string, ProductAgentToolHandlerRegistration>()
+  configureEventWatchIpc({
+    productId: 'market-intelligence',
+    dataDir,
+    getAppLanguage: async () => 'zh-CN',
+    macroCalendarOps,
+    changeLog: () => changeLog!
+  })
   registerIntelligenceAgentToolHandlers(
     (registration) => collected.set(registration.handlerId, registration),
     { jobRuntime, intelligenceModule: injectedModule as never, changeLog, macroCalendarOps, crossAssetOps }

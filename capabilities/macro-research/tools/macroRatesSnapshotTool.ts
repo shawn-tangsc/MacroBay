@@ -1,6 +1,7 @@
 import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import { macroResearchReadPorts } from '../public-query/macroResearchReadPorts'
 
 /**
  * FRED 日频利率块，作为只读能力工具（§4.1.4.1）。
@@ -64,7 +65,9 @@ export function setMacroRatesSnapshotToolReader(
 
 export async function handleGetMacroRatesSnapshot(): Promise<MacroRatesSnapshot> {
   try {
-    return boundReader?.() ?? { state: 'unavailable' }
+    return boundReader === undefined
+      ? macroResearchReadPorts.queryMacroRatesSnapshot() ?? { state: 'unavailable' }
+      : boundReader() ?? { state: 'unavailable' }
   } catch {
     return { state: 'unavailable' }
   }

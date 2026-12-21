@@ -16,7 +16,8 @@ import { assembleAnalysisCapabilityHooks, createAnalysisHookRegistry } from '@pl
 import { createHooksAnalysisRunDriver } from '@platform/ai/analysis-run/run/hooksAnalysisDriver'
 
 import { marketCalendarPublicPolicy, type MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
-import { configureEventWatchAnalysisPorts, type EventWatchRuntimePorts } from './calendarSnapshot'
+import { configureEventWatchRuntime, type EventWatchRuntimePorts } from './calendarSnapshot'
+import { eventWatchPlatformPortsOf } from './__fixtures__/eventWatchPlatformPorts'
 import { eventWatchAnalysisHookContributions } from './hooks'
 
 /**
@@ -241,7 +242,7 @@ function workRecordFromHooks(validatedOutput: unknown): GoldenRecords['workRecor
   return { runLogRow, hallEntries }
 }
 
-afterEach(() => configureEventWatchAnalysisPorts(undefined))
+afterEach(() => configureEventWatchRuntime(undefined))
 
 describe('event-watch S2 切前独立对拍（createHooksAnalysisRunDriver）', () => {
   it('messages 逐字节、validateOutput 逐项、snapshot 字段/哈希、records workRecord 全等', async () => {
@@ -269,7 +270,7 @@ describe('event-watch S2 切前独立对拍（createHooksAnalysisRunDriver）', 
         settleContent: false
       }),
       snapshot: async () => {
-        configureEventWatchAnalysisPorts(snapshotRuntime())
+        configureEventWatchRuntime(eventWatchPlatformPortsOf(snapshotRuntime()))
         const resolved = registry.resolve({
           triggerKey: String(run.triggerKey),
           moduleId: run.moduleId === undefined ? null : String(run.moduleId),

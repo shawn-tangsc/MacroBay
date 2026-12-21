@@ -1,26 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  configureDerivativesRuntime,
-  derivativesRuntimeConfigured
-} from '@capabilities/derivatives'
-import {
-  configureEventWatchRuntime,
-  eventWatchRuntimeConfigured
-} from '@capabilities/event-watch'
-import {
-  configureFundsLedgerRuntime,
-  fundsLedgerRuntimeConfigured
-} from '@capabilities/funds-ledger'
-import {
-  configureMacroResearchRuntime,
-  macroResearchRuntimeConfigured
-} from '@capabilities/macro-research'
-import {
-  configureMarketOpenRuntime,
-  marketOpenRuntimeConfigured
-} from '@capabilities/market-open'
-import {
   configureMarketWatchRuntime,
   marketWatchRuntimeConfigured
 } from '@capabilities/market-watch'
@@ -34,13 +14,8 @@ import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntime
 const asOf = '2026-12-20T00:00:00.000Z'
 
 function resetAll(): void {
-  configureMarketOpenRuntime(undefined)
   configureMarketWatchRuntime(undefined)
-  configureDerivativesRuntime(undefined)
-  configureEventWatchRuntime(undefined)
   configureSentimentRuntime(undefined)
-  configureFundsLedgerRuntime(undefined)
-  configureMacroResearchRuntime(undefined)
 }
 
 afterEach(resetAll)
@@ -56,12 +31,7 @@ describe('analysis capability runtime wiring', () => {
       repository: {} as never,
       newsJudgementOf: undefined
     })
-    expect(marketOpenRuntimeConfigured()).toBe(true)
     expect(marketWatchRuntimeConfigured()).toBe(true)
-    expect(derivativesRuntimeConfigured()).toBe(true)
-    expect(eventWatchRuntimeConfigured()).toBe(true)
     expect(sentimentRuntimeConfigured()).toBe(true)
-    expect(fundsLedgerRuntimeConfigured()).toBe(true)
-    expect(macroResearchRuntimeConfigured()).toBe(true)
   })
 })

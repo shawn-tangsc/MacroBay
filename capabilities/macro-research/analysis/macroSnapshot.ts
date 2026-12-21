@@ -32,7 +32,6 @@ export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroS
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
 
 let configuredRuntime: MacroResearchRuntimePorts | undefined
-let configuredPlatformRuntime: MacroResearchRuntimePorts | undefined
 
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
 export type MacroResearchPlatformPorts = Readonly<{
@@ -55,27 +54,17 @@ export type MacroResearchPlatformPorts = Readonly<{
  */
 export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | undefined): void {
   if (ports === undefined) {
-    configuredPlatformRuntime = undefined
     configuredRuntime = undefined
     return
   }
-  configuredRuntime = undefined
-  configuredPlatformRuntime = macroResearchRuntimeFromPlatformPorts(ports)
+  configuredRuntime = macroResearchRuntimeFromPlatformPorts(ports)
   if (ports.productId !== undefined && ports.dataDir !== undefined && ports.ipc !== undefined) {
     configureMacroResearchIpc({ productId: ports.productId, dataDir: ports.dataDir, ipc: ports.ipc })
   }
 }
 
-/**
- * 过渡期产品装配入口（`analysisCapabilityRuntimeWiring`）：旧读取接线按原形注入。
- * 平台自动装配接管后删；`configureMacroResearchRuntime` 不再接收这组定制 `reads`。
- */
-export function configureMacroResearchAnalysisPorts(ports: MacroResearchRuntimePorts | undefined): void {
-  configuredRuntime = ports
-}
-
 export function macroResearchRuntimeConfigured(): boolean {
-  return configuredPlatformRuntime !== undefined || configuredRuntime !== undefined
+  return configuredRuntime !== undefined
 }
 
 type MacroResearchIntelligenceReads = Readonly<{
@@ -173,7 +162,7 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
 }
 
 export async function buildMacroResearchSnapshot(input: AnalysisRunContext): Promise<EvidenceSnapshot> {
-  const runtime = configuredPlatformRuntime ?? configuredRuntime
+  const runtime = configuredRuntime
   if (runtime === undefined) throw new Error(UNCONFIGURED_ERROR)
   const reads = runtime.reads
   const eventGroupId = input.run.eventGroupId

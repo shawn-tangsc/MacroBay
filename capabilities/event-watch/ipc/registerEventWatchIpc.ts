@@ -1,4 +1,8 @@
+import { join } from 'node:path'
+
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
+import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 
 import {
   CALENDAR_BROADCAST_RETRY_IPC_METHODS,
@@ -9,6 +13,15 @@ import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCal
 import type { CalendarBroadcastRetryResult, CalendarBroadcastRetryTarget } from '../macro-calendar/calendarBroadcastRetry'
 import { runCalendarInterpretationReleaseNow } from '../macro-calendar/interpretation/calendarInterpretationReleaseBridge'
 import { registerOxCalendarTaskIpc } from './oxCalendarTaskIpc'
+import { setCalendarToolDeps } from '../tools/calendarToolHandlers'
+import type { MacroCalendarWriteOps } from '../tools/calendarWriteHandlers'
+import {
+  readCalendarProviderSnapshot,
+  readCalendarReleaseTimeSnapshot,
+  readCalendarRevisionSnapshot
+} from '../tools/calendarWriteState'
+import { searchReleaseValueDepsOfPorts, setSearchReleaseValueToolDeps } from '../tools/searchReleaseValueToolHandler'
+import { eventWatchReadPorts } from '../public-query/eventWatchReadPorts'
 
 /**
  * event-watch 声明的 IPC（提醒设置、任务手动入口、播报重试）在能力侧的自注册。
@@ -28,6 +41,13 @@ export type EventWatchIpcDeps = Readonly<{
 export type EventWatchIpcPorts = EventWatchIpcDeps & Readonly<{
   productId: string
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
+  dataDir?: CapabilityRuntimePorts['dataDir']
+  getAppLanguage?: CapabilityRuntimePorts['getAppLanguage']
+  webSearch?: CapabilityRuntimePorts['webSearch']
+  /** 日历写动作端口（产品装配在日历后端建好后经 configure 入口给一次）。 */
+  macroCalendarOps?: MacroCalendarWriteOps
+  /** 测试注入的审计日志句柄；缺省按 dataDir 懒建同一份 sqlite。 */
+  changeLog?: () => AgentChangeLog
 }>
 
 let boundDeps: EventWatchIpcDeps = {}
@@ -49,6 +69,42 @@ function retryTargetOf(payload: unknown): CalendarBroadcastRetryTarget | undefin
 }
 
 export function configureEventWatchIpc(ports: EventWatchIpcPorts): void {
+  if (ports.webSearch !== undefined || ports.dataDir !== undefined) {
+    setSearchReleaseValueToolDeps(searchReleaseValueDepsOfPorts({
+      ...(ports.webSearch === undefined ? {} : { webSearch: ports.webSearch }),
+      ...(ports.dataDir === undefined ? {} : { dataDir: ports.dataDir })
+    }))
+  }
+  if (ports.macroCalendarOps !== undefined && ports.dataDir !== undefined && ports.getAppLanguage !== undefined) {
+    const ops = ports.macroCalendarOps
+    const dataDir = ports.dataDir
+    let changeLog: AgentChangeLog | undefined
+    const openChangeLog = () => {
+      changeLog ??= ports.changeLog?.() ?? createAgentChangeLog(join(dataDir, 'agent-change-log.sqlite'), {
+        tableName: 'intelligence_agent_change_log'
+      })
+      return changeLog
+    }
+    setCalendarToolDeps({
+      read: {
+        getAppLanguage: ports.getAppLanguage,
+        macroCalendarOps: ops,
+        intelligenceModule: {
+          publicQueryService: {
+            queryMacroEconomicCalendarMonth: (input) => eventWatchReadPorts.queryMacroEconomicCalendarMonth(input),
+            queryMarketCalendarMonth: (input) => eventWatchReadPorts.queryMarketCalendarMonth(input)
+          }
+        }
+      },
+      write: {
+        macroCalendarOps: ops,
+        runAuditedWrite: (call) => runAuditedWrite({ ...call, deps: { openChangeLog } }),
+        readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(ops, providerId),
+        readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(ops, eventKey),
+        readRevisionSnapshot: () => readCalendarRevisionSnapshot(ops)
+      }
+    })
+  }
   if (ports.calendarReminder !== undefined || ports.oxCalendarJobs !== undefined || ports.retryCalendarBroadcast !== undefined) {
     setEventWatchIpcDeps({
       ...(ports.calendarReminder === undefined ? {} : { calendarReminder: ports.calendarReminder }),

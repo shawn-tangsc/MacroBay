@@ -15,7 +15,7 @@ import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradi
  * 来源的读面，装配根各自晚绑定；这里只做转发与统一失败档，不替它们决定数据。
  */
 export type MacroEconomicCalendarQuery = Readonly<{
-  queryMonth: (input: unknown) => MacroEconomicCalendarMonthResult
+  queryMonth: (input: unknown) => MacroEconomicCalendarMonthResult | Promise<MacroEconomicCalendarMonthResult>
 }>
 
 export type CalendarReadPortInput = Readonly<{

@@ -1,5 +1,5 @@
 import { calendarOfficialFeedsProjectionPort } from '../application/officialCalendarAvailability'
-import { createCalendarReadPort } from './calendarReadPort'
+import { createCalendarReadPort, type MacroEconomicCalendarQuery } from './calendarReadPort'
 import type { MarketCalendarBinding } from '../macro-calendar/marketCalendarReadSurface'
 
 /**
@@ -14,12 +14,17 @@ const calendarReadPort = createCalendarReadPort()
 
 /** 装配根绑定标准表市值日历月读口；传 `undefined` 只供用例清理。 */
 export function configureEventWatchReadPorts(
-  input: Readonly<{ marketCalendarQuery?: MarketCalendarBinding }> | undefined
+  input: Readonly<{
+    marketCalendarQuery?: MarketCalendarBinding
+    macroEconomicCalendarQuery?: MacroEconomicCalendarQuery
+  }> | undefined
 ): void {
   calendarReadPort.setMarketCalendarQuery(input?.marketCalendarQuery)
+  calendarReadPort.setMacroEconomicCalendarQuery(input?.macroEconomicCalendarQuery)
 }
 
 export const eventWatchReadPorts = Object.freeze({
   calendarOfficialFeeds: calendarOfficialFeedsProjectionPort(),
+  queryMacroEconomicCalendarMonth: calendarReadPort.queryMacroEconomicCalendarMonth,
   queryMarketCalendarMonth: calendarReadPort.queryMarketCalendarMonth
 })

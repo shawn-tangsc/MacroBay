@@ -14,18 +14,9 @@ import type {
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
 import { setPlatformAgentRosterSources } from '@platform/ai/product-tools'
-import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
-import {
-  setCalendarToolDeps,
-  setSearchReleaseValueToolDeps,
-  readCalendarProviderSnapshot,
-  readCalendarReleaseTimeSnapshot,
-  readCalendarRevisionSnapshot,
-} from '@capabilities/event-watch'
-import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'
@@ -132,29 +123,6 @@ export function registerIntelligenceAgentToolHandlers(
     crossAssetOps: deps.crossAssetOps,
     openChangeLog
   }
-  // 日历三个工具已由能力 manifest 声明（生成 capabilityTools 注册）；这里把产品装配的
-  // 日历动作端口、审计与查询服务绑给能力包 handler，未绑定时能力侧 fail-closed。
-  setCalendarToolDeps({
-    read: {
-      getAppLanguage,
-      macroCalendarOps: deps.macroCalendarOps,
-      intelligenceModule: {
-        get publicQueryService() { return deps.intelligenceModule.publicQueryService }
-      }
-    },
-    write: {
-      macroCalendarOps: deps.macroCalendarOps,
-      runAuditedWrite: (call) => runAuditedWrite({ ...call, deps: writeDeps }),
-      readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(deps.macroCalendarOps, providerId),
-      readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps.macroCalendarOps, eventKey),
-      readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps.macroCalendarOps)
-    }
-  })
-  setSearchReleaseValueToolDeps({
-    hooks: getModulePlatformHooks(),
-    getSettingsView: () => deps.intelligenceModule.dailyBriefingAiSettings.getView()
-  })
-
   // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
   const priceCandles = createPriceCandlesAccess({
     // 注册发生在启动期，不碰 Electron 的 app.getPath，也不碰模块端口；第一次真取数才解析。

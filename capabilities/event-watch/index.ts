@@ -541,7 +541,6 @@ export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { dedupeCalendarEventLanguages, projectCalendarContext } from './analysis/calendarContextProjection'
 export {
   configureEventWatchRuntime,
-  configureEventWatchAnalysisPorts,
   eventWatchRuntimeConfigured,
   type EventWatchPlatformPorts
 } from './analysis/calendarSnapshot'

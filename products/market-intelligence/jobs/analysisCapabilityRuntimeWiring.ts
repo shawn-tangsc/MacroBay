@@ -1,35 +1,15 @@
-import {
-  MARKET_ANALYSIS_CONTRACT_POLICY,
-  type AgentEvidenceRef,
-  type AgentFact,
-  type AnalysisDomain
-} from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
-import { configureEventWatchAnalysisPorts } from '@capabilities/event-watch'
 import { fundsLedgerReadPorts } from '@capabilities/funds-ledger'
-import { projectCapital } from '@capabilities/funds-ledger'
 import {
   type AnalysisNewsSentimentQuery,
   type NewsSentimentRecord,
   type PersistedNewsItemReader
 } from '@capabilities/intelligence'
-import { configureMacroResearchAnalysisPorts } from '@capabilities/macro-research'
-import {
-  crossAssetAnalysisRanges,
-  crossAssetCaveatsOf,
-  projectCrossAsset,
-  readCrossAssetSnapshots,
-  writeCrossAssetDiagnostic
-} from '@capabilities/market-watch'
-import { configureSentimentRuntime, projectSentiment, readSentimentLegs, sentimentReadPorts } from '@capabilities/sentiment'
-import { projectFundingDomain } from '@capabilities/derivatives'
-import { fact, observation, safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import { configureSentimentRuntime, sentimentReadPorts } from '@capabilities/sentiment'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { safeSourceHealth, toSourceHealthFlag } from '@capabilities/shared-contracts'
-import { pushDivergenceFacts } from '../public-query/marketAnalysisContextProjection'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { configureMarketWatchAnalysisRuntime } from './marketWatchRuntimeWiring'
 
@@ -57,12 +37,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
     timeoutMs?: number
   }>
 }>): void {
-  const common = {
-    now: input.now,
-    idFactory: input.idFactory,
-    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
-  } as const
   const query = input.publicQueryService
   const querySourceHealth = async (health: Readonly<{ asOf: string }>) => {
     const result = await safeSourceHealth(query, health.asOf)
@@ -109,111 +83,9 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
   })
 
   configureSentimentRuntime({
-    ...common,
-    reads: {
-      queryFearGreedSnapshot: queryInput => query.queryFearGreedSnapshot(queryInput),
-      querySentimentOptionsCard: queryInput => query.querySentimentOptionsCard(queryInput),
-      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
-      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
-      funding: query,
-      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      querySourceHealth
-    }
+    now: input.now,
+    idFactory: input.idFactory,
+    readPorts: intelligenceReadPorts
   })
 
-  configureMacroResearchAnalysisPorts({
-    ...common,
-    reads: {
-      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
-      queryMacroMarketSnapshot: () => query.queryMacroMarketSnapshot(),
-      queryMacroRatesSnapshot: () => query.queryMacroRatesSnapshot(),
-      queryPolicyPath: queryInput => query.queryPolicyPath(queryInput),
-      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
-      ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
-      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
-      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      sentiment: query,
-      funding: query,
-      getSourceHealth: queryInput => query.getSourceHealth(queryInput),
-      repository: {
-        getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId),
-        listRuns: () => input.repository.listRuns(),
-        listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId)
-      },
-      evidence: query,
-      ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
-      listItems: () => input.pipeline.listItems(),
-      ...(input.readItem === undefined ? {} : { readItem: input.readItem }),
-      listRevisions: () => input.pipeline.listRevisions().map(revision => ({
-        itemId: revision.itemId, detectedAt: revision.detectedAt
-      })),
-      latestNewsSentiment: (itemId, asOf) => input.latestNewsSentiment?.(itemId, asOf),
-      ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
-    }
-  })
-
-  const projectOtherDomains = async (domainInput: Readonly<{
-    asOf: string
-    facts: AgentFact[]
-    evidenceRefs: Map<string, AgentEvidenceRef>
-    caveats: Set<string>
-    observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
-  }>): Promise<void> => {
-      const { asOf, facts, caveats, observations } = domainInput
-      const divergence = await safeQuery(() => query.queryMarketDivergence({ asOf }))
-      const capital = await safeQuery(() => query.queryCapitalConditionsSnapshot({ asOf }))
-      safeProject(
-        () => projectCapital(capital, divergence, asOf, facts, caveats, observations),
-        observations, 'capital', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
-      )
-      const legs = await readSentimentLegs(query, asOf, safeQuery)
-      safeProject(
-        () => projectSentiment(legs.index, legs.indexSeries, legs.skew, asOf, facts, caveats, observations, {
-          fact,
-          pushDivergenceFacts: () => pushDivergenceFacts('sentiment', divergence, asOf, facts, ['narrative-price']),
-          observation,
-          caveats: MARKET_ANALYSIS_CONTEXT_CAVEATS
-        }),
-        observations, 'sentiment', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
-      )
-      await projectFundingDomain({ queryService: query, asOf, facts, caveats, observations })
-      const read = await readCrossAssetSnapshots({
-        ranges: crossAssetAnalysisRanges,
-        asOf,
-        query: range => query.queryCrossAssetSnapshot({ range, asOf, knowledgeAt: asOf })
-      })
-      const snapshots = read.snapshots
-      safeProject(
-        () => projectCrossAsset(snapshots, asOf, facts, caveats, observations),
-        observations, 'cross-asset', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable
-      )
-      crossAssetCaveatsOf({
-        caveats,
-        snapshots: [...snapshots.values()],
-        asOf,
-        failure: query.getCrossAssetQueryFailure?.() ?? read.failure,
-        log: writeCrossAssetDiagnostic
-      })
-  }
-
-  configureEventWatchAnalysisPorts({
-    ...common,
-    reads: {
-      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
-      queryMacroMarketSnapshot: () => query.queryMacroMarketSnapshot(),
-      queryMacroRatesSnapshot: () => query.queryMacroRatesSnapshot(),
-      queryPolicyPath: queryInput => query.queryPolicyPath(queryInput),
-      projectOtherDomains,
-      getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId),
-      evidence: query,
-      ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
-      listRevisions: () => input.pipeline.listRevisions().map(revision => ({
-        itemId: revision.itemId, detectedAt: revision.detectedAt
-      })),
-      listRuns: () => input.repository.listRuns(),
-      listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId),
-      getSourceHealth: queryInput => query.getSourceHealth(queryInput),
-      ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
-    }
-  })
 }

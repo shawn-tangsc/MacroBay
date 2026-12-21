@@ -10,7 +10,10 @@ import type { MarketCalendarBriefingRefresh } from './macroCalendarBriefingCatch
 type CalendarReadingsIntelligenceModule = Readonly<{
   sourceProfileStore: Readonly<{ listProfiles: () => Promise<readonly Readonly<{ sourceId?: string; enabled?: boolean }>[]> }>
   sourceCredentials: Readonly<{ getByRef: (ref: string) => Promise<Readonly<{ apiKey?: string }> | null | undefined> }>
-  publicQueryService: Readonly<{ setMarketCalendarQuery: (input: any) => unknown }>
+  publicQueryService: Readonly<{
+    setMarketCalendarQuery: (input: any) => unknown
+    queryMacroEconomicCalendarMonth?: (input: any) => unknown
+  }>
   marketAnalysisRuntime: Readonly<{ repository: Readonly<{ workLogWrites: Parameters<typeof wireCalendarBroadcastWorkLog>[0]['workLogWrites'] }> }>
   dailyBriefingAiSettings: Readonly<{ getView: () => Promise<ReleaseValueLookupSettingsView> }>
   bindBriefingCalendarRefresh: (refresh: MarketCalendarBriefingRefresh) => unknown
@@ -317,7 +320,17 @@ export function wireCalendarReadings(input: Readonly<{
   }
   input.intelligenceModule.publicQueryService.setMarketCalendarQuery(marketCalendarBinding)
   // 能力公开读口（manifest `readPorts`）与产品旧查询面绑同一份月读口，统一端口路径取到的是同一数据。
-  configureEventWatchReadPorts({ marketCalendarQuery: marketCalendarBinding })
+  configureEventWatchReadPorts({
+    marketCalendarQuery: marketCalendarBinding,
+    ...(typeof input.intelligenceModule.publicQueryService.queryMacroEconomicCalendarMonth === 'function'
+      ? {
+          macroEconomicCalendarQuery: {
+            queryMonth: (queryInput: unknown) =>
+              input.intelligenceModule.publicQueryService.queryMacroEconomicCalendarMonth!(queryInput) as never
+          }
+        }
+      : {})
+  })
   // **休市表年度拉取**（R47 §4）：和上面三件作业同一处注册——日历自己的装配点。
   // 启用才注册；启动补拉一次（表新鲜时 0 请求，判据与计数在 runtime 里）。
   const narwhalHolidaysJob = registerNarwhalHolidaysJob(input.jobRuntime, {

@@ -85,15 +85,12 @@ import { configureEventWatchIpc } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
-import { configureWeMediaRuntime } from '@capabilities/we-media'
 import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import { registerTraceabilityOwners } from '@capabilities/market-watch'
 import {
-  createMacroRatesSnapshotQuery,
-  setMacroRatesSnapshotToolReader,
-  setPolicyPathToolReader
+  createMacroRatesSnapshotQuery
 } from '@capabilities/macro-research'
 import { configureMacroResearchIpc } from '@capabilities/macro-research'
 import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
@@ -237,7 +234,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readTargetRange: () => readPublishedTargetRange(intelligenceModule.pipeline.listMetricEvents())
   })
   intelligenceModule.setPolicyPathQuery(policyPathQueryService)
-  setPolicyPathToolReader((input) => policyPathQueryService.read(input))
   policyPathRuntime.start()
   sourceEnableListeners.set('policy-path-market', () => { void policyPathRuntime.sync() })
   // 期权偏斜（合并卡右半）：采集归产品自有作业（一小时一轮），开关一拨就排期/撤期；
@@ -547,16 +543,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
-  // 发帖线运行时（只读留痕口 / 续单改稿 / 兜底监看 / 生成工作流 / 发帖记录 IPC）经能力 runtime 出口装配。
-  configureWeMediaRuntime({
-    productId: 'market-intelligence',
-    workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore,
-    dataDir: getIntelligenceProductDataDir(),
-    jobRuntime: deps.jobRuntime,
-    ...(deps.log === undefined ? {} : { log: deps.log }),
-    submitNotification: (request) => getNotificationRuntime().submit(request),
-    registerIpc: register
-  })
   wireNewsWorkflow({ register: registerAskBotWorkflow, dataDir: getIntelligenceProductDataDir(), ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerMacroMarketIpc('market-intelligence', register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
@@ -586,7 +572,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   intelligenceModule.publicQueryService.setMacroMarketSnapshotQuery({ snapshot: macroMarketSnapshot.snapshot })
   intelligenceModule.publicQueryService.setMacroRatesSnapshotQuery({ snapshot: macroRatesSnapshot.snapshot })
   setMacroMarketSnapshotToolReader(() => intelligenceModule.publicQueryService.queryMacroMarketSnapshot())
-  setMacroRatesSnapshotToolReader(() => intelligenceModule.publicQueryService.queryMacroRatesSnapshot())
   intelligenceModule.publicQueryService.setMacroHistoryAsOfQuery(macroHistoryAsOf)
   // Start only now that the socket constructor is bound: a first reconcile before this would fail
   // once and then sit in backoff for a whole profile-check interval.
@@ -660,6 +645,17 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readConfiguration: () => crossAssetConfiguration.read(),
     readLeaseState: async () => crossAssetRuntime?.leaseState() ?? 'unknown'
   }
+  configureEventWatchIpc({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    ipc: { register },
+    calendarReminder,
+    oxCalendarJobs: { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) },
+    retryCalendarBroadcast,
+    dataDir: getIntelligenceProductDataDir(),
+    getAppLanguage: deps.getAppLanguage ?? (async () => 'zh-CN' as const),
+    webSearch: webSearchHooksOf(deps),
+    macroCalendarOps
+  })
   registerIntelligenceAgentToolHandlers(deps.registerProductAgentToolHandler, {
     jobRuntime: deps.jobRuntime,
     intelligenceModule,

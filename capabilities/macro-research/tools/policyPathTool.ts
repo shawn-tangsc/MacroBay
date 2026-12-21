@@ -1,6 +1,7 @@
 import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 
 import type { PolicyPathReading } from '../policy-path/policyPathQueryService'
+import { macroResearchReadPorts } from '../public-query/macroResearchReadPorts'
 
 /**
  * Fed 利率路径，作为只读能力工具（§4.1.4.1）。
@@ -60,7 +61,12 @@ export async function handleGetPolicyPath(input: unknown): Promise<unknown> {
   }
   let reading: PolicyPathReading | undefined
   try {
-    reading = boundReader?.({ asOf })
+    if (boundReader !== undefined) {
+      reading = boundReader({ asOf })
+    } else {
+      const result = await macroResearchReadPorts.queryPolicyPath({ asOf })
+      reading = result.state === 'available' ? result.reading : undefined
+    }
   } catch {
     reading = undefined
   }
