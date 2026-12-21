@@ -111,6 +111,8 @@ export type DataSourcesRuntime = Readonly<{
 let configuredRuntime: DataSourcesRuntime | undefined
 let configuredServicePorts: DataSourcesServicePorts = {}
 let configuredReadPorts: DataSourcesReadPorts | undefined
+let registeredSourcesIpc = false
+let registeredTranslationIpc = false
 let lastReaders: Readonly<{ catalog: SourceRegistryReaders['catalog']; sourceItems: SourceRegistryReaders['sourceItems'] }> | undefined
 let defaultReadPortStores: Readonly<{
   dataDir: string
@@ -164,17 +166,19 @@ function calendarOfficialFeedsOf(ports: DataSourcesRuntimePorts): CalendarOffici
 
 function registerDataSourcesIpc(): void {
   if (lastPlatform === undefined) return
-  if (configuredServicePorts.sourcesService !== undefined) {
+  if (configuredServicePorts.sourcesService !== undefined && !registeredSourcesIpc) {
     registerIntelligenceSourcesIpc(lastPlatform.productId, lastPlatform.register, configuredServicePorts.sourcesService, {
       ...(configuredServicePorts.onProfilesChanged === undefined
         ? {}
         : { onProfilesChanged: configuredServicePorts.onProfilesChanged })
     })
+    registeredSourcesIpc = true
   }
-  if (configuredServicePorts.translationService !== undefined) {
+  if (configuredServicePorts.translationService !== undefined && !registeredTranslationIpc) {
     registerIntelligenceTranslationIpc(lastPlatform.productId, lastPlatform.register, {
       translationService: configuredServicePorts.translationService
     })
+    registeredTranslationIpc = true
   }
 }
 
@@ -257,6 +261,8 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     configuredRuntime = undefined
     configuredServicePorts = {}
     configuredReadPorts = undefined
+    registeredSourcesIpc = false
+    registeredTranslationIpc = false
     lastReaders = undefined
     defaultReadPortStores?.requestGovernanceQueue.close()
     defaultReadPortStores = undefined
