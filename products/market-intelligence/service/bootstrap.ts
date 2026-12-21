@@ -66,7 +66,6 @@ import { readFredObservationForPeriod } from '@capabilities/event-watch/browser'
 import { readPublishedTargetRange } from '@capabilities/macro-research'
 import { createPolicyPathRuntime } from '@capabilities/macro-research'
 import { createMacroEconomicCalendarQueryService } from '@capabilities/event-watch'
-import { createMacroCalendarScheduleJobRuntime } from './intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createMacroCalendarJobsWiring } from './wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 

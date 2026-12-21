@@ -154,7 +154,7 @@ export function wireCrossAsset(input: Readonly<{
     // 确认不了的那条从这里留痕，不走 console（主进程 stdout 不进 app.log）。
     log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) })
   }) : undefined
-  registerCrossAssetIpc(input.register, { now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
+  registerCrossAssetIpc(input.register, { productId: 'market-intelligence', now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
   // Every store answers one retention policy, by one daily job and one look at startup: a store that
   // has been kept since the product shipped has months of folding to do, and waiting for the first
   // midnight would leave the reader's disk exactly as it was for a day.

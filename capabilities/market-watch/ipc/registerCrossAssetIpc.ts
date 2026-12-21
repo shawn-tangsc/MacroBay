@@ -1,15 +1,15 @@
-import type { ProductIpcRegistrar } from '../../../../../platform/desktop/ipc/productIpcRegistry'
+import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import type { createCrossAssetRuntime } from '@capabilities/market-watch'
 import type { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browser'
 import type { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
 import { crossAssetMethods, parseCrossAssetInput, parseCrossAssetSnapshot, parseCrossAssetCommandResult } from '@capabilities/market-watch/browser'
 
 export function registerCrossAssetIpc(register: ProductIpcRegistrar, deps: {
-  runtime?: ReturnType<typeof createCrossAssetRuntime>; query?: ReturnType<typeof createCrossAssetSnapshotQuery>
+  productId: string; runtime?: ReturnType<typeof createCrossAssetRuntime>; query?: ReturnType<typeof createCrossAssetSnapshotQuery>
   configuration: ReturnType<typeof createCrossAssetSourceConfiguration>; now: () => number
 }) {
   for (const [key, method] of Object.entries(crossAssetMethods)) {
-    register('market-intelligence', method, async payload => {
+    register(deps.productId, method, async payload => {
       try {
         const input = parseCrossAssetInput(method, payload, deps.now())
         if (!input) return { state: 'invalid-request' }
