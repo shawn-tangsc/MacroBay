@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { BANNED_READER_TERMS, KNOWN_OFFENDERS, findBannedReaderTerms } from './bannedTerms'
 import { productText } from './productText'
 
 /**
@@ -51,3 +50,68 @@ describe('banned reader-facing terms', () => {
     expect(BANNED_READER_TERMS.every((term) => term.trim() !== '')).toBe(true)
   })
 })
+
+/**
+ * Reader-facing words this product does not use, and where the rule does not apply.
+ *
+ * One list, read by the guard that scans the copy table. It lives here rather than inside a test so
+ * the split of `productText` into per-domain files cannot produce a second copy of it — the rule
+ * "do not say X" is only as good as the one place that knows what X is.
+ *
+ * The scan is **everything by default**: a reader can see any string in this table, and a list of
+ * "allowed surfaces" is always one screen behind (it already was, twice). Exceptions are named
+ * individually, each with the reason it is not reader-facing.
+ */
+const BANNED_READER_TERMS: readonly string[] = [
+  '回退值',
+  '快照',
+  '新鲜度',
+  '兜底',
+  '判读',
+  '口径待定',
+  '降级',
+  // English equivalents of the same coinages.
+  'Fallback',
+  'snapshot reading',
+  'freshness floor',
+  'degraded'
+]
+
+const INTERNAL_ONLY_SCOPES: readonly Readonly<{ path: readonly string[]; reason: string }>[] = [
+  {
+    // Run history prints the task's own identifier so an operator can match it against the log.
+    path: ['settings', 'intelligenceSources', 'syncRun', 'tasks'],
+    reason: 'Run records name the task by its technical identifier, which is what an operator greps for'
+  }
+]
+
+const KNOWN_OFFENDERS: Readonly<Record<string, string>> = {}
+
+type BannedTermFinding = Readonly<{ key: string; term: string; sentence: string }>
+
+function isInternalOnly(path: readonly string[]): boolean {
+  return INTERNAL_ONLY_SCOPES.some((scope) => scope.path.every((part, index) => path[index] === part))
+}
+
+function walk(value: unknown, path: string[], into: (path: string[], sentence: string) => void): void {
+  if (typeof value === 'string') {
+    into(path, value)
+    return
+  }
+  if (value === null || typeof value !== 'object') return
+  for (const [key, child] of Object.entries(value)) walk(child, [...path, key], into)
+}
+
+function findBannedReaderTerms(byLanguage: Readonly<Record<string, unknown>>): readonly BannedTermFinding[] {
+  const findings: BannedTermFinding[] = []
+  for (const [language, table] of Object.entries(byLanguage)) {
+    walk(table, [language], (path, sentence) => {
+      if (isInternalOnly(path.slice(1))) return
+      for (const term of BANNED_READER_TERMS) {
+        if (sentence.includes(term)) findings.push({ key: path.join('.'), term, sentence })
+      }
+    })
+  }
+  return findings
+}
+

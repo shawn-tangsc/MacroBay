@@ -1,5 +1,5 @@
 import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
-import { settingRegistry } from '../../shared/settings/registry'
+import { SOURCE_ROWS } from '../../shared/settings/menus/sources'
 
 /**
  * 菜单 1 的三条**按来源实例化**的声明（`keyedBy: 'sourceId'`）。
@@ -15,7 +15,7 @@ export const SOURCE_ROW_TEMPLATES = Object.freeze({
 export type SourceRowTemplate = (typeof SOURCE_ROW_TEMPLATES)[keyof typeof SOURCE_ROW_TEMPLATES]
 
 const BY_TEMPLATE: ReadonlyMap<string, SettingDescriptor> = new Map(
-  settingRegistry.sources.map((row) => [row.key, row])
+  SOURCE_ROWS.map((row) => [row.key, row])
 )
 
 /** 按模板取声明；没有这一条直接抛，不返回 `undefined` 让调用点决定要不要静默。 */
@@ -52,7 +52,7 @@ export function sourceRowView(template: SourceRowTemplate, view: unknown): Sourc
  */
 export function visibleSourceRows(view: unknown): readonly SourceRowView[] {
   const templates = Object.values(SOURCE_ROW_TEMPLATES)
-  return settingRegistry.sources
+  return SOURCE_ROWS
     .filter((row): row is typeof row & { key: SourceRowTemplate } =>
       (templates as readonly string[]).includes(row.key))
     .map((row) => sourceRowView(row.key, view))

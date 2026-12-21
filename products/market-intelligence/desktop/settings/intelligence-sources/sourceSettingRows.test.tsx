@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { settingRegistry } from '../../shared/settings/registry'
+import { SOURCE_ROWS } from '../../shared/settings/menus/sources'
 import { ProviderDetail, type ProviderDetailLabels } from '@capabilities/data-sources/ui'
 import { SOURCE_ROW_TEMPLATES, visibleSourceRows } from './sourceSettingRows'
 import type { ProviderView, SourceView } from '@capabilities/data-sources'
@@ -145,7 +145,7 @@ describe('the source screen renders menu 1 from the declarations (C2)', () => {
     expect(rows.length).toBeGreaterThan(0)
     for (const { key, template } of rows) {
       expect(template).toBeTruthy()
-      const declared = settingRegistry.sources.find((row) => row.key === template)
+      const declared = SOURCE_ROWS.find((row) => row.key === template)
       expect({ template, surfaces: declared?.surfaces }).toEqual({ template, surfaces: ['settings'] })
       // 实例键 = 模板展开这一行的源 id，恰好一个源对得上（模板里的 `<sourceId>` 只由页面实例决定）。
       const matches = sourceIds.filter((sourceId) => key === template?.replace('<sourceId>', sourceId))
