@@ -123,6 +123,8 @@ export { createFundingSignFlipSignalQuery } from './signals/fundingSignFlipSigna
 /* B1：按需读 helper handler（产品注册接线绑定 productId；包内不写产品名）。 */
 export * from './ipc/cockpitQueryIpc'
 export * from './ipc/futuresCrowdingQueryIpc'
+export * from './ipc/fundingQueryIpc'
+export { registerDerivativesQueryIpc } from './ipc/derivativesQueryIpc'
 /* B1-derivatives-2：funding 域分析投影装配；产品传自己的读口服务对象实参。 */
 export { projectFundingDomain } from './analysis/fundingDomainContext'
 export type { FundingDomainQueryService } from './contracts/fundingDomainQueryService'

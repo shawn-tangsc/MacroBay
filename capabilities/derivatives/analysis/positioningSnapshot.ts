@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type {
   AgentEvidenceRef,
@@ -30,6 +28,8 @@ import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
 
 import type { FundingDomainQueryService } from '../contracts/fundingDomainQueryService'
 import { projectFundingDomain } from './fundingDomainContext'
+import { registerDerivativesQueryIpc } from '../ipc/derivativesQueryIpc'
+import { derivativesQueryReadServices } from '../public-query/derivativesReadPorts'
 import {
   attachQueryEvidence,
   DERIVATIVES_SNAPSHOT_CAVEATS,
@@ -73,6 +73,7 @@ export type DerivativesReadPorts = Readonly<{
 
 /** 统一端口收窄到本能力用到的字段（平台传完整 `CapabilityRuntimePorts`）。 */
 export type DerivativesRuntimePorts = Pick<CapabilityRuntimePorts, 'now' | 'readPorts'>
+  & Partial<Pick<CapabilityRuntimePorts, 'productId' | 'ipc' | 'log'>>
 
 /** 过渡期产品装配的注入面（`analysisCapabilityRuntimeWiring`）；统一装配切走后删除。 */
 export type DerivativesLegacyRuntimePorts = Readonly<{
@@ -131,6 +132,14 @@ export function configureDerivativesRuntime(
   if (isPlatformPorts(ports)) {
     configuredRuntime = undefined
     configuredPlatformPorts = ports
+    if (ports.productId !== undefined && ports.ipc !== undefined) {
+      registerDerivativesQueryIpc(
+        ports.productId,
+        ports.ipc.register,
+        derivativesQueryReadServices,
+        ports.log
+      )
+    }
     return
   }
   configuredPlatformPorts = undefined
@@ -276,7 +285,7 @@ export async function buildPositioningSnapshot(input: AnalysisRunContext): Promi
   const runSnapshotId = input.run.snapshotId.trim()
   const snapshotId = runtime !== undefined
     ? runtime.idFactory()
-    : runSnapshotId === '' ? `mi-es-${randomUUID()}` : runSnapshotId
+    : runSnapshotId === '' ? `mi-es-${globalThis.crypto.randomUUID()}` : runSnapshotId
   const schemaVersion = runtime !== undefined
     ? runtime.schemaVersion
     : MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion

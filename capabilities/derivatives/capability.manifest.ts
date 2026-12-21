@@ -18,6 +18,7 @@ import {
   DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration
 } from './agents/roles'
 import { FUTURES_CROWDING_JOB_IDS } from './contracts/derivativesIdentity'
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 
 export { DERIVATIVES_DOG_AGENT_ID, derivativesAgentDeclarations, type DerivativesAgentDeclaration }
 
@@ -35,6 +36,8 @@ export type DerivativesCapabilityManifest = Readonly<{
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   jobs?: readonly Readonly<{ id: string }>[]
+  /** 公开查询 IPC 通道声明（§4.1.19 ④，新形 `{ id, channel }[]`）；handler 由 configure 注册。 */
+  ipc?: readonly DerivativesIpcDeclaration[]
   analysis?: CapabilityAnalysisDeclaration
   runtime?: Readonly<{
     configure: Readonly<{ module: string; export: string }>
@@ -46,6 +49,8 @@ export type DerivativesCapabilityManifest = Readonly<{
 }>
 
 export type DerivativesCardDeclaration = Readonly<{ id: string; component: string }>
+
+export type DerivativesIpcDeclaration = Readonly<{ id: string; channel: string }>
 
 export type DerivativesSurfaceDeclaration = Readonly<{
   id: string
@@ -74,8 +79,16 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
   }),
   /** 公开读口：嵌套 `funding: FundingDomainQueryService`，不拍平。 */
   readPorts: Object.freeze({ module: './index.ts', export: 'derivativesReadPorts' }),
+  /**
+   * 公开查询 IPC（channel 全部取自产品 `contracts/productServiceRoutes.ts` 里既有值，零变化）：
+   * 7 条 derivatives 通道，handler 在 `configureDerivativesRuntime(ports)` 里经 `ports.ipc.register` 注册。
+   */
+  ipc: Object.freeze(
+    Object.entries(DERIVATIVES_PUBLIC_QUERY_METHODS).map(([key, channel]) =>
+      Object.freeze({ id: `derivatives.${key}`, channel }))
+  ),
   id: 'derivatives',
-  version: 8,
+  version: 9,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /**
    * 公开读口依赖：market-watch（驾驶舱现价 + 分析快照的跨资产/背离）、funds-ledger（资本域）、

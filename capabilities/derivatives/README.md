@@ -54,10 +54,11 @@
 
 ### 关键文件
 
-- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 8`）：`id: 'derivatives'`；name
+- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 9`）：`id: 'derivatives'`；name
   「合约赌坊 / Contract desk」；`dependsOn: ['market-watch', 'funds-ledger', 'event-watch']`（驾驶舱现价与分析快照的公开读口）；`analysis.hooks` 指 `./analysis/hooks.ts`；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
   `cards` 两条、`surfaces` 一条、`texts: ./i18n/index.ts`；`runtime.reads: ['event-watch', 'funds-ledger',
-  'market-watch']`；`readPorts` 指向 `./index.ts` 的 `derivativesReadPorts`（嵌套 `funding` 键）。声明内容每变一次
+  'market-watch']`；`readPorts` 指向 `./index.ts` 的 `derivativesReadPorts`（嵌套 `funding` 键）；`ipc` 声明
+  7 条公开查询通道（channel 与产品 `contracts/productServiceRoutes.ts` 既有值一致，零变化）。声明内容每变一次
   `version` 必须 +1，并重生成 `capabilities/generated/capabilityRegistry.ts`、`capabilitySettingsLoaders.ts`
   与 `capabilityReadPorts.ts`。
 - `index.ts` —— 运行时入口（见上表）。主要转出：`parseBinanceFundingRatePayload`；`derivativesText` /
@@ -66,7 +67,8 @@
   `futuresCrowdingSnapshotQuery.ts` 的库快照读口（`createFuturesCrowdingSnapshotQuery` /
   `queryFuturesCrowdingSnapshotAsync`，原在产品的 `queryFuturesCrowdingSnapshot`）；
   `store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` / `createCockpitExtrasQuery`；
-  `analysis/` 的 `positioningProfile`、两条信号 producer 与 `projectFundingDomain`；`ipc/` 的按需读 handler；
+  `analysis/` 的 `positioningProfile`、两条信号 producer 与 `projectFundingDomain`；`ipc/` 的按需读 handler
+  （`registerDerivativesQueryIpc` 组合 7 条通道，含 `fundingQueryIpc.ts` 的资金费率/持仓历史 handler）；
   `contracts/fundingDomainQueryService.ts` 的最小结构接口；`public-query/derivativesReadPorts.ts` 的
   `derivativesReadPorts` / `configureDerivativesReadPorts` / `derivativesReadPortsConfigured`（manifest
   `readPorts` 的导出对象）；`signals/` 的两条通知出站；
@@ -187,7 +189,7 @@
 | `fundingDomainContext.ts` | `projectFundingDomain`：funding 域在分析上下文里的装配（两条读数一起取、投影一次、再叠拥挤度）；经 `index.ts` 导出，产品 `marketAnalysisContextQuery` 直接 import 并传入查询服务对象 | B1-derivatives-2 迁入；包内不出现 `products/`、`marketAnalysisContext*`、`publicQueryService`；产品旧 `fundingDomainContext.ts` 已删除 |
 | `hooks.ts` | `derivativesAnalysisHookContributions`：两条贡献（`analysisId: 'open-interest'` / `'funding-rate'`，`analysisKind: 'market'`），含触发前缀 `signal.open-interest.` / `signal.funding-rate.`（category `perpetualPosition` + moduleId）、`readableNames`（`analysisVocabulary`）、`caveats`/`contextMetrics`（合约读数与拥挤度缺口）、`profiles`（`positioning`）、`dialogue`、`agentRole`（戌狗 `zodiac-dog`）；`base` 交齐 `matchTrigger` / `buildPrompt` / `buildSnapshot` / `buildWorkRecord` / `validateOutput` | 第 2 类钩子契约；`contentChecks`/`selfReview` 暂无 derivatives 专属规则，本批不声明（注释与用例注明）；`buildSnapshot` 走 `positioningSnapshot.ts`，`buildWorkRecord` 走 `positioningWorkRecord.ts` |
 | `positioningBase.ts` | 第 3 批 base 钩子的 `matchTrigger` / `buildPrompt` / `validateOutput`：触发认领、档位/题面/切片提示词、平台校验骨架；`systemRules` 现为 8 段带领域词的旧规则（权衡引用、marketReaction 准入、nextCatalysts、组合态、背离三段、分析顺序），逐字照搬切前 golden system 第 62/71/74/75/76/77/78/79 行、原序 | 不引产品；导读取 briefing 生成表，校验只接平台骨架；不带领域词的共享骨架/通用规则仍归平台渲染层，S2 剩余差异待平台侧补齐 |
-| `positioningSnapshot.ts` | `buildPositioningSnapshot` 与 `configureDerivativesRuntime(ports)`：平台统一 `CapabilityRuntimePorts`（按 `now`/`readPorts` 收窄）；跨能力读口在调用时经 `ports.readPorts.get('<capabilityId>')` 取（`event-watch`/`funds-ledger`/`market-watch`/`derivatives.funding`，可选 `data-sources.querySourceHealth`），缺读口 fail-closed（`analysis-read-port-missing:<id>`）；未配置抛 `analysis-read-runtime-unconfigured`；过渡期保留产品旧形重载（`idFactory`/`schemaVersion`/`policyVersion`/`reads`），统一装配切走后删；`sentiment` / `macro-research` 反向依赖如实进 `missingDomains` | 统一端口缺 `idFactory`/`newId`：快照 id 取 `run.snapshotId`（空则 `mi-es-${randomUUID()}`），schema/policy 用共享契约常量与 run 的 `policyVersion`；golden 与产品同输入 `buildMarketAnalysisContext` 字段对拍（fixture 在 `analysis/__fixtures__/positioningSnapshot.golden.json`） |
+| `positioningSnapshot.ts` | `buildPositioningSnapshot` 与 `configureDerivativesRuntime(ports)`：平台统一 `CapabilityRuntimePorts`（按 `now`/`readPorts` 收窄，另取可选 `productId`/`ipc`/`log`）；带 `productId`+`ipc` 时经 `ports.ipc.register` 自注册 7 条公开查询 IPC；跨能力读口在调用时经 `ports.readPorts.get('<capabilityId>')` 取（`event-watch`/`funds-ledger`/`market-watch`/`derivatives.funding`，可选 `data-sources.querySourceHealth`），缺读口 fail-closed（`analysis-read-port-missing:<id>`）；未配置抛 `analysis-read-runtime-unconfigured`；过渡期保留产品旧形重载（`idFactory`/`schemaVersion`/`policyVersion`/`reads`），统一装配切走后删；`sentiment` / `macro-research` 反向依赖如实进 `missingDomains` | 统一端口缺 `idFactory`/`newId`：快照 id 取 `run.snapshotId`（空则 `mi-es-${randomUUID()}`），schema/policy 用共享契约常量与 run 的 `policyVersion`；golden 与产品同输入 `buildMarketAnalysisContext` 字段对拍（fixture 在 `analysis/__fixtures__/positioningSnapshot.golden.json`） |
 | `positioningSnapshotProjection.ts` | 快照域投影：宏观日历、资本（稳定币/ETF/背离）、查询证据补齐、事实排序与缺口码 | 产品现行投影的迁入口径；等对应能力公开投影后再改引 |
 | `positioningWorkRecord.ts` | `buildPositioningWorkRecord`：hooks 驱动的 work record 内容（只认持仓/费率，从本次 `snapshot.facts` 与 `output.conclusion.summary` 走纯 `analysisWorkLogContent`；返回 actor/workKey/titleKey/titleParams/moduleId/detailRef/payload） | W2；与 `analysisWorkLogContentOfRun` 共用读数解析与缺口归一化；写库/W2-W3 写点与 trigger 账本键仍归平台/产品装配 |
 | `positioningProfile.test.ts`、`positioningDialogue.test.ts`、`openInterestSignalsFromHistory.test.ts`、`fundingSignFlipSignals.test.ts`、`openInterestFacts.test.ts`、`fundingDomainProjection.crowding.test.ts`、`fundingDomainContext.test.ts`、`hooks.test.ts`、`positioningBase.test.ts`、`positioningSnapshot.test.ts`、`positioningGolden.test.ts`、`analysisHooksDriverGolden.test.ts`、`positioningWorkRecord.test.ts`、`analysisWorkLogContent.test.ts`、`analysisWorkLogContentOfRun.test.ts`、`store/positioningWorkLogWiring.test.ts`、`tools/readDashboardFactHandlers.asOf.test.ts` | 包内守卫：profile 配置不变式与对话守卫（平台 `runSessionDialogueForProfile`）、持仓/费率信号映射、持仓事实/拥挤度投影逐值、funding 域装配与失败收敛、分析钩子身份/槽位/base 方法、快照未配置错误与 golden 逐字段、排序与平台哈希、S2 切前 golden 夹具、hooks 驱动四项对拍、buildWorkRecord 与 provider 内容一致、信号写侧殿行内容与 dashboard fact handler asOf 规范化 | 信号用例由产品随迁；`openInterestFacts.test.ts` 的投影半与 `fundingDomainProjection.crowding.test.ts` 由产品上下文用例随迁；依赖产品提示词的 `openInterestFacts.prompt.test.ts` 留产品；`__fixtures__/golden/` 为 S2 切前实跑夹具，`__fixtures__/positioningSnapshotRuntime.json` 为 buildSnapshot 读入夹具，`__fixtures__/goldenVocabulary.json` 为合并词表夹具（本包 `analysisHooksDriverGolden.test.ts` 四项对拍用） |
@@ -212,10 +214,14 @@
 |---|---|---|
 | `cockpitQueryIpc.ts` | 驾驶舱读数与抽屉三块 handler：`registerCockpitQueryIpc`、`registerCockpitExtrasQueryIpc`；只认 `{asOf, asset}`，形状不对回 unavailable | 收显式 `productId`，不写产品 id；产品旧路径薄包装绑定产品 id |
 | `futuresCrowdingQueryIpc.ts` | 合约拥挤度三项 handler：`registerFuturesCrowdingQueryIpc`、最小结构读口 `FuturesCrowdingQueryService`、失败原因码类型 `FuturesCrowdingHandlerFailure`；回包过契约校验，失败记原因码 | 收显式 `productId`；替代产品 `MarketIntelligencePublicQueryService` 类型依赖 |
-| `cockpitQueryIpc.test.ts`、`futuresCrowdingQueryIpc.test.ts` | 包内 handler 守卫：显式产品 id 与方法 id 注册、形状拒绝与失败原因码、好路径不误记 | `futuresCrowdingQueryIpc.test.ts` 由产品纯 handler 用例随迁 |
+| `fundingQueryIpc.ts` | 资金费率历史 / 永续持仓历史 handler：`registerFundingRateHistoryQueryIpc`、`registerOpenInterestHistoryQueryIpc`；精确键入参、结果过契约与 DTO 预算，畸形回包回 unavailable | 形状判据从产品 `registerIntelligencePublicQueryIpc.ts` 原样迁入；读口延迟取当前绑定 |
+| `derivativesQueryIpc.ts` | `registerDerivativesQueryIpc`：把以上 7 条 handler 组合成一次注册（`configureDerivativesRuntime` 在统一端口带 `productId`/`ipc` 时调用） | 不写产品 id；失败日志事件名沿用 `MI_COCKPIT_READ_FAILED` / `MI_FUTURES_CROWDING_READ_FAILED` |
+| `cockpitQueryIpc.test.ts`、`futuresCrowdingQueryIpc.test.ts`、`derivativesQueryIpc.test.ts` | 包内 handler 守卫：显式产品 id 与方法 id 注册、形状拒绝与失败原因码、好路径不误记、7 条通道全注册 | `futuresCrowdingQueryIpc.test.ts` 由产品纯 handler 用例随迁；`analysis/derivativesIpcConfigure.test.ts` 另钉 configure 自注册 |
 
-注册接线与产品包装：产品 `service/intelligence/ipc/{cockpitQueryIpc,futuresCrowdingQueryIpc}.ts` 只绑定
-`market-intelligence` 并保持原函数签名，`registerIntelligencePublicQueryIpc.ts` 不改。
+注册接线：统一端口带 `productId`/`ipc` 时，`configureDerivativesRuntime` 已自注册全部 7 条通道；
+产品 `ipc/registerIntelligencePublicQueryIpc.ts` 里的 derivatives 段（funding/OI handler、cockpit/crowding 调用）
+与 `service/bootstrap.ts:461` 的壳由 殿开发 在同批删除，避免重复注册（`productIpcRegistry.register` 重名会抛错）。
+产品侧 stores/读口到 `configureDerivativesReadPorts` 的接线位置（当前 HEAD）：`products/market-intelligence/service/intelligence/intelligenceModuleMarketData.ts:98`（`fundingRateHistoryStore`）、`:108`（`perpetualPositioningStore`）；`products/market-intelligence/service/intelligence/intelligenceModuleRuntimes.ts:299`（`queryFuturesCrowdingSnapshot`）、`:341-351`（`publicQueryService` 的 funding/OI、`cockpitRuntime.read`、`cockpitExtrasQuery`、`futuresCrowding` 读口）；建议在 `:352` 后一次性绑定 `configureDerivativesReadPorts`。产品壳待删：`ipc/registerIntelligencePublicQueryIpc.ts:8-12`（derivatives 导入）、`:123-146`（funding/OI/cockpit/crowding 注册段）与 `service/bootstrap.ts:461`；同批切到平台统一装配时避免与 configure 自注册重名。
 
 ### `sources/` —— G11-4 源项解析器与夹具
 
@@ -346,7 +352,7 @@
 |---|---|---|---|
 | `SentimentBucketPolicy`（`registerSentimentBucketPolicy` / `sentimentBucketPolicy`，形状在 `contracts/sentimentBucketPort.ts`） | 恐惧贪婪五档边界（`sentiment` 那只刻度归情绪能力）；驾驶舱只做分数→档位映射 | **必需端口**：抛 `sentiment-bucket-policy-unregistered` | **永久**（绑定来源：产品 `application/dataSourcePortBindings.ts` 暂以 `fearGreedSnapshotPolicy` 同值注入；`sentiment` 建包后改由它提供，derivatives 不 import sentiment） |
 | `openSourcesSettings`（导航注入：`PositioningPanel` 的 `onOpenSources`、`CockpitDrawer` 的 `openSourcesSettings`） | 打开产品现有数据源抽屉；包内只调 prop，不认识 `menuId` / `productId` | 未绑时该入口不渲染（不是灰按钮） | **永久**（产品挂载位负责接） |
-| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 绑定本包存储与合约拥挤度快照读口；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 `queryFundingRateHistory` / `queryOpenInterestHistory` / `queryFuturesCrowdingSnapshot` 回 `unavailable`，`hasFuturesCrowding()` 为 false | 产品侧把 stores 传进来的接线行归产品线/殿开发落（本包只导出绑定函数）；生成物 `capabilityReadPorts.ts` 由殿开发重生成后收进 |
+| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot, queryCockpitReadings, queryCockpitExtras, queryLongShortRatio, queryLiquidationMapReference, queryFootprintDensity })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 与 IPC handler 绑定本包存储/读口；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 funding/OI/拥挤度/cockpit handler 全回显式 `unavailable`，`hasFuturesCrowding()` 为 false | 产品侧把 stores/读口传进来的接线行归产品线/殿开发落（行号见下）；生成物 `capabilityReadPorts.ts`/`capabilityAssembly.ts`/`capabilityRegistry.ts` 由殿开发重生成后收进 |
 
 包内对 data-sources 只有只读复用（`@capabilities/data-sources/ui` 的通用行控件），不反向修改，也不被 data-sources import。
 

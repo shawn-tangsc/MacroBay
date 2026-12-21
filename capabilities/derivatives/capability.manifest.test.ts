@@ -72,4 +72,11 @@ describe('derivatives capability.manifest 声明', () => {
     // 嵌套 `funding` 键：四个方法不拍平到顶层（sentiment 曾按扁平取，登记后必须改取 `.funding`）。
     expect(derivativesReadPorts).not.toHaveProperty('queryFundingRateHistory')
   })
+
+  it('ipc 声明覆盖 7 条 derivatives 通道且 channel 与 DERIVATIVES_PUBLIC_QUERY_METHODS 一致', () => {
+    const declared = derivativesCapabilityManifest.ipc ?? []
+    expect(declared).toHaveLength(Object.keys(DERIVATIVES_PUBLIC_QUERY_METHODS).length)
+    expect(declared.map(entry => entry.channel).sort()).toEqual(Object.values(DERIVATIVES_PUBLIC_QUERY_METHODS).sort())
+    expect(new Set(declared.map(entry => entry.id)).size).toBe(declared.length)
+  })
 })

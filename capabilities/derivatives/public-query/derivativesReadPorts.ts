@@ -4,6 +4,9 @@ import {
 } from '../contracts/fundingRateHistoryContracts'
 import type { FundingDomainQueryService } from '../contracts/fundingDomainQueryService'
 import type { FuturesCrowdingSnapshotData } from '../contracts/futuresCrowdingFacts'
+import type { FootprintDensityResult } from '../contracts/footprintDensity'
+import type { LiquidationMapReferenceResult } from '../contracts/liquidationMapReference'
+import type { LongShortRatioResult } from '../contracts/longShortRatio'
 import { openInterestUnavailable } from '../contracts/openInterestHistory'
 import { queryFundingRateHistoryAsync } from '../funding-rate/fundingRateHistoryQuery'
 import { queryOpenInterestHistoryAsync } from '../open-interest/openInterestHistoryQuery'
@@ -27,10 +30,31 @@ export type DerivativesReadPortInput = Readonly<{
   hasFuturesCrowding?: () => boolean
   /** 只读库的合约拥挤度快照（不现取）；缺省表示没有这条读口。 */
   queryFuturesCrowdingSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<FuturesCrowdingSnapshotData>
+  /**
+   * IPC handler 的读口（manifest `ipc` / §4.1.19 ④）。产品/装配把现成读口按这个最小形状传入；
+   * 缺省时对应 handler 回显式 unavailable，不从别的读数顶替。
+   */
+  queryCockpitReadings?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<unknown>
+  queryCockpitExtras?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<unknown>
+  queryLongShortRatio?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
+  queryLiquidationMapReference?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
+  queryFootprintDensity?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
 }>
 
 export type DerivativesReadPorts = Readonly<{
   funding: FundingDomainQueryService
+}>
+
+/** IPC handler 用的同一份绑定（不在 manifest `readPorts` 对象上，保持对外形状仍是 `{ funding }`）。 */
+export type DerivativesQueryReadServices = Readonly<{
+  funding: FundingDomainQueryService
+  queryCockpitReadings: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<unknown>
+  queryCockpitExtras: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<unknown>
+  queryLongShortRatio: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
+  queryLiquidationMapReference: (
+    input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>
+  ) => Promise<LiquidationMapReferenceResult>
+  queryFootprintDensity: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
 }>
 
 const UNAVAILABLE_FUNDING: FundingDomainQueryService = Object.freeze({
@@ -43,8 +67,29 @@ const UNAVAILABLE_FUNDING: FundingDomainQueryService = Object.freeze({
   queryFuturesCrowdingSnapshot: async () => ({ state: 'unavailable' as const })
 })
 
-export function createDerivativesReadPorts(input: DerivativesReadPortInput = {}): DerivativesReadPorts {
-  const funding: FundingDomainQueryService = Object.freeze({
+const UNAVAILABLE_COCKPIT_READINGS = Object.freeze({
+  state: 'unavailable' as const,
+  failureCode: 'cockpit-readings-query-unavailable'
+})
+const UNAVAILABLE_COCKPIT_EXTRAS = Object.freeze({
+  state: 'unavailable' as const,
+  failureCode: 'cockpit-extras-query-unavailable'
+})
+const UNAVAILABLE_LONG_SHORT_RATIO: LongShortRatioResult = Object.freeze({
+  state: 'unavailable',
+  failureCode: 'long-short-ratio-query-unavailable'
+})
+const UNAVAILABLE_LIQUIDATION_MAP: LiquidationMapReferenceResult = Object.freeze({
+  state: 'unavailable',
+  failureCode: 'liquidation-map-reference-query-unavailable'
+})
+const UNAVAILABLE_FOOTPRINT: FootprintDensityResult = Object.freeze({
+  state: 'unavailable',
+  failureCode: 'footprint-density-query-unavailable'
+})
+
+function createFundingReadPort(input: DerivativesReadPortInput): FundingDomainQueryService {
+  return Object.freeze({
     queryFundingRateHistory: async (queryInput) => input.fundingRateHistoryStore === undefined
       ? { state: 'unavailable' as const, failureCode: fundingRateHistoryPolicy.unavailableFailureCode }
       : queryFundingRateHistoryAsync({ ...queryInput, store: input.fundingRateHistoryStore }),
@@ -56,18 +101,44 @@ export function createDerivativesReadPorts(input: DerivativesReadPortInput = {})
       ? { state: 'unavailable' as const }
       : input.queryFuturesCrowdingSnapshot(queryInput)
   })
+}
+
+export function createDerivativesReadPorts(input: DerivativesReadPortInput = {}): DerivativesReadPorts {
+  const funding = createFundingReadPort(input)
   return Object.freeze({ funding })
 }
 
+export function createDerivativesQueryReadServices(
+  input: DerivativesReadPortInput = {}
+): DerivativesQueryReadServices {
+  return Object.freeze({
+    funding: createFundingReadPort(input),
+    queryCockpitReadings: input.queryCockpitReadings ?? (async () => UNAVAILABLE_COCKPIT_READINGS),
+    queryCockpitExtras: input.queryCockpitExtras ?? (async () => UNAVAILABLE_COCKPIT_EXTRAS),
+    queryLongShortRatio: input.queryLongShortRatio ?? (async () => UNAVAILABLE_LONG_SHORT_RATIO),
+    queryLiquidationMapReference: input.queryLiquidationMapReference ?? (async () => UNAVAILABLE_LIQUIDATION_MAP),
+    queryFootprintDensity: input.queryFootprintDensity ?? (async () => UNAVAILABLE_FOOTPRINT)
+  })
+}
+
 let configuredReadPort: DerivativesReadPorts | undefined
+let configuredServices: DerivativesQueryReadServices | undefined
+const defaultServices = createDerivativesQueryReadServices()
 
 /** 平台/产品装配在启动时绑定一次；传 `undefined` 只供用例清理。 */
 export function configureDerivativesReadPorts(input: DerivativesReadPortInput | undefined): void {
-  configuredReadPort = input === undefined ? undefined : createDerivativesReadPorts(input)
+  const services = input === undefined ? undefined : createDerivativesQueryReadServices(input)
+  configuredServices = services
+  configuredReadPort = services === undefined ? undefined : Object.freeze({ funding: services.funding })
 }
 
 export function derivativesReadPortsConfigured(): boolean {
   return configuredReadPort !== undefined
+}
+
+/** IPC 注册（`configureDerivativesRuntime`）与 handler 共用的读口访问器；未绑定时回显式 unavailable。 */
+export function derivativesQueryReadServices(): DerivativesQueryReadServices {
+  return configuredServices ?? defaultServices
 }
 
 function fundingReadPort(): FundingDomainQueryService {

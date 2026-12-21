@@ -4,7 +4,8 @@ import {
   configureDerivativesReadPorts,
   createDerivativesReadPorts,
   derivativesReadPorts,
-  derivativesReadPortsConfigured
+  derivativesReadPortsConfigured,
+  derivativesQueryReadServices
 } from './derivativesReadPorts'
 
 const AS_OF = '2026-12-21T00:00:00.000Z'
@@ -74,5 +75,50 @@ describe('derivativesReadPorts（manifest readPorts 导出对象）', () => {
     expect(Object.isFrozen(port)).toBe(true)
     expect(Object.isFrozen(port.funding)).toBe(true)
     expect(Object.keys(port)).toEqual(['funding'])
+  })
+
+  it('IPC 读口未配置时逐项回显式 unavailable', async () => {
+    const services = derivativesQueryReadServices()
+    await expect(services.queryCockpitReadings({ asOf: AS_OF, asset: 'btc' })).resolves.toEqual({
+      state: 'unavailable',
+      failureCode: 'cockpit-readings-query-unavailable'
+    })
+    await expect(services.queryCockpitExtras({ asOf: AS_OF, asset: 'btc' })).resolves.toEqual({
+      state: 'unavailable',
+      failureCode: 'cockpit-extras-query-unavailable'
+    })
+    await expect(services.queryLongShortRatio({ asOf: AS_OF, asset: 'btc' })).resolves.toEqual({
+      state: 'unavailable',
+      failureCode: 'long-short-ratio-query-unavailable'
+    })
+    await expect(services.queryLiquidationMapReference({ asOf: AS_OF, asset: 'btc' })).resolves.toEqual({
+      state: 'unavailable',
+      failureCode: 'liquidation-map-reference-query-unavailable'
+    })
+    await expect(services.queryFootprintDensity({ asOf: AS_OF, asset: 'btc' })).resolves.toEqual({
+      state: 'unavailable',
+      failureCode: 'footprint-density-query-unavailable'
+    })
+  })
+
+  it('configureDerivativesReadPorts 绑定 IPC 读口后按原样转发', async () => {
+    const readings = { state: 'ready', value: 'readings' }
+    const extras = { state: 'ready', value: 'extras' }
+    const ratio = { state: 'empty' as const, asOf: AS_OF }
+    const liquidation = { state: 'empty' as const, asOf: AS_OF }
+    const footprint = { state: 'empty' as const, asOf: AS_OF }
+    configureDerivativesReadPorts({
+      queryCockpitReadings: async () => readings,
+      queryCockpitExtras: async () => extras,
+      queryLongShortRatio: async () => ratio,
+      queryLiquidationMapReference: async () => liquidation,
+      queryFootprintDensity: async () => footprint
+    })
+    const services = derivativesQueryReadServices()
+    await expect(services.queryCockpitReadings({ asOf: AS_OF, asset: 'btc' })).resolves.toBe(readings)
+    await expect(services.queryCockpitExtras({ asOf: AS_OF, asset: 'btc' })).resolves.toBe(extras)
+    await expect(services.queryLongShortRatio({ asOf: AS_OF, asset: 'btc' })).resolves.toBe(ratio)
+    await expect(services.queryLiquidationMapReference({ asOf: AS_OF, asset: 'btc' })).resolves.toBe(liquidation)
+    await expect(services.queryFootprintDensity({ asOf: AS_OF, asset: 'btc' })).resolves.toBe(footprint)
   })
 })
