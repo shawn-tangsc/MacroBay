@@ -55,7 +55,7 @@ describe('data-sources tool handlers', () => {
         setEnabled,
         runNow: vi.fn(),
         testConnection: vi.fn()
-      },
+      } as never,
       retryItemAssessment: vi.fn(),
       audit: { openChangeLog: () => ({ append } as unknown as AgentChangeLog) },
       translationService: undefined
@@ -92,7 +92,7 @@ describe('data-sources tool handlers', () => {
         setEnabled: vi.fn(),
         runNow: vi.fn(),
         testConnection: vi.fn()
-      },
+      } as never,
       retryItemAssessment: vi.fn(),
       audit: undefined,
       translationService: undefined
@@ -123,7 +123,7 @@ describe('data-sources tool handlers', () => {
         saveSettings,
         queueMissing: vi.fn(),
         retryFailed: vi.fn()
-      }
+      } as never
     })
 
     await expect(handleConfigureTranslationTool({ action: 'save-settings' }, context))
