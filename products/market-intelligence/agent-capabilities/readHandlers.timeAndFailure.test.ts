@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { dailyPulseFailureOf, handleGetCrossAssetSnapshot, handleGetDailyPulse } from './readHandlers'
+import { handleGetCrossAssetSnapshot } from './readHandlers'
 import { recordCrossAssetFailure } from '@capabilities/market-watch'
+import { allSources } from '@capabilities/data-sources/browser'
+import { dailyPulseFailureOf, handleGetDailyPulseWithDeps, type DailyPulseReadDeps } from '@capabilities/intelligence'
 
 /**
  * 工具边界的两件事（用户 2026-12-13）：
@@ -95,7 +97,7 @@ describe('daily_pulse：每一行给自己的失败码与来源', () => {
   })
 
   it('一行读失败时，另外几行不被连坐，且输出里没有笼统的 query-failed', async () => {
-    const deps = depsOf({
+    const productDeps = depsOf({
       publicQueryService: {
         queryCrossAssetSnapshot: vi.fn(async () => undefined),
         // 费率读失败；恐惧贪婪与资金面照常（空态，不是失败）。
@@ -106,8 +108,18 @@ describe('daily_pulse：每一行给自己的失败码与来源', () => {
       newsSentiment: {}
       // 读不到 reader 开关时按「全开」处理（`dailyBriefingEnabledFromProfiles(undefined)`），
       // 否则六行都会落成 source-disabled，看不出「谁失败了」。
-    }) as never
-    const result = await handleGetDailyPulse({ asOf: CANONICAL }, deps) as {
+    })
+    const module = (productDeps as unknown as {
+      intelligenceModule: {
+        publicQueryService: DailyPulseReadDeps['publicQueryService']
+        newsSentiment: DailyPulseReadDeps['newsSentiment']
+      }
+    }).intelligenceModule
+    const result = await handleGetDailyPulseWithDeps({ asOf: CANONICAL }, {
+      publicQueryService: module.publicQueryService,
+      newsSentiment: module.newsSentiment,
+      sourceDeclarations: () => allSources()
+    }) as {
       readings: readonly { id: string; state: string; reason?: string; source?: string }[]
     }
     const byId = new Map(result.readings.map(row => [row.id, row]))

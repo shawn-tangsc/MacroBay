@@ -5,8 +5,6 @@ import {
   readCrossAssetFailure,
   setCrossAssetSnapshotToolPort
 } from '@capabilities/market-watch'
-import { getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
-import { allSources } from '@capabilities/data-sources/browser'
 import {
   DOMAIN_ORDER,
   type DescribeCapabilitiesInput,
@@ -24,14 +22,6 @@ import {
   handleGetCalendarState as handleCapabilityGetCalendarState,
   handleQueryMacroCalendar as handleCapabilityQueryMacroCalendar
 } from '@capabilities/event-watch'
-import {
-  handleGetDailyPulseWithDeps,
-  handleGetIntelligenceTimelineWithDeps,
-  handleGetLatestConclusionWithDeps,
-  handleGetNewsMaterialWithDeps,
-  handleGetNewsSentimentItemWithDeps,
-  handleQueryNewsSentimentWithDeps
-} from '@capabilities/intelligence'
 
 function calendarDepsOf(deps: ReadHandlerDeps) {
   return {
@@ -72,25 +62,6 @@ export function handleQueryMacroCalendar(input: unknown, deps: ReadHandlerDeps):
 
 export function handleGetCalendarState(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
   return handleCapabilityGetCalendarState(input, calendarDepsOf(deps))
-}
-
-export function handleQueryNewsSentiment(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handleQueryNewsSentimentWithDeps(input, deps)
-}
-
-export function handleGetNewsSentimentItem(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handleGetNewsSentimentItemWithDeps(input, deps)
-}
-
-export function handleGetNewsMaterial(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handleGetNewsMaterialWithDeps(input, {
-    ...deps,
-    newsMaterialsDataDir: getIntelligenceProductDataDir
-  })
-}
-
-export function handleGetIntelligenceTimeline(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handleGetIntelligenceTimelineWithDeps(input, { service: getIntelligenceService(deps.intelligenceModule) })
 }
 
 /**
@@ -151,30 +122,6 @@ export async function handleGetCrossAssetSnapshot(
 ): Promise<unknown> {
   setCrossAssetSnapshotToolPort(crossAssetPortOf(deps))
   return handleCapabilityGetCrossAssetSnapshot(input)
-}
-
-/** The newest published judgement at or before `asOf`; no analysis run, no briefing write. */
-export function handleGetLatestConclusion(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handleGetLatestConclusionWithDeps(input, {
-    repository: deps.intelligenceModule.marketAnalysisRuntime.repository
-  })
-}
-
-export { dailyPulseFailureOf } from '@capabilities/intelligence'
-
-/**
- * The agent's view of today's readings. It is deliberately not the document service: this tool
- * never generates, writes or fetches; it reads what the existing queries can answer at `asOf`.
- */
-export function handleGetDailyPulse(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return handleGetDailyPulseWithDeps(input, {
-    publicQueryService: deps.intelligenceModule.publicQueryService,
-    newsSentiment: deps.intelligenceModule.newsSentiment,
-    ...(deps.intelligenceModule.sourceProfileStore === undefined
-      ? {}
-      : { sourceProfileStore: deps.intelligenceModule.sourceProfileStore }),
-    sourceDeclarations: () => allSources()
-  })
 }
 
 export async function handleDescribeIntelligenceCapabilities(

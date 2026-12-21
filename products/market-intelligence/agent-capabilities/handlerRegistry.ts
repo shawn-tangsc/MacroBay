@@ -45,9 +45,6 @@ import {
   handleDescribeIntelligenceCapabilities,
   handleGetCalendarState,
   handleGetCrossAssetSnapshot,
-  handleGetDailyPulse,
-  handleGetLatestConclusion,
-  handleGetIntelligenceTimeline,
   handleGetOperationsHealth,
   handleGetSourceDetail,
   handleGetTranslationStatus,
@@ -76,11 +73,15 @@ import {
   setOpenInterestHistoryToolReader
 } from '@capabilities/derivatives'
 import {
+  handleGetDailyPulseWithDeps,
+  handleGetIntelligenceTimelineWithDeps,
+  handleGetLatestConclusionWithDeps,
   setNewsMaterialItemResolver,
   setNewsMaterialsToolReader,
   setNewsSentimentQueryPort,
   type NewsMaterialReadResult
 } from '@capabilities/intelligence'
+import { allSources } from '@capabilities/data-sources/browser'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -138,14 +139,26 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_operations_health: read(handleGetOperationsHealth),
   list_intelligence_sources: read(handleListIntelligenceSources),
   get_source_detail: read(handleGetSourceDetail),
-  get_intelligence_timeline: read(handleGetIntelligenceTimeline),
+  get_intelligence_timeline: read((input, deps) =>
+    handleGetIntelligenceTimelineWithDeps(input, { service: getIntelligenceService(deps.intelligenceModule) })),
   query_macro_calendar: read(handleQueryMacroCalendar),
   get_calendar_state: read(handleGetCalendarState),
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
   get_agent_roster: read(handleGetAgentRoster),
-  get_daily_pulse: read(handleGetDailyPulse),
-  get_latest_conclusion: read(handleGetLatestConclusion),
+  get_daily_pulse: read((input, deps) =>
+    handleGetDailyPulseWithDeps(input, {
+      publicQueryService: deps.intelligenceModule.publicQueryService,
+      newsSentiment: deps.intelligenceModule.newsSentiment,
+      ...(deps.intelligenceModule.sourceProfileStore === undefined
+        ? {}
+        : { sourceProfileStore: deps.intelligenceModule.sourceProfileStore }),
+      sourceDeclarations: () => allSources()
+    })),
+  get_latest_conclusion: read((input, deps) =>
+    handleGetLatestConclusionWithDeps(input, {
+      repository: deps.intelligenceModule.marketAnalysisRuntime.repository
+    })),
   describe_intelligence_capabilities: read(handleDescribeIntelligenceCapabilities),
   configure_intelligence_source: write(handleConfigureIntelligenceSource),
   operate_intelligence_source: write(handleOperateIntelligenceSource),

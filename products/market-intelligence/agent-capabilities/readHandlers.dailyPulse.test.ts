@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { JobRuntime } from '@platform/jobs'
-
 import { declaredSourceIdsForFact } from '@capabilities/briefing'
 import { allSources } from '@capabilities/data-sources/browser'
-import { handleGetDailyPulse } from './readHandlers'
+import { handleGetDailyPulseWithDeps as handleGetDailyPulse } from '@capabilities/intelligence'
 
 /** The composition root builds the module once; the handler reads the instance from its deps. */
 let injectedModule: unknown
@@ -74,12 +72,11 @@ function moduleWith(overrides: Record<string, unknown> = {}) {
 }
 
 const deps = {
-  jobRuntime: {} as JobRuntime,
-    // Read lazily: these deps objects are built once, while each case injects its own module.
-    get intelligenceModule() { return injectedModule as never },
-  getAppLanguage: async () => 'zh-CN' as const,
-  macroCalendarOps: {} as never,
-  crossAssetOps: {} as never
+  // Read lazily: these deps objects are built once, while each case injects its own module.
+  get publicQueryService() { return (injectedModule as { publicQueryService: never }).publicQueryService },
+  get newsSentiment() { return (injectedModule as { newsSentiment: never }).newsSentiment },
+  get sourceProfileStore() { return (injectedModule as { sourceProfileStore?: never }).sourceProfileStore },
+  sourceDeclarations: () => allSources()
 }
 
 beforeEach(() => injectedModule = undefined)
