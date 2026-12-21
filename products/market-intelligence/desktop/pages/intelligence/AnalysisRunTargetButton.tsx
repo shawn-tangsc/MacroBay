@@ -59,7 +59,7 @@ const OX_ITEM_PREFIX = 'ox-calendar-task:'
 
 /**
  * 丑牛那一枚徽记：与时间轴上「日历时评/播报」那一行**同一张表**（不新画一枚）。
- * 角色键是 `calendarBroadcast`（`MODULE_ZODIAC['macro-calendar']`），不是模块 id。
+ * 角色键是 `calendarBroadcast`（`analysisModuleZodiac['macro-calendar']`），不是模块 id。
  */
 const OX_BADGE_EMOJI = analysisPosterNonModuleBadges.calendarBroadcast.emoji
 
