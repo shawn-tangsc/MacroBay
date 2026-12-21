@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DERIVATIVES_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 import { FUTURES_CROWDING_JOB_IDS } from './contracts/derivativesIdentity'
 import { derivativesCapabilityManifest } from './capability.manifest'
+import { derivativesReadPorts } from './index'
 
 /**
  * §4.1.19 声明守卫：jobs / 公开读口 entrypoints 与包内实现（方法 id、作业 id 常量）一一对应。
@@ -51,5 +52,24 @@ describe('derivatives capability.manifest 声明', () => {
       module: './index.ts',
       export: 'configureDerivativesRuntime'
     })
+  })
+
+  it('readPorts 指向包内 derivativesReadPorts（嵌套 funding），runtime.reads 声明三家必需读口', () => {
+    expect(derivativesCapabilityManifest.readPorts).toEqual({
+      module: './index.ts',
+      export: 'derivativesReadPorts'
+    })
+    expect(derivativesCapabilityManifest.runtime?.reads).toEqual(['event-watch', 'funds-ledger', 'market-watch'])
+    const funding = derivativesReadPorts.funding
+    for (const method of [
+      'queryFundingRateHistory',
+      'queryOpenInterestHistory',
+      'hasFuturesCrowding',
+      'queryFuturesCrowdingSnapshot'
+    ] as const) {
+      expect(typeof funding[method], method).toBe('function')
+    }
+    // 嵌套 `funding` 键：四个方法不拍平到顶层（sentiment 曾按扁平取，登记后必须改取 `.funding`）。
+    expect(derivativesReadPorts).not.toHaveProperty('queryFundingRateHistory')
   })
 })

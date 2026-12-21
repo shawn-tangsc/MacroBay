@@ -54,10 +54,12 @@
 
 ### 关键文件
 
-- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 7`）：`id: 'derivatives'`；name
+- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 8`）：`id: 'derivatives'`；name
   「合约赌坊 / Contract desk」；`dependsOn: ['market-watch', 'funds-ledger', 'event-watch']`（驾驶舱现价与分析快照的公开读口）；`analysis.hooks` 指 `./analysis/hooks.ts`；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
-  `cards` 两条、`surfaces` 一条、`texts: ./i18n/index.ts`。声明内容每变一次 `version` 必须 +1，并重生成
-  `capabilities/generated/capabilityRegistry.ts` 与 `capabilitySettingsLoaders.ts`。
+  `cards` 两条、`surfaces` 一条、`texts: ./i18n/index.ts`；`runtime.reads: ['event-watch', 'funds-ledger',
+  'market-watch']`；`readPorts` 指向 `./index.ts` 的 `derivativesReadPorts`（嵌套 `funding` 键）。声明内容每变一次
+  `version` 必须 +1，并重生成 `capabilities/generated/capabilityRegistry.ts`、`capabilitySettingsLoaders.ts`
+  与 `capabilityReadPorts.ts`。
 - `index.ts` —— 运行时入口（见上表）。主要转出：`parseBinanceFundingRatePayload`；`derivativesText` /
   `resolveDerivativesText` 等；contracts 全套；`futures-crowding` / `open-interest` / `funding-rate` 的
   client / refresh / read 与历史查询（`queryFundingRateHistoryAsync`、`queryOpenInterestHistoryAsync`）；
@@ -65,7 +67,9 @@
   `queryFuturesCrowdingSnapshotAsync`，原在产品的 `queryFuturesCrowdingSnapshot`）；
   `store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` / `createCockpitExtrasQuery`；
   `analysis/` 的 `positioningProfile`、两条信号 producer 与 `projectFundingDomain`；`ipc/` 的按需读 handler；
-  `contracts/fundingDomainQueryService.ts` 的最小结构接口；`signals/` 的两条通知出站；
+  `contracts/fundingDomainQueryService.ts` 的最小结构接口；`public-query/derivativesReadPorts.ts` 的
+  `derivativesReadPorts` / `configureDerivativesReadPorts` / `derivativesReadPortsConfigured`（manifest
+  `readPorts` 的导出对象）；`signals/` 的两条通知出站；
   `analysis/hooks.ts` 的分析钩子贡献；`analysis/positioningSnapshot.ts` 的 `buildPositioningSnapshot` /
   `configureDerivativesRuntime` 与运行时类型；manifest 与戌狗声明。
 - `browser.ts` —— 浏览器安全入口，暴露纯契约与 `analysis/positioningProfile`（见上表）。
@@ -342,6 +346,7 @@
 |---|---|---|---|
 | `SentimentBucketPolicy`（`registerSentimentBucketPolicy` / `sentimentBucketPolicy`，形状在 `contracts/sentimentBucketPort.ts`） | 恐惧贪婪五档边界（`sentiment` 那只刻度归情绪能力）；驾驶舱只做分数→档位映射 | **必需端口**：抛 `sentiment-bucket-policy-unregistered` | **永久**（绑定来源：产品 `application/dataSourcePortBindings.ts` 暂以 `fearGreedSnapshotPolicy` 同值注入；`sentiment` 建包后改由它提供，derivatives 不 import sentiment） |
 | `openSourcesSettings`（导航注入：`PositioningPanel` 的 `onOpenSources`、`CockpitDrawer` 的 `openSourcesSettings`） | 打开产品现有数据源抽屉；包内只调 prop，不认识 `menuId` / `productId` | 未绑时该入口不渲染（不是灰按钮） | **永久**（产品挂载位负责接） |
+| `configureDerivativesReadPorts({ fundingRateHistoryStore, perpetualPositioningStore, hasFuturesCrowding, queryFuturesCrowdingSnapshot })`（`public-query/derivativesReadPorts.ts`） | 给 manifest `readPorts` 的 `derivativesReadPorts.funding` 绑定本包存储与合约拥挤度快照读口；未绑定的项回显式 `unavailable`，不伪造空读数 | 未配置时 `queryFundingRateHistory` / `queryOpenInterestHistory` / `queryFuturesCrowdingSnapshot` 回 `unavailable`，`hasFuturesCrowding()` 为 false | 产品侧把 stores 传进来的接线行归产品线/殿开发落（本包只导出绑定函数）；生成物 `capabilityReadPorts.ts` 由殿开发重生成后收进 |
 
 包内对 data-sources 只有只读复用（`@capabilities/data-sources/ui` 的通用行控件），不反向修改，也不被 data-sources import。
 
