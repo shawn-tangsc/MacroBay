@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { DatabaseSync } from 'node:sqlite'
 
-import { createCapitalWorkRecordStore, type CapitalWorkRecord } from '@capabilities/funds-ledger'
+import { createCapitalWorkRecordStore } from '../store/capitalWorkRecordStore'
+import type { CapitalWorkRecord } from '../store/capitalWorkRecordStore'
 
 /**
  * 反向哨兵：**动作段写数字也不许被丢**（用户 2026-12-09 的原则，AGENTS.md 已写入）。
@@ -16,7 +17,7 @@ import { createCapitalWorkRecordStore, type CapitalWorkRecord } from '@capabilit
  * 台账这一侧只做一件事——把模型写的原文照存，不改、不删、不判失败。要纠正就回问模型一次，
  * 仍不达标就照发并在记录里加一条注；那是发布路径的事，不是台账的事。
  */
-const ROOT = join(import.meta.dirname, '..', '..', '..', '..', '..')
+const ROOT = join(import.meta.dirname, '..', '..', '..')
 
 function recordWith(action: string): CapitalWorkRecord {
   return {

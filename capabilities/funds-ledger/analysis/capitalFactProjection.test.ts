@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence/browser'
-import type { AgentFact } from '@capabilities/briefing/browser'
-import type { EvidenceSnapshot } from '@capabilities/briefing/browser'
+import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { buildAnalysisMessages as platformBuildAnalysisMessages } from '@platform/ai/analysis-run/prompt/buildPrompt'
-import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 import { isUsEquityTradingDay } from '@capabilities/event-watch'
-import { etfFlowPolicy } from '@capabilities/funds-ledger/browser'
-import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from '@capabilities/funds-ledger'
+import { emptyAnalysisModelVocabulary } from '@capabilities/shared-contracts'
+import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
+
+import { etfFlowPolicy } from '../contracts/etfFlows'
+import type { CapitalConditionsSnapshotResult } from '../contracts/capitalConditionsQueryTypes'
+import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from '../public-query/capitalFactProjection'
+import { fundsLedgerReadableNames } from './capitalBase'
 
 const asOf = '2026-10-30T12:00:00.000Z'
 const at = (hoursAgo: number) => new Date(Date.parse(asOf) - hoursAgo * 3_600_000).toISOString()
@@ -51,8 +53,10 @@ function snapshot(tradingDayCount = 10): CapitalConditionsSnapshotResult {
   }
 }
 
+type CapitalFacts = Parameters<typeof projectCapital>[3]
+
 function project(value: CapitalConditionsSnapshotResult) {
-  const facts: AgentFact[] = []
+  const facts: CapitalFacts = []
   const caveats = new Set<string>()
   // 第六个参数是 observations（第五个是 caveats），按真实签名取类型。
   const observations: Parameters<typeof projectCapital>[5] = {}
@@ -60,7 +64,7 @@ function project(value: CapitalConditionsSnapshotResult) {
   return { facts, caveats, observations }
 }
 
-const etfFacts = (facts: readonly AgentFact[], asset: string) =>
+const etfFacts = (facts: CapitalFacts, asset: string) =>
   facts.filter(fact => fact.metric === 'etf-net-flow-usd' && fact.subject === asset)
 
 describe('ETF daily flows in the analysis snapshot', () => {
@@ -135,7 +139,7 @@ describe('ETF daily flows in the analysis snapshot', () => {
   })
 })
 
-function ethRowsValues(facts: readonly AgentFact[]): readonly unknown[] {
+function ethRowsValues(facts: CapitalFacts): readonly unknown[] {
   return etfFacts(facts, 'ETH').map(fact => fact.value)
 }
 
@@ -145,7 +149,20 @@ function ethRowsValues(facts: readonly AgentFact[]): readonly unknown[] {
  * model with a machine identifier, and a fact that never makes the projection budget is not there
  * at all. Both are checked here, through the real prompt builder.
  */
-function promptFor(facts: readonly AgentFact[]): string {
+async function promptFor(facts: CapitalFacts): Promise<string> {
+  const marketWatchNames = await Promise.resolve(marketWatchAnalysisHookContributions[0]!.slots.readableNames?.())
+  const flat = (names: Readonly<Record<string, Readonly<Record<string, string>>>> | undefined) =>
+    Object.fromEntries(Object.entries(names ?? {}).flatMap(([key, localized]) => {
+      const name = localized['zh-CN']
+      return name === undefined ? [] : [[key, name] as const]
+    }))
+  const vocabulary = {
+    ...emptyAnalysisModelVocabulary,
+    metric: { ...flat(fundsLedgerReadableNames.metric), ...flat(marketWatchNames?.metric) },
+    subject: { ...flat(fundsLedgerReadableNames.subject), ...flat(marketWatchNames?.subject) },
+    caveat: { ...flat(fundsLedgerReadableNames.caveat), ...flat(marketWatchNames?.caveat) },
+    term: { ...flat(fundsLedgerReadableNames.term), ...flat(marketWatchNames?.term) }
+  }
   const snapshot = {
     id: 'mi-es-capital', schemaVersion: 2, eventGroupId: 'mi-eg-capital', asOf, dataCutoff: asOf,
     snapshotHash: 'capital', profileId: 'crypto-market-analysis-v1',
@@ -156,7 +173,7 @@ function promptFor(facts: readonly AgentFact[]): string {
     spec: { promptVersion: 'test', outputSchemaVersion: 3, sections: [] },
     snapshot,
     language: 'zh-CN',
-    vocabulary: analysisModelVocabulary,
+    vocabulary,
     callbacks: {
       isMarketReactionFact: () => false,
       marketReactionFactCoverageIncomplete: () => false,
@@ -166,15 +183,15 @@ function promptFor(facts: readonly AgentFact[]): string {
 }
 
 describe('the cumulative ETF facts reach the model prompt', () => {
-  it('names every window in the prompt the model is handed', () => {
-    const prompt = promptFor(project(snapshot(20)).facts)
+  it('names every window in the prompt the model is handed', async () => {
+    const prompt = await promptFor(project(snapshot(20)).facts)
     expect(prompt).toContain('ETF 3 日累计净流入')
     expect(prompt).toContain('ETF 5 日累计净流入')
     expect(prompt).toContain('ETF 20 日累计净流入')
   })
 
-  it('keeps the stablecoin readings in the same prompt', () => {
-    const prompt = promptFor(project(snapshot(20)).facts)
+  it('keeps the stablecoin readings in the same prompt', async () => {
+    const prompt = await promptFor(project(snapshot(20)).facts)
     expect(prompt).toContain('稳定币')
     expect(prompt).toContain('当前值')
   })

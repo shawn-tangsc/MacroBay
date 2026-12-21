@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence/browser'
-import { isModuleSignal } from '@capabilities/briefing/browser'
-import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
+import { moduleSignalContract, type ModuleSignal } from '@capabilities/shared-contracts'
+
+import type { CapitalConditionsSnapshotResult } from '../contracts/capitalConditionsQueryTypes'
+import { snapshotFromStablecoinSeries } from '../contracts/stablecoinDailySeries'
 import {
   buildCapitalStablecoinSignals,
   capitalRuleWindowDays,
   capitalStablecoinUnavailableSignals,
-  createCapitalStablecoinSignalQuery,
-  stablecoinTriggerPolicy
-} from '@capabilities/funds-ledger'
+  createCapitalStablecoinSignalQuery
+} from './capitalStablecoinSignal'
+import { stablecoinTriggerPolicy } from './stablecoinTriggerPolicy'
+
+function isValidCapitalSignal(signal: ModuleSignal): boolean {
+  return signal.version === moduleSignalContract.version
+    && signal.moduleId === 'capital'
+    && moduleSignalContract.ruleIdPattern.test(signal.ruleId)
+    && signal.asset === null
+    && (moduleSignalContract.severities as readonly string[]).includes(signal.severity)
+    && Number.isFinite(Date.parse(signal.observedAt))
+    && signal.triggerOwner === 'module-signal'
+}
 
 /**
  * 资金面信号：把判定结果组装成模块信号。
@@ -79,7 +90,7 @@ describe('三条规则各叫各的', () => {
       'stablecoin-direction-flip'
     ])
     for (const signal of signals) {
-      expect(isModuleSignal(signal)).toBe(true)
+      expect(isValidCapitalSignal(signal)).toBe(true)
       expect(signal.moduleId).toBe('capital')
       expect(signal.asset).toBeNull()
       expect(signal.severity).toBe('medium')
@@ -162,10 +173,10 @@ describe('窗口不够就说不够', () => {
       expect(signal.severity).toBe('low')
       expect(signal.values.netFlowUsd).toBeUndefined()
       expect(signal.values.percent).toBeUndefined()
-      expect(isModuleSignal(signal)).toBe(true)
+      expect(isValidCapitalSignal(signal)).toBe(true)
     }
     // 到货那条仍要过契约校验：它的 readings 是真的，只是窗口按 1 天写。
-    expect(isModuleSignal(signals[0]!)).toBe(true)
+    expect(isValidCapitalSignal(signals[0]!)).toBe(true)
   })
 
   /**
