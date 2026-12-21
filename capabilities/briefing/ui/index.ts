@@ -95,3 +95,5 @@ export * from './page/useBriefingShareActions'
 export * from './page/useDailyBriefingIssueDeletion'
 export * from './page/useDailyBriefingProgress'
 export * from './page/useMatchMedia'
+
+export * from './agentAvatar'
