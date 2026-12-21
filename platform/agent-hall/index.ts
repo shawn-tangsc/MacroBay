@@ -87,6 +87,14 @@ export {
 
 export { createWorkLogReader, type WorkLogReader } from './read/workLogReader'
 export {
+  handleGetAgentRoster,
+  type AgentRosterCatalogEntry,
+  type AgentRosterHandlerDeps,
+  type AgentRosterRole,
+  type RosterAgentEntry,
+  type RosterToolEntry
+} from './read/agentRosterTool'
+export {
   createHallIndex,
   createHallIndexWriter,
   hallIndexPolicy,

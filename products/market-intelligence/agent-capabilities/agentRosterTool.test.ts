@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { agentRoles, allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { toMcpReadTools } from '@platform/ai/product-tools/mcpReadTools'
-import type { ReadHandlerDeps } from './readHandlerContracts'
-import { handleGetAgentRoster } from './readRosterHandler'
+import { handleGetAgentRoster } from '@platform/agent-hall'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 
 /**
  * 名册三条守卫（Chief 2026-12-11）：
@@ -13,7 +13,11 @@ import { handleGetAgentRoster } from './readRosterHandler'
  * ③ 它是一个**只读**能力，且 MCP 只读层真的会把它映射出去（否则就是「目录里有、会话里没有」的假能力）。
  */
 
-const deps = { getAppLanguage: async () => 'zh-CN' as const } as unknown as ReadHandlerDeps
+const deps = {
+  getAppLanguage: async () => 'zh-CN' as const,
+  roles: allAgentRoles,
+  catalog: allIntelligenceAgentCapabilities
+}
 
 type RosterEntry = {
   agentId: string

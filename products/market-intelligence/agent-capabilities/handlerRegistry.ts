@@ -42,7 +42,8 @@ import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 import type { ReadHandlerDeps } from './readHandlers'
 import { DOMAIN_ORDER } from './readHandlerContracts'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
-import { handleGetAgentRoster } from './readRosterHandler'
+import { allAgentRoles } from '../catalogs/agentRoleCatalog'
+import { handleGetAgentRoster as handlePlatformGetAgentRoster } from '@platform/agent-hall'
 import {
   createPriceCandlesAccess,
   readCrossAssetFailure,
@@ -124,7 +125,7 @@ type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
 const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
   search_release_value: read(handleSearchReleaseValue),
-  get_agent_roster: read(handleGetAgentRoster),
+  get_agent_roster: read(handleAgentRoster),
   configure_intelligence_source: write(handleConfigureIntelligenceSource),
   operate_intelligence_source: write(handleOperateIntelligenceSource),
   configure_translation: write(handleConfigureTranslation),
@@ -366,6 +367,14 @@ function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown
       macroCalendarOps: deps.writeDeps.macroCalendarOps,
       crossAssetOps: deps.writeDeps.crossAssetOps
     })
+}
+
+function handleAgentRoster(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handlePlatformGetAgentRoster(input, {
+    getAppLanguage: deps.getAppLanguage,
+    roles: allAgentRoles,
+    catalog: allIntelligenceAgentCapabilities
+  })
 }
 
 function write(

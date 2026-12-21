@@ -19,7 +19,7 @@ const basePorts = {
   getProviderState: async () => ({}),
   structuredModelInvocation: {},
   analysisRepository: {}
-} as Omit<CapabilityRuntimePorts, 'readPorts'>
+} as unknown as Omit<CapabilityRuntimePorts, 'readPorts'>
 
 describe('capability assembly runtime', () => {
   it('runs common first, then configured capabilities in order, starts in order and disposes in reverse', async () => {

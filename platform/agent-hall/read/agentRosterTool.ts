@@ -1,8 +1,8 @@
 /**
- * 名册：给人看的一份（干支 / 管什么 / 神兽年龄 / 化形年龄 / 身高 / 是否启用 / 能取什么数 / 能不能出网）。
+ * 名册读工具（平台侧）：人看的一份（干支 / 管什么 / 神兽年龄 / 化形年龄 / 身高 / 是否启用 / 能取什么数 / 能不能出网）。
  *
  * 两条「不许抄第二份」的硬约束（Chief 2026-12-11）：
- * 1. 身份字段只读 `allAgentRoles`（`60e47a97d` 落的结构化字段），这里一个字也不填；
+ * 1. 身份字段只读角色表（由装配注入），这里一个字也不填；
  * 2. 数据清单只读能力目录的标题，工具名 → 人话标签不手抄。目录里查不到的工具**不静默消失**，
  *    而是把名字带进 caveats 让读者看见；也不写 `unknown`——缺就字段缺席。
  *
@@ -10,9 +10,31 @@
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import { allAgentRoles, type AgentRole } from '../catalogs/agentRoleCatalog'
-import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
-import type { ReadHandlerDeps } from './readHandlerContracts'
+export type AgentRosterRole = Readonly<{
+  agentId: string
+  zh: string
+  en: string
+  title: string
+  description: string
+  enabled?: boolean
+  tools: readonly string[]
+  builtinTools?: readonly ('web_fetch' | 'web_search')[]
+  moduleName?: string
+  beastAge?: number
+  formAge?: number
+  heightCm?: number
+}>
+
+export type AgentRosterCatalogEntry = Readonly<{
+  id: string
+  title: Readonly<Partial<Record<AppLanguage, string>>>
+}>
+
+export type AgentRosterHandlerDeps = Readonly<{
+  getAppLanguage: () => Promise<AppLanguage>
+  roles: readonly AgentRosterRole[]
+  catalog: readonly AgentRosterCatalogEntry[]
+}>
 
 /** DSH 内置工具（不是产品 MCP 能力）：与 `tools` 分开列，出网与否看这一列。 */
 const BUILTIN_LABELS = {
@@ -44,15 +66,18 @@ export type RosterAgentEntry = Readonly<{
 
 type RosterInput = { agentId?: unknown }
 
-function catalogLabels(language: AppLanguage): ReadonlyMap<string, string> {
-  return new Map(allIntelligenceAgentCapabilities.map((capability) => [
+function catalogLabels(
+  language: AppLanguage,
+  catalog: readonly AgentRosterCatalogEntry[]
+): ReadonlyMap<string, string> {
+  return new Map(catalog.map((capability) => [
     capability.id,
-    capability.title[language] ?? capability.title['zh-CN']
+    capability.title[language] ?? capability.title['zh-CN'] ?? capability.id
   ]))
 }
 
 function entryOf(
-  role: AgentRole,
+  role: AgentRosterRole,
   language: AppLanguage,
   labels: ReadonlyMap<string, string>,
   missing: string[]
@@ -86,14 +111,14 @@ function entryOf(
 
 export async function handleGetAgentRoster(
   input: unknown,
-  deps: ReadHandlerDeps
+  deps: AgentRosterHandlerDeps
 ): Promise<unknown> {
   const asked = (input as RosterInput | null)?.agentId
   const wanted = typeof asked === 'string' ? asked.trim() : ''
   const language = await deps.getAppLanguage()
-  const labels = catalogLabels(language)
+  const labels = catalogLabels(language, deps.catalog)
   const missing: string[] = []
-  const roles = wanted.length === 0 ? allAgentRoles : allAgentRoles.filter((role) => role.agentId === wanted)
+  const roles = wanted.length === 0 ? deps.roles : deps.roles.filter((role) => role.agentId === wanted)
   return {
     state: 'available' as const,
     asOf: new Date().toISOString(),
