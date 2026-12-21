@@ -80,6 +80,7 @@ export function macroResearchRuntimeConfigured(): boolean {
 type MacroResearchIntelligenceReads = Readonly<{
   listItems?: MacroResearchReadPorts['listItems']
   listRevisions?: MacroResearchReadPorts['listRevisions']
+  readItem?: MacroResearchReadPorts['readItem']
   getEvidenceExcerpt?: (input: Parameters<NonNullable<MacroResearchReadPorts['evidence']>['getEvidenceExcerpt']>[0]) =>
     ReturnType<NonNullable<MacroResearchReadPorts['evidence']>['getEvidenceExcerpt']>
   queryNewsSentiment?: (input: Parameters<NonNullable<MacroResearchReadPorts['queryNewsSentiment']>['query']>[0]) =>
@@ -110,6 +111,12 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
   const derivatives = readPorts?.get<Readonly<{ funding?: MacroResearchReadPorts['funding'] }>>('derivatives')
   const sentimentReads = readPorts?.get<Readonly<{ queryFearGreedSnapshot?: MacroResearchReadPorts['sentiment']['queryFearGreedSnapshot'] }>>('sentiment')
   const intelligence = readPorts?.get<MacroResearchIntelligenceReads>('intelligence')
+  // intelligence 读口的 readItem 是晚绑定 getter：这里包一层在调用时现取，不把 configure 那刻的 undefined 钉死。
+  const readItem: MacroResearchReadPorts['readItem'] = intelligence === undefined ? undefined : {
+    read: itemId => intelligence.readItem?.read(itemId) ?? { state: 'not-found' as const },
+    invalidate: () => intelligence.readItem?.invalidate(),
+    indexedCount: () => intelligence.readItem?.indexedCount() ?? 0
+  }
   const repository = ports.analysisRepository
   const reads: MacroResearchReadPorts = {
     ...(eventWatch?.queryMarketCalendarMonth === undefined ? {} : { queryMarketCalendarMonth: eventWatch.queryMarketCalendarMonth }),
@@ -151,7 +158,8 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
       : { queryNewsSentiment: { query: (input) => intelligence.queryNewsSentiment!(input) } }),
     listItems: intelligence?.listItems ?? (() => []),
     listRevisions: intelligence?.listRevisions ?? (() => []),
-    ...(intelligence?.listLatestNewsSentiment === undefined ? {} : { latestNewsSentiment: intelligence.listLatestNewsSentiment })
+    ...(intelligence?.listLatestNewsSentiment === undefined ? {} : { latestNewsSentiment: intelligence.listLatestNewsSentiment }),
+    ...(readItem === undefined ? {} : { readItem })
   }
   return {
     now: ports.now,
