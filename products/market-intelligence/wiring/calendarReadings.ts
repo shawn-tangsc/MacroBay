@@ -6,7 +6,6 @@ import type { NotificationSubmitRequest } from '@platform/notifications'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '@capabilities/event-watch'
-export { resolveStandardRowTitle } from '@capabilities/event-watch'
 import { runCalendarInterpretationRelease } from '@capabilities/event-watch/browser'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { readReadyInterpretationText } from '@capabilities/event-watch/browser'
@@ -55,12 +54,6 @@ import {
  * 已经写进表了——把它当采集失败，读者看到的是「暂时读不到」，而表里明明有数。
  * 导出成具名函数是为了让用例直接判它，而不是在用例里复刻一遍取值规则。
  */
-/**
- * 供应商移到 `macroCalendarMonthLevelProviders`（渲染口的 IPC 也要同一份）；这里保留导出，
- * 既有调用点与用例不用改。
- */
-export { optionsExpirySourceState } from '@capabilities/event-watch'
-
 /**
  * **官网页补录层的单例入口**（Chief 2026-12-10）。
  *

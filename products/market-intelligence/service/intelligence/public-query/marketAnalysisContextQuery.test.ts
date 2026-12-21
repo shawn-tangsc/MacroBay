@@ -25,10 +25,8 @@ import {
   buildMarketAnalysisDomainAccessMatrix,
   buildMarketAnalysisContext,
   compareMarketAnalysisAgentToolRegistration,
-  formatMarketAnalysisContextAcceptanceMarker,
   formatMarketAnalysisDataAccessHarness,
-  listMarketAnalysisSourceAccess,
-  resolveMacroActual
+  listMarketAnalysisSourceAccess
 } from './marketAnalysisContextQuery'
 import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
@@ -335,14 +333,6 @@ describe('market analysis data-access matrix', () => {
     expect(funding.freshness).toBe(freshness)
     expect(funding.factCount).toBe(0)
     expect(funding.evidenceCount).toBe(0)
-  })
-
-  it('keeps the unverified 0xRouter actual separate and lets official actual win', () => {
-    expect(resolveMacroActual({ official: { value: '2.1', observedAt: AS_OF }, provider: { value: '9.9', observedAt: AS_OF } }))
-      .toEqual({ value: '2.1', source: 'official' })
-    expect(resolveMacroActual({ official: null, provider: { value: '9.9', observedAt: AS_OF } }))
-      .toEqual({ value: '9.9', source: 'observed-unverified' })
-    expect(resolveMacroActual({ official: null, provider: null })).toEqual({ value: null, source: null })
   })
 
   it('does not mark stale capital/ETF data as confirmation of a recent event', () => {
@@ -1032,12 +1022,6 @@ describe('market analysis data-access matrix', () => {
     expect(result.state).toBe('available')
   })
 
-  it('prints a safe MI-A03 context marker', () => {
-    const marker = formatMarketAnalysisContextAcceptanceMarker({ domains: 5, facts: 4, missing: 2, bytes: 1234, containsSourceUrl: false })
-    console.log(marker)
-    expect(marker).toBe('{"marker":"MI_ANALYSIS_ACCEPTANCE","package":"MI-A03","event":"context-tool","status":"pass","details":{"domains":["macro","capital","sentiment","funding","cross-asset"],"facts":4,"missing":2,"bytes":1234,"containsSourceUrl":false}}')
-    expect(marker).not.toMatch(/https?:\/\/|\/Users\/|api[_-]?key|token|prompt|raw/i)
-  })
 })
 
 /**

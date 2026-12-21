@@ -257,28 +257,6 @@ export async function buildMarketAnalysisContext(
   return output
 }
 
-export function formatMarketAnalysisContextAcceptanceMarker(details: Readonly<{
-  domains: number
-  facts: number
-  missing: number
-  bytes: number
-  containsSourceUrl: boolean
-}>): string {
-  return JSON.stringify({
-    marker: 'MI_ANALYSIS_ACCEPTANCE', package: 'MI-A03', event: 'context-tool', status: 'pass',
-    details: { domains: ['macro', 'capital', 'sentiment', 'funding', 'cross-asset'], facts: details.facts, missing: details.missing, bytes: details.bytes, containsSourceUrl: details.containsSourceUrl }
-  })
-}
-
-export function resolveMacroActual(input: Readonly<{
-  official: Readonly<{ value: string; observedAt: string }> | null
-  provider: Readonly<{ value: string; observedAt: string }> | null
-}>): Readonly<{ value: string | null; source: 'official' | 'observed-unverified' | null }> {
-  if (input.official) return Object.freeze({ value: input.official.value, source: 'official' as const })
-  if (input.provider) return Object.freeze({ value: input.provider.value, source: 'observed-unverified' as const })
-  return Object.freeze({ value: null, source: null })
-}
-
 type MarketAnalysisContextAvailable = Extract<MarketAnalysisContextResult, { state: 'available' }>
 
 function attachQueryEvidence(facts: AgentFact[], evidenceRefs: Map<string, AgentEvidenceRef>, asOf: string): void {
