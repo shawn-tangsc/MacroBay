@@ -19,7 +19,6 @@ import '@platform/ui/styles/textAction.css'
 import { installAntdStaticRender } from '@platform/ui/antd/antdStaticRender'
 
 import { capabilityWindowLoaders } from '@capabilities/generated/capabilityWindowLoaders'
-import { productWindowEntries } from '@products/generated/shellRegistry'
 
 import { AppShell } from './shell/AppShell'
 import { markRendererBoot } from './shell/bootMarks'
@@ -44,10 +43,10 @@ const root = createRoot(document.getElementById('root') as HTMLElement)
  * 一次性窗口（主进程要在一张图上渲染某个产品页面时用，第一个就是日报海报）。
  *
  * 约定：`?window=poster&product=<id>&entry=<id>` 选中某个窗口入口，入口组件拿 `{params}`
- * 自己渲染。`entry` 的全局 id 先查能力窗口入口表（`briefing.briefing-poster` 这类，loader
- * 直接解析成组件）；查不到再回落旧的产品窗口入口表（过渡兼容，S3 删除）。`product` 只作为
- * 上下文保留，不参与能力入口的键。这里不认任何产品名，也不 import 产品/能力实现——两张表
- * 都由生成器产出。找不到入口就写失败标记后什么都不画：主进程据此记一次失败，而不是等满 15s
+ * 自己渲染。`entry` 是能力声明的窗口入口全局 id（`briefing.briefing-poster` 这类），只查
+ * 生成的能力窗口入口表，loader 直接解析成组件；产品级窗口入口已删除，不再有回落分支。
+ * `product` 只作为上下文保留，不参与查找键。这里不认任何产品名，也不 import 产品/能力实现——
+ * 表由生成器产出。找不到入口就写失败标记后什么都不画：主进程据此记一次失败，而不是等满 15s
  * 才发现是空窗口。
  */
 function markPosterFailure(reason: string): void {
@@ -64,15 +63,11 @@ if (posterRequest === null) {
     </React.StrictMode>
   )
 } else {
-  const resolution = resolvePosterEntry(posterRequest, capabilityWindowLoaders, productWindowEntries)
-  if (resolution.kind === 'not-found') {
+  const loadEntry = resolvePosterEntry(posterRequest, capabilityWindowLoaders)
+  if (loadEntry === undefined) {
     markPosterFailure('entry-not-found')
   } else {
-    void resolution.load().then((loaded: unknown) => {
-      // 能力入口的表值直接解析成组件；旧产品入口解析成模块，取默认导出。
-      const Poster = resolution.kind === 'capability'
-        ? loaded
-        : (loaded as { default?: unknown }).default
+    void loadEntry().then((Poster: unknown) => {
       const isComponent = typeof Poster === 'function'
         || (typeof Poster === 'object' && Poster !== null && '$$typeof' in Poster)
       if (!isComponent) {

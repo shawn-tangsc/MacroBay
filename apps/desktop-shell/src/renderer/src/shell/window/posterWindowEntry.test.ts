@@ -21,58 +21,63 @@ describe('resolvePosterEntry', () => {
     const capability = loader()
     const resolution = resolvePosterEntry(
       { product: 'market-intelligence', entry: 'briefing.briefing-poster' },
-      { 'briefing.briefing-poster': capability },
-      []
+      { 'briefing.briefing-poster': capability }
     )
-    expect(resolution).toEqual({ kind: 'capability', load: capability })
+    expect(resolution).toBe(capability)
   })
 
   it('takes the capability entry even when the product context is not its capability id', () => {
     const capability = loader()
     const resolution = resolvePosterEntry(
       { product: 'some-other-product', entry: 'briefing.briefing-poster' },
-      { 'briefing.briefing-poster': capability },
-      []
+      { 'briefing.briefing-poster': capability }
     )
-    expect(resolution.kind).toBe('capability')
+    expect(resolution).toBe(capability)
   })
 
-  it('prefers the capability table over the legacy product entry for the same request', () => {
+  it('matches by the entry global id alone, never by a product-prefixed key', () => {
     const capability = loader()
-    const legacy = loader()
-    const resolution = resolvePosterEntry(
+    expect(resolvePosterEntry(
       { product: 'market-intelligence', entry: 'briefing.briefing-poster' },
-      { 'briefing.briefing-poster': capability },
-      [{ id: 'market-intelligence.briefing.briefing-poster', load: legacy }]
-    )
-    expect(resolution).toEqual({ kind: 'capability', load: capability })
+      { 'briefing.briefing-poster': capability, 'market-intelligence.briefing.briefing-poster': loader() }
+    )).toBe(capability)
   })
 
-  it('falls back to the legacy product entry while briefing still uses it in S1', () => {
-    const legacy = loader()
-    const resolution = resolvePosterEntry(
+  it('does not resolve the old product entry id any more', () => {
+    expect(resolvePosterEntry(
       { product: 'market-intelligence', entry: 'briefing-poster' },
-      {},
-      [{ id: 'market-intelligence.briefing-poster', load: legacy }]
-    )
-    expect(resolution).toEqual({ kind: 'product-default', load: legacy })
+      {
+        'briefing.briefing-poster': loader(),
+        'market-intelligence.briefing-poster': loader()
+      }
+    )).toBeUndefined()
   })
 
-  it('reports not-found when neither table has the entry, without building a key from the entry alone', () => {
-    const resolution = resolvePosterEntry(
-      { product: 'market-intelligence', entry: 'briefing-poster' },
-      {},
-      [{ id: 'other.briefing-poster', load: loader() }]
-    )
-    expect(resolution).toEqual({ kind: 'not-found' })
+  it('reports not-found when the capability table lacks the entry', () => {
+    expect(resolvePosterEntry(
+      { product: 'market-intelligence', entry: 'briefing.briefing-poster' },
+      { 'other.entry': loader() }
+    )).toBeUndefined()
   })
 
-  it('does not match a legacy product entry by a bare entry id without the product prefix', () => {
-    const resolution = resolvePosterEntry(
+  it('reports not-found for an empty loader table', () => {
+    expect(resolvePosterEntry(
+      { product: 'market-intelligence', entry: 'briefing.briefing-poster' },
+      {}
+    )).toBeUndefined()
+  })
+
+  it('never strips or rewrites the entry id into a product-prefixed one', () => {
+    expect(resolvePosterEntry(
+      { product: 'market-intelligence', entry: 'briefing.briefing-poster' },
+      { 'market-intelligence.briefing.briefing-poster': loader() }
+    )).toBeUndefined()
+  })
+
+  it('returns undefined for an entry that only looks like a legacy product id', () => {
+    expect(resolvePosterEntry(
       { product: 'market-intelligence', entry: 'briefing-poster' },
-      {},
-      [{ id: 'briefing-poster', load: loader() }]
-    )
-    expect(resolution).toEqual({ kind: 'not-found' })
+      {}
+    )).toBeUndefined()
   })
 })
