@@ -4,15 +4,15 @@ import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
 import { marketStateProfile } from '@capabilities/market-watch'
 import { marketStateWeeklyProfile } from '@capabilities/market-watch'
 import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
-import { sessionOpenQuestionSet } from '@capabilities/market-open'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 
 type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
-  & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>
+  & Pick<Parameters<typeof runSessionDialogue>[0], 'questions'>
+  & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'directionTerms'>>
 const runSessionOpenDialogue = (deps: DialogueInput): ReturnType<typeof runSessionDialogue> =>
   runSessionDialogue({
     ...deps,
-    questions: deps.questions ?? sessionOpenQuestionSet,
+    questions: deps.questions,
     directionTerms: deps.directionTerms ?? ANALYSIS_DIRECTION_TERMS
   })
 
