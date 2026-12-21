@@ -56,7 +56,8 @@ describe('intelligence 读工具：get_intelligence_timeline', () => {
         return { items: [{ event: {
           id: 'evt-1', sourceId: 'coindesk-rss', sourceType: 'news', title: 'ETF outflow',
           summary: 'outflow', url: 'https://example.com/a', publishedAt: AS_OF, detectedAt: AS_OF,
-          category: 'news', symbols: ['BTC'], assets: ['BTC'], sourceTrust: 'high', impact: { direction: 'bearish' }
+          category: 'news', symbols: ['BTC'], assets: ['BTC'], sourceTrust: 'high',
+          impact: { direction: 'bearish', strength: 3, confidence: 70 }
         }, match: {
           eventId: 'evt-1', relevance: 'active-spot-exposure',
           matchedSymbols: ['BTC'], matchedAssets: ['BTC'], matchReasons: []
