@@ -22,7 +22,7 @@ import {
   type SnapshotPreparationSteps
 } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
-import { buildSwitchedAnalysisSnapshot } from './analysisHooksAssembly'
+import { buildSwitchedAnalysisSnapshot } from '../analysis-runtime/analysisHooksAssembly'
 
 type PipelineItem = ReturnType<IntelligencePipeline['listItems']>[number]
 
