@@ -322,14 +322,6 @@ export function validateDiscoveredProductManifest(
     validateSettingsSectionContribution(productId, productDir, contribution, globalSettingsIds)
   }
 
-  // 一次性窗口入口：不进菜单，但模块必须真实存在——否则壳层要到主进程起窗口那一刻才发现，
-  // 而那时正在出图，报错只会变成「这次没图」。
-  collectUniqueLocalIds(shellContributions.windowEntries ?? [], 'window entry')
-  for (const contribution of shellContributions.windowEntries ?? []) {
-    assertKebabCaseId(contribution.id, `window entry id "${contribution.id}"`)
-    resolveContributionModulePath(productDir, contribution.module)
-  }
-
   // 渲染层启动模块（§11.1.2 ⑧）：模块必须真实存在——否则首次启动的头像等副作用静默丢失，
   // 要等到用户看见空头像、还恰巧没打开过产品页才发现。
   for (const contribution of shellContributions.rendererBootModules ?? []) {

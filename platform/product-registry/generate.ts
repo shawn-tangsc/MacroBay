@@ -194,15 +194,6 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
     }))
   )
 
-  const windowEntries = products.flatMap((product) => {
-    const shellContributions = normalizeShellContributions(product.manifest)
-    return (shellContributions.windowEntries ?? []).map((contribution) => ({
-      id: toGlobalContributionId(product.productId, contribution.id),
-      productId: product.productId,
-      modulePath: contribution.module
-    }))
-  })
-
   const rendererBootModules = products.flatMap((product) => {
     const shellContributions = normalizeShellContributions(product.manifest)
     return (shellContributions.rendererBootModules ?? []).map((contribution) => ({
@@ -239,7 +230,6 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
     approvalFieldLabels,
     notificationCopy,
     menuEntries,
-    windowEntries,
     settingsEntries,
     panelEntries: products.flatMap((product) => (normalizeShellContributions(product.manifest).panels ?? [])
       .map((panel) => ({

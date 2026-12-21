@@ -60,17 +60,6 @@ export interface GeneratedProductSettingsEntry {
   load: () => Promise<unknown>
 }
 
-/** 一次性窗口入口（不进菜单）：壳层按 `productId` + `id` 解析，加载后自己拿默认导出渲染。 */
-export interface GeneratedProductWindowEntry {
-  id: string
-  productId: string
-  load: () => Promise<unknown>
-}
-
-interface PreparedProductWindowEntry extends Omit<GeneratedProductWindowEntry, 'load'> {
-  modulePath: string
-}
-
 /** 渲染层启动模块（§11.1.2 ⑧）：壳启动时 `import()` 求值一次，不做菜单/路由。 */
 export interface GeneratedProductRendererBootModule {
   productId: string
@@ -112,7 +101,6 @@ export interface GeneratedProductRegistry {
   menuEntries: readonly PreparedProductMenuEntry[]
   settingsEntries: readonly PreparedProductSettingsEntry[]
   panelEntries: readonly PreparedProductPanelEntry[]
-  windowEntries: readonly PreparedProductWindowEntry[]
   rendererBootModules: readonly PreparedProductRendererBootModule[]
   settingsDrawers: readonly GeneratedProductSettingsDrawerEntry[]
   /**
