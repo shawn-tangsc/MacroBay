@@ -1,5 +1,6 @@
 export * from './contracts/jobTypes'
 export * from './contracts/jobIds'
+export * from './contracts/capabilityJobs'
 export * from './contracts/runtimeStateTypes'
 export * from './contracts/workerTypes'
 export { archivePayload, hashPayload, type PayloadArchiveRef } from './archive/payloadArchive'
@@ -35,6 +36,7 @@ export {
   type JobRuntimeOptions
 } from './runtime/jobRuntime'
 export { createManagedWorkerRuntime, type ManagedWorkerRuntime } from './runtime/workerRuntime'
+export { registerCapabilityJobs } from './runtime/capabilityJobs'
 export { createRuntimeStateStore } from './runtime/runtimeStateStore'
 export { createWorkerRunStore, type WorkerRunStore } from './runtime/workerRunStore'
 export {

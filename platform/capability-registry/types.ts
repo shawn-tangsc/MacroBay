@@ -1,5 +1,8 @@
 import type { LocalizedText, ProductAgentToolApprovalMode } from '../product-manifest'
 import type { NotificationEventDeclaration, NotificationEventPolicyEntry } from '../notifications/contracts/notificationEventCatalog'
+import type { CapabilityJobDeclaration } from '../jobs/contracts/capabilityJobs'
+
+export type { CapabilityJobDeclaration } from '../jobs/contracts/capabilityJobs'
 
 /**
  * 能力包声明（`capabilities/<id>/capability.manifest.ts`）的公共形状。
@@ -105,12 +108,6 @@ export type CapabilitySourceDeclaration = Readonly<{
   providerOrder?: number
   catalog?: Readonly<Record<string, unknown>>
   provider: Readonly<Record<string, unknown>>
-}>
-
-export type CapabilityJobDeclaration = Readonly<{
-  id: string
-  trigger?: Readonly<{ kind: string; intervalMs?: number; anchor?: string }>
-  handler?: string | CapabilityModuleRef
 }>
 
 /** 能力持有哪些通知事件声明（平台目录按启用能力聚合）。 */
