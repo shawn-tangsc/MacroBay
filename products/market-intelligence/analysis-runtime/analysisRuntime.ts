@@ -21,7 +21,7 @@ import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages } from '@capabilities/market-open'
+import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import {
   frozenEvidenceForRun,
@@ -57,7 +57,7 @@ import {
   promptInputForHooks,
   validationResultForLine
 } from './analysisHooksAssembly'
-import { buildDshAuthorMessages } from './dshAuthorMessages'
+import { buildDshAuthorMessages } from '@platform/ai/analysis-run/run/dshAuthorMessages'
 
 export { createProductAnalysisHookRegistry }
 
@@ -229,11 +229,9 @@ export function createAnalysisRuntime(
       const runRecord = input.run as AnalysisRun
       const { frozen, context, authorInvocation } = input
       const dshMessages = buildDshAuthorMessages({
-        runRecord,
+        runRecord, frozen, context, deps,
         authorInvocation: authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined,
-        frozen,
-        context,
-        deps: { repository: deps.repository, timeZone: deps.timeZone }
+        roleForTrigger: dshAnalysisRoleForTrigger, previousSessionOf
       })
       if (dshMessages === undefined) {
         throw new Error(`analysis-runtime-summary-request-unmatched:${runRecord.analysisKind}:${runRecord.triggerKey}`)
