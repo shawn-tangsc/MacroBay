@@ -42,8 +42,8 @@ const CAPABILITY_IMPLEMENTATIONS = [
 ] as const
 
 const PRODUCT_THIN_PATHS = [
-  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentScoringService.ts',
-  'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentServices.ts'
+  'products/market-intelligence/application/newsSentimentScoringService.ts',
+  'products/market-intelligence/application/newsSentimentServices.ts'
 ] as const
 
 describe('intelligence 临时件与到期登记', () => {
@@ -66,7 +66,7 @@ describe('intelligence 临时件与到期登记', () => {
   })
 
   it('产品适配器 newsSentimentPortAdapters 仍留产品（源覆盖构建未落能力包）', () => {
-    const adapter = 'products/market-intelligence/service/intelligence/news-sentiment/newsSentimentPortAdapters.ts'
+    const adapter = 'products/market-intelligence/application/newsSentimentPortAdapters.ts'
     expect(existsSync(join(ROOT, adapter)), adapter).toBe(true)
     expect(read(adapter)).toContain('buildSourceCoverageAsOf')
   })
