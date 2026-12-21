@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
+import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * 分析运行的落款只看这张表：定时盘口 → 酉鸡。认不出来的触发键必须返回 undefined，
@@ -11,31 +11,31 @@ describe('分析运行该交给哪只生肖', () => {
   it('sends the three session-open triggers to 酉鸡, taken from the one role table', () => {
     const rooster = agentRoles.find((role) => role.zodiacKey === 'scheduledOpen')!
     for (const key of ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open']) {
-      expect(dshAnalysisRoleForTrigger(key), key).toEqual({
+      expect(analysisRoleForTrigger(key), key).toEqual({
         zodiacKey: 'scheduledOpen', agentId: rooster.agentId, skillIds: [...rooster.skillIds]
       })
     }
-    expect(dshAnalysisRoleForTrigger('schedule.asia.open')?.agentId).toBe('zodiac-rooster')
+    expect(analysisRoleForTrigger('schedule.asia.open')?.agentId).toBe('zodiac-rooster')
   })
 
   it('sends the "run now" button to 酉鸡 too, but never swallows a news re-read', () => {
     for (const key of ['manual.refresh', 'manual.initial']) {
-      expect(dshAnalysisRoleForTrigger(key)?.agentId, key).toBe('zodiac-rooster')
-      expect(dshAnalysisRoleForTrigger(key, null)?.agentId, key).toBe('zodiac-rooster')
+      expect(analysisRoleForTrigger(key)?.agentId, key).toBe('zodiac-rooster')
+      expect(analysisRoleForTrigger(key, null)?.agentId, key).toBe('zodiac-rooster')
     }
     // 舆情按条解读：属申猴那档，等那边的切换，这里不许接管。
-    expect(dshAnalysisRoleForTrigger('news.manual')).toBeUndefined()
+    expect(analysisRoleForTrigger('news.manual')).toBeUndefined()
     // 读者重跑某条已有结论：正文跟随那一条的生肖，不一律落盘口。
     // 2026-12-06 23:0x 之后各档切到自己的 agent，所以这里落子鼠（不再是 undefined）。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).toBe('zodiac-rat')
+    expect(analysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).toBe('zodiac-rat')
   })
 
   it('sends the manual news reading to the same author as the automatic one (2026-12-07)', () => {
     // 用户问「自动和手动一致了吗」：线、证据、提示词、校验、产出都一致了，差的是作者。
     // 自动靠 `signal.news-sentiment.strong-story` 解出模块；手动必须带上同一个模块 id，
     // 由「读者重跑跟随被重跑那条的模块」那一支解到同一枚生肖——不新加精确键、不改角色表。
-    const automatic = dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
-    const manual = dshAnalysisRoleForTrigger('news.manual', 'news-sentiment')
+    const automatic = analysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
+    const manual = analysisRoleForTrigger('news.manual', 'news-sentiment')
     expect(automatic?.zodiacKey).toBe('news-sentiment')
     expect(manual?.zodiacKey).toBe('news-sentiment')
     // 判据：两条路径解析出的作者**完全相同**（同一个 agentId 与 skillId），不是都「有值」。
@@ -51,17 +51,17 @@ describe('分析运行该交给哪只生肖', () => {
    */
   it('sends the calendar release analysis to 丑牛, and leaves ust-rates with 辰龙', () => {
     for (const key of ['signal.macro-calendar.release-initial', 'signal.macro-calendar.release-review']) {
-      const role = dshAnalysisRoleForTrigger(key, 'macro-calendar')
+      const role = analysisRoleForTrigger(key, 'macro-calendar')
       expect(role?.zodiacKey, key).toBe('calendarBroadcast')
       expect(role?.agentId, key).toBe('zodiac-ox')
       // 挂的是它自己那本：移交的是「谁写」，不是「用谁的写法」。
       expect(role?.skillIds, key).toContain('ox-macro-event-analysis-skill-v1')
     }
     // 读者重跑：日历发布归丑牛；美债利率仍归辰龙。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'macro-calendar')?.agentId).toBe('zodiac-ox')
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'ust-rates')?.agentId).toBe('zodiac-dragon')
+    expect(analysisRoleForTrigger('manual.refresh', 'macro-calendar')?.agentId).toBe('zodiac-ox')
+    expect(analysisRoleForTrigger('manual.refresh', 'ust-rates')?.agentId).toBe('zodiac-dragon')
     // 别的模块的重跑不跟着变成丑牛。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).not.toBe('zodiac-ox')
+    expect(analysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).not.toBe('zodiac-ox')
   })
 
   /**
@@ -70,25 +70,25 @@ describe('分析运行该交给哪只生肖', () => {
    */
   it('sends the two ust-rates rule keys to 辰龙 by exact key, without relying on the module column', () => {
     for (const key of ['signal.ust-rates.curve-shift', 'signal.ust-rates.policy-path-repricing']) {
-      expect(dshAnalysisRoleForTrigger(key)?.agentId, key).toBe('zodiac-dragon')
-      expect(dshAnalysisRoleForTrigger(key, 'ust-rates')?.agentId, key).toBe('zodiac-dragon')
+      expect(analysisRoleForTrigger(key)?.agentId, key).toBe('zodiac-dragon')
+      expect(analysisRoleForTrigger(key, 'ust-rates')?.agentId, key).toBe('zodiac-dragon')
     }
     for (const key of ['signal.ust-rates.curve', 'signal.ust-rates.curve-shift-x', 'signal.ust-rates', 'signal.ust-rates.']) {
-      expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()
+      expect(analysisRoleForTrigger(key), key).toBeUndefined()
     }
     // 别的模块的曲线类键不许沾光**到辰龙头上**：`ust-rates` 只认上面那两条精确键。
     // 注意 2026-12-06 23:0x 之后 `signal.market-state.*` 整族归子鼠（各档切到自己的 agent），
     // 所以这条断言的是「不是辰龙」，不再要求 undefined。
-    expect(dshAnalysisRoleForTrigger('signal.market-state.curve-shift')?.agentId).not.toBe('zodiac-dragon')
+    expect(analysisRoleForTrigger('signal.market-state.curve-shift')?.agentId).not.toBe('zodiac-dragon')
   })
 
   it('answers "no role" for anything it has not been taught yet, instead of guessing', () => {
     // `signal.<moduleId>.*` 在 2026-12-06 23:0x 之后按模块闭集认领（见下一条用例），
     // 所以这里只留「认不出」的键。
     for (const key of ['manual.rerun', 'calendar.refresh', '', 'schedule', 'schedule.unknown.open', 'signal.unknown-module.x']) {
-      expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()
+      expect(analysisRoleForTrigger(key), key).toBeUndefined()
     }
-    expect(dshAnalysisRoleForTrigger(undefined)).toBeUndefined()
+    expect(analysisRoleForTrigger(undefined)).toBeUndefined()
   })
 })
 
@@ -98,20 +98,20 @@ describe('分析运行该交给哪只生肖', () => {
  */
 describe('模块信号归各自的生肖 bot', () => {
   it('routes the four modules the user named to their own agents', () => {
-    expect(dshAnalysisRoleForTrigger('signal.market-state.sharp-move')?.agentId).toBe('zodiac-rat')
-    expect(dshAnalysisRoleForTrigger('signal.fear-greed.extreme')?.agentId).toBe('zodiac-tiger')
-    expect(dshAnalysisRoleForTrigger('signal.capital.stablecoin-outflow')?.agentId).toBe('zodiac-goat')
-    expect(dshAnalysisRoleForTrigger('signal.etf-flows.three-day-outflow')?.agentId).toBe('zodiac-goat')
-    expect(dshAnalysisRoleForTrigger('signal.open-interest.oi-liquidation-proxy')?.agentId).toBe('zodiac-dog')
-    expect(dshAnalysisRoleForTrigger('signal.funding-rate.funding-sign-flip')?.agentId).toBe('zodiac-dog')
+    expect(analysisRoleForTrigger('signal.market-state.sharp-move')?.agentId).toBe('zodiac-rat')
+    expect(analysisRoleForTrigger('signal.fear-greed.extreme')?.agentId).toBe('zodiac-tiger')
+    expect(analysisRoleForTrigger('signal.capital.stablecoin-outflow')?.agentId).toBe('zodiac-goat')
+    expect(analysisRoleForTrigger('signal.etf-flows.three-day-outflow')?.agentId).toBe('zodiac-goat')
+    expect(analysisRoleForTrigger('signal.open-interest.oi-liquidation-proxy')?.agentId).toBe('zodiac-dog')
+    expect(analysisRoleForTrigger('signal.funding-rate.funding-sign-flip')?.agentId).toBe('zodiac-dog')
   })
 
   it('keeps the reader re-run on the module it re-ran, and never borrows another module', () => {
     // 带 moduleId 的重跑跟随被重跑那条。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'fear-greed')?.agentId).toBe('zodiac-tiger')
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'capital')?.agentId).toBe('zodiac-goat')
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'open-interest')?.agentId).toBe('zodiac-dog')
+    expect(analysisRoleForTrigger('manual.refresh', 'fear-greed')?.agentId).toBe('zodiac-tiger')
+    expect(analysisRoleForTrigger('manual.refresh', 'capital')?.agentId).toBe('zodiac-goat')
+    expect(analysisRoleForTrigger('manual.refresh', 'open-interest')?.agentId).toBe('zodiac-dog')
     // 闭集外的第二段不认。
-    expect(dshAnalysisRoleForTrigger('signal.option-expiry.x')).toBeUndefined()
+    expect(analysisRoleForTrigger('signal.option-expiry.x')).toBeUndefined()
   })
 })

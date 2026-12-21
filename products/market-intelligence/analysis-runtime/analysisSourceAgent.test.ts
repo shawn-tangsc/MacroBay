@@ -18,7 +18,7 @@ describe('推送的角色键', () => {
     expect(sourceAgentIdOfModule('fear-greed')).toBe('zodiac-tiger')
     expect(sourceAgentIdOfModule('open-interest')).toBe('zodiac-dog')
     expect(sourceAgentIdOfModule('news-sentiment')).toBe('zodiac-monkey')
-    // **显式归属**（`MODULE_ZODIAC`）：模块 id 与角色键不同名，但表里写了谁写，就取谁。
+    // **显式归属**（`analysisModuleZodiac`）：模块 id 与角色键不同名，但表里写了谁写，就取谁。
     // 日历发布 2026-12-10 移交丑牛；ETF 净流与资金费率并入资金面/永续持仓的落款。
     expect(sourceAgentIdOfModule('macro-calendar')).toBe('zodiac-ox')
     expect(sourceAgentIdOfModule('etf-flows')).toBe('zodiac-goat')

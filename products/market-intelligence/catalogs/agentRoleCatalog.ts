@@ -18,6 +18,8 @@ import { retrospectAgentRoles } from '@capabilities/retrospect/capability.manife
 import { sentimentAgentRoles } from '@capabilities/sentiment/capability.manifest'
 import { tradingDeskAgentRoles } from '@capabilities/trading-desk/capability.manifest'
 import { weMediaDeputyRoles, weMediaRoleRows } from '@capabilities/we-media/capability.manifest'
+import { capabilityAnalysisRoleProjection } from '@capabilities/generated/capabilityAnalysisRoleProjection'
+import { createAnalysisRoleResolver } from '@platform/ai/analysis-run/run/role'
 
 export type AgentRole = CapabilityAgentRoleRow
 
@@ -99,3 +101,19 @@ export const AGENT_ROLE_SEAL = Object.freeze({
   digest: '64eb0597',
   previous: Object.freeze({ version: 39, digest: 'a3c52a0c' })
 })
+
+/**
+ * 分析运行的生肖作者解析：roles 表与能力触发投影的唯一注入处。
+ * 机制在平台 `run/role`，产品角色目录只负责提供角色行与日历发布的旧排序规则。
+ */
+const analysisRoleResolver = createAnalysisRoleResolver({
+  roles: agentRoles,
+  projection: capabilityAnalysisRoleProjection,
+  moduleBeforeSignal: ['macro-calendar']
+})
+
+export const analysisAuthorZodiacKeys = analysisRoleResolver.authorZodiacKeys
+export const analysisModuleZodiac = analysisRoleResolver.moduleZodiac
+export const analysisRoleForZodiacKey = analysisRoleResolver.roleForZodiacKey
+export const analysisRoleForTrigger = analysisRoleResolver.roleForTrigger
+export type { AnalysisAuthorRole } from '@platform/ai/analysis-run/run/role'

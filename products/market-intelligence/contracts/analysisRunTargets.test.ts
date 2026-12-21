@@ -9,7 +9,7 @@ import {
   isAnalysisManualRunTarget,
   type AnalysisRunTargetKey
 } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
+import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { sessionProfileIdForRun, sessionProfileIdOf } from '../analysis-runtime/analysisSessionProfiles'
 import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 
@@ -75,7 +75,7 @@ describe('立即分析的链路下拉', () => {
     for (const target of ANALYSIS_RUN_TARGET_KEYS) {
       if (target === ANALYSIS_WEEKLY_REGIME_RUN_TARGET) continue
       const moduleId = analysisRunTargetModuleId(target)
-      const role = dshAnalysisRoleForTrigger('manual.refresh', moduleId ?? null)
+      const role = analysisRoleForTrigger('manual.refresh', moduleId ?? null)
       expect(role, target).toBeDefined()
       expect(role!.zodiacKey, target).toBe(target)
       const profileId = sessionProfileIdOf(role!.zodiacKey)
@@ -93,12 +93,12 @@ describe('立即分析的链路下拉', () => {
    */
   it('routes the weekly row to the weekly profile, never back to the intraday one', () => {
     // 与定时周档逐字同一组入参（键 / 模块）：手动与定时必须落在同一套题面上。
-    const role = dshAnalysisRoleForTrigger(WEEKLY_TRIGGER_KEY, 'market-state')
+    const role = analysisRoleForTrigger(WEEKLY_TRIGGER_KEY, 'market-state')
     expect(role?.zodiacKey).toBe('market-state')
     expect(sessionProfileIdForRun({ triggerKey: WEEKLY_TRIGGER_KEY, zodiacKey: 'market-state' })).toBe('market-state-weekly')
     // 反向：同一只子鼠换回手动键，就只可能是盘中那份（题面随触发键走，不随生肖走）。
     expect(sessionProfileIdForRun({ triggerKey: 'manual.refresh', zodiacKey: 'market-state' })).toBe('market-state')
     // 周档那一枚运行形状**认得不出**作者：它不是模块 id，谁把它当模块用都会落成「来源未知」。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', ANALYSIS_WEEKLY_REGIME_RUN_TARGET)).toBeUndefined()
+    expect(analysisRoleForTrigger('manual.refresh', ANALYSIS_WEEKLY_REGIME_RUN_TARGET)).toBeUndefined()
   })
 })

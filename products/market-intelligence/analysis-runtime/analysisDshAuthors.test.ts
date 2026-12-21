@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { configureAnalysisAuthors, analysisAuthorFor, registerAnalysisAuthor, registerAnalysisAuthorForRole, resetAnalysisAuthors } from '@platform/ai/analysis-run/run/authors'
-import { DSH_AUTHOR_ZODIAC_KEYS, MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
+import { analysisAuthorZodiacKeys, analysisModuleZodiac, analysisRoleForTrigger, analysisRoleForZodiacKey } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { analysisAllowedToolsFor } from '@capabilities/intelligence'
 import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
 
 beforeEach(() => {
   configureAnalysisAuthors({
-    roleForZodiacKey: dshAnalysisRoleForZodiacKey,
-    roleForTrigger: dshAnalysisRoleForTrigger,
+    roleForZodiacKey: analysisRoleForZodiacKey,
+    roleForTrigger: analysisRoleForTrigger,
     allowedToolsFor: analysisAllowedToolsFor,
     buildTaskMessages: buildAnalysisTaskMessages
   })
@@ -121,16 +121,16 @@ describe('按角色登记作者', () => {
  */
 describe('已切的生肖档位', () => {
   it('静态投影保持旧角色规则：宏观研究只认两条精确键，signal.ust-rates.curve 回 undefined', () => {
-    expect(dshAnalysisRoleForTrigger('signal.ust-rates.curve-shift')?.zodiacKey).toBe('macro-calendar')
-    expect(dshAnalysisRoleForTrigger('signal.ust-rates.policy-path-repricing')?.zodiacKey).toBe('macro-calendar')
-    expect(dshAnalysisRoleForTrigger('schedule.macro.daily')?.zodiacKey).toBe('macro-calendar')
-    expect(dshAnalysisRoleForTrigger('signal.ust-rates.curve')).toBeUndefined()
-    expect(dshAnalysisRoleForTrigger('signal.ust-rates.curve', 'ust-rates')?.zodiacKey).toBe('macro-calendar')
-    expect(dshAnalysisRoleForTrigger('calendar.refresh')).toBeUndefined()
-    expect(dshAnalysisRoleForTrigger('calendar.refresh', 'macro-calendar')?.zodiacKey).toBe('calendarBroadcast')
-    expect(dshAnalysisRoleForTrigger('news.manual')).toBeUndefined()
-    expect(dshAnalysisRoleForTrigger('news.manual', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
-    expect(Object.keys(MODULE_ZODIAC).sort()).toEqual([
+    expect(analysisRoleForTrigger('signal.ust-rates.curve-shift')?.zodiacKey).toBe('macro-calendar')
+    expect(analysisRoleForTrigger('signal.ust-rates.policy-path-repricing')?.zodiacKey).toBe('macro-calendar')
+    expect(analysisRoleForTrigger('schedule.macro.daily')?.zodiacKey).toBe('macro-calendar')
+    expect(analysisRoleForTrigger('signal.ust-rates.curve')).toBeUndefined()
+    expect(analysisRoleForTrigger('signal.ust-rates.curve', 'ust-rates')?.zodiacKey).toBe('macro-calendar')
+    expect(analysisRoleForTrigger('calendar.refresh')).toBeUndefined()
+    expect(analysisRoleForTrigger('calendar.refresh', 'macro-calendar')?.zodiacKey).toBe('calendarBroadcast')
+    expect(analysisRoleForTrigger('news.manual')).toBeUndefined()
+    expect(analysisRoleForTrigger('news.manual', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
+    expect(Object.keys(analysisModuleZodiac).sort()).toEqual([
       'capital', 'etf-flows', 'fear-greed', 'funding-rate',
       'macro-calendar', 'market-state', 'news-sentiment', 'open-interest'
     ])
@@ -141,14 +141,14 @@ describe('已切的生肖档位', () => {
    * 根因是这张表只登记了三档，子鼠/寅虎/未羊/戌狗没登记 → 回落产品侧作者 → 那个作者只有 `invoke`，
    * 没有 `invokeText`，对话引擎直接落 `text-invoker-missing`。
    *
-   * 判据是**派生**的，不是手抄第二份清单：能路由到模块的每一枚生肖（`MODULE_ZODIAC` 的取值）
+   * 判据是**派生**的，不是手抄第二份清单：能路由到模块的每一枚生肖（`analysisModuleZodiac` 的取值）
    * 加上定时盘口那一枚，都必须在这张表里。加模块忘了登记，就是这一条红，而不是一条安静的失败。
    */
   it('registers every zodiac a module can route to, plus the two trigger-only roles', () => {
-    // 定时盘口与日历发布/国债是按**精确触发键**路由的（不在 `MODULE_ZODIAC` 里），所以这两枚
-    // 单独列出来；其余每一枚都必须能从 `MODULE_ZODIAC` 的取值派生。
-    const expected = [...new Set([...Object.values(MODULE_ZODIAC), 'scheduledOpen', 'macro-calendar'])].sort()
-    expect([...DSH_AUTHOR_ZODIAC_KEYS].sort()).toEqual(expected)
+    // 定时盘口与日历发布/国债是按**精确触发键**路由的（不在 `analysisModuleZodiac` 里），所以这两枚
+    // 单独列出来；其余每一枚都必须能从 `analysisModuleZodiac` 的取值派生。
+    const expected = [...new Set([...Object.values(analysisModuleZodiac), 'scheduledOpen', 'macro-calendar'])].sort()
+    expect([...analysisAuthorZodiacKeys].sort()).toEqual(expected)
   })
 
   it('names the four module roles that were missing, each to its own agent', () => {
@@ -159,7 +159,7 @@ describe('已切的生肖档位', () => {
       'open-interest': 'zodiac-dog'
     } as const
     for (const [zodiacKey, agentId] of Object.entries(agentByZodiacKey)) {
-      expect(dshAnalysisRoleForZodiacKey(zodiacKey)?.agentId, zodiacKey).toBe(agentId)
+      expect(analysisRoleForZodiacKey(zodiacKey)?.agentId, zodiacKey).toBe(agentId)
     }
   })
 
@@ -169,7 +169,7 @@ describe('已切的生肖档位', () => {
    * 「调用通路没接上」——所以这里断的是「有没有作者」，不是「登记循环跑过」。
    */
   it('never lets a module run fall back to the product-side author', async () => {
-    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
+    for (const zodiacKey of analysisAuthorZodiacKeys) {
       registerAnalysisAuthorForRole({
         zodiacKey,
         timeoutMs: 1_000,
@@ -188,7 +188,7 @@ describe('已切的生肖档位', () => {
       })
     }
     const runs = [
-      ...Object.keys(MODULE_ZODIAC).map((moduleId) => ({ triggerKey: `signal.${moduleId}.some-rule`, moduleId })),
+      ...Object.keys(analysisModuleZodiac).map((moduleId) => ({ triggerKey: `signal.${moduleId}.some-rule`, moduleId })),
       { triggerKey: 'schedule.asia.open', moduleId: undefined },
       // 「立即分析」的链路下拉（用户 2026-12-07 09:5x）：手动入口带模块时也必须找得到作者；
       // 不带模块的默认路径仍是酉鸡（盘口）。
@@ -210,19 +210,19 @@ describe('已切的生肖档位', () => {
   })
 
   it('every listed role resolves to a real zodiac agent', () => {
-    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
-      const role = dshAnalysisRoleForZodiacKey(zodiacKey)
+    for (const zodiacKey of analysisAuthorZodiacKeys) {
+      const role = analysisRoleForZodiacKey(zodiacKey)
       expect(role, zodiacKey).toBeDefined()
       expect(role!.agentId.startsWith('zodiac-'), zodiacKey).toBe(true)
     }
     // 申猴这条单独点名：它是这一轮补的那一只。
-    expect(dshAnalysisRoleForZodiacKey('news-sentiment')?.agentId).toBe('zodiac-monkey')
+    expect(analysisRoleForZodiacKey('news-sentiment')?.agentId).toBe('zodiac-monkey')
   })
 
   it('routes a strong-news run to the monkey, and never the other way round', () => {
-    expect(dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
+    expect(analysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
     // 按条解读也归申猴：读者右键解读一条新闻，署名不该是别人。
-    expect(dshAnalysisRoleForTrigger('news.manual', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
-    expect(dshAnalysisRoleForTrigger('schedule.asia.open', null)?.zodiacKey).toBe('scheduledOpen')
+    expect(analysisRoleForTrigger('news.manual', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
+    expect(analysisRoleForTrigger('schedule.asia.open', null)?.zodiacKey).toBe('scheduledOpen')
   })
 })

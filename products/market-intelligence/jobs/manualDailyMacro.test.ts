@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
+import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 
 /**
  * 每日兜底（用户 2026-12-08「宁可每天一条，也不要两天静默」）：
@@ -9,7 +9,7 @@ import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysi
  */
 describe('每日兜底的归属', () => {
   it('is written by 辰龙 and lands on the calendar line, not the event line', () => {
-    expect(dshAnalysisRoleForTrigger('schedule.macro.daily', 'ust-rates')?.agentId).toBe('zodiac-dragon')
+    expect(analysisRoleForTrigger('schedule.macro.daily', 'ust-rates')?.agentId).toBe('zodiac-dragon')
     expect(analysisRunLineOf('schedule.macro.daily')).toBe('calendar')
   })
 })

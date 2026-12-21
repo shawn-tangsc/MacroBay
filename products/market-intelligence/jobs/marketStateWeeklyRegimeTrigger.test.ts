@@ -1,7 +1,7 @@
 import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { describe, expect, it, vi } from 'vitest'
 
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
+import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { analysisConclusionPushEligible } from '@capabilities/briefing'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
 import { analysisSignificancePolicy } from '../analysis-runtime/analysisSignificanceGate'
@@ -172,8 +172,8 @@ describe('这条运行落到谁手里、拿哪套题面', () => {
   it('is written by 子鼠 once moduleId is passed — and by nobody without it', () => {
     // 红证的另一半：去掉 moduleId 这一句立刻是 undefined，生产上就回落到产品侧作者、
     // 跑成 `text-invoker-missing`（2026-12-07 真机出现过一次）。
-    expect(dshAnalysisRoleForTrigger('market-state.weekly.2026-W50', 'market-state')?.zodiacKey).toBe('market-state')
-    expect(dshAnalysisRoleForTrigger('market-state.weekly.2026-W50')).toBeUndefined()
+    expect(analysisRoleForTrigger('market-state.weekly.2026-W50', 'market-state')?.zodiacKey).toBe('market-state')
+    expect(analysisRoleForTrigger('market-state.weekly.2026-W50')).toBeUndefined()
   })
 
   it('gets the weekly questions, not the intraday six', () => {

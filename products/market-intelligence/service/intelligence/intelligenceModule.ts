@@ -43,7 +43,7 @@ import type { BriefingPeriodsEditor } from '@capabilities/briefing'
 import { createDailyBriefSessionLinkStore } from '@capabilities/briefing'
 import { createDailyBriefRunnerForRuntime } from '@capabilities/briefing'
 import { configureAnalysisAuthors, registerAnalysisAuthorForRole } from '@platform/ai/analysis-run/run/authors'
-import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../analysis-runtime/analysisDshRoles'
+import { analysisAuthorZodiacKeys, analysisRoleForTrigger, analysisRoleForZodiacKey } from '../../catalogs/agentRoleCatalog'
 import { analysisAllowedToolsFor } from '@capabilities/intelligence'
 import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
@@ -387,12 +387,12 @@ export function getIntelligenceModule(
     // （2026-12-07 补上；其余模块按顺序逐个登记，不批量切）。
     // 每个角色各一枚作者、各解各的运行时：登记点里写死一个触发键会让别的角色署错名（2026-12-06）。
     configureAnalysisAuthors({
-      roleForZodiacKey: dshAnalysisRoleForZodiacKey,
-      roleForTrigger: dshAnalysisRoleForTrigger,
+      roleForZodiacKey: analysisRoleForZodiacKey,
+      roleForTrigger: analysisRoleForTrigger,
       allowedToolsFor: analysisAllowedToolsFor,
       buildTaskMessages: buildAnalysisTaskMessages
     })
-    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
+    for (const zodiacKey of analysisAuthorZodiacKeys) {
       registerAnalysisAuthorForRole({
         zodiacKey,
         timeoutMs: 600_000,

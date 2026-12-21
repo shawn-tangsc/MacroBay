@@ -17,7 +17,7 @@ import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabili
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
-import { dshAnalysisRoleForTrigger } from '../../analysis-runtime/analysisDshRoles'
+import { analysisRoleForTrigger } from '../../catalogs/agentRoleCatalog'
 import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '@capabilities/intelligence'
 import { setSquareHotTopicsReader } from '@capabilities/intelligence'
@@ -135,7 +135,7 @@ export function createIntelligenceNewsSentiment(input: {
    * 注入两个 port，处理层不认识 DSH；DSH 起不来时 port 返回具名码，所有待判话题留 pending。
    */
   // 用与分析线同一枚「申猴」角色：DSH 运行时按生肖 bot 的 agentId 取，`news-sentiment` 是模块 id 不是角色键。
-  const hotTopicsRole = dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
+  const hotTopicsRole = analysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
   const hotTopicsInvocation = createAnalysisInvocation({
     resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveAnalysisAuthorRuntime(hotTopicsRole.agentId),
     timeoutMs: 90_000,

@@ -39,7 +39,7 @@ import { workLogActorForTrigger } from '@platform/agent-hall'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
 import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
-import { dshAnalysisRoleForTrigger } from './analysisDshRoles'
+import { analysisRoleForTrigger } from '../catalogs/agentRoleCatalog'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
@@ -196,7 +196,7 @@ export function createAnalysisRuntime(
       }
       const newsAnchor = anchorResolution.anchor
       const triggeredNews = newsAnchor?.state === 'anchor' ? deps.readTriggeredNews?.(newsAnchor.itemId) : undefined
-      const dshRole = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
+      const dshRole = analysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
       const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
       const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar' || dshRole?.zodiacKey === 'calendarBroadcast'
       const sessionProfileId = sessionProfileIdForRun({ triggerKey: runRecord.triggerKey, zodiacKey: dshRole?.zodiacKey })
@@ -232,7 +232,7 @@ export function createAnalysisRuntime(
       const dshMessages = buildAuthorMessages({
         runRecord, frozen, context, deps,
         authorInvocation: authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined,
-        roleForTrigger: dshAnalysisRoleForTrigger, previousSessionOf
+        roleForTrigger: analysisRoleForTrigger, previousSessionOf
       })
       if (dshMessages === undefined) {
         throw new Error(`analysis-runtime-summary-request-unmatched:${runRecord.analysisKind}:${runRecord.triggerKey}`)

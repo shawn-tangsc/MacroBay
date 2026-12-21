@@ -15,7 +15,7 @@ import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivit
 import { registerWorkLogRunContentProviders } from '@platform/agent-hall/contracts/workLogRunContent'
 import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
 import { agentRoles } from '../../../catalogs/agentRoleCatalog'
-import { dshAnalysisRoleForTrigger } from '../../../analysis-runtime/analysisDshRoles'
+import { analysisRoleForTrigger } from '../../../catalogs/agentRoleCatalog'
 import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'
@@ -157,7 +157,7 @@ export function registerProductWorkLogActorResolver(): void {
   }
   registerWorkLogActorResolver({
     actorOfRoleKey,
-    actorForTrigger: (triggerKey, moduleId) => actorOfRoleKey(dshAnalysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
+    actorForTrigger: (triggerKey, moduleId) => actorOfRoleKey(analysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
   })
 }
 
