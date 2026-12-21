@@ -22,6 +22,10 @@ export type AllIntelligenceCapabilityId =
  * served from the legacy catalog.
  */
 const capabilityToolDomains: Readonly<Record<string, CapabilityDomain>> = {
+  configure_intelligence_source: 'source-config',
+  operate_intelligence_source: 'operations',
+  configure_translation: 'translation',
+  request_source_credential: 'source-config',
   get_dashboard_feed_status: 'operations',
   get_operations_health: 'operations',
   describe_intelligence_capabilities: 'operations',

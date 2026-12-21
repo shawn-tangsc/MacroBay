@@ -18,15 +18,14 @@ describe('catalog → manifest derivation', () => {
     expect(registrations.every((entry) => entry.schemaVersion === 1)).toBe(true)
   })
 
-  it('marks writes and the handoff as approval-gated and keeps read、discovery prompt-free', () => {
+  it('keeps the two remaining legacy tools read-only and prompt-free', () => {
     for (const [index, capability] of intelligenceAgentCapabilities.entries()) {
-      // handoff 是一次动作邀请（去设置里填凭据），不是只读——标成只读会被暴露层当成普通工具。
       const readOnly = capability.kind === 'read' || capability.kind === 'discovery'
       expect(registrations[index].readOnly, capability.id).toBe(readOnly)
       expect(registrations[index].requiresApproval, capability.id).toBe(readOnly ? 'never' : 'always')
       expect(registrations[index].timeoutMs, capability.id).toBe(capability.timeoutMs)
     }
-    expect(registrations.filter((registration) => registration.readOnly === false)).toHaveLength(4)
+    expect(registrations.filter((registration) => registration.readOnly === false)).toHaveLength(0)
   })
 
   it('passes timeout, output cap, and schemas through unchanged', () => {
@@ -47,17 +46,10 @@ describe('catalog → manifest derivation', () => {
     }
   })
 
-  it('keeps every declared write tool out of the automatic execution path', () => {
-    const writes = registrations.filter((registration) => !registration.readOnly)
-    expect(writes.map((registration) => registration.toolName)).toEqual([
-      'configure_intelligence_source',
-      'operate_intelligence_source',
-      'configure_translation',
-      'request_source_credential'
+  it('no longer carries the migrated write/handoff tools', () => {
+    expect(registrations.map((registration) => registration.toolName).sort()).toEqual([
+      'get_agent_roster',
+      'search_release_value'
     ])
-    for (const write of writes) {
-      expect(write.requiresApproval).toBe('always')
-      expect(write.timeoutMs).toBeGreaterThanOrEqual(5_000)
-    }
   })
 })

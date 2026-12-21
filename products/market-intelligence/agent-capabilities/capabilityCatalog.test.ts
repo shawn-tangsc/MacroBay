@@ -5,21 +5,24 @@ import { allIntelligenceAgentCapabilities, capabilityAgentToolCapabilities } fro
 import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 
 describe('intelligence agent capability catalog', () => {
-  it('declares the full read, write, discovery, and handoff surface', () => {
-    // explain_figure 已改由能力 manifest 的 `entrypoints[].tool` 声明（生成物 capabilityTools 注册），
-    // 产品旧目录不再保留副本，避免启动时重复登记同一工具。
-    expect(intelligenceAgentCapabilities).toHaveLength(6)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(6)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(6)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(2)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(3)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(0)
+  it('keeps only the two tools not yet declared by capability manifests', () => {
+    // 其余工具已由能力 manifest 的 `entrypoints[].tool` 声明并经生成物 capabilityTools 注册，
+    // 产品旧目录只留 search_release_value 与 get_agent_roster 两个尚未迁声明的工具。
+    expect(intelligenceAgentCapabilities).toHaveLength(2)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(2)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(2)
+    expect(intelligenceAgentCapabilities.map((capability) => capability.id).sort()).toEqual([
+      'get_agent_roster',
+      'search_release_value'
+    ])
+    expect(intelligenceAgentCapabilities.every((capability) => capability.kind === 'read')).toBe(true)
   })
 
   it('keeps capability-declared tools in the combined agent view', () => {
     const expected = [
       'configure_cross_asset_interface',
+      'configure_intelligence_source',
+      'configure_translation',
       'describe_intelligence_capabilities',
       'explain_figure',
       'get_calendar_state',
@@ -48,13 +51,15 @@ describe('intelligence agent capability catalog', () => {
       'get_square_hot_topics',
       'get_translation_status',
       'list_intelligence_sources',
+      'operate_intelligence_source',
       'operate_macro_calendar',
       'query_impact_timeline',
       'query_macro_calendar',
       'query_news_sentiment',
       'query_related_events',
       'query_sentiment_series',
-      'query_sentiment_snapshot'
+      'query_sentiment_snapshot',
+      'request_source_credential'
     ]
     expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual(expected)
     expect(allIntelligenceAgentCapabilities).toHaveLength(42)

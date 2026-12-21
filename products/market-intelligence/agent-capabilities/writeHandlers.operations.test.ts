@@ -90,7 +90,7 @@ const injectedModule = {
         return { queuedAt: '2026-10-02T00:00:00.000Z', queuedCount: 1, reason: 'retry-failed' }
       }
     }
-  } as never
+  }
 
 vi.mock('../ipc/registerIntelligenceIpc', () => ({
   getIntelligenceService: () => ({
@@ -101,6 +101,7 @@ vi.mock('../ipc/registerIntelligenceIpc', () => ({
 const { registerIntelligenceAgentToolHandlers } = await import('./handlerRegistry')
 const { handleOperateMacroCalendarTool } = await import('@capabilities/event-watch')
 const { handleConfigureCrossAssetInterfaceTool } = await import('@capabilities/market-watch')
+const { handleConfigureTranslationTool, setDataSourcesToolPorts } = await import('@capabilities/data-sources')
 const { ProductToolGuardError } = await import('@platform/ai/product-tools/capabilityTypes')
 
 const jobRuntime = {} as JobRuntime
@@ -280,10 +281,14 @@ const crossAssetOps = {
 }
 
 function registrations(): Map<string, ProductAgentToolHandlerRegistration> {
+  setDataSourcesToolPorts({
+    translationService: injectedModule.translationService as never,
+    audit: { openChangeLog: () => changeLog! }
+  })
   const collected = new Map<string, ProductAgentToolHandlerRegistration>()
   registerIntelligenceAgentToolHandlers(
     (registration) => collected.set(registration.handlerId, registration),
-    { jobRuntime, intelligenceModule: injectedModule, changeLog, macroCalendarOps, crossAssetOps }
+    { jobRuntime, intelligenceModule: injectedModule as never, changeLog, macroCalendarOps, crossAssetOps }
   )
   return collected
 }
@@ -294,6 +299,7 @@ function handler(id: string) {
   // 测试直接调到能力导出的平台签名 handler，沿用同一组断言。
   if (id === 'operate-macro-calendar') return handleOperateMacroCalendarTool
   if (id === 'configure-cross-asset-interface') return handleConfigureCrossAssetInterfaceTool
+  if (id === 'configure-translation') return handleConfigureTranslationTool
   if (!registration) throw new Error(`Missing handler: ${id}`)
   return registration.handle
 }

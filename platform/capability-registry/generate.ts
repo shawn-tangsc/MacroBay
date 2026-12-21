@@ -329,9 +329,10 @@ async function collectAnalysisHooksSwitches(
 export async function buildCapabilityRegistry(workspaceRoot: string): Promise<BuildCapabilityRegistryResult> {
   const capabilities = await discoverCapabilityManifests(workspaceRoot)
   const commonCapabilities = await discoverCommonCapabilityManifests(workspaceRoot)
+  const assemblyCapabilities = [...commonCapabilities, ...capabilities]
   validateCapabilityManifests(capabilities, { workspaceRoot })
   auditCapabilitySources(capabilities)
-  await auditCapabilityTools(capabilities)
+  await auditCapabilityTools(assemblyCapabilities)
   await collectAnalysisHooksSwitches(capabilities)
   const analysisRoleProjectionContent = renderCapabilityAnalysisRoleProjectionFile(
     await collectAnalysisRoleProjection(capabilities)
@@ -346,10 +347,10 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     analysisHooksSwitchesContent: renderCapabilityAnalysisHooksSwitchesFile(capabilities),
     analysisRoleProjectionContent,
     sourceRegistryContent: renderSourceRegistryFile(capabilities),
-    capabilityToolsContent: renderCapabilityToolsFile(capabilities),
+    capabilityToolsContent: renderCapabilityToolsFile(assemblyCapabilities),
     capabilityJobsContent: renderCapabilityJobsFile(capabilities),
-    capabilityAssemblyContent: renderCapabilityAssemblyFile([...commonCapabilities, ...capabilities]),
-    capabilityReadPortsContent: renderCapabilityReadPortsFile([...commonCapabilities, ...capabilities])
+    capabilityAssemblyContent: renderCapabilityAssemblyFile(assemblyCapabilities),
+    capabilityReadPortsContent: renderCapabilityReadPortsFile(assemblyCapabilities)
   }
 }
 

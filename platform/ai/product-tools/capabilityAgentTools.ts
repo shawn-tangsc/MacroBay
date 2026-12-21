@@ -7,6 +7,8 @@ import type { ProductAgentToolRegistry } from './ProductAgentToolRegistry'
 /** 生成物 `capabilityTools.ts` 的每条形状（结构类型，平台不 import 生成物文件）。 */
 export type CapabilityAgentToolRegistration = Readonly<{
   capabilityId: string
+  /** 通用能力的工具（如 data-sources）：不依赖产品启用列表，每个产品都注册。 */
+  common?: boolean
   toolName: string
   metadata: CapabilityToolDeclaration
   loadHandler: () => Promise<ProductAgentToolHandler>
@@ -32,8 +34,11 @@ export function registerCapabilityAgentTools(
 
   for (const manifest of productManifests) {
     const seenToolNames = new Set<string>()
-    for (const capabilityId of manifest.capabilities ?? []) {
-      for (const tool of byCapability.get(capabilityId) ?? []) {
+    const selectedTools = [
+      ...(manifest.capabilities ?? []).flatMap((capabilityId) => byCapability.get(capabilityId) ?? []),
+      ...capabilityTools.filter((tool) => tool.common === true)
+    ]
+    for (const tool of selectedTools) {
         if (seenToolNames.has(tool.toolName)) {
           throw new Error(`capability tool "${tool.toolName}" is duplicated among capabilities enabled by product "${manifest.id}"`)
         }
@@ -72,4 +77,3 @@ export function registerCapabilityAgentTools(
       }
     }
   }
-}

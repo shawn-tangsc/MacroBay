@@ -90,7 +90,7 @@ const injectedModule = {
         return { sourceId: input.sourceId, ok: true, message: 'ok', testedAt: '2026-10-02T00:00:00.000Z' }
       }
     }
-  } as never
+  }
 
 vi.mock('../ipc/registerIntelligenceIpc', () => ({
   getIntelligenceService: () => ({
@@ -103,6 +103,12 @@ vi.mock('../ipc/registerIntelligenceIpc', () => ({
 
 const { registerIntelligenceAgentToolHandlers } = await import('./handlerRegistry')
 const { ProductToolGuardError } = await import('@platform/ai/product-tools/capabilityTypes')
+const {
+  handleConfigureIntelligenceSourceTool,
+  handleOperateIntelligenceSourceTool,
+  handleRequestSourceCredentialTool,
+  setDataSourcesToolPorts
+} = await import('@capabilities/data-sources')
 
 const jobRuntime = {} as JobRuntime
 
@@ -151,12 +157,21 @@ afterEach(() => {
 })
 
 function registrations(): Map<string, ProductAgentToolHandlerRegistration> {
+  setDataSourcesToolPorts({
+    sourcesService: injectedModule.sourcesService as never,
+    translationService: undefined,
+    retryItemAssessment: async (input: { itemId: string }) => {
+      fixture.retries.push(input)
+      return { assessmentCount: 1, failedCount: 0 }
+    },
+    audit: { openChangeLog: () => changeLog! }
+  })
   const collected = new Map<string, ProductAgentToolHandlerRegistration>()
   registerIntelligenceAgentToolHandlers(
     (registration) => collected.set(registration.handlerId, registration),
     {
       jobRuntime,
-      intelligenceModule: injectedModule,
+      intelligenceModule: injectedModule as never,
       changeLog,
       macroCalendarOps: {} as never,
       crossAssetOps: {} as never
@@ -166,9 +181,11 @@ function registrations(): Map<string, ProductAgentToolHandlerRegistration> {
 }
 
 function handler(id: string) {
-  const registration = registrations().get(`market-intelligence.${id}`)
-  if (!registration) throw new Error(`Missing handler: ${id}`)
-  return registration.handle
+  registrations()
+  if (id === 'configure-intelligence-source') return handleConfigureIntelligenceSourceTool
+  if (id === 'operate-intelligence-source') return handleOperateIntelligenceSourceTool
+  if (id === 'request-source-credential') return handleRequestSourceCredentialTool
+  throw new Error(`Missing handler: ${id}`)
 }
 
 describe('source configuration write handlers', () => {

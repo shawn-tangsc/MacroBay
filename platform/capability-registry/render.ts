@@ -327,6 +327,7 @@ export function renderCapabilityToolsFile(entries: readonly DiscoveredCapability
   const rows: string[] = []
   let index = 0
   for (const { capabilityId, manifest } of entries) {
+    const common = manifest.kind === 'common'
     for (const item of toolEntriesOf({ capabilityId, manifest } as DiscoveredCapability)) {
       const metadataAlias = `capabilityToolMetadata${index}`
       let metadataExpr: string
@@ -349,7 +350,7 @@ export function renderCapabilityToolsFile(entries: readonly DiscoveredCapability
       }
       rows.push(`  {
     capabilityId: ${JSON.stringify(capabilityId)},
-    toolName: ${JSON.stringify(item.id)},
+${common ? '    common: true,\n' : ''}    toolName: ${JSON.stringify(item.id)},
     metadata: ${metadataExpr},
     loadHandler: () => import(${JSON.stringify(handlerModule)}).then((module) => module.${handlerExport})
   }`)
@@ -364,6 +365,8 @@ import type { CapabilityToolDeclaration } from '@platform/capability-registry/ty
 import type { ProductAgentToolHandler } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 ${imports.join('\n')}${imports.length > 0 ? '\n\n' : '\n'}export type GeneratedCapabilityTool = Readonly<{
   capabilityId: string
+  /** Common capabilities' tools register for every product, not only via product.manifest.capabilities. */
+  common?: boolean
   toolName: string
   metadata: CapabilityToolDeclaration
   loadHandler: () => Promise<ProductAgentToolHandler>

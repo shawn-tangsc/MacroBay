@@ -12,8 +12,7 @@ import type {
 import { intelligenceAgentCapabilities, type CapabilityId } from './capabilityCatalog'
 import type {
   GuardedHandler,
-  IntelligenceAgentCapability,
-  ToolCallContext
+  IntelligenceAgentCapability
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
@@ -31,14 +30,6 @@ import {
 } from '@capabilities/event-watch'
 import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
-import {
-  handleConfigureIntelligenceSource as handleConfigureIntelligenceSourceCapability,
-  handleOperateIntelligenceSource as handleOperateIntelligenceSourceCapability,
-  handleRequestSourceCredential as handleRequestSourceCredentialCapability,
-  type SourceWriteHandlerDeps
-} from '@capabilities/data-sources'
-import { handleConfigureTranslation as handleConfigureTranslationCapability } from '@capabilities/data-sources'
-import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { allAgentRoles } from '../catalogs/agentRoleCatalog'
 import { handleGetAgentRoster as handlePlatformGetAgentRoster } from '@platform/agent-hall'
@@ -150,11 +141,7 @@ type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
 const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
   search_release_value: read(handleSearchReleaseValue),
-  get_agent_roster: read(handleAgentRoster),
-  configure_intelligence_source: write(handleConfigureIntelligenceSource),
-  operate_intelligence_source: write(handleOperateIntelligenceSource),
-  configure_translation: write(handleConfigureTranslation),
-  request_source_credential: write(handleRequestSourceCredential)
+  get_agent_roster: read(handleAgentRoster)
 }
 
 /** A capability without a handler binding cannot be registered at all. */
@@ -357,8 +344,7 @@ export function registerIntelligenceAgentToolHandlers(
     }
     const guarded: GuardedHandler = wrapProductToolHandler({
       capability,
-      handle: factory({ ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps }),
-      actionRules: intelligenceWriteActionRules[capability.id]
+      handle: factory({ ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps })
     })
     if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
       throw new Error(`Capability "${capability.id}" produced an unguarded handler.`)
@@ -400,65 +386,6 @@ function handleAgentRoster(input: unknown, deps: ReadHandlerDeps): Promise<unkno
     roles: allAgentRoles,
     catalog: allIntelligenceAgentCapabilities
   })
-}
-
-function write(
-  handle: (input: unknown, deps: WriteHandlerDeps, context: ToolCallContext) => Promise<unknown>
-): HandlerFactory {
-  return (deps) => (input, context) => handle(input, deps.writeDeps, context)
-}
-
-function handleConfigureTranslation(
-  input: unknown,
-  deps: WriteHandlerDeps,
-  context: ToolCallContext
-): Promise<unknown> {
-  return handleConfigureTranslationCapability(input, {
-    translationService: deps.intelligenceModule.translationService,
-    audit: deps
-  }, context)
-}
-
-
-function sourceWriteDepsOf(deps: WriteHandlerDeps): SourceWriteHandlerDeps {
-  const service = deps.intelligenceModule.sourcesService
-  return {
-    productId: PRODUCT_ID,
-    audit: deps,
-    sourcesService: {
-      listDefinitions: () => service.listDefinitions(),
-      listProfiles: () => service.listProfiles(),
-      saveProfile: (input) => service.saveProfile(input),
-      setEnabled: (input) => service.setEnabled(input),
-      runNow: (input) => service.runNow(input),
-      testConnection: (input) => service.testConnection(input)
-    },
-    retryItemAssessment: (input) => getIntelligenceService(deps.intelligenceModule).retryItemAssessment(input)
-  }
-}
-
-function handleConfigureIntelligenceSource(
-  input: unknown,
-  deps: WriteHandlerDeps,
-  context: ToolCallContext
-): Promise<unknown> {
-  return handleConfigureIntelligenceSourceCapability(input, sourceWriteDepsOf(deps), context)
-}
-
-function handleOperateIntelligenceSource(
-  input: unknown,
-  deps: WriteHandlerDeps,
-  context: ToolCallContext
-): Promise<unknown> {
-  return handleOperateIntelligenceSourceCapability(input, sourceWriteDepsOf(deps), context)
-}
-
-function handleRequestSourceCredential(
-  input: unknown,
-  deps: WriteHandlerDeps,
-  _context: ToolCallContext
-): Promise<unknown> {
-  return handleRequestSourceCredentialCapability(input, sourceWriteDepsOf(deps))
 }
 
 async function handleSearchReleaseValue(
