@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 
 import { configureIntelligenceRuntime } from '../analysis/intelligenceRuntime'
+import { intelligenceReadPorts } from '../public-query/intelligenceReadPorts'
 import { handleGetSourceHealthTool, handleQueryRelatedEventsTool } from './intelligenceQueryTools'
 import { handleGetNewsMaterial, handleQueryNewsSentiment } from './newsTools'
 import {
@@ -86,5 +87,12 @@ describe('intelligence tool runtime binding', () => {
     await expect(handleGetIntelligenceTimelineTool({ view: 'timeline', limit: 5 })).resolves.toBeDefined()
     await expect(handleGetLatestConclusionTool({ asOf: AS_OF })).resolves.toMatchObject({ state: 'empty', asOf: AS_OF })
     await expect(handleGetDailyPulseTool({ asOf: AS_OF })).resolves.toBeDefined()
+
+    // 跨能力共享读口（event-watch / macro-research 经 ports.readPorts.get('intelligence') 取）：
+    // 四项必须暴露且指向自建运行时持有的同一份实例，清理时不能被删掉。
+    expect(intelligenceReadPorts.sourceProfileStore).toBeDefined()
+    expect(intelligenceReadPorts.rawRecordStore).toBeDefined()
+    expect(intelligenceReadPorts.fetchText).toBeTypeOf('function')
+    expect(intelligenceReadPorts.listMetricEvents()).toEqual([])
   })
 })
