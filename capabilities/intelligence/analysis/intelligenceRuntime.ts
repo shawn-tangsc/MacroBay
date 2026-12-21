@@ -164,7 +164,9 @@ function bindIntelligenceToolPorts(ports: IntelligenceRuntimePorts, self: Intell
   })
 }
 
-export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | undefined): void {
+export function configureIntelligenceRuntime(
+  ports: IntelligenceRuntimePorts | undefined
+): Readonly<{ start: () => Promise<void> }> | void {
   if (ports === undefined) {
     configuredPorts = undefined
     configuredSelf = undefined
@@ -229,6 +231,12 @@ export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | u
     }
   })
   syncIpc()
+  return {
+    // Startup chain: materialise default profiles and restore saved sources. Without this the
+    // source-owned schedules (macro market, real DXY, Binance XAU, cross-asset index, ...) are never
+    // armed, so every collector only runs its one startup tick after a restart.
+    start: async () => { await configuredSelf?.sourcesService.initializeRuntime() }
+  }
 }
 
 /** 用例专用：只注入读口与身份字段，不建真实存储。 */
