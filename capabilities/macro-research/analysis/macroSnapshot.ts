@@ -1,7 +1,7 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
-import type { MarketAnalysisContextAvailable, SnapshotTrigger } from '@capabilities/briefing/browser'
+import type { EventGroup, MarketAnalysisContextAvailable, SnapshotTrigger } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/shared-contracts'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
@@ -36,6 +36,7 @@ let configuredPlatformRuntime: MacroResearchRuntimePorts | undefined
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
 export type MacroResearchPlatformPorts = Readonly<{
   now: CapabilityRuntimePorts['now']
+  newId: CapabilityRuntimePorts['newId']
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   log?: CapabilityRuntimePorts['log']
@@ -47,20 +48,13 @@ export type MacroResearchPlatformPorts = Readonly<{
  * 读口从 `ports.readPorts.get(...)` 取（event-watch / market-watch / funds-ledger / derivatives /
  * sentiment / intelligence / 本能力）；缺某个能力的读口时该域按不可用/缺口降级，不伪造数据。
  */
-export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | undefined): void
-/** 迁移期兼容：旧产品装配仍传完整分析运行时（带 `reads`）。调用点迁到统一端口或过渡入口后删。 */
-export function configureMacroResearchRuntime(ports: MacroResearchRuntimePorts | undefined): void
-export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | MacroResearchRuntimePorts | undefined): void {
+export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts | undefined): void {
   if (ports === undefined) {
     configuredPlatformRuntime = undefined
     configuredRuntime = undefined
     return
   }
-  if ('reads' in ports) {
-    configuredPlatformRuntime = undefined
-    configuredRuntime = ports
-    return
-  }
+  configuredRuntime = undefined
   configuredPlatformRuntime = macroResearchRuntimeFromPlatformPorts(ports)
 }
 
@@ -132,8 +126,13 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
     },
     ...(intelligence?.getSourceHealth === undefined ? {} : { getSourceHealth: intelligence.getSourceHealth }),
     repository: {
-      getEventGroup: (eventGroupId) =>
-        repository?.getEventGroup(eventGroupId) as unknown as ReturnType<MacroResearchReadPorts['repository']['getEventGroup']>,
+      getEventGroup: (eventGroupId) => {
+        const group = repository?.getEventGroup(eventGroupId)
+        return group === undefined ? undefined : {
+          eventRefs: group.eventRefs,
+          groupType: group.groupType as EventGroup['groupType']
+        }
+      },
       listRuns: () => repository?.listRuns?.() ?? [],
       listSnapshots: (eventGroupId) => (repository?.listSnapshots?.(eventGroupId) ?? []).map(snapshot => ({ asOf: snapshot.asOf }))
     },
@@ -149,8 +148,7 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
   }
   return {
     now: ports.now,
-    // 用全局 Web Crypto（渲染层闭包里不许出现 node:*；Node 22/Electron 主进程都有）。
-    idFactory: () => `mi-es-${globalThis.crypto.randomUUID()}`,
+    idFactory: () => `mi-es-${ports.newId()}`,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
     reads

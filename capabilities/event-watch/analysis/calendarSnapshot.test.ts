@@ -139,7 +139,7 @@ describe('buildCalendarEventSnapshot（§4.1.14 C）', () => {
   })
 
   it('统一端口窄口可登记运行时，清空后未配置', () => {
-    configureEventWatchRuntime({ now: () => asOf })
+    configureEventWatchRuntime({ now: () => asOf, newId: () => 'mi-es-1' })
     expect(eventWatchRuntimeConfigured()).toBe(true)
     configureEventWatchRuntime(undefined)
     expect(eventWatchRuntimeConfigured()).toBe(false)

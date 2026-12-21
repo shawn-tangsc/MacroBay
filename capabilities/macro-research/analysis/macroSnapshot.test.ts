@@ -85,7 +85,7 @@ describe('buildMacroResearchSnapshot（§4.1.14 C）', () => {
   })
 
   it('统一端口窄口可登记运行时，清空后未配置', () => {
-    configureMacroResearchRuntime({ now: () => AS_OF })
+    configureMacroResearchRuntime({ now: () => AS_OF, newId: () => 'mi-es-macro-1' })
     expect(macroResearchRuntimeConfigured()).toBe(true)
     configureMacroResearchRuntime(undefined)
     expect(macroResearchRuntimeConfigured()).toBe(false)

@@ -96,6 +96,7 @@ export type EventWatchRuntimePorts = Readonly<{
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
 export type EventWatchPlatformPorts = Readonly<{
   now: CapabilityRuntimePorts['now']
+  newId: CapabilityRuntimePorts['newId']
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   log?: CapabilityRuntimePorts['log']
@@ -107,23 +108,16 @@ let configuredPlatformRuntime: EventWatchRuntimePorts | undefined
 /**
  * 平台自动装配调用的入口：只收统一 `CapabilityRuntimePorts` 的窄口。
  *
- * 快照所需读口从 `ports.readPorts.get(...)` 取；跨域投影（反向依赖四域）与事件组完整形状
- * 目前不在统一端口内，见文件底部的缺失说明；没有时显式失败而不是返回空快照。
+ * 快照所需读口从 `ports.readPorts.get(...)` 取；跨域投影（反向依赖四域）目前不在统一端口内，
+ * 缺时显式失败而不是返回空快照。
  */
-export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | undefined): void
-/** 迁移期兼容：旧产品装配仍传完整分析运行时（带 `reads`）。调用点迁到统一端口或过渡入口后删。 */
-export function configureEventWatchRuntime(ports: EventWatchRuntimePorts | undefined): void
-export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | EventWatchRuntimePorts | undefined): void {
+export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | undefined): void {
   if (ports === undefined) {
     configuredPlatformRuntime = undefined
     configuredRuntime = undefined
     return
   }
-  if ('reads' in ports) {
-    configuredPlatformRuntime = undefined
-    configuredRuntime = ports
-    return
-  }
+  configuredRuntime = undefined
   configuredPlatformRuntime = eventWatchRuntimeFromPlatformPorts(ports)
 }
 
@@ -176,8 +170,11 @@ function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): Eve
       throw new Error('event-watch-platform-ports-missing:projectOtherDomains')
     },
     getEventGroup: (eventGroupId) => {
-      const group = repository?.getEventGroup(eventGroupId) as unknown as EventGroup | undefined
-      return group
+      const group = repository?.getEventGroup(eventGroupId)
+      return group === undefined ? undefined : {
+        eventRefs: group.eventRefs,
+        groupType: group.groupType as EventGroup['groupType']
+      }
     },
     ...(intelligence?.getEvidenceExcerpt === undefined
       ? {}
@@ -192,8 +189,7 @@ function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): Eve
   }
   return {
     now: ports.now,
-    // 用全局 Web Crypto（渲染层闭包里不许出现 node:*；Node 22/Electron 主进程都有）。
-    idFactory: () => `mi-es-${globalThis.crypto.randomUUID()}`,
+    idFactory: () => `mi-es-${ports.newId()}`,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
     reads
