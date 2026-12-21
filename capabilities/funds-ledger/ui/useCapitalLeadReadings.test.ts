@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
-import type { MacroSeriesReadingsResultDto } from '@capabilities/macro-research/browser'
-import type { IntelligenceMacroSeriesReadingsClient } from '@capabilities/macro-research/ui'
-import {macroMarketDailySeries } from '@capabilities/macro-research/browser'
+import type { MacroSeriesReadingsResult } from '@capabilities/funds-ledger/ui'
+import type { FundsLedgerMacroSeriesClient } from '@capabilities/funds-ledger/ui'
 import { capitalLeadGroupsOf, type CapitalLeadGroups } from '@capabilities/funds-ledger/ui'
 import { leadSeries, useCapitalLeadReadings } from '@capabilities/funds-ledger/ui'
 
@@ -28,12 +27,12 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-function Harness(props: Readonly<{ client: IntelligenceMacroSeriesReadingsClient }>): ReactElement {
+function Harness(props: Readonly<{ client: FundsLedgerMacroSeriesClient }>): ReactElement {
   const groups = useCapitalLeadReadings({ client: props.client })
   return createElement('pre', null, JSON.stringify(groups ?? null))
 }
 
-async function mount(client: IntelligenceMacroSeriesReadingsClient): Promise<HTMLElement> {
+async function mount(client: FundsLedgerMacroSeriesClient): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -42,7 +41,7 @@ async function mount(client: IntelligenceMacroSeriesReadingsClient): Promise<HTM
   return container
 }
 
-const unavailable = (series: string): MacroSeriesReadingsResultDto =>
+const unavailable = (series: string): MacroSeriesReadingsResult =>
   ({ state: 'unavailable', series, reasonCode: 'no-readings' } as const)
 
 describe('外部资金条件的序列键', () => {
@@ -62,7 +61,7 @@ describe('外部资金条件的序列键', () => {
     // 请求键必须等于登记表里 DEXJPUS 落库的那条序列；写回 `usd-jpy` 就回 unknown-series，
     // 屏幕上会变成「未接入」——而库里明明有 382 天。
     const request = leadSeries.find(([, rowKey]) => rowKey === 'usd-jpy')?.[0]
-    expect(request).toBe(macroMarketDailySeries.DEXJPUS)
+    expect(request).toBe('usd-jpy-official')
     const readings = Array.from({ length: 382 }, (_, index) => {
       const date = new Date(Date.parse('2026-12-04T00:00:00.000Z') - index * 86_400_000).toISOString().slice(0, 10)
       return { date, value: 157.84 - index * 0.01 }
@@ -83,7 +82,7 @@ describe('外部资金条件的序列键', () => {
 describe('外部资金条件的取数', () => {
   it('TGA 也真的发请求，读到的原始美元值进「美元供给」组', async () => {
     const requested: string[] = []
-    const client: IntelligenceMacroSeriesReadingsClient = {
+    const client: FundsLedgerMacroSeriesClient = {
       recent: async ({ series }) => {
         requested.push(series)
         if (series !== 'tga') return unavailable(series)

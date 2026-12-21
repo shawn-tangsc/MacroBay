@@ -1,14 +1,13 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { resolveStateViewText } from '@platform/ui/components/state/stateViewText'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
 import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
@@ -20,14 +19,14 @@ import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger
  * 点一百次也不会好——给一个必然再失败的按钮，比没有按钮更坏。下面两条钉住这条界线。
  */
 const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
+const dataText = fundsLedgerText['zh-CN'].pages.intelligence.portal.data
 const retryLabel = resolveStateViewText('zh-CN', 'ui.state.action.retry')
 const restartLabel = resolveStateViewText('zh-CN', 'ui.state.action.restart-app')
 
 function render(state: DashboardCapitalConditionsState): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
+    children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, { text, state, onRefresh: () => undefined })
     }) })}))

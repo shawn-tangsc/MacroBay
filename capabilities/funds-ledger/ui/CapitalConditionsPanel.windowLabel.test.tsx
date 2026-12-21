@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -48,7 +48,7 @@ const available: DashboardCapitalConditionsState = {
 function markup(state: DashboardCapitalConditionsState, language: 'zh-CN' | 'en-US'): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language,
-    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
+    children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, {
         text: fundsLedgerText[language].pages.intelligence.portal.dashboard.capitalConditions,
@@ -89,7 +89,7 @@ describe('the flow window label', () => {
     const root = createRoot(container)
     await act(async () => root.render(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
+      children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
         children: createElement(CapitalConditionsPanel, { text: zh, state: available, onRefresh: () => undefined })
       }) })})))

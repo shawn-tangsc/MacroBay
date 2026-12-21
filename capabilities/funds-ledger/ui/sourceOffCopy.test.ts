@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
@@ -42,7 +42,7 @@ describe('「这一格没启用」的句子', () => {
   it.each(['zh-CN', 'en-US'] as const)('渲染 %s 时键是唯一出处，源名填进括号', (locale) => {
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: locale,
-      children: createElement(ProductFundsLedgerUiProvider, { children: createElement(CellSourceWord, { availability: { sourceLabel: SOURCE_LABEL, onOpenSources: () => undefined } }) })}))
+      children: createElement(TestFundsLedgerUiProvider, { children: createElement(CellSourceWord, { availability: { sourceLabel: SOURCE_LABEL, onOpenSources: () => undefined } }) })}))
     expect(markup).toContain(format(resolveFundsLedgerText(locale, KEY), { source: SOURCE_LABEL }))
   })
 

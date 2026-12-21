@@ -1,13 +1,12 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { productText } from '../../../shared/i18n/productText'
 import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel, type DashboardCapitalCellAvailability } from '@capabilities/funds-ledger/ui'
 import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger/ui'
@@ -21,7 +20,7 @@ import type { DashboardCapitalConditionsState } from '@capabilities/funds-ledger
  * 有数据态与空态渲染的是同一套骨架容器，谁把其中一张表换回状态面，这几条就红。
  */
 const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
+const dataText = fundsLedgerText['zh-CN'].pages.intelligence.portal.data
 
 const available: DashboardCapitalConditionsState = {
   state: 'available',
@@ -40,7 +39,7 @@ const available: DashboardCapitalConditionsState = {
 function render(state: DashboardCapitalConditionsState, cells?: DashboardCapitalCellAvailability): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
+    children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, {
         text, state, onRefresh: () => undefined,

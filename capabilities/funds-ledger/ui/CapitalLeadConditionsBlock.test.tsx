@@ -1,11 +1,11 @@
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { describe, expect, it } from 'vitest'
 
-import type { MacroSeriesReadingsResultDto } from '@capabilities/macro-research/browser'
+import type { MacroSeriesReadingsResult } from '@capabilities/funds-ledger/ui'
 import { CapitalLeadConditionsBlock } from '@capabilities/funds-ledger/ui'
 import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
 
@@ -18,13 +18,13 @@ import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
  * 3. 没有分析输出时**整行不出现**（不是空行、不是「暂无」）；
  * 4. 只有一天数据时「较上次」与折线都不出现。
  */
-const available = (readings: readonly Readonly<{ date: string; value: number }>[]): MacroSeriesReadingsResultDto =>
+const available = (readings: readonly Readonly<{ date: string; value: number }>[]): MacroSeriesReadingsResult =>
   Object.freeze({ state: 'available', series: 'x', readings: Object.freeze(readings.map((reading) => Object.freeze(reading))) })
 
 function render(groups: ReturnType<typeof capitalLeadGroupsOf>, story?: string, language: 'zh-CN' | 'en-US' = 'zh-CN'): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language,
-    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(CapitalLeadConditionsBlock, {
+    children: createElement(TestFundsLedgerUiProvider, { children: createElement(CapitalLeadConditionsBlock, {
       groups,
       ...(story === undefined ? {} : { story })
     }) })}))

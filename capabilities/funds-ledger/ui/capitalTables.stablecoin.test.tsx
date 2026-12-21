@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
@@ -43,7 +43,7 @@ function stateWith(windows: readonly (1 | 7 | 30)[], asOfDay = '2026-11-24'): Av
 }
 
 function stableTable(state: AvailableState): string {
-  return renderToStaticMarkup(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProductFundsLedgerUiProvider, { children: createElement(StablecoinTable, { state, text: zhText }) })}))
+  return renderToStaticMarkup(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(TestFundsLedgerUiProvider, { children: createElement(StablecoinTable, { state, text: zhText }) })}))
 }
 
 describe('the stablecoin table shows the settled series', () => {
@@ -123,7 +123,7 @@ describe('the stablecoin table shows the settled series', () => {
     const state = stateWith([1, 7, 30])
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement(ProductFundsLedgerUiProvider, { children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText })) })}))
+      children: createElement(TestFundsLedgerUiProvider, { children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText })) })}))
 
     for (const [name, href] of [
       [zhText.stablecoin, 'https://defillama.com/stablecoins'],
@@ -144,7 +144,7 @@ describe('the stablecoin table shows the settled series', () => {
     const state = stateWith([1, 7, 30])
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement(ProductFundsLedgerUiProvider, { children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText })) })}))
+      children: createElement(TestFundsLedgerUiProvider, { children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText })) })}))
 
     expect(markup.match(/截至 11-24/g)).toHaveLength(3)
     expect(markup).not.toContain('今天')

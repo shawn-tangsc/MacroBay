@@ -1,7 +1,7 @@
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
-import type { MacroSeriesReadingsResultDto } from '@capabilities/macro-research/browser'
+import type { MacroSeriesReadingsResult } from '@capabilities/funds-ledger/ui'
 import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
 
 /**
@@ -13,7 +13,7 @@ import { capitalLeadGroupsOf } from '@capabilities/funds-ledger/ui'
  * 3. 「较上次」只有两条读数时才有，只有一天时整列撤掉；
  * 4. 只有一天数据时不画线（点不成线）。
  */
-const available = (series: string, readings: readonly Readonly<{ date: string; value: number }>[]): MacroSeriesReadingsResultDto =>
+const available = (series: string, readings: readonly Readonly<{ date: string; value: number }>[]): MacroSeriesReadingsResult =>
   Object.freeze({ state: 'available', series, readings: Object.freeze(readings.map((reading) => Object.freeze(reading))) })
 
 const HY = available('credit-spread-hy', [

@@ -1,14 +1,13 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
-import { productText } from '../../../shared/i18n/productText'
 import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { CapitalConditionsPanel } from '@capabilities/funds-ledger/ui'
 import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capabilities/funds-ledger/ui'
@@ -21,7 +20,7 @@ import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from '@capab
  */
 const asOf = '2026-08-18T08:00:00.000Z'
 const text = fundsLedgerText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
-const dataText = { ...productText['zh-CN'].pages.intelligence.portal.data, ...fundsLedgerText['zh-CN'].pages.intelligence.portal.data }
+const dataText = fundsLedgerText['zh-CN'].pages.intelligence.portal.data
 
 type Deferred<T> = Readonly<{ promise: Promise<T>; resolve: (value: T) => void; reject: (error: unknown) => void }>
 
@@ -78,7 +77,7 @@ async function mount(
   })
   await act(async () => localRoot.render(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
+    children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(Card)
     }) })})))
@@ -183,7 +182,7 @@ describe('a capital card whose reads are still in flight', () => {
     }
     await act(async () => root!.render(createElement(ShellLanguageProvider, {
       language: 'zh-CN',
-      children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(UnavailableCard) }) })})))
+      children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(UnavailableCard) }) })})))
 
     // 点击前是错误态：一颗「再试一次」。
     expect(container.querySelector('section[data-state="unavailable"]')).not.toBeNull()

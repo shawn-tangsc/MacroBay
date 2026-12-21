@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -42,7 +42,7 @@ function render(locale: 'zh-CN' | 'en-US'): string {
   const text = fundsLedgerText[locale].pages.intelligence.portal.dashboard.capitalConditions
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: locale,
-    children: createElement(ProductFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
+    children: createElement(TestFundsLedgerUiProvider, { children: createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CapitalConditionsPanel, { text, state, onRefresh: () => undefined })
     }) })}))

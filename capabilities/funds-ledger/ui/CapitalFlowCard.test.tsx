@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { ProductFundsLedgerUiProvider } from './ProductFundsLedgerUiProvider'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
+import { TestFundsLedgerUiProvider } from './__fixtures__/testFundsLedgerChrome'
 
 import { fundsLedgerText } from '@capabilities/funds-ledger/browser'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
@@ -101,7 +101,7 @@ function clickLikeMouse(element: HTMLElement): void {
 const scopedLang = (children: React.ReactElement): React.ReactElement =>
   createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(ProductFundsLedgerUiProvider, { children })
+    children: createElement(TestFundsLedgerUiProvider, { children })
   })
 const scopedTz = (children: React.ReactElement): React.ReactElement =>
   createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children })
