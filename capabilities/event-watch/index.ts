@@ -509,6 +509,11 @@ export { eventWatchAnalysisHookContributions } from './analysis/hooks'
 export { configureEventWatchRuntime, eventWatchRuntimeConfigured } from './analysis/calendarSnapshot'
 export { eventWatchCalendarCapabilities } from './tools/calendarCapabilities'
 export {
+  createMarketCalendarReadSurface,
+  type MarketCalendarBinding,
+  type MarketCalendarReadSurface
+} from './macro-calendar/marketCalendarReadSurface'
+export {
   calendarStateInputSchema,
   calendarStateOutputSchema,
   macroCalendarMonthInputSchema,

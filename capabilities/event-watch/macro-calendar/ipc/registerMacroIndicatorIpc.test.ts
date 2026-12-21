@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketIntelligenceProductManifest } from '../../../../product.manifest'
 import { MACRO_INDICATOR_IPC_METHODS, registerMacroIndicatorIpc } from '@capabilities/event-watch'
 import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
 
@@ -106,15 +105,4 @@ describe('registerMacroIndicatorIpc', () => {
     expect(seen).toEqual(['2026-11-13T10:00:00.000Z'])
   })
 
-  /**
-   * 一处事实一处定义：方法名在清单里**只能出现一次**，重复登记会让 `seal()` 拒绝启动
-   * （2026-11-06 `3224c49` 那次事故的形状）。
-   */
-  it('is declared in the product manifest exactly once', () => {
-    const declared = marketIntelligenceProductManifest.serviceRoutes
-      .map((entry) => entry.method)
-      .filter((method) => method === MACRO_INDICATOR_IPC_METHODS.read)
-
-    expect(declared).toEqual([MACRO_INDICATOR_IPC_METHODS.read])
-  })
 })

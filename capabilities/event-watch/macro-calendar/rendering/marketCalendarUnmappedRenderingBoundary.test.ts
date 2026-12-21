@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -16,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  */
 // 扫描根是**服务层**（`products/market-intelligence/service`）。渲染层（`desktop/`）import 它的
 // **类型**是合法的：渲染层就是要用它，契约禁的是「服务层反向 import 渲染专用读口」。
-const PRODUCT_SERVICE = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+const PRODUCT_SERVICE = resolve(process.cwd(), 'products/market-intelligence/service')
 const READER = 'marketCalendarUnmappedMonthRead'
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

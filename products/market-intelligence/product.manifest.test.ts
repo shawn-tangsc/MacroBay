@@ -9,6 +9,7 @@ vi.mock('electron', () => ({ app: { getPath: () => resolve(process.cwd(), '.tmp-
 import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
+import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
 import { registerIntelligenceIpc } from './service/intelligence/ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
 import { marketIntelligenceProductAgentTools } from './productAgentTools'
@@ -75,6 +76,13 @@ describe('market-intelligence product manifest', () => {
     const serviceMethods = marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)
 
     expect(serviceMethods).toEqual(expect.arrayContaining(sourceMethods))
+  })
+
+  it('declares the macro indicator IPC method exactly once (one fact, one declaration)', () => {
+    const declared = marketIntelligenceProductManifest.serviceRoutes
+      .map((entry) => entry.method)
+      .filter((method) => method === MACRO_INDICATOR_IPC_METHODS.read)
+    expect(declared).toEqual([MACRO_INDICATOR_IPC_METHODS.read])
   })
 
   it('declares the bounded temporal context tool contract', () => {
