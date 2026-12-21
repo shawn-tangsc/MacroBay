@@ -37,3 +37,39 @@ export type SourceProjectionInput = Readonly<{
   panels?: readonly PanelDefinition[]
   calendarOfficialFeeds?: CalendarOfficialFeedsProjectionPort
 }>
+
+/** 源注册表 → 投影输入的全部原料（装配层注入；本文件不含站点/源项数据）。 */
+export type SourceProjectionInputParts = Readonly<{
+  providerRegistry: readonly ProviderDefinition[]
+  sources: readonly SourceDefinition[]
+  collectionOwnerBySourceId?: Readonly<Record<string, IntelligenceCollectionOwner>>
+  agents?: readonly AgentDefinition[]
+  panels?: readonly PanelDefinition[]
+  calendarOfficialFeeds?: CalendarOfficialFeedsProjectionPort
+}>
+
+/**
+ * 把站点表与源项表拼成 `settingsView` / `panelView` / `agentView` 要的投影输入。
+ * 站点级只描述站点（`sources` 不随站点携带）；凭据源 id 未显式声明时沿用「该站点第一条 adapter 源」。
+ */
+export function buildSourceProjectionInput(parts: SourceProjectionInputParts): SourceProjectionInput {
+  return {
+    sites: parts.providerRegistry.map(siteOf),
+    sources: parts.sources,
+    ...(parts.collectionOwnerBySourceId === undefined ? {} : { collectionOwnerBySourceId: parts.collectionOwnerBySourceId }),
+    ...(parts.agents === undefined ? {} : { agents: parts.agents }),
+    ...(parts.panels === undefined ? {} : { panels: parts.panels }),
+    ...(parts.calendarOfficialFeeds === undefined ? {} : { calendarOfficialFeeds: parts.calendarOfficialFeeds })
+  }
+}
+
+function siteOf(provider: ProviderDefinition): SourceSiteDefinition {
+  const { sources, ...site } = provider
+  const credentialSource = (site.credentialSourceId === undefined
+    ? undefined
+    : sources.find((candidate) => candidate.sourceId === site.credentialSourceId))
+    ?? sources.find((candidate) => candidate.collection === 'adapter')
+  return credentialSource === undefined
+    ? site
+    : { ...site, credentialSourceId: credentialSource.sourceId }
+}

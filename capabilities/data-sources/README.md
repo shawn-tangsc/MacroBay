@@ -1,7 +1,9 @@
 # data-sources（数据源站点底座）
 
-**不是能力包。** 在能力层根下与十二个能力包同级，但：不占十二格、没有 lead 智能体、没有
-`capability.manifest.ts`，构建期扫描按目录名显式排除，只经自己的公开入口。
+**不是十二能力包之一**，但自 2026-12-21（§4.1.20.1）起有一份 `kind: 'common'` 的
+`capability.manifest.ts`：不占十二格、没有 lead 智能体、不进能力注册表/殿/设置模块；
+它只声明静态作业、通知事件与 `runtime.configure`（`configureDataSourcesRuntime(ports)`），
+供平台自动装配读取。能力与产品仍只经本目录公开入口调用。
 
 ## 管什么 / 不管什么
 
@@ -28,6 +30,20 @@
 - **G13**：渲染层对 `@capabilities/data-sources` 的非 type value import 即红（必须走 `ui` 或 `browser`，或 `import type`）。
 - **G3**：跨根只经 `index.ts`（`ui/`/`browser.ts` 是本包显式允许的另外两个入口）；能力包用 data-sources 只能
   从这些公开入口取，不深引内部文件。
+
+### 运行时配置入口（`configureDataSourcesRuntime`）
+
+`index.ts` 导出 `configureDataSourcesRuntime(ports)`（manifest `runtime.configure` 指向）；平台自动装配启动时
+调一次，接住原产品薄装配的七件事：注入生成的源注册表数据（`configureSourceRegistry`）、装配站点/源项注册表
+（`createConfiguredProviderRegistry`）、构造目录/来源读口（`createSourceRegistryReaders`）、构造投影输入
+（`buildSourceProjectionInput`，日历官方 feeds 端口可选注入）、注册通用服务默认读口（`configureSourceServices`）、
+执行注入的端口绑定（原 `dataSourcePortBindings` 的解析器/配置解析器）、保存源→作业归属表
+（原 `sourceJobRegistration`）并提供 `sourceJobIds`/`projectJobRegistration`。
+
+- 产品 id、生成的源注册表数据、日历官方 feeds 端口、端口绑定与作业归属表都由 `ports` 显式传入；
+  本包不写死产品 id、不 import 产品、不 import 生成物，也不反向 import 其他能力包（G11）。
+- `dataSourcesRuntime()` 取当前运行时；未配置时抛 `data-sources: runtime-not-configured`；
+  `configureDataSourcesRuntime(undefined)` 只供用例清理。
 
 ## 目录与关键文件
 

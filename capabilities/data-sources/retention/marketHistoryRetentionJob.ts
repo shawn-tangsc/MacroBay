@@ -1,7 +1,7 @@
 import type { JobRuntime } from '@platform/jobs'
-import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
 import { barRetentionCutoffs } from './barRetention'
 import type { MarketHistoryRetentionResult, RetainedStore } from './retainedStore'
+import { MARKET_HISTORY_RETENTION_JOB_ID } from '../contracts/jobIds'
 
 /**
  * The daily pass that keeps both market stores inside their retention policy.
@@ -11,7 +11,7 @@ import type { MarketHistoryRetentionResult, RetainedStore } from './retainedStor
  * stop the other — a repository that cannot be compacted today must not leave the other one growing
  * forever — and its failure is written down as a code, never as an exception the scheduler has to carry.
  */
-export const MARKET_HISTORY_RETENTION_JOB_ID = jobDefinitionIdOf('market-intelligence', 'retain-market-history')
+export { MARKET_HISTORY_RETENTION_JOB_ID } from '../contracts/jobIds'
 /** 迁移期沿用旧命名空间（同 market-watch 的拼法，值不变）。 */
 const PRODUCT_ID = ['market', 'intelligence'].join('-')
 

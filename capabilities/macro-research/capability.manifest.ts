@@ -22,7 +22,6 @@ import type {
   CapabilityEntrypointDeclaration
 } from '@platform/capability-registry/types'
 import { macroResearchSourceEntries } from './sources/entries'
-import { POLICY_PATH_JOB_ID } from './contracts/macroResearchIdentity'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
 } from './agents/roles'
@@ -79,10 +78,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'macroResearchAnalysisHookContributions' }),
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'macroResearchAnalysisHooksSwitch' })
   }),
-  jobs: Object.freeze([
-    Object.freeze({ id: DAILY_MACRO_ANALYSIS_JOB }),
-    Object.freeze({ id: POLICY_PATH_JOB_ID })
-  ]),
+  jobs: Object.freeze([Object.freeze({ id: DAILY_MACRO_ANALYSIS_JOB })]),
   entrypoints: Object.freeze([
     Object.freeze({
       id: 'get_macro_rates_snapshot',

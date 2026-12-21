@@ -127,9 +127,19 @@ export { agentView, countAgentGroups, countAgentSources, isFailingHealthState, p
 export type {
   CalendarOfficialFeedsAvailability,
   CalendarOfficialFeedsProjectionPort,
+  SourceProjectionInputParts,
   SourceProjectionInput,
   SourceSiteDefinition
 } from './application/sourceProjectionInput'
+export { buildSourceProjectionInput } from './application/sourceProjectionInput'
+export {
+  configureDataSourcesRuntime,
+  dataSourcesRuntime,
+  dataSourcesRuntimeConfigured,
+  type DataSourcesPortBinding,
+  type DataSourcesRuntime,
+  type DataSourcesRuntimePorts
+} from './application/dataSourcesRuntime'
 
 export type { CredentialProbeFailureCode } from './schema/credentialProbeFailureCode'
 export type { CredentialProbeOutcome } from './contracts/credentialProbe'
@@ -172,7 +182,7 @@ export {
   type RawRecordRetentionRun
 } from './retention/rawRecordRetention'
 export type { MarketHistoryRetentionResult, RetainedStore } from './retention/retainedStore'
-export { createMarketHistoryRetention, MARKET_HISTORY_RETENTION_JOB_ID, marketHistoryRetentionPolicy, registerMarketHistoryRetentionJob, type MarketHistoryRetentionSummary } from './retention/marketHistoryRetentionJob'
+export { createMarketHistoryRetention, marketHistoryRetentionPolicy, registerMarketHistoryRetentionJob, type MarketHistoryRetentionSummary } from './retention/marketHistoryRetentionJob'
 
 export * from './contracts/syncRunRecords'
 export { createSyncAuditStore, createSyncAuditStoreIfAvailable, syncAuditPolicy, type SyncAuditStore } from './audit/syncAuditStore'

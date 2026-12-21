@@ -19,6 +19,8 @@ export const INTELLIGENCE_PARQUET_EXPORT_JOB = jobDefinitionIdOf('market-intelli
 export const INTELLIGENCE_PURGE_JOB = jobDefinitionIdOf('market-intelligence', 'purge')
 export const INTELLIGENCE_REPLAY_WINDOW_JOB = jobDefinitionIdOf('market-intelligence', 'replayWindow')
 export const INTELLIGENCE_REINDEX_JOB = jobDefinitionIdOf('market-intelligence', 'reindex')
+/** 市场历史保留期执行作业（每日一轮 + 启动跑一次）。 */
+export const MARKET_HISTORY_RETENTION_JOB_ID = jobDefinitionIdOf('market-intelligence', 'retain-market-history')
 
 /** 一次源采集的作业定义 id：命名空间 `.collect` 加 `:<sourceId>`（迁移期旧字符串，零变化）。 */
 export function sourceCollectJobDefinitionId(sourceId: string): string {
