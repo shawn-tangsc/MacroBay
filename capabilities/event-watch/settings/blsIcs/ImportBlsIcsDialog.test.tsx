@@ -1,15 +1,13 @@
 // @vitest-environment happy-dom
 
 import { act } from 'react'
-import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { productText } from '../../../shared/i18n/productText'
-import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { ImportBlsIcsDialog } from '@capabilities/event-watch/ui'
+import { resolveCalendarSettingsText } from '../calendarSettingsText'
+import { ImportBlsIcsDialog } from './ImportBlsIcsDialog'
 
 let root: Root | undefined
 
@@ -29,7 +27,7 @@ describe('ImportBlsIcsDialog', () => {
     expect(document.body.textContent).toContain('bls.ics')
     expect(document.body.textContent).toContain(String(preview().supportedReleaseGroups))
     expect(document.body.textContent).not.toMatch(/private|BEGIN:VCALENDAR|https?:|evidenceHash|rawRecordId|credential/i)
-    await click(productText['zh-CN'].pages.intelligence.portal.calendar.manualImport.actions.confirm)
+    await click(resolveCalendarSettingsText('zh-CN', 'pages.intelligence.portal.calendar.manualImport.actions.confirm'))
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
@@ -46,21 +44,20 @@ describe('ImportBlsIcsDialog', () => {
 
   it('renders compact localized failures and unchanged result without raw input', async () => {
     await render({ state: 'failed', filename: 'bls.ics', failureCode: 'invalid-file' })
-    expect(document.body.textContent).toContain(productText['zh-CN'].pages.intelligence.portal.calendar.manualImport.failures['invalid-file'])
+    expect(document.body.textContent).toContain(resolveCalendarSettingsText('zh-CN', 'pages.intelligence.portal.calendar.manualImport.failures.invalid-file'))
     await unmount()
     await render({ state: 'result', filename: 'bls.ics', result: unchanged() })
 
-    expect(document.body.textContent).toContain(productText['zh-CN'].pages.intelligence.portal.calendar.manualImport.results.unchanged)
+    expect(document.body.textContent).toContain(resolveCalendarSettingsText('zh-CN', 'pages.intelligence.portal.calendar.manualImport.results.unchanged'))
     expect(document.body.textContent).not.toMatch(/private|BEGIN:VCALENDAR|https?:|hash|raw/i)
   })
 
   it('uses English import labels when the calendar uses English copy', async () => {
-    const text = productText['en-US'].pages.intelligence.portal.calendar
     await render({ state: 'ready', filename: 'bls.ics', preview: preview() }, {}, 'en-US')
 
-    expect(document.body.textContent).toContain(text.manualImport.title)
-    expect(document.body.textContent).toContain(text.manualImport.actions.confirm)
-    expect(document.body.textContent).toContain(text.manualImport.counts.generatedEvents)
+    expect(document.body.textContent).toContain(resolveCalendarSettingsText('en-US', 'pages.intelligence.portal.calendar.manualImport.title'))
+    expect(document.body.textContent).toContain(resolveCalendarSettingsText('en-US', 'pages.intelligence.portal.calendar.manualImport.actions.confirm'))
+    expect(document.body.textContent).toContain(resolveCalendarSettingsText('en-US', 'pages.intelligence.portal.calendar.manualImport.counts.generatedEvents'))
   })
 })
 
@@ -72,14 +69,14 @@ async function render(
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => renderWithSourcesUi(root, 
+  await act(async () => root!.render(
     // 标题走平台的键解析器，所以这里必须给壳层语言：组件不能再从 `text` 里拿标题句子。
     <ShellLanguageProvider language={language}>
       <ImportBlsIcsDialog
         dialogState={state}
         onClose={handlers.onClose ?? (() => undefined)}
         onConfirm={handlers.onConfirm ?? (() => undefined)}
-        resolveText={(key) => resolveProductTextKey(language, key)}
+        resolveText={(key) => resolveCalendarSettingsText(language, key)}
       />
     </ShellLanguageProvider>
   ))

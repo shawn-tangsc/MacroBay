@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
 
 import { act, createElement } from 'react'
-import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { MacroEconomicCalendarClient } from '@capabilities/event-watch/ui'
-import { useBlsIcsImport } from '@capabilities/event-watch/ui'
+import type { MacroEconomicCalendarUiClientPort } from '@capabilities/data-sources'
+import { useBlsIcsImport } from './useBlsIcsImport'
 
 let root: Root | undefined
 let restorePlatform: (() => void) | undefined
@@ -128,11 +127,11 @@ describe('useBlsIcsImport', () => {
 
 const rawBody = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:secret\nEND:VEVENT\nEND:VCALENDAR'
 
-async function renderHook(client: Pick<MacroEconomicCalendarClient, 'previewManualBlsIcs' | 'importManualBlsIcs'>, onImported?: () => Promise<void>) {
+async function renderHook(client: Pick<MacroEconomicCalendarUiClientPort, 'previewManualBlsIcs' | 'importManualBlsIcs'>, onImported?: () => Promise<void>) {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => renderWithSourcesUi(root, createElement(Harness, { client, onImported })))
+  await act(async () => root!.render(createElement(Harness, { client, onImported })))
   return {
     container,
     state: () => ({
@@ -145,7 +144,7 @@ async function renderHook(client: Pick<MacroEconomicCalendarClient, 'previewManu
   }
 }
 
-function Harness({ client, onImported }: { client: Pick<MacroEconomicCalendarClient, 'previewManualBlsIcs' | 'importManualBlsIcs'>; onImported?: () => Promise<void> }) {
+function Harness({ client, onImported }: { client: Pick<MacroEconomicCalendarUiClientPort, 'previewManualBlsIcs' | 'importManualBlsIcs'>; onImported?: () => Promise<void> }) {
   const flow = useBlsIcsImport({ client, onImported })
   const state = flow.dialogState
   return createElement('div', undefined,

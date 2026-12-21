@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
-import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SourceFilterBar, type SourceFilterBarProps } from '@capabilities/data-sources/ui'
+import { SourceFilterBar, type SourceFilterBarProps } from './SourceFilterBar'
 
 const text: SourceFilterBarProps['text'] = {
   clearFilter: '清空筛选',
@@ -53,7 +52,7 @@ function render(overrides: Partial<SourceFilterBarProps> = {}): HTMLDivElement {
   document.body.append(host)
   root = createRoot(host)
   act(() => {
-    renderWithSourcesUi(root!, 
+    root!.render(
       <SourceFilterBar
         dimensions={dimensions as never}
         onClear={vi.fn()}
