@@ -9,6 +9,7 @@ import { unifiedRuntimePorts } from '../analysis/__fixtures__/unifiedRuntimePort
 import { handleGetCrossAssetSnapshot } from './crossAssetSnapshotTool'
 import { handleGetDashboardFeedStatus } from './dashboardFeedStatusTool'
 import { handleGetMarketDivergence } from './marketDivergenceTool'
+import { handleGetMacroMarketSnapshot } from './macroMarketSnapshotTool'
 import { handleGetPriceCandles } from './priceCandlesTool'
 
 vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
@@ -93,5 +94,18 @@ describe('market-watch unified runtime tool binding', () => {
     expect(result.feeds.find(feed => feed.sourceId === 'fred-rates-liquidity')?.lastSuccessAtMs)
       .toBe(Date.parse('2026-12-20T12:00:00.000Z'))
     expect(await handleGetDashboardFeedStatus()).not.toMatchObject({ state: 'unavailable' })
+  })
+
+  it('binds the macro market snapshot tool from its self-built runtime', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'market-watch-macro-tool-'))
+    tempDirs.push(dataDir)
+    configureMarketWatchRuntime(unifiedRuntimePorts({ dataDir, asOf: AS_OF }))
+
+    await expect(handleGetMacroMarketSnapshot()).resolves.toMatchObject({
+      state: 'empty',
+      readings: []
+    })
+    configureMarketWatchRuntime(undefined)
+    await expect(handleGetMacroMarketSnapshot()).resolves.toEqual({ state: 'unavailable' })
   })
 })

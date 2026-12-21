@@ -5,8 +5,8 @@ import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQue
 /**
  * 市场状态块的美元与黄金行，作为只读能力工具（§4.1.4.1）。
  *
- * 与面板读同一份 `createMacroMarketSnapshotQuery` 快照：读口由产品装配晚绑定注入，
- * 包内不 import 产品代码。数据是「现在」的读数，没有历史 asOf，也不触发分析。
+ * 与面板读同一份 `createMacroMarketSnapshotQuery` 快照：读口由能力统一运行时
+ * `configureMarketWatchRuntime` 晚绑定注入。数据是「现在」的读数，没有历史 asOf，也不触发分析。
  */
 const macroSnapshotEmptyInputSchema = {
   type: 'object',
@@ -56,7 +56,7 @@ export const macroMarketSnapshotTool: CapabilityToolDeclaration = Object.freeze(
 
 let boundReader: (() => MacroMarketSnapshot | undefined) | undefined
 
-/** 产品装配处的晚绑定读口：快照查询在模块组装之后才接上。 */
+/** 能力统一运行时的晚绑定读口：`configureMarketWatchRuntime` 建好宏观市场快照后绑定。 */
 export function setMacroMarketSnapshotToolReader(
   reader: (() => MacroMarketSnapshot | undefined) | undefined
 ): void {
