@@ -70,7 +70,7 @@ import type { FootprintDensityResult } from '@capabilities/derivatives'
 import { openInterestUnavailable, type OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
 import { divergenceUnavailable, type MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
-import { attachModuleSignals, type SignalAnalysisReader } from '@capabilities/macro-research'
+import { attachModuleSignals, createMacroReadPort, type SignalAnalysisReader } from '@capabilities/macro-research'
 import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
@@ -96,7 +96,7 @@ import type { MacroMarketSnapshot } from '@capabilities/market-watch'
 import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import type { MarketCalendarPage } from '@capabilities/event-watch/browser'
 import type { MarketCalendarFreshness } from '@capabilities/event-watch/browser'
-import { createMarketCalendarReadSurface, type MarketCalendarBinding } from '@capabilities/event-watch'
+import { createCalendarReadPort, type MarketCalendarBinding } from '@capabilities/event-watch'
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
 
@@ -292,14 +292,14 @@ export function createMarketIntelligencePublicQueryService(
   input: CreateMarketIntelligencePublicQueryServiceInput
 ): MarketIntelligencePublicQueryService {
   const listSourceDefinitions = input.listSourceDefinitions ?? listIntelligenceSourceDefinitions
-  let macroEconomicCalendarQuery = input.macroEconomicCalendarQuery
-  const marketCalendar = createMarketCalendarReadSurface(input.marketCalendarQuery)
+  // 日历读口归 event-watch、宏观/政策读口归 macro-research（§4.1.19 ①）：这里只保留装配与其余域。
+  const calendarReadPort = createCalendarReadPort({
+    ...(input.macroEconomicCalendarQuery === undefined ? {} : { macroEconomicCalendarQuery: input.macroEconomicCalendarQuery }),
+    ...(input.marketCalendarQuery === undefined ? {} : { marketCalendarQuery: input.marketCalendarQuery })
+  })
+  const macroReadPort = createMacroReadPort()
   let crossAssetQuery: CrossAssetQuery | undefined
   let newsSentimentQuery: { query: (input: NewsSentimentQuery) => Promise<NewsSentimentView> } | undefined
-  let macroMarketSnapshotQuery: MacroMarketSnapshotQuery | undefined
-  let macroRatesSnapshotQuery: MacroRatesSnapshotQuery | undefined
-  let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read'> | undefined
-  let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
   let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
   let dvolReader: ((index: DvolIndex) => DvolReadResult) | undefined
@@ -454,16 +454,7 @@ export function createMarketIntelligencePublicQueryService(
     queryCapitalConditionsSnapshot: async (queryInput) => input.capitalConditionsQuery?.query(queryInput) ?? ({
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
     }),
-    queryMacroEconomicCalendarMonth: async (queryInput) => macroEconomicCalendarQuery?.queryMonth(queryInput) ?? ({
-      state: 'unavailable', failureCode: 'calendar-query-unavailable'
-    }),
-    setMacroEconomicCalendarQuery(query) {
-      macroEconomicCalendarQuery = query
-    },
-    queryMarketCalendarMonth: (queryInput) => marketCalendar.queryMonth(queryInput),
-    setMarketCalendarQuery: (query) => marketCalendar.bind(query),
-    readUsEquityTradingDayClosures: (years) => marketCalendar.tradingDayClosures(years),
-    queryMarketCalendarFreshness: () => marketCalendar.freshness(),
+    ...calendarReadPort,
     async queryCrossAssetSnapshot(queryInput) {
       // Fail closed, but never silently: the snapshot stays `undefined` (every consumer keeps its
       // behaviour) and the reason is recorded, because "not wired", "threw" and "failed validation"
@@ -492,51 +483,7 @@ export function createMarketIntelligencePublicQueryService(
     setNewsSentimentQuery(query) {
       newsSentimentQuery = query
     },
-    // Fail closed to `undefined` exactly like the cross-asset read: an unwired or throwing snapshot
-    // must leave the domain unavailable, never empty — "no data" and "no answer" are different facts.
-    queryMacroMarketSnapshot() {
-      try {
-        return macroMarketSnapshotQuery?.snapshot()
-      } catch {
-        return undefined
-      }
-    },
-    setMacroMarketSnapshotQuery(query) {
-      macroMarketSnapshotQuery = query
-    },
-    queryMacroRatesSnapshot() {
-      try {
-        return macroRatesSnapshotQuery?.snapshot()
-      } catch {
-        return undefined
-      }
-    },
-    setMacroRatesSnapshotQuery(query) {
-      macroRatesSnapshotQuery = query
-    },
-    // Fail closed to `undefined` like the two snapshots: an unwired reader is "no historical answer
-    // exists in this build", which the caller reports as a gap rather than as a stored zero.
-    queryMacroHistoryAsOf(input) {
-      try {
-        return macroHistoryAsOfQuery?.read(input)
-      } catch {
-        return undefined
-      }
-    },
-    setMacroHistoryAsOfQuery(query) {
-      macroHistoryAsOfQuery = query
-    },
-    async queryPolicyPath(input) {
-      if (!policyPathContextQuery) return { state: 'unavailable' as const }
-      try {
-        return await policyPathContextQuery.read(input)
-      } catch {
-        return { state: 'unavailable' as const }
-      }
-    },
-    setPolicyPathQuery(query) {
-      policyPathContextQuery = query
-    },
+    ...macroReadPort,
     setOptionSkewReader(reader) {
       optionSkewReader = reader
     },
