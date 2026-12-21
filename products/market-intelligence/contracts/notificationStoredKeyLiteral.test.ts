@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest'
  * 测试文件不在扫描范围：用例断言的正是「平台落库后的键长什么样」，那是被观察的事实，不是产品在拼它。
  */
 
-const PRODUCT_ROOT = __dirname
+// 本文件在 contracts/ 下：扫描范围仍是整个产品目录。
+const PRODUCT_ROOT = join(__dirname, '..')
 const FORBIDDEN = 'market-intelligence|'
 const SKIP_DIRS = new Set(['node_modules', 'fixtures', '__fixtures__'])
 

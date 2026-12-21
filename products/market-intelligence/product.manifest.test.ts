@@ -10,6 +10,7 @@ import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegist
 
 import { DAILY_BRIEFING_IPC_METHODS } from '@capabilities/briefing'
 import { MACRO_INDICATOR_IPC_METHODS } from '@capabilities/event-watch'
+import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { registerIntelligenceIpc } from './ipc/registerIntelligenceIpc'
 import { marketIntelligenceProductManifest } from './product.manifest'
 import { marketIntelligenceProductAgentTools } from './productAgentTools'
@@ -225,5 +226,30 @@ describe('market-intelligence IPC method literals', () => {
     const source = readFileSync(registrarPath, 'utf8')
     const withLiteral = `${source}\nregister(PRODUCT_ID, 'intelligence.rogueChannel', async () => undefined)\n`
     expect(handWrittenMethodNames(withLiteral)).toEqual(['intelligence.rogueChannel'])
+  })
+})
+
+/**
+ * 真机上出过一次：`registerIntelligenceIpc.ts` 只 import 了 `registerCellEnabledIpc` 却**没有调用它**，
+ * 渲染层拿到的是 `Unknown product IPC method "…readCellEnabled"`——桥的两端都对、装配处漏了一行。
+ * 这条钉的就是「导入 ≠ 注册」。用例原在 `ipc/registerCellEnabledIpc.test.ts`（那里测的是能力包
+ * 的注册器），注册器迁到 `capabilities/data-sources/ipc/` 后，这条产品装配守卫留守这里。
+ */
+describe('the aggregated registrar actually registers the cell-enabled methods', () => {
+  it('calls registerCellEnabledIpc from registerIntelligenceIpc', () => {
+    const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/ipc/registerIntelligenceIpc.ts'), 'utf8')
+    expect(source).toContain('registerCellEnabledIpc(PRODUCT_ID, register, getCellEnabledStore())')
+  })
+})
+
+/**
+ * 发帖记录只读方法必须出现在产品的 serviceRoutes 清单里：
+ * 漏登记时 seal 会拒绝启动（启动即崩），只有用户会撞到，所以由产品侧用例替用户撞。
+ * 用例原在根 `postRunSourceRoute.test.ts`，并入产品壳守卫文件；路由本身归 we-media 能力。
+ */
+describe('market-intelligence post run source IPC route', () => {
+  it('declares the post run source read method in serviceRoutes', () => {
+    const declared = marketIntelligenceProductManifest.serviceRoutes.map((entry) => entry.method)
+    expect(declared).toContain(POST_RUN_SOURCE_IPC_METHODS.postRunSource)
   })
 })

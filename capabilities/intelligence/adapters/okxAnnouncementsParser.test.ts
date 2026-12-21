@@ -3,13 +3,18 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
-import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
-import { productSourceItemReader } from '../application/sourceRegistryPorts'
-import {htmlPagePollerAdapter } from '@capabilities/data-sources'
-import {buildOkxAnnouncementsQueryUrl, normalizeOkxPublishedAt, parseOkxAnnouncementPayload, parseOkxAnnouncementsResponse } from '@capabilities/data-sources'
-import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
+import { configureSourceRegistry, createConfiguredProviderRegistry, createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import { htmlPagePollerAdapter } from '@capabilities/data-sources'
+import { buildOkxAnnouncementsQueryUrl, normalizeOkxPublishedAt, parseOkxAnnouncementPayload, parseOkxAnnouncementsResponse } from '@capabilities/data-sources'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const allSources = () => createConfiguredProviderRegistry().allSources()
+const productSourceItemReader = { get: (id: string) => allSources().find(source => source.sourceId === id), all: () => allSources() }
+const sourceCatalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => sourceCatalog.get(sourceId)
 
 describe('parseOkxAnnouncementsResponse', () => {
   it('parses the synthetic latest-announcements fixture, keeping OKX identity and publish times', () => {
@@ -177,7 +182,7 @@ function runtimeConfig(sourceId: string): IntelligenceSourceConfig {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../data-sources/adapters/fixtures', name), 'utf8')
 }
 
 const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>

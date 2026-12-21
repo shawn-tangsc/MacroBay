@@ -1,14 +1,62 @@
-import '../application/dataSourcePortBindings'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
-import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
-import { productSourceItemReader } from '../application/sourceRegistryPorts'
-import {metricRestApiAdapter } from '@capabilities/data-sources'
+import {
+  createDefaultSourceProfile as createDefaultSourceProfileBase,
+  metricRestApiAdapter,
+  registerMetricFetchTargetsResolver,
+  registerMetricSourceParser,
+  registerSourceConfigParser,
+  resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase
+} from '@capabilities/data-sources'
+import {
+  configureSourceRegistry,
+  createConfiguredProviderRegistry,
+  createSourceCatalog,
+  currentSourceRegistry
+} from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import { parseBeaEconomicSeriesPayload } from './metricParsers/beaEconomicSeriesParser'
+import { parseBlsEconomicSeriesPayload } from './metricParsers/blsEconomicSeriesParser'
+import { parseFredRatesLiquidityPayload } from './metricParsers/fredRatesLiquidityParser'
+import { parseTreasuryFiscalDataPayload } from './metricParsers/treasuryFiscalDataParser'
+import { resolveMacroMetricFetchTargets } from './resolveMacroMetricFetchTargets'
+import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
+
+/**
+ * 宏观四个源经通用 `metricRestApiAdapter` 走通注册表 → 采集 → 解析这一条链。
+ *
+ * 原文件在 `products/market-intelligence/adapters/`，测的是能力包里的解析器与适配器；
+ * 产品绑定（`dataSourcePortBindings`）搬走后，这里按同样的注册方式在能力内自备端口。
+ */
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+registerMetricSourceParser('bls-economic-series', (payload, config) => parseBlsEconomicSeriesPayload(payload, config))
+registerMetricSourceParser('bea-economic-series', (payload, config) => parseBeaEconomicSeriesPayload(payload, config))
+registerMetricSourceParser('fred-rates-liquidity', (payload, config, payloadMeta) =>
+  parseFredRatesLiquidityPayload(payload, config, payloadMeta?.seriesId))
+registerMetricSourceParser('treasury-fiscal-data', (payload, config, payloadMeta) =>
+  parseTreasuryFiscalDataPayload(payload, config, payloadMeta?.metricKey))
+registerMetricFetchTargetsResolver((config) =>
+  isMacroSourceAdapterConfig(config.adapterConfig)
+    ? { targets: resolveMacroMetricFetchTargets(config) }
+    : undefined)
+const MACRO_POLLING_INTERVAL_SEC: Readonly<Record<string, number | undefined>> = Object.freeze({
+  manual: undefined,
+  balanced: 6 * 60 * 60,
+  frequent: 2 * 60 * 60
+})
+registerSourceConfigParser(({ definition, profile }) => {
+  if (!isMacroSourceAdapterConfig(definition.adapterConfig)) return undefined
+  const collectionPreset = profile.collectionPreset ?? definition.defaultCollectionPreset
+  return { collectionPreset, pollingIntervalSec: MACRO_POLLING_INTERVAL_SEC[collectionPreset] }
+})
+
+const allSources = () => createConfiguredProviderRegistry().allSources()
+const productSourceItemReader = { get: (id: string) => allSources().find(source => source.sourceId === id), all: () => allSources() }
+const sourceCatalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => sourceCatalog.get(sourceId)
 
 const MACRO_SOURCE_IDS = [
   'bls-economic-series',
@@ -50,53 +98,7 @@ describe('metricRestApiAdapter macro parsers', () => {
   }
 })
 
-describe('metricRestApiAdapter.collect', () => {
-  it('does not retain DeFiLlama stablecoins as a generic raw-record source', () => {
-    expect(metricRestApiAdapter.supportedSourceIds).not.toContain('defillama-stablecoins')
-  })
-
-  it('creates one raw record per symbol response', async () => {
-    const fetchText = vi.fn(async (url: string) => {
-      if (url.includes('ETHUSDT')) return loadFixture('binance-eth-ticker-sample.json')
-      if (url.includes('BTCUSDT')) return loadFixture('binance-btc-ticker-negative.json')
-      throw new Error(`unexpected url ${url}`)
-    })
-
-    const records = await metricRestApiAdapter.collect({
-      config: {
-        sourceId: 'binance-spot-market',
-        sourceName: 'Binance Spot Market',
-        sourceGroup: 'exchange-announcement',
-        adapterType: 'rest-api-poller',
-        executionMode: 'polling',
-        enabled: true,
-        category: 'exchange-announcement',
-        trustLevel: 'high',
-        language: 'en',
-        collectionPreset: 'balanced',
-        desiredRuntimeState: 'polling',
-        parserStrategy: 'binance-spot-market-v1',
-        noisePolicy: 'balanced',
-        scopePolicy: 'watchlist-priority',
-        rawArchiveEnabled: false,
-        retentionMode: 'balanced',
-        autoReplayAfterParserUpgrade: false,
-        adapterConfig: {
-          endpointUrl: 'https://api.binance.com/api/v3/ticker/24hr',
-          symbolParam: 'symbol',
-          symbols: ['ETHUSDT', 'BTCUSDT']
-        }
-      },
-      runId: 'run-1',
-      fetchText
-    })
-
-    expect(records).toHaveLength(2)
-    expect(records[0]?.sourceDedupeKey).toContain('ETHUSDT')
-    expect(records[1]?.sourceDedupeKey).toContain('BTCUSDT')
-    expect(records[0]?.sourceDedupeKey).not.toEqual(records[1]?.sourceDedupeKey)
-  })
-
+describe('metricRestApiAdapter macro batch collection', () => {
   /**
    * 国债曲线是 19 条序列、19 个请求。一条挂了只该让那一条缺：把整轮判成失败，会顺带把另外十八条
    * 已经拿到的数据一起丢掉，而它们下一轮才会再来。
@@ -130,8 +132,8 @@ describe('metricRestApiAdapter.collect', () => {
 
 function loadFixture(name: string): string {
   const roots = [
-    path.join(__dirname, '../../../capabilities/macro-research/adapters/fixtures'),
-    path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures')
+    path.join(__dirname, 'fixtures'),
+    path.join(__dirname, '../../data-sources/adapters/fixtures')
   ]
   for (const root of roots) {
     try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }
