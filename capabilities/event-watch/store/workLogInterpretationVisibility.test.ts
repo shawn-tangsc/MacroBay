@@ -2,10 +2,16 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogStore } from './workLogStore'
-import { createWorkLogWritePoints } from './workLogWritePoints'
+import { eventWatchWorkLogWritePoints } from '@capabilities/event-watch'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { workLogText } from '@platform/i18n/workLogText'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
 
 /**
  * **解读出稿那行必须能在殿里看见**（用户 2026-12-15：推送收到了，殿里三行全不见）。
@@ -21,8 +27,8 @@ const T0 = '2026-12-15T00:00:01.000Z'
 
 function harness() {
   const database = new DatabaseSync(':memory:')
-  const workLog = createWorkLogStore(database)
-  return { database, workLog, points: createWorkLogWritePoints({ database, workLog }) }
+  const workLog = createWorkLogStoreCore(database)
+  return { database, workLog, points: eventWatchWorkLogWritePoints }
 }
 
 describe('W8 解读行：可汇报过滤下仍看得见', () => {

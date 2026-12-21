@@ -133,7 +133,7 @@ export { MACRO_INDICATOR_CARD_KEYS, applyBackupExpectation, legacyIndicatorIdsBy
 export type { MacroIndicatorBackupExpectation, MacroIndicatorBackupExpectationRejection, MacroIndicatorCardFact, MacroIndicatorCardGap, MacroIndicatorCardKey, MacroIndicatorCardRow } from './macro-calendar/macroIndicatorCardFacts'
 export { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS, macroIndicatorCardRowKind } from './macro-calendar/macroIndicatorCardGroups'
 export type { MacroIndicatorRowKind } from './macro-calendar/macroIndicatorCardGroups'
-export { calendarNamesFor, eventTypeNameByCode, localizedPairFor, measureNameByMeasure, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName } from './macro-calendar/marketCalendarCodeNames'
+export { calendarNamesFor, eventTypeNameByCode, localizedPairFor, measureNameByMeasure, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName, sourceInternalIdOf } from './macro-calendar/marketCalendarCodeNames'
 export type { UsMetricCode } from './macro-calendar/marketCalendarCodeNames'
 export { codeTableReasonSets, marketCalendarCodeTable, validateCodeTableRows } from './macro-calendar/marketCalendarCodeTable'
 export type { CodeTableRow, PendingReason } from './macro-calendar/marketCalendarCodeTable'

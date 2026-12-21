@@ -1,10 +1,15 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { createZodiacHall, createZodiacHallWriter } from '@capabilities/event-watch'
+import { createZodiacHall, createZodiacHallWriter, eventWatchWorkLogWritePoints } from '@capabilities/event-watch'
 import { recordWebBackfillHallEntry } from '@capabilities/event-watch'
-import { createWorkLogWritePoints } from './workLogWritePoints'
-import { createWorkLogStore } from './workLogStore'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
 
 /**
  * **丑牛的上网取证进殿**（用户 2026-12-10：「它的动作都记录了吗、能被十二生肖殿获取显示吗」）。
@@ -15,14 +20,14 @@ import { createWorkLogStore } from './workLogStore'
  */
 const openDatabase = (): DatabaseSync => {
   const database = new DatabaseSync(':memory:')
-  createWorkLogStore(database)
+  createWorkLogStoreCore(database)
   return database
 }
 
 describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () => {
   it('成功的补时刻：一行、丑牛、事件类型是 web-backfill、标题走它自己那一份文案', () => {
     const database = openDatabase()
-    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const write = eventWatchWorkLogWritePoints
     expect(write.webBackfillRecorded({ action: 'release-time', objectKey: 'US|US.FOMC.2026-12-09|x|y',
       occurredAt: '2026-12-09T12:00:00.000Z', state: 'done', domain: 'www.federalreserve.gov' })).toBe(true)
 
@@ -37,7 +42,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
 
   it('没补到：也有一行，状态是失败（不冒充成功）', () => {
     const database = openDatabase()
-    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const write = eventWatchWorkLogWritePoints
     write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
       occurredAt: '2026-12-09T12:30:00.000Z', state: 'failed', reasonCode: 'not-found' })
     const row = database.prepare(`select status from agent_hall_work_log`).get() as { status: string }
@@ -47,7 +52,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
 
   it('同一次尝试重复补记：只写一次；重试（另一个时刻）才多一行', () => {
     const database = openDatabase()
-    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const write = eventWatchWorkLogWritePoints
     const entry = { action: 'release-time' as const, objectKey: 'k', occurredAt: '2026-12-09T12:00:00.000Z',
       state: 'done' as const }
     expect(write.webBackfillRecorded(entry)).toBe(true)
@@ -60,7 +65,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
 
   it('失败行不再写「值在群里」（用户 2026-12-12 不建群了），原因码与 detailRef 契约不动', () => {
     const database = openDatabase()
-    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const write = eventWatchWorkLogWritePoints
     write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
       occurredAt: '2026-12-11T01:00:00.000Z', state: 'failed', reasonCode: 'not-found',
       groupName: '取证·CPI 年率' })
@@ -76,7 +81,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
 
   it('补到值那一行写「值已写入，来自 <域名>」＋推送结论（不写群名）', () => {
     const database = openDatabase()
-    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const write = eventWatchWorkLogWritePoints
     write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
       occurredAt: '2026-12-11T01:00:00.000Z', state: 'done', domain: 'bea.gov',
       groupName: '取证·CPI 年率', measure: 'actual', value: '3.7%',

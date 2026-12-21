@@ -2,11 +2,16 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createEvidenceTaskRecorder } from '@capabilities/event-watch'
-import { createWorkLogStore } from './workLogStore'
-import { createWorkLogWritePoints } from './workLogWritePoints'
+import { createEvidenceTaskRecorder, eventWatchWorkLogWritePoints } from '@capabilities/event-watch'
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
 import { workLogText } from '@platform/i18n/workLogText'
+import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
+
+configureHallStreamTextResolvers({
+  productOrSentiment: (_language, key) => key,
+  product: (_language, key) => key
+})
 
 /**
  * **回补/取证这一族也不许在殿里隐身**（用户 2026-12-15：「同理，看看回补这个事儿」）。
@@ -22,8 +27,8 @@ const T0 = '2026-12-15T00:30:00.000Z'
 
 function harness() {
   const database = new DatabaseSync(':memory:')
-  const workLog = createWorkLogStore(database)
-  return { database, workLog, points: createWorkLogWritePoints({ database, workLog }) }
+  const workLog = createWorkLogStoreCore(database)
+  return { database, workLog, points: eventWatchWorkLogWritePoints }
 }
 
 describe('W7 取证行：可汇报过滤下看得见', () => {
