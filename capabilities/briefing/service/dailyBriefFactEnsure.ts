@@ -65,7 +65,7 @@ const METRIC_SOURCES: Readonly<Record<DailyBriefCoreFactMetric, readonly string[
   // The dollar has two writers; the projection prefers the licensed series and falls back to the
   // product's own basket, so either switch makes the metric readable.
   'dxy-level': Object.freeze([DAILY_BRIEFING_SOURCE_IDS.dxyReal, DAILY_BRIEFING_SOURCE_IDS.dxySynthetic]),
-  'gold-level-usd': Object.freeze([DAILY_BRIEFING_SOURCE_IDS.gold]),
+  'gold-level-usd': Object.freeze([DAILY_BRIEFING_SOURCE_IDS.gold, DAILY_BRIEFING_SOURCE_IDS.goldFallback]),
   'us10y-yield-percent': Object.freeze([DAILY_BRIEFING_SOURCE_IDS.rates]),
   'us10y-real-yield-percent': Object.freeze([DAILY_BRIEFING_SOURCE_IDS.rates])
 })

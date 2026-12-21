@@ -41,7 +41,8 @@ import { createCrossAssetIpcHandlers } from '../ipc/registerCrossAssetIpc'
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
 import { createMacroMarketStore, macroMarketStoragePolicy } from '../macro-market/macroMarketStore'
 import { createMacroMarketRuntime } from '../macro-market/macroMarketRuntime'
-import { createMacroMarketLive } from '../macro-market/macroMarketLive'
+import { createBinanceXauLive } from '../macro-market/binanceXauLive'
+import { createBinanceXauRuntime } from '../macro-market/binanceXauRuntime'
 import { createMacroMarketSnapshotQuery } from '../macro-market/macroMarketSnapshotQuery'
 import { createDashboardFeedStatusQuery } from '../macro-market/dashboardFeedStatusQuery'
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '../contracts/crossAssetObservationContracts'
@@ -394,11 +395,15 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     ...(submitNotification === undefined ? {} : { submitNotification }),
     onError: onMacroError
   })
-  const macroMarketLive = createMacroMarketLive({
-    source: {
-      resolveProfile: async sourceId => (await resolveProfile(sourceId)) ?? {},
-      getCredential: async credentialRef => (await getCredential(credentialRef)) ?? null
-    },
+  const binanceXauRuntime = createBinanceXauRuntime({
+    store: macroMarketStore,
+    jobRuntime: input.jobRuntime,
+    resolveProfile: async sourceId => (await resolveProfile(sourceId)) ?? {},
+    fetchImpl: input.platformFetch,
+    onError: onMacroError
+  })
+  const macroMarketLive = createBinanceXauLive({
+    resolveProfile: async sourceId => (await resolveProfile(sourceId)) ?? {},
     ...(input.createPlatformWebSocket === undefined ? {} : { createWebSocket: input.createPlatformWebSocket }),
     onError: error => input.log?.('warn', 'MI_MACRO_MARKET_LIVE_ERROR', { message: String(error).slice(0, 200) })
   })
@@ -504,6 +509,7 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     ...wired,
     macroMarketStore,
     macroMarketRuntime,
+    binanceXauRuntime,
     macroMarketLive,
     macroMarketSnapshot,
     dashboardFeedStatus,

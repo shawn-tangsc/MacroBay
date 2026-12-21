@@ -49,16 +49,14 @@ describe('the real dollar index credential probe', () => {
     expect(isSafeRealMarketApiKey('AB12'.repeat(16))).toBe(true)
   })
 
-  it('verifies the key against the provider\'s own price endpoint, instrument by instrument', async () => {
+  it('verifies the key against the provider\'s own price endpoint for the dollar index', async () => {
     const urls: string[] = []
     const fetchImpl = (async (url: string) => {
       urls.push(String(url))
-      const gold = new URL(String(url)).searchParams.get('symbolCode') === 'XAUUSD'
-      return responseOf({ ...realMarketApiPriceResponse, ...(gold ? { symbolCode: 'XAUUSD', closePrice: 4180.5 } : {}) }).response
+      return responseOf(realMarketApiPriceResponse).response
     }) as unknown as typeof fetch
     await expect(probeRealMarketApiConnection(key, { platformFetch: fetchImpl })).resolves.toEqual({ state: 'succeeded' })
-    // Every instrument the collector reads is asked, so a key that only answers the dollar cannot pass.
-    expect(urls.map(url => new URL(url).searchParams.get('symbolCode'))).toEqual(['DXY', 'XAUUSD'])
+    expect(urls.map(url => new URL(url).searchParams.get('symbolCode'))).toEqual(['DXY'])
     const url = new URL(realMarketApiProbeUrl(key))
     expect(url.origin + url.pathname).toBe('https://api.realmarketapi.com/api/v1/price')
     expect(url.searchParams.get('symbolCode')).toBe('DXY')
@@ -66,18 +64,14 @@ describe('the real dollar index credential probe', () => {
     expect(url.searchParams.get('apiKey')).toBe(key)
   })
 
-  it('refuses the key when a second instrument it collects is not on the plan', async () => {
-    // A key that works for the dollar and not for gold is not a working source: the tick would fill one
-    // series and quietly never fill the other, so the refusal is what the reader is shown.
+  it('refuses the key when the dollar index itself is not on the plan', async () => {
     const urls: string[] = []
     const fetchImpl = (async (url: string) => {
       urls.push(String(url))
-      return new URL(String(url)).searchParams.get('symbolCode') === 'XAUUSD'
-        ? responseOf({ message: 'symbol not included in plan' }, 403).response
-        : responseOf(realMarketApiPriceResponse).response
+      return responseOf({ message: 'symbol not included in plan' }, 403).response
     }) as unknown as typeof fetch
     await expect(probeRealMarketApiConnection(key, { platformFetch: fetchImpl })).resolves.toEqual({ state: 'failed', failureCode: 'plan-restricted' })
-    expect(urls.map(url => new URL(url).searchParams.get('symbolCode'))).toEqual(['DXY', 'XAUUSD'])
+    expect(urls.map(url => new URL(url).searchParams.get('symbolCode'))).toEqual(['DXY'])
   })
 
   it.each([

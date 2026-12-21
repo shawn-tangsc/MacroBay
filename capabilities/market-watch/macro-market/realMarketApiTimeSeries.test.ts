@@ -137,15 +137,14 @@ describe('the real dollar index parser', () => {
     }
   })
 
-  it('collects and backfills five-minute bars for both instruments this source answers', () => {
+  it('collects and backfills five-minute bars for the dollar index', () => {
     expect(realMarketApiPolicy.intervalMs).toBe(5 * 60_000)
     expect(realMarketApiPolicy.latestTimeFrame).toBe('M5')
-    // Gold moved here from the basket source, so the backfill has to cover it too — and on the tick's
-    // own five-minute bar, because a fifteen-minute backfill left the two series on two grids.
+    // The backfill rides the tick's own five-minute bar; the gold series is owned by Binance now.
     expect(realMarketApiPolicy.backfillTimeFrame).toBe('M5')
     expect(realMarketApiPolicy.backfillLimit).toBe(macroMarketBackfillBars(5 * 60_000))
-    expect(realMarketApiPolicy.symbols.map(entry => entry.symbolCode)).toEqual(['DXY', 'XAUUSD'])
+    expect(realMarketApiPolicy.symbols.map(entry => entry.symbolCode)).toEqual(['DXY'])
     expect(realMarketApiPolicy.symbols.map(entry => realMarketApiPolicy.series[entry.series]))
-      .toEqual(['dxy-real', 'xau-usd'])
+      .toEqual(['dxy-real'])
   })
 })

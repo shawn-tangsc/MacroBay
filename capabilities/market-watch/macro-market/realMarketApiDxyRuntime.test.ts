@@ -29,22 +29,15 @@ afterEach(() => { for (const directory of directories.splice(0)) rmSync(director
 const KEY = 'kRHg'.repeat(12)
 const CREDENTIAL_REF = `${realMarketApiPolicy.sourceId}-credentials`
 const series = realMarketApiPolicy.series.dollarIndex
-const goldSeries = realMarketApiPolicy.series.gold
 const notes = realMarketApiPolicy.notes
 const at = (minute: number) => Date.UTC(2026, 9, 14, 11, minute)
 const newestCandleAtMs = Date.UTC(2026, 9, 14, 11, 30)
 
 type Routes = Readonly<{ price?: Readonly<{ status?: number; body?: unknown }>; candle?: Readonly<{ status?: number; body?: unknown }> }>
 
-/** The provider's own answer for spot gold, the second instrument this source now carries. */
-const goldPriceResponse = Object.freeze({ ...realMarketApiPriceResponse, symbolCode: 'XAUUSD', closePrice: 4180.5 })
-const goldCandleResponse = Object.freeze({
-  data: Object.freeze(realMarketApiCandleResponse.data.map(row => Object.freeze({ ...row, symbolCode: 'XAUUSD', closePrice: 4180.5 })))
-})
-/** Answer the instrument the request asked for, so neither series can be filled with the other's bars. */
+/** Answer the real dollar index endpoint with the provider's own shape. */
 const instrumentBody = (url: string): unknown => {
-  const gold = new URL(url).searchParams.get('symbolCode') === 'XAUUSD'
-  return url.includes('/api/v1/candle') ? (gold ? goldCandleResponse : realMarketApiCandleResponse) : (gold ? goldPriceResponse : realMarketApiPriceResponse)
+  return url.includes('/api/v1/candle') ? realMarketApiCandleResponse : realMarketApiPriceResponse
 }
 
 /**
@@ -114,9 +107,8 @@ describe('the real dollar index end to end', () => {
 
     // The point is really in the store, at the provider's own instant and value.
     expect(macro.store.count(series)).toBe(3)
-    expect(macro.store.count(goldSeries)).toBe(3)
     expect(macro.store.latest(series)).toEqual({ atMs: newestCandleAtMs, value: 102.236 })
-    expect(macro.store.latest(goldSeries)).toEqual({ atMs: newestCandleAtMs, value: 4180.5 })
+    expect(macro.store.count('xau-usd')).toBe(0)
     expect(urls[0]).toContain('symbolCode=DXY')
     // And the tick says what it did, so a scheduler that reports `completed` for everything is not the
     // only evidence of what happened.
@@ -163,11 +155,10 @@ describe('the real dollar index end to end', () => {
     await tick()
 
     expect(macro.store.count(series)).toBe(3)
-    expect(macro.store.count(goldSeries)).toBe(3)
     expect(macro.store.readNote(notes.lastOutcome)).toBe('stored')
-    // Two price legs plus the four-rung deep ladder on each of them: the first tick after the key
-    // arrives is also the only tick that ever repairs the history.
-    expect(urls).toHaveLength(10)
+    // One price leg plus the four-rung deep ladder: the first tick after the key arrives is also
+    // the only tick that ever repairs the history.
+    expect(urls).toHaveLength(5)
     macro.store.close()
   })
 
@@ -203,8 +194,9 @@ describe('the real dollar index end to end', () => {
   })
 
   it('notifies once when the provider refuses the dollar as an unsupported instrument', async () => {
-    // 真机 2026-11-16：套餐掉到 FREE，美元被拒、黄金照常 —— 运行级是成功，只有品种级失败。
-    // 这种状况必须主动说一次，不能只在卡面上留一句「本段无数据」（用户：「还要通知出来」）。
+    // 真机 2026-11-16：套餐掉到 FREE，美元被拒。品种级失败必须主动说一次，不能只在卡面上留一句
+    // 「本段无数据」（用户：「还要通知出来」）。即使这是唯一品种、整轮 unavailable，也不能把
+    // 品种失败吞在运行级错误码后面。
     const submits: NotificationSubmitRequest[] = []
     const { macro, tick } = await compose({}, {
       dollarRefusal: {
@@ -216,9 +208,8 @@ describe('the real dollar index end to end', () => {
 
     await tick()
 
-    // 数据行为不变：黄金入库、美元不存。
+    // 数据行为不变：美元不存；品种失败仍随结果交给通知器。
     expect(macro.store.count(series)).toBe(0)
-    expect(macro.store.count(goldSeries)).toBeGreaterThan(0)
     // 通知一条，事件、去重键与正文参数都按声明来；不出现 URL 与密钥。
     expect(submits).toHaveLength(1)
     expect(submits[0]).toMatchObject({
@@ -237,7 +228,7 @@ describe('the real dollar index end to end', () => {
     macro.store.close()
   })
 
-  it('says nothing when both instruments answer', async () => {
+  it('says nothing when the instrument answers', async () => {
     const submits: NotificationSubmitRequest[] = []
     const { macro, tick } = await compose({}, {
       submitNotification: async (request) => { submits.push(request); return { state: 'accepted' } as never }

@@ -8,9 +8,9 @@
  *
  * 两条腿在这份表里共用同一个纽约 24/5 骨架，因为本产品读的两条腿都是现货口径：
  *
- * - `gold`：RealMarketAPI 的现货金 `XAUUSD`（`realMarketApiPolicy.symbols`），改到这里之前是
- *   Twelve Data 的 `XAU/USD`。现货金 24/5：周日 18:00 纽约开、周五 17:00 纽约收，每天
- *   17:00–18:00 休一小时。
+ * - `gold`：币安 XAU（永续为主、现货为备，`binanceXauPolicy`）。这里沿用现货金的纽约 24/5
+ *   场次：周日 18:00 开、周五 17:00 收，每天 17:00–18:00 休一小时。若币安该合约实际在周末
+ *   仍成交，需要按交易所自己的时段另立一行规则，不能继续借用这一行。
  * - `dxy`：优先 RealMarketAPI 的 `DXY`（ICE 美元指数），兜底十二数据六货币合成篮子
  *   （`macroMarketSnapshotPublicPolicy.dollarIndexPreference`）。两条候选都是**现货汇率口径**，
  *   同一个 24/5 骨架。

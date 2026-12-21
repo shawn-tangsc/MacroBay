@@ -29,7 +29,8 @@ export const DAILY_BRIEFING_SOURCE_IDS = Object.freeze({
    */
   dxyReal: 'realmarketapi-market',
   dxySynthetic: 'twelve-data-market',
-  gold: 'realmarketapi-market',
+  gold: 'binance-xau-futures',
+  goldFallback: 'binance-xau-spot',
   rates: 'fred-rates-liquidity'
 })
 

@@ -9,3 +9,5 @@ export const MARKET_STATE_WEEKLY_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.marketStat
 export const MACRO_MARKET_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-macro-market`
 export const REAL_MARKET_API_DXY_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-realmarketapi-dxy`
 export const CROSS_ASSET_INDEX_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-cross-asset-index`
+export const BINANCE_XAU_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-binance-xau`
+export const BINANCE_XAU_SPOT_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-binance-xau-spot`

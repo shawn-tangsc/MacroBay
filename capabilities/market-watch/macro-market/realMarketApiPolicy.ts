@@ -17,23 +17,11 @@ import { macroMarketPolicy } from './macroMarketPolicy'
 import { macroMarketBackfillBars } from './macroMarketReturns'
 
 /**
- * The instruments this source answers, in request order, each with the series it is stored under.
- *
- * Both are the provider's own published series: the ICE dollar index and spot gold. Gold moved here
- * from the basket source, which collected it at fifteen minutes against a metered daily budget; this
- * source already ticks every five minutes for the dollar, so gold joins it on the same bar — and the
- * basket source drops gold entirely, because two writers of one series are two opinions about one
- * history.
+ * The instrument this source answers. It is the provider's own ICE dollar index; gold is collected
+ * from Binance now (`binanceXauPolicy`), so this source never writes the gold series.
  */
 const realMarketApiSymbols = Object.freeze([
-  Object.freeze({ symbolCode: 'DXY', series: 'dollarIndex' as const }),
-  /**
-   * The provider's own spelling for spot gold. It is the one constant here that could not be checked
-   * against the provider's catalogue from the codebase, so the connection probe asks for every symbol
-   * this list carries: a refusal is reported in the provider's own terms instead of arriving as a
-   * series that quietly never fills.
-   */
-  Object.freeze({ symbolCode: 'XAUUSD', series: 'gold' as const })
+  Object.freeze({ symbolCode: 'DXY', series: 'dollarIndex' as const })
 ] as const)
 
 export const realMarketApiPolicy = Object.freeze({
@@ -91,8 +79,7 @@ export const realMarketApiPolicy = Object.freeze({
   timeoutMs: 20_000,
   /** The series this source writes, by the key its symbol table refers to. */
   series: Object.freeze({
-    dollarIndex: macroMarketPolicy.series.dollarIndexReal,
-    gold: macroMarketPolicy.series.gold
+    dollarIndex: macroMarketPolicy.series.dollarIndexReal
   } as const),
   /** One prefix, so the store's meta keys cannot collide with the basket collector's. */
   notes: Object.freeze({

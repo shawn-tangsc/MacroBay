@@ -1,7 +1,7 @@
 /**
- * The macro-market source: the inputs the crypto reading depends on that Binance does not carry —
- * the dollar, gold, the offshore yuan and the stablecoin peg — pulled from a credentialed REST
- * provider because no admitted Binance instrument proxies them.
+ * The macro-market source: the dollar basket, the offshore yuan and the stablecoin peg, pulled from
+ * a credentialed REST provider. Gold is collected separately from Binance (`binanceXauPolicy`); the
+ * ice-basket synthesis remains the dollar fallback behind the licensed DXY series.
  *
  * Two facts shape this policy:
  *

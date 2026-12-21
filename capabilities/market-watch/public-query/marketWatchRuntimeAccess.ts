@@ -2,7 +2,7 @@ import { closeAtUtcDay } from '../cross-asset/closesAtUtcDay'
 import type { createCrossAssetRuntime } from '../cross-asset/crossAssetRuntime'
 import type { createCrossAssetSourceConfiguration } from '../cross-asset/crossAssetSourceConfiguration'
 import type { createCrossAssetStore } from '../cross-asset/crossAssetStore'
-import type { createMacroMarketLive } from '../macro-market/macroMarketLive'
+import type { createBinanceXauLive } from '../macro-market/binanceXauLive'
 import type { createMacroMarketRuntime } from '../macro-market/macroMarketRuntime'
 import type { createMacroMarketStore } from '../macro-market/macroMarketStore'
 
@@ -31,7 +31,7 @@ export type MarketWatchCrossAssetOps = Readonly<{
 export type MarketWatchMacroMarketAccess = Readonly<{
   store: ReturnType<typeof createMacroMarketStore>
   runtime: ReturnType<typeof createMacroMarketRuntime>
-  live: ReturnType<typeof createMacroMarketLive>
+  live: ReturnType<typeof createBinanceXauLive>
 }>
 
 type RuntimeHandle = Readonly<{

@@ -20,7 +20,9 @@ export type RealMarketApiCollectionResult =
       /** Present only when some instrument failed and another still wrote: a partial tick. */
       failures?: readonly RealMarketApiSymbolFailure[] }>
   | Readonly<{ state: 'idle'; credits: 0 }>
-  | Readonly<{ state: 'unavailable'; failureCode: RealMarketApiFailureCode; credits: number }>
+  | Readonly<{ state: 'unavailable'; failureCode: RealMarketApiFailureCode; credits: number
+      /** Still carried when every instrument failed, so a permanent refusal can still notify. */
+      failures?: readonly RealMarketApiSymbolFailure[] }>
 
 function numberNote(store: MacroMarketStore, key: string): number | undefined {
   const raw = store.readNote(key)
@@ -175,8 +177,15 @@ export function createRealMarketApiCollector(deps: Readonly<{
       }
     }
     // Nothing but failures is not a tick: the reader is told the provider's own reason, and no note
-    // claims a run that stored nothing.
-    if (series.length === 0) return fail(failures[0]?.failureCode ?? 'response-invalid', credits)
+    // claims a run that stored nothing. The per-symbol list still travels with the result: the only
+    // instrument can now be the refused one, and a permanent refusal must remain visible to the
+    // notifier rather than disappearing behind the run-level code.
+    if (series.length === 0) {
+      const failureCode = failures[0]?.failureCode ?? 'response-invalid'
+      deps.store.note(realMarketApiPolicy.notes.lastSymbolFailures, failures.map(entry => `${entry.symbolCode}:${entry.failureCode}`).join(','))
+      const result = fail(failureCode, credits)
+      return failures.length === 0 ? result : { ...result, failures: Object.freeze(failures) }
+    }
     const appended = deps.store.append(points)
     if (appended.state === 'invalid-input') return fail('response-invalid', credits)
     // Every tick that read something is written down, including a tick whose other instrument failed:
@@ -200,7 +209,7 @@ export function createRealMarketApiCollector(deps: Readonly<{
   }
 
   /** A failure is recorded as a code — never as a URL, and never as a key — and nothing is written. */
-  function fail(failureCode: RealMarketApiFailureCode, credits: number): RealMarketApiCollectionResult {
+  function fail(failureCode: RealMarketApiFailureCode, credits: number): Extract<RealMarketApiCollectionResult, { state: 'unavailable' }> {
     deps.store.note(realMarketApiPolicy.notes.lastFailureCode, failureCode)
     return { state: 'unavailable', failureCode, credits }
   }

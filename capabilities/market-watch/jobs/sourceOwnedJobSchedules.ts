@@ -14,6 +14,7 @@ import {
 import { crossAssetIndexJobDefinitions } from '../cross-asset/crossAssetIndexJob'
 import { macroMarketJobDefinitions } from '../macro-market/macroMarketJob'
 import { realMarketApiDxyJobDefinitions } from '../macro-market/realMarketApiDxyJob'
+import { binanceXauJobDefinitions } from '../macro-market/binanceXauJob'
 
 export type { SourceOwnedJobDefinition }
 
@@ -29,7 +30,9 @@ export const sourceOwnedJobDefinitions = createSourceOwnedJobDefinitions({
     interval: realMarketApiDxyJobDefinitions(),
     // 纳指真实指数已停采（套餐不含 USTEC）：这里为空，排期表里也就没有它。
     optional: [crossAssetIndexJobDefinitions()]
-  }
+  },
+  'binance-xau-futures': { interval: binanceXauJobDefinitions('futures') },
+  'binance-xau-spot': { interval: binanceXauJobDefinitions('spot') }
 })
 
 /** 反向查：这条排期定义属于哪个源。守卫用例用它把 `listSchedules()` 翻译回源。 */

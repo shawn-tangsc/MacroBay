@@ -8,12 +8,6 @@ import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { realMarketApiPolicy } from '@capabilities/market-watch'
 import { realMarketApiCandleResponse, realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 
-/** The provider's own answer for spot gold, the second instrument the licensed source carries. */
-const goldPriceResponse = Object.freeze({ ...realMarketApiPriceResponse, symbolCode: 'XAUUSD', closePrice: 4180.5 })
-const goldCandleResponse = Object.freeze({
-  data: Object.freeze(realMarketApiCandleResponse.data.map(row => Object.freeze({ ...row, symbolCode: 'XAUUSD', closePrice: 4180.5 })))
-})
-
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
 
@@ -83,15 +77,14 @@ describe('the macro-market runtime', () => {
         : { credentialRef: 'twelve-data-market', enabled: false },
       getCredential: async () => ({ apiKey: `${'ab12'.repeat(16)}` }), now: () => atMs,
       fetchImpl: (async (url: Parameters<typeof fetch>[0]) => response(String(url).includes('/api/v1/candle')
-        ? (new URL(String(url)).searchParams.get('symbolCode') === 'XAUUSD' ? goldCandleResponse : realMarketApiCandleResponse)
-        : (new URL(String(url)).searchParams.get('symbolCode') === 'XAUUSD' ? goldPriceResponse : realMarketApiPriceResponse))) as unknown as typeof fetch,
+        ? realMarketApiCandleResponse : realMarketApiPriceResponse)) as unknown as typeof fetch,
       onError: (error, sourceId) => { errors.push({ message: String(error), sourceId }) }
     })
 
     expect(runtime.handlers.has(REAL_MARKET_API_DXY_COLLECT_JOB_ID)).toBe(true)
     await runtime.handlers.get(REAL_MARKET_API_DXY_COLLECT_JOB_ID)!({ startup: true }, {} as never)
     expect(macro.store.count(realMarketApiPolicy.series.dollarIndex)).toBe(3)
-    expect(macro.store.count(realMarketApiPolicy.series.gold)).toBe(3)
+    expect(macro.store.count('xau-usd')).toBe(0)
     expect(macro.store.count('eur-usd')).toBe(0)
     expect(errors).toHaveLength(0)
     macro.store.close()
@@ -109,9 +102,12 @@ describe('the macro-market runtime', () => {
       onError: (error, sourceId) => { errors.push({ message: String(error), sourceId }) }
     })
 
-    // Both instruments are asked, so a refused tick spends one price request on each of them.
+    // The source now asks only for the real dollar index, so a refused tick spends one price request.
     await expect(macro.runRealMarketApiDxy(Date.UTC(2026, 9, 14, 11, 0), { force: true }))
-      .resolves.toEqual({ state: 'unavailable', failureCode: 'credential-rejected', credits: 2 })
+      .resolves.toEqual({
+        state: 'unavailable', failureCode: 'credential-rejected', credits: 1,
+        failures: [{ symbolCode: 'DXY', failureCode: 'credential-rejected' }]
+      })
     expect(errors).toEqual([{ message: 'Error: realmarketapi-market credential-rejected', sourceId: 'realmarketapi-market' }])
     // The whole message is a code and a symbol: no URL, and so no key, can travel in it.
     expect(JSON.stringify(errors)).not.toContain('apiKey')
