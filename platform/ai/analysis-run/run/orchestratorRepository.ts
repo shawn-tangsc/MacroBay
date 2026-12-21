@@ -1,7 +1,8 @@
 import type { AnalysisIoStore } from '../store/ioStore'
+import type { MarketAnalysisRetentionInput, MarketAnalysisRetentionResult } from '../store/retention'
 import type { AnalysisRun } from '../contracts/analysisRun'
 import type { EvidenceSnapshot } from '../contracts/analysisEvidence'
-import type { AnalysisSummary, Prediction, TimelineEntry } from '../contracts/analysisOutput'
+import type { AnalysisSummary, EventGroup, Prediction, TimelineEntry } from '../contracts/analysisOutput'
 
 /** 领域类型收窄由调用方按能力/产品契约传入；平台默认用通用信封形状。 */
 export type AnalysisOrchestratorRepository<
@@ -9,7 +10,8 @@ export type AnalysisOrchestratorRepository<
   TSnapshot extends EvidenceSnapshot = EvidenceSnapshot,
   TSummary extends AnalysisSummary = AnalysisSummary,
   TPrediction extends Prediction = Prediction,
-  TTimeline extends TimelineEntry = TimelineEntry
+  TTimeline extends TimelineEntry = TimelineEntry,
+  TGroupType extends string = string
 > = Readonly<{
   getRun: (id: string) => TRun | undefined
   /** 每次模型调用一行的原文存档：提示词在调用之前落盘，回答在回来后回填。 */
@@ -24,8 +26,17 @@ export type AnalysisOrchestratorRepository<
   }>
   getSnapshot?: (id: string) => TSnapshot | undefined
   listSnapshots?: (eventGroupId: string) => readonly TSnapshot[]
-  getEventGroup: (id: string) => { id: string; currentSummaryId: string | null } | undefined
+  /**
+   * 事件组整组形状（`eventRefs` / `groupType` 等）：能力按主体读证据组时直接取，不再窄断言。
+   * 领域组类型由调用方用 `TGroupType` 收窄，平台统一端口用默认的 string 开放形状。
+   */
+  getEventGroup: (id: string) => EventGroup<TGroupType> | undefined
   getSummary?: (id: string) => { version: number } | undefined
+  /** 平台 AR 的保留期清理（日跑一次）与失败码落库；窄测试替身可不给。 */
+  retention?: (input: MarketAnalysisRetentionInput) => MarketAnalysisRetentionResult
+  note?: (key: string, value: string) => void
+  /** 账本里「上一条已落地判读」的场景序号（按触发键）；窄替身可不给。 */
+  latestQueuedReadingScenarioIndex?: (triggerKeys: readonly string[]) => number | undefined
   /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
   triggerReasonOf?: (runId: string) => string | undefined
   /**

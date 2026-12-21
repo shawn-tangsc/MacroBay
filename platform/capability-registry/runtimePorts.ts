@@ -21,6 +21,17 @@ export type CapabilityReadPortLookup = Readonly<{
 }>
 
 /**
+ * 平台 AR「按组重新生成」命令的形状（读者重新生成 / 模块信号入队 / 定时盘口共用入口）。
+ * 机制在 `platform/ai/analysis-run/run/requestInitialMarketAnalysis`，产品身份由平台装配注入。
+ */
+export type CapabilityRequestGroupCorrection = (
+  eventGroupId: string,
+  triggerKey?: string,
+  moduleId?: string,
+  retryOfRunId?: string
+) => Promise<{ eventGroupId: string; queued: true; preparing?: true }>
+
+/**
  * 平台给所有能力的统一端口对象（设计 §4.1.20.6 ①）。
  *
  * 能力 manifest 的 `runtime.configure` 指向的公开入口接收这个对象（可按自己用到的字段收窄）；
@@ -32,6 +43,8 @@ export type CapabilityRuntimePorts = Readonly<{
   /** 平台按 productId 解析的产品数据目录。 */
   dataDir: string
   now: () => string
+  /** 平台生成全局唯一的不透明 id（随机 UUID）；能力要前缀时自己拼，不写死产品 id。 */
+  newId: () => string
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
   jobRuntime: JobRuntime
   workerRuntime: ManagedWorkerRuntime
@@ -55,6 +68,11 @@ export type CapabilityRuntimePorts = Readonly<{
   structuredModelInvocation: StructuredModelInvocationService
   /** 平台 AI 分析仓（运行/快照/结论/预测/IO 的读写口）。 */
   analysisRepository: AnalysisOrchestratorRepository
+  /**
+   * 平台 AR 命令口（按组重新生成）：由平台装配用平台 `analysis-run` 接线构造，不在能力里自建。
+   * 缺省＝该装配尚未接分析命令。
+   */
+  analysisCommands?: Readonly<{ requestGroupCorrection: CapabilityRequestGroupCorrection }>
   /** 平台工作记录存储（殿写点/工作记录的唯一写入口与读口）。 */
   workLog: WorkLogStoreCore
   onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[] }>) => void) => () => void
