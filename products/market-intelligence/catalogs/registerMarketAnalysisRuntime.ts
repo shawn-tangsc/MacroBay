@@ -30,7 +30,7 @@ import { analysisFailureNoticeBindings, createAnalysisNoticeDeps, createMarketCa
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt, moduleSignalEvidenceAdapter } from '@capabilities/intelligence'
-import { prepareMarketAnalysisSnapshot } from '../catalogs/analysisSnapshotPreparation'
+import { prepareMarketAnalysisSnapshot } from '@capabilities/briefing'
 import { createRuntimeNewsItemReader } from '@capabilities/intelligence'
 import { createNewsInterpretationGroupEnsurer, createNewsInterpretationEndpoints, ensureBodyOf, toNewsLanguage, itemIdOfEscalationDedupeKey, createRuntimeSignalScanRunner, type NewsBodyEnrichment, type SignalsQueuedNotice } from '@capabilities/intelligence'
 import { newsInterpretationPreparationPorts } from './newsInterpretationPreparationWiring'

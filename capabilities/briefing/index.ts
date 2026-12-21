@@ -287,3 +287,5 @@ export {
   validationResultForLine,
   type HooksPromptFrozen
 } from './analysis/analysisHooksAssembly'
+
+export { prepareMarketAnalysisSnapshot, type EvidenceScope, type PreparationDependencies, type PreparedMarketAnalysisSnapshot } from './analysis/analysisSnapshotPreparation'
