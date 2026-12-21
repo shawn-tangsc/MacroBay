@@ -15,6 +15,7 @@ import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
 import { parseAgentHallAppended } from '@platform/agent-hall/runtime/events'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
@@ -53,12 +54,14 @@ export function HomeLiveMount(props: Readonly<{
 }>): ReactElement {
   const { language, timeZone } = props
   const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
+  const active = usePageActive()
   const [state, setState] = useState<LiveState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const detailRequestRef = useRef(0)
+  const activeRef = useRef(active)
   const itemsRef = useRef<readonly WorkLogListItem[]>([])
   const hiddenItemsRef = useRef<readonly WorkLogListItem[]>([])
   const cursorRef = useRef<number | null>(null)
@@ -110,6 +113,26 @@ export function HomeLiveMount(props: Readonly<{
     setOpenKey(null)
     setDetail(null)
   }, [])
+
+  /**
+   * 页签隐藏期间可能漏掉 `onStream`（或首载时事件先到、状态还是 loading）：
+   * 切回活动页签时重读一次内存流水，当前 screen 会把新行补进终端。
+   */
+  useEffect(() => {
+    const wasActive = activeRef.current
+    activeRef.current = active
+    if (!active || wasActive) return undefined
+    let cancelled = false
+    void ports
+      .stream()
+      .then((lines) => {
+        if (!cancelled) setState((previous) => (previous.status === 'ready' ? { ...previous, lines } : previous))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [active, ports])
 
   useEffect(() => {
     let cancelled = false

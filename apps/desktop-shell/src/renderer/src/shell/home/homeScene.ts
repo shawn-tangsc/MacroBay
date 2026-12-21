@@ -45,6 +45,8 @@ export type HomeSceneEnvironment = Readonly<{
 
 export type HomeSceneHandle = Readonly<{
   destroy: () => void
+  /** 页签切回可见时重新量舞台并重排（隐藏时挂载不按 0×0 定局）。 */
+  relayout: () => void
   /** 数据变化时原地更新：状态词/终端流水/流程与连线；角色结构不变就不重建（自旋角与 startedAt 不归零）。 */
   update: (screen: ResolvedHomeScreen) => void
 }>
@@ -106,43 +108,6 @@ export function mountHomeScene(
       syncGraphPositions(graph, nodes.states)
       syncGraphBlobs(graph, rotCX, rotCY, spinAngle)
       placeSceneLabels({ stage, nodes: nodes.states, floats, graph, rotCX, rotCY, spinAngle })
-    }
-  }
-
-  /** 与设计稿同序：先按窗口判定竖屏，必要时先挂 `is-pscale` 再测量。 */
-  const layout = (): void => {
-    const bounds = stage.getBoundingClientRect()
-    width = bounds.width
-    height = bounds.height
-    const ratio = window.devicePixelRatio || 1
-    canvas.width = Math.round(width * ratio)
-    canvas.height = Math.round(height * ratio)
-    canvas.style.width = `${width}px`
-    canvas.style.height = `${height}px`
-    context?.setTransform(ratio, 0, 0, ratio, 0, 0)
-
-    mode = homeLayoutModeOf(window.innerWidth, window.innerHeight)
-    if (mode === 'portrait') {
-      const scale = Math.max(1, Math.min(width / 780, height / 579))
-      if (scale > 1.001) {
-        stage.style.setProperty('--ps', scale.toFixed(4))
-        stage.classList.add('is-pscale')
-      } else {
-        stage.style.removeProperty('--ps')
-        stage.classList.remove('is-pscale')
-      }
-    } else {
-      stage.style.removeProperty('--ps')
-      stage.classList.remove('is-pscale')
-    }
-
-    const applied = layoutHomeNodes({ nodes: nodes.states, width, height, mode, measure: nodes.measure })
-    rotCX = applied.rotCX
-    rotCY = applied.rotCY
-    applySpinFrame((performance.now() - startedAt) / 1000)
-    if (graph !== null) {
-      graph.width = width
-      graph.height = height
     }
   }
 
@@ -343,7 +308,7 @@ export function mountHomeScene(
   }
 
   const startMotion = (): void => {
-    if (destroyed || reducedMotion) return
+    if (destroyed || reducedMotion || graph === null) return
     if (frameHandle === 0) frameHandle = requestAnimationFrame(tick)
     void runFlows()
   }
@@ -387,24 +352,82 @@ export function mountHomeScene(
     frameHandle = requestAnimationFrame(tick)
   }
 
+  // ---- 布局与图 ----
+  const graphSignatureFor = (next: ResolvedHomeScreen): string =>
+    sceneGraphSignatureOf(next, nodes.states.map((node) => ({ id: node.role.id, online: node.role.status !== 'offline' })))
+  let graphSignature = ''
+  let flowSignature = ''
+  const rebuildGraph = (): void => {
+    graph = buildSceneGraph({ nodes: nodes.states, width, height, screen: currentScreen, random })
+    graph.width = width
+    graph.height = height
+    graphSignature = graphSignatureFor(currentScreen)
+    flowSignature = sceneFlowSignatureOf(currentScreen)
+  }
+
+  /** 与设计稿同序：先按窗口判定竖屏，必要时先挂 `is-pscale` 再测量。 */
+  const layout = (): void => {
+    if (destroyed) return
+    const bounds = stage.getBoundingClientRect()
+    // hidden 页签里的舞台量到 0×0：不要按 0 定局，等可见后的 ResizeObserver / 页签激活再排。
+    if (bounds.width <= 0 || bounds.height <= 0) return
+    width = bounds.width
+    height = bounds.height
+    const ratio = window.devicePixelRatio || 1
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    canvas.style.width = `${width}px`
+    canvas.style.height = `${height}px`
+    context?.setTransform(ratio, 0, 0, ratio, 0, 0)
+
+    mode = homeLayoutModeOf(window.innerWidth, window.innerHeight)
+    if (mode === 'portrait') {
+      const scale = Math.max(1, Math.min(width / 780, height / 579))
+      if (scale > 1.001) {
+        stage.style.setProperty('--ps', scale.toFixed(4))
+        stage.classList.add('is-pscale')
+      } else {
+        stage.style.removeProperty('--ps')
+        stage.classList.remove('is-pscale')
+      }
+    } else {
+      stage.style.removeProperty('--ps')
+      stage.classList.remove('is-pscale')
+    }
+
+    const applied = layoutHomeNodes({ nodes: nodes.states, width, height, mode, measure: nodes.measure })
+    rotCX = applied.rotCX
+    rotCY = applied.rotCY
+    if (graph === null) rebuildGraph()
+    else {
+      graph.width = width
+      graph.height = height
+    }
+    applySpinFrame((performance.now() - startedAt) / 1000)
+    if (reducedMotion) renderStillFrame()
+    else startMotion()
+  }
+
   // ---- 悬停：把标签挪到放大后的头像下方，但不越过舞台底 ----
   installHoverShift(root, stage, abort.signal)
   window.addEventListener('resize', layout, { signal: abort.signal })
   // 系统设置中途变化也要跟着切（不能只读一次初始值）。
   motionQuery?.addEventListener('change', onMotionPreferenceChange)
+  let resizeObserver: ResizeObserver | null = null
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      layout()
+    })
+    resizeObserver.observe(stage)
+  }
 
   layout()
-  graph = buildSceneGraph({ nodes: nodes.states, width, height, screen, random })
-  graph.width = width
-  graph.height = height
-  const graphSignatureFor = (next: ResolvedHomeScreen): string =>
-    sceneGraphSignatureOf(next, nodes.states.map((node) => ({ id: node.role.id, online: node.role.status !== 'offline' })))
-  let graphSignature = graphSignatureFor(screen)
-  let flowSignature = sceneFlowSignatureOf(screen)
   seedTerminal()
   startedAt = performance.now()
-  if (reducedMotion) renderStillFrame()
-  else startMotion()
+  if (graph !== null) {
+    if (reducedMotion) renderStillFrame()
+    else startMotion()
+  }
 
   const update = (next: ResolvedHomeScreen): void => {
     if (destroyed) return
@@ -429,28 +452,34 @@ export function mountHomeScene(
     }
     // 3) 角色上下线与对外连线变了才重建图；重建不动节点、自旋角与 startedAt。
     const nextGraphSignature = graphSignatureFor(next)
-    if (nextGraphSignature !== graphSignature) {
+    if (graph !== null && nextGraphSignature !== graphSignature) {
       graphSignature = nextGraphSignature
       graph = buildSceneGraph({ nodes: nodes.states, width, height, screen: next, random })
       graph.width = width
       graph.height = height
       if (reducedMotion) renderStillFrame()
+    } else if (graph === null) {
+      graphSignature = nextGraphSignature
     }
     // 4) 流程变了：重新起流程循环（自旋循环本身不重启）。
     const nextFlowSignature = sceneFlowSignatureOf(next)
     if (nextFlowSignature !== flowSignature) {
       flowSignature = nextFlowSignature
-      if (!reducedMotion) startMotion()
+      if (graph !== null && !reducedMotion) startMotion()
     }
   }
 
 
   return Object.freeze({
     update,
+    relayout: () => {
+      layout()
+    },
     destroy: () => {
       destroyed = true
       stopMotion()
       motionQuery?.removeEventListener('change', onMotionPreferenceChange)
+      resizeObserver?.disconnect()
       abort.abort()
       nodesLayer.replaceChildren()
       floatsLayer.replaceChildren()

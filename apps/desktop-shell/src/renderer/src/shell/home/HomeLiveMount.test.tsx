@@ -16,6 +16,7 @@ import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
 import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
 import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { HomeLiveMount } from './HomeLiveMount'
@@ -127,10 +128,17 @@ function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
 let container: HTMLDivElement | undefined
 let root: Root | undefined
 
+const rectOf = (width: number, height: number): DOMRect =>
+  ({ x: 0, y: 0, top: 0, left: 0, width, height, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect
+
 beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
+  // happy-dom 没有布局引擎；首页按真实可见舞台尺寸（非 0）挂载。
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mbh-stage') ? rectOf(1024, 768) : rectOf(0, 0)
+  })
 })
 
 afterEach(async () => {
@@ -145,14 +153,12 @@ afterEach(async () => {
   document.body.replaceChildren()
   resetAgentAvatarUrlsForTests()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
-async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
-  await act(async () => {
-    root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
-  })
-  // 首页加载态会等产品渲染层启动模块求值完；轮询到正文或错误态出现（最多 5s）。
-  const deadline = Date.now() + 5000
+async function waitForRoot(): Promise<HTMLDivElement> {
+  // 首页加载态会等产品渲染层启动模块求值完；轮询到正文或错误态出现（本机首次动态加载约 7.5s）。
+  const deadline = Date.now() + 15000
   while (
     container !== undefined &&
     container.querySelector('.mbh-root') === null &&
@@ -164,6 +170,13 @@ async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
     })
   }
   return container!
+}
+
+async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
+  await act(async () => {
+    root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
+  })
+  return waitForRoot()
 }
 
 describe('首页真实模式：三态与数据', () => {
@@ -521,5 +534,40 @@ describe('首页真实模式：三态与数据', () => {
       await new Promise((resolve) => setTimeout(resolve, 40))
     })
     expect(`${node.style.left}/${node.style.top}`).not.toBe(afterUpdates)
+  })
+
+  it('隐藏期间漏掉 onStream：切回活动页签重读 stream，把新流水补进终端', async () => {
+    let lines: readonly HallLine[] = [{ seq: 1, at: T, text: 'line-before' }]
+    const fake = fakeLive({
+      stream: async () => {
+        fake.calls.push({ method: 'stream' })
+        return lines
+      }
+    })
+    await act(async () => {
+      root?.render(createElement(PageActivationProvider, {
+        active: false,
+        children: createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports: fake.ports })
+      }))
+    })
+    const dom = await waitForRoot()
+    expect(dom.textContent).toContain('line-before')
+    const streamCallsBefore = fake.calls.filter((call) => call.method === 'stream').length
+
+    // 隐藏期间缓冲里多了新行，但 onStream 没有送达（模拟隐藏期漏事件）。
+    lines = [{ seq: 1, at: T, text: 'line-before' }, { seq: 2, at: T, text: 'line-after' }]
+    await act(async () => {
+      root?.render(createElement(PageActivationProvider, {
+        active: true,
+        children: createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports: fake.ports })
+      }))
+    })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls.filter((call) => call.method === 'stream').length).toBeGreaterThan(streamCallsBefore)
+    expect(dom.textContent).toContain('line-after')
   })
 })

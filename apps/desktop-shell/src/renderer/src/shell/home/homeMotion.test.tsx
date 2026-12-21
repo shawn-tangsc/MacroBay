@@ -53,10 +53,17 @@ function stubMotionPreference(initialMatches: boolean) {
 let container: HTMLDivElement | undefined
 let root: Root | undefined
 
+const rectOf = (width: number, height: number): DOMRect =>
+  ({ x: 0, y: 0, top: 0, left: 0, width, height, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect
+
 beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
+  // happy-dom 没有布局引擎；首页按真实可见舞台尺寸（非 0）挂载。
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mbh-stage') ? rectOf(1024, 768) : rectOf(0, 0)
+  })
 })
 
 afterEach(async () => {

@@ -10,6 +10,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { HomeHeaderStatusProvider } from '@platform/home/headerStatusSlot'
 import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 import { StateView } from '@platform/ui/components/state'
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { Button } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -116,6 +117,7 @@ export function HomePage({
   headerActions
 }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
+  const active = usePageActive()
   // 角色与岗位只列各能力的岗位（member）；固定角色（中枢/对外频道）只在舞台里出现，不在这一栏占卡。
   const roleCards = screen.roles.filter((role) => role.kind === 'member')
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -203,6 +205,11 @@ export function HomePage({
   useEffect(() => {
     sceneRef.current?.update(screen)
   }, [screen])
+
+  useEffect(() => {
+    if (!active) return
+    sceneRef.current?.relayout()
+  }, [active])
 
   return (
     <div className="mbh-root" ref={rootRef}>
