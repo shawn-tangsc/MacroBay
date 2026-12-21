@@ -40,6 +40,7 @@ import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { DataSourcesReadPorts } from '@capabilities/data-sources'
 import { setMarketDivergenceToolReader } from '../tools/marketDivergenceTool'
 import { setCrossAssetSnapshotToolPort } from '../tools/crossAssetSnapshotTool'
+import { setDashboardFeedStatusToolReader } from '../tools/dashboardFeedStatusTool'
 import { createPriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import { setPriceCandlesToolAccess } from '../tools/priceCandlesTool'
 import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
@@ -119,6 +120,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     configureMarketWatchSignalProducers(undefined)
     setMarketDivergenceToolReader(undefined)
     setCrossAssetSnapshotToolPort(undefined)
+    setDashboardFeedStatusToolReader(undefined)
     setPriceCandlesToolAccess(undefined)
     resetMarketWatchIpcRegistration()
     return
@@ -172,6 +174,7 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   configureMarketWatchReadPortLookup(readPorts)
   configureMarketWatchSignalProducers(wired.signalProducers)
   setMarketDivergenceToolReader(input => queryMarketDivergenceFromReadPorts(readPorts, input as Readonly<{ asOf: string }>))
+  setDashboardFeedStatusToolReader(() => wired.dashboardFeedStatus.status())
   setCrossAssetSnapshotToolPort({
     queryCrossAssetSnapshot: input => wired.queryCrossAssetSnapshot(input),
     readConfiguration: async () => {

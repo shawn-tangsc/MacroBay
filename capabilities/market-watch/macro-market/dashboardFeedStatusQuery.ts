@@ -4,6 +4,8 @@ import {
   type DashboardFeedSourceSymbolFailure
 } from '../contracts/dashboardFeedStatusContracts'
 
+type SourceHealthReading = Readonly<{ lastSuccessAt?: string; lastFailureAt?: string }>
+
 /**
  * Reads, per source, the four facts the dashboard's 来源状态 strip may not invent: the switch, the
  * credential, the last successful collection, and the last *terminal* failure code.
@@ -22,9 +24,17 @@ export function createDashboardFeedStatusQuery(deps: Readonly<{
   hasCredential: (credentialRef: string) => Promise<boolean>
   readNote: (key: string) => string | undefined
   /** The generic collector's own health, for a source that keeps no outcome notes (FRED). */
-  readHealth?: (sourceId: DashboardFeedSourceId) => Readonly<{ lastSuccessAt?: string; lastFailureAt?: string }> | undefined
+  readHealth?: (sourceId: DashboardFeedSourceId) => SourceHealthReading | Promise<SourceHealthReading | undefined> | undefined
+  /**
+   * 统一端口下的批量健康读口：一次 `status()` 只取一次（各源最近成功时刻）。
+   * 产品侧旧路径仍用逐源 `readHealth`；两者同时存在时批量结果优先。
+   */
+  readHealthAll?: () => Readonly<Record<string, SourceHealthReading>> | Promise<Readonly<Record<string, SourceHealthReading>> | undefined> | undefined
 }>) {
-  async function sourceStatus(sourceId: DashboardFeedSourceId): Promise<DashboardFeedSourceStatus> {
+  async function sourceStatus(
+    sourceId: DashboardFeedSourceId,
+    healthById?: Readonly<Record<string, SourceHealthReading>>
+  ): Promise<DashboardFeedSourceStatus> {
     let enabled = false
     let hasCredential = false
     try {
@@ -45,7 +55,7 @@ export function createDashboardFeedStatusQuery(deps: Readonly<{
     try {
       failureCode = failureCodeOf(notes)
       symbolFailures = symbolFailuresOf(notes)
-      lastSuccessAtMs = lastSuccessAtMsOf(notes) ?? healthSuccessMs(sourceId)
+      lastSuccessAtMs = lastSuccessAtMsOf(notes) ?? await healthSuccessMs(sourceId, healthById)
     } catch {
       failureCode = undefined
       symbolFailures = undefined
@@ -100,9 +110,13 @@ export function createDashboardFeedStatusQuery(deps: Readonly<{
     return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined
   }
 
-  function healthSuccessMs(sourceId: DashboardFeedSourceId): number | undefined {
+  async function healthSuccessMs(
+    sourceId: DashboardFeedSourceId,
+    healthById?: Readonly<Record<string, SourceHealthReading>>
+  ): Promise<number | undefined> {
     try {
-      const at = deps.readHealth?.(sourceId)?.lastSuccessAt
+      const health = healthById?.[sourceId] ?? (deps.readHealth === undefined ? undefined : await deps.readHealth(sourceId))
+      const at = health?.lastSuccessAt
       const parsed = at === undefined ? Number.NaN : Date.parse(at)
       return Number.isFinite(parsed) ? parsed : undefined
     } catch { return undefined }
@@ -110,8 +124,12 @@ export function createDashboardFeedStatusQuery(deps: Readonly<{
 
   /** One source's readiness; a thrown read collapses to "not enabled, not keyed" rather than failing all. */
   async function status(): Promise<readonly DashboardFeedSourceStatus[]> {
+    let healthById: Readonly<Record<string, SourceHealthReading>> | undefined
+    if (deps.readHealthAll !== undefined) {
+      try { healthById = await deps.readHealthAll() } catch { healthById = undefined }
+    }
     const sources: DashboardFeedSourceStatus[] = []
-    for (const sourceId of dashboardFeedStatusPublicPolicy.sourceIds) sources.push(await sourceStatus(sourceId))
+    for (const sourceId of dashboardFeedStatusPublicPolicy.sourceIds) sources.push(await sourceStatus(sourceId, healthById))
     return Object.freeze(sources)
   }
 

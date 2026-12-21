@@ -8,6 +8,7 @@ type Fakes = Readonly<{
   credentials?: Readonly<Record<string, boolean>>
   notes?: Readonly<Record<string, string>>
   health?: Readonly<Record<string, Readonly<{ lastSuccessAt?: string; lastFailureAt?: string }>>>
+  healthAll?: Readonly<Record<string, Readonly<{ lastSuccessAt?: string; lastFailureAt?: string }>>>
   throwOn?: string
   throwOnNote?: string
 }>
@@ -23,7 +24,8 @@ function query(fakes: Fakes = {}) {
       if (fakes.throwOnNote === key) throw new Error('notes-unavailable')
       return fakes.notes?.[key]
     },
-    readHealth: sourceId => fakes.health?.[sourceId] ?? {}
+    readHealth: sourceId => fakes.health?.[sourceId] ?? {},
+    ...(fakes.healthAll === undefined ? {} : { readHealthAll: async () => fakes.healthAll })
   })
 }
 
@@ -87,6 +89,35 @@ describe('dashboard feed status query', () => {
     }).status()
     expect(status.find(source => source.sourceId === 'twelve-data-market')?.lastSuccessAtMs).toBe(1_700_000_000_000)
     expect(status.find(source => source.sourceId === 'fred-rates-liquidity')?.lastSuccessAtMs).toBe(Date.parse('2026-09-14T12:00:00.000Z'))
+  })
+
+  it('reads the unified source-health batch once per status call and uses FRED\'s latest success', async () => {
+    let calls = 0
+    const batch = createDashboardFeedStatusQuery({
+      resolveProfile: async () => ({ enabled: true, credentialRef: null }),
+      hasCredential: async () => false,
+      readNote: () => undefined,
+      readHealthAll: async () => {
+        calls += 1
+        return { 'fred-rates-liquidity': { lastSuccessAt: '2026-09-14T12:00:00.000Z' } }
+      }
+    })
+    const status = await batch.status()
+    expect(calls).toBe(1)
+    expect(status.find(source => source.sourceId === 'fred-rates-liquidity')?.lastSuccessAtMs)
+      .toBe(Date.parse('2026-09-14T12:00:00.000Z'))
+  })
+
+  it('keeps every source readable when the batch health read fails', async () => {
+    const batch = createDashboardFeedStatusQuery({
+      resolveProfile: async () => ({ enabled: true, credentialRef: null }),
+      hasCredential: async () => false,
+      readNote: () => undefined,
+      readHealthAll: async () => { throw new Error('health unavailable') }
+    })
+    const status = await batch.status()
+    expect(status.map(source => source.sourceId)).toEqual([...dashboardFeedStatusPublicPolicy.sourceIds])
+    expect(status.find(source => source.sourceId === 'fred-rates-liquidity')?.lastSuccessAtMs).toBeUndefined()
   })
 
   it('collapses one unreadable source to "not enabled, not keyed" without failing its neighbours', async () => {

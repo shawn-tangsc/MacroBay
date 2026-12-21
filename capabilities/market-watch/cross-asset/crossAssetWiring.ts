@@ -82,6 +82,13 @@ type CrossAssetDataSourceReadPort = Readonly<{
   sourceCredentials?: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
 }>
 
+/** intelligence 读口提供的来源健康（`getSourceHealth`）；只取本能力需要的两个时间戳。 */
+type IntelligenceSourceHealthReadPort = Readonly<{
+  getSourceHealth?: (input: Readonly<{ asOf: string }>) => Promise<unknown>
+}>
+
+type SourceHealthReading = Readonly<{ lastSuccessAt?: string; lastFailureAt?: string }>
+
 type CrossAssetWiringLegacyServices = CrossAssetWiringModule & Readonly<{
   crossAssetProfiles: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
   requestGovernanceQueue: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
@@ -454,13 +461,15 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     now: Date.now,
     live: macroMarketLive.snapshot
   })
+  const readHealthAll = sourceHealthReaderOf(input)
   const dashboardFeedStatus = createDashboardFeedStatusQuery({
     resolveProfile: sourceId => resolveProfile(sourceId) as never,
     hasCredential: async credentialRef => {
       const credential = await getCredential(credentialRef)
       return Boolean(credential && typeof credential === 'object' && 'apiKey' in credential && credential.apiKey)
     },
-    readNote: key => macroMarketStore.readNote(key)
+    readNote: key => macroMarketStore.readNote(key),
+    ...(readHealthAll === undefined ? {} : { readHealthAll })
   })
   const queryCrossAssetSnapshot = async (
     queryInput: Readonly<{ range: '1h' | '24h' | '7d'; asOf: string; knowledgeAt: string }>
@@ -501,5 +510,40 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     queryCrossAssetSnapshot,
     getCrossAssetQueryFailure: (): string | null => readCrossAssetFailure(),
     dispose
+  }
+}
+
+/**
+ * 统一端口下各源的最近成功/失败时刻：跨能力只走 intelligence 读口（`getSourceHealth`），
+ * 取不到该能力读口或答案形状不合法时返回 undefined，由 `dashboardFeedStatus` 走既有「读不到不编造」。
+ */
+function sourceHealthReaderOf(
+  input: CrossAssetCapabilityPorts
+): (() => Promise<Readonly<Record<string, SourceHealthReading>> | undefined>) | undefined {
+  const intelligence = input.readPorts.get<IntelligenceSourceHealthReadPort>('intelligence')
+  const getSourceHealth = intelligence?.getSourceHealth
+  if (typeof getSourceHealth !== 'function') return undefined
+  return async () => {
+    const result = await getSourceHealth({ asOf: input.now() })
+    const data = result !== null && typeof result === 'object' && 'data' in result
+      ? (result as Readonly<{ data?: unknown }>).data
+      : undefined
+    const sources = data !== null && data !== undefined && typeof data === 'object' && 'sources' in data
+      ? (data as Readonly<{ sources?: unknown }>).sources
+      : undefined
+    if (!Array.isArray(sources)) return undefined
+    const readings: Record<string, SourceHealthReading> = {}
+    for (const entry of sources) {
+      if (entry === null || typeof entry !== 'object') continue
+      const sourceId = (entry as Readonly<{ sourceId?: unknown }>).sourceId
+      if (typeof sourceId !== 'string') continue
+      const lastSuccessAt = (entry as Readonly<{ latestSuccessAt?: unknown }>).latestSuccessAt
+      const lastFailureAt = (entry as Readonly<{ latestFailureAt?: unknown }>).latestFailureAt
+      readings[sourceId] = {
+        ...(typeof lastSuccessAt === 'string' ? { lastSuccessAt } : {}),
+        ...(typeof lastFailureAt === 'string' ? { lastFailureAt } : {})
+      }
+    }
+    return readings
   }
 }

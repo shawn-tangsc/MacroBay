@@ -48,7 +48,7 @@ export const dashboardFeedStatusTool: CapabilityToolDeclaration = Object.freeze(
 
 let boundReader: (() => Promise<readonly DashboardFeedSourceStatus[]>) | undefined
 
-/** 产品装配处的晚绑定读口：来源状态查询由看板模块注入。 */
+/** 能力统一运行时的晚绑定读口：`configureMarketWatchRuntime` 建好 dashboardFeedStatus 后绑定。 */
 export function setDashboardFeedStatusToolReader(
   reader: (() => Promise<readonly DashboardFeedSourceStatus[]>) | undefined
 ): void {

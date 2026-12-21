@@ -53,7 +53,8 @@
   `getNetworkSettings` / `createPlatformWebSocket` / `getTimeZone` / `ipc.register` / `notifications.submit` /
   `analysisRepository` / `analysisCommands?.requestGroupCorrection` / `log`；
 - 跨能力读口只走 `ports.readPorts.get(...)`：`data-sources`（源档案 / 凭据 / 请求治理队列）、
-  `briefing`（`installBriefBackfill`）、`event-watch`（日历月查询）；`marketWatchReadPorts` 作为本包
+  `briefing`（`installBriefBackfill`）、`event-watch`（日历月查询）、`intelligence`（看板来源状态的
+  FRED 健康经 `getSourceHealth` 批量读取）；`marketWatchReadPorts` 作为本包
   `readPorts` 导出，供别的能力经 `ports.readPorts.get('market-watch')` 取（含 `queryModuleSignals`
   与 `retentionStores`）；
 - 自建：`macro-market.sqlite` store / runtime / live / snapshot / dashboard 来源状态；cross-asset store /

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { configureMarketWatchRuntime } from '../analysis/marketStateSnapshot'
 import { unifiedRuntimePorts } from '../analysis/__fixtures__/unifiedRuntimePorts'
 import { handleGetCrossAssetSnapshot } from './crossAssetSnapshotTool'
+import { handleGetDashboardFeedStatus } from './dashboardFeedStatusTool'
 import { handleGetMarketDivergence } from './marketDivergenceTool'
 import { handleGetPriceCandles } from './priceCandlesTool'
 
@@ -63,5 +64,34 @@ describe('market-watch unified runtime tool binding', () => {
     const snapshot = await handleGetCrossAssetSnapshot({ range: '1h' }) as Record<string, unknown>
     expect(snapshot.reason).not.toBe('not-wired')
     expect(snapshot.interface).toMatchObject({ state: expect.not.stringMatching(/^unknown$/) })
+  })
+
+  it('binds the dashboard feed status tool and reads source health from the intelligence read port', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'market-watch-feed-status-'))
+    tempDirs.push(dataDir)
+    const getSourceHealth = vi.fn(async () => ({
+      data: {
+        sources: [
+          { sourceId: 'fred-rates-liquidity', latestSuccessAt: '2026-12-20T12:00:00.000Z', latestFailureAt: '2026-12-19T12:00:00.000Z' }
+        ]
+      },
+      evidenceRefs: []
+    }))
+    configureMarketWatchRuntime(unifiedRuntimePorts({
+      dataDir,
+      asOf: AS_OF,
+      readPorts: capabilityId => capabilityId === 'intelligence' ? { getSourceHealth } : undefined
+    }))
+
+    const result = await handleGetDashboardFeedStatus() as {
+      state: string
+      feeds: readonly { sourceId: string; lastSuccessAtMs?: number }[]
+    }
+    expect(result.state).toBe('available')
+    expect(getSourceHealth).toHaveBeenCalledTimes(1)
+    expect(getSourceHealth).toHaveBeenCalledWith({ asOf: AS_OF })
+    expect(result.feeds.find(feed => feed.sourceId === 'fred-rates-liquidity')?.lastSuccessAtMs)
+      .toBe(Date.parse('2026-12-20T12:00:00.000Z'))
+    expect(await handleGetDashboardFeedStatus()).not.toMatchObject({ state: 'unavailable' })
   })
 })
