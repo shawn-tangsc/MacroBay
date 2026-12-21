@@ -8,9 +8,7 @@ import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 const WRITE_CAPABILITY_IDS = [
   'configure_intelligence_source',
   'operate_intelligence_source',
-  'operate_macro_calendar',
-  'configure_translation',
-  'configure_cross_asset_interface'
+  'configure_translation'
 ] as const
 
 const HANDOFF_CAPABILITY_ID = 'request_source_credential'
@@ -32,13 +30,13 @@ function validate(capabilityId: string, input: unknown) {
 }
 
 describe('write capability catalog', () => {
-  it('adds five write tools and one handoff to the read surface', () => {
-    expect(intelligenceAgentCapabilities).toHaveLength(27)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
+  it('adds three write tools and one handoff to the read surface', () => {
+    expect(intelligenceAgentCapabilities).toHaveLength(6)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(3)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
-    // 20 条只读工具留在产品 catalog；另 15 个只读工具已改由能力 manifest 声明（方案 A），见 capabilityToolCatalog。
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(20)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
+    // 2 条只读工具留在产品 catalog；其余只读/发现/写工具改由能力 manifest 声明（方案 A），见 capabilityToolCatalog。
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(2)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(0)
     expect(intelligenceAgentCapabilities.map((capability) => capability.id)).toEqual(
       expect.arrayContaining([...WRITE_CAPABILITY_IDS, HANDOFF_CAPABILITY_ID])
     )
@@ -48,9 +46,7 @@ describe('write capability catalog', () => {
     const domainOf = (id: string) => capabilityById.get(id)?.domain
     expect(domainOf('configure_intelligence_source')).toBe('source-config')
     expect(domainOf('operate_intelligence_source')).toBe('operations')
-    expect(domainOf('operate_macro_calendar')).toBe('calendar')
     expect(domainOf('configure_translation')).toBe('translation')
-    expect(domainOf('configure_cross_asset_interface')).toBe('cross-asset')
     expect(domainOf(HANDOFF_CAPABILITY_ID)).toBe('source-config')
   })
 
@@ -139,17 +135,7 @@ describe('write capability catalog', () => {
       ['configure_intelligence_source', 'set-enabled', 'sourceId'],
       ['operate_intelligence_source', 'run-now', 'sourceId'],
       ['operate_intelligence_source', 'test-connection', 'sourceId'],
-      ['operate_intelligence_source', 'retry-assessment', 'itemId'],
-      ['operate_macro_calendar', 'save-provider-profile', 'providerId'],
-      ['operate_macro_calendar', 'run-provider-now', 'providerId'],
-      ['operate_macro_calendar', 'test-provider-connection', 'providerId'],
-      ['operate_macro_calendar', 'set-release-time', 'eventKey'],
-      ['operate_macro_calendar', 'clear-release-time', 'eventKey'],
-      ['operate_macro_calendar', 'refresh-bls-employment', 'eventKey'],
-      ['operate_macro_calendar', 'refresh-fed-fomc', 'eventKey'],
-      ['configure_cross_asset_interface', 'renew', 'leaseId'],
-      ['configure_cross_asset_interface', 'release', 'leaseId'],
-      ['configure_cross_asset_interface', 'refresh', 'leaseId']
+      ['operate_intelligence_source', 'retry-assessment', 'itemId']
     ]
 
     for (const [capabilityId, action, identifier] of identifierActions) {
@@ -172,59 +158,15 @@ describe('write capability catalog', () => {
     ).toEqual({ ok: true })
   })
 
-  it('requires acknowledgeOverwrite for the calendar refresh actions and rejects model-supplied confirmed', () => {
-    expect(
-      validate('operate_macro_calendar', {
-        action: 'refresh-bls-employment',
-        eventKey: 'US.NONFARM_PAYROLLS.RELEASE.2026-M09'
-      })
-    ).toMatchObject({ ok: false, code: 'missing-property' })
-
-    expect(
-      validate('operate_macro_calendar', {
-        action: 'refresh-fed-fomc',
-        eventKey: 'US.FOMC.2026-09-16'
-      })
-    ).toMatchObject({ ok: false, code: 'missing-property' })
-
-    expect(
-      validate('operate_macro_calendar', {
-        action: 'refresh-bls-employment',
-        eventKey: 'US.NONFARM_PAYROLLS.RELEASE.2026-M09',
-        acknowledgeOverwrite: true,
-        confirmed: true
-      })
-    ).toMatchObject({ ok: false, code: 'unexpected-property' })
-
-    expect(
-      validate('operate_macro_calendar', {
-        action: 'refresh-bls-employment',
-        eventKey: 'US.NONFARM_PAYROLLS.RELEASE.2026-M09',
-        acknowledgeOverwrite: true
-      })
-    ).toEqual({ ok: true })
-  })
-
   it('accepts every declared write action with its own fields', () => {
     const samples: ReadonlyArray<readonly [string, unknown]> = [
       ['configure_intelligence_source', { action: 'set-enabled', sourceId: 'coingecko-trending', enabled: true }],
       ['operate_intelligence_source', { action: 'run-now', sourceId: 'coingecko-trending' }],
       ['operate_intelligence_source', { action: 'test-connection', sourceId: 'coingecko-trending' }],
       ['operate_intelligence_source', { action: 'retry-assessment', itemId: 'item-1' }],
-      ['operate_macro_calendar', { action: 'save-provider-profile', providerId: 'macro-calendar-fed', enabled: true }],
-      ['operate_macro_calendar', { action: 'set-release-time', eventKey: 'US.CPI.RELEASE.2026-M09', scheduledAt: '2026-09-10T12:30:00.000Z', scheduledDate: '2026-09-10' }],
-      ['operate_macro_calendar', { action: 'clear-release-time', eventKey: 'US.CPI.RELEASE.2026-M09' }],
-      ['operate_macro_calendar', { action: 'run-provider-now', providerId: 'macro-calendar-fed' }],
-      ['operate_macro_calendar', { action: 'test-provider-connection', providerId: 'macro-calendar-fed' }],
-      ['operate_macro_calendar', { action: 'sync-bls-schedule', year: '2026' }],
-      ['operate_macro_calendar', { action: 'preview-manual-ics', body: 'BEGIN:VCALENDAR', truncated: false }],
-      ['operate_macro_calendar', { action: 'import-manual-ics', body: 'BEGIN:VCALENDAR', truncated: false }],
       ['configure_translation', { action: 'save-settings', autoTranslateEnabled: true, targetLocale: 'zh-CN' }],
       ['configure_translation', { action: 'queue-missing', itemIds: ['item-1'] }],
-      ['configure_translation', { action: 'retry-failed', targetLocale: 'en-US' }],
-      ['configure_cross_asset_interface', { action: 'acquire' }],
-      ['configure_cross_asset_interface', { action: 'renew', leaseId: 'lease-1' }],
-      ['configure_cross_asset_interface', { action: 'test-interface' }]
+      ['configure_translation', { action: 'retry-failed', targetLocale: 'en-US' }]
     ]
 
     for (const [capabilityId, input] of samples) {

@@ -360,7 +360,8 @@ describe('market analysis data-access matrix', () => {
     })
 
     expect(manifestToolNames).toEqual(intelligenceAgentCapabilities.map(capability => capability.id))
-    expect(manifestToolNames).toContain('get_market_analysis_context')
+    expect(manifestToolNames).not.toContain('get_market_analysis_context')
+    expect(capabilityTools.some(tool => tool.toolName === 'get_market_analysis_context')).toBe(true)
     // explain_figure 由能力 manifest 声明、经 capabilityTools 注册，不再出现在产品旧目录里。
     expect(manifestToolNames).not.toContain('explain_figure')
     expect(manifestToolNames).not.toEqual(expect.arrayContaining([
@@ -416,8 +417,10 @@ describe('market analysis data-access matrix', () => {
      * 工具、技能、工作流都能在 manifest 自己的清单里找到。加一个智能体不用改这里，挂错一个立刻红。
      */
     const agents = new Map(marketIntelligenceProductManifest.agents.map(agent => [agent.id, agent]))
+    // C3b-2 后产品级默认助手只留身份（`productAgents.ts`）；技能与工具挂在能力注册表。
     expect(agents.get('crypto-market-analyst')).toMatchObject({
-      skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1']
+      title: '数字货币市场解读员',
+      isDefault: true
     })
     // C3b-2：4 条退役/残留声明已从产品 manifest 撤掉，只留产品级 crypto-market-analyst。
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor', 'calendar-evidence-scout']) {

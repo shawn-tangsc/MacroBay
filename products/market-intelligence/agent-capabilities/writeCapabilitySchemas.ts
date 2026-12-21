@@ -1,6 +1,5 @@
 import type { CapabilityActionRules } from '@platform/ai/product-tools/strictInputGuard'
 import { intelligenceSourceWriteActionRules } from '@capabilities/intelligence'
-import { calendarWriteActionRules } from '@capabilities/event-watch'
 
 /**
  * Input and output schemas for the write surface (design 152 §4–§5).
@@ -38,20 +37,6 @@ const translationOutputSchema = {
   }
 } as const
 
-const crossAssetOutputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: [...auditRequired],
-  properties: {
-    state: { type: 'string' },
-    leaseId: { type: 'string' },
-    expiresAt: { type: 'number' },
-    assets: { type: 'object' },
-    testedAt: { type: 'number' },
-    ...auditProperties
-  }
-} as const
-
 export const configureTranslationInputSchema = {
   type: 'object',
   additionalProperties: false,
@@ -78,16 +63,6 @@ export const configureTranslationInputSchema = {
         limit: { type: 'integer', minimum: 1, maximum: 500 }
       }
     }
-  }
-} as const
-
-export const configureCrossAssetInterfaceInputSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['action'],
-  properties: {
-    action: actionSchema(['acquire', 'renew', 'release', 'refresh', 'test-interface', 'cancel-test']),
-    leaseId: { type: 'string', 'x-maxStringLength': 128 }
   }
 } as const
 
@@ -121,7 +96,6 @@ export const requestSourceCredentialOutputSchema = {
 } as const
 
 export const configureTranslationOutputSchema = translationOutputSchema
-export const configureCrossAssetInterfaceOutputSchema = crossAssetOutputSchema
 
 /**
  * The action-to-field contract for every write tool (design 152 §7 step 9).
@@ -133,7 +107,6 @@ export const configureCrossAssetInterfaceOutputSchema = crossAssetOutputSchema
  */
 export const intelligenceWriteActionRules: Readonly<Record<string, CapabilityActionRules>> = {
   ...intelligenceSourceWriteActionRules,
-  ...calendarWriteActionRules,
   configure_translation: {
     'save-settings': {
       fields: [
@@ -157,13 +130,5 @@ export const intelligenceWriteActionRules: Readonly<Record<string, CapabilityAct
     },
     'queue-missing': ['itemIds', 'clusterIds', 'filters', 'targetLocale'],
     'retry-failed': ['itemIds', 'clusterIds', 'filters', 'targetLocale']
-  },
-  configure_cross_asset_interface: {
-    acquire: [],
-    renew: { fields: ['leaseId'], required: ['leaseId'] },
-    release: { fields: ['leaseId'], required: ['leaseId'] },
-    refresh: { fields: ['leaseId'], required: ['leaseId'] },
-    'test-interface': [],
-    'cancel-test': []
   }
 }

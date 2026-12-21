@@ -26,7 +26,7 @@ describe('catalog → manifest derivation', () => {
       expect(registrations[index].requiresApproval, capability.id).toBe(readOnly ? 'never' : 'always')
       expect(registrations[index].timeoutMs, capability.id).toBe(capability.timeoutMs)
     }
-    expect(registrations.filter((registration) => registration.readOnly === false)).toHaveLength(6)
+    expect(registrations.filter((registration) => registration.readOnly === false)).toHaveLength(4)
   })
 
   it('passes timeout, output cap, and schemas through unchanged', () => {
@@ -52,9 +52,7 @@ describe('catalog → manifest derivation', () => {
     expect(writes.map((registration) => registration.toolName)).toEqual([
       'configure_intelligence_source',
       'operate_intelligence_source',
-      'operate_macro_calendar',
       'configure_translation',
-      'configure_cross_asset_interface',
       'request_source_credential'
     ])
     for (const write of writes) {

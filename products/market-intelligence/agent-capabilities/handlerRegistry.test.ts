@@ -44,52 +44,6 @@ describe('intelligence agent handler registry', () => {
     }
   })
 
-  it('rejects unknown input before the handler can touch a service', async () => {
-    const registrations = registerAll()
-    const operations = registrations.get('market-intelligence.get-operations-health')
-    expect(operations).toBeDefined()
-
-    const error = await operations!.handle({ surprise: true }, context).catch((caught: unknown) => caught)
-    expect(error).toBeInstanceOf(ProductToolGuardError)
-    expect((error as ProductToolGuardError).code).toBe('unexpected-property')
-
-    const analysis = registrations.get('market-intelligence.get-market-analysis-context')
-    const mismatch = await analysis!.handle({ eventGroupId: 'group-1', asOf: 1 }, context).catch((caught: unknown) => caught)
-    expect(mismatch).toBeInstanceOf(ProductToolGuardError)
-    expect((mismatch as ProductToolGuardError).code).toBe('type-mismatch')
-  })
-
-  it('derives the discovery answer from the catalog and localizes titles', async () => {
-    const registrations = registerAll(async () => 'en-US')
-    const discovery = registrations.get('market-intelligence.describe-intelligence-capabilities')
-
-    const result = (await discovery!.handle({ domain: 'operations' }, context)) as {
-      state: string
-      domains: Array<{ domain: string; capabilities: Array<{ id: string; title: string; requiredFields: string[] }> }>
-    }
-
-    expect(result.state).toBe('available')
-    expect(result.domains).toHaveLength(1)
-    expect(result.domains[0].domain).toBe('operations')
-    expect(result.domains[0].capabilities.map((capability) => capability.id)).toEqual([
-      'get_operations_health',
-      'describe_intelligence_capabilities',
-      'operate_intelligence_source',
-      'get_dashboard_feed_status'
-    ])
-    expect(result.domains[0].capabilities[0].title).toBe('Operations health')
-    expect(result.domains[0].capabilities[0].requiredFields).toEqual([])
-  })
-
-  it('rejects an unsupported discovery domain through the input guard', async () => {
-    const registrations = registerAll()
-    const discovery = registrations.get('market-intelligence.describe-intelligence-capabilities')
-
-    const error = await discovery!.handle({ domain: 'nope' }, context).catch((caught: unknown) => caught)
-    expect(error).toBeInstanceOf(ProductToolGuardError)
-    expect((error as ProductToolGuardError).code).toBe('invalid-enum')
-  })
-
   it('refuses a capability that does not declare a handlerId', () => {
     expect(() => assertCapabilityRegistration({ id: 'unbound', handlerId: '' })).toThrow(
       /no handlerId/

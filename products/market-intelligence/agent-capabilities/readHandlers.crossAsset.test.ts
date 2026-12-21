@@ -1,54 +1,35 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { JobRuntime } from '@platform/jobs'
-
-import { handleGetCrossAssetSnapshot } from './readHandlers'
-
-/** The composition root builds the module once; the handler reads the instance from its deps. */
-let injectedModule: unknown
-const injectModule = (value: unknown) => { injectedModule = value }
-
+import {
+  handleGetCrossAssetSnapshot,
+  setCrossAssetSnapshotToolPort,
+  type CrossAssetSnapshotToolPort
+} from '@capabilities/market-watch'
 
 const snapshot = { range: '24h' as const, mode: 'current' as const }
 
-function deps(input: {
+function port(input: {
   configuration: { state: 'configured' | 'default'; enabled: boolean } | { state: 'unknown' }
   lease: 'none' | 'active' | 'expired' | 'unknown'
   snapshot?: unknown
-}) {
+}): CrossAssetSnapshotToolPort {
   return {
-    jobRuntime: {} as JobRuntime,
-    // Read lazily: these deps objects are built once, while each case injects its own module.
-    get intelligenceModule() { return injectedModule as never },
-    getAppLanguage: async () => 'zh-CN' as const,
-    macroCalendarOps: {} as never,
-    crossAssetOps: {
-      readConfiguration: async () => input.configuration,
-      readLeaseState: async () => input.lease
-    } as never
+    queryCrossAssetSnapshot: vi.fn(async () => input.snapshot),
+    readConfiguration: async () =>
+      input.configuration.state === 'unknown'
+        ? { ...input.configuration, enabled: null }
+        : input.configuration,
+    readLeaseState: async () => input.lease
   }
 }
 
-beforeEach(() => {
-  injectedModule = undefined
-})
-
-function moduleWith(value: unknown) {
-  return {
-    publicQueryService: {
-      queryCrossAssetSnapshot: vi.fn(async () => value)
-    }
-  }
-}
+afterEach(() => setCrossAssetSnapshotToolPort(undefined))
 
 describe('handleGetCrossAssetSnapshot interface state', () => {
   it('reports a disabled interface together with an unavailable reading', async () => {
-    injectModule(moduleWith(undefined) as never)
+    setCrossAssetSnapshotToolPort(port({ configuration: { state: 'default', enabled: false }, lease: 'none' }))
 
-    const result = (await handleGetCrossAssetSnapshot(
-      { range: '24h' },
-      deps({ configuration: { state: 'default', enabled: false }, lease: 'none' })
-    )) as Record<string, unknown>
+    const result = (await handleGetCrossAssetSnapshot({ range: '24h' })) as Record<string, unknown>
 
     expect(result).toMatchObject({
       state: 'unavailable',
@@ -58,12 +39,13 @@ describe('handleGetCrossAssetSnapshot interface state', () => {
   })
 
   it('reports an expired lease without hiding the available snapshot', async () => {
-    injectModule(moduleWith(snapshot) as never)
+    setCrossAssetSnapshotToolPort(port({
+      configuration: { state: 'configured', enabled: true },
+      lease: 'expired',
+      snapshot
+    }))
 
-    const result = (await handleGetCrossAssetSnapshot(
-      { range: '24h' },
-      deps({ configuration: { state: 'configured', enabled: true }, lease: 'expired' })
-    )) as Record<string, unknown>
+    const result = (await handleGetCrossAssetSnapshot({ range: '24h' })) as Record<string, unknown>
 
     expect(result).toMatchObject({
       state: 'available',
@@ -74,23 +56,21 @@ describe('handleGetCrossAssetSnapshot interface state', () => {
   })
 
   it('reports an active lease on the normal path', async () => {
-    injectModule(moduleWith(snapshot) as never)
+    setCrossAssetSnapshotToolPort(port({
+      configuration: { state: 'configured', enabled: true },
+      lease: 'active',
+      snapshot
+    }))
 
-    const result = (await handleGetCrossAssetSnapshot(
-      { range: '24h' },
-      deps({ configuration: { state: 'configured', enabled: true }, lease: 'active' })
-    )) as Record<string, unknown>
+    const result = (await handleGetCrossAssetSnapshot({ range: '24h' })) as Record<string, unknown>
 
     expect(result.interface).toEqual({ state: 'configured', enabled: true, lease: 'active' })
   })
 
   it('keeps an unreadable state unknown instead of calling it closed', async () => {
-    injectModule(moduleWith(undefined) as never)
+    setCrossAssetSnapshotToolPort(port({ configuration: { state: 'unknown' }, lease: 'unknown' }))
 
-    const result = (await handleGetCrossAssetSnapshot(
-      { range: '24h' },
-      deps({ configuration: { state: 'unknown' }, lease: 'unknown' })
-    )) as Record<string, unknown>
+    const result = (await handleGetCrossAssetSnapshot({ range: '24h' })) as Record<string, unknown>
 
     expect(result.interface).toEqual({ state: 'unknown', enabled: null, lease: 'unknown' })
   })

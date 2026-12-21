@@ -1,22 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
-import { ProductAgentToolRegistry } from '@platform/ai/product-tools/ProductAgentToolRegistry'
 
-import { marketIntelligenceProductAgentTools } from '../productAgentTools'
+import { handleGetMarketAnalysisContext } from '@capabilities/market-watch'
 import { registerIntelligenceProductTools } from './registerIntelligenceProductTools'
 
-const CONTEXT_HANDLER_ID = 'market-intelligence.get-market-analysis-context'
-
-function registerWith(service: unknown): Map<string, ProductAgentToolHandlerRegistration> {
-  const registrations = new Map<string, ProductAgentToolHandlerRegistration>()
+function registerWith(service: unknown): void {
   registerIntelligenceProductTools(
-    (registration) => { registrations.set(registration.handlerId, registration) },
+    () => undefined,
     {} as JobRuntime,
     { publicQueryService: service } as never
   )
-  return registrations
 }
 
 function sourceHealth() {
@@ -24,43 +18,20 @@ function sourceHealth() {
     schemaVersion: 1, queryId: 'q', queryType: 'get_source_health' as const, asOf: '2026-09-25T08:30:00.000Z', servedAt: '2026-09-25T08:30:00.000Z', resultHash: 'h', scope: {}, timeWindow: { to: '2026-09-25T08:30:00.000Z' }, confidence: 0, caveats: [], sourceCoverage: [], evidenceRefs: [], data: { sources: [], summary: { freshCount: 0, staleCount: 0, failedCount: 0, pendingCount: 0, fixtureOnlyCount: 0, plannedCount: 0 } } }
 }
 
-describe('market analysis context registration', () => {
-  it('registers one read-only context handler backed by the public query service', async () => {
+describe('market analysis context tool binding', () => {
+  it('binds the capability context handler to the public query service', async () => {
     const service = {
       queryFearGreedSnapshot: vi.fn(async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' })),
       queryFundingRateHistory: vi.fn(async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' })),
       queryCapitalConditionsSnapshot: vi.fn(async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' })),
       getSourceHealth: vi.fn(async () => sourceHealth())
     }
-    const registrations = registerWith(service)
-    const registration = registrations.get(CONTEXT_HANDLER_ID)
+    registerWith(service)
 
-    expect(registration).toMatchObject({ productId: 'market-intelligence', handlerId: CONTEXT_HANDLER_ID })
-    await expect(registration!.handle({ eventGroupId: 'mi-eg-test', asOf: '2026-09-25T08:30:00.000Z' }, {} as never))
+    await expect(handleGetMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: '2026-09-25T08:30:00.000Z' }))
       .resolves.toMatchObject({ state: 'available', profileId: 'crypto-market-analysis-v1' })
     expect(service.queryFearGreedSnapshot).toHaveBeenCalledWith({ asOf: '2026-09-25T08:30:00.000Z' })
     expect(service.queryFundingRateHistory).toHaveBeenCalledWith({ asOf: '2026-09-25T08:30:00.000Z' })
     expect(service.queryCapitalConditionsSnapshot).toHaveBeenCalledWith({ asOf: '2026-09-25T08:30:00.000Z' })
-  })
-
-  it('exposes the real manifest schema and handler through the product tool registry', async () => {
-    const registry = new ProductAgentToolRegistry()
-    const manifestEntry = marketIntelligenceProductAgentTools.find(tool => tool.toolName === 'get_market_analysis_context')!
-    registry.registerToolMetadata(manifestEntry)
-    const service = {
-      queryFearGreedSnapshot: async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' }),
-      queryFundingRateHistory: async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' }),
-      queryCapitalConditionsSnapshot: async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' }),
-      getSourceHealth: async () => sourceHealth()
-    }
-    const registrations = registerWith(service)
-    registry.registerHandler(registrations.get(CONTEXT_HANDLER_ID)!)
-    const resolved = registry.listResolvedRegistrations().find(entry => entry.toolName === 'get_market_analysis_context')
-
-    expect(resolved?.inputSchema).toEqual(manifestEntry.inputSchema)
-    await expect(resolved!.handle({
-      eventGroupId: 'mi-eg-test',
-      asOf: '2026-09-25T08:30:00.000Z'
-    }, {} as never)).resolves.toMatchObject({ state: 'available', profileId: 'crypto-market-analysis-v1' })
   })
 })

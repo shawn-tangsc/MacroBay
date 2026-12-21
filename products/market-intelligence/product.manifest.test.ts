@@ -88,9 +88,9 @@ describe('market-intelligence product manifest', () => {
   })
 
   it('declares the bounded temporal context tool contract', () => {
-    const tool = marketIntelligenceProductAgentTools.find(item => item.toolName === 'get_market_analysis_context')
+    const tool = capabilityTools.find(item => item.toolName === 'get_market_analysis_context')?.metadata
     expect(tool).toMatchObject({
-      handlerId: 'market-intelligence.get-market-analysis-context', readOnly: true,
+      handlerKey: 'get-market-analysis-context', readOnly: true,
       requiresTemporalBoundary: true, timeoutMs: 5_000, maxOutputBytes: 256 * 1024
     })
     expect(tool?.inputSchema).toMatchObject({ required: ['eventGroupId', 'asOf'] })

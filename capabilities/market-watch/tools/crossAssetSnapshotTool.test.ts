@@ -4,6 +4,8 @@ import {
   handleGetCrossAssetSnapshot,
   setCrossAssetSnapshotToolPort
 } from './crossAssetSnapshotTool'
+import { handleGetCrossAssetSnapshotTool } from './marketWatchToolHandlers'
+import { recordCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 
 afterEach(() => setCrossAssetSnapshotToolPort(undefined))
 
@@ -39,5 +41,57 @@ describe('get_cross_asset_snapshot 能力工具', () => {
     })
     await expect(handleGetCrossAssetSnapshot({ range: '24h', asOf: 'not-a-time' }))
       .rejects.toThrow('cross-asset-invalid-as-of')
+  })
+
+  const CANONICAL = '2026-12-13T16:10:00.000Z'
+
+  it('任意合法 RFC3339 写法都规范成 UTC 再交给读口', async () => {
+    setCrossAssetSnapshotToolPort({
+      queryCrossAssetSnapshot: async ({ asOf }) => /Z$/u.test(asOf) ? { asOf, marker: 'snapshot' } : undefined,
+      readConfiguration: async () => ({ state: 'configured', enabled: true }),
+      readLeaseState: async () => 'active'
+    })
+    const result = await handleGetCrossAssetSnapshotTool({ range: '24h', asOf: '2026-12-14T00:13:00+08:00' }) as {
+      state: string; window: string; snapshot: { asOf: string }
+    }
+    expect(result.state).toBe('available')
+    expect(result.window).toBe('24h')
+    expect(result.snapshot.asOf).toBe('2026-12-13T16:13:00.000Z')
+  })
+
+  it('本地写法也照样能读，只有解析不出来才具名拒绝', async () => {
+    setCrossAssetSnapshotToolPort({
+      queryCrossAssetSnapshot: async ({ asOf }) => /Z$/u.test(asOf) ? { asOf } : undefined,
+      readConfiguration: async () => ({ state: 'configured', enabled: true }),
+      readLeaseState: async () => 'active'
+    })
+    await expect(handleGetCrossAssetSnapshotTool({ range: '1h', asOf: '2026-12-14 00:13' }))
+      .resolves.toMatchObject({ state: 'available' })
+    for (const bad of ['not-a-time', '']) {
+      await expect(handleGetCrossAssetSnapshotTool({ range: '1h', asOf: bad }))
+        .rejects.toThrow('Tool execution failed.')
+    }
+  })
+
+  it('一个窗口失败不连坐另外两个窗口，原因按窗口交出去', async () => {
+    setCrossAssetSnapshotToolPort({
+      queryCrossAssetSnapshot: async ({ range, asOf }) => {
+        if (!/Z$/u.test(asOf)) return undefined
+        if (range === '7d') { recordCrossAssetFailure('threw:invalid-query'); return undefined }
+        return { asOf }
+      },
+      readConfiguration: async () => ({ state: 'configured', enabled: true }),
+      readLeaseState: async () => 'active',
+      readFailure: () => 'threw:invalid-query'
+    })
+    const week = await handleGetCrossAssetSnapshotTool({ range: '7d', asOf: CANONICAL }) as { state: string; window: string; reason: string }
+    const oneHour = await handleGetCrossAssetSnapshotTool({ range: '1h', asOf: CANONICAL }) as { state: string; window: string }
+    const day = await handleGetCrossAssetSnapshotTool({ range: '24h', asOf: CANONICAL }) as { state: string; window: string }
+    expect([oneHour.state, day.state]).toEqual(['available', 'available'])
+    expect([oneHour.window, day.window]).toEqual(['1h', '24h'])
+    expect(week.state).toBe('unavailable')
+    expect(week.window).toBe('7d')
+    expect(week.reason).toBe('threw:invalid-query')
+    recordCrossAssetFailure(null)
   })
 })

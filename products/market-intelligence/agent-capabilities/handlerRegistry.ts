@@ -21,14 +21,12 @@ import { registerIntelligenceProductTools } from '../product-tools/registerIntel
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
-import { handleConfigureCrossAssetInterface } from '@capabilities/market-watch'
 import {
-  handleOperateMacroCalendar as handleCapabilityOperateMacroCalendar,
+  setCalendarToolDeps,
   readCalendarProviderSnapshot,
   readCalendarReleaseTimeSnapshot,
   readCalendarRevisionSnapshot,
   handleSearchReleaseValue as handleCapabilitySearchReleaseValue,
-  type MacroCalendarWriteDeps,
   type SearchReleaseValueOutput
 } from '@capabilities/event-watch'
 import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
@@ -41,20 +39,15 @@ import {
 } from '@capabilities/data-sources'
 import { handleConfigureTranslation as handleConfigureTranslationCapability } from '@capabilities/data-sources'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
-import {
-  handleDescribeIntelligenceCapabilities,
-  handleGetCalendarState,
-  handleGetCrossAssetSnapshot,
-  handleGetOperationsHealth,
-  handleGetSourceDetail,
-  handleGetTranslationStatus,
-  handleListIntelligenceSources,
-  handleQueryMacroCalendar,
-  type ReadHandlerDeps
-} from './readHandlers'
+import type { ReadHandlerDeps } from './readHandlers'
+import { DOMAIN_ORDER } from './readHandlerContracts'
+import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import { handleGetAgentRoster } from './readRosterHandler'
 import {
   createPriceCandlesAccess,
+  readCrossAssetFailure,
+  setConfigureCrossAssetWriteToolDeps,
+  setCrossAssetSnapshotToolPort,
   setDashboardFeedStatusToolReader,
   setMarketDivergenceToolReader,
   setPriceCandlesToolAccess
@@ -74,6 +67,10 @@ import {
   handleGetDailyPulseWithDeps,
   handleGetIntelligenceTimelineWithDeps,
   handleGetLatestConclusionWithDeps,
+  setIntelligenceCapabilitiesCatalogPort,
+  setIntelligenceQueryToolsPort,
+  setIntelligenceReadToolsPort,
+  setIntelligenceSourceOpsToolsPort,
   setNewsMaterialItemResolver,
   setNewsMaterialsToolReader,
   setNewsSentimentQueryPort,
@@ -125,42 +122,12 @@ type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
  * so their own tests keep covering them.
  */
 const handlerFactories: Record<CapabilityId, HandlerFactory> = {
-  get_market_analysis_context: adapter('market-intelligence.get-market-analysis-context'),
   // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
   search_release_value: read(handleSearchReleaseValue),
-  query_related_events: adapter('market-intelligence.query-related-events'),
-  query_impact_timeline: adapter('market-intelligence.query-impact-timeline'),
-  get_evidence_excerpt: adapter('market-intelligence.get-evidence-excerpt'),
-  get_source_health: adapter('market-intelligence.get-source-health'),
-  get_operations_health: read(handleGetOperationsHealth),
-  list_intelligence_sources: read(handleListIntelligenceSources),
-  get_source_detail: read(handleGetSourceDetail),
-  get_intelligence_timeline: read((input, deps) =>
-    handleGetIntelligenceTimelineWithDeps(input, { service: getIntelligenceService(deps.intelligenceModule) })),
-  query_macro_calendar: read(handleQueryMacroCalendar),
-  get_calendar_state: read(handleGetCalendarState),
-  get_translation_status: read(handleGetTranslationStatus),
-  get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
   get_agent_roster: read(handleGetAgentRoster),
-  get_daily_pulse: read((input, deps) =>
-    handleGetDailyPulseWithDeps(input, {
-      publicQueryService: deps.intelligenceModule.publicQueryService,
-      newsSentiment: deps.intelligenceModule.newsSentiment,
-      ...(deps.intelligenceModule.sourceProfileStore === undefined
-        ? {}
-        : { sourceProfileStore: deps.intelligenceModule.sourceProfileStore }),
-      sourceDeclarations: () => allSources()
-    })),
-  get_latest_conclusion: read((input, deps) =>
-    handleGetLatestConclusionWithDeps(input, {
-      repository: deps.intelligenceModule.marketAnalysisRuntime.repository
-    })),
-  describe_intelligence_capabilities: read(handleDescribeIntelligenceCapabilities),
   configure_intelligence_source: write(handleConfigureIntelligenceSource),
   operate_intelligence_source: write(handleOperateIntelligenceSource),
-  operate_macro_calendar: write(handleOperateMacroCalendar),
   configure_translation: write(handleConfigureTranslation),
-  configure_cross_asset_interface: write(handleConfigureCrossAssetInterface),
   request_source_credential: write(handleRequestSourceCredential)
 }
 
@@ -203,6 +170,24 @@ export function registerIntelligenceAgentToolHandlers(
     crossAssetOps: deps.crossAssetOps,
     openChangeLog
   }
+  // 日历三个工具已由能力 manifest 声明（生成 capabilityTools 注册）；这里把产品装配的
+  // 日历动作端口、审计与查询服务绑给能力包 handler，未绑定时能力侧 fail-closed。
+  setCalendarToolDeps({
+    read: {
+      getAppLanguage,
+      macroCalendarOps: deps.macroCalendarOps,
+      intelligenceModule: {
+        get publicQueryService() { return deps.intelligenceModule.publicQueryService }
+      }
+    },
+    write: {
+      macroCalendarOps: deps.macroCalendarOps,
+      runAuditedWrite: (call) => runAuditedWrite({ ...call, deps: writeDeps }),
+      readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(deps.macroCalendarOps, providerId),
+      readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps.macroCalendarOps, eventKey),
+      readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps.macroCalendarOps)
+    }
+  })
 
   // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
   const priceCandles = createPriceCandlesAccess({
@@ -237,6 +222,34 @@ export function registerIntelligenceAgentToolHandlers(
     getPublicQuery().queryOpenInterestHistory(input as Parameters<IntelligenceModule['publicQueryService']['queryOpenInterestHistory']>[0]))
   setMarketDivergenceToolReader(input =>
     getPublicQuery().queryMarketDivergence(input as Parameters<IntelligenceModule['publicQueryService']['queryMarketDivergence']>[0]))
+  // 跨资产两个旧工具已由能力 manifest 声明：读工具的读口与写工具的跨资产动作端口在此绑一次，
+  // 未绑定时能力侧 fail-closed（与日历工具同一接法）。
+  // 包装壳只在真正调用时摸 crossAssetOps：注册期测试夹具不提供端口（访问即抛 proxy）。
+  const crossAssetOps: CrossAssetOps = {
+    acquire: () => deps.crossAssetOps.acquire(),
+    renew: leaseId => deps.crossAssetOps.renew(leaseId),
+    release: leaseId => deps.crossAssetOps.release(leaseId),
+    refresh: leaseId => deps.crossAssetOps.refresh(leaseId),
+    testInterface: () => deps.crossAssetOps.testInterface(),
+    cancelInterfaceTest: () => deps.crossAssetOps.cancelInterfaceTest(),
+    readConfiguration: () => deps.crossAssetOps.readConfiguration(),
+    readLeaseState: () => deps.crossAssetOps.readLeaseState()
+  }
+  setCrossAssetSnapshotToolPort({
+    queryCrossAssetSnapshot: input => getPublicQuery().queryCrossAssetSnapshot(input),
+    readConfiguration: async () => {
+      const configuration = await crossAssetOps.readConfiguration()
+      return configuration.state === 'unknown'
+        ? { state: 'unknown' as const, enabled: null }
+        : configuration
+    },
+    readLeaseState: () => crossAssetOps.readLeaseState(),
+    readFailure: () => readCrossAssetFailure()
+  })
+  setConfigureCrossAssetWriteToolDeps({
+    crossAssetOps,
+    openChangeLog
+  })
   setNewsSentimentQueryPort(() => deps.intelligenceModule.newsSentiment.query)
   let fallbackNewsMaterials: ((itemId: string) => NewsMaterialReadResult) | undefined
   setNewsMaterialsToolReader(async (itemId) => {
@@ -259,6 +272,51 @@ export function registerIntelligenceAgentToolHandlers(
     } catch (error) {
       return { reason: error instanceof Error ? error.message : String(error) }
     }
+  })
+  setIntelligenceQueryToolsPort({
+    queryRelatedEvents: (input) => getPublicQuery().queryRelatedEvents(
+      input as Parameters<IntelligenceModule['publicQueryService']['queryRelatedEvents']>[0]),
+    queryImpactTimeline: (input) => getPublicQuery().queryImpactTimeline(
+      input as Parameters<IntelligenceModule['publicQueryService']['queryImpactTimeline']>[0]),
+    getEvidenceExcerpt: (input) => getPublicQuery().getEvidenceExcerpt(
+      input as Parameters<IntelligenceModule['publicQueryService']['getEvidenceExcerpt']>[0]),
+    getSourceHealth: (input) => getPublicQuery().getSourceHealth(
+      input as Parameters<IntelligenceModule['publicQueryService']['getSourceHealth']>[0])
+  })
+  setIntelligenceReadToolsPort({
+    getIntelligenceTimeline: (input) =>
+      handleGetIntelligenceTimelineWithDeps(input, { service: getIntelligenceService(deps.intelligenceModule) }),
+    getLatestConclusion: (input) =>
+      handleGetLatestConclusionWithDeps(input, {
+        repository: deps.intelligenceModule.marketAnalysisRuntime.repository
+      }),
+    getDailyPulse: (input) =>
+      handleGetDailyPulseWithDeps(input, {
+        publicQueryService: deps.intelligenceModule.publicQueryService,
+        newsSentiment: deps.intelligenceModule.newsSentiment,
+        ...(deps.intelligenceModule.sourceProfileStore === undefined
+          ? {}
+          : { sourceProfileStore: deps.intelligenceModule.sourceProfileStore }),
+        sourceDeclarations: () => allSources()
+      })
+  })
+  setIntelligenceSourceOpsToolsPort({
+    sourceRead: {
+      productId: PRODUCT_ID,
+      jobRuntime: deps.jobRuntime,
+      sources: {
+        getOperationsHealth: () => getIntelligenceService(deps.intelligenceModule).getOperationsHealth(),
+        listDefinitions: () => deps.intelligenceModule.sourcesService.listDefinitions(),
+        listProfiles: () => deps.intelligenceModule.sourcesService.listProfiles(),
+        getDetail: (sourceId) => deps.intelligenceModule.sourcesService.getDetail(sourceId)
+      }
+    },
+    get translationStatus() { return deps.intelligenceModule.translationService }
+  })
+  setIntelligenceCapabilitiesCatalogPort({
+    getAppLanguage,
+    domainOrder: DOMAIN_ORDER,
+    capabilities: () => allIntelligenceAgentCapabilities
   })
 
   const registeredHandlerIds = new Set<string>()
@@ -367,21 +425,6 @@ function handleRequestSourceCredential(
   _context: ToolCallContext
 ): Promise<unknown> {
   return handleRequestSourceCredentialCapability(input, sourceWriteDepsOf(deps))
-}
-
-async function handleOperateMacroCalendar(
-  input: unknown,
-  deps: WriteHandlerDeps,
-  context: ToolCallContext
-): Promise<unknown> {
-  const capabilityDeps: MacroCalendarWriteDeps = {
-    macroCalendarOps: deps.macroCalendarOps,
-    runAuditedWrite: (call) => runAuditedWrite({ ...call, deps }),
-    readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(deps.macroCalendarOps, providerId),
-    readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps.macroCalendarOps, eventKey),
-    readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps.macroCalendarOps)
-  }
-  return handleCapabilityOperateMacroCalendar(input, capabilityDeps, context)
 }
 
 async function handleSearchReleaseValue(

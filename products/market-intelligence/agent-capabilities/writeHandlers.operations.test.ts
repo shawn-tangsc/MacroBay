@@ -99,6 +99,8 @@ vi.mock('../ipc/registerIntelligenceIpc', () => ({
 }))
 
 const { registerIntelligenceAgentToolHandlers } = await import('./handlerRegistry')
+const { handleOperateMacroCalendarTool } = await import('@capabilities/event-watch')
+const { handleConfigureCrossAssetInterfaceTool } = await import('@capabilities/market-watch')
 const { ProductToolGuardError } = await import('@platform/ai/product-tools/capabilityTypes')
 
 const jobRuntime = {} as JobRuntime
@@ -288,6 +290,10 @@ function registrations(): Map<string, ProductAgentToolHandlerRegistration> {
 
 function handler(id: string) {
   const registration = registrations().get(`market-intelligence.${id}`)
+  // 日历写工具已由能力 manifest 声明（生成 capabilityTools 注册）；装配函数在这里绑好端口，
+  // 测试直接调到能力导出的平台签名 handler，沿用同一组断言。
+  if (id === 'operate-macro-calendar') return handleOperateMacroCalendarTool
+  if (id === 'configure-cross-asset-interface') return handleConfigureCrossAssetInterfaceTool
   if (!registration) throw new Error(`Missing handler: ${id}`)
   return registration.handle
 }

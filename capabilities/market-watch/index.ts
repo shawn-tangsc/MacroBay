@@ -194,6 +194,18 @@ export {
   handleConfigureCrossAssetInterface,
   type CrossAssetWriteHandlerDeps
 } from './tools/crossAssetWriteHandlers'
+export {
+  configureCrossAssetInterfaceActionRules,
+  configureCrossAssetInterfaceInputSchema,
+  configureCrossAssetInterfaceOutputSchema,
+  configureCrossAssetInterfaceTool
+} from './tools/crossAssetWriteTool'
+export {
+  handleConfigureCrossAssetInterfaceTool,
+  handleGetCrossAssetSnapshotTool,
+  handleGetMarketAnalysisContextTool,
+  setConfigureCrossAssetWriteToolDeps
+} from './tools/marketWatchToolHandlers'
 
 /* A4 public-query 域读口：跨资产快照诊断、域 caveat、事实投影与失败原因。 */
 export * from './public-query/crossAssetDiagnostics'

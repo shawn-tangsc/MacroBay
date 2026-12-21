@@ -8,36 +8,58 @@ describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
     // explain_figure 已改由能力 manifest 的 `entrypoints[].tool` 声明（生成物 capabilityTools 注册），
     // 产品旧目录不再保留副本，避免启动时重复登记同一工具。
-    expect(intelligenceAgentCapabilities).toHaveLength(26)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(26)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(26)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(19)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
+    expect(intelligenceAgentCapabilities).toHaveLength(6)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(6)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(6)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(2)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(3)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(0)
   })
 
   it('keeps capability-declared tools in the combined agent view', () => {
-    expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual([
+    const expected = [
+      'configure_cross_asset_interface',
+      'describe_intelligence_capabilities',
       'explain_figure',
+      'get_calendar_state',
       'get_capital_conditions_snapshot',
+      'get_cross_asset_snapshot',
+      'get_daily_pulse',
       'get_dashboard_feed_status',
+      'get_evidence_excerpt',
       'get_fear_greed_snapshot',
       'get_funding_rate_history',
+      'get_intelligence_timeline',
+      'get_latest_conclusion',
       'get_macro_market_snapshot',
       'get_macro_rates_snapshot',
+      'get_market_analysis_context',
       'get_market_divergence',
       'get_news_material',
       'get_news_sentiment_item',
       'get_open_interest_history',
+      'get_operations_health',
       'get_policy_path',
       'get_price_candles',
       'get_sentiment_options_card',
+      'get_source_detail',
+      'get_source_health',
       'get_square_hot_topics',
-      'query_news_sentiment'
-    ])
+      'get_translation_status',
+      'list_intelligence_sources',
+      'operate_macro_calendar',
+      'query_impact_timeline',
+      'query_macro_calendar',
+      'query_news_sentiment',
+      'query_related_events',
+      'query_sentiment_series',
+      'query_sentiment_snapshot'
+    ]
+    expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual(expected)
     expect(allIntelligenceAgentCapabilities).toHaveLength(42)
-    expect(capabilityAgentToolCapabilities.every((capability) => capability.kind === 'read')).toBe(true)
+    expect(capabilityAgentToolCapabilities.every((capability) =>
+      capability.kind === 'read' || capability.kind === 'write')).toBe(true)
   })
 
   it('gives every capability a bilingual title, a model-facing description, and strict input', () => {
@@ -59,14 +81,14 @@ describe('intelligence agent capability catalog', () => {
         expect(capability.timeoutMs).toBeGreaterThanOrEqual(5_000)
         expect(capability.timeoutMs).toBeLessThanOrEqual(10_000)
       }
-      const expectedBytes = capability.id === 'get_market_analysis_context' ? 256 * 1024 : 64 * 1024
-      expect(capability.maxOutputBytes).toBe(expectedBytes)
+      expect(capability.maxOutputBytes).toBe(64 * 1024)
     }
   })
 
   it('restores the original 10 s timeout for the four query adapters', () => {
     const timeoutFor = (id: string) =>
-      intelligenceAgentCapabilities.find((capability) => capability.id === id)?.timeoutMs
+      [...intelligenceAgentCapabilities, ...capabilityAgentToolCapabilities]
+        .find((capability) => capability.id === id)?.timeoutMs
 
     for (const id of [
       'query_sentiment_snapshot',
@@ -79,7 +101,7 @@ describe('intelligence agent capability catalog', () => {
   })
 
   it('declares a strict source-detail output schema with the health and runtime projections', () => {
-    const capability = intelligenceAgentCapabilities.find((entry) => entry.id === 'get_source_detail')
+    const capability = capabilityAgentToolCapabilities.find((entry) => entry.id === 'get_source_detail')
     const schema = capability?.outputSchema as {
       additionalProperties?: boolean
       properties: {

@@ -48,7 +48,7 @@ export const marketAnalysisContextTool: CapabilityToolDeclaration = Object.freez
   requiresTemporalBoundary: true,
   requiresApproval: 'never',
   timeoutMs: 5_000,
-  maxOutputBytes: 64 * 1024,
+  maxOutputBytes: 256 * 1024,
   handlerKey: 'get-market-analysis-context'
 })
 

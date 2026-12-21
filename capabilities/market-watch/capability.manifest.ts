@@ -12,15 +12,22 @@
  */
 import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
 import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
+import { crossAssetMethods } from '@capabilities/shared-contracts'
 import { marketWatchSourceEntries } from './sources/entries'
 import { marketWatchNotificationEvents } from './notifications/events'
 import { MARKET_STATE_WEEKLY_JOB_ID } from './contracts/jobIds'
+import { macroMarketSnapshotPublicPolicy } from './contracts/macroMarketSnapshotContracts'
+import { dashboardFeedStatusPublicPolicy } from './contracts/dashboardFeedStatusContracts'
+import { MARKET_WATCH_PUBLIC_QUERY_METHODS } from './contracts/publicQueryMethods'
 export { marketStateRegimeChangedNotificationEvent, marketWatchNotificationEvents } from './notifications/events'
 import {
   MARKET_WATCH_RAT_AGENT_ID, marketWatchAgentDeclarations, type MarketWatchAgentDeclaration
 } from './agents/roles'
 
 export { MARKET_WATCH_RAT_AGENT_ID, marketWatchAgentDeclarations, type MarketWatchAgentDeclaration }
+
+/** 本包拥有的 IPC 通道声明：id 是能力内唯一名，channel 是现网方法名（与 productServiceRoutes 逐字一致）。 */
+export type MarketWatchIpcDeclaration = Readonly<{ id: string; channel: string }>
 
 export type MarketWatchCapabilityManifest = Readonly<{
   id: string
@@ -37,6 +44,7 @@ export type MarketWatchCapabilityManifest = Readonly<{
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
   jobs?: readonly Readonly<{ id: string }>[]
+  ipc?: readonly MarketWatchIpcDeclaration[]
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
@@ -57,7 +65,7 @@ export type MarketWatchSourceDeclaration = CapabilitySourceEntry
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketWatchRuntime' }) }),
   id: 'market-watch',
-  version: 8,
+  version: 9,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -75,9 +83,36 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
   jobs: Object.freeze([
     Object.freeze({ id: MARKET_STATE_WEEKLY_JOB_ID })
   ]),
+  /**
+   * 本包拥有的 11 条现网 IPC 通道（§4.1.20.3 新形 `{ id, channel }[]`）：
+   * cross-asset 8 条 + 美元/黄金市场快照 + 看板来源状态 + 背离公开查询。
+   */
+  ipc: Object.freeze([
+    Object.freeze({ id: 'crossAsset.acquire', channel: crossAssetMethods.acquire }),
+    Object.freeze({ id: 'crossAsset.renew', channel: crossAssetMethods.renew }),
+    Object.freeze({ id: 'crossAsset.release', channel: crossAssetMethods.release }),
+    Object.freeze({ id: 'crossAsset.refresh', channel: crossAssetMethods.refresh }),
+    Object.freeze({ id: 'crossAsset.getSourceConfiguration', channel: crossAssetMethods.getSourceConfiguration }),
+    Object.freeze({ id: 'crossAsset.testInterface', channel: crossAssetMethods.testInterface }),
+    Object.freeze({ id: 'crossAsset.cancelInterfaceTest', channel: crossAssetMethods.cancelInterfaceTest }),
+    Object.freeze({ id: 'crossAsset.query', channel: crossAssetMethods.query }),
+    Object.freeze({ id: 'macroMarketSnapshot', channel: macroMarketSnapshotPublicPolicy.method }),
+    Object.freeze({ id: 'dashboardFeedStatus', channel: dashboardFeedStatusPublicPolicy.method }),
+    Object.freeze({ id: 'queryMarketDivergence', channel: MARKET_WATCH_PUBLIC_QUERY_METHODS.queryMarketDivergence })
+  ]),
   entrypoints: Object.freeze([
-    Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
-    Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const }),
+    Object.freeze({
+      id: 'get_cross_asset_snapshot',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/crossAssetSnapshotTool.ts', export: 'crossAssetSnapshotTool' }),
+      handler: Object.freeze({ module: './tools/marketWatchToolHandlers.ts', export: 'handleGetCrossAssetSnapshotTool' })
+    }),
+    Object.freeze({
+      id: 'get_market_analysis_context',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/marketAnalysisContextTool.ts', export: 'marketAnalysisContextTool' }),
+      handler: Object.freeze({ module: './tools/marketWatchToolHandlers.ts', export: 'handleGetMarketAnalysisContextTool' })
+    }),
     Object.freeze({
       id: 'get_price_candles',
       access: 'public' as const,
@@ -138,6 +173,18 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     })
   ]),
   internalTools: Object.freeze([
+    Object.freeze({
+      id: 'configure_cross_asset_interface',
+      access: 'internal' as const,
+      tool: Object.freeze({
+        module: './tools/crossAssetWriteTool.ts',
+        export: 'configureCrossAssetInterfaceTool'
+      }),
+      handler: Object.freeze({
+        module: './tools/marketWatchToolHandlers.ts',
+        export: 'handleConfigureCrossAssetInterfaceTool'
+      })
+    }),
     Object.freeze({
       id: 'get_market_divergence',
       access: 'internal' as const,
