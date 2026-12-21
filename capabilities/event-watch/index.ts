@@ -463,6 +463,8 @@ export {
 export * from './contracts/jobIds'
 
 export * from './macro-calendar/implementationExports'
+export { createMacroCalendarJobsWiring } from './macro-calendar/calendarJobsWiring'
+export { wireCalendarReadings } from './macro-calendar/calendarReadingsWiring'
 
 // 本包能力工具（2026-12-20 从产品 agent-capabilities 迁入）
 export {

@@ -29,6 +29,7 @@ import { createOxDivisionMemberFileStorage, createOxDivisionMemberStore } from '
 import { recordDragonHallEntry } from '@capabilities/macro-research'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
+import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registerAgentTurnPort'
 import { webSearchHooksOf } from '@platform/ai/web-search'
 import { chainSourceToggle } from '@capabilities/data-sources'
@@ -38,7 +39,6 @@ import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligenceP
 import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
 import { createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
-import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from '../wiring/calendarReadings'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
@@ -54,7 +54,7 @@ import type {
   CrossAssetOps,
   MacroCalendarOps
 } from '../agent-capabilities/operationFacades'
-import { createMacroCalendarScheduleBackend } from '@capabilities/event-watch'
+import { createMacroCalendarJobsWiring, createMacroCalendarScheduleBackend, wireCalendarReadings, wireMacroCalendarEventInterpretation } from '@capabilities/event-watch'
 import { landedFilterReader, registerCalendarEventReminder } from '@capabilities/event-watch'
 import { createCalendarReminderSettingsStore } from '@capabilities/event-watch'
 import {
@@ -67,7 +67,6 @@ import { readFredObservationForPeriod } from '@capabilities/event-watch/browser'
 import { readPublishedTargetRange } from '@capabilities/macro-research'
 import { createPolicyPathRuntime } from '@capabilities/macro-research'
 import { createMacroEconomicCalendarQueryService } from '@capabilities/event-watch'
-import { createMacroCalendarJobsWiring } from '../wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { createBtcDayCloseReader, OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
@@ -311,6 +310,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
     intelligenceModule,
+    dataDir: getIntelligenceProductDataDir(),
+    hooks: getModulePlatformHooks(),
     submitNotification: async (request) => getNotificationRuntime().submit(request),
     timeZone: () => currentReaderTimeZone(),
     ...(deps.log === undefined ? {} : { log: deps.log }),

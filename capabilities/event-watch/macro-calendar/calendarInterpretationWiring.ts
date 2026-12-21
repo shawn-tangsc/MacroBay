@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 
 import type { MarketCalendarEvent } from '../contracts/marketCalendarEventContracts'
 import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
@@ -16,6 +17,8 @@ import { setCalendarInterpretationReleaseRunner } from './interpretation/calenda
 import { readCalendarInterpretation, recordCalendarInterpretationDelivered } from './interpretation/calendarEventInterpretationStore'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService } from './macroCalendarEventInterpretationService'
 import type { MacroCalendarRepository } from './macroCalendarRepository'
+import { eventWatchActorDeclaration } from '../contracts/workLogActorDeclaration'
+import { eventWatchWorkLogWritePoints } from '../store/eventWatchWorkLogWritePoints'
 
 /** 解读出稿写殿一行所需的端口（产品 `WorkLogWritePoints` 结构兼容）。 */
 export type CalendarInterpretationWorkLogWrites = Readonly<{
@@ -63,7 +66,7 @@ export type CalendarInterpretationWiringDeps = Readonly<{
    */
   workLogWrites?: CalendarInterpretationWorkLogWrites
   /** 没有显式写点时按本库建一份写点（产品装配注入其 WorkLog 实现）。 */
-  createWorkLogWrites: (database: DatabaseSync) => CalendarInterpretationWorkLogWrites
+  createWorkLogWrites?: (database: DatabaseSync) => CalendarInterpretationWorkLogWrites
   /** 解读出稿推手机；不传＝这一路不推（测试与演示装配）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<Readonly<{ kind?: string }>>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
@@ -83,10 +86,14 @@ export type CalendarInterpretationWiringDeps = Readonly<{
    * 写解读正文的那只 DSH bot（默认按角色表取丑牛）：只在测试/演示装配里替换。
    * 拿不到运行时 → 具名失败 `dsh-runtime-unavailable`，**不退回产品本地模型**。
    */
-  resolveDshRuntime: () => Promise<CalendarInterpretationDshRuntime | undefined>
+  resolveDshRuntime?: () => Promise<CalendarInterpretationDshRuntime | undefined>
   /** 回执行（`mi_calendar_interpretation_io`）：不传就按本库建（与解读行同库，保留期一处说了算）。 */
   interpretationIo?: CalendarInterpretationIoStore
 }>
+
+async function defaultResolveDshRuntime(): Promise<CalendarInterpretationDshRuntime | undefined> {
+  return resolveDshRuntimeForRole(eventWatchActorDeclaration.actorKey).catch(() => undefined)
+}
 
 export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretationWiringDeps): MacroCalendarInterpretationService {
   const now = deps.now ?? (() => new Date().toISOString())
@@ -101,7 +108,7 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
    * 建表是增量且幂等（`create table if not exists`），不占 `mi_macro_calendar_migrations` 的版本。
    */
   const interpretationIo = deps.interpretationIo ?? createCalendarInterpretationIoStore(deps.database)
-  const interpretationWorkLog = deps.workLogWrites ?? deps.createWorkLogWrites(deps.database)
+  const interpretationWorkLog = deps.workLogWrites ?? deps.createWorkLogWrites?.(deps.database) ?? eventWatchWorkLogWritePoints
   const interpretation = createMacroCalendarInterpretationService({
     repository: deps.repository, database: deps.database,
     // 诊断日志（`MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED`）走装配注入的日志口。
@@ -212,7 +219,7 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
        * 没有「悄悄退回本地模型」这条暗路——回退靠 revert 这一笔。
        */
       invoke: createCalendarInterpretationDshInvoke({
-        resolveRuntime: deps.resolveDshRuntime,
+        resolveRuntime: deps.resolveDshRuntime ?? defaultResolveDshRuntime,
         timeoutMs: calendarInterpretationDshTimeoutMs,
         io: interpretationIo,
         ...(deps.log === undefined ? {} : {

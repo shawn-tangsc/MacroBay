@@ -4,6 +4,17 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications'
 
+import type { ReleaseValueLookupHooks, ReleaseValueLookupSettingsView } from '../release-lookup/releaseValueLookupPort'
+import type { MarketCalendarBriefingRefresh } from './macroCalendarBriefingCatchUp'
+
+type CalendarReadingsIntelligenceModule = Readonly<{
+  sourceProfileStore: Readonly<{ listProfiles: () => Promise<readonly Readonly<{ sourceId?: string; enabled?: boolean }>[]> }>
+  sourceCredentials: Readonly<{ getByRef: (ref: string) => Promise<Readonly<{ apiKey?: string }> | null | undefined> }>
+  publicQueryService: Readonly<{ setMarketCalendarQuery: (input: any) => unknown }>
+  marketAnalysisRuntime: Readonly<{ repository: Readonly<{ workLogWrites: Parameters<typeof wireCalendarBroadcastWorkLog>[0]['workLogWrites'] }> }>
+  dailyBriefingAiSettings: Readonly<{ getView: () => Promise<ReleaseValueLookupSettingsView> }>
+  bindBriefingCalendarRefresh: (refresh: MarketCalendarBriefingRefresh) => unknown
+}>
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '@capabilities/event-watch'
 import { runCalendarInterpretationRelease } from '@capabilities/event-watch/browser'
@@ -33,11 +44,9 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer } from '@cap
 
 import type { CalendarReminderSettingsStore } from '@capabilities/event-watch'
 
-import { getIntelligenceProductDataDir, type IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch/browser'
 import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '@capabilities/event-watch'
 import type { CalendarReleaseValueLookup } from '@capabilities/event-watch'
-import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import {
   createOfficialSourceOverrideStore, createOfficialSourceOverrideStoreStorage,
   createWebMetadataAnalystFromSearch, releaseSearchAccessFromHooks,
@@ -58,18 +67,22 @@ import {
  * 启动后读一次盘（`refresh` 放后台），之后直接读内存视图——与发布时刻覆盖层同一套用法。
  */
 let officialSourceOverrideStore: OfficialSourceOverrideStore | undefined
+let officialSourceOverrideDataDir: string | undefined
 
-function officialSourceOverrideStoreOf(): OfficialSourceOverrideStore {
-  officialSourceOverrideStore ??= createOfficialSourceOverrideStore(createOfficialSourceOverrideStoreStorage(
-    join(getIntelligenceProductDataDir(), 'macro-calendar-official-source-overrides.json')))
+function officialSourceOverrideStoreOf(dataDir: string): OfficialSourceOverrideStore {
+  if (officialSourceOverrideStore === undefined || officialSourceOverrideDataDir !== dataDir) {
+    officialSourceOverrideDataDir = dataDir
+    officialSourceOverrideStore = createOfficialSourceOverrideStore(createOfficialSourceOverrideStoreStorage(
+      join(dataDir, 'macro-calendar-official-source-overrides.json')))
+    void officialSourceOverrideStore.refresh()
+  }
   // 首次建好后读一次盘；读失败就留空视图（等于「暂时没有补录」），不抛给月读。
-  void officialSourceOverrideStore.refresh()
   return officialSourceOverrideStore
 }
 
 /** 月读那边按指标码问一次；没有补录就 `undefined`（读侧优先级：码表 > 补录 > pending）。 */
-function officialSourceOverrideFor(metricKey: string): OfficialSourceOverride | undefined {
-  return officialSourceOverrideStoreOf().get(metricKey)
+function officialSourceOverrideFor(metricKey: string, dataDir: string): OfficialSourceOverride | undefined {
+  return officialSourceOverrideStoreOf(dataDir).get(metricKey)
 }
 
 /**
@@ -83,10 +96,11 @@ function officialSourceOverrideFor(metricKey: string): OfficialSourceOverride | 
  * 3. 取证口只读、不碰库：落库仍由作业那一侧校验后写覆盖层（唯一写入口）。
  */
 function wireWebMetadataAnalyst(
-  intelligenceModule: Pick<IntelligenceModule, 'dailyBriefingAiSettings'>
+  intelligenceModule: Pick<CalendarReadingsIntelligenceModule, 'dailyBriefingAiSettings'>,
+  hooks: ReleaseValueLookupHooks | undefined
 ): WebMetadataAnalyst {
   const access = releaseSearchAccessFromHooks({
-    hooks: getModulePlatformHooks(),
+    hooks,
     getSettingsView: () => intelligenceModule.dailyBriefingAiSettings.getView()
   })
   return createWebMetadataAnalystFromSearch(access === undefined ? {} : {
@@ -109,7 +123,9 @@ export function wireCalendarReadings(input: Readonly<{
   database: DatabaseSync
   jobRuntime: JobRuntime
   calendarReminderSettings: CalendarReminderSettingsStore
-  intelligenceModule: IntelligenceModule
+  intelligenceModule: CalendarReadingsIntelligenceModule
+  dataDir: string
+  hooks?: ReleaseValueLookupHooks
   submitNotification: (request: NotificationSubmitRequest) => Promise<unknown>
   timeZone: () => string
   /** 产品日志口（主进程 stdout 不进 `app.log`，要留痕必须走它）。 */
@@ -232,7 +248,7 @@ export function wireCalendarReadings(input: Readonly<{
      * 补录进这个独立文件，读侧按「码表 > 补录 > pending」取。建在这里而不是 bootstrap：
      * 那个文件顶在体积基线上，只许变小。
      */
-    readOfficialSourceOverride: officialSourceOverrideFor,
+    readOfficialSourceOverride: (metricKey) => officialSourceOverrideFor(metricKey, input.dataDir),
     /**
      * 共识的「另一个数」（Chief 2026-12-10 §2.4）：同一格上被拒的那几次抓取并列给读者看。
      * 读的是值回补那张审计表，键与写入口同一个（`calendarValueKey`）。
@@ -282,7 +298,7 @@ export function wireCalendarReadings(input: Readonly<{
     // 交易日口径（R47 §6）：表里有那一年就用表，没有就是 `undefined`——日报行据此走规则兜底，
     // 并在 `tradingDayBasis` 里说 `'rule'`，不把近似冒充成源给的事实。
     // 源开关与页面同一份缓存：关掉源时两处同时退回规则（§6.3 明文），日志会说 basis='rule'。
-    readUsEquityTradingDayClosures: (years) => loadUsEquityTradingDayClosures(
+    readUsEquityTradingDayClosures: (years: readonly number[]) => loadUsEquityTradingDayClosures(
       input.database, years, { sourceEnabled: dayNotesSourceEnabled }),
     // **判定只有一个数**：标准表 `max(observed_at)`；作业记录不参与（用户 2026-11-16 定死）。
     readCollectionFreshness: async () => {
@@ -444,12 +460,12 @@ export function wireCalendarReadings(input: Readonly<{
    * `undefined`——日历侧据此记 `no-means`，不把「没有手段」写成「网上没有」。
    */
   const releaseValueLookup = createReleaseValueLookupFromHooks({
-    hooks: getModulePlatformHooks(),
+    hooks: input.hooks,
     getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView(),
     // 「搜不到」三档解释的日志转发（字段只在 releaseValueSearchExplainLog 一处拼）。
     ...(input.log === undefined ? {} : { log: releaseValueSearchExplainLog(input.log) })
   })
-  const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule)
+  const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule, input.hooks)
 
   return Object.freeze({
     standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,
@@ -467,4 +483,3 @@ export function wireCalendarReadings(input: Readonly<{
  * 判据与文案都不在这里（`macroCalendarEventInterpretationService` 负责）。
  * **模型实例共用情报模块那一个**：`maxConcurrent` 是每实例的闸，另建一份会让两条线互相看不见。
  */
-export { wireMacroCalendarEventInterpretation } from './calendarInterpretation'

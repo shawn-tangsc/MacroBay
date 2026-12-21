@@ -3,23 +3,23 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createWorkLogStore } from '../store/workLogStore'
-import { createWorkLogWritePoints } from '../store/workLogWritePoints'
-import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
-import { beginSourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
-import {
-  beginCalendarCollectionStreamLine, createEvidenceTaskRecorder,
-  createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime
-} from '@capabilities/event-watch'
-import { createWebBackfillAnalystFromLookup }
-  from '@capabilities/event-watch'
+import { createWorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import { beginSourceCollectionStreamLine as beginBaseSourceCollectionStreamLine } from '@capabilities/data-sources'
+import { eventWatchWorkLogWritePoints } from '../store/eventWatchWorkLogWritePoints'
+import { calendarSettingsText } from '../settings/calendarSettingsText'
+import { beginCalendarCollectionStreamLine } from './macroCalendarCollectionStreamLine'
+import { createEvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
+import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime } from './macroCalendarScheduleJobRuntime'
+import { createWebBackfillAnalystFromLookup } from './marketCalendarWebBackfillLookup'
 import {
   calendarValueFilledPushDepsOf,
   releaseTimeOverrideStoreWithCache,
   resolveCalendarJobWorkLogWrites
-} from '@capabilities/event-watch'
-import type { CalendarReleaseValueLookup }
-  from '@capabilities/event-watch'
+} from './calendarJobsDomain'
+import type { CalendarReleaseValueLookup } from '../release-lookup/calendarReleaseValueLookup'
+import type { WebMetadataAnalyst } from './marketCalendarWebMetadataTick'
+import type { OxDivisionMemberStore } from './oxDivisionMemberStore'
+import type { MacroCalendarReleaseTimeOverrideCache, MacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 
 /**
  * **日历后台作业的装配**（从 `bootstrap.ts` 抽出来：那个文件已到 658 行的体积门禁，只许变小）。
@@ -41,17 +41,16 @@ type MacroCalendarJobsWiringInput = Readonly<{
    * **时间补齐的检索口**（用户 2026-12-10 第③句）：拿到官方页上的「几点公布」。
    * 与值回补同一套 hooks 与开关；没接线就整条不跑（不静默失败，也不把每一行记成「查不到」）。
    */
-  webMetadataAnalyst?: import('@capabilities/event-watch').WebMetadataAnalyst
+  webMetadataAnalyst?: WebMetadataAnalyst
   /** 殿读的那个库（分析库）：W7 取证行写它——按日历库自建会让殿一行都读不到。 */
   workLogWrites?: Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites']
   /** 发布时刻覆盖层的**存储**（时间补齐写回它）。 */
-  releaseTimeOverrides?: import('@capabilities/event-watch').MacroCalendarReleaseTimeOverrideStore
+  releaseTimeOverrides?: MacroCalendarReleaseTimeOverrideStore
   /**
    * 覆盖层的**内存视图**（渲染层读的就是它）：网上补录写完必须 `apply` 一次，否则这条时刻
    * 会「存上了、界面上看不到」，一直等到下次启动才出现（手填那条路已经是这么做的）。
    */
-  releaseTimeOverrideCache?: Pick<import('@capabilities/event-watch')
-    .MacroCalendarReleaseTimeOverrideCache, 'apply'>
+  releaseTimeOverrideCache?: Pick<MacroCalendarReleaseTimeOverrideCache, 'apply'>
   /**
    * **小弟实体**（Chief 2026-12-10）：主进程只建一份，装配根（`bootstrap`）把同一个实例交进来。
    *
@@ -59,7 +58,7 @@ type MacroCalendarJobsWiringInput = Readonly<{
    * 一边写另一边读不到，下一次写还会把对方刚落的成员盖掉；而且它要 `app.getPath('userData')`，
    * 用例里没有 Electron 就直接抛（`calendarJobs.test.ts` 因此长期红）。
    */
-  divisionMembers?: import('@capabilities/event-watch').OxDivisionMemberStore
+  divisionMembers?: OxDivisionMemberStore
   /**
    * 分析库句柄（殿行住那里）：只给「解读 vs 殿行」自检用，两个库在这里交汇；
    * 日历库句柄由本文件已有的 `database` 提供。
@@ -82,9 +81,17 @@ type MacroCalendarJobsWiringInput = Readonly<{
 }>
 
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
-  const workLogWritesOf = (): Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites'] =>
-    resolveCalendarJobWorkLogWrites(input, (database) =>
-      createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) }))
+  const workLogWritesOf = (): Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites'] => {
+    if (input.workLogWrites === undefined && input.hallDatabase === undefined) return undefined
+    const store = input.hallDatabase === undefined ? undefined : createWorkLogStoreCore(input.hallDatabase)
+    const writes = resolveCalendarJobWorkLogWrites(input, () => eventWatchWorkLogWritePoints) ?? eventWatchWorkLogWritePoints
+    return {
+      ...writes,
+      ...(input.hallDatabase === undefined || store === undefined ? {} : {
+        evidenceTask: createEvidenceTaskRecorder({ database: input.hallDatabase, workLog: store })
+      })
+    }
+  }
   const askAnalyst = createWebBackfillAnalystFromLookup({
     lookup: input.releaseValueLookup,
     ...(input.log === undefined ? {} : { onUnavailable: ({ reason }) => input.log?.('warn', 'macro-calendar.web-backfill.lookup-unavailable', { reason }) })
@@ -101,10 +108,7 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     ...(workLogWritesOf() === undefined ? {} : { workLogWrites: {
       ...workLogWritesOf()!,
       // 任务链写口（`calendar-evidence:<requestKey>`）：与 W7 尝试行并存，挂同一个殿库句柄上。
-      ...(input.hallDatabase === undefined ? {} : {
-        evidenceTask: createEvidenceTaskRecorder({ database: input.hallDatabase,
-          workLog: createWorkLogStore(input.hallDatabase) })
-      }),
+
     } }),
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,
@@ -117,12 +121,17 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
         store: storeWithCache,
         ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) } })
   }, {
-    createWebMetadataWorkLog: (database) => createWorkLogWritePoints({
-      database, workLog: createWorkLogStore(database)
-    }),
+    createWebMetadataWorkLog: (database) => {
+      createWorkLogStoreCore(database)
+      return eventWatchWorkLogWritePoints
+    },
     beginCollectionStream: (sourceId) => beginCalendarCollectionStreamLine(sourceId, {
-      resolveSourceName: (language, key) => resolveProductTextKey(language, key),
-      beginSourceCollectionStreamLine: (streamInput) => beginSourceCollectionStreamLine(streamInput)
+      resolveSourceName: (language, key) => calendarSettingsText[language][key] ?? '',
+      beginSourceCollectionStreamLine: (streamInput) => beginBaseSourceCollectionStreamLine(streamInput, {
+        actorNameOf: (id, language) => id.startsWith('macro-calendar-')
+          ? (language === 'en-US' ? 'Ox' : '丑牛') : undefined,
+        sourceNameOf: (id) => id
+      })
     })
   })
 }

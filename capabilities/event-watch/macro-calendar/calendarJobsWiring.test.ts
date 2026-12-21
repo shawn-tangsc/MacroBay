@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext } from '@platform/jobs'
 
-import { createMacroCalendarJobsWiring } from './calendarJobs'
+import { createMacroCalendarJobsWiring } from './calendarJobsWiring'
 import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import {
