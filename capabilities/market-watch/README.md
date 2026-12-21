@@ -100,6 +100,10 @@
   `crossAssetIndexSession.ts`、`crossAssetIndexRuntime.ts`、`crossAssetIndexJob.ts`、
   `crossAssetRuntime.ts`、`crossAssetLegSession.ts`、`crossAssetSourceConfiguration.ts`、
   `crossAssetInterfaceTest.ts`。
+- `crossAssetWiring.ts`（+ `crossAssetSignalMount.test.ts`）— 跨资产装配入口（2026-12-21 从产品
+  `wiring/crossAsset.ts` 迁入）：源配置、库、Binance 客户端、指数运行时、快照查询、IPC 与三条
+  市场状态信号 producer 的挂载；产品侧模块以结构端口传入，`productId` 由调用方传，保留期注册在
+  产品 bootstrap。由 `index.ts` 导出 `wireCrossAsset`。
 
 ### `market-candles/` — K 线
 

@@ -214,3 +214,5 @@ export { sourceOwnedJobDefinitions, sourceOwnedJobSourceId, syncSourceOwnedJobSc
 export { registerCrossAssetIpc } from './ipc/registerCrossAssetIpc'
 
 export { registerTraceabilityOwners } from './analysis/traceabilityOwners'
+
+export { wireCrossAsset } from './cross-asset/crossAssetWiring'

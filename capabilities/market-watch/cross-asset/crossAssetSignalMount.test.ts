@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
 
-import { wireCrossAsset } from './crossAsset'
+import { wireCrossAsset } from './crossAssetWiring'
 
 /**
  *  Electron 的 `net` 在单测里不存在。索引运行时构造传输层时会取它一次（即使这一次不联网）。

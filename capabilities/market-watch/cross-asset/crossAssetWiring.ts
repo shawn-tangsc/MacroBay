@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
@@ -14,7 +15,6 @@ import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { installBriefMarketBackfill } from '@capabilities/briefing'
-import { registerMarketRetention } from '../retention/registerMarketRetention'
 import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { attachMarketStateRangeBreakSignals } from '@capabilities/market-watch'
 import { attachMarketStateReadingChangeSignals } from '@capabilities/market-watch'
@@ -26,6 +26,7 @@ import {
   MARKET_STATE_RANGE_BREAK_OUTSIDE_KEY,
   MARKET_STATE_SHARP_MOVE_EXCEEDED_KEY,
   startMarketStateWeeklyRegime,
+  type MacroMarketRuntime,
   type SharpMoveLeg
 } from '@capabilities/market-watch'
 import { createMacroLegSessionOf } from '@capabilities/market-watch/browser'
@@ -34,16 +35,48 @@ import { readingChangeRuleIds, readingScenarioIds } from '@capabilities/market-w
 import { attachMarketStateSignals } from '@capabilities/market-watch'
 import { notifySourceRefusal } from '@capabilities/market-watch'
 import { createSourceRefusalRegistry } from '@capabilities/market-watch/browser'
-
-import type { ProductBootstrapDependencies } from '../service/bootstrap'
-import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 
 /**
- * 跨资产那块装配：源配置、库、Binance 客户端、指数运行时、快照查询、IPC、保留策略，
+ * 跨资产装配用的产品端口（结构类型）：产品侧 `IntelligenceModule` / `ProductBootstrapDependencies`
+ * 满足这些字段即可，能力包不 import 产品。
+ */
+type CrossAssetWiringDeps = Readonly<{
+  jobRuntime: Parameters<typeof startMarketStateWeeklyRegime>[0]['jobRuntime']
+  platformFetch?: Parameters<typeof createBinanceCrossAssetClient>[0]['platformFetch']
+  getNetworkSettings?: Parameters<typeof createPlatformWebSocketFactory>[0]['getNetworkSettings']
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+}>
+
+type CrossAssetWiringModule = Readonly<{
+  crossAssetProfiles: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'>
+  requestGovernanceQueue: Parameters<typeof createBinanceCrossAssetClient>[0]['requestGovernanceQueue']
+  sourceCredentials: Readonly<{ getByRef: Parameters<typeof createCrossAssetIndexRuntime>[0]['getCredential'] }>
+  macroMarket: Pick<MacroMarketRuntime, 'store'>
+  submitNotification?: NonNullable<Parameters<typeof notifySourceRefusal>[0]>
+  publicQueryService: Readonly<{
+    setCrossAssetQuery: (input: any) => unknown
+    addModuleSignalProducer: (producer: any) => unknown
+  }>
+  marketAnalysisRuntime: Readonly<{
+    database: DatabaseSync
+    repository: Parameters<typeof startMarketStateWeeklyRegime>[0]['repository'] &
+      Readonly<{ latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => number | undefined }>
+    requestGroupCorrection: ReturnType<Parameters<typeof startMarketStateWeeklyRegime>[0]['requestGroupCorrection']>
+    setCrossAssetQuery: (query: any) => unknown
+  }>
+}>
+
+type CrossAssetQueryInput = Parameters<ReturnType<typeof createCrossAssetSnapshotQuery>['query']>[0]
+
+/**
+ * 跨资产那块装配：源配置、库、Binance 客户端、指数运行时、快照查询、IPC，
  * 以及两个读者（分析上下文 / 预测校验）各自的查询口。
  *
- * **只搬家不改行为**（架构师方案 W1）：`try/catch` 仍然是吞掉的（库打不开时其余能力照常可用）、
- * 注册与装配顺序逐字不动、`register` 必须是采样模式包装过的那一个。
+ * 2026-12-21 从产品 `wiring/crossAsset.ts` 迁入 market-watch：产品依赖收成结构端口，
+ * 保留期注册移回产品 bootstrap，`productId` 改由调用方传。**只搬家不改行为**：
+ * `try/catch` 仍然是吞掉的（库打不开时其余能力照常可用）、注册与装配顺序逐字不动、
+ * `register` 必须是采样模式包装过的那一个。
  * 判据：`bootstrap.test.ts` 里「跨资产数据库打开失败时其余路由仍在」那条失败分支 + `seal` 87 条。
  */
 /** 判读变化两条规则的触发键：账本里按它们找「上一个已落地判读」。 */
@@ -54,8 +87,9 @@ const readingChangeTriggerKeys = Object.freeze([
 
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
-  deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings' | 'log'>
-  intelligenceModule: IntelligenceModule
+  deps: CrossAssetWiringDeps
+  intelligenceModule: CrossAssetWiringModule
+  productId: string
   productDataDir: string
   /** 读者的显示时区（周档 cron 用它）；缺省按宿主时区。 */
   readerTimeZone?: () => string
@@ -153,34 +187,15 @@ export function wireCrossAsset(input: Readonly<{
     // 确认不了的那条从这里留痕，不走 console（主进程 stdout 不进 app.log）。
     log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) })
   }) : undefined
-  registerCrossAssetIpc(input.register, { productId: 'market-intelligence', now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
-  // Every store answers one retention policy, by one daily job and one look at startup: a store that
-  // has been kept since the product shipped has months of folding to do, and waiting for the first
-  // midnight would leave the reader's disk exactly as it was for a day.
-  //
-  // Registration is deliberately outside the `if (crossAssetStore)` guard: a cross-asset database that
-  // refused to open used to take the whole pass down with it, leaving macro, news, analysis and the raw
-  // records unpruned forever. The missing station is named in one skip line instead (reason below), so
-  // "not pruned this time" is never silent.
-  const newsStore = input.intelligenceModule.newsSentiment.store
-  registerMarketRetention({
-    jobRuntime: input.deps.jobRuntime,
-    macroStore: input.intelligenceModule.macroMarket.store,
-    ...(crossAssetStore ? { crossAssetStore } : {}),
-    analysisRepository: input.intelligenceModule.marketAnalysisRuntime.repository,
-    ...(newsStore ? { newsStore } : {}),
-    // 原始记录也挂这一跑（0.4.5 缺陷③ 的接线）：它没有自己的开关，也就不该有自己的调度。
-    rawRecordStore: input.intelligenceModule.rawRecordStore,
-    ...(crossAssetStore ? {} : { skipReasons: { crossAsset: 'cross-asset-store-unavailable' } })
-  })
+  registerCrossAssetIpc(input.register, { productId: input.productId, now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
   // One cross-asset source, two readers with two shapes: the analysis context reads through the
   // public query method, which validates with the renderer's own parser, while the prediction
   // verifier takes the raw synchronous query and parses the snapshot itself. Handing the async
   // method to the verifier would make `parseCrossAssetSnapshot(Promise)` return undefined and
   // silently produce no observations at all.
   if (crossAssetQuery) {
-    input.intelligenceModule.publicQueryService.setCrossAssetQuery({ query: input => crossAssetQuery.query(input) })
-    input.intelligenceModule.marketAnalysisRuntime.setCrossAssetQuery(input => crossAssetQuery.query(input))
+    input.intelligenceModule.publicQueryService.setCrossAssetQuery({ query: (input: CrossAssetQueryInput) => crossAssetQuery.query(input) })
+    input.intelligenceModule.marketAnalysisRuntime.setCrossAssetQuery((input: CrossAssetQueryInput) => crossAssetQuery.query(input))
   }
   /*
    * 市场状态（急动）：这块数据的**第三个读者**，走的是模块信号那条路，不进分析上下文。

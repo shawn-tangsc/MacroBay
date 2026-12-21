@@ -43,7 +43,7 @@ import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
 import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
-import { wireCrossAsset } from '../wiring/crossAsset'
+import { wireCrossAsset } from '@capabilities/market-watch'
 import { registerTranslationRecordsCache } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import { registerDailyBriefingIpc } from '@capabilities/briefing'
@@ -265,7 +265,17 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
     crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
-  } = wireCrossAsset({ register, deps, intelligenceModule, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
+  } = wireCrossAsset({ register, deps, intelligenceModule, productId: 'market-intelligence', productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
+  // 保留期：所有 store 共用每日一跑与启动各看一眼；cross-asset 库打不开时记一行 skip，不拖累其余站。
+  registerMarketRetention({
+    jobRuntime: deps.jobRuntime,
+    macroStore: intelligenceModule.macroMarket.store,
+    ...(crossAssetStore ? { crossAssetStore } : {}),
+    analysisRepository: intelligenceModule.marketAnalysisRuntime.repository,
+    ...(intelligenceModule.newsSentiment.store ? { newsStore: intelligenceModule.newsSentiment.store } : {}),
+    rawRecordStore: intelligenceModule.rawRecordStore,
+    ...(crossAssetStore ? {} : { skipReasons: { crossAsset: 'cross-asset-store-unavailable' } })
+  })
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,
     evidence: intelligenceModule.macroCalendarEvidenceReady
