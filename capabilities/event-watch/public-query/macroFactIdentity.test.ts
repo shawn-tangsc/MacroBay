@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
-import { fact, projectMacroCalendar } from './marketAnalysisContextProjection'
+import { fact } from '@capabilities/shared-contracts'
+import { projectCalendarContext as projectMacroCalendar } from '@capabilities/event-watch'
 
 const asOf = '2026-10-09T12:00:00.000Z'
 

@@ -3,8 +3,8 @@ import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
-import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
-import { projectMacroCalendar } from './marketAnalysisContextProjection'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
+import { projectCalendarContext as projectMacroCalendar } from '@capabilities/event-watch'
 
 /**
  * 读者自己填的数进分析：**来源即指标名**（技术方案 v2 §5）。

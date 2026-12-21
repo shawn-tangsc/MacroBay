@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
-import { projectMacroCalendar } from './marketAnalysisContextProjection'
+import { projectCalendarContext as projectMacroCalendar } from '@capabilities/event-watch'
 
 /**
  * 冻结快照守卫：`createdAt` / `actualDetectedAt` 挂在**共享**的事件视图上，分析侧也 import 同一个

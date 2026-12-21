@@ -510,6 +510,7 @@ export {
   type RendererBroadcastEntry
 } from './analysis/analysisTimelineBroadcast'
 export { eventWatchAnalysisHookContributions } from './analysis/hooks'
+export { dedupeCalendarEventLanguages, projectCalendarContext } from './analysis/calendarContextProjection'
 export { configureEventWatchRuntime, eventWatchRuntimeConfigured } from './analysis/calendarSnapshot'
 export { eventWatchCalendarCapabilities } from './tools/calendarCapabilities'
 export {

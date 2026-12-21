@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { macroCalendarEventContextReaders } from '@capabilities/event-watch'
-import { projectMacroCalendar } from './marketAnalysisContextProjection'
+import { projectCalendarContext as projectMacroCalendar } from '@capabilities/event-watch'
 
 const query = { eventKey: 'US.CPI', month: '2026-09', asOf: '2026-10-11T09:00:00.000Z' }
 

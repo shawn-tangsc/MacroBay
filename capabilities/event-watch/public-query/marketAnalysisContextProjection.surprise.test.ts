@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 
 import type { AgentFact } from '@capabilities/briefing/browser'
-import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
+import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '@capabilities/briefing/browser'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
-import { projectMacroCalendar } from './marketAnalysisContextProjection'
+import { projectCalendarContext as projectMacroCalendar } from '@capabilities/event-watch'
 
 /**
  * 预期差作为派生事实（设计 158 §3.2）。

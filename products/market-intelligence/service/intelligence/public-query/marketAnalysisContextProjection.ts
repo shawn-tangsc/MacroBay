@@ -17,6 +17,7 @@ import {
   type MarketAnalysisQueryState,
 } from '@capabilities/briefing/browser'
 import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
+import { projectCalendarContext } from '@capabilities/event-watch'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { assessMarketCalendarSurprise } from '@capabilities/event-watch/browser'
 import { calendarFactMetricNames } from '@capabilities/event-watch/browser'
@@ -87,99 +88,7 @@ export function projectMacroCalendar(
   caveats: Set<string>,
   observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
 ): void {
-  const official = input.official
-  const officialEvents = official && official.state === 'available' && official.asOf === asOf ? official.events : undefined
-  const providerEvents = input.provider?.observations ?? []
-  for (const caveat of input.provider?.caveats ?? []) caveats.add(caveat)
-  // 官方日历查询缺失不再等于「日历不可用」：标准表把官方与市场写在一起，官方行经同一个月查询
-  // 进来。只有两路都没有事件时才报这条缺口，否则每次分析都会挂一条假的「不可用」。
-  if (!officialEvents && providerEvents.length === 0) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable)
-  const events: readonly MacroCalendarProviderObservation[] = dedupeEventLanguages(
-    [...(officialEvents ?? []), ...providerEvents],
-    input.titleLocale ?? 'zh-CN'
-  )
-  if (events.length === 0) {
-    // 读成功但为空 = 空；一次都没读成 = 不可用。两者不许合并。
-    const readable = officialEvents !== undefined || input.provider?.readState === 'available'
-    observations.macro = readable
-      ? observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarEmpty])
-      : observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable])
-    caveats.add(readable ? MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarEmpty : MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable)
-    return
-  }
-  let factCount = 0
-  for (const event of events) {
-    if (!event.detectedAt || event.detectedAt > asOf || event.providerIds.length === 0) continue
-    const sourceId = event.providerIds[0]!
-    const evidenceRefId = `macro-calendar:${sourceId}:${event.eventKey}`
-    if (!evidenceRefs.has(evidenceRefId)) evidenceRefs.set(evidenceRefId, {
-      evidenceRefId, sourceId, sourceLabel: sourceId, itemId: event.eventKey,
-      occurredAt: event.scheduledAt ?? event.publishedAt ?? event.detectedAt, publishedAt: event.publishedAt ?? null,
-      detectedAt: event.detectedAt, computedAt: asOf, visibleAt: asOf,
-      excerptHash: `macro-${hashSafeEvidenceIdentity({ eventKey: event.eventKey, detectedAt: event.detectedAt, actual: event.actual?.displayValue ?? null, previous: event.previous?.displayValue ?? null })}`
-    })
-    /**
-     * What this observation is called, when its subject cannot say it.
-     *
-     * The 0xRouter route sets `eventFamily` to the event *kind* (`economic-indicator`), so those
-     * facts read as「经济指标 · 生命周期」 — the same sentence for every release. The observation's own
-     * title is the reader-facing name, and it already carries its period (「9月零售销售(月率)」). A
-     * title that is a registered key (`cpi`) is not a name, so the vocabulary answers that one.
-     * Nothing is invented: no title and no registered name leaves the fact unnamed, and the reader's
-     * change list keeps hiding it rather than printing a kind as if it were a name.
-     */
-    const subjectLabel = calendarSubjectIsAKind(event.eventFamily)
-      ? analysisModelVocabulary.eventName[event.titleKey] ?? blankToUndefined(event.titleKey)
-      : undefined
-    const add = (metric: string, value: string | number | null, unit: string | null = null): void => {
-      // The event key is the identity; `publishedAt`/`detectedAt` stay as the displayed and
-      // as-of-filtered observation time only.
-      facts.push(fact('macro', event.eventFamily, metric, value, unit, sourceId, event.publishedAt ?? event.detectedAt, asOf, 'comparable', event.eventKey,
-        { identityFromEventOnly: true, ...(subjectLabel ? { subjectLabel } : {}) }))
-      facts[facts.length - 1] = { ...facts[facts.length - 1]!, evidenceRefId }
-      factCount += 1
-    }
-    add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.eventName, event.titleKey)
-    add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.lifecycleState, event.lifecycleState)
-    add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledDate, event.scheduledDate, 'date')
-    if (event.scheduledAt) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledAt, event.scheduledAt, 'UTC')
-    if (event.officialReleaseDate) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.officialReleaseDate, event.officialReleaseDate, 'date')
-    // 重要性档缺席就不写（源没给 ≠ low）：读者要问「盯哪几个时点」全靠它，从前根本没投影这一条。
-    if (event.importance !== undefined) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.importance, event.importance)
-    // 来源即指标名（v2 §5）：读者的数换名字，不并列（判据在 `calendarFactMetricNames` 一处）。
-    const names = calendarFactMetricNames(event.valueSources)
-    if (event.actual) add(names.actual, event.actual.displayValue, event.actual.unit ?? null)
-    if (event.previous) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.previous, event.previous.displayValue, event.previous.unit ?? null)
-    if (event.consensus) add(names.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
-    const surprise = assessMarketCalendarSurprise(event.actual, event.consensus)
-    if (surprise.presentation) {
-      add(names.surprise, surprise.presentation.value, surprise.presentation.unit)
-    } else if (event.actual && event.consensus) {
-      // Both sides exist but no displayable difference can be computed (unit form or a zero
-      // denominator). A scheduled event with an expectation is not this case: it has no actual yet.
-      caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.providerSurpriseNotComparable)
-    }
-    if (event.consensusState === 'unavailable') caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarConsensusUnavailable)
-    if (names.readerEntered) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue)
-    for (const eventCaveat of event.caveats) caveats.add(eventCaveat)
-  }
-  if (factCount === 0) {
-    observations.macro = observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarEmpty])
-    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarEmpty)
-    return
-  }
-  observations.macro = observation('available', 'fresh', factCount, factCount, [])
-}
-
-/** True while a calendar fact's subject is only the *kind* of calendar item it came from. */
-function calendarSubjectIsAKind(family: string): boolean {
-  return (marketCalendarPublicPolicy.kinds as readonly string[]).includes(family)
-}
-
-/** A title of spaces is not a name; the fact stays unnamed rather than labelled with whitespace. */
-function blankToUndefined(value: string): string | undefined {
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : undefined
+  projectCalendarContext(input, asOf, facts, evidenceRefs, caveats, observations)
 }
 
 const divergenceAnchorSource: Readonly<Record<string, string>> = {
@@ -213,33 +122,4 @@ export function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDi
   return count + (divergence.escalated ? 1 : 0)
 }
 
-/** 标题书写脚本（判断是否同一种语言）与数值键（机器值优先，缺席=null）：都只服务于下面的合并判据。 */
-const titleLocaleOf = (title: string): 'zh-CN' | 'en-US' => /[\u3400-\u9fff]/u.test(title) ? 'zh-CN' : 'en-US'
-
-const machineValueOf = (v: Readonly<{ displayValue: string; numericValue?: number }> | null | undefined): string =>
-  v === null || v === undefined ? 'null' : String(v.numericValue ?? v.displayValue)
-
-/**
- * 同一场发布的中英两次落库：**同一天 + 同一分钟 + 三个数值全同**才合并（Chief 2026-12-09 拍）。
- * 数值只要有一项不同就两条都留——同一分钟里真有两场不同发布时，并错比重复更糟；
- * 不用「同族 + 同一时刻」硬规则，那正是会误并的口子。语言只看标题书写脚本，标题按读者语言选。
- */
-export function dedupeEventLanguages(
-  events: readonly MacroCalendarProviderObservation[], preferred: 'zh-CN' | 'en-US'
-): readonly MacroCalendarProviderObservation[] {
-  const kept: MacroCalendarProviderObservation[] = []
-  const firstByKey = new Map<string, MacroCalendarProviderObservation>()
-  for (const event of events) {
-    const key = [event.scheduledDate, (event.scheduledAt ?? '').slice(0, 16),
-      machineValueOf(event.actual as never), machineValueOf(event.consensus as never), machineValueOf(event.previous as never)].join('|')
-    const first = firstByKey.get(key)
-    if (first === undefined) { firstByKey.set(key, event); kept.push(event); continue }
-    if (titleLocaleOf(first.titleKey) === titleLocaleOf(event.titleKey)) { kept.push(event); continue }
-    if (titleLocaleOf(event.titleKey) === preferred) {
-      const at = kept.indexOf(first)
-      if (at >= 0) kept.splice(at, 1, event)
-      firstByKey.set(key, event)
-    }
-  }
-  return kept
-}
+export { dedupeCalendarEventLanguages as dedupeEventLanguages } from '@capabilities/event-watch'
