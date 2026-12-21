@@ -6,8 +6,8 @@ import { createNotificationEventCatalog } from '@platform/notifications/contract
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 
-import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
-import { marketIntelligenceProductNotifications } from '../../../productNotifications'
+import { marketIntelligenceNotificationCopy } from '../desktop/shared/i18n/text/notifications'
+import { marketIntelligenceProductNotifications } from '../productNotifications'
 import { buildMacroEventLandedRequest, type MacroEventLanding } from '@capabilities/event-watch'
 
 /**

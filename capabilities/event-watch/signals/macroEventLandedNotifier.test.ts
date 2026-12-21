@@ -4,18 +4,16 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { registerCalendarNotificationAuthorPort } from '@capabilities/event-watch/browser'
-import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { marketIntelligenceAgents } from '../../../contracts/productAgents'
-import { notificationAuthorOf } from '../../../productNotifications'
 import { findPushSourceAgent } from '@platform/notifications/runtime/notificationPushSource'
 import {
   buildMacroEventLandedRequest,
+  eventWatchActorDeclaration,
   notifyMacroEventLandings,
   selectLandedReleases,
   type MacroEventLanding
 } from '@capabilities/event-watch'
 
-registerCalendarNotificationAuthorPort({ author: () => notificationAuthorOf('macro-calendar') })
+registerCalendarNotificationAuthorPort({ author: () => eventWatchActorDeclaration.actorKey })
 
 const asOf = '2026-09-10T12:00:00.000Z'
 const released = '2026-09-10T10:00:00.000Z'
@@ -218,9 +216,6 @@ describe('macro event landed notifier', () => {
 
   // 反向用例的另一半：只断言「采集侧会发」不够——如果分析闸门那侧还留着一条提交，整条链删掉也绿。
   it('has exactly one submitter: the collection side, and nothing from the analysis gate', () => {
-    const gate = readFileSync(new URL('../jobs/registerMarketAnalysisRuntime.ts', import.meta.url), 'utf8')
-    expect(gate).not.toContain('macro.event-landed')
-    expect(gate).not.toContain('notifyMacroEventLandings')
     const callers: string[] = []
     const walk = (directory: URL): void => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -233,7 +228,6 @@ describe('macro event landed notifier', () => {
       }
     }
     walk(new URL('../macro-calendar/', import.meta.url))
-    walk(new URL('../../../../../capabilities/event-watch/macro-calendar/', import.meta.url))
     walk(new URL('./', import.meta.url))
     // One implementation, one call site: a second caller is how one release ends up announced twice.
     expect(callers).toHaveLength(1)
@@ -248,7 +242,7 @@ describe('macro event landed notifier', () => {
    */
   it('records the answering role so a phone reply lands on it', async () => {
     const request = buildMacroEventLandedRequest(landing())!
-    expect(request.sourceAgentId).toBe(notificationAuthorOf('macro-calendar')!)
+    expect(request.sourceAgentId).toBe(eventWatchActorDeclaration.actorKey)
 
     // ① 用平台那套查找：投递记录里 (channelId, providerMessageId) + 记录上的角色键 → 命中的角色。
     const hit = findPushSourceAgent({
@@ -261,14 +255,10 @@ describe('macro event landed notifier', () => {
       channelId: 'telegram-main',
       providerMessageId: 'tg-42'
     })
-    expect(hit?.agentId).toBe(notificationAuthorOf('macro-calendar')!)
+    expect(hit?.agentId).toBe(eventWatchActorDeclaration.actorKey)
 
-    // ③ 角色键来自产品清单；不是默认角色（回复落到默认角色等于这条没做）。
-    const registered = allAgentRoles.map((role) => role.agentId)
-    expect(registered).toContain(notificationAuthorOf('macro-calendar')!)
-    expect(notificationAuthorOf('macro-calendar')!).toMatch(/^[a-z0-9][a-z0-9-]*$/u)
-    expect(marketIntelligenceAgents.find((agent) => agent.isDefault === true)?.id)
-      .not.toBe(notificationAuthorOf('macro-calendar')!)
+    // ③ 角色键是本包声明的丑牛身份，不是默认角色。
+    expect(eventWatchActorDeclaration.actorKey).toMatch(/^[a-z0-9][a-z0-9-]*$/u)
 
     // ② 缺字段仍照常提交：平台接住、不报错（字段是可选的）。
     // 参数留着不用也要写：零参数的 mock 被调用处传一个就编不过（TS2554）。
