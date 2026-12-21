@@ -153,4 +153,39 @@ describe('buildCapitalSnapshot', () => {
       evidenceRefs: snapshot.evidenceRefs
     }))
   })
+
+  it('按 manifest ipc 通道经统一 ports.ipc.register 自注册资金面快照 IPC', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const snapshot = {
+      state: 'available' as const,
+      asOf: AS_OF,
+      etf: { state: 'unavailable' as const },
+      coreStablecoins: {
+        observedAt: AS_OF, verifiedAt: AS_OF, currentUsd: 100,
+        change1dUsd: 1, change1dPercent: 0.1, change7dUsd: 2, change7dPercent: 0.2,
+        change30dUsd: 3, change30dPercent: 0.3
+      },
+      conclusion: 'partial' as const
+    }
+    const base = runtime()
+    configureFundsLedgerRuntime({
+      ...base,
+      readPorts: {
+        get: <T = unknown>(id: string): T | undefined => (
+          id === 'funds-ledger' ? { queryCapitalConditionsSnapshot: async () => snapshot } as T : base.readPorts.get(id)
+        )
+      },
+      productId: 'demo-product',
+      ipc: {
+        register: (productId, method, handler) => {
+          handlers.set(`${productId}:${method}`, handler as (payload: unknown) => unknown)
+        },
+        emit: () => undefined
+      }
+    })
+
+    const handler = handlers.get('demo-product:intelligence.queryCapitalConditionsSnapshot')
+    expect(handler).toBeTypeOf('function')
+    await expect(handler?.({ asOf: AS_OF })).resolves.toEqual(snapshot)
+  })
 })

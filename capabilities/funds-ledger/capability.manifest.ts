@@ -52,7 +52,7 @@ export type FundsLedgerCapabilityManifest = Readonly<{
   analysis?: CapabilityAnalysisDeclaration
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
   readPorts?: Readonly<{ module: string; export: string }>
-  ipc?: Readonly<{ module: string; export: string; methods: readonly string[] }>
+  ipc?: readonly Readonly<{ id: string; channel: string }>[]
 }>
 
 export type FundsLedgerSettingDeclaration = Readonly<{
@@ -117,12 +117,13 @@ export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Obje
     module: './public-query/capitalConditionsReadPorts.ts',
     export: 'fundsLedgerReadPorts'
   }),
-  /** 资金面快照 IPC 方法声明（通道值 = 产品封版基线里既有值，零变化）。 */
-  ipc: Object.freeze({
-    module: './ipc/capitalConditionsQueryIpc.ts',
-    export: 'registerCapitalConditionsQueryIpc',
-    methods: Object.freeze(Object.values(FUNDS_LEDGER_PUBLIC_QUERY_METHODS))
-  }),
+  /** 资金面快照 IPC 通道声明（通道值 = 产品 `contracts/productServiceRoutes.ts` 既有值，零变化）。 */
+  ipc: Object.freeze([
+    Object.freeze({
+      id: 'fundsLedger.queryCapitalConditionsSnapshot',
+      channel: FUNDS_LEDGER_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot
+    })
+  ]),
   sources: fundsLedgerSourceEntries,
   /** 资金卡（稳定币与 ETF 净流同一张面板）；弹层在卡内，故无 `detail`。 */
   cards: Object.freeze([

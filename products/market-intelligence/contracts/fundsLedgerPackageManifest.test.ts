@@ -7,6 +7,7 @@ import { fundsLedgerCapabilityManifest } from '@capabilities/funds-ledger'
 
 import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
+import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
 
 /**
  * funds-ledger 包声明与产品角色目录的一致性守卫（F1）。
@@ -123,5 +124,15 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     const exportName = componentPath.split('/').at(-1)?.replace(/\.tsx?$/, '') ?? ''
     expect(readFileSync(file, 'utf8')).toContain(`export function ${exportName}`)
     expect(readFileSync(join(root, 'capabilities/funds-ledger/ui/index.ts'), 'utf8')).toContain(exportName)
+  })
+
+  it('ipc 通道声明与产品封版路由表对齐（通道值零变化）', () => {
+    expect(fundsLedgerCapabilityManifest.ipc).toEqual([
+      { id: 'fundsLedger.queryCapitalConditionsSnapshot', channel: 'intelligence.queryCapitalConditionsSnapshot' }
+    ])
+    const routes = new Set(marketIntelligenceServiceRoutes.map(({ method }) => method))
+    for (const declaration of fundsLedgerCapabilityManifest.ipc ?? []) {
+      expect(routes.has(declaration.channel), declaration.channel).toBe(true)
+    }
   })
 })
