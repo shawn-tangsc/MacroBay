@@ -9,7 +9,7 @@ import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
 import { createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries, type WorkspaceMatchContext } from '@capabilities/intelligence'
-import { buildSourceCoverage } from './intelligenceSourceCoverage'
+import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import './sourceRegistryConfiguration.ts'
 

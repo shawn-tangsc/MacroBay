@@ -14,7 +14,7 @@ import {
   buildMonitoringScope,
   type WorkspaceMatchContext
 } from '@capabilities/intelligence'
-import { buildSourceCoverage } from './intelligenceSourceCoverage'
+import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import './sourceRegistryConfiguration.ts'
 

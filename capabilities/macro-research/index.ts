@@ -45,6 +45,7 @@ export {
   readMacroReleaseCadence,
   resolveMacroFreshnessWindowMs
 } from './application/macroSourceHealth'
+export { buildSourceCoverageWithMacroFreshness } from './application/macroAwareSourceCoverage'
 export * from './policy-path/policyPathFactStore'
 export * from './policy-path/policyPathObservationStore'
 export * from './policy-path/policyPathMarketLinkStore'

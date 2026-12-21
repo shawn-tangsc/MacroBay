@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildSourceCoverage } from './intelligenceSourceCoverage'
+import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
