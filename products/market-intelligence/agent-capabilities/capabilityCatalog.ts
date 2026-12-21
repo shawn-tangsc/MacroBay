@@ -26,7 +26,7 @@ import {
   marketAnalysisContextTool
 } from '@capabilities/market-watch'
 import { sentimentQueryAgentCapabilities } from '@capabilities/sentiment'
-import { rosterCapabilities } from './rosterCapability'
+import { rosterCapabilities } from '@platform/ai/product-tools/rosterCapability'
 import {
   describeCapabilitiesInputSchema,
   describeCapabilitiesOutputSchema,
