@@ -323,10 +323,9 @@ function repositoryOf(
     listRuns: () => repository.listRuns?.() ?? [],
     listSnapshots: (eventGroupId) => repository.listSnapshots?.(eventGroupId) ?? [],
     triggeredItemIdOf: (run) => (run as Readonly<{ triggeredItemId?: string }>).triggeredItemId,
-    ...(repository.triggerOf === undefined ? {} : { triggerOf: repository.triggerOf }),
-    ...(repository.latestNewsSentimentByStoryKey === undefined
-      ? {}
-      : { latestNewsSentimentByStoryKey: repository.latestNewsSentimentByStoryKey })
+    // 延迟代理：configure 期属性读取会抛 analysis-repository-unavailable，改成调用时现取。
+    get triggerOf() { return repository.triggerOf },
+    get latestNewsSentimentByStoryKey() { return repository.latestNewsSentimentByStoryKey }
   }
 }
 

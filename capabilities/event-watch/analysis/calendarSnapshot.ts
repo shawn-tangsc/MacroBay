@@ -207,7 +207,8 @@ function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): Eve
       ? {}
       : { queryNewsSentiment: { query: (input) => intelligence.queryNewsSentiment!(input) } }),
     ...(intelligence?.listRevisions === undefined ? {} : { listRevisions: intelligence.listRevisions }),
-    ...(repository?.listRuns === undefined ? {} : { listRuns: () => repository.listRuns!() }),
+    // 延迟代理：configure 期不探测 repository.listRuns，调用时再取。
+    listRuns: () => repository?.listRuns?.() ?? [],
     listSnapshots: (eventGroupId) => (repository?.listSnapshots?.(eventGroupId) ?? []).map(snapshot => ({ asOf: snapshot.asOf })),
     ...(intelligence?.getSourceHealth === undefined ? {} : { getSourceHealth: (input) => intelligence.getSourceHealth!(input) }),
     ...(ports.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence })

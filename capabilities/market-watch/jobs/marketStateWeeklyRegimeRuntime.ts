@@ -113,12 +113,13 @@ export function startMarketStateWeeklyRegime(deps: MarketStateWeeklyRegimeRuntim
   })
   weeklyRegimeJob.apply(true)
   const at = now()
-  void runMarketStateWeeklyCatchUp({
+  // 等平台登记分析仓之后再补跑（configure 期 repository 是延迟代理，立刻读会取不到）。
+  void Promise.resolve().then(() => runMarketStateWeeklyCatchUp({
     now: at,
     timeZone: readTimeZone(),
     startWeeklyRegime,
     hasRunThisWeek: triggerKey => deps.repository.listRuns().some(run => run.triggerKey === triggerKey),
     requestedAt: at.toISOString(),
     ...(deps.log === undefined ? {} : { log: deps.log })
-  })
+  }))
 }
