@@ -80,6 +80,7 @@ export {
   buildNewsSentimentSnapshot,
   configureIntelligenceRuntime,
   configureIntelligenceServicePorts,
+  configureIntelligenceIpcServicePorts,
   intelligenceRuntimeConfigured,
   type IntelligenceNewsReadPorts,
   type IntelligenceOwnDataPorts,

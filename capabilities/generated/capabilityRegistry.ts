@@ -569,7 +569,7 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 10,
+      "version": 11,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"

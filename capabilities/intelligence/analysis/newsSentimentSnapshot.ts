@@ -20,6 +20,7 @@ import {
 export {
   configureIntelligenceRuntime,
   configureIntelligenceServicePorts,
+  configureIntelligenceIpcServicePorts,
   intelligenceRuntimeConfigured
 } from './intelligenceRuntime'
 

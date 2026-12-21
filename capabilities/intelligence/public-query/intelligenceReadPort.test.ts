@@ -14,6 +14,11 @@ import {
   intelligenceReadPorts,
   intelligenceReadPortsConfigured
 } from './intelligenceReadPorts'
+import {
+  configureIntelligenceRuntime,
+  configureIntelligenceServicePorts
+} from '../analysis/intelligenceRuntime'
+import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
 
 const AS_OF = '2026-07-08T10:30:00.000Z'
 
@@ -153,5 +158,53 @@ describe('intelligence read port', () => {
     } finally {
       configureIntelligenceReadPorts(undefined)
     }
+  })
+
+  it('exposes readItem and newsRetentionTarget late-bound for macro-research and data-sources', () => {
+    const readItem: PersistedNewsItemReader = {
+      read: () => ({ state: 'not-found' }),
+      invalidate: () => undefined,
+      indexedCount: () => 0
+    }
+    const purgeCalls: unknown[] = []
+    configureIntelligenceRuntime({ productId: 'test-product', readPorts: { get: () => undefined } })
+    configureIntelligenceServicePorts({
+      ownData: {
+        listItems: () => [],
+        listRevisions: () => [],
+        latestNewsSentiment: () => undefined,
+        evidence: {} as never,
+        repository: { getEventGroup: () => undefined, listRuns: () => [], listSnapshots: () => [] },
+        readItem
+      },
+      newsStore: () => ({
+        purgeBefore: (input) => {
+          purgeCalls.push(input)
+          return { documents: 2, sentiments: 1, capped: false }
+        }
+      })
+    })
+    try {
+      expect(intelligenceReadPorts.readItem).toBe(readItem)
+      const target = intelligenceReadPorts.newsRetentionTarget
+      expect(target).toBeDefined()
+      const result = target!.retention({ atMs: Date.parse('2026-07-08T00:00:00.000Z') } as never)
+      expect(purgeCalls).toEqual([{
+        documentsBefore: '2026-06-08T00:00:00.000Z',
+        sentimentsBefore: '2025-07-08T00:00:00.000Z',
+        maxRows: 500
+      }])
+      expect(result.deleted).toBe(3)
+    } finally {
+      configureIntelligenceRuntime(undefined)
+      configureIntelligenceServicePorts(undefined)
+    }
+  })
+
+  it('leaves both late-bound read ports undefined when nothing is configured', () => {
+    configureIntelligenceRuntime(undefined)
+    configureIntelligenceServicePorts(undefined)
+    expect(intelligenceReadPorts.readItem).toBeUndefined()
+    expect(intelligenceReadPorts.newsRetentionTarget).toBeUndefined()
   })
 })

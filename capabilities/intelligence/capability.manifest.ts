@@ -45,6 +45,7 @@ import {
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
   SQUARE_HOT_TOPICS_JOB_ID
 } from './jobs/jobIds'
+import { INTELLIGENCE_IPC_CHANNELS } from './contracts/intelligenceIpcMethods'
 export { intelligenceNotificationEvents } from './notifications/events'
 import {
   INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration
@@ -53,6 +54,11 @@ import {
 export { INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration }
 
 export type IntelligenceSourceDeclaration = CapabilitySourceEntry
+
+export type IntelligenceIpcDeclaration = Readonly<{
+  id: string
+  channel: string
+}>
 
 export type IntelligenceSettingDeclaration = Readonly<{
   id: string
@@ -79,6 +85,8 @@ export type IntelligenceCapabilityManifest = Readonly<{
   cards: readonly Readonly<{ id: string; component: string }>[]
   jobs?: readonly Readonly<{ id: string }>[]
   readPorts?: Readonly<{ module: string; export: string }>
+  /** 能力自己经 `ports.ipc.register` 注册的 IPC 通道（新形 `{ id, channel }`）。 */
+  ipc: readonly IntelligenceIpcDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
   /** 能力分析钩子槽位贡献（第 2 类；`analysis/hooks.ts`）。 */
@@ -89,7 +97,7 @@ export type IntelligenceCapabilityManifest = Readonly<{
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureIntelligenceRuntime' }) }),
   id: 'intelligence',
-  version: 10,
+  version: 11,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze([
     'briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
@@ -233,7 +241,9 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   readPorts: Object.freeze({
     module: './public-query/intelligenceReadPorts.ts',
     export: 'intelligenceReadPorts'
-  })
+  }),
+  ipc: Object.freeze(Object.entries(INTELLIGENCE_IPC_CHANNELS).map(([id, channel]) =>
+    Object.freeze({ id, channel })))
 })
 
 export { intelligenceAgentRoles } from './agents/roles'

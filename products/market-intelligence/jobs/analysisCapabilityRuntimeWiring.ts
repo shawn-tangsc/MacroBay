@@ -13,6 +13,7 @@ import {
   configureIntelligenceRuntime,
   configureIntelligenceServicePorts,
   type AnalysisNewsSentimentQuery,
+  type NewsSentimentStore,
   type NewsSentimentRecord,
   type PersistedNewsItemReader
 } from '@capabilities/intelligence'
@@ -49,6 +50,8 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
   pipeline: IntelligencePipeline
   repository: MarketAnalysisRepository
   readItem?: PersistedNewsItemReader
+  /** 舆情库保留期句柄（按装配时的当前库取）：能力读口晚绑定 retention target，供 data-sources 每日清理取用。 */
+  newsStore?: () => Pick<NewsSentimentStore, 'purgeBefore'> | undefined
   newsSentimentQuery?: AnalysisNewsSentimentQuery
   latestNewsSentiment?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
@@ -176,6 +179,7 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       },
       getSourceHealth: queryInput => query.getSourceHealth(queryInput) as never
     },
+    ...(input.newsStore === undefined ? {} : { newsStore: input.newsStore }),
     ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
   })
 

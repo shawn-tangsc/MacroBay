@@ -69,8 +69,9 @@ describe('intelligence 包声明：与产品角色表一致', () => {
   })
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
-    // 通知事件 id 本身带产品前缀，由 identity 分段拼出；这里查声明本体，不查事件 id。
-    const { notifications: _notifications, ...declaration } = intelligenceCapabilityManifest
+    // 通知事件 id 本身带产品前缀，由 identity 分段拼出；作业 id 迁移期沿用产品命名空间
+    // （jobIds.ts，平台装配收回前）；这里查其余声明本体，不查这两处。
+    const { notifications: _notifications, jobs: _jobs, ...declaration } = intelligenceCapabilityManifest
     expect(JSON.stringify(declaration)).not.toContain('market-intelligence')
   })
 })

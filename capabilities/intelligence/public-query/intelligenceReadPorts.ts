@@ -2,8 +2,11 @@ import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
-import { configuredIntelligenceRuntime } from '../analysis/intelligenceRuntime'
+import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
+import type { RetainedStore } from '@capabilities/data-sources'
+import { configuredIntelligenceRuntime, configuredNewsRetentionStore } from '../analysis/intelligenceRuntime'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
+import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import {
   createIntelligenceReadPort,
@@ -33,6 +36,13 @@ export type IntelligenceReadPorts = Readonly<{
   isNewsSeveritySource: typeof isNewsSeveritySource
   /** 发帖线读口（we-media 经 `ports.readPorts.get('intelligence')` 取；实现仍是本包 `postNewsReadPort`）。 */
   postNewsReadPort: NewsPostReadPort
+  /** 持久化条目读口（macro-research 经 `ports.readPorts.get('intelligence')` 晚取）；未装配时为 undefined。 */
+  readonly readItem: PersistedNewsItemReader | undefined
+  /**
+   * 舆情库每日清理目标（data-sources 不得 import intelligence，经 `ports.readPorts.get('intelligence')`
+   * 晚取）；没有留存库时为 undefined，清理那一站跳过而不是当成「零行要删」。
+   */
+  readonly newsRetentionTarget: RetainedStore | undefined
 }>
 
 let configuredReadPort: IntelligenceReadPort | undefined
@@ -100,5 +110,12 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   newsJudgementOf,
   decideItemTriggerSeverity,
   isNewsSeveritySource,
-  postNewsReadPort
+  postNewsReadPort,
+  get readItem() {
+    return configuredIntelligenceRuntime()?.reads.readItem
+  },
+  get newsRetentionTarget() {
+    const store = configuredNewsRetentionStore()
+    return store === undefined ? undefined : createNewsSentimentRetentionTarget(store)
+  }
 })

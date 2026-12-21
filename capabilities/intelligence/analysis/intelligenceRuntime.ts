@@ -12,7 +12,13 @@ import type {
   IntelligenceRuntimeReads,
   NewsSentimentSnapshotWebEvidence
 } from './newsSentimentSnapshotContext'
+import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
 import { configureNewsSentimentProductId } from '../news-sentiment/newsSentimentIdentity'
+import {
+  configureIntelligenceIpc,
+  type IntelligenceIpcServicePorts
+} from '../ipc/registerIntelligenceIpc'
+export type { IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.14 C / §4.1.15 W2 / §4.1.20.6 ①）。
@@ -32,6 +38,8 @@ export type IntelligenceRuntimePorts = Readonly<{
   log?: CapabilityRuntimePorts['log']
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  /** 平台统一 IPC 端口：能力自己的通道经 `ipc.register` 自注册（manifest `ipc[].channel` 同源）。 */
+  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
 }>
 
 /** 能力自有数据读口（流水线/新闻库/事件组与证据）：尚未由能力自建，过渡由产品装配注入。 */
@@ -53,6 +61,12 @@ export type IntelligenceServicePorts = Readonly<{
   schemaVersion?: EvidenceSnapshot['schemaVersion']
   policyVersion?: string
   ownData?: IntelligenceOwnDataPorts
+  /**
+   * 舆情库保留期句柄（产品装配传入「取当前库」的口，库重建后仍指向新库）。
+   * `intelligenceReadPorts.newsRetentionTarget` 用它晚绑定 `createNewsSentimentRetentionTarget`，
+   * 供 data-sources 的每日清理经 `ports.readPorts.get('intelligence')` 取用。
+   */
+  newsStore?: () => Pick<NewsSentimentStore, 'purgeBefore'> | undefined
   /** 宏观非日历三路（macro-research 与 intelligence 成环，过渡由装配注入）。 */
   macroDomain?: IntelligenceNewsReadPorts['macroDomain']
   /** 冻结前联网取证（平台搜索口的透传）。 */
@@ -96,20 +110,46 @@ const UNAVAILABLE_SENTIMENT: SentimentLegService = Object.freeze({
 
 let configuredRuntimePorts: IntelligenceRuntimePorts | undefined
 let configuredServicePorts: IntelligenceServicePorts | undefined
+let configuredIpcServices: IntelligenceIpcServicePorts | undefined
+
+/** 统一端口与服务端口齐了就注册能力 IPC；同一 productId 一个 configure 周期只注册一次。 */
+function syncIntelligenceIpc(): void {
+  const ports = configuredRuntimePorts
+  const services = configuredIpcServices
+  const register = ports?.ipc?.register
+  if (ports === undefined || register === undefined || services === undefined) return
+  configureIntelligenceIpc({ productId: ports.productId, ipc: { register }, ...services })
+}
 
 /** 平台装配在启动时按统一 `CapabilityRuntimePorts` 调用一次；传 `undefined` 只供用例清理。 */
 export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | undefined): void {
   configuredRuntimePorts = ports
   configureNewsSentimentProductId(ports?.productId)
+  syncIntelligenceIpc()
 }
 
 /** 过渡期服务端口注入（产品侧自有数据读口等）；传 `undefined` 只供用例清理。 */
 export function configureIntelligenceServicePorts(ports: IntelligenceServicePorts | undefined): void {
   configuredServicePorts = ports
+  syncIntelligenceIpc()
+}
+
+/**
+ * 过渡：能力 IPC handler 的服务端口（查询服务/舆情库出口/六条读口/作业入队），由装配注入。
+ * 与 ownData 分开，是为了产品装配可以只补 IPC 所需的出口而不覆盖分析读口。
+ */
+export function configureIntelligenceIpcServicePorts(ports: IntelligenceIpcServicePorts | undefined): void {
+  configuredIpcServices = ports
+  syncIntelligenceIpc()
 }
 
 export function intelligenceRuntimeConfigured(): boolean {
   return configuredIntelligenceRuntime() !== undefined
+}
+
+/** 舆情库保留期句柄（装配已给且当前库存在时）；读口用它构造 retention target。 */
+export function configuredNewsRetentionStore(): Pick<NewsSentimentStore, 'purgeBefore'> | undefined {
+  return configuredServicePorts?.newsStore?.()
 }
 
 function fundingOf(port: DerivativesReadPort | undefined): FundingDomainQueryService {

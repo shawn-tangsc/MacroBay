@@ -406,6 +406,7 @@ export function createIntelligenceRuntimes(input: {
     jobRuntime,
     newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => newsSentimentExposure.store), magnitudeOf: createNewsDetailMagnitudeOf(() => newsSentimentExposure.store),
     newsJudgementOf,
+    newsStore: () => newsSentimentExposure.store,
     ...(newsSentimentExposure.enrichment === undefined ? {} : { newsBodyEnrichment: { enrichItems: newsSentimentExposure.enrichment.enrichItems } }), // 正文缺失时现场取
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     // 开盘时刻按设置的读者时区换算（唯一提供者）。

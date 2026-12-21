@@ -1,0 +1,255 @@
+import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+
+import type { NewsSentimentQuery } from '../schema/newsSentiment'
+import type { createIntelligenceService } from '../application/intelligenceService'
+import type { IntelligenceReadPort } from '../public-query/intelligenceReadPort'
+import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
+import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/jobIds'
+
+/**
+ * intelligence 服务 IPC 的过渡服务端口（§4.1.20.6 ① / §4.1.19）：平台统一端口只提供
+ * `productId` 与 `ipc.register`，handler 真正要用的查询服务、舆情库出口、流水线作业入队
+ * 仍由产品装配经 `configureIntelligenceServicePorts({ ipcServices })` 注入；能力自建（C-2）后删。
+ */
+export type IntelligenceIpcServicePorts = Readonly<{
+  /** 情报查询服务（`createIntelligenceService` 的惰性取器：服务实例在各装配处只建一次）。 */
+  service: () => ReturnType<typeof createIntelligenceService>
+  /** 舆情库读/写/重建（装配处持有可重建的出口，这里按调用时现取）。 */
+  newsSentiment?: Readonly<{
+    query?: Readonly<{
+      query: (input: NewsSentimentQuery) => Promise<unknown>
+      getItem: (input: Readonly<{ itemId: string; asOf: string }>) => Promise<unknown>
+    }>
+    settings?: Readonly<{
+      get: () => unknown
+      save: (patch: Readonly<Record<string, unknown>>) => Promise<unknown>
+    }>
+    rebuildStorage?: () => Readonly<{ quarantinedCopy?: string }>
+    scoring?: unknown
+    readPatrol?: () => unknown
+  }>
+  /** 六条情报只读查询（新闻情绪快照/序列、相关事件、影响时间线、来源健康、证据摘录）。 */
+  queries?: IntelligenceReadPort
+  /** 流水线重建/重判作业入队（作业身份与文案由装配方持有）。 */
+  enqueuePipelineJobs?: (
+    jobIds: readonly string[],
+    payload?: Readonly<Record<string, unknown>>
+  ) => Promise<void>
+}>
+
+/** 装配入口：产品 bootstrap / 平台装配把 productId、ipc.register 与服务出口一次交进来。 */
+export type IntelligenceIpcPorts = IntelligenceIpcServicePorts & Readonly<{
+  productId: string
+  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
+}>
+
+const registeredRegistrars = new WeakSet<object>()
+
+/**
+ * 装配调用口（同 event-watch / macro-research 的 `configure<X>Ipc`）：同一 registrar 只注册一次，
+ * 重复 configure（同进程多轮 configure）不撞 `Duplicate product IPC method`。
+ */
+export function configureIntelligenceIpc(ports: IntelligenceIpcPorts): void {
+  const register = ports.ipc?.register
+  if (register === undefined) return
+  if (registeredRegistrars.has(register)) return
+  registeredRegistrars.add(register)
+  registerIntelligenceIpc(register, ports.productId, ports)
+}
+
+type TimelinePayload = { filter?: 'active-exposure' | 'watchlist' | 'both' | 'all'; limit?: number }
+type WorkspaceStatePayload = {
+  view?: 'overview' | 'timeline' | 'sentiment'
+  filters?: unknown
+  textMode?: 'translated' | 'original'
+}
+type WorkspaceFiltersPayload = unknown
+type DetailPayload = {
+  clusterId?: string
+  itemId?: string
+  aggregateId?: string
+  textMode?: 'translated' | 'original'
+}
+
+/**
+ * intelligence 自己的 IPC handler（§4.1.20.6 ①）：注册时 `productId` 由平台注入，通道名
+ * 来自 `contracts/intelligenceIpcMethods.ts`，与 manifest `ipc[].channel` 同源。
+ *
+ * 只注册 intelligence 的通道；分析结论发送、手动宏观解读、日历提醒、核心指标源偏好等
+ * 属于平台/其他能力，不在这里声明。
+ */
+export function registerIntelligenceIpc(
+  register: ProductIpcRegistrar,
+  productId: string,
+  ports: IntelligenceIpcServicePorts
+): void {
+  const service = (): ReturnType<typeof createIntelligenceService> => ports.service()
+  const newsSentiment = () => ports.newsSentiment
+  const queries = (): IntelligenceReadPort => {
+    if (ports.queries === undefined) throw new Error('intelligence-ipc-queries-unavailable')
+    return ports.queries
+  }
+  const enqueue = async (
+    jobIds: readonly string[],
+    payload?: Readonly<Record<string, unknown>>
+  ): Promise<void> => {
+    if (ports.enqueuePipelineJobs === undefined) {
+      throw new Error('intelligence-ipc-pipeline-enqueue-unavailable')
+    }
+    await ports.enqueuePipelineJobs(jobIds, payload)
+  }
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getTimeline, async (payload) => {
+    const query = (payload ?? {}) as TimelinePayload
+    return service().getTimeline(query as never)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getMonitoringScope, async () =>
+    service().getMonitoringScope()
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.ingestEvent, async (payload) => {
+    const event = (payload ?? {}) as {
+      id?: string
+      title?: string
+      publishedAt?: string
+      detectedAt?: string
+    }
+    if (!event.id?.trim() || !event.title?.trim() || !event.publishedAt || !event.detectedAt) {
+      throw new Error('id, title, publishedAt, and detectedAt are required.')
+    }
+    return service().ingestNormalizedEvent(event as never)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getWorkspaceState, async (payload) => {
+    const input = (payload ?? {}) as WorkspaceStatePayload
+    if (input.view && !['overview', 'timeline', 'sentiment'].includes(input.view)) {
+      throw new Error(`Unknown workspace view "${input.view}".`)
+    }
+    return service().getWorkspaceState(input as never)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getWorkspaceTimeline, async (payload) =>
+    service().getWorkspaceTimeline((payload ?? {}) as WorkspaceFiltersPayload as never)
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getSentimentAggregates, async (payload) =>
+    service().getSentimentAggregates((payload ?? {}) as WorkspaceFiltersPayload as never)
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getDetail, async (payload) => {
+    const input = (payload ?? {}) as DetailPayload
+    if (!input.clusterId && !input.itemId && !input.aggregateId) {
+      throw new Error('clusterId, itemId, or aggregateId is required.')
+    }
+    return service().getDetail(input as never)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getOperationsHealth, async () =>
+    service().getOperationsHealth()
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.retryItemAssessment, async (payload) => {
+    const input = (payload ?? {}) as { itemId?: string }
+    if (!input.itemId?.trim()) throw new Error('itemId is required.')
+    return service().retryItemAssessment({ itemId: input.itemId })
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentiment, async (payload) => {
+    const query = newsSentiment()?.query
+    if (query === undefined) throw new Error('News sentiment is unavailable.')
+    return query.query((payload ?? {}) as NewsSentimentQuery)
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentPatrol, async () => {
+    const readPatrol = newsSentiment()?.readPatrol
+    if (readPatrol === undefined) throw new Error('Hot topics patrol is unavailable.')
+    return readPatrol()
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentItem, async (payload) => {
+    const input = (payload ?? {}) as { itemId?: string; asOf?: string }
+    if (!input.itemId?.trim() || !input.asOf?.trim()) throw new Error('itemId and asOf are required.')
+    const query = newsSentiment()?.query
+    if (query === undefined) throw new Error('News sentiment is unavailable.')
+    return query.getItem({ itemId: input.itemId, asOf: input.asOf })
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getNewsSentimentSettings, async () => {
+    const settings = newsSentiment()?.settings
+    if (settings === undefined) throw new Error('News sentiment is unavailable.')
+    return settings.get()
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.rebuildNewsSentiment, async () => {
+    const rebuildStorage = newsSentiment()?.rebuildStorage
+    if (rebuildStorage === undefined) throw new Error('News sentiment is unavailable.')
+    const rebuilt = rebuildStorage()
+    await enqueue([INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB], { rebuild: true })
+    return rebuilt.quarantinedCopy
+      ? { queued: true, quarantinedCopy: rebuilt.quarantinedCopy }
+      : { queued: true }
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.rescoreNewsSentiment, async () => {
+    if (newsSentiment()?.scoring === undefined) throw new Error('News sentiment is unavailable.')
+    await enqueue([INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {})
+    return { queued: true }
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.saveNewsSentimentSettings, async (payload) => {
+    const patch = (payload ?? {}) as Record<string, unknown>
+    if (typeof patch !== 'object' || Array.isArray(patch)) throw new Error('A settings patch is required.')
+    const settings = newsSentiment()?.settings
+    if (settings === undefined) throw new Error('News sentiment is unavailable.')
+    const result = await settings.save(patch)
+    await enqueue([INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB], {}).catch(() => undefined)
+    return result
+  })
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.querySentimentSnapshot, async (payload) =>
+    queries().querySentimentSnapshot(asTimeBoundInput(payload))
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.querySentimentSeries, async (payload) =>
+    queries().querySentimentSeries(asTimeBoundInput(payload))
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.queryRelatedEvents, async (payload) =>
+    queries().queryRelatedEvents(asTimeBoundInput(payload))
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.queryImpactTimeline, async (payload) =>
+    queries().queryImpactTimeline(asTimeBoundInput(payload))
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getSourceHealth, async (payload) =>
+    queries().getSourceHealth(asTimeBoundInput(payload))
+  )
+
+  register(productId, INTELLIGENCE_IPC_CHANNELS.getEvidenceExcerpt, async (payload) =>
+    queries().getEvidenceExcerpt(asEvidenceInput(payload))
+  )
+}
+
+function asTimeBoundInput(input: unknown): never {
+  const value = (input ?? {}) as { asOf?: string }
+  if (!value.asOf?.trim()) throw new Error('asOf is required.')
+  return value as never
+}
+
+function asEvidenceInput(input: unknown): never {
+  const value = (input ?? {}) as {
+    asOf?: string
+    evidenceRefId?: string
+    itemId?: string
+    impactId?: string
+    clusterId?: string
+  }
+  if (!value.asOf?.trim()) throw new Error('asOf is required.')
+  if (!value.evidenceRefId?.trim() && !value.itemId?.trim() && !value.impactId?.trim() && !value.clusterId?.trim()) {
+    throw new Error('evidenceRefId, itemId, impactId, or clusterId is required.')
+  }
+  return value as never
+}
