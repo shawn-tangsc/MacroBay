@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
 
-import { wireCrossAsset } from './crossAssetWiring'
+import { wireCrossAsset, wireCrossAssetFromRuntimePorts } from './crossAssetWiring'
 
 /**
  *  Electron 的 `net` 在单测里不存在。索引运行时构造传输层时会取它一次（即使这一次不联网）。
@@ -89,6 +89,33 @@ it('mounts the market-state sharp-move producer, and the mounted leg answers', a
     // 这与上面两条腿不同，不是装配漏了：只有读取真的抛错时才产两条 `unavailable`（判据自己定的）。
     const readingChange = await producers[2]!.query({ asOf })
     expect(readingChange).toHaveLength(0)
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+it('resolves installBriefBackfill from the briefing read port on the unified path', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'mi-wire-cross-asset-briefing-'))
+  try {
+    const installBriefBackfill = vi.fn()
+    const { input } = fakeWireInput()
+    const wire = wireCrossAssetFromRuntimePorts({
+      productId: 'market-intelligence',
+      dataDir,
+      jobRuntime: input.deps.jobRuntime,
+      platformFetch: input.deps.platformFetch,
+      ipc: { register: input.register },
+      getTimeZone: () => 'UTC',
+      readPorts: {
+        get: (capabilityId: string) =>
+          capabilityId === 'briefing' ? { installBriefBackfill } : undefined
+      },
+      services: input.intelligenceModule as never
+    } as never)
+
+    expect(wire.crossAssetStore).toBeDefined()
+    expect(installBriefBackfill).toHaveBeenCalledTimes(1)
+    expect(installBriefBackfill.mock.calls[0]?.[0]).toBe(wire.crossAssetStore)
   } finally {
     rmSync(dataDir, { recursive: true, force: true })
   }

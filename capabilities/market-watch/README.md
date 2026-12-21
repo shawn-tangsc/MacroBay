@@ -61,9 +61,11 @@ crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（平
 - **平台 AR**：`marketAnalysisRuntime.database` 与 `repository.latestQueuedReadingScenarioIndex` /
   `requestGroupCorrection` / `setCrossAssetQuery`，以及模块信号 producer 登记口
   （`addModuleSignalProducer` / `setCrossAssetQuery`）；
-- **briefing**：`installBriefBackfill`（跨资产库建好后回填简报素材）；
 - **平台**：`newId` / `idFactory`（当前快照 id 由能力自生）；平台 AR 保留期 job 的跨站登记
   （`registerMarketRetention`，按设计归 data-sources configure + 平台 AR）。
+
+`installBriefBackfill` 已由 briefing 的 `readPorts` 提供（`readPorts.get('briefing')` 取，不 import
+briefing 实现）；生成物 `capabilityReadPorts.ts` 由殿开发重生成后生效。
 
 ## 目录与关键文件
 

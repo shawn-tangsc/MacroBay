@@ -87,7 +87,13 @@ export type CrossAssetCapabilityPorts = Readonly<{
   readPorts: CapabilityRuntimePorts['readPorts']
   /** 过渡：源档案/凭据/治理队列（data-sources）、宏观行情 store（market-watch 自建）、信号登记与 AR 账本库（平台 AR）、简报回填（briefing）。 */
   services: CrossAssetWiringModule
-  installBriefBackfill?: (store: NonNullable<ReturnType<typeof createCrossAssetStore>>, client: ReturnType<typeof createBinanceCrossAssetClient>) => unknown
+}>
+
+type BriefingReadPort = Readonly<{
+  installBriefBackfill?: (
+    store: NonNullable<ReturnType<typeof createCrossAssetStore>>,
+    client: ReturnType<typeof createBinanceCrossAssetClient>
+  ) => unknown
 }>
 
 type CrossAssetQueryInput = Parameters<ReturnType<typeof createCrossAssetSnapshotQuery>['query']>[0]
@@ -310,6 +316,8 @@ export function wireCrossAsset(input: Readonly<{
  */
 export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts) {
   const submitNotification = input.notifications?.submit
+  // 跨能力只走 ports.readPorts.get：briefing 读口暴露 installBriefBackfill（不 import briefing 实现）。
+  const installBriefBackfill = input.readPorts.get<BriefingReadPort>('briefing')?.installBriefBackfill
   return wireCrossAsset({
     register: input.ipc.register,
     deps: {
@@ -324,7 +332,7 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     },
     productId: input.productId,
     productDataDir: input.dataDir,
-    ...(input.installBriefBackfill === undefined ? {} : { installBriefBackfill: input.installBriefBackfill }),
+    ...(installBriefBackfill === undefined ? {} : { installBriefBackfill }),
     ...(input.getTimeZone === undefined ? {} : { readerTimeZone: input.getTimeZone })
   })
 }
