@@ -15,7 +15,7 @@ import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabili
 import { createSquareHotTopicsCollector, type PlatformPageRead } from '@capabilities/intelligence'
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabilities/intelligence'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
-import { buildDshAnalysisTaskMessages } from '../../analysis-runtime/analysisDshTaskMessage'
+import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 import { dshAnalysisRoleForTrigger } from '../../analysis-runtime/analysisDshRoles'
 import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
@@ -139,7 +139,7 @@ export function createIntelligenceNewsSentiment(input: {
   const hotTopicsInvocation = createAnalysisInvocation({
     resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveAnalysisAuthorRuntime(hotTopicsRole.agentId),
     timeoutMs: 90_000,
-    buildTaskMessages: buildDshAnalysisTaskMessages
+    buildTaskMessages: buildAnalysisTaskMessages
   })
   // 封闭字段（币种/事件类/重要性/受众）走本地评分模型，复用评分链同一份模型解析与 invokeText；
   // 「为什么值得看」与三段解读是判断，走申猴。用户 2026-12-09：不许让分类问题占申猴。

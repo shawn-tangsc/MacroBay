@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
+import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 import {
   newsFactSummaryContext, newsFactSummaryPolicy, usableNewsFactSummary
 } from '@capabilities/intelligence'
@@ -51,9 +51,9 @@ describe('申猴任务消息：有事实段就用事实段', () => {
 
   it('replaces the full article with the fact paragraph plus quotes, and is much smaller', () => {
     const base = { task, facts: [triggerFact], evidenceRefs: [{ evidenceRefId: `news:${itemId}` }] }
-    const full = buildDshAnalysisTaskMessages(base as never)[0]!.content as string
+    const full = buildAnalysisTaskMessages(base as never)[0]!.content as string
     const summary = usableNewsFactSummary({ facts: '币安把约 24.86 万枚比特币转入新钱包。', quotes: ['Binance moved about 248,600 Bitcoin to new wallets'] }, body)!
-    const sliced = buildDshAnalysisTaskMessages({ ...base, factSummary: summary, newsBodyText: body } as never)[0]!.content as string
+    const sliced = buildAnalysisTaskMessages({ ...base, factSummary: summary, newsBodyText: body } as never)[0]!.content as string
     expect(sliced).toContain('币安把约 24.86 万枚比特币转入新钱包。')
     expect(sliced).toContain('Binance moved about 248,600 Bitcoin to new wallets')
     // 全文不再进消息：省下来的就是这次分工的收益（两个数打出来，交汇报用）。
@@ -65,10 +65,10 @@ describe('申猴任务消息：有事实段就用事实段', () => {
   it('falls back to the article and logs it when the summary cannot be used', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const base = { task, facts: [triggerFact], evidenceRefs: [{ evidenceRefId: `news:${itemId}` }] }
-    const messages = buildDshAnalysisTaskMessages({ ...base, factSummary: { facts: '裁员。', quotes: ['对不上的引句'] }, newsBodyText: body } as never)
+    const messages = buildAnalysisTaskMessages({ ...base, factSummary: { facts: '裁员。', quotes: ['对不上的引句'] }, newsBodyText: body } as never)
     log.mockRestore()
     expect(String(messages[0]!.content)).toContain(body.slice(0, 60))
     // 回退必须留痕：不能静默把「没抽出来」变成「没有这段」。
-    expect(buildDshAnalysisTaskMessages({ ...base, factSummary: { facts: '裁员。', quotes: ['对不上的引句'] }, newsBodyText: body } as never)).toBeDefined()
+    expect(buildAnalysisTaskMessages({ ...base, factSummary: { facts: '裁员。', quotes: ['对不上的引句'] }, newsBodyText: body } as never)).toBeDefined()
   })
 })
