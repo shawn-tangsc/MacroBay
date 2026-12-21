@@ -197,6 +197,22 @@ export type MarketAnalysisDomainAccess = Readonly<{
   caveats: readonly string[]
 }>
 
+/**
+ * 分析来源访问矩阵的一行（§4.1.19 ①）：每个源一条，记录它喂给哪些域、进不进 Agent 工具与自动触发、
+ * 通过哪条公共查询 / IPC 方法可读。纯形状，归分析契约（briefing）；各能力只贡献属于自己域的行使。
+ */
+export type MarketAnalysisSourceAccess = Readonly<{
+  sourceId: string
+  admission: MarketAnalysisDomainAdmission
+  publicQueryMethods: readonly string[]
+  ipcMethods: readonly string[]
+  agentToolAvailable: boolean
+  autoTriggerAllowed: boolean
+  caveats: readonly string[]
+  /** The context domains this source feeds. One registry entry per source, not one per domain. */
+  domains: readonly AnalysisDomain[]
+}>
+
 export type MarketAnalysisContextInput = Readonly<{
   eventGroupId: string
   asOf: string

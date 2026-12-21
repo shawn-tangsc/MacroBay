@@ -19,7 +19,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 | `index.ts` | 运行时（主进程/服务、其它能力、产品服务侧） | 导出契约、schema、已搬 service/read/jobs、能力声明与 `browser` 契约；**不导出 `.tsx`/CSS**，不导出 `settings/`。 |
 | `browser.ts` | 浏览器安全纯值入口（渲染层与主进程共用） | 只转出纯契约/纯函数/设置形状/两语文案/身份；传递闭包无 `node:*`、react/antd，不引自己的 `index.ts`。产品旧契约转发壳指向这里。 |
 | `ui/index.ts`（`@capabilities/briefing/ui`） | 渲染层组件与客户端 | 唯一组件入口；转出 `settings/`、`ui/page/` 整页组件/hooks 与 `ui/read/dailyBriefingClient`；不导出到运行时入口。 |
-| `capability.manifest.ts` | 构建期扫描的唯一声明 | 纯数据：id/version/name/dependsOn/agents/settings；不 import 实现、不读环境。 |
+| `capability.manifest.ts` | 构建期扫描的唯一声明 | 纯数据：id/version/name/dependsOn/agents/settings/jobs/ipc/runtime；不 import 实现、不读环境。 |
 
 ## 目录与关键文件
 
@@ -31,7 +31,13 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 - `capability.manifest.ts`：`id: briefing`、`name: 日报社 / Daily briefing`、`dependsOn: ['funds-ledger']`、
   `agents`（卯兔 lead，`skills: ['daily-briefing','plain-speech']`）、`jobs: [{ id: DAILY_BRIEFING_JOB }]`、
   `notifications: { events: briefingNotificationEvents }`、
+  `runtime: { configure: { module: './index.ts', export: 'configureBriefingRuntime' } }`、
+  `ipc: { module: './ipc/registerDailyBriefingIpc.ts', export: 'registerDailyBriefingIpc', methods: <16 个方法名> }`、
   `settings: [{ id: 'daily-briefing', title: '日报设置', component: './settings/DailyBriefingSettingsPanel.tsx' }]`（无 `sources`）。
+- `entry/configureBriefingRuntime.ts`：能力运行时出口 `configureBriefingRuntime(ports)`——显式参数
+  （`productId` 由平台端口传入、不写死；不 import 产品/生成物）；有 `ipc` 端口时按注入的产品 id 注册
+  16 个日报方法（12 + 4 个期次），有 `jobs` 端口时接线每期作业（排期/补跑），并给出换时区后的重排函数。未配置时
+  `briefingRuntimeConfigured()` 为 false。
 - `expiryRegister.test.ts`：到期棘轮——产品 `service/intelligence/daily-briefing/` 0 非测试实现、旧 IPC 壳已删、
   日报 job id 只由本包 manifest 声明、纯产品展示文件与 README 到期登记在。
 - `README.md`：本文件。
@@ -149,9 +155,9 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 ### `ipc/`
 
-- `registerDailyBriefingIpc.ts`：日报 16 个 IPC handler（`DAILY_BRIEFING_IPC_METHODS`、今日/列表/读取/尝试/重生成/推手机/进度/设置/存储态/重试升级/删期次；海报字节走平台 `channelPosterOutbox`）；产品 id 取 `BRIEFING_PRODUCT_ID`，不写产品字面量。
-- `registerDailyBriefingPeriodIpc.ts`：期次增删改查四个方法（形状校验 + 期内规则），写同一个 `BriefingPeriodStore`。
-- 产品旧路径 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接从 `@capabilities/briefing` 调 `registerDailyBriefingIpc`，注册接线仍留产品，不走能力包自动注册。
+- `registerDailyBriefingIpc.ts`：日报 16 个 IPC handler（`DAILY_BRIEFING_IPC_METHODS` 已移到纯契约 `contracts/briefingIpcMethods.ts`，今日/列表/读取/尝试/重生成/推手机/进度/设置/存储态/重试升级/删期次；海报字节走平台 `channelPosterOutbox`）；产品 id 缺省取 `BRIEFING_PRODUCT_ID`（迁移期调用方不变），`configureBriefingRuntime` 走平台注入的 `ports.productId`。
+- `registerDailyBriefingPeriodIpc.ts`：期次增删改查四个方法（形状校验 + 期内规则），写同一个 `BriefingPeriodStore`；同样可由装配传入产品 id。
+- 产品旧路径 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接从 `@capabilities/briefing` 调 `registerDailyBriefingIpc`，注册接线仍留产品，待平台自动装配改调 `configureBriefingRuntime`。
 
 ### `ui/`
 
@@ -211,5 +217,14 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   （failure / ready / timezone invalid）及「打开日报」动作逐值同值。产品副本待文案表 owner 按 S9 清理；
   到期条件：S9 删产品副本后只保留能力包一份（或在此之前补产品侧逐值比对守卫）。
 - 生成物 `capabilities/generated/capabilityRegistry.ts` / `capabilitySettingsLoaders.ts` 由注册表主人统一重生成提交，本线 manifest 未再改。
+- **§4.1.19 ① 读口拆分（briefing 侧）**：产品 `public-query/publicQueryService.ts` 里已没有归 briefing 的查询；唯一相关的
+  `queryMacroHistoryAsOf` / `setMacroHistoryAsOfQuery` 的实现 helper `createMacroHistoryAsOfQuery` 与
+  `MacroHistoryAsOf*` 类型早在能力公开入口导出（`read/macroHistoryAsOf.ts`），该读口方法按「宏观/政策 →
+  macro-research」归 macro-research 的 `macroReadPort`。briefing 不重复声明第二个读口，产品侧删该方法随 public-query 收口。
+  同一轮把纯形状 `MarketAnalysisSourceAccess`（每个源的分析访问行）补进本包分析契约，供各能力的来源访问行引用。
+- 平台 `capability.manifest` 的 `ipc` 字段尚未进 `CapabilityManifest` 类型；briefing 先按 `{ module, export, methods }`
+  在本地声明（生成器的 `normalizeDeclaration` 不序列化它，不影响现有生成物），平台接 `ipc` 后按平台形状对齐。
+- `runtime.configure` 已声明；平台生成物 `capabilities/generated/capabilityAssembly.ts` 需由注册表主人重生成才会带上
+  `briefing.configureBriefingRuntime`（本线按分工不改生成物）。
 
 维护者：殿开发；归属口径：观潮项目总架构师。

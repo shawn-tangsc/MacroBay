@@ -49,6 +49,8 @@ export function registerDailyBriefingJob(
     onPaused?: (paused: readonly string[]) => void
     /** 平台的落盘日志；装配缺时区钩子时留一条指名道姓的错误。 */
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+    /** 平台装配按 `product.manifest.id` 传入；缺省保留迁移期调用方的旧值。 */
+    productId?: string
   }>
 ): void {
   jobRuntime.registerHandler(DAILY_BRIEFING_JOB_ID, async (payload, context) => {
@@ -85,8 +87,8 @@ export function registerDailyBriefingJob(
   const readerTimeZone = readReaderTimeZoneForSchedule(deps)
   if (readerTimeZone === undefined) return
   void deps.getPeriods()
-    .then(periods => applyDailyBriefingSchedules(jobRuntime, periods, readerTimeZone, deps.onPaused))
-    .catch(() => applyDailyBriefingSchedules(jobRuntime, [createDefaultDailyBriefingPeriod()], readerTimeZone, deps.onPaused))
+    .then(periods => applyDailyBriefingSchedules(jobRuntime, periods, readerTimeZone, deps.onPaused, deps.productId))
+    .catch(() => applyDailyBriefingSchedules(jobRuntime, [createDefaultDailyBriefingPeriod()], readerTimeZone, deps.onPaused, deps.productId))
     // 排期同步本身失败也不许变成未捕获拒绝：它已经在 store 里报过，这里只落一条日志。
     .catch(() => undefined)
 }
@@ -117,9 +119,10 @@ export function applyDailyBriefingSchedules(
   periods: readonly DailyBriefingPeriod[],
   /** 读者当前时区；**不许有 'UTC' 这种静默默认**——那会把"每天 7 点"排成 UTC 7 点。 */
   readerTimeZone: string,
-  onPaused?: (paused: readonly string[]) => void
+  onPaused?: (paused: readonly string[]) => void,
+  productId?: string
 ): DailyBriefingScheduleSync {
-  const sync = syncDailyBriefingSchedules(jobRuntime, periods, readerTimeZone, generationTimeZoneIssue)
+  const sync = syncDailyBriefingSchedules(jobRuntime, periods, readerTimeZone, generationTimeZoneIssue, productId)
   // 暂停是读者会吃亏的状态（自动生成静默停了），所以在判决落地的这一处报出去，不在读路径上报。
   if (sync.paused.length > 0) onPaused?.(sync.paused)
   return sync

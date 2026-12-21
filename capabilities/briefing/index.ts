@@ -125,6 +125,7 @@ export * from './read/dailyBriefBackfill'
 
 export * from './contracts/briefingIdentity'
 export * from './contracts/briefingIpcMethods'
+export * from './contracts/briefingIpcMethods'
 export { briefingNotificationCopy } from './i18n/briefingNotificationCopy'
 
 /* 第三/四层：生成链、发布/通知、记录与 jobs（仍在续搬）。 */
@@ -266,3 +267,4 @@ export type {
   AnalysisConclusionSendInput,
   AnalysisConclusionSendReceipt
 } from './notifications/analysisConclusionManualSend'
+export * from './entry/configureBriefingRuntime'

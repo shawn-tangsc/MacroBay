@@ -5,7 +5,7 @@ import type { DailyBriefingLocale } from '../contracts/dailyBriefingLocale'
 import { briefingPeriodDraftIssue, type BriefingPeriodDraft } from '../contracts/dailyBriefingPeriod'
 import type { BriefingPeriodStore } from '../service/dailyBriefingPeriodStore'
 import { BRIEFING_PRODUCT_ID } from '../contracts/briefingIdentity'
-import { DAILY_BRIEFING_IPC_METHODS } from './registerDailyBriefingIpc'
+import { DAILY_BRIEFING_IPC_METHODS } from '../contracts/briefingIpcMethods'
 
 const PRODUCT_ID = BRIEFING_PRODUCT_ID
 
@@ -20,21 +20,26 @@ const PRODUCT_ID = BRIEFING_PRODUCT_ID
  * Nothing here touches the old generation settings: `saveSettings` keeps its own file, and a test
  * asserts it is not written when a period is added.
  */
-export function registerDailyBriefingPeriodIpc(register: ProductIpcRegistrar, store: BriefingPeriodStore): void {
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.listPeriods, async (payload) =>
+export function registerDailyBriefingPeriodIpc(
+  register: ProductIpcRegistrar,
+  store: BriefingPeriodStore,
+  /** 平台装配按 `product.manifest.id` 传入；缺省保留迁移期调用方的旧值。 */
+  productId: string = PRODUCT_ID
+): void {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.listPeriods, async (payload) =>
     store.list(readLanguage(payload)))
 
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.createPeriod, async (payload) => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.createPeriod, async (payload) => {
     const { draft, locale } = readDraftRequest(payload)
     return store.create(draft, locale)
   })
 
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.updatePeriod, async (payload) => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.updatePeriod, async (payload) => {
     const { id, draft, locale } = readDraftRequest(payload, true)
     return store.update(id, draft, locale)
   })
 
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.removePeriod, async (payload) => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.removePeriod, async (payload) => {
     if (!isRecord(payload) || typeof payload.id !== 'string' || payload.id.length === 0 || payload.id.length > 64) {
       throw new Error('daily-briefing-invalid-request')
     }

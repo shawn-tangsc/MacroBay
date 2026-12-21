@@ -39,12 +39,14 @@ export function dailyBriefingPeriodDefinitionId(periodId: string): string {
  */
 export function dailyBriefingScheduleDefinition(
   period: DailyBriefingPeriod,
-  readerTimeZone: string
+  readerTimeZone: string,
+  /** 平台装配按 `product.manifest.id` 传入；缺省保留迁移期调用方的旧值。 */
+  productId: string = dailyBriefingSchedulePolicy.productId
 ): ScheduledJobDefinition<DailyBriefingSchedulePayload> {
   return {
     id: dailyBriefingPeriodDefinitionId(period.id),
     owner: 'product',
-    productId: dailyBriefingSchedulePolicy.productId,
+    productId,
     handlerId: DAILY_BRIEFING_JOB_ID,
     title: period.name ? `${dailyBriefingSchedulePolicy.title} · ${period.name}` : `${dailyBriefingSchedulePolicy.title} · ${period.id}`,
     audience: 'user',
@@ -72,7 +74,8 @@ export function syncDailyBriefingSchedules(
   jobRuntime: Pick<JobRuntime, 'setSchedule' | 'removeSchedule' | 'listSchedules'>,
   periods: readonly DailyBriefingPeriod[],
   readerTimeZone: string,
-  timeZoneIssue: (generationTimeZone: string | undefined) => 'unparseable' | undefined
+  timeZoneIssue: (generationTimeZone: string | undefined) => 'unparseable' | undefined,
+  productId?: string
 ): DailyBriefingScheduleSync {
   const desired = new Map<string, ScheduledJobDefinition<DailyBriefingSchedulePayload>>()
   const paused: string[] = []
@@ -83,7 +86,10 @@ export function syncDailyBriefingSchedules(
       paused.push(period.id)
       continue
     }
-    desired.set(dailyBriefingPeriodDefinitionId(period.id), dailyBriefingScheduleDefinition(period, readerTimeZone))
+    desired.set(
+      dailyBriefingPeriodDefinitionId(period.id),
+      dailyBriefingScheduleDefinition(period, readerTimeZone, productId)
+    )
   }
 
   const prefix = `${DAILY_BRIEFING_JOB_ID}.`

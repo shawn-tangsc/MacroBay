@@ -10,48 +10,38 @@ import type { DailyBriefingSettingsPatch, DailyBriefingSettingsService } from '.
 import { withRunDeadline } from '../service/dailyBriefingRunDeadline'
 import type { BriefingPeriodsEditor } from '../service/dailyBriefingPeriodsSource'
 import { BRIEFING_PRODUCT_ID } from '../contracts/briefingIdentity'
+import { DAILY_BRIEFING_IPC_METHODS } from '../contracts/briefingIpcMethods'
 import { registerDailyBriefingPeriodIpc } from './registerDailyBriefingPeriodIpc'
 
 const PRODUCT_ID = BRIEFING_PRODUCT_ID
 
-export const DAILY_BRIEFING_IPC_METHODS = Object.freeze({
-  getToday: 'intelligence.dailyBriefing.getToday',
-  list: 'intelligence.dailyBriefing.list',
-  get: 'intelligence.dailyBriefing.get',
-  listAttempts: 'intelligence.dailyBriefing.listAttempts',
-  regenerate: 'intelligence.dailyBriefing.regenerate',
-  publishToPhone: 'intelligence.dailyBriefing.publishToPhone',
-  getProgress: 'intelligence.dailyBriefing.getProgress',
-  getSettings: 'intelligence.dailyBriefing.getSettings',
-  saveSettings: 'intelligence.dailyBriefing.saveSettings',
-  getStorageState: 'intelligence.dailyBriefing.getStorageState',
-  retryUpgrade: 'intelligence.dailyBriefing.retryUpgrade',
-  deletePeriod: 'intelligence.dailyBriefing.deletePeriod',
-  listPeriods: 'intelligence.dailyBriefing.listPeriods',
-  createPeriod: 'intelligence.dailyBriefing.createPeriod',
-  updatePeriod: 'intelligence.dailyBriefing.updatePeriod',
-  removePeriod: 'intelligence.dailyBriefing.removePeriod'
-})
-
 /** Read-only: one generation per (day, locale) on first open, then the stored edition. */
-export function registerDailyBriefingIpc(register: ProductIpcRegistrar, service: DailyBriefingService, settings?: DailyBriefingSettingsService, deletePeriod?: DailyBriefingPeriodDeletion, periods?: BriefingPeriodsEditor): void {
+export function registerDailyBriefingIpc(
+  register: ProductIpcRegistrar,
+  service: DailyBriefingService,
+  settings?: DailyBriefingSettingsService,
+  deletePeriod?: DailyBriefingPeriodDeletion,
+  periods?: BriefingPeriodsEditor,
+  /** 平台装配按 `product.manifest.id` 传入；缺省保留迁移期调用方的旧值。 */
+  productId: string = PRODUCT_ID
+): void {
   // The period configuration's four methods hang off the runtime's own store. It is the same
   // instance the scheduler reads, so every write passes the one-time move and no second store can
   // produce a file without the move's marker.
-  if (periods) registerDailyBriefingPeriodIpc(register, periods)
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.getToday, async (payload) =>
+  if (periods) registerDailyBriefingPeriodIpc(register, periods, productId)
+  register(productId, DAILY_BRIEFING_IPC_METHODS.getToday, async (payload) =>
     service.getToday(await readQueryForPeriod(payload, periods)))
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.list, async (payload) =>
+  register(productId, DAILY_BRIEFING_IPC_METHODS.list, async (payload) =>
     service.list(readQuery(payload)))
   // A run is the one long call here: it waits for the market and then for the model. Every part has
   // its own budget, and this is the caller's — without it a promise that never settles leaves the
   // reader with a spinner and no answer at all.
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.regenerate, async (payload) =>
+  register(productId, DAILY_BRIEFING_IPC_METHODS.regenerate, async (payload) =>
     withRunDeadline(service.regenerate(readRegenerateQuery(payload))))
   // Read-only and cheap: the answer is the live snapshot of the run in progress, never a new read
   // of the store, and it says `idle` as soon as that run settles.
   // 读者按下「推送到手机」：先写/更新当天记录（只记不发），再按同一个键重投——见服务里那段说明。
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.publishToPhone, async (payload) => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.publishToPhone, async (payload) => {
     const query = readPushQuery(payload)
     // 海报字节可选：**主进程自己**判体积/嗅探/落盘并写来源记录（调用方永远给不出路径）。
     // 没有 `poster` 时这一跳不执行，既有「只发文字」行为一字不变。
@@ -71,25 +61,25 @@ export function registerDailyBriefingIpc(register: ProductIpcRegistrar, service:
       ? service.publishToPhone({ date: query.date, periodId: query.periodId, locale: query.locale })
       : service.publishToPhone({ date: query.date, periodId: query.periodId, locale: query.locale, withPoster: true })
   })
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.getProgress, async (payload) =>
+  register(productId, DAILY_BRIEFING_IPC_METHODS.getProgress, async (payload) =>
     service.getProgress(readQuery(payload)))
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.get, async (payload) =>
+  register(productId, DAILY_BRIEFING_IPC_METHODS.get, async (payload) =>
     service.get(readGet(payload)))
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.listAttempts, async (payload) =>
+  register(productId, DAILY_BRIEFING_IPC_METHODS.listAttempts, async (payload) =>
     service.listAttempts(readAttemptsQuery(payload)))
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.getSettings, async () => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.getSettings, async () => {
     if (!settings) throw new Error('daily-briefing-settings-unavailable')
     return settings.getView()
   })
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.saveSettings, async (payload) => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.saveSettings, async (payload) => {
     if (!settings) throw new Error('daily-briefing-settings-unavailable')
     return settings.save(readPatch(payload))
   })
   // Read-only and cheap: the answer is which table shape the brief is running on right now.
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.getStorageState, async () => service.getStorageState())
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.retryUpgrade, async () => service.retryUpgrade())
+  register(productId, DAILY_BRIEFING_IPC_METHODS.getStorageState, async () => service.getStorageState())
+  register(productId, DAILY_BRIEFING_IPC_METHODS.retryUpgrade, async () => service.retryUpgrade())
   // Destructive and user-initiated: it removes one issue from both databases.
-  register(PRODUCT_ID, DAILY_BRIEFING_IPC_METHODS.deletePeriod, async (payload) => {
+  register(productId, DAILY_BRIEFING_IPC_METHODS.deletePeriod, async (payload) => {
     if (!deletePeriod) throw new Error('daily-briefing-delete-unavailable')
     return deletePeriod(readDeleteQuery(payload))
   })

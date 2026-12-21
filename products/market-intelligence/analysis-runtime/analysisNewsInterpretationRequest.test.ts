@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EventGroup } from '@capabilities/briefing/browser'
-import { createSourceCatalog } from '@capabilities/data-sources/browser'
-import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
-import { isGateExempt } from '@capabilities/shared-contracts'
+import { createNewsInterpretationEndpoints } from '@capabilities/intelligence'
+import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
-import { createNewsInterpretationEndpoints } from './analysisNewsInterpretationRequest'
-
-const catalog = createSourceCatalog(sourceCatalogEntries)
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 按条「AI 解读」写端点（R37 §1.1 / §9.4）。判据顺序可测：
@@ -52,6 +49,15 @@ const storedFingerprint = buildEvidenceFingerprint({ facts: snapshotFacts, evide
 
 // 「当前证据」由冻结同一条预计算给出；这里只为用例把它固定成与快照一致/不一致两档。
 const preparedFingerprint = vi.hoisted(() => ({ value: null as string | null }))
+vi.mock('./analysisSnapshotPreparation', async () => {
+  const actual = await vi.importActual<typeof import('./analysisSnapshotPreparation')>('./analysisSnapshotPreparation')
+  return {
+    ...actual,
+    prepareMarketAnalysisSnapshot: async () => preparedFingerprint.value === null
+      ? { state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }
+      : { context: {} as never, snapshotHash: 'snap-hash', evidenceFingerprint: preparedFingerprint.value, evidenceScope: { asOf, dataCutoff: asOf, factCount: 2, evidenceRefCount: 2, domains: [] } }
+  }
+})
 
 const summary = { id: 'mi-as-1', analysisRunId: 'mi-ar-1', eventGroupId: group.id, createdAt: asOf }
 
@@ -65,7 +71,7 @@ function harness(overrides: Readonly<{
   const enqueue = vi.fn(overrides.enqueue ?? (async () => ({ state: 'enqueued' as const, runId: 'mi-ar-2' })))
   const ensureGroup = vi.fn(async () => group)
   const endpoints = createNewsInterpretationEndpoints({
-    catalog: catalog,
+    catalog: productSourceCatalogReader,
     prepareSnapshot: async () => preparedFingerprint.value === null
       ? { state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }
       : { evidenceFingerprint: preparedFingerprint.value },
@@ -116,7 +122,7 @@ describe('按条解读：先判能不能跑', () => {
   it('refuses an item with no sentiment judgment, and never queues', async () => {
     const { enqueue } = harness()
     const endpoints = createNewsInterpretationEndpoints({
-      catalog: catalog,
+      catalog: productSourceCatalogReader,
     prepareSnapshot: async () => preparedFingerprint.value === null
       ? { state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }
       : { evidenceFingerprint: preparedFingerprint.value },

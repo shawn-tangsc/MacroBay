@@ -6,10 +6,7 @@ import { buildAnalysisReferenceMap } from '@platform/ai/analysis-run/prompt/refe
 import { buildNewsAnalysisMessages } from '@capabilities/intelligence'
 import { newsPromptSlicePolicy, selectNewsPromptFacts, selectNewsRelevantReadings } from '@capabilities/intelligence'
 import { validateNewsInterpretation } from '@capabilities/intelligence'
-import { createSourceCatalog } from '@capabilities/data-sources/browser'
-import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
-
-const catalog = createSourceCatalog(sourceCatalogEntries)
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 新闻线切片（用户 2026-12-07，Chief 派工）。
@@ -170,7 +167,7 @@ describe('新闻线切片', () => {
       facts: snapshot.facts.map(fact => ({ factId: fact.factId, evidenceRefId: fact.evidenceRefId, metric: fact.metric, domain: fact.domain, observedAt: fact.observedAt, value: fact.value })),
       evidenceRefs: snapshot.evidenceRefs,
       trigger: snapshot.trigger
-    }, { catalog: catalog, timeZone: 'UTC', proseLanguage: 'zh-CN' })
+    }, { catalog: productSourceCatalogReader, timeZone: 'UTC', proseLanguage: 'zh-CN' })
     expect(result.ok).toBe(true)
   })
 })
