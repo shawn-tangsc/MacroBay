@@ -5,12 +5,17 @@ import { resolveDerivativesText } from '@capabilities/derivatives/ui'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
-import { intelligenceSourcesClient, setSourceEnabled, syncRunClient } from '@capabilities/data-sources/ui'
-import { isNetworkConnectionFailure, testSourceConnection } from '../../shared/intelligenceSourceTest'
+import {
+  DATA_SOURCES_SOURCE_ROWS,
+  intelligenceSourcesClient,
+  isNetworkConnectionFailure,
+  setSourceEnabled,
+  syncRunClient
+} from '@capabilities/data-sources/ui'
+import { testSourceConnectionWithCalendarProbe } from '@capabilities/settings-hub/ui'
 import { openProxySettings } from '../../shared/navigation/productShellNavigation'
 import { calendarFeedRegistry } from '@capabilities/event-watch/browser'
 import { DASHBOARD_SOURCE_MODULES } from './dashboardSourceModules'
-import { SOURCE_ROW_TEMPLATES, sourceRowAttributes, sourceRowView, type SourceRowTemplate } from './sourceSettingRows'
 
 /**
  * 产品侧对**站点级数据源配置界面**的端口实现（挂载处注入）。
@@ -27,7 +32,7 @@ export function buildSourcesUiRuntime(resolveText: SourcesUiResolveText): Source
     },
     sourceControl: {
       setSourceEnabled,
-      testSourceConnection,
+      testSourceConnection: testSourceConnectionWithCalendarProbe,
       isNetworkConnectionFailure
     },
     calendar: {
@@ -41,11 +46,7 @@ export function buildSourcesUiRuntime(resolveText: SourcesUiResolveText): Source
     market: {
       dashboardTabModules: DASHBOARD_SOURCE_MODULES
     },
-    sourceRows: {
-      templates: SOURCE_ROW_TEMPLATES,
-      view: (template, view) => sourceRowView(template as SourceRowTemplate, view),
-      attributes: (template, sourceId) => sourceRowAttributes(template as SourceRowTemplate, sourceId)
-    },
+    sourceRows: DATA_SOURCES_SOURCE_ROWS,
     navigation: { openProxySettings },
     components: {}
   }

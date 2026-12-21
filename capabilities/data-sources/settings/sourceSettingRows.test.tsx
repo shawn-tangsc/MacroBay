@@ -1,16 +1,21 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { renderWithSourcesUi } from './sourcesUiTestSupport'
-import { act } from 'react'
+import { act, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { productText } from '../../shared/i18n/productText'
-import { SOURCE_ROWS } from '../../shared/settings/menus/sources'
-import { ProviderDetail, type ProviderDetailLabels } from '@capabilities/data-sources/ui'
-import { SOURCE_ROW_TEMPLATES, visibleSourceRows } from './sourceSettingRows'
-import type { ProviderView, SourceView } from '@capabilities/data-sources'
+import { intelligenceSourcesText } from '../i18n/intelligenceSources'
+import { ProviderDetail, type ProviderDetailLabels } from '../ui/ProviderDetail'
+import { SourcesUiProvider } from '../ui/SourcesUiContext'
+import { intelligenceSourcesClient } from '../ui/read/intelligenceSourcesClient'
+import { setSourceEnabled } from '../ui/read/intelligenceSourceToggle'
+import { syncRunClient } from '../ui/read/syncRunClient'
+import type { ProviderView, SourceView, SourcesUiSiteRuntime } from '../contracts/sourcesUiPorts'
+import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import { SOURCE_ROWS } from './menus/sources'
+import { DATA_SOURCES_SOURCE_ROWS, SOURCE_ROW_TEMPLATES, visibleSourceRows } from './sourceSettingRows'
+import { isNetworkConnectionFailure, testSourceConnection } from '../ui/read/sourceConnectionTest'
 
 /**
  * C2 · 来源屏：菜单 1 的三行**由声明决定**（值、可见性、行键），行长什么样住在 `SourceRows`。
@@ -23,7 +28,7 @@ import type { ProviderView, SourceView } from '@capabilities/data-sources'
  * 这套用例是**双向**的：声明里对这份视图成立的行必须在 DOM 上（少画会红），
  * 画出来的每个键也必须是真的菜单 1 声明且只给设置页（多画会红）。
  */
-const settingsText = productText['zh-CN'].settings.intelligenceSources
+const settingsText = intelligenceSourcesText['zh-CN']
 
 let root: Root | null = null
 afterEach(async () => {
@@ -32,6 +37,26 @@ afterEach(async () => {
   document.body.replaceChildren()
   Reflect.deleteProperty(window, 'platform')
 })
+
+const TEST_RUNTIME: SourcesUiSiteRuntime = Object.freeze({
+  resolveText: (key: string) => key,
+  clients: { intelligenceSources: intelligenceSourcesClient, syncRun: syncRunClient },
+  sourceControl: {
+    setSourceEnabled,
+    testSourceConnection,
+    isNetworkConnectionFailure
+  },
+  calendar: { feedOf: () => undefined },
+  market: { dashboardTabModules: [] },
+  sourceRows: DATA_SOURCES_SOURCE_ROWS,
+  navigation: { openProxySettings: () => undefined },
+  components: {}
+})
+
+function renderWithSourcesUi(target: Root | null, element: ReactElement): void {
+  if (target === null) return
+  target.render(<SourcesUiProvider runtime={TEST_RUNTIME}>{element}</SourcesUiProvider>)
+}
 
 function labels(): ProviderDetailLabels {
   return {
@@ -68,16 +93,28 @@ function provider(): ProviderView {
   }
 }
 
+const profileOf = (sourceId: string, collectionPreset: IntelligenceSourceProfile['collectionPreset']): IntelligenceSourceProfile => ({
+  profileId: `${sourceId}-profile`,
+  sourceId,
+  enabled: true,
+  collectionPreset,
+  scopePolicy: 'all',
+  rawArchiveEnabled: true,
+  retentionMode: 'balanced',
+  autoReplayAfterParserUpgrade: true,
+  updatedAt: '2026-01-01T00:00:00.000Z'
+})
+
 /** 页面把它交给两行策略行的同一份 profile（值从声明读，但视图必须给到）。 */
-const PROFILES: Readonly<Record<string, { collectionPreset?: string }>> = {
-  s1: { collectionPreset: 'balanced' },
-  s2: { collectionPreset: 'manual' }
+const PROFILES: Readonly<Record<string, IntelligenceSourceProfile>> = {
+  s1: profileOf('s1', 'balanced'),
+  s2: profileOf('s2', 'manual')
 }
 
 function policy(): NonNullable<Parameters<typeof ProviderDetail>[0]['policy']> {
   return {
     onChange: () => undefined,
-    profiles: PROFILES as never,
+    profiles: PROFILES,
     labels: {
       title: 'p', collectionPreset: 'c', manualPresetNote: 'm',
       presets: { manual: '手动', balanced: '均衡', frequent: '频繁' }

@@ -203,8 +203,7 @@ export function BusinessSettingsContent(props: {
       ...(cell.onDemand === true ? { onDemand: true } : {}),
       ...(props.cadence?.[cell.sourceId] === undefined ? {} : { cadence: props.cadence[cell.sourceId] }),
       ...(props.cadenceAvailable === false ? { cadenceUnavailable: true } : {}),
-      timeZone,
-      sourceRows: runtime.sourceRows
+      timeZone
     })
   }
   return <div className="intelligence-detail-scroll">

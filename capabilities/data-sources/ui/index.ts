@@ -18,6 +18,17 @@ export * from './ProviderSourceRow'
 export * from './SettingsSourceTree'
 export * from './SourceConfigSurface'
 export * from './SourceRows'
+export {
+  DATA_SOURCES_SOURCE_ROWS,
+  SOURCE_ROW_TEMPLATES,
+  sourceRowAttributes,
+  sourceRowDescriptor,
+  sourceRowInstanceKey,
+  sourceRowView,
+  visibleSourceRows,
+  type SourceRowTemplate,
+  type SourceRowView
+} from '../settings/sourceSettingRows'
 export * from './NetworkProxyBanner'
 export * from './NoticeBanner'
 export * from './useProxyConfigured'

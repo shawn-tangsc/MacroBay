@@ -4,6 +4,7 @@ import { SettingsInfo } from '@platform/ui/components/settings-info'
 import { healthStateBadge, staleReasonLines } from './browserSafe'
 import type { ProviderDetailLabels } from '@capabilities/data-sources'
 import { useSourcesSiteUi } from './SourcesUiContext'
+import { SOURCE_ROW_TEMPLATES, sourceRowAttributes, sourceRowView } from '../settings/sourceSettingRows'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { SourceHealthState, SourceView } from '@capabilities/data-sources'
 
@@ -76,7 +77,7 @@ export function SourceEnabledRow(props: SourceEnabledRowProps): React.ReactEleme
   const runtime = useSourcesSiteUi()
   const { labels, resolveText, source } = props
   const view = { ...source, displayName: props.name }
-  const row = runtime.sourceRows.view(runtime.sourceRows.templates.enabled, view)
+  const row = sourceRowView(SOURCE_ROW_TEMPLATES.enabled, view)
   if (!row.visible) return null
   const label = row.descriptor.labelText?.(view) || props.name
   const enabled = row.value === true
@@ -99,7 +100,7 @@ export function SourceEnabledRow(props: SourceEnabledRowProps): React.ReactEleme
      所以它自己写这两层，不改通用设置行的形状。三列：内容 / 高级 / 开关。 */
   return <div
     className="source-provider-detail__row"
-    {...runtime.sourceRows.attributes(runtime.sourceRows.templates.enabled, source.sourceId)}
+    {...sourceRowAttributes(SOURCE_ROW_TEMPLATES.enabled, source.sourceId)}
   >
     <div className="source-provider-detail__main">
       <strong>{label}</strong>

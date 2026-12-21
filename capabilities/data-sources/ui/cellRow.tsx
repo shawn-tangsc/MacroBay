@@ -9,6 +9,7 @@ import { Popover } from '@platform/ui/components/popover'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
 import { frequencyReadoutView } from './browserSafe'
+import { DATA_SOURCES_SOURCE_ROWS } from '../settings/sourceSettingRows'
 import type { SourceCadenceReadout, SourcesSourceRowsPort } from '@capabilities/data-sources'
 
 import type { ProviderDetailLabels } from './ProviderDetail'
@@ -40,12 +41,14 @@ export function cellRow(args: {
   cadence?: SourceCadenceReadout
   /** 这一批排期没读到：读数不画，ⓘ 里说明。 */
   cadenceUnavailable?: boolean
-  sourceRows: SourcesSourceRowsPort
+  /** 缺省用 data-sources 自己的能力侧来源行端口；其它能力设置面可传自己的模板实现。 */
+  sourceRows?: SourcesSourceRowsPort
   resolveText: (key: string) => string
   /** 显示时区（读数里「下次」的时刻按读者设置格式化）。 */
   timeZone: string
 }): React.ReactElement {
   const { cellId, enabled, label, siblings, onCellToggle, sourceId } = args
+  const sourceRows = args.sourceRows ?? DATA_SOURCES_SOURCE_ROWS
   const sourceOff = args.sourceEnabled === false
   /* 频率读数（2026-11-13 界面设计改口径）：**不再占正文那一行**，整条收进 ⓘ 的浮层、
      放在解释句之前当第一行——读者点开第一眼就是当前值。正文只剩「频率 ⓘ + 下拉」。 */
@@ -133,7 +136,7 @@ export function cellRow(args: {
         {...(args.builtinCadence === true
           ? { builtinCadence: true, dataRow: { 'data-preset-row': sourceId } }
           : {
-            dataRow: { 'data-preset-row': sourceId, ...args.sourceRows.attributes(args.sourceRows.templates.collectionPreset, sourceId) },
+            dataRow: { 'data-preset-row': sourceId, ...sourceRows.attributes(sourceRows.templates.collectionPreset, sourceId) },
             ...(args.preset === undefined ? {} : { preset: args.preset }),
             ...(args.onPresetChange === undefined ? {} : { onPresetChange: args.onPresetChange }),
             /* 只读调用方（核心指标那一屏）不传 `onPresetChange`：那时频率行必须是**读数**，

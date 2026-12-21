@@ -1,5 +1,6 @@
-import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
-import { SOURCE_ROWS } from '../../shared/settings/menus/sources'
+import type { SourcesSourceRowsPort } from '../contracts/sourcesUiPorts'
+import type { SettingDescriptor } from './descriptorTypes'
+import { SOURCE_ROWS } from './menus/sources'
 
 /**
  * 菜单 1 的三条**按来源实例化**的声明（`keyedBy: 'sourceId'`）。
@@ -80,3 +81,10 @@ export function sourceRowAttributes(template: SourceRowTemplate, sourceId: strin
     'data-source-row': sourceId
   }
 }
+
+/** 能力侧提供的来源行端口：旧产品运行时注入的 `sourceRows` 由这一份统一替代。 */
+export const DATA_SOURCES_SOURCE_ROWS: SourcesSourceRowsPort = Object.freeze({
+  templates: SOURCE_ROW_TEMPLATES,
+  view: (template, view) => sourceRowView(template as SourceRowTemplate, view),
+  attributes: (template, sourceId) => sourceRowAttributes(template as SourceRowTemplate, sourceId)
+})

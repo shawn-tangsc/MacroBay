@@ -21,3 +21,4 @@ export {
 } from './settingsHubDiscovery'
 export { resolveSettingsHubText, type SettingsHubTextKey } from './settingsHubText'
 export type { SettingsHubPaneState, SettingsHubSettingComponentProps } from './settingsHubTypes'
+export { testSourceConnectionWithCalendarProbe } from './sourceConnectionTestAssembly'
