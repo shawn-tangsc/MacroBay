@@ -9,19 +9,23 @@ import { MARKET_INTELLIGENCE_QUERY_CAVEATS as marketIntelligenceQueryCaveats } f
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { defaultObservation, type MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
+import {
+  configureMarketAnalysisSourceAccess,
+  buildMarketAnalysisDomainAccessMatrix as platformBuildMatrix,
+  listMarketAnalysisSourceAccess as platformListSourceAccess,
+  formatMarketAnalysisDataAccessHarness as platformFormatHarness,
+  compareMarketAnalysisAgentToolRegistration as platformCompareRegistration,
+  type MarketAnalysisSourceAccess,
+  type MarketAnalysisDomainAccessMatrix as PlatformMatrix
+} from '@platform/ai/analysis-run/access/marketAnalysisSourceAccess'
 
 /**
- * 分析能读哪些源、哪些能被问、哪些能触发——一张数据表加一份纯投影。
- *
- * 从 `marketAnalysisContextQuery` 抽出来（那个文件越过 500 行软上限）：这里没有任何一次读取、
- * 没有时钟、没有查询端口，输入观察值、输出访问矩阵，所以可以独立测。事实的选取与预算仍在
- * 原文件，两边共享 `MATRIX_DOMAIN_ORDER` 这一个顺序，不各自再排一遍。
+ * 分析来源准入的数据表（各能力策略 + 产品准入决定）；矩阵计算与展示在平台
+ * `platform/ai/analysis-run/access/marketAnalysisSourceAccess`。本文件只交数据。
  */
 
 const HANDLER_PREFIX = 'market-intelligence.'
 
-/** 矩阵与上下文两处共用的域顺序：矩阵按它排，事实按 `CONTEXT_FACT_DOMAIN_ORDER` 排。 */
 export const MATRIX_DOMAIN_ORDER: readonly AnalysisDomain[] = ['macro', 'capital', 'sentiment', 'funding', 'cross-asset']
 
 type DomainDefinition = Readonly<Pick<MarketAnalysisDomainAccess, 'domain' | 'sourceIds' | 'admission' | 'publicQueryMethods' | 'ipcMethods'>>
@@ -168,80 +172,6 @@ const SOURCE_ACCESS_REGISTRY: readonly MarketAnalysisSourceAccess[] = Object.fre
     [marketIntelligenceQueryCaveats.lowConfidenceAggregation])
 ])
 
-export function buildMarketAnalysisDomainAccessMatrix(input: Readonly<{
-  asOf: string
-  observations?: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
-}>): MarketAnalysisDomainAccessMatrix {
-  const observations = input.observations ?? {}
-  const domains = MATRIX_DOMAIN_ORDER.map((domain) => {
-    const definition = DOMAIN_DEFINITIONS.find((candidate) => candidate.domain === domain)!
-    const observation = observations[domain] ?? defaultObservation(domain)
-    // Derived from the source registry rather than restated by hand: a domain is agent-callable
-    // exactly when one of its sources has been promoted to a read-only tool, so the per-domain flag
-    // and the per-source decisions cannot drift apart. `autoTriggerAllowed` stays false for every
-    // domain: being able to *ask* for a value is not permission to *start* an analysis from it.
-    const sources = SOURCE_ACCESS_REGISTRY.filter((source) => source.domains.includes(domain))
-    return Object.freeze({
-      ...definition,
-      queryState: observation.queryState,
-      agentToolAvailable: sources.some((source) => source.agentToolAvailable),
-      // Deliberately still false while `agentToolAvailable` is derived: being able to *ask* for a
-      // value is not permission to *start* an analysis from one. Trigger permission remains a
-      // per-source product decision (`autoTriggerAllowed` on the registry), and a domain may not
-      // start a run on its own until that decision is made for it.
-      autoTriggerAllowed: false,
-      asOf: input.asOf,
-      freshness: observation.freshness,
-      factCount: observation.factCount,
-      evidenceCount: observation.evidenceCount,
-      caveats: Object.freeze([...observation.caveats])
-    })
-  })
-
-  return Object.freeze({
-    asOf: input.asOf,
-    domains: Object.freeze(domains),
-    blockedSources: SOURCE_ACCESS_REGISTRY.filter((source) => source.admission === 'blocked'),
-    instrumentIdentities: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS
-  })
-}
-
-export function listMarketAnalysisSourceAccess(): readonly MarketAnalysisSourceAccess[] {
-  return SOURCE_ACCESS_REGISTRY
-}
-
-export function formatMarketAnalysisDataAccessHarness(input: MarketAnalysisDomainAccessMatrix): string {
-  return JSON.stringify({
-    asOf: input.asOf,
-    domains: input.domains.map((domain) => ({
-      domain: domain.domain,
-      sourceIds: domain.sourceIds,
-      admission: domain.admission,
-      queryState: domain.queryState,
-      agentToolAvailable: domain.agentToolAvailable,
-      autoTriggerAllowed: domain.autoTriggerAllowed,
-      freshness: domain.freshness,
-      factCount: domain.factCount,
-      evidenceCount: domain.evidenceCount,
-      caveats: domain.caveats
-    })),
-    sources: listMarketAnalysisSourceAccess()
-  })
-}
-
-export function compareMarketAnalysisAgentToolRegistration(
-  manifestToolNames: readonly string[],
-  handlerIds: readonly string[]
-): Readonly<{ registeredToolCount: number; mismatchCount: number }> {
-  const handlerToolNames = handlerIds
-    .filter((handlerId) => handlerId.startsWith(HANDLER_PREFIX))
-    .map((handlerId) => handlerId.slice(HANDLER_PREFIX.length).replace(/-/g, '_'))
-  const expected = new Set(manifestToolNames)
-  const actual = new Set(handlerToolNames)
-  const mismatchCount = new Set([...expected, ...actual]).size - [...expected].filter((toolName) => actual.has(toolName)).length
-  return Object.freeze({ registeredToolCount: actual.size, mismatchCount })
-}
-
 function source(
   sourceId: string,
   domains: readonly AnalysisDomain[],
@@ -262,4 +192,41 @@ function source(
     autoTriggerAllowed,
     caveats: Object.freeze([...caveats])
   })
+}
+
+configureMarketAnalysisSourceAccess({
+  matrixDomainOrder: MATRIX_DOMAIN_ORDER,
+  domainDefinitions: DOMAIN_DEFINITIONS,
+  sourceRegistry: SOURCE_ACCESS_REGISTRY,
+  instrumentIdentities: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS
+})
+
+export type MarketAnalysisDomainAccessMatrix = PlatformMatrix<MarketAnalysisCrossAssetInstrument>
+
+export function buildMarketAnalysisDomainAccessMatrix(input: Readonly<{
+  asOf: string
+  observations?: Partial<Record<AnalysisDomain, Readonly<{
+    queryState: import('@platform/ai/analysis-run/access/marketAnalysisSourceAccess').AnalysisAccessQueryState
+    freshness: import('@platform/ai/analysis-run/contracts/analysisOutput').AnalysisFreshness
+    factCount: number
+    evidenceCount: number
+    caveats: readonly string[]
+  }>>>
+}>): MarketAnalysisDomainAccessMatrix {
+  return platformBuildMatrix<MarketAnalysisCrossAssetInstrument>(input)
+}
+
+export function listMarketAnalysisSourceAccess(): readonly MarketAnalysisSourceAccess[] {
+  return platformListSourceAccess()
+}
+
+export function formatMarketAnalysisDataAccessHarness(input: MarketAnalysisDomainAccessMatrix): string {
+  return platformFormatHarness(input)
+}
+
+export function compareMarketAnalysisAgentToolRegistration(
+  manifestToolNames: readonly string[],
+  handlerIds: readonly string[]
+): Readonly<{ registeredToolCount: number; mismatchCount: number }> {
+  return platformCompareRegistration(manifestToolNames, handlerIds, HANDLER_PREFIX)
 }

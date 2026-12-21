@@ -22,27 +22,25 @@ import {
 import type { CrossAssetRange, CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { crossAssetAnalysisRanges } from '@capabilities/market-watch/browser'
 import { crossAssetCaveatsOf } from '@capabilities/market-watch'
+import { projectCrossAsset, pushDivergenceFacts } from '@capabilities/market-watch'
 import { readCrossAssetSnapshots, writeCrossAssetDiagnostic } from '@capabilities/market-watch'
-import { safeProject } from '@capabilities/shared-contracts'
-import { projectFundingDomain } from '@capabilities/derivatives'
-import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
-import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
-import { readAnalysisCalendarMonth } from '@capabilities/event-watch'
-import { marketCalendarObservationPolicy } from '@capabilities/event-watch'
-import {
-  MATRIX_DOMAIN_ORDER,
-  buildMarketAnalysisDomainAccessMatrix
-} from './marketAnalysisSourceAccess'
 import {
   fact,
   isContextInput,
   normalizeContextMaxFacts,
   observation,
-  projectCrossAsset,
-  projectMacroCalendar,
-  pushDivergenceFacts,
+  safeProject,
   type MarketAnalysisDomainObservation
-} from './marketAnalysisContextProjection'
+} from '@capabilities/shared-contracts'
+import { projectFundingDomain } from '@capabilities/derivatives'
+import type { AgentSafeEvidenceRef } from '@capabilities/intelligence/browser'
+import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
+import { projectCalendarContext, readAnalysisCalendarMonth } from '@capabilities/event-watch'
+import { marketCalendarObservationPolicy } from '@capabilities/event-watch'
+import {
+  MATRIX_DOMAIN_ORDER,
+  buildMarketAnalysisDomainAccessMatrix
+} from '../catalogs/analysisSourceAccess'
 import { projectCapital } from '@capabilities/funds-ledger'
 import { projectSentiment, readSentimentLegs } from '@capabilities/sentiment'
 
@@ -51,8 +49,8 @@ export {
   compareMarketAnalysisAgentToolRegistration,
   formatMarketAnalysisDataAccessHarness,
   listMarketAnalysisSourceAccess
-} from './marketAnalysisSourceAccess'
-export type { MarketAnalysisDomainAccessMatrix, MarketAnalysisSourceAccess } from './marketAnalysisSourceAccess'
+} from '../catalogs/analysisSourceAccess'
+export type { MarketAnalysisDomainAccessMatrix, MarketAnalysisSourceAccess } from '../catalogs/analysisSourceAccess'
 import {
   compareObservedAt,
   hashSafeEvidenceIdentity,
@@ -130,7 +128,7 @@ export async function buildMarketAnalysisContext(
     } else {
       const month = input.asOf.slice(0, 7)
       const provider = readAnalysisCalendarMonth(marketQuery, { month, asOf: input.asOf })
-      safeProject(() => projectMacroCalendar({ official: undefined, provider }, input.asOf, facts, evidenceRefs, caveats, observations), observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
+      safeProject(() => projectCalendarContext({ official: undefined, provider }, input.asOf, facts, evidenceRefs, caveats, observations), observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
       // 一页都没读成：域状态必须是不可用，不能被投影成「这个月没有事件」。
       if (provider.observations.length === 0 && provider.caveats.includes(marketCalendarObservationPolicy.caveats.pageUnavailable)) {
         observations.macro = observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable])
