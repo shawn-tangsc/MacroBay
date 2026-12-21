@@ -7,11 +7,13 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { resolveStateViewText } from '@platform/ui/components/state'
 
 import type { DashboardPositioningViewState, PositioningCells } from '@capabilities/derivatives/ui'
+import type { PositioningCellState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
-import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
+import { CockpitCardSlot, derivativesText, projectPositioningCells } from '@capabilities/derivatives/ui'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
@@ -28,6 +30,11 @@ const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives
  * 3. 多空比图的 y 轴与页面那张图**同一个域**，参考线落在同一条 1.0/3.09/5.51 上。
  */
 const CARD = derivativesText['zh-CN'].cockpit
+const STATE = {
+  loading: resolveStateViewText('zh-CN', 'ui.state.loading'),
+  error: resolveStateViewText('zh-CN', 'ui.state.error'),
+  empty: resolveStateViewText('zh-CN', 'ui.state.empty')
+} as const
 
 const at = (hoursAgo: number): string => new Date(Date.UTC(2026, 11, 9, 8, 0) - hoursAgo * 3_600_000).toISOString()
 
@@ -94,6 +101,9 @@ async function mount(props: Readonly<{
   funding?: DashboardFundingRateHistoryState
   liquidation?: { state: DashboardLiquidationState; reload: () => void }
   ratio?: Extract<LongShortRatioResult, { state: 'available' }>
+  ratioState?: 'loading' | 'empty' | 'unavailable'
+  ratioCell?: PositioningCellState
+  liquidationCell?: PositioningCellState
   /** 实时现价（宿主从行情快照读好交进来）；不给就按夹具里那份清算快照的价，只为让老用例数字不变。 */
   quote?: { price: number }
   cells?: PositioningCells
@@ -119,7 +129,11 @@ now: () => new Date('2026-12-09T08:00:00.000Z'),
 ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
 ...(props.funding === undefined ? {} : { funding: props.funding }),
 ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
-...(props.ratio === undefined ? {} : { ratio: { state: { state: 'available', result: props.ratio }, reload: () => undefined } }),
+...(props.ratioState === undefined
+  ? (props.ratio === undefined ? {} : { ratio: { state: { state: 'available', result: props.ratio }, reload: () => undefined } })
+  : { ratio: { state: { state: props.ratioState }, reload: () => undefined } }),
+...(props.ratioCell === undefined ? {} : { ratioCell: props.ratioCell }),
+...(props.liquidationCell === undefined ? {} : { liquidationCell: props.liquidationCell }),
 ...(quotePrice === undefined ? {} : { quote: { price: quotePrice } }),
 ...(props.cells === undefined ? {} : { cells: props.cells }),
 ...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })
@@ -217,7 +231,7 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
 describe('「还在读」不许显示成「未接」（没有 / 拿不到 / 还在读三分）', () => {
   it('费率还在读：格子写「正在读」，不是「未接」', async () => {
     const host = await mount({ funding: { state: 'loading' } })
-    expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.fundingLoading)
+    expect(host.querySelector('#fundVal')?.textContent).toBe(STATE.loading)
     expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
   })
 
@@ -225,6 +239,126 @@ describe('「还在读」不许显示成「未接」（没有 / 拿不到 / 还�
     const host = await mount({ liquidation: { state: { state: 'loading' }, reload: () => undefined } })
     expect(host.querySelector('#mv1')?.textContent).toBe(CARD.liquidationLoading)
     expect(host.querySelector('#mv1')?.textContent).not.toBe(CARD.notConnected)
+  })
+
+  it('整卡加载中：左右表、多空比、OBS 写平台正在加载词、中表写「正在取清算」，不出现读取失败与未接', async () => {
+    // 走产品真实路径的 cell 投影：源状态表还在读时 decideCellRead 返回 source-unknown，
+    // 这里必须不再把两格压成 unreadable，卡面才能按 hook 的 loading 状态写「正在读」。
+    const sourceUnknown = { kind: 'source-unknown', sourceId: 'binance-futures-positioning' } as never
+    const cells = projectPositioningCells({
+      configured: true,
+      decisions: { oi: sourceUnknown, funding: sourceUnknown },
+      positioning: { state: 'loading' },
+      funding: { state: 'loading' }
+    })
+    const host = await mount({
+      positioning: { state: 'loading' },
+      funding: { state: 'loading' },
+      ratioState: 'loading',
+      liquidation: { state: { state: 'loading' }, reload: () => undefined },
+      cells
+    })
+    expect(host.textContent).not.toContain(STATE.error)
+    expect(host.textContent).not.toContain(CARD.notConnected)
+    expect(shown(host, 'lv1')).toBe(STATE.loading)
+    expect(shown(host, 'rv1')).toBe(STATE.loading)
+    expect(hidden(host, 'lv2')).toBe(true)
+    expect(hidden(host, 'rv2')).toBe(true)
+    expect(shown(host, 'mv1')).toBe(CARD.liquidationLoading)
+    expect(hidden(host, 'mv2')).toBe(true)
+    expect(shown(host, 'fundVal')).toBe(STATE.loading)
+    expect(host.querySelector('#rleg')?.textContent).toContain(STATE.loading)
+    expect(host.querySelector('#obsLine')?.textContent).toBe(STATE.loading)
+    expect(host.querySelector('[data-cockpit-funding-state]')?.getAttribute('data-cockpit-funding-state')).toBe('loading')
+    expect(host.querySelector('[data-cockpit-ratio-state]')?.getAttribute('data-cockpit-ratio-state')).toBe('loading')
+    // 状态词用次要样式，不沿用数值色；多空比整条图例只写一个状态词。
+    expect(host.querySelector('#fundVal')?.getAttribute('class')).toBe('ck-mono ck-muted')
+    expect(host.querySelector('#lv1')?.getAttribute('class')).toBe('ck-mono ck-muted')
+    expect(host.querySelector('#rv1')?.getAttribute('class')).toBe('ck-mono ck-muted')
+    expect(host.querySelector('#mv1')?.getAttribute('class')).toBe('ck-mono ck-muted')
+    const legend = host.querySelector('#rleg')
+    expect(legend?.querySelectorAll('tspan').length).toBe(1)
+    expect(legend?.textContent?.trim()).toBe(STATE.loading)
+  })
+
+  it('整卡读不到：各槽位写平台读取失败词，不出现「未接」', async () => {
+    const host = await mount({
+      positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never,
+      funding: { state: 'unavailable' },
+      ratioState: 'unavailable',
+      liquidation: { state: { state: 'unavailable' }, reload: () => undefined },
+      cells: { oi: 'unreadable', funding: 'unreadable', reasons: {} }
+    })
+    expect(host.textContent).toContain(STATE.error)
+    expect(host.textContent).not.toContain(CARD.notConnected)
+    expect(shown(host, 'fundVal')).toBe(STATE.error)
+    expect(shown(host, 'lv1')).toBe(STATE.error)
+    expect(shown(host, 'rv1')).toBe(STATE.error)
+    expect(shown(host, 'mv1')).toBe(STATE.error)
+    expect(host.querySelector('#rleg')?.textContent).toContain(STATE.error)
+    expect(host.querySelector('#obsLine')?.textContent).toBe(STATE.error)
+    for (const id of ['fundVal', 'lv1', 'rv1', 'mv1']) {
+      const className = host.querySelector(`#${id}`)?.getAttribute('class') ?? ''
+      expect(className, `${id} 状态词不应染数值色`).toContain('ck-muted')
+      expect(className).not.toMatch(/ck-fill-(?:green|red)|ck-strong/u)
+    }
+    const legend = host.querySelector('#rleg')
+    expect(legend?.querySelectorAll('tspan').length).toBe(1)
+    expect(legend?.querySelector('tspan')?.getAttribute('class')).toBe('ck-muted')
+  })
+
+  it('整卡确实为空：各槽位写平台空态词，不出现「未接」与读取失败', async () => {
+    const host = await mount({
+      positioning: { state: 'empty', onReload: () => undefined } as never,
+      funding: { state: 'empty' },
+      ratioState: 'empty',
+      liquidation: { state: { state: 'empty' }, reload: () => undefined },
+      cells: { oi: 'available', funding: 'available', reasons: {} }
+    })
+    expect(shown(host, 'lv1')).toBe(STATE.empty)
+    expect(shown(host, 'rv1')).toBe(STATE.empty)
+    expect(shown(host, 'fundVal')).toBe(STATE.empty)
+    expect(shown(host, 'mv1')).toBe(STATE.empty)
+    expect(host.querySelector('#rleg')?.textContent?.trim()).toBe(STATE.empty)
+    expect(host.querySelector('#obsLine')?.textContent).toBe(STATE.empty)
+    expect(host.textContent).not.toContain(CARD.notConnected)
+    expect(host.textContent).not.toContain(STATE.error)
+    const legend = host.querySelector('#rleg')
+    expect(legend?.querySelectorAll('tspan').length).toBe(1)
+    expect(legend?.querySelector('tspan')?.getAttribute('class')).toBe('ck-muted')
+  })
+
+  it('多空比 / 清算层有行状态时先写「没配置」「未启用」，不因 hook loading 变成加载词', async () => {
+    for (const [cell, expected] of [['missing', CARD.cellMissing], ['disabled', CARD.cellDisabled]] as const) {
+      const host = await mount({
+        ratioState: 'loading',
+        liquidation: { state: { state: 'loading' }, reload: () => undefined },
+        ratioCell: cell,
+        liquidationCell: cell
+      })
+      expect(host.querySelector('#rleg')?.textContent?.trim()).toBe(expected)
+      expect(shown(host, 'mv1')).toBe(expected)
+    }
+  })
+
+  it('整卡没配置 / 未启用：六个槽位都写短词，不因 hook loading 变加载词', async () => {
+    for (const [cell, expected] of [['missing', CARD.cellMissing], ['disabled', CARD.cellDisabled]] as const) {
+      const host = await mount({
+        positioning: { state: 'loading' },
+        funding: { state: 'loading' },
+        ratioState: 'loading',
+        liquidation: { state: { state: 'loading' }, reload: () => undefined },
+        cells: { oi: cell, funding: cell, reasons: {} },
+        ratioCell: cell,
+        liquidationCell: cell
+      })
+      expect(shown(host, 'lv1')).toBe(expected)
+      expect(shown(host, 'rv1')).toBe(expected)
+      expect(shown(host, 'mv1')).toBe(expected)
+      expect(shown(host, 'fundVal')).toBe(expected)
+      expect(host.querySelector('#rleg')?.textContent?.trim()).toBe(expected)
+      expect(host.querySelector('#obsLine')?.textContent).toBe(expected)
+    }
   })
 })
 
@@ -250,7 +384,7 @@ describe('两格的三种「不读」各说各的词（没配置 / 未启用 / �
 
   it('没读到 → 写「没读到」', async () => {
     const host = await mount({ funding: availableFunding, cells: cellsWith('unreadable') })
-    expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.cellUnreadable)
+    expect(host.querySelector('#fundVal')?.textContent).toBe(STATE.error)
     expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
   })
 })
@@ -311,7 +445,7 @@ describe('一段数据坏了不拖死整卡', () => {
       liquidation: { state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 45_900,
         rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }] } as never
     } as never)
-    const broken = { ...cockpitRenderFromView(view, CARD, (instant: string) => instant),
+    const broken = { ...cockpitRenderFromView(view, { ...CARD, stateLoading: STATE.loading, stateError: STATE.error, stateEmpty: STATE.empty }, (instant: string) => instant),
       rightSeries: 'broken' } as never
 
     const failed = renderCockpitCard(root, broken)

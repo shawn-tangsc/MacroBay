@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
+import { resolveStateViewText } from '@platform/ui/components/state'
 
 import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle } from './cockpitCardData'
 import { cockpitCardPolicy } from './cockpitCardPolicy'
@@ -9,6 +10,7 @@ import { cockpitRenderFromView, significantPercent } from './cockpitCardRender'
 import { staticCockpitRender } from './cockpitStaticRender'
 const artworkRaw = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/assets/perp-cockpit-v13-artwork.svg'), 'utf8')
 import type { CockpitCardText } from './cockpitText'
+import type { CockpitCardRenderText } from './cockpitCardRender'
 
 /**
  * 卡面派生层（2026-12-08）。判据有三类：
@@ -16,16 +18,22 @@ import type { CockpitCardText } from './cockpitText'
  * - **没有数据就写「未接」**：ETH 没有清算位时三处读数都不许编；
  * - **美术层是原型那一张**：写数据用的那些 id 必须都在，占位符必须全被换掉。
  */
-const TEXT: CockpitCardText = {
+const STATE = {
+  stateLoading: resolveStateViewText('zh-CN', 'ui.state.loading'),
+  stateError: resolveStateViewText('zh-CN', 'ui.state.error'),
+  stateEmpty: resolveStateViewText('zh-CN', 'ui.state.empty')
+} as const
+const TEXT: CockpitCardText & Pick<CockpitCardRenderText, 'stateLoading' | 'stateError' | 'stateEmpty'> = {
   title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', cardInfoAria: '这张卡怎么看', cardInfo: '口径说明', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
-  notConnected: '未接', cellMissing: '没配置', cellDisabled: '未启用', cellUnreadable: '没读到',
-  sourceDisabled: '{source} 没启用', fundingSourceName: '币安永续', fundingLoading: '正在读', fundingEmpty: '这段时间没有', liquidationLoading: '正在取清算',
+  notConnected: '未接', cellMissing: '没配置', cellDisabled: '未启用',
+  sourceDisabled: '{source} 没启用', fundingSourceName: '币安永续', liquidationLoading: '正在取清算',
   dialFlow: '钱在怎么动', flowSubNotConnected: '流入', flowIn: '流入', flowOut: '流出', flowFlat: '走平',
   dialRisk: '哪里会炸', dialRemaining: '钱还剩多少', range7d: '近 7 日 {range}', deltaWindow: '24h',
   snapshotAsOf: '数据 {time}', sampleValuesNote: '样例值',
   funding: '资金费率', ratios: '多空比', ratioTopAccounts: '大户账户',
   ratioAllAccounts: '全账户', ratioTopPositions: '大户持仓', railNotConnected: '清算价位 未接',
-  openAria: '打开合约驾驶舱详情'
+  openAria: '打开合约驾驶舱详情',
+  ...STATE
 }
 
 const time = (instant: string): string => instant
@@ -490,25 +498,25 @@ describe('美术层是原型那一张', () => {
 })
 
 describe('加载文案是必填的（缺了是装配错，不是屏上退回「未接」）', () => {
-  it('缺 liquidationLoading / fundingLoading 的卡面文案编译不过', () => {
+  it('缺 liquidationLoading 或平台通用状态词的卡面文案编译不过', () => {
     // @ts-expect-error `liquidationLoading` 必填：缺它装不起来，不许运行时退成「未接」。
     const noLiquidation: CockpitCardText = { ...TEXT, liquidationLoading: undefined }
-    // @ts-expect-error `cockpitRenderFromView` 要求 `fundingLoading`。
-    const rendered = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingLoading: undefined })
-    // @ts-expect-error `fundingEmpty` 必填（「确实没有」与「拿不到」分开，缺了装不起来）。
-    const noEmpty = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingEmpty: undefined })
+    // @ts-expect-error `cockpitRenderFromView` 要求平台 `ui.state.loading` 解析后的状态词。
+    const noLoading = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, stateLoading: undefined })
+    // @ts-expect-error 读失败状态词必填（缺了装不起来）。
+    const noError = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, stateError: undefined })
+    // @ts-expect-error 空态状态词必填。
+    const noEmpty = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, stateEmpty: undefined })
     // @ts-expect-error `cellMissing` 必填（没配置不是未接）。
     const noCellMissing = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, cellMissing: undefined })
     // @ts-expect-error `cellDisabled` 必填（未启用不是未接）。
     const noCellDisabled = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, cellDisabled: undefined })
-    // @ts-expect-error `cellUnreadable` 必填（没读到不是未接）。
-    const noCellUnreadable = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, cellUnreadable: undefined })
     expect(noLiquidation).toBeDefined()
-    expect(rendered).toBeDefined()
+    expect(noLoading).toBeDefined()
+    expect(noError).toBeDefined()
     expect(noEmpty).toBeDefined()
     expect(noCellMissing).toBeDefined()
     expect(noCellDisabled).toBeDefined()
-    expect(noCellUnreadable).toBeDefined()
   })
 })
 
@@ -604,7 +612,7 @@ describe('费率那一格：格状态、源状态与「确实没有」分开写'
   const point = (ratePercent: number) => ({ observedAt: '2026-12-15T00:00:00.000Z', ratePercent, paymentDirection: 'long-pays-short' as never })
 
   it('这一格没配置 / 没启用 / 没读到：三个词各说各的，都不叫「未接」', () => {
-    for (const [cell, expected] of [['missing', '没配置'], ['disabled', '未启用'], ['unreadable', '没读到']] as const) {
+    for (const [cell, expected] of [['missing', '没配置'], ['disabled', '未启用'], ['unreadable', STATE.stateError]] as const) {
       const view = cockpitCardView({ asset: 'btc', fundingState: 'unavailable', cells: { funding: cell } })
       expect(cockpitRenderFromView(view, TEXT, time).fund).toBe(expected)
     }
@@ -621,12 +629,12 @@ describe('费率那一格：格状态、源状态与「确实没有」分开写'
   })
 
   it('正在读 / 确实没有 / 拿不到 / 单币种空：四句话互不冒充', () => {
-    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'loading' }), TEXT, time).fund).toBe('正在读')
-    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'empty' }), TEXT, time).fund).toBe('这段时间没有')
-    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'unavailable' }), TEXT, time).fund).toBe('未接')
+    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'loading' }), TEXT, time).fund).toBe(STATE.stateLoading)
+    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'empty' }), TEXT, time).fund).toBe(STATE.stateEmpty)
+    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'unavailable' }), TEXT, time).fund).toBe(STATE.stateError)
     // 整份 partial、但 BTC 这一腿没有点：只说这一资产没读到，不说整份读失败。
     const partial = cockpitCardView({ asset: 'btc', fundingState: 'partial', cells: { funding: 'available' } })
-    expect(cockpitRenderFromView(partial, TEXT, time).fund).toBe('未接')
+    expect(cockpitRenderFromView(partial, TEXT, time).fund).toBe(STATE.stateEmpty)
     // 有数的那一腿照旧显示数字。
     const eth = cockpitCardView({ asset: 'eth', fundingState: 'partial', fundingSeries: [point(0.0123)], cells: { funding: 'available' } })
     expect(cockpitRenderFromView(eth, TEXT, time).fund).toBe('+0.0123%')
@@ -642,4 +650,142 @@ describe('费率那一格：格状态、源状态与「确实没有」分开写'
     // 状态词不是读数：别给它染成涨跌色。
     expect(render.fundNegative).toBe(false)
   })
+})
+
+describe('读取中 / 读失败 / 未接 / 确实为空：左右表、中表、多空比、OBS 逐槽位分开', () => {
+  it('loading：左右表、多空比、OBS 写平台正在加载词，中表写「正在取清算」；不出现读失败与未接', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      positioningState: 'loading',
+      fundingState: 'loading',
+      ratioState: 'loading',
+      liquidationState: 'loading',
+      cells: { oi: 'available', funding: 'available' }
+    })
+    const render = cockpitRenderFromView(view, TEXT, time)
+    expect(render.lv1).toBe(STATE.stateLoading)
+    expect(render.rv1).toBe(STATE.stateLoading)
+    expect(render.lv2Hidden).toBe(true)
+    expect(render.rv2Hidden).toBe(true)
+    expect(render.fund).toBe(STATE.stateLoading)
+    expect(render.mv1).toBe('正在取清算')
+    expect(render.mv2Hidden).toBe(true)
+    expect(render.obs).toBe(STATE.stateLoading)
+    expect(render.ratios).toMatchObject({
+      topAccounts: STATE.stateLoading,
+      allAccounts: STATE.stateLoading,
+      topPositions: STATE.stateLoading,
+      wholeStatus: STATE.stateLoading,
+      muted: { topAccounts: true, allAccounts: true, topPositions: true }
+    })
+    expect(JSON.stringify(render)).not.toContain(STATE.stateError)
+    expect(JSON.stringify(render)).not.toContain('未接')
+  })
+
+  it('unavailable：各槽位写平台读取失败词，不是「未接」', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      positioningState: 'unavailable',
+      fundingState: 'unavailable',
+      ratioState: 'unavailable',
+      liquidationState: 'unavailable',
+      cells: { oi: 'available', funding: 'available' }
+    })
+    const render = cockpitRenderFromView(view, TEXT, time)
+    expect(render.lv1).toBe(STATE.stateError)
+    expect(render.rv1).toBe(STATE.stateError)
+    expect(render.fund).toBe(STATE.stateError)
+    expect(render.mv1).toBe(STATE.stateError)
+    expect(render.ratios).toMatchObject({
+      topAccounts: STATE.stateError,
+      allAccounts: STATE.stateError,
+      topPositions: STATE.stateError,
+      wholeStatus: STATE.stateError
+    })
+    expect(render.obs).toBe(STATE.stateError)
+  })
+
+  it('empty：各槽位写平台空态词；idle / 无状态才写「未接」', () => {
+    const empty = cockpitCardView({
+      asset: 'btc',
+      positioningState: 'empty',
+      fundingState: 'empty',
+      ratioState: 'empty',
+      liquidationState: 'empty',
+      cells: { oi: 'available', funding: 'available' }
+    })
+    const emptyRender = cockpitRenderFromView(empty, TEXT, time)
+    expect(emptyRender.lv1).toBe(STATE.stateEmpty)
+    expect(emptyRender.rv1).toBe(STATE.stateEmpty)
+    expect(emptyRender.fund).toBe(STATE.stateEmpty)
+    expect(emptyRender.mv1).toBe(STATE.stateEmpty)
+    expect(emptyRender.ratios).toMatchObject({
+      topAccounts: STATE.stateEmpty,
+      allAccounts: STATE.stateEmpty,
+      topPositions: STATE.stateEmpty,
+      wholeStatus: STATE.stateEmpty
+    })
+    expect(emptyRender.obs).toBe(STATE.stateEmpty)
+    const idle = cockpitCardView({
+      asset: 'btc',
+      positioningState: 'available',
+      fundingState: undefined,
+      ratioState: 'idle',
+      liquidationState: 'idle'
+    })
+    const idleRender = cockpitRenderFromView(idle, TEXT, time)
+    expect(idleRender.lv1).toBe('未接')
+    expect(idleRender.rv1).toBe('未接')
+    expect(idleRender.fund).toBe('未接')
+    expect(idleRender.mv1).toBe('未接')
+    expect(idleRender.ratios).toMatchObject({
+      topAccounts: '未接',
+      allAccounts: '未接',
+      topPositions: '未接',
+      wholeStatus: '未接'
+    })
+  })
+})
+
+describe('六槽位 × 六态（loading / unavailable / empty / missing / disabled / notConnected）', () => {
+  const cases = [
+    ['loading', {
+      positioningState: 'loading', fundingState: 'loading' as const, ratioState: 'loading' as const, liquidationState: 'loading' as const,
+      cells: { oi: 'available' as const, funding: 'available' as const }
+    }, { left: STATE.stateLoading, center: '正在取清算', fund: STATE.stateLoading, ratio: STATE.stateLoading, obs: STATE.stateLoading }],
+    ['unavailable', {
+      positioningState: 'unavailable' as const, fundingState: 'unavailable' as const, ratioState: 'unavailable' as const, liquidationState: 'unavailable' as const,
+      cells: { oi: 'available' as const, funding: 'available' as const }
+    }, { left: STATE.stateError, center: STATE.stateError, fund: STATE.stateError, ratio: STATE.stateError, obs: STATE.stateError }],
+    ['empty', {
+      positioningState: 'empty' as const, fundingState: 'empty' as const, ratioState: 'empty' as const, liquidationState: 'empty' as const,
+      cells: { oi: 'available' as const, funding: 'available' as const }
+    }, { left: STATE.stateEmpty, center: STATE.stateEmpty, fund: STATE.stateEmpty, ratio: STATE.stateEmpty, obs: STATE.stateEmpty }],
+    ['missing', {
+      positioningState: 'loading' as const, fundingState: 'loading' as const, ratioState: 'loading' as const, liquidationState: 'loading' as const,
+      cells: { oi: 'missing' as const, funding: 'missing' as const }, ratioCell: 'missing' as const, liquidationCell: 'missing' as const
+    }, { left: '没配置', center: '没配置', fund: '没配置', ratio: '没配置', obs: '没配置' }],
+    ['disabled', {
+      positioningState: 'loading' as const, fundingState: 'loading' as const, ratioState: 'loading' as const, liquidationState: 'loading' as const,
+      cells: { oi: 'disabled' as const, funding: 'disabled' as const }, ratioCell: 'disabled' as const, liquidationCell: 'disabled' as const
+    }, { left: '未启用', center: '未启用', fund: '未启用', ratio: '未启用', obs: '未启用' }],
+    ['notConnected', {
+      positioningState: 'available' as const, fundingState: undefined, ratioState: 'idle' as const, liquidationState: 'idle' as const
+    }, { left: '未接', center: '未接', fund: '未接', ratio: '未接', obs: '未接' }]
+  ] as const
+
+  for (const [name, inputs, expected] of cases) {
+    it(`${name}：左/右表、中表、资金费率、多空比、OBS 六槽位都按表落词，副行隐藏`, () => {
+      const render = cockpitRenderFromView(cockpitCardView({ asset: 'btc', ...inputs }), TEXT, time)
+      expect(render.lv1, `${name} lv1`).toBe(expected.left)
+      expect(render.rv1, `${name} rv1`).toBe(expected.left)
+      expect(render.mv1, `${name} mv1`).toBe(expected.center)
+      expect(render.fund, `${name} fund`).toBe(expected.fund)
+      expect(render.ratios.wholeStatus, `${name} ratio`).toBe(expected.ratio)
+      expect(render.obs, `${name} obs`).toBe(expected.obs)
+      expect(render.lv2Hidden).toBe(true)
+      expect(render.rv2Hidden).toBe(true)
+      expect(render.mv2Hidden).toBe(true)
+    })
+  }
 })

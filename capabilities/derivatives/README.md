@@ -267,6 +267,14 @@ derivatives 成员已在 `ee7c4ecdc` / `8838eb4f9` 删除，旧产品查询壳�
 - **样式与图件**：`cockpitCard.css`、`cockpitDrawer.css`；`assets/` 下的表盘/指针/底图 SVG 与 PNG
   （`perp-cockpit-dial-*.svg`、`perp-dial-*.svg`、`perp-needle-*.png`、`perp-ring-v3.png`、`perp-*-cut.png`、
   `perp-cockpit-v13-artwork.svg` 等）。
+- **卡面状态词（2026-12-22）**：六个槽位（左/右/中表、资金费率、多空比、OBS 行）都在美术层 SVG 的固定
+  `<text>` 小槽里（8–20px）或由三段拼接的读数行承载，**组件表达不了**：`StateView`（块级图标+标题+原因+
+  动作）与 `LoadingState`（自带转圈与最小高度）塞进去会挤掉美术层的字、顶破卡高、让整卡出现多个等待标记，
+  换它等于重排卡面。因此只写状态词：挂载处用 `useStateViewText()` 解析平台 `ui.state.loading` /
+  `ui.state.error` / `ui.state.empty` 传给 `cockpitRenderFromView`；包内只留 `notConnected` /
+  `cellMissing` / `cellDisabled` 三个短词与中表专用 `liquidationLoading`（「正在取清算」——中表在库空后
+  现取清算，与普通「正在加载」语义不同）。状态词一律 `ck-muted`，不染数值的正负色；多空比整条图例不可用时
+  只写一个状态词。
 - 组件与纯模型均经 `ui/index.ts` 转出；包内测试与产品侧保留的卡面/抽屉回归用例经该入口取。
 
 #### `ui/positioning/` —— 永续持仓与资金费率面板

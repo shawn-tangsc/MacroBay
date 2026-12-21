@@ -15,20 +15,25 @@ import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
 /** 卡面渲染需要的文案子集：**精确必需**，没有 `Partial`——漏传在编译期就红，不靠 `??` 把三种事实兜成一句。 */
 export type CockpitCardRenderText = Pick<CockpitCardText,
-  | 'notConnected' | 'cellMissing' | 'cellDisabled' | 'cellUnreadable'
-  | 'fundingLoading' | 'fundingEmpty' | 'fundingSourceName' | 'sourceDisabled'
+  | 'notConnected' | 'cellMissing' | 'cellDisabled'
+  | 'liquidationLoading' | 'fundingSourceName' | 'sourceDisabled'
   | 'obsPrefix' | 'deltaWindow' | 'snapshotAsOf'
   | 'title' | 'dialFlow' | 'dialRisk' | 'dialRemaining' | 'funding'
   | 'ratios' | 'ratioTopAccounts' | 'ratioAllAccounts' | 'ratioTopPositions'
-  | 'flowIn' | 'flowOut' | 'flowFlat'>
+  | 'flowIn' | 'flowOut' | 'flowFlat'> & Readonly<{
+    /** 平台通用状态词（`useStateViewText()` 解析，包内不复制句子）。 */
+    stateLoading: string
+    stateError: string
+    stateEmpty: string
+  }>
 
-/** 三个格子状态各说各的词：没配置 / 未启用 / 没读到，谁也不许退回「未接」。 */
-type CellNoteText = Pick<CockpitCardRenderText, 'cellMissing' | 'cellDisabled' | 'cellUnreadable'>
+/** 三个格子状态各说各的词：没配置 / 未启用 / 读取失败，谁也不许退回「未接」。 */
+type CellNoteText = Pick<CockpitCardRenderText, 'cellMissing' | 'cellDisabled' | 'stateError'>
 
 function cellNoteOf(cell: PositioningCellState | undefined, text: CellNoteText): string | undefined {
   if (cell === 'missing') return text.cellMissing
   if (cell === 'disabled') return text.cellDisabled
-  if (cell === 'unreadable') return text.cellUnreadable
+  if (cell === 'unreadable') return text.stateError
   return undefined
 }
 
@@ -42,19 +47,20 @@ function cellNoteOf(cell: PositioningCellState | undefined, text: CellNoteText):
 function legNoteOf(
   leg: CockpitCardView['funding'],
   // 精确必需：缺键编译期红，不靠 `??` 退回「未接」。
-  text: Pick<CockpitCardRenderText, 'notConnected' | 'fundingLoading' | 'fundingEmpty' | 'cellMissing' | 'cellDisabled' | 'cellUnreadable'>
+  text: Pick<CockpitCardRenderText, 'notConnected' | 'cellMissing' | 'cellDisabled' | 'stateLoading' | 'stateError' | 'stateEmpty'>
 ): string | undefined {
   const cell = cellNoteOf(leg.cell, text)
   if (cell !== undefined) return cell
   // 宿主没给这份状态（老调用点只给序列）：有数就显示数字，没数才是「未接」。缺状态不等于读不到。
   if (leg.state === undefined) return leg.ratePercent8h === null ? text.notConnected : undefined
-  if (leg.state === 'loading') return text.fundingLoading
+  if (leg.state === 'loading') return text.stateLoading
   // 读到了、这段时间确实没有结算点：与「拿不到」分开，缺文案同样不许退回「未接」。
-  if (leg.state === 'empty') return text.fundingEmpty
+  if (leg.state === 'empty') return text.stateEmpty
   if (leg.state === 'available' || leg.state === 'partial') {
-    return leg.assetEmpty === true ? text.notConnected : undefined
+    return leg.assetEmpty === true ? text.stateEmpty : undefined
   }
-  return text.notConnected
+  // 真读失败：与「未接」（没有这条源 / 没接上）分开，写「没读到」。
+  return text.stateError
 }
 
 /**
@@ -96,6 +102,34 @@ export function cockpitRenderFromView(
    */
   const fundingNote = legNoteOf(view.funding, text)
   /**
+   * 各槽位的状态词（2026-12-22）：读取中 / 确实为空 / 读失败各说各的，
+   * 不许在数据还没回来时落「未接」或「没读到」。`idle`（没启用/没开始读）留给调用点按「未接」处理。
+   */
+  const stateNoteOf = (
+    state: 'idle' | 'loading' | 'available' | 'empty' | 'unavailable' | undefined
+  ): string | undefined =>
+    state === 'loading' ? text.stateLoading
+      : state === 'empty' ? text.stateEmpty
+        : state === 'unavailable' ? text.stateError
+          : undefined
+  const oiStateNote = stateNoteOf(view.positioningState)
+  const ratioCellNote = cellNoteOf(view.ratioCell, text)
+  const liquidationCellNote = cellNoteOf(view.liquidationCell, text)
+  const anyLoading = view.positioningState === 'loading'
+    || view.funding.state === 'loading'
+    || view.ratioState === 'loading'
+    || view.liquidationState === 'loading'
+  const ratioNote = ratioCellNote ?? stateNoteOf(view.ratioState) ?? (
+    view.ratioCell !== undefined && (view.ratioState === 'idle' || view.ratioState === undefined)
+      ? text.stateLoading
+      : view.ratioState === 'idle' && anyLoading ? text.stateLoading : undefined
+  )
+  const liquidationNote = liquidationCellNote
+    ?? (view.liquidationState === 'loading' ? text.liquidationLoading : stateNoteOf(view.liquidationState))
+    ?? (view.liquidationCell !== undefined && (view.liquidationState === 'idle' || view.liquidationState === undefined)
+      ? text.stateLoading
+      : view.liquidationState === 'idle' && anyLoading ? text.stateLoading : undefined)
+  /**
    * 「这一格没启用」时**点名是哪个源**（用户 2026-11-11 现场：格开着、源关着，卡只会说「读不到」）。
    * 短词进格位（一格只有几个字宽），整句进 OBS 行——那里放得下。
    */
@@ -103,7 +137,9 @@ export function cockpitRenderFromView(
     ? text.sourceDisabled.replace('{source}', text.fundingSourceName ?? '')
     : undefined
   /** 持仓那一格同理：格关了 / 源关了时写「未启用」，不写「未接」（那是「读失败」的说法）。 */
-  const oiNote = cellNoteOf(view.oiCell, text)
+  const oiNote = cellNoteOf(view.oiCell, text) ?? oiStateNote
+  const confirmedConfigNote = [fundingNote, oiNote, ratioNote, liquidationNote]
+    .find((note) => note === text.cellMissing || note === text.cellDisabled)
   const ratioAxis = view.ratios.series === null
     ? null
     : ratioGridOf([...view.ratios.series.topPositions, ...view.ratios.series.topAccounts, ...view.ratios.series.allAccounts])
@@ -121,7 +157,10 @@ export function cockpitRenderFromView(
       ...(text.ratioAllAccounts === undefined ? {} : { legendAllAccounts: text.ratioAllAccounts }),
       ...(text.ratioTopPositions === undefined ? {} : { legendTopPositions: text.ratioTopPositions })
     } as never,
-    obs: obsParts.length === 0 ? (sourceOffNote ?? fundingNote ?? oiNote ?? notConnected) : obsParts.join(' · '),
+    obs: obsParts.length === 0
+      ? (sourceOffNote ?? confirmedConfigNote
+        ?? (anyLoading ? text.stateLoading : (fundingNote ?? oiNote ?? ratioNote ?? liquidationNote)) ?? notConnected)
+      : obsParts.join(' · '),
     ...(view.obs.asOf === undefined ? {} : { obsAsOf: view.obs.asOf }),
     // 费率按**有效数字**印：4 位小数会把 −0.0042% 压成 0.0000%（2026-12-09 真机）。
     /*
@@ -130,9 +169,12 @@ export function cockpitRenderFromView(
      * 以页面那个格式化器为准，卡面不再乘。
      */
     fund: fundingNote ?? (funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${significantPercent(funding)}%`),
+    // 状态词不是数值：不着正负色，写值那步改用 `ck-muted`。
+    fundMuted: fundingNote !== undefined,
     // 状态词不是负数，别给它染红：只有真读数才带符号色。
     fundNegative: fundingNote === undefined && funding !== null && funding < 0,
     lv1: oiNote ?? (view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`),
+    lv1Muted: oiNote !== undefined || view.left.change24hPct === undefined,
     // 未接时**每块只出现一次**：主读数写「未接」，副行藏起来（不写空串，也不留着美术层的示例值）。
     /*
      * 副行只给方向词（用户 2026-12-09：「流入 · 爆仓 未接」读起来像爆仓坏了）。
@@ -146,6 +188,7 @@ export function cockpitRenderFromView(
     lv2Hidden: oiNote !== undefined || view.left.change24hPct === undefined,
     rv1: oiNote ?? (view.right.notionalUsd === undefined ? notConnected
       : view.right.notionalUsd >= 1e9 ? `$${(view.right.notionalUsd / 1e9).toFixed(2)}B` : `$${Math.round(view.right.notionalUsd).toLocaleString('en-US')}`),
+    rv1Muted: oiNote !== undefined || view.right.notionalUsd === undefined,
     // 持仓副行＝**24h 变化**（ΔOI，带正负号）：只有存量数时读者判不出「在加还是在减」；
     // 取不到变化就写「未接」，不许退回只留存量、也不许写 0（2026-12-09）。
     rv2: oiNote !== undefined ? '' : view.right.change24hPct === undefined
@@ -160,20 +203,16 @@ export function cockpitRenderFromView(
       ? undefined
       : text.snapshotAsOf.replace('{time}', formatTime(view.obs.priceAsOf, 'minute')),
     // 中表读数窗两行各一次；**没有任何清算数据时只写一行「未接」**，不重复两行（2026-12-09 真机）。
-    mv1: view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`,
-    mv2: view.center.upPct === undefined ? '' : `+${Math.abs(view.center.upPct).toFixed(2)}%`,
-    mv2Hidden: view.center.upPct === undefined,
-    hasLiquidation: view.center.hasLiquidation,
+    mv1: liquidationNote ?? (view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`),
+    mv2: liquidationNote !== undefined || view.center.upPct === undefined ? '' : `+${Math.abs(view.center.upPct).toFixed(2)}%`,
+    mv2Hidden: liquidationNote !== undefined || view.center.upPct === undefined,
+    hasLiquidation: liquidationNote === undefined && view.center.hasLiquidation,
     leftAngle: view.left.angleDeg,
     leftRangePct: view.left.rangePct,
     rightAngle: view.right.angleDeg,
-    downAngle: view.center.downAngle,
-    upAngle: view.center.upAngle,
-    ratios: {
-      topAccounts: view.ratios.topAccounts === null ? notConnected : view.ratios.topAccounts.toFixed(2),
-      allAccounts: view.ratios.allAccounts === null ? notConnected : view.ratios.allAccounts.toFixed(2),
-      topPositions: view.ratios.topPositions === null ? notConnected : view.ratios.topPositions.toFixed(2)
-    },
+    downAngle: liquidationNote === undefined ? view.center.downAngle : null,
+    upAngle: liquidationNote === undefined ? view.center.upAngle : null,
+    ratios: ratiosOf(view, text, ratioNote, notConnected),
     // y 轴口径与页面那张图**同一个规则**（分位定界、含 1.0、两端留白），所以参考线落在
     // 同一条 1.0/3.09/5.51 上，曲线也铺满绘图区；不再是写死的 1–5.6 把真实数据挤在底部。
     rightSeries: view.right.series ?? null,
@@ -182,7 +221,7 @@ export function cockpitRenderFromView(
       ? null
       : [0, Math.floor((view.right.seriesAt.length - 1) / 2), view.right.seriesAt.length - 1]
           .map((index) => formatTime?.(view.right.seriesAt![index]!, 'minute') ?? ''),
-    series: view.ratios.series === null || ratioAxis === null ? null : {
+    series: ratioNote !== undefined || view.ratios.series === null || ratioAxis === null ? null : {
       topPositions: view.ratios.series.topPositions,
       topAccounts: view.ratios.series.topAccounts,
       allAccounts: view.ratios.series.allAccounts,
@@ -192,6 +231,49 @@ export function cockpitRenderFromView(
       minimum: view.rail.minimum, maximum: view.rail.maximum,
       tickFrom: Math.ceil(view.rail.minimum / view.rail.step) * view.rail.step, tickTo: view.rail.maximum,
       step: view.rail.step, flags: view.rail.flags
+    }
+  }
+}
+
+/**
+ * 多空比图例：可用时三数照常；三项都不可用时整条图例只写**一个**状态词（不保留三项标签、
+ * 不把同一个词重复三次）；某一序列无点时只把那一位换成空态词，并用 muted 不着数值色。
+ */
+function ratiosOf(
+  view: CockpitCardView,
+  text: CockpitCardRenderText,
+  ratioNote: string | undefined,
+  notConnected: string
+): Readonly<{
+  topAccounts: string
+  allAccounts: string
+  topPositions: string
+  wholeStatus?: string
+  muted: Readonly<{ topAccounts: boolean; allAccounts: boolean; topPositions: boolean }>
+}> {
+  const hasAnyValue = view.ratios.topAccounts !== null
+    || view.ratios.allAccounts !== null
+    || view.ratios.topPositions !== null
+  const wholeStatus = ratioNote
+    ?? (hasAnyValue ? undefined : (view.ratioState === 'available' ? text.stateEmpty : notConnected))
+  if (wholeStatus !== undefined) {
+    return {
+      topAccounts: wholeStatus,
+      allAccounts: wholeStatus,
+      topPositions: wholeStatus,
+      wholeStatus,
+      muted: { topAccounts: true, allAccounts: true, topPositions: true }
+    }
+  }
+  const cell = (value: number | null): string => value === null ? text.stateEmpty : value.toFixed(2)
+  return {
+    topAccounts: cell(view.ratios.topAccounts),
+    allAccounts: cell(view.ratios.allAccounts),
+    topPositions: cell(view.ratios.topPositions),
+    muted: {
+      topAccounts: view.ratios.topAccounts === null,
+      allAccounts: view.ratios.allAccounts === null,
+      topPositions: view.ratios.topPositions === null
     }
   }
 }

@@ -19,11 +19,8 @@ export const derivativesTextEn = {
     notConnected: 'not connected',
     cellMissing: 'no source set',
     cellDisabled: 'off',
-    cellUnreadable: 'unreadable',
     sourceDisabled: '{source} is off',
     fundingSourceName: 'Binance perpetuals',
-    fundingLoading: 'reading',
-    fundingEmpty: 'none this window',
     /** One mid-dial cell while liquidation falls back to a live fetch: not the same as "not connected". */
     liquidationLoading: 'Fetching liquidation…',
     dialFlow: 'How money is moving',

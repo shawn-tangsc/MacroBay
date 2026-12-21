@@ -19,11 +19,8 @@ export const derivativesTextZh = {
     notConnected: '未接',
     cellMissing: '没配置',
     cellDisabled: '未启用',
-    cellUnreadable: '没读到',
     sourceDisabled: '{source} 没启用',
     fundingSourceName: '币安永续',
-    fundingLoading: '正在读',
-    fundingEmpty: '这段时间没有',
     /** 清算在回落现取（库空）时中表那格的那一句：与「未接」分开。 */
     liquidationLoading: '正在取清算',
     dialFlow: '钱在怎么动',

@@ -6,6 +6,8 @@ import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquida
 import { useDerivativesText } from '../../i18n'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useStateViewText } from '@platform/ui/components/state'
+import type { PositioningCellState } from '../../model/dashboardPositioningSourceState'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
 import { cockpitRenderFromView } from './cockpitCardRender'
 import { cockpitCardStatusTone } from './cockpitCardStatusTone'
@@ -42,6 +44,9 @@ export type CockpitCardSlotProps = Readonly<{
   funding?: DashboardFundingRateHistoryState
   ratio?: ReturnType<typeof useDashboardRatio>
   liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
+  /** 宿主给的行可用性（多空比 / 清算层）：没配置 / 没启用 / 读不到；缺省时由 idle 落「未接」。 */
+  ratioCell?: PositioningCellState
+  liquidationCell?: PositioningCellState
   /**
    * 实时现价（子鼠卡同一份行情快照）。宿主读好交进来，卡面只显示，不自己发请求。
    * 没有就写未接——不许拿清算快照的 `lastPrice` 顶替现价（那是采集时刻的价）。
@@ -55,6 +60,7 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
   const formatTime = useShellTimeFormat()
   const { text: copy } = useDerivativesText()
   const text = copy.cockpit
+  const resolveStateText = useStateViewText()
   // 有宿主数据就走实时；一段都没有才退回定稿冻结值（不带数据时的兜底，不再写死为常态）。
   const live = props.positioning !== undefined || props.funding !== undefined
     || props.ratio !== undefined || props.liquidation !== undefined
@@ -68,17 +74,17 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
       ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
       ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
       ...(props.quote === undefined ? {} : { quote: props.quote }),
-      ...(props.cells === undefined ? {} : { cells: props.cells })
+      ...(props.cells === undefined ? {} : { cells: props.cells }),
+      ...(props.ratioCell === undefined ? {} : { ratioCell: props.ratioCell }),
+      ...(props.liquidationCell === undefined ? {} : { liquidationCell: props.liquidationCell })
     }))
-    const base = cockpitRenderFromView(view, text, formatTime)
-    /**
-     * 清算读是「库优先、库空才回落现取」（2026-12-14）：回落现取的那一刻，中表那格写
-     * 「正在取清算」，不写「未接」——「在等」与「拿不到」必须分开。卡面其余槽位照旧，
-     * 整张卡不等这一格；现取回来之后走同一条 `available` 路径。
-     */
-    if (props.liquidation?.state.state !== 'loading') return base
-    return { ...base, mv1: text.liquidationLoading, mv2: '', mv2Hidden: true }
-  }, [live, props.asset, text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, props.cells, formatTime])
+    return cockpitRenderFromView(view, {
+      ...text,
+      stateLoading: resolveStateText('ui.state.loading'),
+      stateError: resolveStateText('ui.state.error'),
+      stateEmpty: resolveStateText('ui.state.empty')
+    }, formatTime)
+  }, [live, props.asset, text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, props.cells, props.ratioCell, props.liquidationCell, formatTime, resolveStateText])
   /**
    * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）
    * 全部调不通才红**；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。

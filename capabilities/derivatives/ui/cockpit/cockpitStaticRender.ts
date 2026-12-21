@@ -27,10 +27,13 @@ export function staticCockpitRender(asset: 'btc' | 'eth', text: CockpitCardText)
       obs: 'OBS 2026-12-08 13:24 UTC · ETHUSDT 1,444.7 · 24h −0.95%',
       fund: '+0.0042%',
       fundNegative: false,
+      fundMuted: false,
       lv1: '+1.73%',
+      lv1Muted: false,
       lv2: '爆仓 未接',
       lv2Hidden: false,
       rv1: '$3.76B',
+      rv1Muted: false,
       rv2: '近 7 日 3.41–4.48B',
       rv2Hidden: false,
       rv2Delta: 'none',
@@ -46,7 +49,10 @@ export function staticCockpitRender(asset: 'btc' | 'eth', text: CockpitCardText)
       rightAngle: -63.72,
       downAngle: 94.5,
       upAngle: 41.85,
-      ratios: { topAccounts: '2.78', allAccounts: '1.80', topPositions: '1.93' },
+      ratios: {
+        topAccounts: '2.78', allAccounts: '1.80', topPositions: '1.93',
+        muted: { topAccounts: false, allAccounts: false, topPositions: false }
+      },
       series: { topPositions: ETH_P, topAccounts: ETH_T, allAccounts: ETH_A, v0: 1.5, v1: 6.5, grid: [2, 3, 4, 5, 6] },
       rail: {
         minimum: 1360, maximum: 1520, tickFrom: 1380, tickTo: 1500, step: 20,
@@ -59,10 +65,13 @@ export function staticCockpitRender(asset: 'btc' | 'eth', text: CockpitCardText)
     obs: 'OBS 2026-12-08 08:00 UTC · BTCUSDT 47,602 · 24h −2.2%',
     fund: '+0.0082%',
     fundNegative: false,
+    fundMuted: false,
     lv1: '+0.45%',
+    lv1Muted: false,
     lv2: '流入 · 爆仓 ×0.13',
     lv2Hidden: false,
     rv1: '$5.28B',
+    rv1Muted: false,
     rv2: '近 7 日 4.80–6.61B',
     rv2Hidden: false,
     rv2Delta: 'none',
@@ -76,7 +85,10 @@ export function staticCockpitRender(asset: 'btc' | 'eth', text: CockpitCardText)
     rightAngle: -63.72,
     downAngle: 94.5,
     upAngle: 41.85,
-    ratios: { topAccounts: '2.41', allAccounts: '2.13', topPositions: '1.60' },
+    ratios: {
+      topAccounts: '2.41', allAccounts: '2.13', topPositions: '1.60',
+      muted: { topAccounts: false, allAccounts: false, topPositions: false }
+    },
     series: { topPositions: BTC_P, topAccounts: BTC_T, allAccounts: BTC_A, v0: 1.0, v1: 5.6, grid: [2, 3, 4, 5] },
     rail: {
       minimum: 41700, maximum: 53100, tickFrom: 42000, tickTo: 53000, step: 2000,

@@ -72,7 +72,9 @@ export function projectPositioningCells(input: Readonly<{
 
 /**
  * 判定 → 卡的闭集状态：格关了/源关了都落 `disabled`（没启用，不是「读失败」），
- * 源状态读不到落 `unreadable`；只有真的去读的那一格才看这一次读到没有。
+ * 源状态未知（`source-unknown`）不再一律落 `unreadable`：源状态表可能还在加载，
+ * 这一格自己的 `read` 状态才是判据——`loading` 由卡面按 hook 状态写加载中，
+ * 真 `unavailable` 才写「没读到」。只有真的去读的那一格才看这一次读到没有。
  */
 function projectDecidedCell(
   input: Readonly<{ configured: boolean }>,
@@ -80,7 +82,6 @@ function projectDecidedCell(
   read: 'loading' | 'available' | 'partial' | 'empty' | 'unavailable'
 ): PositioningCellState {
   if (decision.kind === 'not-enabled' || decision.kind === 'source-disabled') return 'disabled'
-  if (decision.kind === 'source-unknown') return 'unreadable'
   return projectPositioningCell({ configured: input.configured, enabled: true, read })
 }
 

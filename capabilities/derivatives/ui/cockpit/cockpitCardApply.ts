@@ -19,11 +19,15 @@ export type CockpitCardRender = Readonly<{
   obsAsOf?: string
   fund: string
   fundNegative: boolean
+  /** 状态词不是数字：用次要色 `ck-muted`，不染正负色。 */
+  fundMuted: boolean
   lv1: string
+  lv1Muted: boolean
   lv2: string
   /** 副行没有数据时藏起来：未接的块只留一次「未接」，也不让美术层的示例值留在屏上。 */
   lv2Hidden: boolean
   rv1: string
+  rv1Muted: boolean
   rv2: string
   rv2Hidden: boolean
   /** 副行是「增」还是「减」：颜色按增减给，不用多空色。 */
@@ -42,7 +46,15 @@ export type CockpitCardRender = Readonly<{
   /** 中表双针：`down` 朝左（下方带）、`up` 朝右（头顶墙）。 */
   downAngle: number | null
   upAngle: number | null
-  ratios: Readonly<{ topAccounts: string; allAccounts: string; topPositions: string }>
+  ratios: Readonly<{
+    topAccounts: string
+    allAccounts: string
+    topPositions: string
+    /** 三项都不可用时整条图例只写这一个状态词（不写三项标签、不重复三次）。 */
+    wholeStatus?: string
+    /** 每一位是状态词还是数值：状态词用 `ck-muted`，数值才用 cyan/strong。 */
+    muted: Readonly<{ topAccounts: boolean; allAccounts: boolean; topPositions: boolean }>
+  }>
   /** 静态标签（全部走 i18n；美术层只留几何与位置）。 */
   labels: Readonly<{
     title: string
@@ -166,10 +178,10 @@ function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
   text('lblRemain', labels.remaining ?? '', 'ck-block-title')
   if (labels.ratios !== undefined) text('lblRatio', labels.ratios)
   text('obsLine', render.obs)
-  text('fundVal', render.fund, `ck-mono ${render.fundNegative ? 'ck-fill-red' : 'ck-fill-green'}`)
-  text('lv1', render.lv1, 'ck-mono ck-strong')
+  text('fundVal', render.fund, render.fundMuted ? 'ck-mono ck-muted' : `ck-mono ${render.fundNegative ? 'ck-fill-red' : 'ck-fill-green'}`)
+  text('lv1', render.lv1, render.lv1Muted ? 'ck-mono ck-muted' : 'ck-mono ck-strong')
   text('lv2', render.lv2, 'ck-muted')
-  text('rv1', render.rv1, 'ck-mono ck-strong')
+  text('rv1', render.rv1, render.rv1Muted ? 'ck-mono ck-muted' : 'ck-mono ck-strong')
   text('rv2', render.rv2, render.rv2Delta === 'none' ? 'ck-muted' : `ck-mono ck-delta-${render.rv2Delta}`)
   text('mv1', render.mv1, `ck-mono ${render.hasLiquidation ? 'ck-fill-green' : 'ck-muted'}`)
   text('mv2', render.mv2, `ck-mono ${render.hasLiquidation ? 'ck-fill-red' : 'ck-muted'}`)
@@ -181,14 +193,16 @@ function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
   // 多空比图例：三个数与三段标签同源（数来自读数、标签来自文案表），缺标签只少一个词。
   const legend = root.querySelector<SVGTextElement>('#rleg')
   if (legend !== null) {
-    legend.innerHTML = [
-      `<tspan class="ck-fill-cyan">${render.ratios.topAccounts}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(labels.legendTopAccounts ?? '')} </tspan>`,
-      `<tspan class="ck-strong">${render.ratios.allAccounts}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(labels.legendAllAccounts ?? '')} </tspan>`,
-      `<tspan class="ck-strong">${render.ratios.topPositions}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(labels.legendTopPositions ?? '')}</tspan>`
-    ].join('')
+    legend.innerHTML = render.ratios.wholeStatus !== undefined
+      ? `<tspan class="ck-muted">${escapeText(render.ratios.wholeStatus)}</tspan>`
+      : [
+          `<tspan class="${render.ratios.muted.topAccounts ? 'ck-muted' : 'ck-fill-cyan'}">${render.ratios.topAccounts}</tspan>`,
+          `<tspan class="ck-muted"> ${escapeText(labels.legendTopAccounts ?? '')} </tspan>`,
+          `<tspan class="${render.ratios.muted.allAccounts ? 'ck-muted' : 'ck-strong'}">${render.ratios.allAccounts}</tspan>`,
+          `<tspan class="ck-muted"> ${escapeText(labels.legendAllAccounts ?? '')} </tspan>`,
+          `<tspan class="${render.ratios.muted.topPositions ? 'ck-muted' : 'ck-strong'}">${render.ratios.topPositions}</tspan>`,
+          `<tspan class="ck-muted"> ${escapeText(labels.legendTopPositions ?? '')}</tspan>`
+        ].join('')
   }
 }
 

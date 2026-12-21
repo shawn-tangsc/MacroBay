@@ -16,22 +16,15 @@ export type CockpitCardText = Readonly<{
   /** 没有数据源的那几格统一写这一句，不许编数。 */
   notConnected: string
   /**
-   * 这一格/这一源**不能用**时的三句（2026-12-15）：没配置 / 没启用 / 没读到。
-   *
-   * 2026-12-15 之前三态与「读失败」在卡面都写「未接」——读者分不出该去开开关、还是明天再看
-   * （质量红线：「没有」和「拿不到」必须区分）。
+   * 这一格/这一源**不能用**时的那两个短词（2026-12-15）：没配置 / 没启用。
+   * 读失败改走平台通用 `ui.state.error`（由挂载处解析），不在这里另造同义词。
    */
   cellMissing: string
   cellDisabled: string
-  cellUnreadable: string
   /** 这一格没启用时那句点名源的话（`{source}` 由 `fundingSourceName` 填）。 */
   sourceDisabled: string
   /** 费率那一格的源名（单所口径：Binance USDT-M 永续）。 */
   fundingSourceName: string
-  /** 费率正在读：与「未接」分开，读者知道是在等。 */
-  fundingLoading: string
-  /** 费率读到了、这段时间确实没有结算点：与「拿不到」分开。 */
-  fundingEmpty: string
   /**
    * 清算正在回落现取时，中表那格写这一句（2026-12-14）：与 `notConnected`（拿不到）分开。
    * 库优先、库空才现取；现取的那一刻读者要知道「在等」，不是「坏了」。

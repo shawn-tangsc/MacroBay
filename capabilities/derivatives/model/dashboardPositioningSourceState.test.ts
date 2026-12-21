@@ -81,9 +81,30 @@ describe('positioning source availability', () => {
     // 源关了（用户 2026-11-11 现场）：一样是「未启用」，但要把**是哪个源**带出来，卡片才能说「Binance 没有启用」。
     const source = projectPositioningCells({ configured: true, decisions: { oi: sourceOff, funding: sourceOff }, positioning: available, funding })
     expect(source).toMatchObject({ oi: 'disabled', funding: 'disabled', sources: { oi: 'binance-futures-positioning', funding: 'binance-futures-positioning' } })
-    // 源状态还没读到：那是「读不到」，不是「没启用」。
-    const unknown = projectPositioningCells({ configured: true, decisions: { oi: sourceUnknown, funding: sourceUnknown }, positioning: available, funding })
-    expect(unknown).toMatchObject({ oi: 'unreadable', funding: 'unreadable' })
-    expect(projectPositioningCardState(unknown)).toBe('unreadable')
+    // 源状态表还在加载（decide 返回 source-unknown）时：不把这一格压成「没读到」；
+    // 该格自己的 read 状态才是判据——loading/available/empty 都可读，真 unavailable 才是没读到。
+    const unknownLoading = projectPositioningCells({
+      configured: true,
+      decisions: { oi: sourceUnknown, funding: sourceUnknown },
+      positioning: { state: 'loading' },
+      funding: { state: 'loading' }
+    })
+    expect(unknownLoading).toMatchObject({ oi: 'available', funding: 'available' })
+    expect(projectPositioningCardState(unknownLoading)).toBeUndefined()
+    const unknownAvailable = projectPositioningCells({
+      configured: true,
+      decisions: { oi: sourceUnknown, funding: sourceUnknown },
+      positioning: available,
+      funding
+    })
+    expect(unknownAvailable).toMatchObject({ oi: 'available', funding: 'available' })
+    const unknownFailed = projectPositioningCells({
+      configured: true,
+      decisions: { oi: sourceUnknown, funding: sourceUnknown },
+      positioning: { state: 'unavailable', cause: 'contract-mismatch', onReload: () => undefined },
+      funding: { state: 'unavailable' }
+    })
+    expect(unknownFailed).toMatchObject({ oi: 'unreadable', funding: 'unreadable' })
+    expect(projectPositioningCardState(unknownFailed)).toBe('unreadable')
   })
 })

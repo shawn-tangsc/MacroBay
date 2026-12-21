@@ -33,10 +33,22 @@ export type CockpitCardAsset = 'btc' | 'eth'
  */
 export type CockpitFundingState = 'loading' | 'available' | 'partial' | 'empty' | 'unavailable'
 
+/** 各读口 hook 的共同状态字（与 `DashboardRatioState` / `DashboardLiquidationState` 同字）。 */
+export type CockpitReadState = 'idle' | 'loading' | 'available' | 'empty' | 'unavailable'
+
 export type CockpitCardView = Readonly<{
   asset: CockpitCardAsset
   /** 「持仓名义额」这一格的可用性（与费率那一格各记各的，不合成一句）。 */
   oiCell?: PositioningCellState
+  /** 持仓序列这份源的状态：`loading` 时左右表写加载中，不落「未接」。 */
+  positioningState?: DashboardPositioningViewState['state']
+  /** 多空比这份源的状态：`loading` / `empty` / `unavailable` 各写各的，不落「未接」。 */
+  ratioState?: CockpitReadState
+  /** 中表清算这份源的状态：`loading` / `empty` / `unavailable` 各写各的。 */
+  liquidationState?: CockpitReadState
+  /** 宿主给的行可用性（没配置 / 没启用 / 读不到）；缺省时卡面不猜，`idle` 落「未接」。 */
+  ratioCell?: PositioningCellState
+  liquidationCell?: PositioningCellState
   obs: Readonly<{ asOf?: string; price?: number; change24hPct?: number; /** 现价取自库快照时的快照时刻。 */ priceAsOf?: string }>
   left: Readonly<{ change24hPct?: number; angleDeg: number | null; /** 这一次实际用的量程（±）：刻度与针都按它画。 */ rangePct: number }>
   center: Readonly<{
@@ -111,6 +123,11 @@ export type CockpitCardInputs = Readonly<{
   fundingSeries?: readonly DashboardFundingRateHistoryPoint[]
   /** 费率这一份的源状态：`loading / available / partial / empty / unavailable`，宿主原样给。 */
   fundingState?: CockpitFundingState
+  positioningState?: DashboardPositioningViewState['state']
+  ratioState?: CockpitReadState
+  liquidationState?: CockpitReadState
+  ratioCell?: PositioningCellState
+  liquidationCell?: PositioningCellState
   /**
    * 两格的可用性（`projectPositioningCells` 的投影）：格关了 / 源关了 / 没配置 / 读不到。
    * 判定不在卡面里重算——页面已经按「未配置 → 未启用 → 读不到」判过一次。
@@ -146,8 +163,10 @@ export function cockpitCardInputs(from: Readonly<{
   asset: CockpitCardAsset
   positioning?: DashboardPositioningViewState
   funding?: DashboardFundingRateHistoryState
-  ratio?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LongShortRatioResult, { state: 'available' }> }>> }>
-  liquidation?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LiquidationMapReferenceResult, { state: 'available' }> }>> }>
+  ratio?: Readonly<{ state: Readonly<{ state: CockpitReadState }> & Partial<Readonly<{ result: Extract<LongShortRatioResult, { state: 'available' }> }>> }>
+  liquidation?: Readonly<{ state: Readonly<{ state: CockpitReadState }> & Partial<Readonly<{ result: Extract<LiquidationMapReferenceResult, { state: 'available' }> }>> }>
+  ratioCell?: PositioningCellState
+  liquidationCell?: PositioningCellState
   /** 实时现价（子鼠卡同一份行情快照）；没有就写未接，不拿清算快照的旧价顶替。 */
   quote?: Readonly<{ price: number }>
   /** 两格的可用性（`projectPositioningCells` 的投影）；判定不在这里重算。 */
@@ -193,6 +212,11 @@ export function cockpitCardInputs(from: Readonly<{
     ...(positioningSeries === undefined ? {} : { notionalSeries: positioningSeries }),
     ...(fundingSeries === undefined ? {} : { fundingSeries }),
     ...(from.funding === undefined ? {} : { fundingState: from.funding.state }),
+    ...(from.positioning === undefined ? {} : { positioningState: from.positioning.state }),
+    ...(from.ratio === undefined ? {} : { ratioState: from.ratio.state.state }),
+    ...(from.liquidation === undefined ? {} : { liquidationState: from.liquidation.state.state }),
+    ...(from.ratioCell === undefined ? {} : { ratioCell: from.ratioCell }),
+    ...(from.liquidationCell === undefined ? {} : { liquidationCell: from.liquidationCell }),
     ...(from.cells === undefined ? {} : { cells: from.cells }),
     ...(ratio === undefined ? {} : { ratio }),
     ...(matchingLiquidation === undefined ? {} : { liquidation: matchingLiquidation }),
@@ -265,6 +289,11 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
   return Object.freeze({
     asset: inputs.asset,
     ...(inputs.cells?.oi === undefined ? {} : { oiCell: inputs.cells.oi }),
+    ...(inputs.positioningState === undefined ? {} : { positioningState: inputs.positioningState }),
+    ...(inputs.ratioState === undefined ? {} : { ratioState: inputs.ratioState }),
+    ...(inputs.liquidationState === undefined ? {} : { liquidationState: inputs.liquidationState }),
+    ...(inputs.ratioCell === undefined ? {} : { ratioCell: inputs.ratioCell }),
+    ...(inputs.liquidationCell === undefined ? {} : { liquidationCell: inputs.liquidationCell }),
     obs: Object.freeze({
       ...(inputs.observedAt === undefined ? {} : { asOf: inputs.observedAt }),
       ...(price === undefined ? {} : { price }),

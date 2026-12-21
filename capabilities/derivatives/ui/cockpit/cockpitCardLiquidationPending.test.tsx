@@ -2,6 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
+import { resolveStateViewText } from '@platform/ui/components/state'
 
 import { CockpitCardSlot, derivativesText } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
@@ -15,6 +16,7 @@ import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
  * 卡面其余部分不等它：这一格有自己的状态，别的表照常画。
  */
 const CARD = derivativesText['zh-CN'].cockpit
+const STATE_ERROR = resolveStateViewText('zh-CN', 'ui.state.error')
 const at = (hour: number): string => new Date(Date.UTC(2026, 11, 14, hour, 0)).toISOString()
 
 const positioning: DashboardPositioningViewState = {
@@ -84,9 +86,10 @@ describe('中表那格：清算在取 vs 拿不到', () => {
     expect(host.querySelector<SVGTextElement>('#mv2')?.style.display).toBe('none')
   })
 
-  it('清算这次没读到：仍然写「未接」——「在等」不许冒充「拿不到」', async () => {
+  it('清算这次没读到：写读取失败——「在等」不许冒充「拿不到」', async () => {
     const host = await mount({ liquidation: liquidation('unavailable') })
-    expect(mv1(host)).toBe(CARD.notConnected)
+    expect(mv1(host)).toBe(STATE_ERROR)
+    expect(mv1(host)).not.toBe(CARD.notConnected)
   })
 
   it('清算已到、行情有价：中表画真实距离，不被「正在取」顶掉', async () => {
