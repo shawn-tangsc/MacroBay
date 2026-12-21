@@ -151,4 +151,41 @@ describe('hooks-driven analysis run driver', () => {
     expect(settled).toEqual({ ok: true, output: {}, contentNotes: [{ rule: 'content-rule', detail: 'value' }] })
     expect(seen).toEqual([false, true])
   })
+
+  it('asks the matched capability earlyDialogue hook before the injected port', async () => {
+    const hookOutcome = {
+      state: 'ok' as const,
+      validated: { ok: true as const, output: {} },
+      invocation: { ok: true as const, output: {}, providerId: 'p', modelId: 'm', trace: { taskId: 'run-1', durationMs: 0 } }
+    }
+    const registry = createAnalysisHookRegistry()
+    registry.register({ ...hooks, earlyDialogue: async () => hookOutcome })
+    const driver = createHooksAnalysisRunDriver(registry, {
+      now: () => asOf,
+      timeZone: () => 'UTC',
+      resolveModelGate: async () => ({ state: 'proceed', model: null }),
+      freezeEvidence: async () => ({ state: 'failed', failureCode: 'unused' }),
+      prepareContext: async () => ({ state: 'failed', errorCode: 'unused' }),
+      snapshotOf: () => snapshot,
+      promptInputOf: () => ({
+        snapshot,
+        language: 'zh-CN',
+        vocabulary,
+        callbacks: {
+          isMarketReactionFact: () => false,
+          marketReactionFactCoverageIncomplete: () => false,
+          calendarEventKeyOfEvidenceRef: () => null
+        }
+      }),
+      validationResultOf: ({ verdict }) => verdict,
+      isRepairable: () => false,
+      isContentRule: () => false,
+      repairMessages: () => [],
+      finalizeValidation: async () => ({ state: 'failed', errorCode: 'unused' }),
+      persist: async () => undefined,
+      tryEarlyDialogue: async () => ({ state: 'failed', errorCode: 'port-called' })
+    })
+    const result = await driver.tryEarlyDialogue!({ run, frozen: {}, context: {}, laneHeld: false, model: null })
+    expect(result).toEqual(hookOutcome)
+  })
 })
