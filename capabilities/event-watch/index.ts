@@ -499,7 +499,11 @@ export {
   type MacroCalendarReadOps,
   type ReadCalendarHandlerDeps
 } from './tools/readCalendarHandlers'
-export { releaseLookupCapabilities } from './tools/releaseLookupCapability'
+export { releaseLookupCapabilities, searchReleaseValueTool } from './tools/releaseLookupCapability'
+export {
+  handleSearchReleaseValueTool,
+  setSearchReleaseValueToolDeps
+} from './tools/searchReleaseValueToolHandler'
 export { searchReleaseValueInputSchema, searchReleaseValueOutputSchema } from './tools/releaseLookupSchemas'
 export {
   handleSearchReleaseValue,
@@ -510,6 +514,12 @@ export {
 
 export * from './public-query/exports'
 export { configureEventWatchReadPorts, eventWatchReadPorts } from './public-query/eventWatchReadPorts'
+export {
+  configureEventWatchIpc,
+  setEventWatchIpcDeps,
+  type EventWatchIpcDeps,
+  type EventWatchIpcPorts
+} from './ipc/registerEventWatchIpc'
 export * from './store/calendarEvidenceTaskRecord'
 export * from './notifications/analysisReleaseNoticeWiring'
 

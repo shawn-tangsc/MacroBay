@@ -145,6 +145,12 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'queryMacroCalendarTool' }),
       handler: Object.freeze({ module: './tools/calendarToolHandlers.ts', export: 'handleQueryMacroCalendarTool' })
+    }),
+    Object.freeze({
+      id: 'search_release_value',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/releaseLookupCapability.ts', export: 'searchReleaseValueTool' }),
+      handler: Object.freeze({ module: './tools/searchReleaseValueToolHandler.ts', export: 'handleSearchReleaseValueTool' })
     })
   ]),
   internalTools: Object.freeze([

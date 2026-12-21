@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { allIntelligenceAgentCapabilities, capabilityAgentToolCapabilities } from './capabilityToolCatalog'
 import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 
 describe('intelligence agent capability catalog', () => {
-  it('keeps only the two tools not yet declared by capability manifests', () => {
+  it('keeps only the tool not yet declared by capability manifests', () => {
     // 其余工具已由能力 manifest 的 `entrypoints[].tool` 声明并经生成物 capabilityTools 注册，
-    // 产品旧目录只留 search_release_value 与 get_agent_roster 两个尚未迁声明的工具。
-    expect(intelligenceAgentCapabilities).toHaveLength(2)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(2)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(2)
+    // 产品旧目录只留 get_agent_roster 一个尚未迁声明的工具。
+    expect(intelligenceAgentCapabilities).toHaveLength(1)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(1)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(1)
     expect(intelligenceAgentCapabilities.map((capability) => capability.id).sort()).toEqual([
-      'get_agent_roster',
-      'search_release_value'
+      'get_agent_roster'
     ])
     expect(intelligenceAgentCapabilities.every((capability) => capability.kind === 'read')).toBe(true)
   })
@@ -59,7 +59,8 @@ describe('intelligence agent capability catalog', () => {
       'query_related_events',
       'query_sentiment_series',
       'query_sentiment_snapshot',
-      'request_source_credential'
+      'request_source_credential',
+      'search_release_value'
     ]
     expect(capabilityAgentToolCapabilities.map((capability) => capability.id).sort()).toEqual(expected)
     expect(allIntelligenceAgentCapabilities).toHaveLength(42)
@@ -78,7 +79,7 @@ describe('intelligence agent capability catalog', () => {
   })
 
   it('keeps read timeouts within 5–10 s, write timeouts within 10–15 s, and output caps at 64 KiB', () => {
-    for (const capability of intelligenceAgentCapabilities) {
+    for (const capability of intelligenceAgentCapabilities as readonly IntelligenceAgentCapability[]) {
       if (capability.kind === 'write') {
         expect(capability.timeoutMs).toBeGreaterThanOrEqual(10_000)
         expect(capability.timeoutMs).toBeLessThanOrEqual(15_000)

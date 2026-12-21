@@ -1,4 +1,5 @@
 import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
+import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 import { searchReleaseValueInputSchema, searchReleaseValueOutputSchema } from './releaseLookupSchemas'
 import { releaseValueLookupTool } from '../release-lookup/releaseValueLookupPort'
 
@@ -9,7 +10,9 @@ import { releaseValueLookupTool } from '../release-lookup/releaseValueLookupPort
  *
  * 它不是自动回补链的一环：日历侧的自动回补由服务函数直调、不经模型。
  */
-export const releaseLookupCapabilities: readonly IntelligenceAgentCapability[] = Object.freeze([
+type EventWatchReleaseLookupTool = IntelligenceAgentCapability & CapabilityToolDeclaration
+
+export const releaseLookupCapabilities: readonly EventWatchReleaseLookupTool[] = Object.freeze([
   {
     id: 'search_release_value',
     domain: 'calendar',
@@ -26,7 +29,15 @@ export const releaseLookupCapabilities: readonly IntelligenceAgentCapability[] =
     outputSchema: searchReleaseValueOutputSchema,
     // 一次外部检索最多 10 秒（超时值与工具身份同源，取读能力上限）：超过按这一轮没找到处理，交给下一轮。
     handlerId: releaseValueLookupTool.handlerId,
+    // 保留现网 handlerId 后缀（search-release-value）。
+    handlerKey: 'search-release-value',
+    schemaVersion: 1,
+    readOnly: true,
+    requiresTemporalBoundary: false,
+    requiresApproval: 'never',
     timeoutMs: releaseValueLookupTool.timeoutMs,
     maxOutputBytes: 64 * 1024
   }
 ])
+
+export const searchReleaseValueTool = releaseLookupCapabilities[0]!

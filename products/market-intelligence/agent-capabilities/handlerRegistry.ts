@@ -24,11 +24,10 @@ import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@ca
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 import {
   setCalendarToolDeps,
+  setSearchReleaseValueToolDeps,
   readCalendarProviderSnapshot,
   readCalendarReleaseTimeSnapshot,
   readCalendarRevisionSnapshot,
-  handleSearchReleaseValue as handleCapabilitySearchReleaseValue,
-  type SearchReleaseValueOutput
 } from '@capabilities/event-watch'
 import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
@@ -141,8 +140,6 @@ type HandlerFactory = (deps: HandlerFactoryDeps) => ProductAgentToolHandler
  * so their own tests keep covering them.
  */
 const handlerFactories: Record<CapabilityId, HandlerFactory> = {
-  // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
-  search_release_value: read(handleSearchReleaseValue),
   get_agent_roster: read(handleAgentRoster)
 }
 
@@ -202,6 +199,10 @@ export function registerIntelligenceAgentToolHandlers(
       readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps.macroCalendarOps, eventKey),
       readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps.macroCalendarOps)
     }
+  })
+  setSearchReleaseValueToolDeps({
+    hooks: getModulePlatformHooks(),
+    getSettingsView: () => deps.intelligenceModule.dailyBriefingAiSettings.getView()
   })
 
   // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
@@ -387,15 +388,5 @@ function handleAgentRoster(input: unknown, deps: ReadHandlerDeps): Promise<unkno
     getAppLanguage: deps.getAppLanguage,
     roles: allAgentRoles,
     catalog: allIntelligenceAgentCapabilities
-  })
-}
-
-async function handleSearchReleaseValue(
-  input: unknown,
-  deps: ReadHandlerDeps
-): Promise<SearchReleaseValueOutput> {
-  return handleCapabilitySearchReleaseValue(input, {
-    hooks: getModulePlatformHooks(),
-    getSettingsView: () => deps.intelligenceModule.dailyBriefingAiSettings.getView()
   })
 }

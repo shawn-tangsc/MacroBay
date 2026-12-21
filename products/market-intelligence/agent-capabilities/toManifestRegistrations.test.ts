@@ -18,7 +18,7 @@ describe('catalog → manifest derivation', () => {
     expect(registrations.every((entry) => entry.schemaVersion === 1)).toBe(true)
   })
 
-  it('keeps the two remaining legacy tools read-only and prompt-free', () => {
+  it('keeps the remaining legacy tool read-only and prompt-free', () => {
     for (const [index, capability] of intelligenceAgentCapabilities.entries()) {
       const readOnly = capability.kind === 'read' || capability.kind === 'discovery'
       expect(registrations[index].readOnly, capability.id).toBe(readOnly)
@@ -46,10 +46,9 @@ describe('catalog → manifest derivation', () => {
     }
   })
 
-  it('no longer carries the migrated write/handoff tools', () => {
+  it('no longer carries the migrated tools', () => {
     expect(registrations.map((registration) => registration.toolName).sort()).toEqual([
-      'get_agent_roster',
-      'search_release_value'
+      'get_agent_roster'
     ])
   })
 })

@@ -21,26 +21,9 @@ import { enqueueIntelligencePipelineJobs } from '@capabilities/data-sources'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
-import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
-import {
-  createCoreIndicatorSourcePrefsStore,
-  registerCoreIndicatorSourcePrefsIpc,
-  type CoreIndicatorSourcePrefs
-} from '@capabilities/macro-research'
-import { registerOxCalendarTaskIpc } from '@capabilities/event-watch'
-import { runCalendarInterpretationReleaseNow } from '@capabilities/event-watch/browser'
-import type { MacroCalendarScheduleJobRuntime } from '@capabilities/event-watch'
 
 const PRODUCT_ID = 'market-intelligence'
 const PIPELINE_JOB_IDENTITY = { productId: PRODUCT_ID, titleOf: (handlerId: string) => `Intelligence ${handlerId.split('.').pop() ?? handlerId}` } as const
-
-let sharedCoreIndicatorSourcePrefsStore: CoreIndicatorSourcePrefs | undefined
-function getCoreIndicatorSourcePrefsStore(): CoreIndicatorSourcePrefs {
-  sharedCoreIndicatorSourcePrefsStore ??= createCoreIndicatorSourcePrefsStore(
-    join(getProductDataDir(), 'intelligence-core-indicator-sources.json')
-  )
-  return sharedCoreIndicatorSourcePrefsStore
-}
 
 let intelligenceService: ReturnType<typeof createIntelligenceService> | null = null
 
@@ -75,68 +58,12 @@ export function registerIntelligenceIpc(
   register: ProductIpcRegistrar,
   jobRuntime: JobRuntime,
   intelligenceModule: IntelligenceModule,
-  /** 「日历事件 · 开始前」的配置与排程接口；页面只读它、写它，不自己算。 */
-  calendarReminder?: Readonly<{
-    read: () => unknown
-    write: (patch: Readonly<Record<string, unknown>>) => unknown
-    /** 读不到与"没存上"各自成结果；页面据此区分，不拿默认值冒充读到。 */
-    readWithStatus: CalendarEventReminderWiring['readWithStatus']
-    writeWithStatus: CalendarEventReminderWiring['writeWithStatus']
-    applySchedule: (enabled: boolean) => void
-    /** 手动跑一拍播报（用户 2026-12-15 殿上测试按钮）：`job.runOnce` 原样转发。 */
-    runNow: CalendarEventReminderWiring['runNow']
-  }>,
   /**
    * 点击前的通道可用性：平台唯一那一份派生（`resolvePushChannels`），由装配处注射。
    * 这里只**去掉通道名**再交出去——渲染层拿不到名字，就不会拿它去拼「已发到 X」。
    */
-  readPushChannel?: () => Promise<PushChannelsResolution>,
-  /**
-   * 丑牛四个任务的手动测试按钮（用户 2026-12-15 06:1x）：事前补值 / 事后取数两拍从作业运行时取。
-   * 缺它就只注册播报与解读两颗能跑的实现，不注册会报错的入口。
-   */
-  oxCalendarJobs?: Pick<MacroCalendarScheduleJobRuntime, 'runWebEvidenceNow' | 'runReleaseValueBackfillNow'> &
-    Readonly<{ log?: (level: 'info' | 'warn', event: string, fields: Record<string, unknown>) => void }>
+  readPushChannel?: () => Promise<PushChannelsResolution>
 ): void {
-  /* 「指标 × 源」第二层配置：与格级开关同一个装配点，两个存储互不相干。 */
-  registerCoreIndicatorSourcePrefsIpc(PRODUCT_ID, register, getCoreIndicatorSourcePrefsStore())
-
-  /**
-   * 丑牛四个任务的测试按钮：**跑的都是各任务现成的那一拍**（用户 2026-12-15）。
-   * 播报 → `calendarReminder.runNow`；事前补值 → 网上取证那一拍；事后取数 → 值回补扫描；
-   * 解读 → 发布到点那条运行器（与自动出稿同一实例）。
-   */
-  if (calendarReminder && oxCalendarJobs) {
-    registerOxCalendarTaskIpc(register, {
-      broadcast: async () => (await calendarReminder.runNow()).submitted.length,
-      preReleaseBackfill: async () => (await oxCalendarJobs.runWebEvidenceNow()).dispatched,
-      postReleaseValues: async () => (await oxCalendarJobs.runReleaseValueBackfillNow())?.filled ?? 0,
-      interpretation: async () => {
-        const report = await runCalendarInterpretationReleaseNow() as { generated?: unknown } | undefined
-        return typeof report?.generated === 'number' ? report.generated : 0
-      }
-    }, oxCalendarJobs.log)
-  }
-
-  if (calendarReminder) {
-    register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getCalendarReminderSettings, async () => {
-      const result = calendarReminder.readWithStatus()
-      // 「读不到」必须能被页面看见，不能拿默认值冒充读到。
-      if (result.state === 'unreadable') throw new Error('calendar-reminder-settings-unreadable')
-      return result.settings
-    })
-    register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.setCalendarReminderSettings, async (payload) => {
-      const patch = (payload ?? {}) as Readonly<Record<string, unknown>>
-      const result = calendarReminder.writeWithStatus(patch as never)
-      // 写设置的人就是让排程生效的人：不留「设置开了、作业没排上」的中间态。
-      // 读不到时写被拒（`unreadable`），此时**不动排程**——我们不知道盘上原来是什么，编不得。
-      if (result.state === 'saved') calendarReminder.applySchedule(result.settings.enabled === true)
-      else if (result.reason === 'write-failed') calendarReminder.applySchedule(result.settings.enabled === true)
-      // 「没存上」作为一个结果回给页面，不抛：抛出去页面只剩一句笼统失败，旧值也没法留在界面上。
-      return result
-    })
-  }
-
   if (readPushChannel !== undefined) {
     register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getAnalysisConclusionSendChannel, async () => {
       const resolved = await readPushChannel()

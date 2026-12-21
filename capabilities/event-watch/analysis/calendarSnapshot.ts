@@ -37,6 +37,7 @@ import { marketCalendarObservationPolicy } from '../macro-calendar/marketCalenda
 import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
 import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { projectCalendarContext } from './calendarContextProjection'
+import { configureEventWatchIpc } from '../ipc/registerEventWatchIpc'
 import {
   addSafeEvidenceRefs,
   attachQueryEvidence,
@@ -97,6 +98,8 @@ export type EventWatchRuntimePorts = Readonly<{
 export type EventWatchPlatformPorts = Readonly<{
   now: CapabilityRuntimePorts['now']
   newId: CapabilityRuntimePorts['newId']
+  productId?: CapabilityRuntimePorts['productId']
+  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   log?: CapabilityRuntimePorts['log']
@@ -119,6 +122,9 @@ export function configureEventWatchRuntime(ports: EventWatchPlatformPorts | unde
   }
   configuredRuntime = undefined
   configuredPlatformRuntime = eventWatchRuntimeFromPlatformPorts(ports)
+  if (ports.productId !== undefined && ports.ipc !== undefined) {
+    configureEventWatchIpc({ productId: ports.productId, ipc: ports.ipc })
+  }
 }
 
 /**

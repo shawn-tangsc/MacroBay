@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { resolveProductMcpTools, setProductMcpToolSource } from '@platform/desktop/main/mcp/productMcpTools'
 import type { ProductAgentToolResolvedRegistration } from '@platform/ai/product-tools/productAgentToolSchemas'
+import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
@@ -17,7 +18,7 @@ import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRe
  * 所以任何人往 MCP 层手写第二份声明，这里不会红；但把目录删掉一条，工具一定少一条。
  */
 function resolvedFromCatalog(
-  capabilities: readonly (typeof intelligenceAgentCapabilities)[number][]
+  capabilities: readonly IntelligenceAgentCapability[]
 ): ProductAgentToolResolvedRegistration[] {
   return toManifestRegistrations(capabilities, 'market-intelligence').map((registration) => ({
     ...registration,

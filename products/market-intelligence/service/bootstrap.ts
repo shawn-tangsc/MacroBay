@@ -81,6 +81,7 @@ import { createBeaOfficialReleaseJobRuntime } from '@capabilities/event-watch/br
 import { createMacroCalendarProviderSettingsService } from '@capabilities/event-watch'
 import { createUnifiedMacroCalendarProfileStore } from '@capabilities/event-watch'
 import { registerMacroEconomicCalendarIpc } from '@capabilities/event-watch'
+import { configureEventWatchIpc } from '@capabilities/event-watch'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from '@capabilities/event-watch'
 import { createMacroCalendarWriteActions } from '@capabilities/event-watch'
 import { registerAskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
@@ -94,6 +95,7 @@ import {
   setMacroRatesSnapshotToolReader,
   setPolicyPathToolReader
 } from '@capabilities/macro-research'
+import { configureMacroResearchIpc } from '@capabilities/macro-research'
 import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
 import { parseStablecoinCapitalSnapshot } from '@capabilities/funds-ledger'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
@@ -457,7 +459,19 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // the failure, so no service has to grow a logging dependency for it.
   const auditedRegister = syncAudit ? withSyncAudit(register, syncAudit) : register
 
-  registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
+  configureEventWatchIpc({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    ipc: { register },
+    calendarReminder,
+    oxCalendarJobs: { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) },
+    retryCalendarBroadcast
+  })
+  configureMacroResearchIpc({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    dataDir: getIntelligenceProductDataDir(),
+    ipc: { register }
+  })
+  registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, () => getNotificationRuntime().resolvePushChannels())
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   configureDataSourcesServicePorts({
     sourcesService: intelligenceModule.sourcesService,
@@ -485,7 +499,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     queryMarketCalendarMonth: standardCalendarReader.queryMonth
   }, {
     ...deps,
-    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, retryCalendarBroadcast,
+    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis,
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings

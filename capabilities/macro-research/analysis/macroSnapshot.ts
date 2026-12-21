@@ -14,6 +14,7 @@ import {
   type IntelligenceItem
 } from '@capabilities/intelligence'
 import { buildMacroAnalysisContext } from './macroSnapshotContext'
+import { configureMacroResearchIpc } from '../ipc/configureMacroResearchIpc'
 import type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
 
 export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
@@ -37,6 +38,9 @@ let configuredPlatformRuntime: MacroResearchRuntimePorts | undefined
 export type MacroResearchPlatformPorts = Readonly<{
   now: CapabilityRuntimePorts['now']
   newId: CapabilityRuntimePorts['newId']
+  productId?: CapabilityRuntimePorts['productId']
+  dataDir?: CapabilityRuntimePorts['dataDir']
+  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   log?: CapabilityRuntimePorts['log']
@@ -56,6 +60,9 @@ export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts 
   }
   configuredRuntime = undefined
   configuredPlatformRuntime = macroResearchRuntimeFromPlatformPorts(ports)
+  if (ports.productId !== undefined && ports.dataDir !== undefined && ports.ipc !== undefined) {
+    configureMacroResearchIpc({ productId: ports.productId, dataDir: ports.dataDir, ipc: ports.ipc })
+  }
 }
 
 /**
