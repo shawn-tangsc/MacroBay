@@ -1,6 +1,6 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import type { CapabilityDomain } from '@platform/ai/product-tools/capabilityTypes'

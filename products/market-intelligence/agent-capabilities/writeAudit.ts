@@ -1,6 +1,6 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 
 import type { AgentChangeLog, AgentChangeLogOutcome } from '@platform/ai/product-tools/agentChangeLog'
 import type { IntelligenceAgentCapability, ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'

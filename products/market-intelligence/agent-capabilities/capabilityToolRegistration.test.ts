@@ -5,8 +5,8 @@ import { ProductAgentToolRegistry } from '@platform/ai/product-tools/ProductAgen
 import { registerCapabilityAgentTools } from '@platform/ai/product-tools/capabilityAgentTools'
 import { registerProductAgentToolRegistrations } from '@platform/ai/product-tools/productAgentToolManifestRegistration'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
+import { marketIntelligenceProductManifest } from '../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 
 describe('capability tool registration for market-intelligence', () => {
   it('adds the four capability tools without colliding with the remaining product tools', async () => {

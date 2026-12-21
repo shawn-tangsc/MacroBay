@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceModule } from '../intelligenceModule'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type {
   ProductAgentToolHandler,
@@ -16,8 +16,8 @@ import type {
   ToolCallContext
 } from '@platform/ai/product-tools/capabilityTypes'
 import { createAgentChangeLog, type AgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
-import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../intelligenceModule'
-import { registerIntelligenceProductTools } from '../product-tools/registerIntelligenceProductTools'
+import { currentReaderTimeZone, getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
+import { registerIntelligenceProductTools } from '../service/intelligence/product-tools/registerIntelligenceProductTools'
 import { isGuardedHandler, wrapProductToolHandler } from '@platform/ai/product-tools/wrapProductToolHandler'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import { handleConfigureCrossAssetInterface } from '@capabilities/market-watch'
@@ -27,7 +27,7 @@ import {
   type MacroCalendarWriteDeps,
   type SearchReleaseValueOutput
 } from '@capabilities/event-watch'
-import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
+import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import {
   handleConfigureIntelligenceSource,
   handleOperateIntelligenceSource,
@@ -218,7 +218,7 @@ export function registerIntelligenceAgentToolHandlers(
     if (fallbackNewsMaterials === undefined) {
       const [{ createNewsMaterialReadAccess }, { getIntelligenceProductDataDir: getDataDir }] = await Promise.all([
         import('@capabilities/intelligence'),
-        import('../intelligenceModule')
+        import('../service/intelligence/intelligenceModule')
       ])
       fallbackNewsMaterials = createNewsMaterialReadAccess({ dataDir: getDataDir })
     }

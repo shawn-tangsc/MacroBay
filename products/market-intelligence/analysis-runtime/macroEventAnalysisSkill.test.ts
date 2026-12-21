@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { agentRoleOf } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../service/intelligence/agent-capabilities/capabilityToolCatalog'
+import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
 
 /**
  * 辰龙（宏观发布）的 skill v2（用户 2026-12-06 20:5x：「辰龙 agent 要是一个合格的宏观分析师」）。

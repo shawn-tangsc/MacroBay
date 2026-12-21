@@ -50,11 +50,11 @@ import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intellig
 import { registerDailyBriefingIpc } from '@capabilities/briefing'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
-import { registerIntelligenceAgentToolHandlers } from './intelligence/agent-capabilities/handlerRegistry'
+import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import type {
   CrossAssetOps,
   MacroCalendarOps
-} from './intelligence/agent-capabilities/operationFacades'
+} from '../agent-capabilities/operationFacades'
 import { createMacroCalendarScheduleBackend } from '@capabilities/event-watch'
 import { landedFilterReader, registerCalendarEventReminder } from '@capabilities/event-watch'
 import { createCalendarReminderSettingsStore } from '@capabilities/event-watch'

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { allIntelligenceAgentCapabilities, capabilityAgentToolCapabilities } from './capabilityToolCatalog'
-import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
+import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {

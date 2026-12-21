@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobRuntime } from '@platform/jobs'
 
 import { declaredSourceIdsForFact } from '@capabilities/briefing'
-import { allSources } from '../../../application/providerRegistry'
+import { allSources } from '../application/providerRegistry'
 import { handleGetDailyPulse } from './readHandlers'
 
 /** The composition root builds the module once; the handler reads the instance from its deps. */

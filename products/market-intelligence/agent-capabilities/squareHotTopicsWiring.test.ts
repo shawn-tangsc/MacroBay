@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { marketIntelligenceProductAgentTools } from '../../../productAgentTools'
+import { marketIntelligenceProductManifest } from '../product.manifest'
+import { marketIntelligenceProductAgentTools } from '../productAgentTools'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import { handleGetSquareHotTopics, SQUARE_HOT_TOPICS_NOT_CAPTURED, setSquareHotTopicsReader } from '@capabilities/intelligence'

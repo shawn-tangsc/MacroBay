@@ -1,6 +1,6 @@
 import type { ProductAgentToolRegistration } from '@platform/product-manifest'
 
-import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
+import { intelligenceAgentCapabilities } from './agent-capabilities/capabilityCatalog'
 import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRegistrations'
 
 /**

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
-import { marketIntelligenceAgents } from '../../../contracts/productAgents'
+import { marketIntelligenceAgents } from '../contracts/productAgents'
 
 /**
  * 日历取证员（用户 2026-12-10 定：取证改成一次一条、零上下文的一次性任务）。
@@ -13,7 +13,7 @@ import { marketIntelligenceAgents } from '../../../contracts/productAgents'
  * 实际在用的是 `event-watch/skills/calendar-evidence-scout` 技能与 `ox-division-fetcher`（铁角）角色。
  * 这里守两件：技能仍注册且文件在；产品 agent 清单里不再有这条退役声明。
  */
-const SKILLS_DIR = join(import.meta.dirname, '../../../../../capabilities/event-watch/skills')
+const SKILLS_DIR = join(import.meta.dirname, '../../../capabilities/event-watch/skills')
 const SCOUT_SKILL_ID = 'calendar-evidence-scout-skill-v1'
 
 describe('日历取证员技能与退役声明', () => {

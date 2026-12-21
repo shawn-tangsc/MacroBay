@@ -1,12 +1,12 @@
-import { getIntelligenceService } from '../../../ipc/registerIntelligenceIpc'
+import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
 import {
   handleGetCrossAssetSnapshot as handleCapabilityGetCrossAssetSnapshot,
   readCrossAssetFailure,
   setCrossAssetSnapshotToolPort
 } from '@capabilities/market-watch'
-import { getIntelligenceProductDataDir } from '../intelligenceModule'
-import { allSources } from '../../../application/providerRegistry'
+import { getIntelligenceProductDataDir } from '../service/intelligence/intelligenceModule'
+import { allSources } from '../application/providerRegistry'
 import {
   DOMAIN_ORDER,
   type DescribeCapabilitiesInput,
