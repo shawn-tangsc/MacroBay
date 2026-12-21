@@ -25,7 +25,7 @@ import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsSt
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
 import { registerAnalysisRepository } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
-import { configureIntelligenceReadPorts, createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
+import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
 import { registerMarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'
@@ -371,10 +371,6 @@ export function createIntelligenceRuntimes(input: {
   // funds-ledger / intelligence 的进程内读口同样晚绑定到这一份服务；其他能力经统一 readPorts
   // 取它们时不再落回未配置占位。
   configureFundsLedgerReadPorts({ capitalConditionsQuery })
-  configureIntelligenceReadPorts({
-    pipeline,
-    sourceCoveragePolicy: intelligenceSourceCoveragePolicy
-  })
   // The divergence card asks whether the day's news was priced; that needs the same scored
   // headlines the news page and the analysis read, not the sentiment aggregate (which only
   // exists for market-wide scopes).
@@ -431,7 +427,6 @@ export function createIntelligenceRuntimes(input: {
     jobRuntime,
     newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => newsSentimentExposure.store), magnitudeOf: createNewsDetailMagnitudeOf(() => newsSentimentExposure.store),
     newsJudgementOf,
-    newsStore: () => newsSentimentExposure.store,
     ...(newsSentimentExposure.enrichment === undefined ? {} : { newsBodyEnrichment: { enrichItems: newsSentimentExposure.enrichment.enrichItems } }), // 正文缺失时现场取
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     // 开盘时刻按设置的读者时区换算（唯一提供者）。

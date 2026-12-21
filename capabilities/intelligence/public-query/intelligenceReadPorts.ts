@@ -52,6 +52,11 @@ export function configureIntelligenceReadPorts(input: IntelligenceReadPortInput 
   configuredReadPort = input === undefined ? undefined : createIntelligenceReadPort(input)
 }
 
+/** 自建运行时装配用：直接把已建好的读口交给读口对象（不再经产品传 pipeline/策略）。 */
+export function installIntelligenceReadPortForRuntime(port: IntelligenceReadPort | undefined): void {
+  configuredReadPort = port
+}
+
 export function intelligenceReadPortsConfigured(): boolean {
   return configuredReadPort !== undefined
 }

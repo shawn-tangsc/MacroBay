@@ -14,10 +14,7 @@ import {
   intelligenceReadPorts,
   intelligenceReadPortsConfigured
 } from './intelligenceReadPorts'
-import {
-  configureIntelligenceRuntime,
-  configureIntelligenceServicePorts
-} from '../analysis/intelligenceRuntime'
+import { configureIntelligenceRuntimeForTests } from '../analysis/intelligenceRuntime'
 import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
 
 const AS_OF = '2026-07-08T10:30:00.000Z'
@@ -167,8 +164,8 @@ describe('intelligence read port', () => {
       indexedCount: () => 0
     }
     const purgeCalls: unknown[] = []
-    configureIntelligenceRuntime({ productId: 'test-product', readPorts: { get: () => undefined } })
-    configureIntelligenceServicePorts({
+    configureIntelligenceRuntimeForTests({
+      ports: { productId: 'test-product', readPorts: { get: () => undefined } },
       ownData: {
         listItems: () => [],
         listRevisions: () => [],
@@ -196,14 +193,12 @@ describe('intelligence read port', () => {
       }])
       expect(result.deleted).toBe(3)
     } finally {
-      configureIntelligenceRuntime(undefined)
-      configureIntelligenceServicePorts(undefined)
+      configureIntelligenceRuntimeForTests(undefined)
     }
   })
 
   it('leaves both late-bound read ports undefined when nothing is configured', () => {
-    configureIntelligenceRuntime(undefined)
-    configureIntelligenceServicePorts(undefined)
+    configureIntelligenceRuntimeForTests(undefined)
     expect(intelligenceReadPorts.readItem).toBeUndefined()
     expect(intelligenceReadPorts.newsRetentionTarget).toBeUndefined()
   })

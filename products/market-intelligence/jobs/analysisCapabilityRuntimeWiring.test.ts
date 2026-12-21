@@ -13,11 +13,6 @@ import {
   fundsLedgerRuntimeConfigured
 } from '@capabilities/funds-ledger'
 import {
-  configureIntelligenceRuntime,
-  configureIntelligenceServicePorts,
-  intelligenceRuntimeConfigured
-} from '@capabilities/intelligence'
-import {
   configureMacroResearchRuntime,
   macroResearchRuntimeConfigured
 } from '@capabilities/macro-research'
@@ -45,8 +40,6 @@ function resetAll(): void {
   configureEventWatchRuntime(undefined)
   configureSentimentRuntime(undefined)
   configureFundsLedgerRuntime(undefined)
-  configureIntelligenceRuntime(undefined)
-  configureIntelligenceServicePorts(undefined)
   configureMacroResearchRuntime(undefined)
 }
 
@@ -69,7 +62,6 @@ describe('analysis capability runtime wiring', () => {
     expect(eventWatchRuntimeConfigured()).toBe(true)
     expect(sentimentRuntimeConfigured()).toBe(true)
     expect(fundsLedgerRuntimeConfigured()).toBe(true)
-    expect(intelligenceRuntimeConfigured()).toBe(true)
     expect(macroResearchRuntimeConfigured()).toBe(true)
   })
 })

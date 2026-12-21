@@ -9,10 +9,7 @@ import { configureEventWatchAnalysisPorts } from '@capabilities/event-watch'
 import { fundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { projectCapital } from '@capabilities/funds-ledger'
 import {
-  configureIntelligenceRuntime,
-  configureIntelligenceServicePorts,
   type AnalysisNewsSentimentQuery,
-  type NewsSentimentStore,
   type NewsSentimentRecord,
   type PersistedNewsItemReader
 } from '@capabilities/intelligence'
@@ -49,8 +46,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
   pipeline: IntelligencePipeline
   repository: MarketAnalysisRepository
   readItem?: PersistedNewsItemReader
-  /** 舆情库保留期句柄（按装配时的当前库取）：能力读口晚绑定 retention target，供 data-sources 每日清理取用。 */
-  newsStore?: () => Pick<NewsSentimentStore, 'purgeBefore'> | undefined
   newsSentimentQuery?: AnalysisNewsSentimentQuery
   latestNewsSentiment?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
@@ -124,38 +119,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
       querySourceHealth
     }
-  })
-
-  configureIntelligenceRuntime({
-    productId: 'market-intelligence',
-    now: input.now,
-    readPorts: intelligenceReadPorts
-  })
-  configureIntelligenceServicePorts({
-    idFactory: input.idFactory,
-    schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
-    ownData: {
-      listItems: () => input.pipeline.listItems(),
-      ...(input.readItem === undefined ? {} : { readItem: input.readItem }),
-      listRevisions: () => input.pipeline.listRevisions().map(revision => ({
-        itemId: revision.itemId, detectedAt: revision.detectedAt
-      })),
-      latestNewsSentiment: (itemId, asOf) => input.latestNewsSentiment?.(itemId, asOf),
-      newsJudgementOf: input.newsJudgementOf,
-      ...(input.newsSentimentQuery === undefined ? {} : { queryNewsSentiment: input.newsSentimentQuery }),
-      evidence: query as never,
-      repository: {
-        getEventGroup: eventGroupId => input.repository.getEventGroup(eventGroupId) as never,
-        listRuns: () => input.repository.listRuns(),
-        listSnapshots: eventGroupId => input.repository.listSnapshots(eventGroupId),
-        triggeredItemIdOf: run => (run as Readonly<{ triggeredItemId?: string }>).triggeredItemId,
-        ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey })
-      },
-      getSourceHealth: queryInput => query.getSourceHealth(queryInput) as never
-    },
-    ...(input.newsStore === undefined ? {} : { newsStore: input.newsStore }),
-    ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
   })
 
   configureMacroResearchAnalysisPorts({

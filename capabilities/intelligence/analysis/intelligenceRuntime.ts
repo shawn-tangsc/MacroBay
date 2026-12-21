@@ -1,76 +1,46 @@
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
-import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { MARKET_ANALYSIS_CONTRACT_POLICY, type EventGroup } from '@capabilities/briefing/browser'
 import type { CrossAssetRange, CrossAssetSnapshot, MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import type { FundingDomainQueryService } from '@capabilities/derivatives'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 import type { SentimentLegService } from '@capabilities/sentiment'
+import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 
 import type {
   IntelligenceNewsReadPorts,
   IntelligenceResolvedRuntime,
-  IntelligenceRuntimeReads,
-  NewsSentimentSnapshotWebEvidence
+  IntelligenceRuntimeReads
 } from './newsSentimentSnapshotContext'
 import type { NewsSentimentStore } from '../news-sentiment/newsSentimentStore'
 import { configureNewsSentimentProductId } from '../news-sentiment/newsSentimentIdentity'
-import {
-  configureIntelligenceIpc,
-  type IntelligenceIpcServicePorts
-} from '../ipc/registerIntelligenceIpc'
-export type { IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
+import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from '../ipc/registerIntelligenceIpc'
+import { createIntelligenceSelfRuntime, type IntelligenceSelfRuntime } from '../application/intelligenceSelfRuntime'
+import { installIntelligenceReadPortForRuntime } from '../public-query/intelligenceReadPorts'
 
 /**
- * intelligence 能力运行时端口的唯一持有处（§4.1.14 C / §4.1.15 W2 / §4.1.20.6 ①）。
+ * intelligence 能力运行时端口的唯一持有处（§4.1.20.6 ①）。
  *
- * `configureIntelligenceRuntime(ports)` 收统一 `CapabilityRuntimePorts`（按本能力用到的字段收窄）：
- * - 平台侧：`productId` / `now` / `log` / `analysisRepository`；
- * - 跨能力读口：`ports.readPorts.get('<capabilityId>')`，调用时现取（读口晚绑定）；
- * - 能力自有数据读口与宏观寻址、联网取证等暂未进入统一端口的过渡字段，经
- *   `configureIntelligenceServicePorts(ports)` 单独注入（与 data-sources 同一过渡做法）。
- *
- * `configuredIntelligenceRuntime()` 每次现组解析后的内部运行时（reads 里对读口的引用保持晚绑定）。
+ * 只收统一 `CapabilityRuntimePorts`：平台字段走 `ports.*`，跨能力读口走
+ * `ports.readPorts.get(...)`；能力自有数据（流水线、新闻库、查询/服务、IPC handler）由
+ * `createIntelligenceSelfRuntime(ports)` 按 `ports.dataDir` 自建，不再接收产品服务实例。
  */
-export type IntelligenceRuntimePorts = Readonly<{
-  /** product.manifest.id，由平台按当前产品注入；任务 id 前缀与到达通知身份由它派生。 */
-  productId: CapabilityRuntimePorts['productId']
-  now?: CapabilityRuntimePorts['now']
-  log?: CapabilityRuntimePorts['log']
-  readPorts?: CapabilityRuntimePorts['readPorts']
-  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
-  /** 平台统一 IPC 端口：能力自己的通道经 `ipc.register` 自注册（manifest `ipc[].channel` 同源）。 */
-  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
-}>
+export type IntelligenceRuntimePorts = Pick<
+  CapabilityRuntimePorts,
+  | 'productId' | 'dataDir' | 'now' | 'newId' | 'jobRuntime' | 'workerRuntime' | 'eventBusRuntime'
+  | 'ipc' | 'notifications' | 'platformFetch' | 'structuredModelInvocation' | 'analysisRepository'
+  | 'readPorts' | 'webSearch' | 'webEvidence' | 'readPlatformPage' | 'getAppLanguage' | 'getTimeZone' | 'getProviderState'
+> & Readonly<{ log?: CapabilityRuntimePorts['log'] }>
 
-/** 能力自有数据读口（流水线/新闻库/事件组与证据）：尚未由能力自建，过渡由产品装配注入。 */
-export type IntelligenceOwnDataPorts = Readonly<{
-  listItems: IntelligenceNewsReadPorts['listItems']
-  readItem?: IntelligenceNewsReadPorts['readItem']
-  listRevisions: IntelligenceNewsReadPorts['listRevisions']
-  latestNewsSentiment: IntelligenceNewsReadPorts['latestNewsSentiment']
-  queryNewsSentiment?: IntelligenceNewsReadPorts['queryNewsSentiment']
-  evidence: IntelligenceNewsReadPorts['evidence']
-  repository: IntelligenceNewsReadPorts['repository']
-  newsJudgementOf?: IntelligenceNewsReadPorts['newsJudgementOf']
-  getSourceHealth?: IntelligenceNewsReadPorts['getSourceHealth']
-}>
-
-/** 过渡期服务端口：统一 `CapabilityRuntimePorts` 尚未覆盖的产品侧依赖（到期随平台端口补齐删除）。 */
-export type IntelligenceServicePorts = Readonly<{
+/** 测试注入面：只给用例用，不参与产品装配（生产只走 `configureIntelligenceRuntime(ports)`）。 */
+export type IntelligenceRuntimeTestInput = Readonly<{
+  ports?: Partial<IntelligenceRuntimePorts> & Readonly<{ productId: string }>
+  ownData?: Partial<IntelligenceNewsReadPorts>
+  newsStore?: () => Pick<NewsSentimentStore, 'purgeBefore'> | undefined
+  macroDomain?: IntelligenceNewsReadPorts['macroDomain']
   idFactory?: () => string
   schemaVersion?: EvidenceSnapshot['schemaVersion']
   policyVersion?: string
-  ownData?: IntelligenceOwnDataPorts
-  /**
-   * 舆情库保留期句柄（产品装配传入「取当前库」的口，库重建后仍指向新库）。
-   * `intelligenceReadPorts.newsRetentionTarget` 用它晚绑定 `createNewsSentimentRetentionTarget`，
-   * 供 data-sources 的每日清理经 `ports.readPorts.get('intelligence')` 取用。
-   */
-  newsStore?: () => Pick<NewsSentimentStore, 'purgeBefore'> | undefined
-  /** 宏观非日历三路（macro-research 与 intelligence 成环，过渡由装配注入）。 */
-  macroDomain?: IntelligenceNewsReadPorts['macroDomain']
-  /** 冻结前联网取证（平台搜索口的透传）。 */
-  webEvidence?: NewsSentimentSnapshotWebEvidence
+  ipcServices?: IntelligenceIpcServicePorts
 }>
 
 type MarketWatchReadPort = Readonly<{
@@ -82,74 +52,75 @@ type MarketWatchReadPort = Readonly<{
   getCrossAssetQueryFailure?: () => string | null
   queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
 }>
-
 type DerivativesReadPort = Readonly<{ funding?: FundingDomainQueryService }> & Partial<FundingDomainQueryService>
-
-type FundsLedgerReadPort = Readonly<{
-  queryCapitalConditionsSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
-}>
-
-type EventWatchReadPort = Readonly<{
-  queryMarketCalendarMonth?: IntelligenceNewsReadPorts['queryMarketCalendarMonth']
-}>
+type FundsLedgerReadPort = Readonly<{ queryCapitalConditionsSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult> }>
+type EventWatchReadPort = Readonly<{ queryMarketCalendarMonth?: IntelligenceNewsReadPorts['queryMarketCalendarMonth'] }>
 
 const UNAVAILABLE_FUNDING: FundingDomainQueryService = Object.freeze({
   queryFundingRateHistory: async () => ({ state: 'unavailable' as const, failureCode: 'funding-rate-history-query-unavailable' as const }),
   queryOpenInterestHistory: async () => ({ state: 'unavailable' as const, failureCode: 'open-interest-history-query-unavailable' as const }),
   hasFuturesCrowding: () => false
 })
-
-const UNAVAILABLE_CAPITAL: CapitalConditionsSnapshotResult = Object.freeze({
-  state: 'unavailable',
-  failureCode: 'capital-conditions-query-unavailable'
-})
-
+const UNAVAILABLE_CAPITAL: CapitalConditionsSnapshotResult = Object.freeze({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
 const UNAVAILABLE_SENTIMENT: SentimentLegService = Object.freeze({
   queryFearGreedSnapshot: async () => ({ state: 'unavailable' as const, failureCode: 'fear-greed-query-unavailable' as const })
 })
 
-let configuredRuntimePorts: IntelligenceRuntimePorts | undefined
-let configuredServicePorts: IntelligenceServicePorts | undefined
-let configuredIpcServices: IntelligenceIpcServicePorts | undefined
+let configuredPorts: IntelligenceRuntimePorts | undefined
+let configuredSelf: IntelligenceSelfRuntime | undefined
+let testInput: IntelligenceRuntimeTestInput | undefined
+const registeredRegistrars = new WeakSet<object>()
 
-/** 统一端口与服务端口齐了就注册能力 IPC；同一 productId 一个 configure 周期只注册一次。 */
-function syncIntelligenceIpc(): void {
-  const ports = configuredRuntimePorts
-  const services = configuredIpcServices
-  const register = ports?.ipc?.register
-  if (ports === undefined || register === undefined || services === undefined) return
-  configureIntelligenceIpc({ productId: ports.productId, ipc: { register }, ...services })
+function syncIpc(): void {
+  const ports = configuredPorts
+  if (ports === undefined || configuredSelf === undefined) return
+  if (registeredRegistrars.has(ports.ipc.register)) return
+  registeredRegistrars.add(ports.ipc.register)
+  registerIntelligenceIpc(ports.ipc.register, ports.productId, configuredSelf.ipc)
 }
 
-/** 平台装配在启动时按统一 `CapabilityRuntimePorts` 调用一次；传 `undefined` 只供用例清理。 */
 export function configureIntelligenceRuntime(ports: IntelligenceRuntimePorts | undefined): void {
-  configuredRuntimePorts = ports
-  configureNewsSentimentProductId(ports?.productId)
-  syncIntelligenceIpc()
+  if (ports === undefined) {
+    configuredPorts = undefined
+    configuredSelf = undefined
+    configureNewsSentimentProductId(undefined)
+    installIntelligenceReadPortForRuntime(undefined)
+    return
+  }
+  configuredPorts = ports
+  configuredSelf = createIntelligenceSelfRuntime(ports)
+  configureNewsSentimentProductId(ports.productId)
+  installIntelligenceReadPortForRuntime(configuredSelf.readPort)
+  syncIpc()
 }
 
-/** 过渡期服务端口注入（产品侧自有数据读口等）；传 `undefined` 只供用例清理。 */
-export function configureIntelligenceServicePorts(ports: IntelligenceServicePorts | undefined): void {
-  configuredServicePorts = ports
-  syncIntelligenceIpc()
-}
-
-/**
- * 过渡：能力 IPC handler 的服务端口（查询服务/舆情库出口/六条读口/作业入队），由装配注入。
- * 与 ownData 分开，是为了产品装配可以只补 IPC 所需的出口而不覆盖分析读口。
- */
-export function configureIntelligenceIpcServicePorts(ports: IntelligenceIpcServicePorts | undefined): void {
-  configuredIpcServices = ports
-  syncIntelligenceIpc()
+/** 用例专用：只注入读口与身份字段，不建真实存储。 */
+export function configureIntelligenceRuntimeForTests(input: IntelligenceRuntimeTestInput | undefined): void {
+  if (input === undefined) {
+    testInput = undefined
+    configuredSelf = undefined
+    configureNewsSentimentProductId(undefined)
+    installIntelligenceReadPortForRuntime(undefined)
+    return
+  }
+  testInput = input
+  configuredSelf = undefined
+  configureNewsSentimentProductId(input.ports?.productId)
+  if (input.ipcServices !== undefined && input.ports?.ipc !== undefined) {
+    const register = input.ports.ipc.register
+    if (!registeredRegistrars.has(register)) {
+      registeredRegistrars.add(register)
+      registerIntelligenceIpc(register, input.ports.productId, input.ipcServices)
+    }
+  }
 }
 
 export function intelligenceRuntimeConfigured(): boolean {
-  return configuredIntelligenceRuntime() !== undefined
+  return configuredSelf !== undefined || testInput !== undefined
 }
 
-/** 舆情库保留期句柄（装配已给且当前库存在时）；读口用它构造 retention target。 */
 export function configuredNewsRetentionStore(): Pick<NewsSentimentStore, 'purgeBefore'> | undefined {
-  return configuredServicePorts?.newsStore?.()
+  return testInput?.newsStore?.() ?? configuredSelf?.newsStore()
 }
 
 function fundingOf(port: DerivativesReadPort | undefined): FundingDomainQueryService {
@@ -184,58 +155,58 @@ function repositoryOf(
   }
 }
 
-/** 已配置的运行时（未配置或自有数据读口未给返回 undefined）；同包钩子只读端口，不自己配置。 */
 export function configuredIntelligenceRuntime(): IntelligenceResolvedRuntime | undefined {
-  const ports = configuredRuntimePorts
-  if (ports === undefined) return undefined
-  const service = configuredServicePorts
-  const own = service?.ownData
-  const repository = own?.repository ?? repositoryOf(ports.analysisRepository)
-  if (service === undefined || own === undefined || repository === undefined) return undefined
-
-  const lookup = <T>(capabilityId: string): T | undefined => ports.readPorts?.get<T>(capabilityId)
+  const ports = configuredPorts ?? testInput?.ports
+  const self = configuredSelf
+  const test = testInput
+  if (ports === undefined && self === undefined && test === undefined) return undefined
+  const testOwn = test?.ownData
+  const selfReads = self?.reads
+  const resolvedRepository = testOwn?.repository ?? repositoryOf(ports?.analysisRepository)
+  if (resolvedRepository === undefined) return undefined
+  const lookup = <T>(capabilityId: string): T | undefined => ports?.readPorts?.get<T>(capabilityId)
   const marketWatch = lookup<MarketWatchReadPort>('market-watch')
   const derivatives = lookup<DerivativesReadPort>('derivatives')
   const fundsLedger = lookup<FundsLedgerReadPort>('funds-ledger')
   const sentimentPort = lookup<Partial<SentimentLegService>>('sentiment')
   const eventWatch = lookup<EventWatchReadPort>('event-watch')
-
+  const own = {
+    listItems: testOwn?.listItems ?? selfReads?.listItems ?? (() => []),
+    readItem: testOwn?.readItem ?? selfReads?.readItem,
+    listRevisions: testOwn?.listRevisions ?? selfReads?.listRevisions ?? (() => []),
+    latestNewsSentiment: testOwn?.latestNewsSentiment ?? selfReads?.latestNewsSentiment ?? (() => undefined),
+    queryNewsSentiment: testOwn?.queryNewsSentiment ?? selfReads?.queryNewsSentiment,
+    evidence: testOwn?.evidence ?? selfReads?.evidence,
+    newsJudgementOf: testOwn?.newsJudgementOf ?? selfReads?.newsJudgementOf,
+    getSourceHealth: testOwn?.getSourceHealth ?? selfReads?.getSourceHealth
+  }
   const reads: IntelligenceRuntimeReads = {
     listItems: own.listItems,
     ...(own.readItem === undefined ? {} : { readItem: own.readItem }),
     listRevisions: own.listRevisions,
     latestNewsSentiment: own.latestNewsSentiment,
-    ...(own.queryNewsSentiment === undefined ? {} : { queryNewsSentiment: own.queryNewsSentiment }),
-    evidence: own.evidence,
-    repository,
+    ...(own.queryNewsSentiment === undefined ? {} : { queryNewsSentiment: own.queryNewsSentiment as never }),
+    evidence: own.evidence as never,
+    repository: resolvedRepository,
     ...(own.newsJudgementOf === undefined ? {} : { newsJudgementOf: own.newsJudgementOf }),
     ...(own.getSourceHealth === undefined ? {} : { getSourceHealth: own.getSourceHealth }),
     queryCrossAssetSnapshot: marketWatch?.queryCrossAssetSnapshot ?? (async () => undefined),
-    ...(marketWatch?.getCrossAssetQueryFailure === undefined
-      ? {}
-      : { getCrossAssetQueryFailure: marketWatch.getCrossAssetQueryFailure }),
-    ...(marketWatch?.queryMarketDivergence === undefined
-      ? {}
-      : { queryMarketDivergence: marketWatch.queryMarketDivergence }),
+    ...(marketWatch?.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: marketWatch.getCrossAssetQueryFailure }),
+    ...(marketWatch?.queryMarketDivergence === undefined ? {} : { queryMarketDivergence: marketWatch.queryMarketDivergence }),
     funding: fundingOf(derivatives),
     queryCapitalConditionsSnapshot: fundsLedger?.queryCapitalConditionsSnapshot ?? (async () => UNAVAILABLE_CAPITAL),
     sentiment: sentimentOf(sentimentPort),
-    ...(eventWatch?.queryMarketCalendarMonth === undefined
-      ? {}
-      : { queryMarketCalendarMonth: eventWatch.queryMarketCalendarMonth }),
-    ...(service.macroDomain === undefined ? {} : { macroDomain: service.macroDomain }),
-    ...(ports.log === undefined
-      ? {}
-      : { logDiagnostic: (line: string) => ports.log?.('info', 'intelligence-analysis-diagnostic', { line }) }),
-    ...(service.webEvidence === undefined ? {} : { webEvidence: service.webEvidence })
+    ...(eventWatch?.queryMarketCalendarMonth === undefined ? {} : { queryMarketCalendarMonth: eventWatch.queryMarketCalendarMonth }),
+    ...(test?.macroDomain === undefined ? {} : { macroDomain: test.macroDomain }),
+    ...(ports?.log === undefined ? {} : { logDiagnostic: (line: string) => ports.log?.('info', 'intelligence-analysis-diagnostic', { line }) }),
+    ...(ports?.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence })
   }
-
   return {
-    productId: ports.productId,
-    now: ports.now ?? (() => new Date().toISOString()),
-    idFactory: service.idFactory ?? (() => `${ports.productId}-es-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`),
-    schemaVersion: service.schemaVersion ?? MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
-    policyVersion: service.policyVersion ?? 'cryptoMarketAnalysisTriggerPolicy.v1',
+    productId: ports?.productId ?? test?.ports?.productId ?? '',
+    now: ports?.now ?? (() => new Date().toISOString()),
+    idFactory: test?.idFactory ?? ports?.newId ?? (() => `es-${Date.now().toString(36)}`),
+    schemaVersion: test?.schemaVersion ?? MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
+    policyVersion: test?.policyVersion ?? 'cryptoMarketAnalysisTriggerPolicy.v1',
     reads
   }
 }

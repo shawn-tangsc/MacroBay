@@ -10,11 +10,9 @@ import { intelligenceAnalysisHookContributions } from './hooks'
 
 import {
   buildNewsSentimentSnapshot,
-  configureIntelligenceRuntime,
-  configureIntelligenceServicePorts,
+  configureIntelligenceRuntimeForTests,
   intelligenceRuntimeConfigured,
-  type IntelligenceRuntimePorts,
-  type IntelligenceServicePorts
+  type IntelligenceRuntimeTestInput
 } from './newsSentimentSnapshot'
 
 /**
@@ -127,11 +125,11 @@ type RuntimeOverrides = Readonly<{
   latestNewsSentiment?: (itemId: string, at: string) => unknown
 }>
 
-type SnapshotRuntimeFixture = Readonly<{ ports: IntelligenceRuntimePorts; service: IntelligenceServicePorts }>
+type SnapshotRuntimeFixture = Readonly<{ ports: NonNullable<IntelligenceRuntimeTestInput['ports']>; service: Omit<IntelligenceRuntimeTestInput, 'ports'> }>
 
 function runtime(overrides: RuntimeOverrides = {}): SnapshotRuntimeFixture {
   const eventGroup = 'eventGroup' in overrides ? overrides.eventGroup : group
-  const latest = (overrides.latestNewsSentiment ?? ((itemId: string) => itemId === 'item-1' ? verdict1 : itemId === 'item-2' ? verdict2 : undefined)) as NonNullable<IntelligenceServicePorts['ownData']>['latestNewsSentiment']
+  const latest = (overrides.latestNewsSentiment ?? ((itemId: string) => itemId === 'item-1' ? verdict1 : itemId === 'item-2' ? verdict2 : undefined)) as NonNullable<IntelligenceRuntimeTestInput['ownData']>['latestNewsSentiment']
   return {
     ports: {
       productId: 'market-intelligence',
@@ -193,13 +191,11 @@ function runtime(overrides: RuntimeOverrides = {}): SnapshotRuntimeFixture {
 
 function configureRuntime(overrides: RuntimeOverrides = {}): void {
   const fixture = runtime(overrides)
-  configureIntelligenceServicePorts(fixture.service)
-  configureIntelligenceRuntime(fixture.ports)
+  configureIntelligenceRuntimeForTests({ ...fixture.service, ports: fixture.ports })
 }
 
 function clearRuntime(): void {
-  configureIntelligenceRuntime(undefined)
-  configureIntelligenceServicePorts(undefined)
+  configureIntelligenceRuntimeForTests(undefined)
 }
 
 const runContext = (): Parameters<typeof buildNewsSentimentSnapshot>[0] => ({

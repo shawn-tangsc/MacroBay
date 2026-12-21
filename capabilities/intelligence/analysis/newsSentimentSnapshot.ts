@@ -19,15 +19,13 @@ import {
 
 export {
   configureIntelligenceRuntime,
-  configureIntelligenceServicePorts,
-  configureIntelligenceIpcServicePorts,
+  configureIntelligenceRuntimeForTests,
   intelligenceRuntimeConfigured
 } from './intelligenceRuntime'
 
 export type {
-  IntelligenceOwnDataPorts,
   IntelligenceRuntimePorts,
-  IntelligenceServicePorts
+  IntelligenceRuntimeTestInput
 } from './intelligenceRuntime'
 
 export type {

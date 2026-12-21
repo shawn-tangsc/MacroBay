@@ -115,8 +115,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 重点舆情读取器；缺省时该域记 `news-sentiment-unavailable`，不把「没有舆情」当「没有新闻」。 */
   newsSentimentQuery?: import('@capabilities/intelligence').AnalysisNewsSentimentQuery
-  /** 舆情库保留期句柄（当前库）：能力读口晚绑定 retention target，供 data-sources 每日清理取用。 */
-  newsStore?: () => Pick<import('@capabilities/intelligence').NewsSentimentStore, 'purgeBefore'> | undefined
   /** 触发判定用的单条情绪判定读取器（见 `analysisItemSeverity`）；缺省时严重度停在 medium，不冒充重要。 */
   latestNewsSentiment?: (itemId: string, asOf: string) => import('@capabilities/intelligence').NewsSentimentRecord | undefined
   /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
@@ -192,7 +190,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now, resolveItemDomain, newsItemDomain: 'sentiment', groupTypeOf: domain => domain as EventGroupType
   })
   const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({ now, idFactory: () => `mi-es-${randomUUID()}`, schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' })
-  configureAnalysisCapabilityRuntimes({ now, idFactory: () => `mi-es-${randomUUID()}`, publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository, readItem: readNewsItem, ...(input.newsStore === undefined ? {} : { newsStore: input.newsStore }), ...(input.newsSentimentQuery === undefined ? {} : { newsSentimentQuery: input.newsSentimentQuery }), ...(input.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: input.latestNewsSentiment }), ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }), newsJudgementOf: input.newsJudgementOf, ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence }) })
+  configureAnalysisCapabilityRuntimes({ now, idFactory: () => `mi-es-${randomUUID()}`, publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository, readItem: readNewsItem, ...(input.newsSentimentQuery === undefined ? {} : { newsSentimentQuery: input.newsSentimentQuery }), ...(input.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: input.latestNewsSentiment }), ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }), newsJudgementOf: input.newsJudgementOf, ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence }) })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({

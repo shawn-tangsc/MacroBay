@@ -8,7 +8,7 @@ import type { AnalysisWorkRecordContext } from '@platform/ai/analysis-run/contra
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import { newsWorkLogRunContentProvider } from '../store/workLogNewsContent'
 import { intelligenceAnalysisHookContributions } from './hooks'
-import { configureIntelligenceRuntime, configureIntelligenceServicePorts } from './newsSentimentSnapshot'
+import { configureIntelligenceRuntimeForTests } from './newsSentimentSnapshot'
 import { buildNewsWorkRecord } from './newsWorkRecord'
 
 /**
@@ -30,15 +30,14 @@ const acceptedOutput = validateGolden.find(entry => entry.name === 'valid')!.ver
 const judgement = workRecordGolden.judgement as NewsWorkLogJudgement
 
 function clearRuntime(): void {
-  configureIntelligenceRuntime(undefined)
-  configureIntelligenceServicePorts(undefined)
+  configureIntelligenceRuntimeForTests(undefined)
 }
 
 function configureJudgementLookup(
   lookup: ((itemId: string) => NewsWorkLogJudgement | undefined) = (itemId) =>
     itemId === input.snapshot.trigger.itemId ? judgement : undefined
 ): void {
-  configureIntelligenceServicePorts({
+  configureIntelligenceRuntimeForTests({
     ownData: {
       listItems: () => [],
       listRevisions: () => [],
@@ -51,9 +50,9 @@ function configureJudgementLookup(
       },
       repository: { getEventGroup: () => undefined, listRuns: () => [], listSnapshots: () => [] },
       newsJudgementOf: lookup
-    }
+    },
+    ports: { productId: 'market-intelligence' }
   })
-  configureIntelligenceRuntime({ productId: 'market-intelligence' })
 }
 
 function context(overrides: Readonly<Record<string, unknown>> = {}): AnalysisWorkRecordContext {

@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { intelligenceCapabilityManifest } from '../capability.manifest'
 import { INTELLIGENCE_IPC_CHANNELS } from '../contracts/intelligenceIpcMethods'
 import { registerIntelligenceIpc, type IntelligenceIpcServicePorts } from './registerIntelligenceIpc'
-import {
-  configureIntelligenceIpcServicePorts,
-  configureIntelligenceRuntime
-} from '../analysis/intelligenceRuntime'
+import { configureIntelligenceRuntimeForTests } from '../analysis/intelligenceRuntime'
 
 type Handler = (payload?: unknown) => Promise<unknown> | unknown
 
@@ -151,14 +148,17 @@ describe('intelligence capability IPC registration', () => {
 
   it('self-registers from the runtime ports and service ports, once per configure cycle', () => {
     const { handlers, register } = collector()
-    configureIntelligenceRuntime({ productId: 'test-product', ipc: { register: register as never } })
-    expect(handlers.size).toBe(0)
-    configureIntelligenceIpcServicePorts(servicePorts())
+    configureIntelligenceRuntimeForTests({
+      ports: { productId: 'test-product', ipc: { register: register as never, emit: () => undefined } },
+      ipcServices: servicePorts()
+    })
     expect(handlers.size).toBe(Object.values(INTELLIGENCE_IPC_CHANNELS).length)
     // 再次 configure 不重复注册（ProductIpcRegistrar 遇重复通道直接抛错）。
-    configureIntelligenceRuntime({ productId: 'test-product', ipc: { register: register as never } })
+    configureIntelligenceRuntimeForTests({
+      ports: { productId: 'test-product', ipc: { register: register as never, emit: () => undefined } },
+      ipcServices: servicePorts()
+    })
     expect(handlers.size).toBe(Object.values(INTELLIGENCE_IPC_CHANNELS).length)
-    configureIntelligenceRuntime(undefined)
-    configureIntelligenceIpcServicePorts(undefined)
+    configureIntelligenceRuntimeForTests(undefined)
   })
 })

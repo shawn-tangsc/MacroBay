@@ -1,5 +1,4 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
-import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
 import type { createIntelligenceService } from '../application/intelligenceService'
@@ -38,25 +37,6 @@ export type IntelligenceIpcServicePorts = Readonly<{
   ) => Promise<void>
 }>
 
-/** 装配入口：产品 bootstrap / 平台装配把 productId、ipc.register 与服务出口一次交进来。 */
-export type IntelligenceIpcPorts = IntelligenceIpcServicePorts & Readonly<{
-  productId: string
-  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
-}>
-
-const registeredRegistrars = new WeakSet<object>()
-
-/**
- * 装配调用口（同 event-watch / macro-research 的 `configure<X>Ipc`）：同一 registrar 只注册一次，
- * 重复 configure（同进程多轮 configure）不撞 `Duplicate product IPC method`。
- */
-export function configureIntelligenceIpc(ports: IntelligenceIpcPorts): void {
-  const register = ports.ipc?.register
-  if (register === undefined) return
-  if (registeredRegistrars.has(register)) return
-  registeredRegistrars.add(register)
-  registerIntelligenceIpc(register, ports.productId, ports)
-}
 
 type TimelinePayload = { filter?: 'active-exposure' | 'watchlist' | 'both' | 'all'; limit?: number }
 type WorkspaceStatePayload = {
