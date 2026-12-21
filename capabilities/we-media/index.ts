@@ -109,6 +109,7 @@ export * from './entry/registerPostRecordReader'
 export * from './entry/submitDeliveryPorts'
 export * from './entry/registerPostCapabilityWiring'
 export * from './entry/wirePostAskBotWorkflow'
+export * from './entry/configureWeMediaRuntime'
 
 // ── 素材与命名（W4）────────────────────────────────────────────────────────
 export * from './sources/publishKickoffMaterial'

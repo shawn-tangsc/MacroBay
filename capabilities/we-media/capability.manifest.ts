@@ -47,9 +47,11 @@ export type WeMediaCapabilityManifest = Readonly<{
   entrypoints: readonly WeMediaEntrypoint[]
   surfaces: readonly WeMediaSurface[]
   notifications?: CapabilityNotificationsDeclaration
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureWeMediaRuntime' }) }),
   id: 'we-media',
   version: 1,
   name: Object.freeze({ 'zh-CN': '新闻编辑部', 'en-US': 'Newsroom' }),
