@@ -20,7 +20,7 @@ import {
 } from '@platform/ai/analysis-run/run/analysisModuleGates'
 import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
 import { slotForTriggerKey } from '@capabilities/shared-contracts'
-import { slotDedupeDay } from '@capabilities/market-open'
+import { marketOpenSessionSlotChangeHash } from '@capabilities/market-open'
 import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
 import { providerReleaseSurprisePolicy, providerReleaseSurprises } from '@capabilities/macro-research/browser'
 import {
@@ -60,7 +60,7 @@ if (weeklyRegimeReasonCode === undefined) throw new Error('market-watch-weekly-r
 configurePlatformAnalysisSignificancePolicy({
   isGateEligible,
   slotForTriggerKey,
-  sessionSlotChangeHash: (slot, now) => `session-slot:${slot}:${slotDedupeDay(now)}`,
+  sessionSlotChangeHash: marketOpenSessionSlotChangeHash,
   providerSurpriseReasonCode: providerReleaseSurprisePolicy.reasonCode,
   weeklyRegimeReasonCode,
   providerReleaseSurprises: input => providerReleaseSurprises({
