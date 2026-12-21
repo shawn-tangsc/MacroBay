@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
+import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '@platform/ai/analysis-run/read/marketAnalysisTimelineLimits'
 import { sanitizePage } from './marketAnalysisTimelineSanitizers'
 
 /**

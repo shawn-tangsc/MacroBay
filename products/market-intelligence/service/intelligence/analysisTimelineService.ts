@@ -1,6 +1,6 @@
 import { roleKeyOfDshBotId } from '@platform/ai/agent/capabilities/runtime'
-import { marketAnalysisTimelineLimits } from '../../contracts/marketAnalysisTimelineLimits'
-import type { MarketAnalysisChangeViewShape } from '../../contracts/marketAnalysisChangeViewFields'
+import { marketAnalysisTimelineLimits } from '@platform/ai/analysis-run/read/marketAnalysisTimelineLimits'
+import type { MarketAnalysisChangeViewShape } from '@platform/ai/analysis-run/read/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import type { AnalysisKind, AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '@capabilities/briefing/browser'
 import { parseSignalEvidence as parseSharedSignalEvidence, type ModuleSignalEvidenceOptions, type SignalEvidence } from '@capabilities/shared-contracts'

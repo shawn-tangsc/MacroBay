@@ -16,17 +16,17 @@ import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
 import { sanitizeConfidence, sanitizeNarrativeSections } from './marketAnalysisNarrativeSanitizers'
 import { sanitizeDataSources, sanitizeTriggerEvidence } from './marketAnalysisRunDetailSanitizers'
 import { marketAnalysisConclusionFields } from '@capabilities/briefing/browser'
-import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
+import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '@platform/ai/analysis-run/read/marketAnalysisChangeViewFields'
 import {
   isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isNullableScalar, isText, isTextArray,
   MAX_TEXT_LENGTH, readReferenceList, readStringList
 } from '@platform/ai/analysis-run/read/marketAnalysisSanitizerPrimitives'
-import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
+import { marketAnalysisPredictionViewFields } from '@platform/ai/analysis-run/read/marketAnalysisPredictionViewFields'
 import { marketAnalysisTimelineEntryFields } from '@platform/ai/analysis-run/read/marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelinePageFields } from '@platform/ai/analysis-run/read/marketAnalysisTimelinePageFields'
 import { sanitizeBriefingEntries } from './marketAnalysisBriefingSanitizer'
 import { sanitizeBroadcastAttemptEntries, sanitizeBroadcastEntries } from './marketAnalysisBroadcastSanitizer'
-import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
+import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '@platform/ai/analysis-run/read/marketAnalysisTimelineLimits'
 import type {
   MarketAnalysisBriefingEntry,
   MarketAnalysisChangeView,

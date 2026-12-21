@@ -9,7 +9,7 @@
  * 为什么去掉 `schemaVersion`：服务端从第一版起就不把它投给读者（存储事务字段，渲染端用不上），
  * 所以投影键集是 `Omit<Prediction, 'schemaVersion'>`，不是整个 `Prediction`。
  */
-import type { Prediction } from '@capabilities/briefing/browser'
+import type { Prediction } from '../contracts/analysisOutput'
 
 export type PredictionView = Omit<Prediction, 'schemaVersion'>
 

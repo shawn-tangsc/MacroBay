@@ -10,7 +10,7 @@ import { formatChangeEntries } from '../../../desktop/pages/intelligence/marketA
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry
 } from '@capabilities/briefing/browser'
-import { marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
+import { marketAnalysisChangeViewFields } from '@platform/ai/analysis-run/read/marketAnalysisChangeViewFields'
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from '../analysisTimelineService'

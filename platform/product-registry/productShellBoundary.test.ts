@@ -23,7 +23,7 @@ import { REPO_ROOT } from './boundaryScan'
  * 3. `products/market-intelligence/{tools,prompts,workflows,skills,agents}` 必须空（不存在或 0 文件）。
  * 4. `product.manifest.ts` 不得再出现 `tools|skills|workflows|jobHandlers|notificationEvents|eventTopics|
  *    productAgentTools|migrations` 这些字段。
- * 5. `products/market-intelligence/contracts/` 的非测试文件只保留 8 个允许项（IPC / 路由 / 展示 / 默认助手）。
+ * 5. `products/market-intelligence/contracts/` 的非测试文件只保留 5 个允许项（IPC / 路由 / 默认助手）。
  *
  * 扫描对象是**生产源码**（非 `.test.ts`/`.test.tsx`），与体积、指标码等守卫同一口径；测试文件仍会随
  * 最终清理移出 `service/`，但这里只管壳名有没有退回生产代码。
@@ -83,10 +83,7 @@ const ALLOWED_CONTRACT_FILES = [
   'analysisWorkspaceContracts.ts',
   'intelligenceIpcMethods.ts',
   'intelligencePublicQueryMethods.ts',
-  'marketAnalysisChangeViewFields.ts',
   'marketAnalysisIpcContracts.ts',
-  'marketAnalysisPredictionViewFields.ts',
-  'marketAnalysisTimelineLimits.ts',
   'productAgents.ts'
 ] as const
 
@@ -193,7 +190,7 @@ export function forbiddenManifestKeysInSource(source: string): string[] {
   return [...found].sort()
 }
 
-/** G20 ⑤：contracts/ 的非测试文件只允许那 8 个。 */
+/** G20 ⑤：contracts/ 的非测试文件只允许那 5 个。 */
 export function contractViolations(contractsRoot: string): string[] {
   return productionFiles(contractsRoot)
     .map((file) => repoRelative(contractsRoot, file))
@@ -234,9 +231,9 @@ describe('G20 product shell boundary', () => {
     expect(forbiddenManifestKeysInSource(source)).toEqual([])
   })
 
-  it('contracts/ keeps only the 8 allowed non-test files', () => {
+  it('contracts/ keeps only the 5 allowed non-test files', () => {
     expect(contractViolations(CONTRACTS_ROOT)).toEqual([])
-    expect(productionFiles(CONTRACTS_ROOT)).toHaveLength(8)
+    expect(productionFiles(CONTRACTS_ROOT)).toHaveLength(5)
   })
 })
 
