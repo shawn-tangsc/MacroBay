@@ -106,6 +106,15 @@ export {
   type HallStatusChipTone
 } from './contracts/verdict'
 export {
+  HALL_ACTION_STATES,
+  currentHallActionProvider,
+  registerHallActionProvider,
+  type HallActionDescriptor,
+  type HallActionItemDescriptor,
+  type HallActionProvider,
+  type HallActionState
+} from './contracts/hallActions'
+export {
   HALL_SURFACE_KINDS,
   currentHallSurfacesPort,
   hallSurfaceEntryOf,
