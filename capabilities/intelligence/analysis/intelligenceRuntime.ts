@@ -42,6 +42,9 @@ import {
   type NewsSentimentQueryPort
 } from '../tools/newsTools'
 import { createNewsMaterialReadAccess } from '../store/newsMaterialReadAccess'
+import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
+import { newsSentimentEscalationHandoff } from '../news-sentiment/newsSentimentEscalationHandoff'
+import type { NewsBodyEnrichment } from './analysisNewsBodyEnsure'
 
 /**
  * intelligence 能力运行时端口的唯一持有处（§4.1.20.6 ①）。
@@ -256,6 +259,34 @@ export function intelligenceRuntimeConfigured(): boolean {
 /** 自建运行时持有的共享存储（profile / raw records / 取文）与流水线读数：供跨能力读口晚绑定取用。 */
 export function configuredIntelligenceSelfRuntime(): IntelligenceSelfRuntime | undefined {
   return configuredSelf
+}
+
+/**
+ * 平台 AR 运行时装配要的舆情读写口（现取当前自建运行时，库重建后仍指向新 store）：
+ * 正文补全、按归并键判定、升级行、量级与 `newsBodyOf`。未配置运行时返回 undefined。
+ */
+export function configuredIntelligenceNewsAccess(): Readonly<{
+  newsBodyEnrichment?: NewsBodyEnrichment
+  latestNewsSentimentByStoryKey: (storyKey: string, asOf: string) => ReturnType<IntelligenceSelfRuntime['newsStore']> extends infer S ? S extends { getLatestSentimentByStoryKey: (...args: never[]) => infer R } ? R : unknown : never
+  escalationByItemId: (itemId: string) => unknown
+  newsBodyOf: (itemId: string) => string | undefined
+  newsPushMagnitudeOf: ReturnType<typeof createNewsPushMagnitudeOf>
+  magnitudeOf: ReturnType<typeof createNewsDetailMagnitudeOf>
+  onSignalsQueued: ReturnType<typeof newsSentimentEscalationHandoff>
+}> | undefined {
+  if (configuredSelf === undefined) return undefined
+  const self = configuredSelf
+  const storeOf = () => self.newsStore()
+  const jobs = self.newsSentimentJobs()
+  return {
+    ...(jobs === undefined ? {} : { newsBodyEnrichment: { enrichItems: jobs.enrichItems } }),
+    latestNewsSentimentByStoryKey: (storyKey, asOf) => storeOf()?.getLatestSentimentByStoryKey(storyKey, asOf) as never,
+    escalationByItemId: (itemId) => storeOf()?.escalations?.get?.(itemId),
+    newsBodyOf: (itemId) => storeOf()?.getDocument(itemId)?.bodyText,
+    newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => storeOf() as never),
+    magnitudeOf: createNewsDetailMagnitudeOf(() => storeOf() as never),
+    onSignalsQueued: newsSentimentEscalationHandoff(() => storeOf() as never, () => new Date().toISOString())
+  }
 }
 
 /** 源开关变化时由装配处调它：重算广场热点那条 30 分钟调度的启停。 */

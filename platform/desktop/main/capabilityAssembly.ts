@@ -15,6 +15,7 @@ import {
   configureCurrentCapabilityQueryDispatch,
   createCapabilityQueryDispatch
 } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
+import { configurePlatformAnalysisRuntime } from './analysisRuntimeAssembly'
 
 export type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 
@@ -137,6 +138,7 @@ export function createCapabilityAssembly(
       const lifecycle = (entry.configureRuntime as (input: unknown) => CapabilityRuntimeLifecycle | void)(runtimePorts)
       if (lifecycle !== undefined) lifecycles.push(lifecycle)
     }
+    configurePlatformAnalysisRuntime(runtimePorts)
     for (const lifecycle of lifecycles) await lifecycle.start?.()
     return {
       dispose: () => {

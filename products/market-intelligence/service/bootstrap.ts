@@ -15,6 +15,7 @@ import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from '../catalogs/analysisRunIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
+import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 
 import {
   OPTION_SKEW_COLLECT_JOB_ID,
@@ -137,7 +138,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       await macroResearchSyncPolicyPathSchedules()
     }
   })
-  registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
+  if (currentPlatformAnalysisRuntime() === undefined) registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.
     queryMacroEconomicCalendarMonth: (input) => eventWatchReadPorts.queryMacroEconomicCalendarMonth(input as never),
     queryMarketCalendarMonth: (input) => eventWatchReadPorts.queryMarketCalendarMonth(input)

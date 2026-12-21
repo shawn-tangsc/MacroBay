@@ -331,9 +331,10 @@ function renderProductServicesFile(products: readonly DiscoveredProduct[]): stri
     })
     .filter((entry): entry is { productId: string; importPath: string } => entry !== null)
 
-  const sideEffectImports = products
-    .filter((product) => existsSync(resolve(product.productDir, 'catalogs/agentHallPorts.ts')))
-    .map((product) => `import '../${product.productId}/catalogs/agentHallPorts'`)
+  const sideEffectImports = products.flatMap((product) =>
+    ['catalogs/agentHallPorts.ts', 'catalogs/analysisRuntimeEntry.ts']
+      .filter((relative) => existsSync(resolve(product.productDir, relative)))
+      .map((relative) => `import '../${product.productId}/${relative.replace(/\.ts$/u, '')}'`))
   const imports = [
     ...bootstraps.map((entry) => `import { registerServices as register${toManifestExportName(entry.productId)}Services } from '${entry.importPath}'`),
     ...sideEffectImports

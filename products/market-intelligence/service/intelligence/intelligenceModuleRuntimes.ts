@@ -29,6 +29,7 @@ import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evide
 import { registerAnalysisRepository } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
 import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
 import { registerMarketAnalysisRuntime } from '../../catalogs/registerMarketAnalysisRuntime'
+import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'
 import { createWorkLogNewsJudgement, rebuildNewsSentimentStorage, setNewsSentimentAnalysisPorts, createNewsSentimentAnalysisPorts, createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy, setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger, newsSentimentEventTriggers, createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSentimentSignalReaders } from '@capabilities/intelligence'
@@ -328,7 +329,8 @@ export function createIntelligenceRuntimes(input: {
   setAnalysisDiagnosticLog(hooks?.log)
   // 殿行的「结果」在评分库，写点只有分析库句柄：读口在这里构造、把值递进去（见 workLogNewsJudgementInjection）。
   const newsJudgementOf = createWorkLogNewsJudgement({ storeOf: () => newsSentimentExposure.store, ...(hooks?.log === undefined ? {} : { log: hooks.log }) })
-  const marketAnalysisRuntime = registerMarketAnalysisRuntime({
+  const platformRuntime = currentPlatformAnalysisRuntime<ReturnType<typeof registerMarketAnalysisRuntime>>()?.runtime
+  const marketAnalysisRuntime = platformRuntime ?? registerMarketAnalysisRuntime({
     jobRuntime,
     newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => newsSentimentExposure.store), magnitudeOf: createNewsDetailMagnitudeOf(() => newsSentimentExposure.store),
     newsJudgementOf,
