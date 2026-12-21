@@ -87,26 +87,11 @@ export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object
     })
   ]),
   entrypoints: Object.freeze([
-    Object.freeze({
-      id: 'query_macro_calendar',
-      access: 'public' as const,
-      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'queryMacroCalendarTool' }),
-      handler: Object.freeze({ module: './tools/readCalendarHandlers.ts', export: 'handleQueryMacroCalendar' })
-    })
+    Object.freeze({ id: 'query_macro_calendar', access: 'public' as const })
   ]),
   internalTools: Object.freeze([
-    Object.freeze({
-      id: 'get_calendar_state',
-      access: 'internal' as const,
-      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'getCalendarStateTool' }),
-      handler: Object.freeze({ module: './tools/readCalendarHandlers.ts', export: 'handleGetCalendarState' })
-    }),
-    Object.freeze({
-      id: 'operate_macro_calendar',
-      access: 'internal' as const,
-      tool: Object.freeze({ module: './tools/calendarCapabilities.ts', export: 'operateMacroCalendarTool' }),
-      handler: Object.freeze({ module: './tools/calendarWriteHandlers.ts', export: 'handleOperateMacroCalendar' })
-    })
+    Object.freeze({ id: 'get_calendar_state', access: 'internal' as const }),
+    Object.freeze({ id: 'operate_macro_calendar', access: 'internal' as const })
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'market-calendar', component: './ui/calendar/MarketCalendarCard' })
