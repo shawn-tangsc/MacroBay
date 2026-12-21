@@ -31,6 +31,13 @@
   - `analysis/` 四个触发/证据策略、`analysis/hooks.ts` 的槽位贡献（`macroResearchAnalysisHookContributions`）
     与 `buildMacroResearchSnapshot` / `configureMacroResearchRuntime`、`signals/ustRatesSignal`、
     核心指标 prefs 存储/键与 `metricCatalog`。
+  - `ipc/`：`registerCoreIndicatorSourcePrefsIpc`、`registerMacroMarketIpc`、`registerMacroRatesIpc`、
+    `registerPolicyPathIpc`（产品 id 与注册器由产品注入）；
+  - `tools/`：只读公共工具 `get_macro_rates_snapshot` / `get_policy_path` 的声明、schema 与 handler；
+  - `public-query/`：宏观读模型投影（`projectMacroRates`、`projectMacroMarket`、`projectPolicyPath`）、
+    宏观路由读（`macroRouteQuery`）与事实预算；
+  - `jobs/`：每日兜底 `manualDailyMacro` 与宏观页手动动作 `manualMacroRead`；
+  - `store/dragonWorkLogContent.ts`：辰龙工作记录内容 provider。
 - **浏览器安全纯值入口** `browser.ts`（渲染层与主进程都可用的纯契约，不含 `node:*`、store/采集器）：
   `contracts/policyPath`、`contracts/policyPathPhase`、`contracts/metricKeyConcept`、`contracts/coreIndicatorSourcePrefs`、
   `contracts/metricCatalog`、`contracts/macroRatesSnapshotContracts`、`contracts/macroResearchIdentity`、
@@ -54,6 +61,9 @@
   - `texts`：`./i18n/index.ts`；
   - `analysis.hooks`：`./analysis/hooks.ts` 的 `macroResearchAnalysisHookContributions`（能力分析钩子槽位，
     生成物由 Agent 框架统一产）；
+  - `runtime.configure`：`./index.ts` 的 `configureMacroResearchRuntime`；`entrypoints` 两条只读公共工具
+    `get_macro_rates_snapshot`（`./tools/macroRatesSnapshotTool.ts`）与 `get_policy_path`
+    （`./tools/policyPathTool.ts`）；
   - `dependsOn`：`['briefing', 'derivatives', 'event-watch', 'funds-ledger', 'intelligence', 'market-watch', 'sentiment']`
     （经公开入口取，G7 无环；后三枚为 `buildSnapshot` 的同口径五域上下文补齐）。
 
@@ -163,11 +173,60 @@
 - `macroEvidenceRef.ts`：证据引用 id ↔ 事件键的纯换算（`eventKeyOfEvidenceRef`）。
 - `providerReleaseSurprisePolicy.ts`（+ `.test.ts`）：provider 发布显著偏离预期的判定（`providerReleaseSurprises`、
   `providerReleaseSurprisePolicy`），共享 `PreviousFactKey` 取自 `capabilities/shared-contracts`。
+- `dragonWork.ts`（+ `.test.ts`）：辰龙一次工作的六段结构化记录（意外 / 结构 / 边际 / 定价 / 传导 / 失效），
+  只记录不拦；缺口用闭集 `dragonGapCodes`，数字带 `evidenceRefId`。
+- `dragonHallEntry.ts`（+ `.test.ts`）：分析成功后写殿索引的 `recordDragonHallEntry`（只写指针；重做带
+  `retryOf`；写殿失败不拖垮「结论已落库」）。
+- `hooksSwitch.ts`：S2 逐身份 hooks 驱动开关 `macroResearchAnalysisHooksSwitch`（当前开启 `ust-rates`）。
+- `ustRatesProfile.ts`（+ `curveShiftPrompt.test.ts`）：曲线/利率路径触发档的六问 `ustRatesProfile` 与
+  `ustRatesNarrativeSectionLabels` 四段标题。
+- `impactDisclosurePolicy.ts`（+ `.test.ts`）：触发事件的支撑事实在 160 条预算内的保留份额
+  `analysisImpactDisclosurePolicy`。
+- `previousSignificanceBaseline.ts`（+ `.test.ts`）：从上一份快照重建「上次模型所见」的基线值。
+- `manualRatesBrief.ts`（+ `.test.ts`）：手动宏观解读的当前读数与门槛对照（不写账本、不重算阈值、不冒充越线）。
+- `metricDeviationContract.ts` / `metricDeviationStore.ts` / `metricDeviationPrompt.ts` / `metricDeviationService.ts`
+  （各带 `.test.ts`）：一级指标「偏离预期」分析的输出形状与校验、幂等存行（`(metricKey, period, direction)`）、
+  冻结输入与提示词、一次运行服务。
+- `profiles/02-ust-rates-policy-path.md`：ust-rates 档的角色配置与问题设计说明。
+- `skillTextFailureCodes.test.ts`：技能文本失败码守卫。
 
 ### `signals/`
 
 - `ustRatesSignal.ts`（+ `.test.ts`）：美债利率信号构造与查询（`buildUstRatesSignals`、
   `createUstRatesSignalQuery`、`curveReadingOf`、`pathReadingOf`）。
+
+### `public-query/`
+
+- `macroMarketFactProjection.ts`（+ `.test.ts`）：`projectMacroMarket` 把宏观市场快照投影为分析上下文事实与缺口。
+- `macroRatesFactProjection.ts`（+ `.test.ts`）：`projectMacroRates` 把宏观利率快照投影为分析上下文事实与缺口。
+- `policyPathFactProjection.ts`：`projectPolicyPath` 把政策路径读数投影为分析上下文事实。
+- `macroRouteQuery.ts`（+ `.test.ts`）：宏观日历路由的唯一读取口（显著度门与上下文构建共用同一份原始读数）。
+- `macroFactBudget.ts`（+ `.test.ts`）：宏观事实预算（触发事件保留份额与上下文预算口径）。
+
+### `jobs/`
+
+- `manualDailyMacro.ts`（+ `.test.ts`）：每日兜底一跳——到点且今天没跑过就冻一条常驻「宏观 · 每日」组，
+  交由同一冻结→分析链路，额度记在日历线。
+- `manualMacroRead.ts`（+ `.test.ts`）：宏观页抽屉右上角两个动作（叫辰龙解读 / 推送到已启用通道）的策略与
+  执行：常驻「宏观手动」组、两路输入都不可用才拒、推送按 runId 回退最近一条。
+
+### `sources/`
+
+- `entries.ts`：`macroResearchSourceEntries`——本能力名下五条源项（`policy-path-market`、`fred-rates-liquidity`、
+  `bea-economic-series`、`bls-economic-series`、`treasury-fiscal-data`）及一条隐藏的旧 `fred` 条目的
+  catalog 段与 provider 段原值，由 `capability.manifest.ts` 的 `sources` 引用。
+
+### `tools/`
+
+- `macroRatesSnapshotTool.ts`（+ `.test.ts`）：只读能力工具 `get_macro_rates_snapshot` 的声明、输入/输出 schema 与
+  `handleGetMacroRatesSnapshot`；读口由产品装配晚绑定注入。
+- `policyPathTool.ts`（+ `.test.ts`）：只读能力工具 `get_policy_path` 的声明、schema 与 `handleGetPolicyPath`；
+  读数与面板同一份，盘口概率与 SEP 口径写进 caveats。
+
+### `store/`
+
+- `dragonWorkLogContent.ts`（+ `.test.ts`）：殿上「辰龙 · 宏观发布」一行的标题对象与两行摘要内容 provider
+  （`dragonWorkLogRunContentProvider` 等），旧 `dragonWorkLogContentOfRun` 留兼容。
 
 ### `agents/` 与 `skills/`
 
@@ -200,6 +259,11 @@
 - `registerCoreIndicatorSourcePrefsIpc.ts`（+ `.test.ts`）：核心指标「指标 × 源」偏好的 IPC 注册
   （`registerCoreIndicatorSourcePrefsIpc(productId, register, store)` 与 `parseCoreIndicatorSourcePrefWrite`）。
   产品 id 与存储实例由产品装配注入；存储创建/路径解析仍在产品 `registerIntelligenceIpc.ts`（读失败原样 reject）。
+- `registerMacroMarketIpc.ts`（+ `registerMacroMarketIpc.test.ts` / `.readings.test.ts` /
+  `registerDashboardFeedStatusIpc.test.ts`）：宏观市场读数、看板源状态与 post-run source 的 IPC 注册
+  （productId 参数注入；`oxDivision` 走 event-watch 公开 handler；post-run source 由产品 `bootstrap.ts` 单独登记）。
+- `registerMacroRatesIpc.ts`（+ `.test.ts`）：宏观利率快照读取 IPC（productId 参数注入）。
+- `registerPolicyPathIpc.ts`：政策路径读取 IPC（productId 参数注入）。
 
 ### `ui/`
 
@@ -213,6 +277,7 @@
 - `PolicyPathDrawer.tsx`：利率路径二级抽屉（分布、SEP 路径、决议票型、盘口口径证据）。
 - `PolicyPathTextContext.tsx`：文案注入点（E5b）——`PolicyPathTextProvider` / `usePolicyPathText`，缺 provider
   抛具名错误。
+- `PolicyPathSurface.tsx`（+ `.test.tsx`）：利率路径可见面组合（卡与抽屉挂载）。
 - `usePolicyPathReading.ts`：利率路径读数 hook；读口由宿主注入（与 `MacroDrawerActions` / `useMacroIndicatorFacts` 同一注入做法）。
 - `policyPathMonth.ts`：会议月份/日历日的语言化写法（`policyPathMonth`、`policyPathDay`）。
 - `policyPathSettlementText.ts`：结算结论/定盘/已定论三组视图文案与拼句。
@@ -245,14 +310,44 @@
 - `macroIndicatorDrawer.css`：抽屉样式表（与抽屉组件同笔搬入，内容零改动）。
 - `macroIndicatorCardLabelCopy.test.ts`、`macroIndicatorDrawerMeasure.test.ts`、`macroIndicatorDrawerModel.test.ts`、
   `macroIndicatorDrawerText.test.ts`：随迁用例。
+- 另含 `macroIndicatorDrawerClip.test.ts`、`macroIndicatorDrawerContainer.test.ts`、`releaseCountdown.test.ts`、
+  `minicalCellCount.test.ts` 等随迁用例。
+
+#### `ui/read/`
+
+- 渲染层读口客户端：`policyPathReadingClient.ts`（+ `.test.ts`）、`coreIndicatorSourcePrefsClient.ts`、
+  `intelligenceMacroSeriesReadingsClient.ts`、`macroRatesSnapshotClient.ts`、`manualMacroClient.ts`（+ `.test.ts`）。
+  经 `invokeRegisteredMethod` 调已注册方法；读失败返回不可用，不补 0。
+
+#### `ui/ust-curve/`
+
+- `UstYieldCurveCard.tsx`、`UstYieldCurveSection.tsx`、`UstCurveChart.tsx`、`ustCurveModel.ts`、`ustRowLinks.ts`
+  及对应 `.test.ts(x)` 与 `ustYieldCurve.css`：美债收益率曲线卡、截面、模型与行链接。
+
+#### `ui/expectation/`
+
+- `ExpectationChart.tsx`、`ExpectationMarketLink.tsx`、`ExpectationPanel.tsx`、`expectationChartCopy.ts`、
+  `expectationChartGeometry.ts`、`readoutPlacement.ts`、`useExpectationSeries.ts` 及用例与样式：预期变化图、
+  市场链接与读数位置。
+
+#### `ui/mapping-rules/`
+
+- `MappingRulesDialog.tsx`、`MappingRulesPanel.tsx`、`mappingRulesCells.tsx`、`mappingRulesCopy.ts`、
+  `mappingRulesExport.ts`、`mappingRulesFilters.ts` 及用例：映射规则弹窗/面板、单元格与导出筛选。
+
+#### `ui/assets/` 与 `ui/agentAvatar.ts`
+
+- `assets/dragon.png` 与 `agentAvatar.ts`：辰龙头像资源与头像导出（`index.ts` 转出 `./agentAvatar`）。
 
 ## 仍留产品侧（及到期条件）
 
-- **旧路径转发壳（C9 删）**：`service/intelligence/` 下仍有共享装配消费的三个壳
-  `jobs/{manualDailyMacro,manualMacroRead}`、`public-query/macroRouteQuery`，以及 `ipc/registerCoreIndicatorSourcePrefsIpc.ts`；
-  `public-query/sourceCoverageAsOf` 等其它域壳按各自归属拆。B4/A9 本线已删掉 UI 与域 IPC/public-query 的 26 个可删壳
-  （ust-curve 5、pages/intelligence 12、shared/ipc 5、public-query 4）；消费方已改从
-  `@capabilities/macro-research` 或 `/ui` 直接 import。
+- **已无产品侧转发壳**：`jobs/{manualDailyMacro,manualMacroRead}`、`public-query/macroRouteQuery`、
+  `ipc/registerCoreIndicatorSourcePrefsIpc.ts`、`service/wiring/macroIndicatorReadings.ts` 已迁入本包或删除
+  （`0e69f6607`、`cb2764b10` 等）；消费方已改从 `@capabilities/macro-research` 或 `/ui` 直接 import。
+  产品侧只剩装配接线与集成测试：`jobs/manualDailyMacro.test.ts`、`jobs/manualMacroRead.test.ts`、
+  `service/intelligence/public-query/policyPathFactProjection.test.ts`、`macroReserveWiring.test.ts`、
+  `analysis-runtime/analysisDragonWork.test.ts`、`macroEventAnalysisSkill.test.ts`、
+  `application/macroSourceHealth.test.ts`、`store/workLogDragonWiring.test.ts`。
 - **产品接线/适配壳（保留，不是转发壳）**：
   - `desktop/pages/intelligence/macroIndicatorDrawerSlots.ts`：按 `MacroIndicatorDrawerSlots` 收拢产品组件/hook/
     服务/文案的适配对象（含对整张日历文案的三个组件/hook 薄包装与编译期结构一致性核对），挂载位传给抽屉；
@@ -269,7 +364,8 @@
   - `bootstrap.ts` 等：agent 读口/tools 与 IPC handler 注册留产品接线，C 阶段平台接管时改；
   - 设置抽屉入口：`capabilitySettingsLoaders` 已生成 `macro-research/core-indicators` 与
     `macro-research/policy-treasury-sources`，旧设置抽屉壳由全局 S10（settings-hub）切换。
-- **留产品、无到期条件的域**：`analysisSessionProfiles.ustRates`、`macroReleaseTriggerFacts` 挂产品分析框架。
+- **留产品、无到期条件的域**：产品 `analysis-runtime/analysisSessionProfiles.ts` 聚合各能力 profile
+  （`ustRatesProfile` 由本包导入并转出）；`macroReleaseTriggerFacts` 已删除，无残留引用。
 - **复签状态**：W3 可见面（宏观指标卡、利率路径卡/抽屉、宏观指标抽屉与 CSS）已由界面设计复签通过
   （逐字节/结构零变化、挂载位等量替换）；S7 两张设置屏待 settings-hub 挂到产品后再复签，其中 4 句新文案在
   设置中心上线时过文案签。
@@ -284,7 +380,7 @@
   设置组件/cards/surfaces 对账。
 - `capabilities/event-watch/application/expiryRegister.test.ts`：`PolicyPathLinkPort`、`derivedReleaseCalendarPort`
   等临时件已到期删除（0 命中）。
-- 定向用例：`pnpm exec vitest run capabilities/macro-research`（29 文件 216 例）；产品侧抽屉 88 例与
+- 定向用例：`pnpm exec vitest run capabilities/macro-research`（2026-12-21 实测 92 文件 719 例）；产品侧抽屉 88 例与
   tabs/catalog/openTarget/detailLayers、卡/抽屉/设置/契约用例。
 
 维护者：殿开发。
