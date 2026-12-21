@@ -16,7 +16,13 @@ import {
   type MarketAnalysisContextAvailable,
   type SourceHealthFlag
 } from '@capabilities/briefing/browser'
-import { mergeDomainObservation, observation, safeProject, safeQuery } from '@capabilities/shared-contracts'
+import {
+  mergeDomainObservation,
+  observation,
+  projectAnalysisContextFromReadPorts,
+  safeProject,
+  safeQuery
+} from '@capabilities/shared-contracts'
 import {
   applyMacroFactCap,
   applyReservedFacts,
@@ -102,6 +108,7 @@ export type EventWatchPlatformPorts = Readonly<{
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  webEvidence?: CapabilityRuntimePorts['webEvidence']
   log?: CapabilityRuntimePorts['log']
 }>
 
@@ -170,11 +177,12 @@ function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): Eve
       : { queryMacroMarketSnapshot: macro?.queryMacroMarketSnapshot ?? marketWatch!.queryMacroMarketSnapshot! }),
     ...(macro?.queryMacroRatesSnapshot === undefined ? {} : { queryMacroRatesSnapshot: macro.queryMacroRatesSnapshot }),
     ...(macro?.queryPolicyPath === undefined ? {} : { queryPolicyPath: macro.queryPolicyPath }),
-    // 反向依赖四域（market-watch/derivatives/funds-ledger/sentiment 都 dependsOn 本能力，不能在这里 import 成环）
-    // 的公开投影拼装不在统一端口内：缺它必须显式失败，不能静默少掉四个域。
-    projectOtherDomains: () => {
-      throw new Error('event-watch-platform-ports-missing:projectOtherDomains')
-    },
+    // 反向依赖四域（market-watch/derivatives/funds-ledger/sentiment）各自的 readPorts 暴露
+    // `projectAnalysisContext`；按公开契约逐个调用，不在本能力里 import 根入口。
+    projectOtherDomains: (input) => projectAnalysisContextFromReadPorts(
+      readPorts ?? { get: () => undefined },
+      input
+    ),
     getEventGroup: (eventGroupId) => {
       const group = repository?.getEventGroup(eventGroupId)
       return group === undefined ? undefined : {
@@ -191,7 +199,8 @@ function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): Eve
     ...(intelligence?.listRevisions === undefined ? {} : { listRevisions: intelligence.listRevisions }),
     ...(repository?.listRuns === undefined ? {} : { listRuns: () => repository.listRuns!() }),
     listSnapshots: (eventGroupId) => (repository?.listSnapshots?.(eventGroupId) ?? []).map(snapshot => ({ asOf: snapshot.asOf })),
-    ...(intelligence?.getSourceHealth === undefined ? {} : { getSourceHealth: (input) => intelligence.getSourceHealth!(input) })
+    ...(intelligence?.getSourceHealth === undefined ? {} : { getSourceHealth: (input) => intelligence.getSourceHealth!(input) }),
+    ...(ports.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence })
   }
   return {
     now: ports.now,

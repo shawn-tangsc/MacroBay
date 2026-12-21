@@ -43,6 +43,7 @@ export type MacroResearchPlatformPorts = Readonly<{
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  webEvidence?: CapabilityRuntimePorts['webEvidence']
   log?: CapabilityRuntimePorts['log']
 }>
 
@@ -159,7 +160,8 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
     listItems: intelligence?.listItems ?? (() => []),
     listRevisions: intelligence?.listRevisions ?? (() => []),
     ...(intelligence?.listLatestNewsSentiment === undefined ? {} : { latestNewsSentiment: intelligence.listLatestNewsSentiment }),
-    ...(readItem === undefined ? {} : { readItem })
+    ...(readItem === undefined ? {} : { readItem }),
+    ...(ports.webEvidence === undefined ? {} : { webEvidence: ports.webEvidence })
   }
   return {
     now: ports.now,
