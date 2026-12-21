@@ -3,7 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { marketStateWorkLogContentOfRun } from '@capabilities/market-watch'
-import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { migrateAnalysisSchema } from '@platform/ai/analysis-run/store/migration'
+import { marketAnalysisStoragePolicy } from '@platform/ai/analysis-run/store/marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 
 const T0 = '2026-12-11T05:00:00.000Z'
@@ -11,7 +12,7 @@ const T1 = '2026-12-11T05:01:00.000Z'
 
 function seed(runInput: Readonly<{ id: string; moduleId: string | null; triggerKey: string }>): DatabaseSync {
   const sqlite = createMarketAnalysisSqlite(':memory:')
-  createMarketAnalysisRepository({ storage: sqlite }) // 建仓储会跑迁移：表齐了才插得进夹具。
+  migrateAnalysisSchema(sqlite.database, marketAnalysisStoragePolicy.schemaVersion) // 跑迁移：表齐了才插得进夹具。
   const database = sqlite.database
   database.prepare(`insert into mi_analysis_event_groups
     (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
