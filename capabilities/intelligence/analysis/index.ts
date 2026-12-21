@@ -86,6 +86,8 @@ export {
   type NewsSentimentSnapshotWebEvidence
 } from './newsSentimentSnapshot'
 export { buildNewsWorkRecord } from './newsWorkRecord'
+export * from '../public-query/intelligenceReadPort'
+export * from '../public-query/intelligenceReadPorts'
 export { anchorsOf, noteDetachedAnswer } from './newsRoundDetachedNote'
 export { newsReadingLabelOf } from './newsReadingLabel'
 export {

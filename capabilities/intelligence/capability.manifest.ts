@@ -36,6 +36,15 @@ import type {
 } from '@platform/capability-registry/types'
 import { intelligenceSourceEntries } from './sources/entries'
 import { intelligenceNotificationEvents } from './notifications/events'
+import {
+  INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
+  INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
+  INTELLIGENCE_REEVALUATE_CLUSTERS_JOB,
+  INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB,
+  INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
+  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
+  SQUARE_HOT_TOPICS_JOB_ID
+} from './jobs/jobIds'
 export { intelligenceNotificationEvents } from './notifications/events'
 import {
   INTELLIGENCE_MONKEY_AGENT_ID, intelligenceAgentDeclarations, type IntelligenceAgentDeclaration
@@ -68,15 +77,19 @@ export type IntelligenceCapabilityManifest = Readonly<{
   entrypoints: readonly CapabilityEntrypointDeclaration[]
   /** 渲染层卡片；component 是包内相对路径（相对能力包根目录）。 */
   cards: readonly Readonly<{ id: string; component: string }>[]
+  jobs?: readonly Readonly<{ id: string }>[]
+  readPorts?: Readonly<{ module: string; export: string }>
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
   /** 能力分析钩子槽位贡献（第 2 类；`analysis/hooks.ts`）。 */
   analysis?: CapabilityAnalysisDeclaration
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureIntelligenceRuntime' }) }),
   id: 'intelligence',
-  version: 8,
+  version: 9,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze([
     'briefing', 'market-open', 'sentiment', 'funds-ledger', 'derivatives', 'market-watch', 'event-watch'
@@ -108,7 +121,12 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
       tool: Object.freeze({ module: './tools/squareHotTopicsTool.ts', export: 'squareHotTopicsTool' }),
       handler: Object.freeze({ module: './square-hot-topics/squareHotTopicsTool.ts', export: 'handleGetSquareHotTopics' })
     }),
-    Object.freeze({ id: 'explain_figure', access: 'public' as const }),
+    Object.freeze({
+      id: 'explain_figure',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/explainFigure.ts', export: 'explainFigureTool' }),
+      handler: Object.freeze({ module: './tools/explainFigure.ts', export: 'handleExplainFigure' })
+    }),
     Object.freeze({ id: 'get_daily_pulse', access: 'public' as const }),
     Object.freeze({ id: 'get_evidence_excerpt', access: 'public' as const }),
     Object.freeze({ id: 'get_intelligence_timeline', access: 'public' as const }),
@@ -137,7 +155,20 @@ export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Ob
   ]),
   cards: Object.freeze([
     Object.freeze({ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' })
-  ])
+  ]),
+  jobs: Object.freeze([
+    Object.freeze({ id: SQUARE_HOT_TOPICS_JOB_ID }),
+    Object.freeze({ id: INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB }),
+    Object.freeze({ id: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB }),
+    Object.freeze({ id: INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB }),
+    Object.freeze({ id: INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB }),
+    Object.freeze({ id: INTELLIGENCE_REEVALUATE_CLUSTERS_JOB }),
+    Object.freeze({ id: INTELLIGENCE_REEVALUATE_SENTIMENT_SCOPES_JOB })
+  ]),
+  readPorts: Object.freeze({
+    module: './public-query/intelligenceReadPorts.ts',
+    export: 'intelligenceReadPorts'
+  })
 })
 
 export { intelligenceAgentRoles } from './agents/roles'
