@@ -94,7 +94,8 @@
 ### `application/`
 
 - `macroSourceHealth.ts`：源新鲜度口径——`DEFAULT_SOURCE_FRESHNESS_MS`（6 小时）、
-  `resolveMacroFreshnessWindowMs`、`isSourceStaleAsOf`、`readMacroReleaseCadence`。
+  `resolveMacroFreshnessWindowMs`、`isSourceStaleAsOf`、`readMacroReleaseCadence`（+ `.test.ts`，
+  用本包 `sources/entries.ts` 的源项断言窗口、覆盖与发布节奏）。
 - `coreIndicatorSourcePreferenceKey.ts`：核心指标「指标 × 源」偏好键（`metricKey` + `providerId`）。
 - `coreIndicatorSourcePrefsStore.ts`（+ `.test.ts`）：核心指标源偏好的 JSON 存储（创建、读、写）与
   `enabledValueSources` 派生。
@@ -235,6 +236,8 @@
 - `skills/macro-event-analysis/SKILL.md`：辰龙「宏观发布」技能本体；产品 `contracts/agentSkills.ts` 的
   `module` 已指向 `@capabilities/macro-research/skills/macro-event-analysis`，打包条目见
   `electron-builder.yml`。
+- `skills/macro-event-analysis/macroEventAnalysisSkill.test.ts`：技能正文的结构、硬规则、取数顺序与
+  「只点名本包 agent 声明的工具」守卫（不再经产品角色目录）。
 
 ### `i18n/`
 
@@ -346,8 +349,9 @@
   （`0e69f6607`、`cb2764b10` 等）；消费方已改从 `@capabilities/macro-research` 或 `/ui` 直接 import。
   产品侧只剩装配接线与集成测试：`jobs/manualDailyMacro.test.ts`、`jobs/manualMacroRead.test.ts`、
   `service/intelligence/public-query/policyPathFactProjection.test.ts`、`macroReserveWiring.test.ts`、
-  `analysis-runtime/analysisDragonWork.test.ts`、`macroEventAnalysisSkill.test.ts`、
-  `application/macroSourceHealth.test.ts`、`store/workLogDragonWiring.test.ts`。
+  `analysis-runtime/analysisDragonWork.test.ts`、`store/workLogDragonWiring.test.ts`。
+  （`analysis-runtime/macroEventAnalysisSkill.test.ts` 与 `application/macroSourceHealth.test.ts`
+  已迁回本包；前者改为对照本包 manifest 的工具声明。）
 - **产品接线/适配壳（保留，不是转发壳）**：
   - `desktop/pages/intelligence/macroIndicatorDrawerSlots.ts`：按 `MacroIndicatorDrawerSlots` 收拢产品组件/hook/
     服务/文案的适配对象（含对整张日历文案的三个组件/hook 薄包装与编译期结构一致性核对），挂载位传给抽屉；

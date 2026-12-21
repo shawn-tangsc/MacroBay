@@ -3,8 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { agentRoleOf } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
+import { macroResearchCapabilityManifest } from '../../capability.manifest'
 
 /**
  * 辰龙（宏观发布）的 skill v2（用户 2026-12-06 20:5x：「辰龙 agent 要是一个合格的宏观分析师」）。
@@ -15,7 +14,7 @@ import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } fro
  *
  * 下面每条都是可判的：改坏一处就红。
  */
-const SKILL = readFileSync(join(import.meta.dirname, '../../../capabilities/macro-research/skills/macro-event-analysis/SKILL.md'), 'utf8')
+const SKILL = readFileSync(join(import.meta.dirname, 'SKILL.md'), 'utf8')
 
 /**
  * 这一场发布的**四段叙述顺序**（`3c261f884` 改的口径：这场发布 / 关键变量 / 传导与定价 / 情景与动作）。
@@ -81,18 +80,17 @@ describe('辰龙 skill 的结构', () => {
 })
 
 describe('辰龙 skill v2 的取数与边界', () => {
-  const READ_TOOL_IDS: ReadonlySet<string> = new Set(
-    intelligenceAgentCapabilities.filter(capability => capability.kind === 'read').map(capability => capability.id)
+  const declaredTools: ReadonlySet<string> = new Set(
+    macroResearchCapabilityManifest.agents.flatMap(agent => agent.tools ?? [])
   )
 
-  it('only names tools that exist, and only the six this agent really has', () => {
+  it('only names tools that exist, and only the ones this agent declares', () => {
     const named = [...SKILL.matchAll(/`((?:get|query|explain)_[a-z_]+)`/gu)].map(match => match[1]!)
     expect(named.length).toBeGreaterThan(0)
     for (const name of new Set(named)) {
-      expect(READ_TOOL_IDS.has(name), `skill 里点了不存在的工具：${name}`).toBe(true)
+      expect(declaredTools.has(name), `skill 里点了未声明/不存在的工具：${name}`).toBe(true)
     }
-    const role = agentRoleOf('zodiac-dragon')
-    expect([...new Set(named)].sort()).toEqual([...role.tools].sort())
+    expect([...new Set(named)].sort()).toEqual([...declaredTools].sort())
   })
 
   /**
