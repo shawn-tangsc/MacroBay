@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail as PlatformWorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
+import type { MarketStateDetail } from '@capabilities/market-watch'
 import { marketStateDetailContent } from '@capabilities/market-watch/ui'
+
+type WorkLogDetail = PlatformWorkLogDetail & Readonly<{ marketStateDetail?: MarketStateDetail }>
 
 /**
  * 殿详情「子鼠 · 市场状态」的内容（用户 2026-12-12 点头的原型）。
