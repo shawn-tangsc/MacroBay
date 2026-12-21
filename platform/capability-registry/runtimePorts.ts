@@ -15,9 +15,24 @@ import type { AnalysisOrchestratorRepository } from '@platform/ai/analysis-run/r
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'
 import type { WorkLogStoreCore } from '@platform/agent-hall/store/workLogStoreCore'
+import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
+import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
 
 export type CapabilityReadPortLookup = Readonly<{
   get<T = unknown>(capabilityId: string): T | undefined
+}>
+
+/** 平台搜索口（宿主 `webSearchService` 的只读面）：只留能力实际用到的两格。 */
+export type CapabilityWebSearchPort = Readonly<{
+  searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
+  isWebSearchProviderReady?: () => Promise<boolean>
+}>
+
+/** 冻结前联网取证口（平台按搜索口构造；不注入＝不做这一步，不假成功）。 */
+export type CapabilityWebEvidencePort = Readonly<{
+  lookup: WebEvidenceLookup
+  now: () => string
+  timeoutMs?: number
 }>
 
 /**
@@ -62,7 +77,9 @@ export type CapabilityRuntimePorts = Readonly<{
   getTimeZone: () => string
   getProviderState: () => Promise<ProviderState>
   secretVault?: SecretVault
-  webSearch?: unknown
+  webSearch?: CapabilityWebSearchPort
+  /** 冻结前联网取证；平台用 `webSearch.searchWeb` 构造适配，缺省＝未接取证。 */
+  webEvidence?: CapabilityWebEvidencePort
   readPlatformPage?: (url: string, opts?: unknown) => Promise<unknown>
   capturePoster?: (input: unknown) => Promise<unknown>
   structuredModelInvocation: StructuredModelInvocationService

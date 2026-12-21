@@ -8,6 +8,7 @@ import type { CapabilityRuntimePorts } from '@platform/capability-registry/runti
 import { randomUUID } from 'node:crypto'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { createDeferredAnalysisRepository, createDeferredWorkLog } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
+import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
 import { createManagedWorkerRuntime } from '@platform/jobs'
 
 export type DesktopCapabilityRuntimePortsInput = Readonly<{
@@ -29,6 +30,7 @@ export type DesktopCapabilityRuntimePortsInput = Readonly<{
   getProviderState: CapabilityRuntimePorts['getProviderState']
   secretVault?: CapabilityRuntimePorts['secretVault']
   webSearch?: CapabilityRuntimePorts['webSearch']
+  webEvidence?: CapabilityRuntimePorts['webEvidence']
   readPlatformPage?: unknown
   capturePoster?: unknown
   structuredModelInvocation?: CapabilityRuntimePorts['structuredModelInvocation']
@@ -44,6 +46,15 @@ export function createDesktopCapabilityRuntimePorts(
   const structuredModelInvocation = input.structuredModelInvocation ?? createStructuredModelInvocationService({
     getProviderState: input.getProviderState,
     fetch: input.platformFetch
+  })
+  const webEvidence = input.webEvidence ?? (input.webSearch?.searchWeb === undefined ? undefined : {
+    lookup: createAnalysisWebEvidenceLookup({
+      searchWeb: input.webSearch.searchWeb,
+      ...(input.webSearch.isWebSearchProviderReady === undefined
+        ? {}
+        : { isProviderReady: input.webSearch.isWebSearchProviderReady })
+    }),
+    now: input.now
   })
   const ports = {
     productId: input.productId,
@@ -64,6 +75,7 @@ export function createDesktopCapabilityRuntimePorts(
     getProviderState: input.getProviderState,
     ...(input.secretVault === undefined ? {} : { secretVault: input.secretVault }),
     ...(input.webSearch === undefined ? {} : { webSearch: input.webSearch }),
+    ...(webEvidence === undefined ? {} : { webEvidence }),
     ...(input.readPlatformPage === undefined ? {} : { readPlatformPage: input.readPlatformPage as CapabilityRuntimePorts['readPlatformPage'] }),
     ...(input.capturePoster === undefined ? {} : { capturePoster: input.capturePoster as CapabilityRuntimePorts['capturePoster'] }),
     structuredModelInvocation,

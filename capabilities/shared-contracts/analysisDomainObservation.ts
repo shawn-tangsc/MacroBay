@@ -5,6 +5,7 @@
  * 资金、情绪）以及产品上下文装配都读同一份。定义只在这里有一处；原路径只做兼容转出。
  */
 import type { AnalysisFreshness } from '@platform/ai/analysis-run/contracts/analysisOutput'
+import type { AgentEvidenceRef, AgentFact } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 
 export const MARKET_ANALYSIS_QUERY_STATES = Object.freeze([
   'available',
@@ -17,6 +18,43 @@ export const MARKET_ANALYSIS_QUERY_STATES = Object.freeze([
 
 export type MarketAnalysisQueryState = typeof MARKET_ANALYSIS_QUERY_STATES[number]
 export type AnalysisDomain = 'macro' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
+
+/**
+ * 一次跨域投影的累加器：event-watch 自己不能 import 依赖它的四个域（会成环），
+ * 由各能力在自己的 readPorts 上暴露 `projectAnalysisContext`，event-watch 经 `readPorts.get(id)` 逐个调用。
+ */
+export type AnalysisContextProjectionInput<TDomain extends string = AnalysisDomain> = Readonly<{
+  asOf: string
+  facts: AgentFact<TDomain>[]
+  evidenceRefs: Map<string, AgentEvidenceRef>
+  caveats: Set<string>
+  observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
+}>
+
+/** 一个能力把自己的读数并入分析上下文的公开投影（注册在能力 readPorts 的 `projectAnalysisContext`）。 */
+export type AnalysisContextProjection = (input: AnalysisContextProjectionInput) => Promise<void> | void
+
+/** 反向依赖 event-watch 的四个域：它们各自在 readPorts 上挂 `projectAnalysisContext`。 */
+export const ANALYSIS_CONTEXT_DOMAIN_CAPABILITIES = Object.freeze([
+  'market-watch',
+  'derivatives',
+  'funds-ledger',
+  'sentiment'
+] as const)
+
+/**
+ * event-watch 经统一端口组装「其余四域」投影：逐个取 `readPorts.get(id).projectAnalysisContext`，
+ * 有就调、没挂就不调（不 import 能力根入口，避免与 dependsOn 成环）。平台端口不承载领域回调。
+ */
+export async function projectAnalysisContextFromReadPorts(
+  readPorts: Readonly<{ get<T = unknown>(capabilityId: string): T | undefined }>,
+  input: AnalysisContextProjectionInput
+): Promise<void> {
+  for (const capabilityId of ANALYSIS_CONTEXT_DOMAIN_CAPABILITIES) {
+    const projection = readPorts.get<Readonly<{ projectAnalysisContext?: AnalysisContextProjection }>>(capabilityId)?.projectAnalysisContext
+    if (projection !== undefined) await projection(input)
+  }
+}
 
 /** One domain's runtime read state: what the queries answered, and how many facts came back. */
 export type MarketAnalysisDomainObservation = Readonly<{
