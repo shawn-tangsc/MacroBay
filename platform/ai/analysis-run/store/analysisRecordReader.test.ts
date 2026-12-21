@@ -26,7 +26,7 @@ function createTestRepository(input: Readonly<{ filePath: string } | { storage: 
       adapter: {} as never,
       parse: () => null,
       json: () => null,
-      mostSevereSkipped: (queued) => queued
+      mostSevereSkipped: (queued: never) => queued
     } as never,
     rewriteRefusedError: () => new Error('signal-ledger-rewrite-refused'),
     triggerPolicy: {
@@ -84,7 +84,7 @@ function snapshot(id = 'mi-es-1', eventGroupId = 'mi-eg-1'): EvidenceSnapshot {
 }
 
 function run(id: string, analysisKind: AnalysisKind, idempotencyKey: string, queuedAt = asOf,
-  eventGroupId = 'mi-eg-1', snapshotId = 'mi-es-1'): AnalysisRun {
+  eventGroupId = 'mi-eg-1', snapshotId = 'mi-es-1'): AnalysisRun<AnalysisKind> {
   return {
     id, schemaVersion: 1, analysisKind, eventGroupId, snapshotId,
     snapshotHash: snapshot(snapshotId, eventGroupId).snapshotHash, analysisPhase: 'initial', triggerKey: `${analysisKind}.manual`,
@@ -124,7 +124,7 @@ function seed(repository: MarketAnalysisRepository): void {
   repository.appendSnapshot(snapshot())
 }
 
-function publish(repository: MarketAnalysisRepository, value: AnalysisRun): void {
+function publish(repository: MarketAnalysisRepository, value: AnalysisRun<AnalysisKind>): void {
   expect(repository.claimRun(value.id, later)).toBe(true)
   const record = summary(`mi-as-${value.id}`, value.id, value.analysisKind)
   repository.commitSuccessfulAnalysis({ runId: value.id, summary: record, predictions: [], timeline: timeline(record.id, value.id) })
