@@ -124,9 +124,9 @@ function seed(repository: MarketAnalysisRepository): void {
   repository.appendSnapshot(snapshot())
 }
 
-function publish(repository: MarketAnalysisRepository, value: AnalysisRun<AnalysisKind>): void {
+function publish(repository: MarketAnalysisRepository, value: AnalysisRun): void {
   expect(repository.claimRun(value.id, later)).toBe(true)
-  const record = summary(`mi-as-${value.id}`, value.id, value.analysisKind)
+  const record = summary(`mi-as-${value.id}`, value.id, value.analysisKind as AnalysisKind)
   repository.commitSuccessfulAnalysis({ runId: value.id, summary: record, predictions: [], timeline: timeline(record.id, value.id) })
 }
 
