@@ -11,7 +11,7 @@ import type { IntelligencePipeline } from '../../../application/intelligencePipe
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 import { appendAnalysisEventEvidence } from '@capabilities/intelligence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from '@capabilities/intelligence'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from '@platform/ai/analysis-run/evidence/webEvidence'

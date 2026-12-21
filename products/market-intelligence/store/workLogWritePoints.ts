@@ -11,7 +11,7 @@ import {
   type WorkLogRuleTriggerStatus,
   type WorkLogStatus
 } from '@platform/agent-hall/contracts/workLog'
-import type { ZodiacActorKey } from '../../../catalogs/zodiacActorKeys'
+import type { ZodiacActorKey } from '../catalogs/zodiacActorKeys'
 import type { WorkLogStore } from './workLogStore'
 import {
   briefingWriteDecision,
@@ -27,7 +27,7 @@ import {
   workLogSummaryOf
 } from '@capabilities/market-watch'
 import { titleKeyOf, workLogActorForTrigger } from '@platform/agent-hall/contracts/workLogActorResolution'
-import '../agent-hall/registerProductAgentHallPorts'
+import '../service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { withWorkLogActivity } from '@platform/agent-hall/runtime/workLogActivityWindow'
 import { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/workLogHelpers'
 import { hasWorkLogStatus, inheritedWorkLogObjectOf, nextWorkLogRevision } from '@platform/agent-hall/store/workLogWriteAux'

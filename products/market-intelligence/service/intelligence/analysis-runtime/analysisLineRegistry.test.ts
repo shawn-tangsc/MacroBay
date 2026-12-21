@@ -14,7 +14,7 @@ import { toSummaryParagraphs } from '@capabilities/intelligence'
 import { analysisConclusionPushPolicy } from '../notifications/analysisConclusionPush'
 import { sourceAgentIdOfRun } from './marketRuntimeLine'
 import { marketRuntimeLine } from './marketRuntimeLine'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 const asOf = '2026-09-25T08:30:00.000Z'
 const later = '2026-09-25T08:31:00.000Z'

@@ -8,7 +8,7 @@ import {
   OPEN_SENTIMENT_ACTION_KEY
 } from '../../../catalogs/notificationEventKeys'
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 import type { PipelineReadPort } from '@capabilities/intelligence'
 import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
 

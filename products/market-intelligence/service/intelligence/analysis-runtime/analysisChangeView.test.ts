@@ -14,7 +14,7 @@ import { marketAnalysisChangeViewFields } from '@platform/ai/analysis-run/read/m
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from '../analysisTimelineService'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 /**
  * 「本次变更」这一段：服务端投影的键集必须与渲染端允许的键集**集合相等**。

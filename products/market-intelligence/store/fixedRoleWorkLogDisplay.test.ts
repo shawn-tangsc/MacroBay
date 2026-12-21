@@ -19,8 +19,8 @@ import { resetHallRecordVerdictPortForTests } from '@platform/agent-hall/contrac
 import { resetWorkRecordRuntimeForTests } from '@platform/agent-hall/runtime/records'
 import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
-import { productTextKeys, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
+import { productTextKeys, resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
+import { ensureProductAgentHallPorts } from '../service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 
 const OLD_PRODUCT_KEYS = [

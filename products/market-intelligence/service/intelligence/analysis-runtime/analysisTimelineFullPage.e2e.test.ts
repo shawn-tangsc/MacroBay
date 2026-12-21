@@ -8,7 +8,7 @@ import { sanitizePage } from '../../../desktop/shared/ipc/marketAnalysisTimeline
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { createAnalysisRunService } from './analysisLines'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 const asOf = '2026-11-17T12:00:00.000Z'
 const group: EventGroup = {

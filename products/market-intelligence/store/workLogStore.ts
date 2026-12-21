@@ -10,11 +10,11 @@ import type {
   WorkLogCompletenessReport, WorkLogDetail as PlatformWorkLogDetail, WorkLogListItem, WorkLogPage
 } from '@platform/agent-hall/read/workLogShapes'
 import type { WorkLogActorStatus, WorkLogAppendedEntry, WorkLogEntryInput } from '@platform/agent-hall/contracts/workLog'
-import type { ZodiacActorKey } from '../../../catalogs/zodiacActorKeys'
-import { configureProductWorkLogDetailProjection, ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
+import type { ZodiacActorKey } from '../catalogs/zodiacActorKeys'
+import { configureProductWorkLogDetailProjection, ensureProductAgentHallPorts } from '../service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { newsAnalysisDetailOf } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
-import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
+import { productSourceCatalogReader } from '../service/intelligence/application/sourceRegistryPorts'
+import { analysisModelVocabulary } from '../service/intelligence/analysis-runtime/analysisModelVocabulary'
 import { triggerRuleNames } from '@capabilities/market-watch/browser'
 
 /**
@@ -27,7 +27,7 @@ import { triggerRuleNames } from '@capabilities/market-watch/browser'
  */
 
 export { createWorkLogSchema } from '@platform/agent-hall/store/workLogSchema'
-export { WORK_LOG_BODY_RETENTION_DAYS } from '../agent-hall/registerProductAgentHallPorts'
+export { WORK_LOG_BODY_RETENTION_DAYS } from '../service/intelligence/agent-hall/registerProductAgentHallPorts'
 
 export type WorkLogStoreOptions = Readonly<{
   newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined

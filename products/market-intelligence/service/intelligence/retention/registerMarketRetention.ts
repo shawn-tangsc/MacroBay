@@ -16,7 +16,7 @@ import { analysisIoCutoffs, logAnalysisIoRetention } from '@platform/ai/analysis
 import { analysisTriggerLedgerCutoffIso } from '@platform/ai/analysis-run/retention/analysisTriggerLedgerRetention'
 import { predictionLedgerCutoffIso } from '@platform/ai/analysis-run/retention/predictionLedgerRetention'
 import { createNewsSentimentRetentionTarget } from '@capabilities/intelligence'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 export type RetentionStoreId = keyof typeof marketHistoryRetentionPolicy.stores
 

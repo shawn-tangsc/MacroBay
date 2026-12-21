@@ -11,7 +11,7 @@ import { createAddGroupMembersTool } from '@platform/desktop/main/mcp/tools/addG
 import { createAskBotPlatformTool } from '@platform/desktop/main/mcp/tools/askBotPlatformTool'
 import { createReportFinishedTool } from '@platform/desktop/main/mcp/tools/reportFinishedTool'
 
-import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
+import { createWorkLogStore, type WorkLogStore } from '../../../store/workLogStore'
 import { createGroupWithProbes } from '@platform/ai/agent/capabilities/group'
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 
-import { createWorkLogStore } from '../store/workLogStore'
+import { createWorkLogStore } from '../../../store/workLogStore'
 import {
   createGroupTaskMonitorWorkLogPorts,
   type GroupTaskMonitorWorkLogPorts

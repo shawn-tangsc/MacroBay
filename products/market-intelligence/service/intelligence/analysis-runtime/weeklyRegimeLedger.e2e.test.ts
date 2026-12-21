@@ -6,7 +6,7 @@ import { createAnalysisRunService } from './analysisLines'
 import { createPredictionVerificationService } from '@capabilities/market-watch'
 import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
 import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 /**
  * 判断台账端到端（需求稿 185 / 方案 186 §§1–4）：造周档 → 到期 `verifyDue` → verifications 与 ledger

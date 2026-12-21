@@ -16,7 +16,7 @@ import { resetAgentHallCopyPortForTests } from '@platform/agent-hall/contracts/c
 import { resetAgentDirectoryForTests } from '@platform/agent-hall/contracts/actorDirectory'
 
 import { ensureProductAgentHallPorts } from './registerProductAgentHallPorts'
-import { createWorkLogStore } from '../store/workLogStore'
+import { createWorkLogStore } from '../../../store/workLogStore'
 
 /**
  * C3/C8：殿显示与写校验的名册都来自能力注册表（期望的 lead / capability 集合从生成注册表的

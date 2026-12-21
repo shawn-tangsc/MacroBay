@@ -9,7 +9,7 @@ import { marketAnalysisPredictionViewFields } from '@platform/ai/analysis-run/re
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from '../analysisTimelineService'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 /**
  * 预测读口：服务端投给渲染层的键集，必须与渲染端精确键集**集合相等**。

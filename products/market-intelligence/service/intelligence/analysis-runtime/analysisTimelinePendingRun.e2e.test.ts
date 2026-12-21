@@ -6,7 +6,7 @@ import type { AnalysisSummary, EvidenceSnapshot, EventGroup, TimelineEntry } fro
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { createAnalysisRunService } from './analysisLines'
-import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 
 /**
  * 判据（用户 2026-11-17）：排一次运行 → 打开时间轴**立刻**看到「正在解析」那一条；

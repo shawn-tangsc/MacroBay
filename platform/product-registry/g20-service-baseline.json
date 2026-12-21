@@ -26,9 +26,6 @@
     "products/market-intelligence/service/intelligence/jobs/analysisRunEnqueue.ts",
     "products/market-intelligence/service/intelligence/jobs/analysisRuntimeChangeResolver.ts",
     "products/market-intelligence/service/intelligence/jobs/analysisRuntimePayload.ts",
-    "products/market-intelligence/service/intelligence/notifications/analysisConclusionPushTriggerCopy.ts",
-    "products/market-intelligence/service/intelligence/store/marketAnalysisRepository.ts",
-    "products/market-intelligence/service/intelligence/store/workLogStore.ts",
-    "products/market-intelligence/service/intelligence/store/workLogWritePoints.ts"
+    "products/market-intelligence/service/intelligence/notifications/analysisConclusionPushTriggerCopy.ts"
   ]
 }

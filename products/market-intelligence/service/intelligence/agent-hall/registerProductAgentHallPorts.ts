@@ -31,7 +31,7 @@ import { analysisConclusionRetentionPolicy } from '@platform/ai/analysis-run/ret
 import { marketStateDetailOf } from '@capabilities/market-watch'
 import { sessionSlotCatchUpOf } from '@capabilities/market-open'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
-import type { WorkLogStore } from '../store/workLogStore'
+import type { WorkLogStore } from '../../../store/workLogStore'
 import { resolveProductOrSentimentTextKey, resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { configureHallStreamTextResolvers } from '@platform/agent-hall/runtime/workLogStreamLine'
 import { createHallRecordVerdictPort } from './hallVerdict'

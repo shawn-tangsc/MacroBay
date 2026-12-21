@@ -12,7 +12,7 @@ import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/f
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
 import { projectMacroCalendar } from '../public-query/marketAnalysisContextProjection'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
-import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 import { readAnalysisRunRawOutput } from '@platform/ai/analysis-run/store/rawOutput'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 
