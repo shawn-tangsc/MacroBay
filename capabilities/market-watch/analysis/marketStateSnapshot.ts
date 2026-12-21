@@ -1,6 +1,5 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AgentEvidenceRef, EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
-import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { fact, mergeDomainObservation, observation, type AnalysisDomain, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import {
@@ -37,6 +36,8 @@ import { configureMarketWatchReadPortLookup } from '../public-query/marketWatchR
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
 import { queryMarketDivergenceFromReadPorts } from '../public-query/divergenceReadPortQuery'
 import { setMarketDivergenceToolReader } from '../tools/marketDivergenceTool'
+import { wireCrossAssetFromRuntimePorts, type CrossAssetCapabilityPorts } from '../cross-asset/crossAssetWiring'
+import { configureMarketWatchSignalProducers } from '../signals/marketWatchSignalProducers'
 
 /**
  * 市场状态快照的读口装配（§4.1.14 裁定 C：本能力 + dependsOn 公开入口）。
@@ -79,18 +80,11 @@ export type EventWatchCalendarReadPort = Readonly<{
 }>
 
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
-export type MarketStatePlatformPorts = Readonly<{
-  productId?: CapabilityRuntimePorts['productId']
-  now: CapabilityRuntimePorts['now']
-  newId?: CapabilityRuntimePorts['newId']
-  readPorts?: CapabilityRuntimePorts['readPorts']
-  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
-  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
-  log?: CapabilityRuntimePorts['log']
-}>
+export type MarketStatePlatformPorts = CrossAssetCapabilityPorts
 
 let configuredRuntime: MarketStateAnalysisPorts | undefined
 let configuredPlatformRuntime: MarketStateAnalysisPorts | undefined
+let configuredDispose: (() => void) | undefined
 
 function calendarReadOf(ports: MarketStatePlatformPorts): MarketStateReadPorts['queryMarketCalendarMonth'] {
   const eventWatch = ports.readPorts?.get<EventWatchCalendarReadPort>('event-watch')
@@ -107,16 +101,36 @@ function calendarReadOf(ports: MarketStatePlatformPorts): MarketStateReadPorts['
  * 市场 / 背离读口尚未并入 configure（缺的端口见 README「统一端口缺字段」），这里先 fail-closed。
  */
 export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | undefined): void {
+  configuredDispose?.()
+  configuredDispose = undefined
   if (ports === undefined) {
     configuredPlatformRuntime = undefined
     configuredRuntime = undefined
     configureMarketWatchReadPortLookup(undefined)
     configureMarketWatchRetentionStores(undefined)
+    configureMarketWatchSignalProducers(undefined)
     setMarketDivergenceToolReader(undefined)
     resetMarketWatchIpcRegistration()
     return
   }
   const newId = ports.newId
+  // 先登记 IPC（配置了统一 ipc 时），wireCrossAsset 之后不会再重复注册 cross-asset 8 条。
+  registerMarketWatchIpcHandlers({
+    register: ports.ipc.register,
+    productId: ports.productId ?? MARKET_WATCH_PRODUCT_ID,
+    reads: () => configuredMarketWatchReads(),
+    readPorts: ports.readPorts
+  })
+  let wired: ReturnType<typeof wireCrossAssetFromRuntimePorts>
+  try {
+    wired = wireCrossAssetFromRuntimePorts(ports)
+  } catch (error) {
+    resetMarketWatchIpcRegistration()
+    throw error
+  }
+  configuredDispose = wired.dispose
+  configuredRuntime = undefined
+  const readPorts = ports.readPorts
   configuredPlatformRuntime = {
     now: ports.now,
     idFactory: newId === undefined
@@ -125,27 +139,17 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     policyVersion: MARKET_WATCH_ANALYSIS_POLICY_VERSION,
     reads: {
-      queryCrossAssetSnapshot: async () => undefined,
-      getCrossAssetQueryFailure: () => 'not-wired',
-      queryMacroMarketSnapshot: () => undefined,
-      queryMarketCalendarMonth: calendarReadOf(ports)
+      queryCrossAssetSnapshot: wired.queryCrossAssetSnapshot,
+      getCrossAssetQueryFailure: wired.getCrossAssetQueryFailure,
+      queryMacroMarketSnapshot: () => wired.macroMarketSnapshot.snapshot(),
+      queryMarketCalendarMonth: calendarReadOf(ports),
+      queryMarketDivergence: input => queryMarketDivergenceFromReadPorts(readPorts, input),
+      dashboardFeedStatus: wired.dashboardFeedStatus
     }
   }
-  configureMarketWatchReadPortLookup(ports.readPorts)
-  if (ports.readPorts === undefined) {
-    setMarketDivergenceToolReader(undefined)
-  } else {
-    const readPorts = ports.readPorts
-    setMarketDivergenceToolReader(input => queryMarketDivergenceFromReadPorts(readPorts, input as Readonly<{ asOf: string }>))
-  }
-  if (ports.ipc !== undefined) {
-    registerMarketWatchIpcHandlers({
-      register: ports.ipc.register,
-      productId: ports.productId ?? MARKET_WATCH_PRODUCT_ID,
-      reads: () => configuredMarketWatchReads(),
-      ...(ports.readPorts === undefined ? {} : { readPorts: ports.readPorts })
-    })
-  }
+  configureMarketWatchReadPortLookup(readPorts)
+  configureMarketWatchSignalProducers(wired.signalProducers)
+  setMarketDivergenceToolReader(input => queryMarketDivergenceFromReadPorts(readPorts, input as Readonly<{ asOf: string }>))
 }
 
 /**

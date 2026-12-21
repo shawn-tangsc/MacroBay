@@ -47,9 +47,21 @@
 
 ## 统一端口（§4.1.20.6）与缺字段
 
-`configureMarketWatchRuntime(ports)` 收统一 `CapabilityRuntimePorts` 的窄口（`now` / `readPorts` /
-`analysisRepository` / `log`）：跨能力日历经 `ports.readPorts.get('event-watch')` 在调用时取；
-`marketWatchReadPorts` 作为本包 `readPorts` 导出，供别的能力 `ports.readPorts.get('market-watch')`。
+`configureMarketWatchRuntime(ports)` 只收统一 `CapabilityRuntimePorts` 的窄口，靠统一端口自建整套运行时：
+
+- 平台字段走 `ports.*`：`productId` / `dataDir` / `now` / `newId` / `jobRuntime` / `platformFetch` /
+  `getNetworkSettings` / `createPlatformWebSocket` / `getTimeZone` / `ipc.register` / `notifications.submit` /
+  `analysisRepository` / `analysisCommands?.requestGroupCorrection` / `log`；
+- 跨能力读口只走 `ports.readPorts.get(...)`：`data-sources`（源档案 / 凭据 / 请求治理队列）、
+  `briefing`（`installBriefBackfill`）、`event-watch`（日历月查询）；`marketWatchReadPorts` 作为本包
+  `readPorts` 导出，供别的能力经 `ports.readPorts.get('market-watch')` 取（含 `queryModuleSignals`
+  与 `retentionStores`）；
+- 自建：`macro-market.sqlite` store / runtime / live / snapshot / dashboard 来源状态；cross-asset store /
+  index runtime / snapshot query / runtime 与 IPC 晚绑定状态；模块信号 producer 登记表；
+  `market-state-regime.sqlite`（判读确认态）；保留期 store 目标；
+- `ports.ipc.register` 自注册 manifest 11 条 IPC；周档与判读变化的账本读口走
+  `ports.analysisRepository`，按组纠偏走 `ports.analysisCommands`（缺省时具名 fail-closed）。
+
 产品旧读口接线暂经 `configureMarketWatchAnalysisPorts` 过渡，统一装配切走后删除。
 
 - **IPC 自注册**：`configureMarketWatchRuntime` 收到 `ports.ipc` 时经 `ports.ipc.register` 注册
@@ -61,20 +73,9 @@
   `skipReasons.crossAsset = 'cross-asset-store-unavailable'`（`macro` 缺席记 `store-unavailable`），
   调用方在 `retain-market-history` 作业执行/启动时调用，不在 configure 时求值。
 
-crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（平台字段取
-`CapabilityRuntimePorts`）；产品 bootstrap 目前仍调旧的 `wireCrossAsset` 过渡壳。源档案、凭据与
-请求治理队列经 `readPorts.get('data-sources')` 取（data-sources 读口提供 `crossAssetProfiles`、
-`sourceCredentials`、`requestGovernanceQueue`）。以下字段尚未进入统一端口，迁移时按 owner 补齐后
-删 `services` 过渡块：
-
-- **平台 AR**：`marketAnalysisRuntime.database` 与 `repository.latestQueuedReadingScenarioIndex` /
-  `requestGroupCorrection` / `setCrossAssetQuery`，以及模块信号 producer 登记口
-  （`addModuleSignalProducer` / `setCrossAssetQuery`）；
-- **平台**：`newId` / `idFactory`（当前快照 id 由能力自生）；平台 AR 保留期 job 的跨站登记
-  （`registerMarketRetention`，按设计归 data-sources configure + 平台 AR）。
-
-`installBriefBackfill` 已由 briefing 的 `readPorts` 提供（`readPorts.get('briefing')` 取，不 import
-briefing 实现）；生成物 `capabilityReadPorts.ts` 由殿开发重生成后生效。
+crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（只收统一端口，无 `services` 过渡块）；
+产品 bootstrap 的旧 `wireCrossAsset` 过渡壳等殿开发切 `platformCapabilities` 时删。
+`capabilities/generated/capabilityReadPorts.ts` 的读口条目由生成器产出（殿开发重生成后生效）。
 
 ## 目录与关键文件
 

@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
+import { marketWatchReadPorts } from '../public-query/marketWatchReadPorts'
 import {
   buildMarketStateSnapshot,
   configureMarketWatchAnalysisPorts,
@@ -11,7 +15,52 @@ import {
   type MarketStateAnalysisPorts
 } from './marketStateSnapshot'
 
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
+
 const AS_OF = '2026-12-20T00:00:00.000Z'
+
+function unifiedPorts(dataDir: string, onCalendar: (input: unknown) => unknown): CapabilityRuntimePorts {
+  const jobRuntime = new Proxy(
+    { listSchedules: () => [], listRuns: () => [] },
+    { get: (target, key) => (target as Record<string, unknown>)[key as string] ?? vi.fn(async () => undefined) }
+  )
+  return {
+    productId: 'market-intelligence',
+    dataDir,
+    now: () => AS_OF,
+    newId: () => 'id-1',
+    jobRuntime,
+    platformFetch: async () => { throw new Error('offline-in-test') },
+    getNetworkSettings: async () => ({}),
+    getTimeZone: () => 'UTC',
+    ipc: { register: () => undefined },
+    notifications: { submit: async () => ({ accepted: true }) },
+    readPorts: {
+      get: (capabilityId: string) => {
+        if (capabilityId === 'event-watch') return { queryMarketCalendarMonth: onCalendar }
+        if (capabilityId === 'data-sources') {
+          return {
+            crossAssetProfiles: {
+              getProfile: async () => undefined,
+              resolveProfile: async (sourceId: string) => ({ sourceId, enabled: false, credentialRef: null })
+            },
+            sourceCredentials: { getByRef: async () => null },
+            requestGovernanceQueue: { enqueue: async () => undefined, close: () => undefined }
+          }
+        }
+        if (capabilityId === 'briefing') return { installBriefBackfill: () => undefined }
+        return undefined
+      }
+    },
+    analysisRepository: {
+      getEventGroup: () => undefined,
+      listRuns: () => [],
+      listEventGroups: () => [],
+      appendEventGroup: () => undefined,
+      latestQueuedReadingScenarioIndex: () => undefined
+    } as never
+  } as unknown as CapabilityRuntimePorts
+}
 
 function run(): AnalysisRun {
   return {
@@ -62,28 +111,27 @@ afterEach(() => configureMarketWatchRuntime(undefined))
 describe('buildMarketStateSnapshot', () => {
   it('accepts unified CapabilityRuntimePorts and reads the calendar through ports.readPorts', async () => {
     const calls: unknown[] = []
-    const ports = {
-      now: () => AS_OF,
-      readPorts: {
-        get: (capabilityId: string) => capabilityId === 'event-watch'
-          ? {
-              queryMarketCalendarMonth: (input: unknown) => {
-                calls.push(input)
-                return { state: 'unavailable', failureCode: 'query-unavailable' }
-              }
-            }
-          : undefined
-      }
-    } as unknown as CapabilityRuntimePorts
+    const dataDir = mkdtempSync(join(tmpdir(), 'mw-unified-snapshot-'))
+    try {
+      const ports = unifiedPorts(dataDir, (input: unknown) => {
+        calls.push(input)
+        return { state: 'unavailable', failureCode: 'query-unavailable' }
+      })
+      configureMarketWatchRuntime(ports)
+      const snapshot = await buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
+      expect(marketWatchReadPorts.retentionStores().macroStore).toBeDefined()
+      expect(marketWatchReadPorts.retentionStores().crossAssetStore).toBeDefined()
+      await expect(marketWatchReadPorts.queryModuleSignals({ asOf: AS_OF })).resolves.toBeInstanceOf(Array)
 
-    configureMarketWatchRuntime(ports)
-    const snapshot = await buildMarketStateSnapshot({ run: run(), now: AS_OF, timeZone: 'Asia/Shanghai' })
-
-    expect(calls).toEqual([{ month: '2026-12', asOf: AS_OF, includeEstimates: true, locale: 'zh' }])
-    expect(snapshot.schemaVersion).toBe(3)
-    expect(snapshot.policyVersion).toBe('cryptoMarketAnalysisTriggerPolicy.v1')
-    expect(snapshot.createdAt).toBe(AS_OF)
-    expect(snapshot.caveats).toEqual(expect.arrayContaining(['macro-calendar-unavailable', 'query-unavailable']))
+      expect(calls).toEqual([{ month: '2026-12', asOf: AS_OF, includeEstimates: true, locale: 'zh' }])
+      expect(snapshot.schemaVersion).toBe(3)
+      expect(snapshot.policyVersion).toBe('cryptoMarketAnalysisTriggerPolicy.v1')
+      expect(snapshot.createdAt).toBe(AS_OF)
+      expect(snapshot.caveats).toEqual(expect.arrayContaining(['macro-calendar-unavailable', 'query-unavailable']))
+    } finally {
+      configureMarketWatchRuntime(undefined)
+      rmSync(dataDir, { recursive: true, force: true })
+    }
   })
 
   it('throws a named error when the read runtime is not configured', async () => {

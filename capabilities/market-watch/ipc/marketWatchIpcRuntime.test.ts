@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { configureMarketWatchRuntime, marketWatchRuntimeConfigured } from '../analysis/marketStateSnapshot'
 import { marketWatchCapabilityManifest } from '../capability.manifest'
@@ -12,22 +15,66 @@ import {
   marketWatchIpcConfiguredFor
 } from './marketWatchIpcRuntime'
 
+vi.mock('electron', () => ({ net: { fetch: () => Promise.reject(new Error('offline-in-test')) } }))
+
 const AS_OF = '2026-12-21T00:00:00.000Z'
+const tempDirs: string[] = []
+
+function dataSourcesPort() {
+  return {
+    crossAssetProfiles: {
+      getProfile: async () => undefined,
+      resolveProfile: async (sourceId: string) => ({ sourceId, enabled: false, credentialRef: null })
+    },
+    sourceCredentials: { getByRef: async () => null },
+    requestGovernanceQueue: { enqueue: async () => undefined, close: () => undefined }
+  }
+}
 
 function configureWithIpc(): Map<string, (payload: unknown) => unknown | Promise<unknown>> {
   const handlers = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
+  const dataDir = mkdtempSync(join(tmpdir(), 'mw-ipc-runtime-'))
+  tempDirs.push(dataDir)
+  const jobRuntime = new Proxy(
+    { listSchedules: () => [], listRuns: () => [] },
+    { get: (target, key) => (target as Record<string, unknown>)[key as string] ?? vi.fn(async () => undefined) }
+  )
   configureMarketWatchRuntime({
     productId: 'market-intelligence',
+    dataDir,
     now: () => AS_OF,
     newId: () => 'fixed-id',
+    jobRuntime,
+    platformFetch: async () => { throw new Error('offline-in-test') },
+    getNetworkSettings: async () => ({}),
+    getTimeZone: () => 'UTC',
     ipc: {
-      register: (productId, method, handler) => {
+      register: (
+        productId: string,
+        method: string,
+        handler: (payload: unknown) => unknown | Promise<unknown>
+      ) => {
         expect(productId).toBe('market-intelligence')
         handlers.set(method, handler)
       }
     },
-    readPorts: { get: () => undefined }
-  })
+    notifications: { submit: async () => ({ accepted: true }) },
+    readPorts: {
+      get: (capabilityId: string) => {
+        if (capabilityId === 'data-sources') return dataSourcesPort()
+        if (capabilityId === 'event-watch') return { queryMarketCalendarMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }) }
+        if (capabilityId === 'briefing') return { installBriefBackfill: () => undefined }
+        return undefined
+      }
+    },
+    analysisRepository: {
+      getEventGroup: () => undefined,
+      listRuns: () => [],
+      listEventGroups: () => [],
+      appendEventGroup: () => undefined,
+      latestQueuedReadingScenarioIndex: () => undefined
+    }
+  } as never)
   return handlers
 }
 
@@ -35,6 +82,7 @@ afterEach(() => {
   configureMarketWatchRuntime(undefined)
   configureMarketWatchCrossAssetIpcState(undefined)
   configureMarketWatchRetentionStores(undefined)
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 describe('market-watch IPC 自注册（统一 CapabilityRuntimePorts.ipc.register）', () => {
@@ -47,10 +95,10 @@ describe('market-watch IPC 自注册（统一 CapabilityRuntimePorts.ipc.registe
     expect(marketWatchIpcConfiguredFor('market-intelligence')).toBe(true)
   })
 
-  it('cross-asset 的 handler 在运行时晚绑定：状态未登记时回 unavailable，不抛', async () => {
+  it('cross-asset handler 经统一端口自建配置后能读 real configuration，不抛', async () => {
     const handlers = configureWithIpc()
     const getSourceConfiguration = handlers.get('intelligence.crossAsset.getSourceConfiguration')!
-    await expect(Promise.resolve(getSourceConfiguration({}))).resolves.toMatchObject({ state: 'unavailable' })
+    await expect(Promise.resolve(getSourceConfiguration({}))).resolves.toMatchObject({ state: 'default', enabled: false })
   })
 
   it('cross-asset 的 getSourceConfiguration 在晚绑定配置后读到同一份配置', async () => {
@@ -69,8 +117,8 @@ describe('market-watch IPC 自注册（统一 CapabilityRuntimePorts.ipc.registe
 
   it('宏观快照/看板状态/背离读口在能力读口未接线时各自 fail-closed', async () => {
     const handlers = configureWithIpc()
-    await expect(Promise.resolve(handlers.get('intelligence.macro.marketSnapshot.query')!({}))).resolves.toEqual({ state: 'unavailable' })
-    await expect(Promise.resolve(handlers.get('intelligence.macro.dashboardFeedStatus.query')!({}))).resolves.toEqual({ state: 'unavailable', reason: 'notes-unreadable' })
+    await expect(Promise.resolve(handlers.get('intelligence.macro.marketSnapshot.query')!({}))).resolves.toMatchObject({ state: 'empty' })
+    await expect(Promise.resolve(handlers.get('intelligence.macro.dashboardFeedStatus.query')!({}))).resolves.toMatchObject({ state: 'available' })
     const divergence = await handlers.get('intelligence.queryMarketDivergence')!({ unexpected: true }) as { state: string; reason?: string }
     expect(divergence).toMatchObject({ state: 'unavailable', reason: 'bad-payload' })
   })

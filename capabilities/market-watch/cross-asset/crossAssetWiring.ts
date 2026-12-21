@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
@@ -38,6 +39,14 @@ import { createSourceRefusalRegistry } from '@capabilities/market-watch/browser'
 import type { SourceProfileStore } from '@capabilities/data-sources'
 import { configureMarketWatchCrossAssetIpcState, marketWatchIpcConfiguredFor } from '../ipc/marketWatchIpcRuntime'
 import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
+import { createMacroMarketStore, macroMarketStoragePolicy } from '../macro-market/macroMarketStore'
+import { createMacroMarketRuntime } from '../macro-market/macroMarketRuntime'
+import { createMacroMarketLive } from '../macro-market/macroMarketLive'
+import { createMacroMarketSnapshotQuery } from '../macro-market/macroMarketSnapshotQuery'
+import { createDashboardFeedStatusQuery } from '../macro-market/dashboardFeedStatusQuery'
+import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '../contracts/crossAssetObservationContracts'
+import { crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from '../public-query/crossAssetFailureReason'
+import type { ModuleSignalQuery } from '../signals/marketStateSignalContracts'
 
 /**
  * 跨资产装配用的产品端口（结构类型）：产品侧 `IntelligenceModule` / `ProductBootstrapDependencies`
@@ -88,17 +97,19 @@ type CrossAssetWiringLegacyServices = CrossAssetWiringModule & Readonly<{
 export type CrossAssetCapabilityPorts = Readonly<{
   productId: CapabilityRuntimePorts['productId']
   dataDir: CapabilityRuntimePorts['dataDir']
+  now: CapabilityRuntimePorts['now']
+  newId?: CapabilityRuntimePorts['newId']
   jobRuntime: CapabilityRuntimePorts['jobRuntime']
-  platformFetch?: CapabilityRuntimePorts['platformFetch']
+  platformFetch: CapabilityRuntimePorts['platformFetch']
   getNetworkSettings?: CapabilityRuntimePorts['getNetworkSettings']
   createPlatformWebSocket?: CapabilityRuntimePorts['createPlatformWebSocket']
   log?: CapabilityRuntimePorts['log']
   getTimeZone?: CapabilityRuntimePorts['getTimeZone']
   ipc: Pick<CapabilityRuntimePorts['ipc'], 'register'>
-  notifications?: Pick<CapabilityRuntimePorts['notifications'], 'submit'>
+  notifications: Pick<CapabilityRuntimePorts['notifications'], 'submit'>
   readPorts: CapabilityRuntimePorts['readPorts']
-  /** 过渡：宏观行情 store（market-watch 自建）、信号登记与 AR 账本库（平台 AR）。 */
-  services: CrossAssetWiringModule
+  analysisRepository: CapabilityRuntimePorts['analysisRepository']
+  analysisCommands?: CapabilityRuntimePorts['analysisCommands']
 }>
 
 type BriefingReadPort = Readonly<{
@@ -335,8 +346,10 @@ export function wireCrossAsset(input: Readonly<{
 /**
  * 统一端口的 crossAsset 入口（平台装配/本能力 configure 的落点）。
  *
- * 目前仍需 `services` 过渡块：data-sources 的源档案/凭据/请求治理、平台 AR 的账本库与
- * 信号登记口、briefing 的回填口尚未进 `CapabilityRuntimePorts`；缺字段补齐后删除 `services`。
+ * 只靠 `CapabilityRuntimePorts` + 能力读口自建：宏观行情 store/runtime/live 在 `dataDir` 下建；
+ * 信号 producer 收进本能力登记表（经 `marketWatchReadPorts.queryModuleSignals` 暴露）；判读确认态
+ * 落能力自己的 sqlite；周档用平台 `analysisRepository` + `analysisCommands.requestGroupCorrection`。
+ * 不再接收任何产品 `IntelligenceModule` 形注入。
  */
 export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts) {
   const submitNotification = input.notifications?.submit
@@ -350,19 +363,81 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
   ) {
     throw new Error('market-watch:data-sources-read-port-missing')
   }
-  return wireCrossAsset({
+  const crossAssetProfiles = dataSources.crossAssetProfiles
+  const sourceCredentials = dataSources.sourceCredentials
+  const requestGovernanceQueue = dataSources.requestGovernanceQueue
+  const macroMarketStore = createMacroMarketStore(join(input.dataDir, macroMarketStoragePolicy.fileName))
+  const resolveProfile = (sourceId: string) => crossAssetProfiles.resolveProfile(sourceId)
+  const getCredential = (credentialRef: string) => sourceCredentials.getByRef(credentialRef)
+  const onMacroError = (error: unknown, sourceId: string) => {
+    input.log?.('warn', 'MI_MACRO_MARKET_ERROR', { sourceId, message: String(error).slice(0, 200) })
+  }
+  const macroMarketRuntime = createMacroMarketRuntime({
+    jobRuntime: input.jobRuntime,
+    store: macroMarketStore,
+    resolveProfile,
+    getCredential,
+    dataDirectory: input.dataDir,
+    fetchImpl: input.platformFetch,
+    ...(submitNotification === undefined ? {} : { submitNotification }),
+    onError: onMacroError
+  })
+  const macroMarketLive = createMacroMarketLive({
+    source: {
+      resolveProfile: async sourceId => (await resolveProfile(sourceId)) ?? {},
+      getCredential: async credentialRef => (await getCredential(credentialRef)) ?? null
+    },
+    ...(input.createPlatformWebSocket === undefined ? {} : { createWebSocket: input.createPlatformWebSocket }),
+    onError: error => input.log?.('warn', 'MI_MACRO_MARKET_LIVE_ERROR', { message: String(error).slice(0, 200) })
+  })
+  const regimeDatabase = openSqliteDatabase(join(input.dataDir, 'market-state-regime.sqlite'))
+  const signalProducers: ModuleSignalQuery[] = []
+  let crossAssetQueryFn: ((queryInput: CrossAssetQueryInput) => unknown) | undefined
+  const weeklyRepository = input.analysisRepository as unknown as Parameters<typeof startMarketStateWeeklyRegime>[0]['repository'] & Readonly<{
+    latestQueuedReadingScenarioIndex?: (triggerKeys: readonly string[]) => number | undefined
+  }>
+  const requestGroupCorrection: CrossAssetWiringModule['marketAnalysisRuntime']['requestGroupCorrection'] = (
+    eventGroupId,
+    triggerKey,
+    moduleId,
+    retryOfRunId
+  ) => {
+    const commands = input.analysisCommands
+    if (commands === undefined) return Promise.reject(new Error('market-watch:analysis-commands-unavailable'))
+    return commands.requestGroupCorrection(eventGroupId, triggerKey, moduleId, retryOfRunId)
+  }
+  const wired = wireCrossAsset({
     register: input.ipc.register,
     deps: {
       jobRuntime: input.jobRuntime,
-      ...(input.platformFetch === undefined ? {} : { platformFetch: input.platformFetch }),
+      platformFetch: input.platformFetch,
       ...(input.getNetworkSettings === undefined ? {} : { getNetworkSettings: input.getNetworkSettings }),
       ...(input.log === undefined ? {} : { log: input.log })
     },
     intelligenceModule: {
-      ...input.services,
-      crossAssetProfiles: dataSources.crossAssetProfiles,
-      sourceCredentials: dataSources.sourceCredentials,
-      requestGovernanceQueue: dataSources.requestGovernanceQueue,
+      crossAssetProfiles,
+      sourceCredentials,
+      requestGovernanceQueue,
+      macroMarket: macroMarketRuntime,
+      publicQueryService: {
+        setCrossAssetQuery: (value: unknown) => {
+          const query = value !== null && typeof value === 'object'
+            ? (value as { query?: unknown }).query
+            : undefined
+          if (typeof query === 'function') crossAssetQueryFn = query as (queryInput: CrossAssetQueryInput) => unknown
+        },
+        addModuleSignalProducer: (producer: unknown) => {
+          signalProducers.push(producer as ModuleSignalQuery)
+        }
+      },
+      marketAnalysisRuntime: {
+        database: regimeDatabase,
+        repository: weeklyRepository as never,
+        requestGroupCorrection,
+        setCrossAssetQuery: (query: unknown) => {
+          if (typeof query === 'function') crossAssetQueryFn = query as (queryInput: CrossAssetQueryInput) => unknown
+        }
+      },
       ...(submitNotification === undefined ? {} : { submitNotification })
     },
     productId: input.productId,
@@ -370,4 +445,57 @@ export function wireCrossAssetFromRuntimePorts(input: CrossAssetCapabilityPorts)
     ...(installBriefBackfill === undefined ? {} : { installBriefBackfill }),
     ...(input.getTimeZone === undefined ? {} : { readerTimeZone: input.getTimeZone })
   })
+  const macroMarketSnapshot = createMacroMarketSnapshotQuery({
+    store: macroMarketStore,
+    now: Date.now,
+    live: macroMarketLive.snapshot
+  })
+  const dashboardFeedStatus = createDashboardFeedStatusQuery({
+    resolveProfile: sourceId => resolveProfile(sourceId) as never,
+    hasCredential: async credentialRef => {
+      const credential = await getCredential(credentialRef)
+      return Boolean(credential && typeof credential === 'object' && 'apiKey' in credential && credential.apiKey)
+    },
+    readNote: key => macroMarketStore.readNote(key)
+  })
+  const queryCrossAssetSnapshot = async (
+    queryInput: Readonly<{ range: '1h' | '24h' | '7d'; asOf: string; knowledgeAt: string }>
+  ): Promise<CrossAssetSnapshot | undefined> => {
+    if (crossAssetQueryFn === undefined) return undefined
+    try {
+      const raw = await Promise.resolve(crossAssetQueryFn(queryInput))
+      if (raw === undefined) return undefined
+      const rejection: { field?: string } = {}
+      const parsed = parseCrossAssetSnapshot(raw, rejection)
+      recordCrossAssetFailure(parsed ? null : crossAssetRejected(rejection.field))
+      return parsed ?? undefined
+    } catch (error) {
+      recordCrossAssetFailure(crossAssetThrew(error))
+      return undefined
+    }
+  }
+  void macroMarketLive.reconcile().catch(() => undefined)
+  let disposed = false
+  const dispose = (): void => {
+    if (disposed) return
+    disposed = true
+    void macroMarketLive.dispose().catch(() => undefined)
+    wired.crossAssetRuntime?.dispose()
+    wired.crossAssetIndexRuntime?.dispose()
+    wired.crossAssetStore?.close()
+    macroMarketStore.close()
+    regimeDatabase.close()
+  }
+  return {
+    ...wired,
+    macroMarketStore,
+    macroMarketRuntime,
+    macroMarketLive,
+    macroMarketSnapshot,
+    dashboardFeedStatus,
+    signalProducers,
+    queryCrossAssetSnapshot,
+    getCrossAssetQueryFailure: (): string | null => readCrossAssetFailure(),
+    dispose
+  }
 }
