@@ -6,9 +6,12 @@ import './dataSourcePortBindings'
  * （目录/来源读口、投影输入、provider 查找）并保留原导出名与函数签名。
  */
 import { configureSourceServices } from '@capabilities/data-sources'
+import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
 import { getProvider } from './providerRegistry'
 import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
-import { productSourceProjectionInputWithCalendar as productSourceProjectionInput } from './sourceProjectionCalendarInput'
+import { productSourceProjectionInput as baseProductSourceProjectionInput } from './sourceProjectionInput'
+
+const productSourceProjectionInput = () => baseProductSourceProjectionInput(calendarOfficialFeedsProjectionPort())
 
 const sourceServices = configureSourceServices({
   catalog: productSourceCatalogReader,

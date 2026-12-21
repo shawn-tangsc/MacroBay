@@ -12,6 +12,7 @@
  *
  * 判据只读注册表的 `unavailable` 与读者的 `enabled`，不碰健康记录、不碰采集状态。
  */
+import type { CalendarOfficialFeedsProjectionPort } from '@capabilities/data-sources'
 /**
  * 官方日历腿的 `sourceId` 集合：**从调用方传入的源声明派生，不在这里抄第二份**。
  *
@@ -56,4 +57,13 @@ export function officialCalendarFeedsAvailability(
   if (official.some((source) => source.enabled && source.unavailable === undefined)) return Object.freeze({ state: 'enabled' })
   const broken = official.find((source) => source.enabled && source.unavailable !== undefined)
   return Object.freeze({ state: 'unavailable', reasonCode: broken?.unavailable?.reasonCode ?? 'source-unavailable' })
+}
+
+
+/** 把官方腿判读接进 data-sources 投影端口的唯一实现（产品装配直接传它）。 */
+export function calendarOfficialFeedsProjectionPort(): CalendarOfficialFeedsProjectionPort {
+  return Object.freeze({
+    officialSourceIds: (sources) => officialCalendarSourceIds(sources),
+    availability: (sources, officialSourceIds) => officialCalendarFeedsAvailability(sources, officialSourceIds)
+  })
 }
