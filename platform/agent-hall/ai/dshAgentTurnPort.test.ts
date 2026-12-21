@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
-import { createAnalysisAgentTurnPort } from './analysisAgentTurnPort'
+import { createDshAgentTurnPort } from './dshAgentTurnPort'
 
 function fakeRuntime(overrides: Record<string, unknown> = {}) {
   const invoke = vi.fn(async (_input: {
@@ -33,7 +33,7 @@ describe('analysisAgentTurnPort', () => {
   it('把 invoke 转给 DSH 口：角色键由 actorId 折出、botId/文本/超时/取消信号原样传下去', async () => {
     const { runtime, invoke } = fakeRuntime()
     const resolveRuntime = vi.fn(async () => runtime)
-    const port = createAnalysisAgentTurnPort({ resolveRuntime, timeoutMs: 1234 })
+    const port = createDshAgentTurnPort({ resolveRuntime, roleKeyOf: (actorId) => actorId === 'zodiac-rat' ? 'market-state' : actorId, timeoutMs: 1234 })
     const controller = new AbortController()
 
     const result = await port.run({
@@ -56,7 +56,7 @@ describe('analysisAgentTurnPort', () => {
 
   it('同一 workKey 多次调用幂等键递增（不同轮次），结果各自返回', async () => {
     const { runtime, invoke } = fakeRuntime()
-    const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => runtime })
+    const port = createDshAgentTurnPort({ resolveRuntime: async () => runtime })
     await port.run({ actorId: 'zodiac-rat', workKey: 'run:42', goal: 'q1' })
     await port.run({ actorId: 'zodiac-rat', workKey: 'run:42', goal: 'q2' })
     expect(invoke.mock.calls.map((call) => call[0].idempotencyKey)).toEqual([
@@ -66,7 +66,7 @@ describe('analysisAgentTurnPort', () => {
   })
 
   it('运行时取不到 → 抛 model-not-ready，由转发层映射成 fail', async () => {
-    const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => undefined })
+    const port = createDshAgentTurnPort({ resolveRuntime: async () => undefined })
     await expect(port.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })).rejects.toThrow('model-not-ready')
   })
 
@@ -80,7 +80,7 @@ describe('analysisAgentTurnPort', () => {
         outcome: { state: 'timeout' as const, runId: 'r', code: 'dsh-run-timeout' as const }
       }))
     })
-    const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => timeoutRuntime.runtime })
+    const port = createDshAgentTurnPort({ resolveRuntime: async () => timeoutRuntime.runtime })
     await expect(port.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })).rejects.toThrow('timeout')
 
     const notReady = fakeRuntime({
@@ -92,13 +92,13 @@ describe('analysisAgentTurnPort', () => {
         outcome: { state: 'failed' as const, runId: 'r', code: 'dsh-not-ready' as const, retryable: true }
       }))
     })
-    const port2 = createAnalysisAgentTurnPort({ resolveRuntime: async () => notReady.runtime })
+    const port2 = createDshAgentTurnPort({ resolveRuntime: async () => notReady.runtime })
     await expect(port2.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })).rejects.toThrow('model-not-ready')
   })
 
   it('DSH 口自己抛错（连调用都没发出去）→ 原样透出，不改写成别的词', async () => {
     const runtime = fakeRuntime({ invoke: vi.fn(async () => { throw new Error('dsh-socket-closed') }) })
-    const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => runtime.runtime })
+    const port = createDshAgentTurnPort({ resolveRuntime: async () => runtime.runtime })
     await expect(port.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })).rejects.toThrow('dsh-socket-closed')
   })
 
@@ -106,13 +106,13 @@ describe('analysisAgentTurnPort', () => {
     const withUsage = fakeRuntime({
       readProgress: vi.fn(async () => ({ usage: 3456 })) as never
     })
-    const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => withUsage.runtime })
+    const port = createDshAgentTurnPort({ resolveRuntime: async () => withUsage.runtime })
     const result = await port.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })
     expect(result.usage).toEqual({ calls: 1, outputChars: 3456 })
     expect(JSON.stringify(result.usage)).not.toContain('Tokens')
 
     const noUsage = fakeRuntime({ readProgress: vi.fn(async () => ({ usage: null })) as never })
-    const port2 = createAnalysisAgentTurnPort({ resolveRuntime: async () => noUsage.runtime })
+    const port2 = createDshAgentTurnPort({ resolveRuntime: async () => noUsage.runtime })
     expect((await port2.run({ actorId: 'zodiac-rat', workKey: 'run:2', goal: 'g' })).usage).toEqual({ calls: 1 })
   })
 })

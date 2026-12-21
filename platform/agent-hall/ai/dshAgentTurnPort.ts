@@ -9,15 +9,16 @@
 import type { AgentTurnPort, AgentTurnRequest, AgentTurnResult } from '@platform/agent-hall/ai/agentTurn'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
-import { agentRoles } from '../../../catalogs/agentRoleCatalog'
 import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 
 /** 与 `DshAnalysisRuntime` 同形，便于用例注入假运行时。 */
-export type AnalysisAgentTurnRuntime = Readonly<{ port: InvocationPort; botId: string }>
+export type DshAgentTurnRuntime = Readonly<{ port: InvocationPort; botId: string }>
 
-export type AnalysisAgentTurnPortDeps = Readonly<{
-  /** 缺省走产品真实入口 `resolveDshRuntimeForRole`；用例替换它来验证转发。 */
-  resolveRuntime?: (roleKey: string) => Promise<AnalysisAgentTurnRuntime | undefined>
+export type DshAgentTurnPortDeps = Readonly<{
+  /** 缺省走平台真实入口 `resolveDshRuntimeForRole`；用例替换它来验证转发。 */
+  resolveRuntime?: (roleKey: string) => Promise<DshAgentTurnRuntime | undefined>
+  /** 执行者 actorId → 角色键；缺省按 actorId 原值。 */
+  roleKeyOf?: (actorId: string) => string
   /** 一次轮次的超时（缺省与 DSH 作者同一档：10 分钟）。 */
   timeoutMs?: number
   now?: () => number
@@ -25,14 +26,9 @@ export type AnalysisAgentTurnPortDeps = Readonly<{
 
 const DEFAULT_TIMEOUT_MS = 600_000
 
-/** 执行者 actorId → DSH 角色键（`zodiac-rat` → `market-state`）；认不出就把原键当角色键试，不猜别的。 */
-function roleKeyOf(actorId: string): string {
-  const role = agentRoles.find((entry) => entry.agentId === actorId)
-  return role?.zodiacKey ?? actorId
-}
-
-export function createAnalysisAgentTurnPort(deps: AnalysisAgentTurnPortDeps = {}): AgentTurnPort {
+export function createDshAgentTurnPort(deps: DshAgentTurnPortDeps = {}): AgentTurnPort {
   const resolveRuntime = deps.resolveRuntime ?? ((roleKey: string) => resolveDshRuntimeForRole(roleKey))
+  const roleKeyOf = deps.roleKeyOf ?? ((actorId: string) => actorId)
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const now = deps.now ?? (() => Date.now())
   const turns = new Map<string, number>()
