@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import {allSources } from '../application/providerRegistry'
+import { configureSourceRegistry, createConfiguredProviderRegistry } from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { marketCandlesProviders } from '@capabilities/market-watch'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const allSources = () => createConfiguredProviderRegistry().allSources()
 
 /**
  * 「可按需取区间历史」这条能力的登记对账。
