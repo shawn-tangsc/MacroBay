@@ -11,7 +11,6 @@ type IntelligenceSourceProfile = Parameters<typeof computeConfigurationRevision>
 
 function profile(overrides: Partial<IntelligenceSourceProfile> = {}): IntelligenceSourceProfile {
   return {
-    profileId: 'profile-a',
     sourceId: 'source-a',
     enabled: true,
     collectionPreset: 'balanced',
@@ -46,10 +45,10 @@ describe('computeConfigurationRevision', () => {
 
   it('ignores profile order', () => {
     const first = computeConfigurationRevision({
-      profiles: [profile(), profile({ profileId: 'profile-b', sourceId: 'source-b' })]
+      profiles: [profile(), profile({ sourceId: 'source-b' })]
     })
     const second = computeConfigurationRevision({
-      profiles: [profile({ profileId: 'profile-b', sourceId: 'source-b' }), profile()]
+      profiles: [profile({ sourceId: 'source-b' }), profile()]
     })
     expect(second).toBe(first)
   })
