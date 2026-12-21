@@ -2,11 +2,14 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { registerAnalysisRunIpc } from '@platform/desktop/main/analysisRunIpc'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
-import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
-import { projectMacroCalendar } from '../../../public-query/marketAnalysisContextProjection'
+import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
+import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, projectCalendarContext, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
+import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
+import { isExactDataRecord } from '@capabilities/sentiment'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -43,22 +46,32 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     requestNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationRequestResult>
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
     updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
+    /** 读者「发送到频道」（旧壳 `registerIntelligenceIpc` 删除时接过）。 */
+    sendConclusion?: (input: Readonly<{ analysisRunId: string }>) => Promise<unknown>
+    /** 信号读口（旧壳 `registerIntelligencePublicQueryIpc` 删除时接过）。 */
+    queryModuleSignalRead?: (input: Readonly<{ asOf: string }>) => Promise<unknown>
   } = {}): void {
   registerAnalysisRunIpc({
     register,
     productId: PRODUCT_ID,
-    methods: MARKET_ANALYSIS_IPC_METHODS,
+    methods: {
+      ...MARKET_ANALYSIS_IPC_METHODS,
+      sendAnalysisConclusion: INTELLIGENCE_IPC_METHODS.sendAnalysisConclusion,
+      queryModuleSignalRead: INTELLIGENCE_PUBLIC_QUERY_METHODS.queryModuleSignalRead
+    },
     repository,
     errorCodes: MARKET_ANALYSIS_ERROR_CODES,
     guards: {
       isSettingsPatchInput: isMarketAnalysisSettingsPatchInput,
       isNewsInterpretationReadInput,
-      isNewsInterpretationRequestInput
+      isNewsInterpretationRequestInput,
+      isExactAsOfInput: (value): value is Readonly<{ asOf: string }> =>
+        isExactDataRecord(value, ['asOf']) && isCanonicalSignalTime((value as Readonly<{ asOf: string }>).asOf)
     },
     sessions: {
       ...sessions,
       readCalendarEventContext: (payload) =>
-        macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar, { projectMacroCalendar }), asCalendarEventContextInput(payload))
+        macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar, { projectMacroCalendar: projectCalendarContext }), asCalendarEventContextInput(payload))
     }
   })
 }

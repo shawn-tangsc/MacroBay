@@ -25,6 +25,9 @@ export type AnalysisRunIpcMethodNames = Readonly<{
   calendarEventContext: string
   getSettings: string
   saveSettings: string
+  /** 可选：读者「发送到频道」与分析结论信号读口；旧壳未删时可以不传。 */
+  sendAnalysisConclusion?: string
+  queryModuleSignalRead?: string
 }>
 
 export type AnalysisRunIpcSessionSlot = 'asia' | 'europe' | 'us'
@@ -44,12 +47,18 @@ export type AnalysisRunIpcSessions = Readonly<{
   getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
   updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
   readCalendarEventContext?: (payload: unknown) => unknown
+  /** 读者「发送到频道」：按 analysisRunId 现取结论，渲染层传不了正文。 */
+  sendConclusion?: (input: Readonly<{ analysisRunId: string }>) => Promise<unknown>
+  /** 信号 + 各自分析状态一次读出。 */
+  queryModuleSignalRead?: (input: Readonly<{ asOf: string }>) => Promise<unknown>
 }>
 
 export type AnalysisRunIpcGuards = Readonly<{
   isSettingsPatchInput: (value: unknown) => value is Readonly<{ enabled?: boolean }>
   isNewsInterpretationReadInput: (value: unknown) => value is Readonly<{ itemId: string }>
   isNewsInterpretationRequestInput: (value: unknown) => value is Readonly<{ itemId: string }>
+  /** `{ asOf }` 精确形状 + 规范时刻（守卫由能力包提供）。 */
+  isExactAsOfInput?: (value: unknown) => value is Readonly<{ asOf: string }>
 }>
 
 export type AnalysisRunIpcRegistration = Readonly<{
@@ -176,4 +185,26 @@ export function registerAnalysisRunIpc(input: AnalysisRunIpcRegistration): void 
     if (!sessions.requestNewsInterpretation) throw new Error('analysis-initial-request-unavailable')
     return sessions.requestNewsInterpretation(payload.itemId)
   })
+  // 两条只在方法名与回调同时给出时注册：旧产品壳还在时可不传，避免重名注册。
+  if (methods.sendAnalysisConclusion !== undefined && sessions.sendConclusion !== undefined) {
+    register(productId, methods.sendAnalysisConclusion, async (payload) => {
+      const analysisRunId = (payload as { analysisRunId?: unknown } | undefined)?.analysisRunId
+      if (typeof analysisRunId !== 'string' || analysisRunId.trim().length === 0 || analysisRunId.length > 200) {
+        throw new Error('analysisRunId must be a non-empty string of at most 200 characters.')
+      }
+      return sessions.sendConclusion!({ analysisRunId })
+    })
+  }
+  if (methods.queryModuleSignalRead !== undefined && sessions.queryModuleSignalRead !== undefined) {
+    register(productId, methods.queryModuleSignalRead, async (payload) => {
+      if (guards.isExactAsOfInput?.(payload) !== true) {
+        return { state: 'unavailable', failureCode: 'invalid-as-of' }
+      }
+      try {
+        return await sessions.queryModuleSignalRead!({ asOf: payload.asOf })
+      } catch {
+        return { state: 'unavailable', failureCode: 'query-failed' }
+      }
+    })
+  }
 }
