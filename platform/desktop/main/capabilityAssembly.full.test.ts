@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
 import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
+import { productServiceRoutes } from '@products/generated/productServiceRoutes'
+import '@products/generated/productRuntimeEntries'
 
 vi.mock('electron', () => ({
   net: { fetch: vi.fn(async () => new Response('{}')) },
@@ -38,7 +40,19 @@ describe('full capability assembly', () => {
     } as never
     const enabled = capabilityAssembly.map((entry: { capabilityId: string }) => entry.capabilityId)
     expect(enabled).toContain('intelligence')
-    await runCapabilityAssembly({ enabledCapabilities: enabled, ports, serviceRoutes: undefined })
+    const serviceRoutes = Object.keys(productServiceRoutes)
+    await runCapabilityAssembly({
+      enabledCapabilities: enabled,
+      ports,
+      productId: 'market-intelligence',
+      serviceRoutes
+    })
     expect(currentCapabilityQueryDispatch()).toBeDefined()
+    const expected = Object.entries(productServiceRoutes)
+      .map(([method, productId]) => `${productId}:${method}`)
+    expect(expected).toHaveLength(148)
+    const registered = register.mock.calls.map(([productId, method]) => `${productId}:${method}`)
+    expect(new Set(registered).size).toBe(registered.length)
+    expect(registered.sort()).toEqual(expected.sort())
   })
 })

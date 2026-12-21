@@ -88,6 +88,9 @@ describe('macro-research unified runtime', () => {
     await lifecycle?.start()
     expect(methods).toContain('intelligence.macro.ratesSnapshot.query')
     expect(methods).toContain('intelligence.macro.policyPath.read')
+    expect(methods).toContain('marketAnalysis.getManualMacroState')
+    expect(methods).toContain('marketAnalysis.startManualMacroRead')
+    expect(methods).toContain('marketAnalysis.pushManualMacroConclusion')
     const jobId = 'market-intelligence.collect-policy-path'
     await vi.waitFor(() => expect(jobRuntime.scheduled.has(jobId)).toBe(true))
 

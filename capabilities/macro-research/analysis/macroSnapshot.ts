@@ -48,6 +48,8 @@ export type MacroResearchPlatformPorts = Readonly<{
   platformFetch?: CapabilityRuntimePorts['platformFetch']
   registerDisposer?: CapabilityRuntimePorts['registerDisposer']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  analysisCommands?: CapabilityRuntimePorts['analysisCommands']
+  notifications?: CapabilityRuntimePorts['notifications']
   webEvidence?: CapabilityRuntimePorts['webEvidence']
   manualMacroReads?: ManualMacroReads
   log?: CapabilityRuntimePorts['log']

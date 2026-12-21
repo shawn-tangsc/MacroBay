@@ -8,6 +8,8 @@
  */
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import type { JobRuntime } from '@platform/jobs'
+import { randomUUID } from 'node:crypto'
+import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 import { marketWatchMacroMarket } from '@capabilities/market-watch'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 import type { EventWatchCalendarBackendHandle } from '@capabilities/event-watch'
@@ -17,6 +19,7 @@ import { createPolicyPathQueryService, type PolicyPathQueryService } from '../po
 import { createPolicyPathRuntime, type PolicyPathRuntime } from '../policy-path/policyPathRuntime'
 import { readPublishedTargetRange } from '../policy-path/readPublishedTargetRange'
 import { createPolicyPathContextRead } from '../policy-path/policyPathContextRead'
+import { createManualMacroReadsFor, type ManualMacroReads } from '../jobs/manualMacroRead'
 import { registerMacroMarketIpc } from '../ipc/registerMacroMarketIpc'
 import { registerMacroRatesIpc } from '../ipc/registerMacroRatesIpc'
 import { registerPolicyPathIpc } from '../ipc/registerPolicyPathIpc'
@@ -29,18 +32,25 @@ import {
   setMacroResearchRatesSnapshotQuery,
   configureMacroResearchSourceWatchPort
 } from '../public-query/macroResearchReadPorts'
+import { macroResearchReadPorts } from '../public-query/macroResearchReadPorts'
 import { setMacroRatesSnapshotToolReader } from '../tools/macroRatesSnapshotTool'
 import { recordDragonHallEntry } from './dragonHallEntry'
 import type { MacroSnapshotQuery } from '../public-query/macroReadPort'
+import { setMacroResearchManualMacroReads } from '../ipc/configureMacroResearchIpc'
 
 /** 本模块实际用到的统一端口字段。 */
 export type MacroResearchRuntimePlatformPorts = Readonly<{
   productId?: CapabilityRuntimePorts['productId']
   dataDir?: CapabilityRuntimePorts['dataDir']
+  now?: CapabilityRuntimePorts['now']
+  newId?: CapabilityRuntimePorts['newId']
   jobRuntime?: CapabilityRuntimePorts['jobRuntime']
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   platformFetch?: CapabilityRuntimePorts['platformFetch']
   readPorts?: CapabilityRuntimePorts['readPorts']
+  analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  analysisCommands?: CapabilityRuntimePorts['analysisCommands']
+  notifications?: CapabilityRuntimePorts['notifications']
   log?: CapabilityRuntimePorts['log']
   registerDisposer?: CapabilityRuntimePorts['registerDisposer']
 }>
@@ -52,6 +62,71 @@ let configuredDragonHallWriter: ReturnType<typeof asHallWriter> | undefined
 
 function asHallWriter() {
   return undefined as unknown as Parameters<typeof recordDragonHallEntry>[0]['writer']
+}
+
+type AnalysisRuntimeCommands = Readonly<{
+  requestGroupCorrection?: (
+    eventGroupId: string,
+    triggerKey?: string,
+    moduleId?: string,
+    retryOfRunId?: string
+  ) => Promise<{ eventGroupId: string; queued: true; preparing?: true }>
+  sendConclusion?: (input: Readonly<{ analysisRunId: string }>) => Promise<unknown>
+}>
+
+/** 平台 AR 运行时由统一装配在能力 configure 完成后登记；手工宏观命令按调用时刻晚取。 */
+function currentAnalysisRuntimeCommands(): AnalysisRuntimeCommands | undefined {
+  return currentPlatformAnalysisRuntime<AnalysisRuntimeCommands>()?.runtime
+}
+
+type MacroResearchManualReadPort = Readonly<{
+  queryMacroRatesSnapshot?: () => unknown
+  queryPolicyPath?: (input: Readonly<{ asOf: string }>) => Promise<Readonly<{ state: string }>>
+}>
+
+function macroResearchManualReadPortOf(
+  ports: MacroResearchRuntimePlatformPorts
+): MacroResearchManualReadPort {
+  return ports.readPorts?.get<MacroResearchManualReadPort>('macro-research') ?? {
+    queryMacroRatesSnapshot: () => macroResearchReadPorts.queryMacroRatesSnapshot(),
+    queryPolicyPath: (input) => macroResearchReadPorts.queryPolicyPath(input)
+  }
+}
+
+function buildManualMacroReads(ports: MacroResearchRuntimePlatformPorts): ManualMacroReads {
+  const now = ports.now ?? (() => new Date().toISOString())
+  const idFactory = ports.newId ?? (() => randomUUID())
+  const repository = ports.analysisRepository as unknown as Parameters<
+    typeof createManualMacroReadsFor
+  >[0]['runtime']['repository']
+  return createManualMacroReadsFor({
+    runtime: {
+      repository: repository ?? (new Proxy({}, {
+        get: () => () => { throw new Error('analysis-repository-unavailable') }
+      }) as never),
+      requestGroupCorrection: (eventGroupId, triggerKey, moduleId) => {
+        const command = ports.analysisCommands?.requestGroupCorrection
+        if (command !== undefined) return command(eventGroupId, triggerKey, moduleId)
+        const fromRuntime = currentAnalysisRuntimeCommands()?.requestGroupCorrection
+        if (fromRuntime === undefined) {
+          return Promise.reject(new Error('macro-research:analysis-commands-unavailable'))
+        }
+        return fromRuntime(eventGroupId, triggerKey, moduleId)
+      },
+      sendConclusion: (input) => {
+        const fromRuntime = currentAnalysisRuntimeCommands()?.sendConclusion
+        if (fromRuntime === undefined) {
+          return Promise.reject(new Error('macro-research:analysis-conclusion-unavailable'))
+        }
+        return fromRuntime(input)
+      }
+    },
+    queryMacroRatesSnapshot: () => macroResearchManualReadPortOf(ports).queryMacroRatesSnapshot?.(),
+    queryPolicyPath: async (asOf) =>
+      (await macroResearchManualReadPortOf(ports).queryPolicyPath?.({ asOf })) ?? { state: 'unavailable' },
+    now,
+    idFactory
+  })
 }
 
 /** 源开关变化后重排政策路径采集作业（写档回调经能力导出调用）。 */
@@ -85,9 +160,13 @@ export function installMacroResearchRuntime(
     if (started || disposed) return
     started = true
     disposeRuntime = buildMacroResearchRuntime(ports)
+    // 手工宏观三条 IPC 的读口由统一装配自建；依赖（仓储/读口/AR 命令）均在调用时晚取，
+    // 不依赖产品 bootstrap 的旧注入。
+    buildManualMacroReads(ports)
   }
   const dispose = (): void => {
     disposed = true
+    setMacroResearchManualMacroReads(undefined)
     configuredPolicyPathRuntime = undefined
     configuredDragonHallWriter = undefined
     configureMacroResearchSourceWatchPort(undefined)
