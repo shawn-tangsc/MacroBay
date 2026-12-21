@@ -143,7 +143,7 @@ import { getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getInstall
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
 import { createAgentRuntime, platformRuntimesDisposed } from './composition/agentRuntime'
-import { registerCapabilityAgentTools, registerProductAgentToolRegistrations } from '../../ai/product-tools'
+import { registerCapabilityAgentTools, registerPlatformAgentTools, registerProductAgentToolRegistrations } from '../../ai/product-tools'
 import { createChannelsAndJobs } from './composition/channelsAndJobs'
 import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes'
 
@@ -530,6 +530,9 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
   registerProductAgentToolRegistrations(productAgentToolRegistry, options.productAgentToolRegistrations ?? [])
   registerCapabilityAgentTools(productAgentToolRegistry, capabilityTools, productManifests)
+  registerPlatformAgentTools(productAgentToolRegistry, productManifests, {
+    getAppLanguage: async () => (await settingsStore.readStartup()).language
+  })
   const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)
   if (!gotLock) {
     app.quit()

@@ -4,6 +4,11 @@ export {
   registerCapabilityAgentTools,
   type CapabilityAgentToolRegistration
 } from './capabilityAgentTools'
+export {
+  registerPlatformAgentTools,
+  setPlatformAgentRosterSources,
+  type PlatformAgentRosterSources
+} from './platformAgentTools'
 export { canonicalJsonHash } from './productAgentToolHash'
 export { ProductAgentToolError, isProductAgentToolError } from './productAgentToolErrors'
 export { buildProductAgentToolRuntimeName, resolveProductToolRuntimeName } from './productAgentToolRuntimeNames'
