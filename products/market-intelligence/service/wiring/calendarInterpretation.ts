@@ -22,9 +22,7 @@ import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../intelligence/anal
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 
-export { interpretationObjectOf } from '@capabilities/event-watch'
-
-export type CalendarInterpretationWiringInput =
+type CalendarInterpretationWiringInput =
   Omit<CalendarInterpretationWiringDeps, 'createWorkLogWrites' | 'resolveDshRuntime'>
   & Readonly<{
     database: DatabaseSync
@@ -53,7 +51,7 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
  * 角色键 `calendarBroadcast`）。**认不出就返回 undefined**——调用方落 `dsh-runtime-unavailable`，
  * 不许拿「默认那只 bot」顶上（那会让读者看到别人的署名）。
  */
-export function calendarInterpretationDshRuntime(): Promise<CalendarInterpretationDshRuntime | undefined> {
+function calendarInterpretationDshRuntime(): Promise<CalendarInterpretationDshRuntime | undefined> {
   const zodiacKey = MODULE_ZODIAC['macro-calendar']
   if (zodiacKey === undefined) return Promise.resolve(undefined)
   const role = dshAnalysisRoleForZodiacKey(zodiacKey)

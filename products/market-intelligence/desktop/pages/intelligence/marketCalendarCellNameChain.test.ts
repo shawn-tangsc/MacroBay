@@ -5,7 +5,7 @@ import { readStandardCalendarMonth } from '@capabilities/event-watch/browser'
 import { standardRowsToMarketEvents } from '@capabilities/event-watch/browser'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch/browser'
 import { filterVisibleByTier } from '@capabilities/event-watch/browser'
-import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'
+import { resolveStandardRowTitle } from '@capabilities/event-watch'
 import { buildWeeks, groupByDay } from '@capabilities/event-watch/ui'
 
 /**

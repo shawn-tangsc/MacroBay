@@ -6,7 +6,7 @@
  *
  * 为什么单独一处：装配根顶在体积基线上（只减不增），这类闭包每加一条就要多一行。
  */
-export type SourceToggleListeners = Map<string, () => void>
+type SourceToggleListeners = Map<string, () => void>
 
 export function chainSourceToggle(
   listeners: SourceToggleListeners
