@@ -44,6 +44,7 @@ export * from './run/engine'
 export * from './run/hooksAnalysisDriver'
 export * from './run/goldenConformance'
 export * from './run/enqueue'
+export * from './run/registerAnalysisRunJobs'
 export {
   createInitialMarketAnalysisRequest,
   createGroupCorrectionRequest,

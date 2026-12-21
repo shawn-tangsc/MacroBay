@@ -66,6 +66,11 @@ export type AnalysisTriggerSource = PlatformAnalysisTriggerSource
 export type AnalysisRunLine = PlatformAnalysisRunLine
 
 /** 模块闭集按产品契约收窄回旧类型（平台只回字符串模块段）。 */
+/** 冻结入口认的触发来源：手动/盘口/日历/宏观每日等豁免键，或已登记的自动键规则。 */
+export function isRegisteredTriggerKey(triggerKey: string): boolean {
+  return isGateExempt(triggerKey) || automaticTriggerKeyRules.some(rule => rule.matches(triggerKey))
+}
+
 export function signalModuleOf(triggerKey: string): ModuleSignalModuleId | undefined {
   return bound.signalModuleOf(triggerKey) as ModuleSignalModuleId | undefined
 }

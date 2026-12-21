@@ -7,11 +7,25 @@ import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePoli
 import { triggerStatusPolicy } from '@capabilities/market-open'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { moduleSignalEvidencePolicy, signalEvidenceJson } from '@capabilities/intelligence'
-import { signalTriggerRetryPolicy } from '../store/marketAnalysisRepository'
+import { signalTriggerRetryPolicy } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
-import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
+import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
+import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
+import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
+import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
+import { isRegisteredTriggerKey, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+
+const productJobWiring = {
+  productId: 'market-intelligence',
+  definitionIdPrefix: 'market-analysis:',
+  sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition('market-intelligence'),
+  dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB,
+  calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
+  isRegisteredTriggerKey,
+  ownsAttemptRow: isSignalTriggerKey
+}
 
 const asOf = '2026-11-03T06:30:00.000Z'
 
@@ -261,14 +275,14 @@ it('hands the freeze job a payload its entry boundary accepts, module and all', 
 
   const handlers = new Map<string, (value: unknown, context: unknown) => Promise<unknown>>()
   const freezeSnapshot = vi.fn(async () => undefined)
-  registerMarketAnalysisJobs({
+  registerAnalysisRunJobs({
     registerHandler: (id: string, handler: never) => handlers.set(id, handler),
     enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
     enqueueStartup: vi.fn(async (id: string) => ({ id })),
     enqueueManual: vi.fn(async (id: string) => ({ id })),
     setSchedule: vi.fn(),
     removeSchedule: vi.fn()
-  } as never, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+  } as never, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }, productJobWiring)
 
   // 门的另一边：真 handler、真白名单。删掉白名单里的 moduleId，这里立刻红。
   await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!(payload, { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(), progress: vi.fn() })

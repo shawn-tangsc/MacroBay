@@ -370,7 +370,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       // Off means off: nothing is armed and no work is created, so a stored "off" cannot spend a
       // request on the next tick. (The startup sync reads the stored settings, so wait for it.)
       // Six: the five originally here plus DAILY_MACRO_ANALYSIS_JOB (the 22:15Z daily fallback,
-      // registered in registerMarketAnalysisJobs.ts), which is armed and disarmed with the switch too.
+      // registered in platform registerAnalysisRunJobs.ts), which is armed and disarmed with the switch too.
       await vi.waitFor(() => expect(removed).toHaveLength(6))
       expect(scheduled).toEqual([])
       // A stored "off" also clears anything an earlier process left armed.

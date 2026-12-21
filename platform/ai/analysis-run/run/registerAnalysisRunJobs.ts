@@ -1,35 +1,32 @@
-import type { JobContext, JobRuntime } from '@platform/jobs'
-import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
-import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
-import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
-const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, recoverRuns: RECOVER_MARKET_ANALYSIS_RUNS_JOB, run: RUN_MARKET_ANALYSIS_JOB, sweepStalledRuns: SWEEP_STALLED_ANALYSIS_RUNS_JOB, verifyPredictions: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } = analysisRunJobIds('market-intelligence')
-const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
-import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
-import { freezeFailureReasonCodeOf } from '@platform/ai/analysis-run/freeze/reasonCodes'
-import { newsBudgetLimits } from '@capabilities/intelligence'
-import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
-import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
-import { CALENDAR_RELEASE_ANALYSIS_JOB } from '@capabilities/event-watch'
-export const marketAnalysisJobPolicy = Object.freeze({
-  productId: 'market-intelligence',
-  definitionIdPrefix: 'market-analysis:',
+import type { JobContext, JobRuntime, RetryPolicy, ScheduledJobDefinition } from '@platform/jobs'
+
+import { freezeFailureReasonCodeOf } from '../freeze/reasonCodes'
+import { analysisRunJobIds } from './jobIds'
+
+/**
+ * 分析运行作业的默认策略（平台）：与产品无关的超时、重试与节拍。
+ *
+ * 冻结/运行/预测结算/收尸等时间参数属于分析运行机制本身，不随产品变化；
+ * 产品只注入身份（productId、定义前缀）、能力提供的定义与触发键闸门。
+ */
+export const analysisRunJobPolicy = Object.freeze({
   // Must exceed the model invocation budget so a valid large snapshot can
   // finish before the enclosing job aborts it. A run may spend two model attempts
   // (`marketAnalysisInvocationPolicy.maxModelAttempts`): the second one only happens after a
   // contract rejection, and the job keeps a further 120s for reading the snapshot and
-  // committing the summary. `registerMarketAnalysisJobs.test.ts` fails if the two ever invert.
+  // committing the summary.
   runTimeoutMs: 600_000,
   /**
    * 冻结作业的**同进程**上限。
    *
-   * 冻结正常 2–4 秒；2026-12-01 有一次跑了三分半，最后是被进程重启收尸的——孤儿作业靠重启太晚，
+   * 冻结正常 2–4 秒；一次跑了三分半，最后是被进程重启收尸的——孤儿作业靠重启太晚，
    * 读者在这段时间里只看得到「正在准备」。上限一到就判终态并留痕，别让作业表里挂着一条永远
    * `running` 的行。取 2 分钟：比观测到的正常值高一个数量级，又短到读者还愿意等。
    */
   freezeTimeoutMs: 120_000,
   /** 同进程超上限判死的具名原因（与「入队失败」「作业自身失败」都不同一件事）。 */
   freezeTimeoutReasonCode: 'analysis-freeze-timed-out',
-  runRetryPolicy: { maxAttempts: 3, backoff: 'exponential' as const, baseDelayMs: 5_000, maxDelayMs: 60_000 },
+  runRetryPolicy: { maxAttempts: 3, backoff: 'exponential' as const, baseDelayMs: 5_000, maxDelayMs: 60_000 } satisfies RetryPolicy,
   /**
    * 收尸的节拍。运行作业自己的预算是 10 分钟，模型调用 240 秒一次；5 分钟一次清点既能在
    * 读者放弃之前把陈尸判掉，也不会让作业表被它占满。
@@ -39,15 +36,14 @@ export const marketAnalysisJobPolicy = Object.freeze({
   verificationIntervalMs: 5 * 60 * 1_000
 })
 
-type StageResult = Readonly<Record<string, unknown>>
-type Stage = (payload: unknown, context: JobContext) => Promise<StageResult | void>
-type Dependencies = Readonly<{
-  freezeSnapshot: Stage
-  runAnalysis: Stage
-  verifyPredictions: Stage
-  recoverRuns: Stage
+/** 各阶段实现由拥有分析运行的产品运行时注入；平台只负责登记与派发。 */
+export type AnalysisRunJobStages = Readonly<{
+  freezeSnapshot: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
+  runAnalysis: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
+  verifyPredictions: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
+  recoverRuns: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
   /** 把卡住的运行判成失败：重启对账只在启动时跑一次，这类要在运行中周期性收。 */
-  sweepStalledRuns: Stage
+  sweepStalledRuns: (payload: unknown, context: JobContext) => Promise<Readonly<Record<string, unknown>> | void>
   /**
    * 冻结作业失败时把这批信号的账本行从 `queued` 翻走。
    *
@@ -55,7 +51,7 @@ type Dependencies = Readonly<{
    */
   abandonSignalAttempt?: (input: Readonly<{ attemptLedgerId: string; reasonCode: string; detail: string }>) => void
   runSessionSlots: (context: JobContext) => Promise<void>
-  /** 每日兜底（用户 2026-12-08）：一天一次，UTC 日桶；不到点或今天跑过就什么都不做。 */
+  /** 每日兜底：一天一次，UTC 日桶；不到点或今天跑过就什么都不做。 */
   runDailyMacro?: () => Promise<unknown>
   /**
    * Stores the job run id on the analysis run it executes.
@@ -67,13 +63,41 @@ type Dependencies = Readonly<{
   linkAnalysisRunToJob?: (analysisRunId: string, jobRunId: string) => void
 }>
 
+/** 能力提供的作业定义与触发键闸门：平台不静态 import 能力包，由装配注入。 */
+export type AnalysisRunJobWiring = Readonly<{
+  productId: string
+  definitionIdPrefix: string
+  /** 盘口会话时点定义（market-open 能力）。 */
+  sessionSlotsDefinition: ScheduledJobDefinition
+  /** 每日宏观兜底作业 id（macro-research 能力）。 */
+  dailyMacroJobId: string
+  /** 日历发布分析到点扫描定义（event-watch 能力）。 */
+  calendarReleaseAnalysisDefinition: ScheduledJobDefinition
+  /** 冻结入口承认的触发键：不是开关，是 fail-closed 的闸门。 */
+  isRegisteredTriggerKey: (triggerKey: string) => boolean
+  /** 这条触发键是否拥有账本尝试行（模块信号写行，日历/盘口/手动不写）。 */
+  ownsAttemptRow: (triggerKey: string) => boolean
+}>
+
 const canonicalUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
-export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{
- startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
-  // 测量期明证（用户 2026-12-09）：额度被解除时必须能在日志里看到，否则下一个人会以为这是默认行为。
-  // 句子只有一处实现（`analysisBudgetObservationNotice`），不在这里另拼一段。
-  jobRuntime.registerHandler(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, async (payload, context) => {
+/**
+ * 注册分析运行的作业（handler）、定义与排期开关，全部挂到平台任务表 `@platform/jobs`。
+ *
+ * 能力拥有的作业（会话时点、每日宏观兜底、日历发布扫描）的定义 id 与标题由能力公开入口/
+ * 装配注入；通用分析作业的 id 由 `analysisRunJobIds(productId)` 派生，产品不另写一份 id 表。
+ */
+export function registerAnalysisRunJobs(
+  jobRuntime: JobRuntime,
+  stages: AnalysisRunJobStages,
+  config: AnalysisRunJobWiring,
+  options: Readonly<{ startRecovery?: boolean; now?: () => string }> = {}
+): Readonly<{ applySchedules: (enabled: boolean) => void }> {
+  const ids = analysisRunJobIds(config.productId)
+  const { sessionSlotsDefinition, dailyMacroJobId, calendarReleaseAnalysisDefinition } = config
+  const POLICY = analysisRunJobPolicy
+
+  jobRuntime.registerHandler(ids.freezeSnapshot, async (payload, context) => {
     // `moduleId` 必须在这张白名单里：信号那一批的模块随载荷进来，冻结阶段原样写进运行行
     // （`freezeSnapshot` → `runs.enqueue`），徽记与 `validateRun` 的防分叉断言都读它。
     // 2026-11-30 的「账本 queued、分析从来没跑」就是漏了这一个键：载荷多一个键 → 这里抛
@@ -82,10 +106,9 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     assertPayload(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf'],
       ['attemptLedgerId', 'triggeredItemId', 'analysisKind', 'moduleId', 'triggeredEventKey'])
     // 冻结入口只认登记过的触发来源：日历、盘口定时、读者手动（含按条解读），以及**这一笔还没删的**模块信号。
-    // 这不是开关，是 fail-closed 的闸门：以后接回一个触发（比如条目键）却忘了在这里登记，
-    // 跑到冻结这一步就红，而不是悄悄产出一条没人能解释的运行。等模块信号那一笔删完，
-    // `isSignalTriggerKey` 这一行也要一起删。
-    assertRegisteredTriggerKey(payload.triggerKey as string)
+    // 这不是开关，是 fail-closed 的闸门：以后接回一个触发却忘了在这里登记，
+    // 跑到冻结这一步就红，而不是悄悄产出一条没人能解释的运行。
+    assertRegisteredTriggerKey(config, payload.triggerKey as string)
     // The trigger line owns the attempt row; without its id a later refusal cannot be recorded
     // against that attempt, so the work is refused rather than run and counted unmarked. Enforced
     // at the payload boundary so no caller can enqueue this work without the id it needs.
@@ -94,11 +117,11 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     // Module signals write their attempt row before the freeze; without its id a refusal cannot be
     // recorded against that attempt, so the work is refused instead of running and counting unmarked.
     // Calendar, session-slot and manual keys have no attempt row and keep their own decision path.
-    const ownsAttemptRow = isSignalTriggerKey(attemptTriggerKey)
+    const ownsAttemptRow = config.ownsAttemptRow(attemptTriggerKey)
     if (ownsAttemptRow && typeof payload.attemptLedgerId !== 'string') {
       throw new Error('analysis-missing-attempt-ledger-row')
     }
-    let result: StageResult | void
+    let result: Readonly<Record<string, unknown>> | void
     // 阶段日志：冻结失败时读者只看到一句「没成」，日志里必须能回答「卡在哪一步」。
     // 主进程的 console 不落文件（`app.log` 只有渲染层），所以走 `context.log` 进 `logs_json`。
     const startedAt = Date.now()
@@ -109,9 +132,9 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     })
     try {
       result = await withFreezeDeadline(
-        deps.freezeSnapshot(payload, context),
-        marketAnalysisJobPolicy.freezeTimeoutMs,
-        marketAnalysisJobPolicy.freezeTimeoutReasonCode
+        stages.freezeSnapshot(payload, context),
+        POLICY.freezeTimeoutMs,
+        POLICY.freezeTimeoutReasonCode
       )
     } catch (error) {
       await context.log({
@@ -129,7 +152,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
       // 冻结作业默认只跑一次（`DEFAULT_RETRY_POLICY.maxAttempts = 1`），所以这一次失败就是终态；
       // 超时/进程消失这类连 catch 都到不了的，由周期 sweep 兜底。
       if (ownsAttemptRow && typeof payload.attemptLedgerId === 'string') {
-        deps.abandonSignalAttempt?.({
+        stages.abandonSignalAttempt?.({
           attemptLedgerId: payload.attemptLedgerId,
           // 临时 vs 确定分两类写（收口 A）：只有临时那类进可重试集合。
           reasonCode: freezeFailureReasonCodeOf(error, 'MI_ANALYSIS_FREEZE_FAILURE_PERMANENT'),
@@ -145,44 +168,44 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     // place to keep the gate's reasoning.
     const carried = typeof result.significanceSignals === 'string' && result.significanceSignals.length > 0
       ? { significanceSignals: result.significanceSignals } : {}
-    const jobRunId = await enqueue(jobRuntime, RUN_MARKET_ANALYSIS_JOB, { analysisRunId: result.analysisRunId, ...carried }, `run:${result.analysisRunId}`, result.eventGroupId)
+    const jobRunId = await enqueue(ids.run, { analysisRunId: result.analysisRunId, ...carried }, `run:${result.analysisRunId}`, result.eventGroupId)
     // The analysis row and the job that runs it must point at each other: the run log links out from
     // the job and the analysis page links back, and neither can guess the other's id.
-    deps.linkAnalysisRunToJob?.(result.analysisRunId, jobRunId)
+    stages.linkAnalysisRunToJob?.(result.analysisRunId, jobRunId)
   })
-  jobRuntime.registerHandler(RUN_MARKET_ANALYSIS_JOB, async (payload, context) => {
+  jobRuntime.registerHandler(ids.run, async (payload, context) => {
     assertPayload(payload, ['analysisRunId'], ['significanceSignals'])
-    await deps.runAnalysis(payload, context)
+    await stages.runAnalysis(payload, context)
   })
-  jobRuntime.registerHandler(VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, async (payload, context) => {
+  jobRuntime.registerHandler(ids.verifyPredictions, async (payload, context) => {
     const suppliedAsOf = readAsOf(payload)
     if (suppliedAsOf === false) throw new Error('analysis-invalid-job-payload')
     const asOf = suppliedAsOf ?? options.now?.() ?? new Date().toISOString()
     if (!isCanonicalUtc(asOf)) throw new Error('analysis-invalid-job-payload')
-    await deps.verifyPredictions({ asOf }, context)
+    await stages.verifyPredictions({ asOf }, context)
   })
-  jobRuntime.registerHandler(RECOVER_MARKET_ANALYSIS_RUNS_JOB, async (payload, context) => {
-    const result = await deps.recoverRuns(payload, context)
+  jobRuntime.registerHandler(ids.recoverRuns, async (payload, context) => {
+    const result = await stages.recoverRuns(payload, context)
     // Recovery has no snapshot to freeze: it re-dispatches a run that already points at a
     // frozen snapshot, so the run job is the whole remaining chain. Without this the
     // compensated row stayed `queued` for good and blocked the group's manual requests.
     for (const entry of readRecoveryDispatch(result)) {
-      const jobRunId = await enqueue(jobRuntime, RUN_MARKET_ANALYSIS_JOB, { analysisRunId: entry.analysisRunId }, `run:${entry.analysisRunId}`, entry.eventGroupId)
-      deps.linkAnalysisRunToJob?.(entry.analysisRunId, jobRunId)
+      const jobRunId = await enqueue(ids.run, { analysisRunId: entry.analysisRunId }, `run:${entry.analysisRunId}`, entry.eventGroupId)
+      stages.linkAnalysisRunToJob?.(entry.analysisRunId, jobRunId)
     }
   })
-  jobRuntime.registerHandler(SWEEP_STALLED_ANALYSIS_RUNS_JOB, async (payload, context) => {
+  jobRuntime.registerHandler(ids.sweepStalledRuns, async (payload, context) => {
     assertPayload(payload, [])
-    await deps.sweepStalledRuns(payload, context)
+    await stages.sweepStalledRuns(payload, context)
   })
   // The schedule is a clock, not a data question: an open must be served even when nothing moved.
-  jobRuntime.registerHandler(ANALYSIS_SESSION_SLOTS_JOB, async (payload, context) => {
+  jobRuntime.registerHandler(sessionSlotsDefinition.id, async (payload, context) => {
     assertPayload(payload, [])
-    await deps.runSessionSlots(context)
+    await stages.runSessionSlots(context)
   })
-  jobRuntime.registerHandler(DAILY_MACRO_ANALYSIS_JOB, async (payload) => {
+  jobRuntime.registerHandler(dailyMacroJobId, async (payload) => {
     assertPayload(payload, [])
-    await deps.runDailyMacro?.()
+    await stages.runDailyMacro?.()
   })
   const hasScheduler = typeof jobRuntime.setSchedule === 'function'
   console.log(JSON.stringify({ marker: 'MI_ANALYSIS_JOBS_REGISTERING', hasScheduler }))
@@ -192,34 +215,26 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_JOBS_UNSCHEDULED', reason: 'jobRuntime.setSchedule missing' }))
   }
   const verificationDefinition = {
-    id: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
-    handlerId: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, title: 'Verify market analysis predictions',
+    id: ids.verifyPredictions, owner: 'product', productId: config.productId,
+    handlerId: ids.verifyPredictions, title: 'Verify market analysis predictions',
     audience: 'user' as const,
-    trigger: { kind: 'interval', intervalMs: marketAnalysisJobPolicy.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
+    trigger: { kind: 'interval', intervalMs: POLICY.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
-  const sessionSlotDefinition = marketOpenSessionSlotsJobDefinition(marketAnalysisJobPolicy.productId)
   const dailyMacroDefinition = {
-    id: DAILY_MACRO_ANALYSIS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
-    handlerId: DAILY_MACRO_ANALYSIS_JOB, title: 'Daily macro reading',
+    id: dailyMacroJobId, owner: 'product', productId: config.productId,
+    handlerId: dailyMacroJobId, title: 'Daily macro reading',
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: 15 * 60_000, anchor: 'lastComplete' }, payload: {}
   } as const
   const stalledSweepDefinition = {
-    id: SWEEP_STALLED_ANALYSIS_RUNS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
-    handlerId: SWEEP_STALLED_ANALYSIS_RUNS_JOB, title: 'Sweep stalled market analysis runs',
+    id: ids.sweepStalledRuns, owner: 'product', productId: config.productId,
+    handlerId: ids.sweepStalledRuns, title: 'Sweep stalled market analysis runs',
     audience: 'user' as const,
-    trigger: { kind: 'interval', intervalMs: marketAnalysisJobPolicy.stalledSweepIntervalMs, anchor: 'lastComplete' }, payload: {}
+    trigger: { kind: 'interval', intervalMs: POLICY.stalledSweepIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
-  /**
-   * 日历发布分析的到点扫描：一分钟一拍，只查待跑小表。
-   *
-   * 跟另外四个一样由开关排期——分析关掉时它也不能走，否则「关闭」只是让 handler 早退，
-   * 时钟还在跑，读者以为停了其实没停。
-   */
-  const calendarReleaseAnalysisDefinition = calendarReleaseAnalysisScanDefinition() as never
   const recoveryDefinition = {
-    id: RECOVER_MARKET_ANALYSIS_RUNS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
-    handlerId: RECOVER_MARKET_ANALYSIS_RUNS_JOB, title: 'Recover market analysis runs',
+    id: ids.recoverRuns, owner: 'product', productId: config.productId,
+    handlerId: ids.recoverRuns, title: 'Recover market analysis runs',
     audience: 'user' as const,
     trigger: { kind: 'startup' }, payload: {}
   } as const
@@ -229,7 +244,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
    * The analysis owns no standing schedule.
    *
    * The capability is off until the reader enables it, so nothing may be armed by default: enabling
-   * registers the three definitions, disabling removes every one of them and stops the startup
+   * registers the definitions, disabling removes every one of them and stops the startup
    * catch-up as well. `removeSchedule` is what makes "off" mean off rather than "the handler returns
    * early while the clock keeps ticking".
    */
@@ -239,12 +254,12 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
       // Disarming is idempotent and always runs: a definition left over from an earlier process (or
       // from a version that armed on registration) must not survive a stored "off".
       if (typeof jobRuntime.removeSchedule === 'function') {
-        jobRuntime.removeSchedule(VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB)
-        jobRuntime.removeSchedule(ANALYSIS_SESSION_SLOTS_JOB)
-        jobRuntime.removeSchedule(RECOVER_MARKET_ANALYSIS_RUNS_JOB)
-        jobRuntime.removeSchedule(SWEEP_STALLED_ANALYSIS_RUNS_JOB)
-        jobRuntime.removeSchedule(calendarReleaseAnalysisScanDefinition().id as string)
-        jobRuntime.removeSchedule(DAILY_MACRO_ANALYSIS_JOB)
+        jobRuntime.removeSchedule(ids.verifyPredictions)
+        jobRuntime.removeSchedule(sessionSlotsDefinition.id)
+        jobRuntime.removeSchedule(ids.recoverRuns)
+        jobRuntime.removeSchedule(ids.sweepStalledRuns)
+        jobRuntime.removeSchedule(calendarReleaseAnalysisDefinition.id)
+        jobRuntime.removeSchedule(dailyMacroJobId)
       }
       armed = false
       return
@@ -252,45 +267,45 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     if (armed) return
     armed = true
     jobRuntime.setSchedule(verificationDefinition)
-    void jobRuntime.enqueueDefinition({ ...verificationDefinition, id: `${VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
-    jobRuntime.setSchedule(sessionSlotDefinition)
+    void jobRuntime.enqueueDefinition({ ...verificationDefinition, id: `${ids.verifyPredictions}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
+    jobRuntime.setSchedule(sessionSlotsDefinition)
     // A `lastComplete` interval arms its first timer a full period from now, so without this the
     // reader who opens the app at 09:05 would wait until 09:20 to be caught up on the 08:00 open —
     // and "catch up when the app opens" is the whole point of the schedule.
-    void jobRuntime.enqueueDefinition({ ...sessionSlotDefinition, id: `${ANALYSIS_SESSION_SLOTS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
+    void jobRuntime.enqueueDefinition({ ...sessionSlotsDefinition, id: `${sessionSlotsDefinition.id}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
     jobRuntime.setSchedule(recoveryDefinition)
     jobRuntime.setSchedule(stalledSweepDefinition)
     jobRuntime.setSchedule(calendarReleaseAnalysisDefinition)
     jobRuntime.setSchedule(dailyMacroDefinition)
     // 第一拍要等满一个周期；启动时先问一次，重启后才不会错过当天的 22:15Z。
-    void jobRuntime.enqueueDefinition({ ...dailyMacroDefinition, id: `${DAILY_MACRO_ANALYSIS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
-    // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」那几笔必须立刻记账，
+    void jobRuntime.enqueueDefinition({ ...dailyMacroDefinition, id: `${dailyMacroJobId}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
+    // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」的那几笔必须立刻记账，
     // 所以启动时先按已登记的那条定义手动跑一次（不注册第二个定义，避免出现两条同名作业）。
     // 随日历发布自动触发的分析：进启动静默窗。
-    void jobRuntime.enqueueManual(CALENDAR_RELEASE_ANALYSIS_JOB, { deferDuringStartupQuiet: true }).catch(() => undefined)
+    void jobRuntime.enqueueManual(calendarReleaseAnalysisDefinition.id, { deferDuringStartupQuiet: true }).catch(() => undefined)
     if (options.startRecovery !== false) {
-      void jobRuntime.enqueueStartup(RECOVER_MARKET_ANALYSIS_RUNS_JOB).catch(() => undefined)
+      void jobRuntime.enqueueStartup(ids.recoverRuns).catch(() => undefined)
       // 第一轮清点不必等一个完整周期：上一次进程可能就是这样死掉的。
-      void jobRuntime.enqueueStartup(SWEEP_STALLED_ANALYSIS_RUNS_JOB).catch(() => undefined)
+      void jobRuntime.enqueueStartup(ids.sweepStalledRuns).catch(() => undefined)
     }
   }
 
-  return Object.freeze({ applySchedules })
-}
+  async function enqueue(handlerId: string, payload: Record<string, unknown>, id: string, eventGroupId?: string): Promise<string> {
+    if (handlerId === ids.run && !eventGroupId) throw new Error('analysis-invalid-job-result')
+    const run = await jobRuntime.enqueueDefinition({
+      id: `${config.definitionIdPrefix}${id}`, owner: 'product', productId: config.productId, handlerId,
+      title: handlerId.split('.').pop() ?? handlerId, trigger: { kind: 'manual' }, payload,
+      redact: value => redactAnalysisRunPayload(handlerId, value, ids),
+      ...(handlerId === ids.run ? {
+        concurrencyKey: `eventGroup:${String(eventGroupId)}`,
+        timeoutMs: POLICY.runTimeoutMs,
+        retryPolicy: POLICY.runRetryPolicy,
+      } : {})
+    })
+    return run.id
+  }
 
-async function enqueue(jobRuntime: JobRuntime, handlerId: string, payload: Record<string, unknown>, id: string, eventGroupId?: string): Promise<string> {
-  if (handlerId === RUN_MARKET_ANALYSIS_JOB && !eventGroupId) throw new Error('analysis-invalid-job-result')
-  const run = await jobRuntime.enqueueDefinition({
-    id: `${marketAnalysisJobPolicy.definitionIdPrefix}${id}`, owner: 'product', productId: marketAnalysisJobPolicy.productId, handlerId,
-    title: handlerId.split('.').pop() ?? handlerId, trigger: { kind: 'manual' }, payload,
-    redact: value => redactMarketAnalysisPayload(handlerId, value),
-    ...(handlerId === RUN_MARKET_ANALYSIS_JOB ? {
-      concurrencyKey: `eventGroup:${String(eventGroupId)}`,
-      timeoutMs: marketAnalysisJobPolicy.runTimeoutMs,
-      retryPolicy: marketAnalysisJobPolicy.runRetryPolicy,
-    } : {})
-  })
-  return run.id
+  return Object.freeze({ applySchedules })
 }
 
 /**
@@ -298,6 +313,15 @@ async function enqueue(jobRuntime: JobRuntime, handlerId: string, payload: Recor
  * reasons: recovery-created runs have none). The key set stays closed either way, so an
  * unknown key is still rejected rather than silently carried around.
  */
+function assertPayload(value: unknown, requiredStrings: readonly string[], optionalStrings: readonly string[] = []): asserts value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('analysis-invalid-job-payload')
+  const payload = value as Record<string, unknown>
+  const allowed = [...requiredStrings, ...optionalStrings]
+  const wrongShape = requiredStrings.some(key => typeof payload[key] !== 'string' || (key === 'asOf' && !canonicalUtc.test(payload[key] as string))) ||
+    optionalStrings.some(key => Object.hasOwn(payload, key) && typeof payload[key] !== 'string')
+  if (Object.keys(payload).some(key => !allowed.includes(key)) || wrongShape) throw new Error('analysis-invalid-job-payload')
+}
+
 /**
  * 给冻结这一步一个**同进程**上限：到点就用具名原因失败，作业表里不再挂着永远 `running` 的行。
  *
@@ -321,34 +345,28 @@ async function withFreezeDeadline<T>(work: Promise<T>, timeoutMs: number, reason
   }
 }
 
-function assertPayload(value: unknown, requiredStrings: readonly string[], optionalStrings: readonly string[] = []): asserts value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('analysis-invalid-job-payload')
-  const payload = value as Record<string, unknown>
-  const allowed = [...requiredStrings, ...optionalStrings]
-  const wrongShape = requiredStrings.some(key => typeof payload[key] !== 'string' || (key === 'asOf' && !canonicalUtc.test(payload[key] as string))) ||
-    optionalStrings.some(key => Object.hasOwn(payload, key) && typeof payload[key] !== 'string')
-  if (Object.keys(payload).some(key => !allowed.includes(key)) || wrongShape) throw new Error('analysis-invalid-job-payload')
-}
-
 /**
- * 冻结入口认的触发来源：手动那三条（免闸）＋ `automaticTriggerKeyRules` 那一张表，判据不在这里第二份。
+ * 冻结入口认的触发来源：是否放行由装配注入的闸门判定，判据不在这里第二份。
  *
  * 这张表同时是推送守卫的枚举源（`analysisSignificanceGate.test.ts` 逐类拿 `sample` 去问闸门：
  * 自动键必须留下原因码，信号键由键形自证）。所以「能在冻结入口通过」与「推送判定认得它」现在是
  * 同一件事的两面——每日兜底曾经两边各漏一次（2026-12-10 在入口被拒，2026-12-15 在推送无声）。
  */
-function assertRegisteredTriggerKey(triggerKey: string): void {
-  if (isGateExempt(triggerKey)) return
-  if (automaticTriggerKeyRules.some(rule => rule.matches(triggerKey))) return
+function assertRegisteredTriggerKey(config: AnalysisRunJobWiring, triggerKey: string): void {
+  if (config.isRegisteredTriggerKey(triggerKey)) return
   throw new Error('analysis-trigger-key-unregistered')
 }
 
-function redactMarketAnalysisPayload(handlerId: string, value: unknown): unknown {
+function redactAnalysisRunPayload(
+  handlerId: string,
+  value: unknown,
+  ids: Readonly<{ freezeSnapshot: string; run: string; verifyPredictions: string }>
+): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const payload = value as Record<string, unknown>
-  if (handlerId === FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB) return pickStrings(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf', 'attemptLedgerId'])
-  if (handlerId === RUN_MARKET_ANALYSIS_JOB) return pickStrings(payload, ['analysisRunId', 'significanceSignals'])
-  if (handlerId === VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB) return pickStrings(payload, ['asOf'])
+  if (handlerId === ids.freezeSnapshot) return pickStrings(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf', 'attemptLedgerId'])
+  if (handlerId === ids.run) return pickStrings(payload, ['analysisRunId', 'significanceSignals'])
+  if (handlerId === ids.verifyPredictions) return pickStrings(payload, ['asOf'])
   return {}
 }
 
@@ -360,7 +378,7 @@ function pickStrings(payload: Record<string, unknown>, keys: readonly string[]):
  * Reads the recovery stage's dispatch list defensively: a stage result is an untyped record,
  * and a malformed entry must be dropped rather than enqueued as an unnamed run job.
  */
-function readRecoveryDispatch(result: StageResult | void): readonly { analysisRunId: string; eventGroupId: string }[] {
+function readRecoveryDispatch(result: Readonly<Record<string, unknown>> | void): readonly { analysisRunId: string; eventGroupId: string }[] {
   const raw = (result as { dispatch?: unknown } | null | undefined)?.dispatch
   if (!Array.isArray(raw)) return []
   return raw.filter((entry): entry is { analysisRunId: string; eventGroupId: string } => {

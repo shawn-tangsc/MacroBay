@@ -7,10 +7,32 @@ import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB, verifyPredictions: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, recoverRuns: RECOVER_MARKET_ANALYSIS_RUNS_JOB, sweepStalledRuns: SWEEP_STALLED_ANALYSIS_RUNS_JOB } = analysisRunJobIds('market-intelligence')
 const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
-import { marketAnalysisJobPolicy, registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
+import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
+import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
+import { analysisRunJobPolicy, registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
 import { marketAnalysisInvocationPolicy } from '../analysis-runtime/analysisRuntime'
+import { isRegisteredTriggerKey, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
-describe('registerMarketAnalysisJobs', () => {
+/** 产品装配给平台作业注册注入的身份、能力定义与触发键闸门（与 registerMarketAnalysisRuntime 同形）。 */
+const productJobWiring = {
+  productId: 'market-intelligence',
+  definitionIdPrefix: 'market-analysis:',
+  sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition('market-intelligence'),
+  dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB,
+  calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
+  isRegisteredTriggerKey,
+  ownsAttemptRow: isSignalTriggerKey
+}
+
+function registerAnalysisRunJobsUnderTest(
+  runtime: JobRuntime,
+  stages: Parameters<typeof registerAnalysisRunJobs>[1],
+  options?: Parameters<typeof registerAnalysisRunJobs>[3]
+) {
+  return registerAnalysisRunJobs(runtime, stages, productJobWiring, options)
+}
+
+describe('registerAnalysisRunJobs (product wiring)', () => {
   it('arms nothing until the capability is enabled, and removes every definition when it is turned off', () => {
     const handlers = new Map<string, JobHandler>()
     const schedules: string[] = []
@@ -23,7 +45,7 @@ describe('registerMarketAnalysisJobs', () => {
       setSchedule: (definition: { id: string }) => schedules.push(definition.id),
       removeSchedule: (definitionId: string) => removed.push(definitionId)
     } as unknown as JobRuntime
-    const jobs = registerMarketAnalysisJobs(runtime, { freezeSnapshot: vi.fn(), runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    const jobs = registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot: vi.fn(), runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
 
     // Nothing is armed by default: the capability is off until the reader turns it on, and turning
     // it off removes every definition the capability owns.
@@ -45,7 +67,7 @@ describe('registerMarketAnalysisJobs', () => {
     // model call. If the job ended first, a model that could still answer would be recorded as
     // `analysis-timeout`. A contract rejection now spends a second attempt, so the bound is
     // attempts × per-attempt budget, not one attempt. Owned in two files, asserted here.
-    expect(marketAnalysisJobPolicy.runTimeoutMs)
+    expect(analysisRunJobPolicy.runTimeoutMs)
       .toBeGreaterThan(marketAnalysisInvocationPolicy.maxModelAttempts * marketAnalysisInvocationPolicy.modelTimeoutMs)
   })
 
@@ -55,7 +77,7 @@ describe('registerMarketAnalysisJobs', () => {
     const handlers = new Map<string, JobHandler>()
     const abandonSignalAttempt = vi.fn()
     const freezeSnapshot = vi.fn(async () => { throw new Error('analysis-invalid-job-payload') })
-    registerMarketAnalysisJobs({
+    registerAnalysisRunJobsUnderTest({
       registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler),
       enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
       enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
@@ -86,7 +108,7 @@ describe('registerMarketAnalysisJobs', () => {
       const abandonSignalAttempt = vi.fn()
       // 永不 settle：模拟「卡在某个查询/锁上」的冻结。
       const freezeSnapshot = vi.fn(() => new Promise<never>(() => {}))
-      registerMarketAnalysisJobs({
+      registerAnalysisRunJobsUnderTest({
         registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler),
         enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
         enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
@@ -107,15 +129,15 @@ describe('registerMarketAnalysisJobs', () => {
       // 立刻挂上拒绝处理器：先推进计时器再 await 的话，拒绝发生在「还没人接」的那一刻，
       // vitest 会记一条 Unhandled Rejection（`analysis-freeze-timed-out`），让全量报 1 个 error。
       const settled = pending.then(() => undefined, (error: unknown) => error)
-      await vi.advanceTimersByTimeAsync(marketAnalysisJobPolicy.freezeTimeoutMs + 1)
+      await vi.advanceTimersByTimeAsync(analysisRunJobPolicy.freezeTimeoutMs + 1)
       const timeoutError = await settled
       expect(timeoutError).toBeInstanceOf(Error)
-      expect((timeoutError as Error).message).toBe(marketAnalysisJobPolicy.freezeTimeoutReasonCode)
+      expect((timeoutError as Error).message).toBe(analysisRunJobPolicy.freezeTimeoutReasonCode)
       // 账本行跟着收尾：这次「排上了、没跑成」，不许继续显示「已排队」。
       expect(abandonSignalAttempt).toHaveBeenCalledWith({
         attemptLedgerId: 'mi-ledger-1',
         reasonCode: 'signal-freeze-job-failed-transient',
-        detail: marketAnalysisJobPolicy.freezeTimeoutReasonCode
+        detail: analysisRunJobPolicy.freezeTimeoutReasonCode
       })
       // 阶段日志：起点一条、失败一条，失败那条能回答「卡在哪一步」。
       const entries = (log.mock.calls as unknown as Array<[{ message: string; metadata?: Record<string, unknown> }]>)
@@ -123,7 +145,7 @@ describe('registerMarketAnalysisJobs', () => {
       expect(entries.some(entry => entry.message === 'Freezing market analysis snapshot')).toBe(true)
       const failure = entries.find(entry => entry.message === 'Market analysis freeze failed')
       expect(failure?.metadata).toMatchObject({
-        stage: 'freeze', reason: marketAnalysisJobPolicy.freezeTimeoutReasonCode
+        stage: 'freeze', reason: analysisRunJobPolicy.freezeTimeoutReasonCode
       })
     } finally {
       vi.useRealTimers()
@@ -135,7 +157,7 @@ describe('registerMarketAnalysisJobs', () => {
     const verifyPredictions = vi.fn()
     const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler) } as unknown as JobRuntime
     const now = () => '2026-09-28T01:00:00.000Z'
-    registerMarketAnalysisJobs(runtime, { freezeSnapshot: vi.fn(), runAnalysis: vi.fn(), verifyPredictions, recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }, { now })
+    registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot: vi.fn(), runAnalysis: vi.fn(), verifyPredictions, recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }, { now })
     const context = { jobRunId: 'test', signal: new AbortController().signal, log: vi.fn(), progress: vi.fn() }
     await handlers.get(VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB)!({}, context)
     expect(verifyPredictions).toHaveBeenLastCalledWith({ asOf: now() }, context)
@@ -152,7 +174,7 @@ describe('registerMarketAnalysisJobs', () => {
     const schedules: Array<{ id: string; trigger: unknown; payload?: unknown }> = []
     const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup, enqueueManual, setSchedule: (definition: { id: string; trigger: unknown; payload?: unknown }) => schedules.push(definition) } as unknown as JobRuntime
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', analysisRunId: 'mi-ar-1', triggerKey: 'manual.initial', analysisPhase: 'initial' as const, asOf: '2026-09-27T00:00:00.000Z' }))
-    registerMarketAnalysisJobs(runtime, { freezeSnapshot: freeze, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }).applySchedules(true)
+    registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot: freeze, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }).applySchedules(true)
     // 一分钟扫描的第一拍要等满一个周期；重启后「到点时应用没开」那几笔必须立刻记账。
     // 随日历发布自动触发的分析：要进启动静默窗，所以第二个参数必须带上 defer
     expect(enqueueManual).toHaveBeenCalledWith(
@@ -177,7 +199,7 @@ describe('registerMarketAnalysisJobs', () => {
     expect(runDefinition?.redact?.({ analysisRunId: 'mi-ar-1', eventGroupId: 'mi-eg-1', prompt: 'secret', providerBody: 'secret' })).toEqual({ analysisRunId: 'mi-ar-1' })
     expect(runDefinition).toEqual(expect.objectContaining({
       handlerId: RUN_MARKET_ANALYSIS_JOB, payload: { analysisRunId: 'mi-ar-1' },
-      concurrencyKey: 'eventGroup:mi-eg-1', timeoutMs: marketAnalysisJobPolicy.runTimeoutMs,
+      concurrencyKey: 'eventGroup:mi-eg-1', timeoutMs: analysisRunJobPolicy.runTimeoutMs,
       retryPolicy: { maxAttempts: 3, backoff: 'exponential', baseDelayMs: 5_000, maxDelayMs: 60_000 }
     }))
     await expect(handlers.get(RUN_MARKET_ANALYSIS_JOB)!({}, { jobRunId: 'job-3', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) })).rejects.toThrow('analysis-invalid-job-payload')
@@ -194,7 +216,7 @@ describe('registerMarketAnalysisJobs', () => {
         { eventGroupId: 'mi-eg-1' }
       ]
     }))
-    registerMarketAnalysisJobs(runtime, { freezeSnapshot: vi.fn(), runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns, sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot: vi.fn(), runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns, sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
     const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
     await handlers.get(RECOVER_MARKET_ANALYSIS_RUNS_JOB)!({}, context)
     const dispatched = enqueueDefinition.mock.calls.map(([definition]) => definition).filter(definition => definition.handlerId === RUN_MARKET_ANALYSIS_JOB)
@@ -203,7 +225,7 @@ describe('registerMarketAnalysisJobs', () => {
       id: 'market-analysis:run:mi-ar-orphan',
       payload: { analysisRunId: 'mi-ar-orphan' },
       concurrencyKey: 'eventGroup:mi-eg-1',
-      timeoutMs: marketAnalysisJobPolicy.runTimeoutMs
+      timeoutMs: analysisRunJobPolicy.runTimeoutMs
     }))
   })
   it('stores the job run id on the analysis run it will execute, on both dispatch paths', async () => {
@@ -213,7 +235,7 @@ describe('registerMarketAnalysisJobs', () => {
     const linkAnalysisRunToJob = vi.fn()
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1' }))
     const recoverRuns = vi.fn(async () => ({ dispatch: [{ analysisRunId: 'mi-ar-orphan', eventGroupId: 'mi-eg-1' }] }))
-    registerMarketAnalysisJobs(runtime, {
+    registerAnalysisRunJobsUnderTest(runtime, {
       freezeSnapshot: freeze, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns, sweepStalledRuns: vi.fn(), linkAnalysisRunToJob,
       runSessionSlots: vi.fn(async () => undefined)
     })
@@ -233,7 +255,7 @@ describe('registerMarketAnalysisJobs', () => {
     const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', significanceSignals: '[{"kind":"actual-changed","eventKey":"US.CPI.RELEASE.2026-M09"}]' }))
     const runAnalysis = vi.fn()
-    registerMarketAnalysisJobs(runtime, { freezeSnapshot: freeze, runAnalysis, verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot: freeze, runAnalysis, verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
     const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
     await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', analysisPhase: 'correction', asOf: '2026-09-27T00:00:00.000Z' }, context)
     const runDefinition = enqueueDefinition.mock.calls.map(([definition]) => definition).find(definition => definition.handlerId === RUN_MARKET_ANALYSIS_JOB)
@@ -256,7 +278,7 @@ describe('registerMarketAnalysisJobs', () => {
     const handlers = new Map<string, JobHandler>()
     const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler) } as unknown as JobRuntime
     const freezeSnapshot = vi.fn(async () => undefined)
-    registerMarketAnalysisJobs(runtime, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
     const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
     for (const triggerKey of ['macro.actual.first-confirmed', 'market-reaction.15m', 'startup.refresh']) {
       await expect(handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-1', triggerKey, analysisPhase: 'initial', asOf: '2026-09-27T00:00:00.000Z' }, context))
@@ -276,7 +298,7 @@ describe('registerMarketAnalysisJobs', () => {
     const handlers = new Map<string, JobHandler>()
     const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler) } as unknown as JobRuntime
     const freezeSnapshot = vi.fn(async () => undefined)
-    registerMarketAnalysisJobs(runtime, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    registerAnalysisRunJobsUnderTest(runtime, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
     const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
     await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-daily-1', triggerKey: 'schedule.macro.daily', analysisPhase: 'initial', asOf: '2026-12-10T22:15:00.000Z' }, context)
     expect(freezeSnapshot).toHaveBeenCalledTimes(1)

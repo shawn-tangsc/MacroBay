@@ -11,7 +11,7 @@ const JOB_IDS = analysisRunJobIds('market-intelligence')
  * 账本行不许无声挂着（2026-11-30 事故）。
  *
  * 冻结作业一进门就被载荷白名单拒掉，而账本行停在 `queued`：界面没有结论、没有失败、也没有任何
- * 一处说它没在跑，两个多小时没人发现。作业自己失败时会当场回写（`registerMarketAnalysisJobs`），
+ * 一处说它没在跑，两个多小时没人发现。作业自己失败时会当场回写（`registerAnalysisRunJobs`），
  * 但超时、进程消失这类连 catch 都到不了——这条 sweep 按作业表兜底。
  *
  * 判据只看两样：这条尝试在作业表里**终态失败/取消**，且账本行仍是 `queued`。还在排队/运行的不算，

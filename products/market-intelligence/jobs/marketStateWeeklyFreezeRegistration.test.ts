@@ -4,7 +4,21 @@ import type { JobHandler, JobRuntime } from '@platform/jobs'
 
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
-import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
+import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'
+import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
+import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
+import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
+import { isRegisteredTriggerKey, isSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
+
+const productJobWiring = {
+  productId: 'market-intelligence',
+  definitionIdPrefix: 'market-analysis:',
+  sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition('market-intelligence'),
+  dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB,
+  calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
+  isRegisteredTriggerKey,
+  ownsAttemptRow: isSignalTriggerKey
+}
 
 /**
  * 周档键在冻结入口的登记（2026-12-14）。
@@ -18,10 +32,10 @@ describe('weekly regime trigger key registration', () => {
     const handlers = new Map<string, JobHandler>()
     const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler) } as unknown as JobRuntime
     const freezeSnapshot = vi.fn(async () => undefined)
-    registerMarketAnalysisJobs(runtime, {
+    registerAnalysisRunJobs(runtime, {
       freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(),
       sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined)
-    })
+    }, productJobWiring)
     const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
     await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({
       eventGroupId: 'mi-eg-weekly-1', triggerKey: 'market-state.weekly.2026-W51',

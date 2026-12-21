@@ -1,3 +1,4 @@
+import '@products/market-intelligence/service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { randomUUID } from 'node:crypto'
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import type {
@@ -13,15 +14,15 @@ import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
-import { createAnalysisSlotTick, type SessionSlotInstant } from '@capabilities/market-open'
-import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
+import { isRegisteredTriggerKey, isSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
 import { createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
-import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDeps'
 import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '@capabilities/briefing'
@@ -30,7 +31,7 @@ import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analy
 import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
 import { moduleSignalEvidenceAdapter } from '@capabilities/intelligence'
-import { registerCalendarReleaseAnalysisScanFromRuntime } from '@capabilities/event-watch'
+import { calendarReleaseAnalysisScanDefinition, registerCalendarReleaseAnalysisScanFromRuntime } from '@capabilities/event-watch'
 import { createCalendarReleaseAnalysisEnqueue } from '@capabilities/event-watch'
 import { calendarReleaseRunOutcome } from '@capabilities/event-watch'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
@@ -54,7 +55,7 @@ import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettin
 import { createPredictionVerificationService } from '@capabilities/market-watch'
 import type { PredictionVerificationObservation } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
-import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
+import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
 import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { acceptsNewsTriggerPointer } from '@capabilities/intelligence'
@@ -68,7 +69,7 @@ import { MARKET_OPEN_SESSION_SLOTS_JOB } from '@capabilities/market-open'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB } = analysisRunJobIds('market-intelligence')
 const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
-import { startScheduledDailyMacro } from '@capabilities/macro-research'
+import { DAILY_MACRO_ANALYSIS_JOB, startScheduledDailyMacro } from '@capabilities/macro-research'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
 export type MarketAnalysisRuntime = Readonly<{
@@ -325,7 +326,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       }),
     log: (message, metadata) => jobLog?.({ level: 'info', message, metadata }) ?? Promise.resolve()
   })
-  const analysisJobs = registerMarketAnalysisJobs(input.jobRuntime, {
+  const analysisJobs = registerAnalysisRunJobs(input.jobRuntime, {
     runDailyMacro: () => startScheduledDailyMacro({ repository, requestGroupCorrection: () => requestGroupCorrection, now }),
     runSessionSlots: async (context) => {
       // The schedule is unarmed while the capability is off, and the handler still refuses: a run
@@ -398,7 +399,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       },
       // 恢复补排的运行也要带着读者选的模型入队（冷启动竞态的根因就在这里）。
     })
-  }, { startRecovery: false })
+  }, { productId: 'market-intelligence', definitionIdPrefix: 'market-analysis:', sessionSlotsDefinition: marketOpenSessionSlotsJobDefinition('market-intelligence'), dailyMacroJobId: DAILY_MACRO_ANALYSIS_JOB, calendarReleaseAnalysisDefinition: calendarReleaseAnalysisScanDefinition(),
+    isRegisteredTriggerKey, ownsAttemptRow: isSignalTriggerKey }, { startRecovery: false })
 
   /**
    * The capability is armed from the stored switch, and only from it.
