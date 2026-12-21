@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
-import { buildSessionOpenQuestionMessage, calendarEventQuestions, type SessionOpenQuestion } from './analysisSessionDialoguePrototype'
+import { buildSessionQuestionMessage } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
+import { calendarEventQuestions } from '@capabilities/event-watch/browser'
+import type { SessionOpenQuestion } from '@capabilities/shared-contracts'
 import { sessionOpenQuestions } from '@capabilities/market-open'
 import { SESSION_PROFILES } from './analysisSessionProfiles'
 
@@ -45,7 +47,7 @@ describe('题面不许对读者说「这一问」', () => {
   it('拼好的问题消息里也没有自指——模型读到的是「这次」，不是「这一问」', () => {
     for (const question of [...sessionOpenQuestions, ...calendarEventQuestions]) {
       for (const language of ['zh-CN', 'en-US'] as const) {
-        const messages = buildSessionOpenQuestionMessage({ question, language })
+        const messages = buildSessionQuestionMessage({ question, language })
         for (const message of messages) expect(message.content, `${question.id}:${language}`).not.toMatch(FORBIDDEN)
       }
     }

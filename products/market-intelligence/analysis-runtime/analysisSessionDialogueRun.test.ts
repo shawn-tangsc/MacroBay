@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
-import { calendarEventQuestionSet } from './analysisSessionDialoguePrototype'
+import { calendarEventQuestionSet } from '@capabilities/event-watch/browser'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
 
 type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
@@ -99,4 +99,3 @@ describe('空切片写成具名缺口', () => {
     expect(onGap).toHaveBeenCalledWith(expect.objectContaining({ questionId: 'event', reason: 'slice-empty' }))
   })
 })
-

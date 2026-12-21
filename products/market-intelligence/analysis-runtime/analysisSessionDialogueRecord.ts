@@ -1,9 +1,9 @@
 import { readerWordsOf } from '@platform/ai/analysis-run/contracts/readerWords'
-import { ANALYSIS_DIRECTION_KEY_OF_TERM, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
+import { ANALYSIS_DIRECTION_KEY_OF_TERM, ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
-import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
+import { parseSessionChip } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 
 import { readRunTriggerEvidence } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
@@ -311,7 +311,7 @@ export function dialogueRecordOf(input: Readonly<{
     }))
     .filter(entry => entry.text !== '')
   /** 这次有没有下判断：模型在方向那一行自己标的；没标就整项不写（不按方向推断）。 */
-  const judgedState = parseSessionOpenChip(dialogue.answers.chip ?? '').judged
+  const judgedState = parseSessionChip(dialogue.answers.chip ?? '', ANALYSIS_DIRECTION_TERMS).judged
   const judged = judgedState === undefined ? undefined : { state: judgedState }
   const eventNarrative = quiet
     ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: composed.plan ?? '', kind: narratedKind, quiet: true as const }

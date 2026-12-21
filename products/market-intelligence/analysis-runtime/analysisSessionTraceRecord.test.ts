@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { marketStateProfile } from './analysisSessionProfiles'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
-import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
+import { parseSessionChip } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
+import { ANALYSIS_DIRECTION_TERMS } from '@capabilities/briefing/browser'
 import { runSessionOpenDialogueForRun } from './analysisSessionDialogueExecution'
 import { marketStateWeeklyProfile } from '@capabilities/market-watch'
 
@@ -79,7 +80,7 @@ describe('判读状态由模型标，不按方向推断', () => {
   })
 
   it('leaves it undefined when the model did not mark it', () => {
-    expect(parseSessionOpenChip('方向：偏空')).toEqual({ direction: '偏空' })
+    expect(parseSessionChip('方向：偏空', ANALYSIS_DIRECTION_TERMS)).toEqual({ direction: '偏空' })
   })
 })
 
