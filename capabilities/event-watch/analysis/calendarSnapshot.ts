@@ -2,7 +2,6 @@ import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hoo
 import type { AnalysisRun } from '@platform/ai/analysis-run/contracts/analysisRun'
 import type { AgentEvidenceRef, AgentFact, EvidenceSnapshot, SnapshotTrigger } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
-import { randomUUID } from 'node:crypto'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
 import { MARKET_ANALYSIS_CONTEXT_FACT_BUDGET } from '@platform/ai/analysis-run/run/contextPolicy'
@@ -193,7 +192,8 @@ function eventWatchRuntimeFromPlatformPorts(ports: EventWatchPlatformPorts): Eve
   }
   return {
     now: ports.now,
-    idFactory: () => `mi-es-${randomUUID()}`,
+    // 用全局 Web Crypto（渲染层闭包里不许出现 node:*；Node 22/Electron 主进程都有）。
+    idFactory: () => `mi-es-${globalThis.crypto.randomUUID()}`,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
     reads

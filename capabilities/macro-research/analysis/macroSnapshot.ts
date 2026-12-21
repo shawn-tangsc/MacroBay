@@ -1,7 +1,6 @@
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
-import { randomUUID } from 'node:crypto'
 import type { MarketAnalysisContextAvailable, SnapshotTrigger } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '@capabilities/shared-contracts'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
@@ -150,7 +149,8 @@ function macroResearchRuntimeFromPlatformPorts(ports: MacroResearchPlatformPorts
   }
   return {
     now: ports.now,
-    idFactory: () => `mi-es-${randomUUID()}`,
+    // 用全局 Web Crypto（渲染层闭包里不许出现 node:*；Node 22/Electron 主进程都有）。
+    idFactory: () => `mi-es-${globalThis.crypto.randomUUID()}`,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1',
     reads
