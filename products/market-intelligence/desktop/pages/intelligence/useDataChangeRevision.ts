@@ -8,7 +8,7 @@ import {
   type IntelligenceDataChangedSubscribe
 } from '@capabilities/data-sources/browser'
 import type { ProductEventSubscribe } from '../../shared/ipc/productsInvoke'
-import { useVisibleInterval } from '../../shared/useVisibleInterval'
+import { useVisibleInterval } from '@platform/ui/shell/useVisibleInterval'
 
 /** 兜底轮询的间隔：信号全丢时的最坏陈旧上限（这些数据都是分钟级事实）。 */
 export const dataChangeFallbackIntervalMs = 5 * 60_000
