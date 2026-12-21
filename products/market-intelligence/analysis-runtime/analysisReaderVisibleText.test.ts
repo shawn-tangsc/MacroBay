@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { analysisInternalReasonCodes, readerVisibleTextDefect } from './analysisReaderVisibleText'
+import { analysisInternalReasonCodes, readerVisibleTextDefect } from '@capabilities/briefing/browser'
 
 /**
  * 读者可见正文里的三类机器写法（用户 2026-12-05 真机：`<details><summary>`、

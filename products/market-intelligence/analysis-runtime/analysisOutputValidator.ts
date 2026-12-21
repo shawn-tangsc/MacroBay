@@ -36,7 +36,7 @@ import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { isAnalysisDivergenceBlock, type AnalysisDivergenceStance } from '@capabilities/market-watch'
 import { sessionPlanDefect } from '@capabilities/market-open'
 
-import { analysisInternalReasonCodes } from './analysisReaderVisibleText'
+import { analysisInternalReasonCodes } from '@capabilities/briefing/browser'
 import { analysisProbabilityCitationPolicy, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 
 const unsafeOutputGuards = createUnsafeOutputGuards({

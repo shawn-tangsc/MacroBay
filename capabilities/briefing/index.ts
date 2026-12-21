@@ -26,6 +26,7 @@ export * from './contracts/dailyBriefingSession'
 export * from './contracts/dailyBriefing/periodId'
 export * from './contracts/analysis/marketAnalysisContracts'
 export * from './contracts/analysis/analysisKinds'
+export * from './contracts/analysis/analysisReaderVisibleText'
 export * from './contracts/analysis/analystSharedWriting'
 export * from './contracts/analysis/marketAnalysisWorkRecord'
 export * from './contracts/analysis/newsInterpretationContracts'
@@ -123,6 +124,7 @@ export * from './read/dayClosePercentile'
 export * from './read/dailyBriefBackfill'
 
 export * from './contracts/briefingIdentity'
+export * from './contracts/briefingIpcMethods'
 export { briefingNotificationCopy } from './i18n/briefingNotificationCopy'
 
 /* 第三/四层：生成链、发布/通知、记录与 jobs（仍在续搬）。 */
@@ -228,6 +230,7 @@ export * from './service/dailyBriefingSource'
 export * from './service/dailyBriefingSourceIssues'
 export * from './ipc/registerDailyBriefingIpc'
 export * from './ipc/registerDailyBriefingPeriodIpc'
+export * from './entry/configureBriefingRuntime'
 
 /* AI 分析结论推送的绑定/文案（§4.1.19 ④：从产品 notifications/ 迁入 briefing 能力）。 */
 export {
