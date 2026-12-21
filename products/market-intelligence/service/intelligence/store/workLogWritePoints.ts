@@ -20,8 +20,12 @@ import {
   type WorkLogBriefingContent
 } from '@capabilities/briefing'
 import { runContentOf } from '@platform/agent-hall/contracts/workLogRunContent'
-import { workLogObjectOf, workLogSummaryOf } from '@capabilities/market-watch'
-import { marketStateRuleWorkLogContent } from '@capabilities/market-watch'
+import {
+  marketStateRefusalWorkLogContent,
+  marketStateRuleWorkLogContent,
+  workLogObjectOf,
+  workLogSummaryOf
+} from '@capabilities/market-watch'
 import { titleKeyOf, workLogActorForTrigger } from '@platform/agent-hall/contracts/workLogActorResolution'
 import '../agent-hall/registerProductAgentHallPorts'
 import { withWorkLogActivity } from '@platform/agent-hall/runtime/workLogActivityWindow'
@@ -394,6 +398,13 @@ export function createWorkLogWritePoints(input: Readonly<{
       const actorKey = workLogActorForTrigger(value.triggerKey, value.moduleId) as ZodiacActorKey | undefined
       if (actorKey === undefined) return false
       const workKey = `refused:${value.refusalId}`
+      const content = marketStateRefusalWorkLogContent({
+        triggerKey: value.triggerKey,
+        errorCode: value.errorCode,
+        moduleId: value.moduleId,
+        refusalId: value.refusalId,
+        occurredAt: value.occurredAt
+      })
       return appendAction({
         actorKey,
         status: 'refused',
@@ -401,7 +412,9 @@ export function createWorkLogWritePoints(input: Readonly<{
         occurredAt: value.occurredAt,
         recordedAt: value.occurredAt,
         detailRef: { refusalId: value.refusalId, failureCode: value.errorCode },
-        moduleId: value.moduleId ?? null
+        moduleId: value.moduleId ?? null,
+        ...(content === undefined ? {} : { titleParams: content.titleParams }),
+        ...(content?.payload === undefined ? {} : { payload: content.payload })
       })
     },
     briefingSaved: (entry) => {
