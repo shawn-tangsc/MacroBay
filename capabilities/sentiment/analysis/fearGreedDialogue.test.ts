@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
-import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { fearGreedProfile } from './analysisSessionProfiles'
+import { triggerBriefLines, triggerBriefOf, type TriggerBriefEvidence } from '@platform/ai/analysis-run/prompt/triggerBrief'
+import {
+  runSessionDialogueForProfile,
+  type SessionDialogueEngineFact,
+  type SessionDialogueEngineInput,
+  type SessionDialogueEngineOutcome
+} from '@platform/ai/analysis-run/run/sessionDialogueEngine'
+
+import { fearGreedBandLabels } from '../contracts'
+import { fearGreedProfile } from './fearGreedProfile'
+import { fearGreedSelfReview } from './selfReview'
 
 /**
  * 寅虎六问的**编排层**判据（用户 2026-12-07 定：四层看情绪、没读的都要读）。
@@ -13,7 +21,7 @@ import { fearGreedProfile } from './analysisSessionProfiles'
  * 2. **非骨架问失败只缺自己那一段**：多路证据那一问失败，整条照发，缺口写在该段，价格印证仍在；
  * 3. **骨架问失败整条失败**：第 1 问拿不到就不发布半截。
  */
-type FactIn = SessionDialogueExecutionInput['facts'][number]
+type FactIn = SessionDialogueEngineFact
 
 const fact = (metric: string, value: string | number, unit: string | null = null, subject = 'market'): FactIn => ({
   metric,
@@ -71,14 +79,14 @@ function questionIdOf(message: string): string | undefined {
 }
 
 function harness(
-  invokeText: SessionDialogueExecutionInput['invokeText'],
-  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired' | 'facts'>> & { review?: string } = {}
+  invokeText: SessionDialogueEngineInput['invokeText'],
+  extras: Readonly<{ triggerEvidence?: TriggerBriefEvidence; facts?: readonly FactIn[]; review?: string }> = {}
 ) {
   /**
    * 自审那一回合（第六问之后的额外一次调用）默认回 `pass`，让既有用例只测它们各自那件事；
    * 要测 `fixed` / `unresolved` 的用 `review` 覆盖。
    */
-  type InvokeText = NonNullable<SessionDialogueExecutionInput['invokeText']>
+  type InvokeText = NonNullable<SessionDialogueEngineInput['invokeText']>
   const reviewed: InvokeText = vi.fn(async (request: Parameters<InvokeText>[0]) => {
     const content = request.messages.map(message => message.content).join('\n')
     if (content.includes('审自己写的这四段')) {
@@ -86,21 +94,46 @@ function harness(
     }
     return invokeText === undefined ? { ok: false as const, errorCode: 'text-invoker-missing' } : invokeText(request)
   })
-  return runSessionOpenDialogueForRun({
+  const triggerEntries = triggerBriefOf({ evidence: extras.triggerEvidence ?? null, language: 'zh-CN' })
+  const triggerBrief = triggerEntries === undefined ? undefined : triggerBriefLines({
+    entries: triggerEntries,
+    language: 'zh-CN',
+    ruleName: () => undefined,
+    clock: iso => iso.slice(11, 16)
+  })
+  const facts = extras.facts ?? FACTS
+  return runSessionDialogueForProfile({
     runId: 'mi-ar-fear-greed',
     asOf: '2026-12-07T00:00:00.000Z',
-    facts: [...FACTS] as never,
+    facts: [...facts],
     evidenceRefs: [],
     language: 'zh-CN',
     profile: fearGreedProfile,
     signal: undefined,
     now: () => '2026-12-07T00:00:00.000Z',
-    log: () => undefined,
+    timeoutMs: 30_000,
+    directionTerms: ['偏多', '偏空', '震荡', '暂不判断', '信号冲突'],
+    metricName: metric => metric,
+    valueName: (metric, value) => (metric === 'fear-greed-band' || metric === 'fear-greed-previous-band')
+      && typeof value === 'string'
+      ? fearGreedBandLabels[value as keyof typeof fearGreedBandLabels]
+      : undefined,
+    selfReview: fearGreedSelfReview,
+    ...(triggerBrief === undefined
+      ? {}
+      : { triggerBrief, triggerBriefQuestionIds: fearGreedProfile.triggerBriefQuestionIds }),
     invokeText: reviewed,
-    ...(extras.triggerEvidence === undefined ? {} : { triggerEvidence: extras.triggerEvidence }),
-    ...(extras.triggerBriefRequired === undefined ? {} : { triggerBriefRequired: extras.triggerBriefRequired }),
-    ...(extras.facts === undefined ? {} : { facts: extras.facts })
   })
+}
+
+function sectionOf(
+  result: SessionDialogueEngineOutcome,
+  key: 'previous' | 'judgement' | 'expectation' | 'plan'
+): string {
+  if (result.kind !== 'ok') return ''
+  return (fearGreedProfile.narrative.sections.find(section => section.key === key)?.from ?? [])
+    .map(id => result.answers[id] ?? '')
+    .join('\n\n')
 }
 
 describe('寅虎六问：每问只带自己那一层读数', () => {
@@ -115,28 +148,27 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
     expect(result.kind).toBe('ok')
 
     // 第一问：水平与时间结构；偏斜与价格都不在这里。
-    expect(readingsOf(asked.previous!)).toContain('恐惧与贪婪指数')
-    expect(readingsOf(asked.previous!)).not.toContain('当前值')
-    expect(readingsOf(asked.previous!)).not.toContain('期权偏斜')
+    expect(readingsOf(asked.previous!)).toContain('fear-greed-index')
+    expect(readingsOf(asked.previous!)).not.toContain('current-usd')
+    expect(readingsOf(asked.previous!)).not.toContain('option-skew-risk-reversal-points')
     // 段里不许出现名词标签：这条规则写进每一段的散文契约（不是句式正则）。
     // 那句「第一个词不许是…」已不在题面（2026-12-15 按现行问法对齐）：
     // 现口径是不给词表、只给「这一段写什么」，禁令本身会把词塞给模型（用户 2026-12-07）。
     expect(asked.judgement).toContain('## 前面几问已经确认的读数')
     // 第二问：六路证据里此前没读的那几路都进得来。
     // 稳定币那一路的行是「stablecoins 当前值 …」：词表只译指标名，主语与取值照原样（已知粗糙点）。
-    expect(readingsOf(asked.judgement!)).toContain('当前值')
-    expect(readingsOf(asked.judgement!)).toContain('ETF 净流入')
-    expect(readingsOf(asked.judgement!)).toContain('新闻舆情')
-    expect(readingsOf(asked.judgement!)).not.toContain('24 小时价格收益')
+    expect(readingsOf(asked.judgement!)).toContain('current-usd')
+    expect(readingsOf(asked.judgement!)).toContain('etf-net-flow-usd')
+    expect(readingsOf(asked.judgement!)).toContain('news-sentiment')
+    expect(readingsOf(asked.judgement!)).not.toContain('price-return-24h')
     // 第三问：只有两条价格窗口。
-    expect(readingsOf(asked.divergence!)).toContain('24 小时价格收益')
-    expect(readingsOf(asked.divergence!)).toContain('3 天价格收益')
-    expect(readingsOf(asked.divergence!)).not.toContain('当前值')
+    expect(readingsOf(asked.divergence!)).toContain('price-return-24h')
+    expect(readingsOf(asked.divergence!)).toContain('price-return-3d')
+    expect(readingsOf(asked.divergence!)).not.toContain('current-usd')
     // 四段：多路证据与价格印证合成同一段（合成在记录层，不在编排层）。
     if (result.kind !== 'ok') return
-    const record = dialogueRecordOf({ dialogue: result, profile: fearGreedProfile })
-    expect(record.value.sessionNarrative.judgement).toContain('六路：')
-    expect(record.value.sessionNarrative.judgement).toContain('跌了才怕')
+    expect(sectionOf(result, 'judgement')).toContain('六路：')
+    expect(sectionOf(result, 'judgement')).toContain('跌了才怕')
     expect(result.sessionPlan.suggested).toBe('先不动，等确认。')
   })
 
@@ -149,9 +181,8 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     expect(result.answers.judgement).toContain('这次没拿到')
-    const record = dialogueRecordOf({ dialogue: result, profile: fearGreedProfile })
-    expect(record.value.sessionNarrative.judgement).toContain('这次没拿到')
-    expect(record.value.sessionNarrative.judgement).toContain('跌了才怕')
+    expect(sectionOf(result, 'judgement')).toContain('这次没拿到')
+    expect(sectionOf(result, 'judgement')).toContain('跌了才怕')
   })
 
   it('第一问是唯一骨架：它失败整条失败，不发布半截', async () => {
@@ -265,7 +296,8 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
 
     const readings = readingsOf(asked.previous!)
     expect(readings).toContain('极端恐惧')
-    expect(readings).toContain('上一次发布的情绪档位 恐惧')
+    expect(readings).toContain('fear-greed-previous-band')
+    expect(readings).toContain('恐惧')
     // kebab 一个字都不许进模型可读的文本。
     expect(asked.previous).not.toContain('extreme-fear')
   })
@@ -284,9 +316,9 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     }), { facts: without3d as never })
 
     expect(asked.divergence).toContain('## 这次**没给到**的读数')
-    expect(asked.divergence).toContain('3 天价格收益')
+    expect(asked.divergence).toContain('price-return-3d')
     // 没问这一档的问不许挂这条（挂了模型会去解释一个它没被要求的缺口）。
-    expect(asked.judgement).not.toContain('3 天价格收益')
+    expect(asked.judgement).not.toContain('price-return-3d')
   })
 
   it('injects nothing at all when a manual run has no trigger reading', async () => {
