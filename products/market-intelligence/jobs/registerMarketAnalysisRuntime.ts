@@ -45,7 +45,7 @@ import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../contracts/marketAnalysisIpcContracts'
 import { toNewsLanguage } from '@capabilities/intelligence'
-import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
+import { readCanonicalAsOf, readSignificanceSignals, readString } from '@platform/ai/analysis-run'
 import type { SignalsQueuedNotice } from '@capabilities/intelligence'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
 import { createRuntimeSignalScanRunner } from '@capabilities/intelligence'
@@ -65,14 +65,11 @@ import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntime
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
 import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
-import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
+import { createAnalysisRunHousekeeping } from '@platform/ai/analysis-run'
 import { join } from 'node:path'
-import { createNewsDeepReviewRecorder } from '@capabilities/intelligence'
-import { createNewsDeepReviewStoreOrUndefined } from '@capabilities/intelligence'
-import { createNewsReadingHistoryLookup } from '@capabilities/intelligence'
-import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabilities/intelligence'
+import { createNewsDeepReviewRecorder, createNewsDeepReviewStoreOrUndefined, createNewsReadingHistoryLookup, createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '@capabilities/intelligence'
 import { createMaterialFirstMagnitudeOf, createNewsArrivalNotifier, createNewsMaterialWriter } from './analysisNewsPushMagnitudeWiring'
-import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
+import { ANALYSIS_SESSION_SLOTS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from '@capabilities/macro-research'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
@@ -396,6 +393,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     },
     ...createAnalysisRunHousekeeping({
       isEnabled: () => isEnabled(), runs, jobRuntime: input.jobRuntime,
+      jobIds: { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, run: RUN_MARKET_ANALYSIS_JOB },
       // 「已排队」的行不许无声挂着：作业终态失败而账本还是 queued 的，由同一条钟收拾（见 sweep）。
       ledger: {
         get: (id) => repository.getTriggerLedgerRow(id),

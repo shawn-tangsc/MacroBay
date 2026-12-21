@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRunRecord } from '@platform/jobs'
 
-import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
-import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { createAnalysisRunHousekeeping } from './analysisRunHousekeeping'
+import { analysisRunJobIds } from './jobIds'
+
+const JOB_IDS = analysisRunJobIds('market-intelligence')
 
 /**
  * 账本行不许无声挂着（2026-11-30 事故）。
@@ -18,7 +20,7 @@ import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 function terminalFreezeRun(attemptLedgerId: string): JobRunRecord {
   return {
     id: `job-${attemptLedgerId}`, definitionId: `analysis:${attemptLedgerId}`,
-    handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, owner: 'product', productId: 'market-intelligence',
+    handlerId: JOB_IDS.freezeSnapshot, owner: 'product', productId: 'market-intelligence',
     title: 'Freeze signal analysis snapshot', status: 'failed', trigger: { kind: 'manual' },
     payload: { eventGroupId: 'mi-eg-1', triggerKey: 'signal.market-state.sharp-move', attemptLedgerId },
     attempt: 1, maxAttempts: 1, createdAt: '2026-11-30T15:14:33.000Z',
@@ -32,6 +34,7 @@ function housekeeping(runs: readonly JobRunRecord[], rows: Map<string, { decisio
     isEnabled: async () => true,
     runs: { recover: vi.fn(), sweepStalled: vi.fn(() => []) } as never,
     // 假 runtime 也照真契约过滤：sweep 只问终态失败/取消，还在跑的作业不该被当成陈尸。
+    jobIds: { freezeSnapshot: JOB_IDS.freezeSnapshot, run: JOB_IDS.run },
     jobRuntime: {
       listRuns: vi.fn((query?: { statuses?: readonly string[] }) =>
         runs.filter((run) => query?.statuses === undefined || query.statuses.includes(run.status)))

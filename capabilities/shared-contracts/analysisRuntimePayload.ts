@@ -1,25 +1,16 @@
-/**
- * 产品薄装配：分析运行时载荷读取机制已迁入
- * `@platform/ai/analysis-run/run/analysisRuntimePayload`；这里只保留本产品的域词表与
- * 「没有标签时按来源 id 兜底」的启发式（`funding` / `stablecoin` / `router`）。
- */
-import type { AnalysisDomain } from '@capabilities/briefing/browser'
+import type { AnalysisDomain } from './analysisDomainObservation'
 import {
-  readCanonicalAsOf as platformReadCanonicalAsOf,
-  readSignificanceSignals as platformReadSignificanceSignals,
-  readString as platformReadString,
   resolveItemDomain as platformResolveItemDomain,
-  safeJson as platformSafeJson,
   type ItemDomainResolution,
   type ItemDomainResolutionRules
 } from '@platform/ai/analysis-run/run/analysisRuntimePayload'
 
+/**
+ * 产品分析条目的域判定规则：合法分析域词表与「没有标签时按来源 id 兜底」的启发式。
+ *
+ * 判定机制在平台 `run/analysisRuntimePayload`，本包只提供领域词表与来源命名这类领域知识。
+ */
 export type { ItemDomainResolution }
-
-export const readSignificanceSignals = platformReadSignificanceSignals
-export const readString = platformReadString
-export const safeJson = platformSafeJson
-export const readCanonicalAsOf = platformReadCanonicalAsOf
 
 const itemDomainRules: ItemDomainResolutionRules<AnalysisDomain> = {
   domains: ['macro', 'capital', 'sentiment', 'funding', 'cross-asset'],

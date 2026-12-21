@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
-import { resolveItemDomain } from './analysisRuntimePayload'
+import { resolveItemDomain } from '@capabilities/shared-contracts'
 
 /**
  * #11：市场状态 / 恐惧贪婪 / TVL 的卡片照常更新，但分析不触发，**连一条记录都不留**。

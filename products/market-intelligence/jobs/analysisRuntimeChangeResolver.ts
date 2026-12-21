@@ -4,6 +4,7 @@
  * 事件组类型映射与 intelligence 的严重度判定端口。
  */
 import type { AnalysisDomain, EventGroupType } from '@capabilities/briefing/browser'
+import { resolveItemDomain } from '@capabilities/shared-contracts'
 import {
   decideItemTriggerSeverity,
   isNewsSeveritySource,
@@ -19,7 +20,6 @@ import {
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { AnalysisChange as PlatformAnalysisChange } from '@platform/ai/analysis-run/run/eventGroupService'
-import { resolveItemDomain } from './analysisRuntimePayload'
 
 export type AnalysisChange = PlatformAnalysisChange<AnalysisDomain, EventGroupType>
 export type ChangeIntent = PlatformChangeIntent
