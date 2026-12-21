@@ -5,7 +5,11 @@ import { evaluateExchangeAnnouncementRules } from '@capabilities/intelligence'
 import { evaluateRegulatorRules } from '@capabilities/intelligence'
 import { evaluateStatusIncidentRules } from '@capabilities/intelligence'
 import { evaluateMarketStructureRules } from '@capabilities/intelligence'
-import {getIntelligenceSourceDefinition } from '../sourceCatalog'
+import { createSourceCatalog } from '@capabilities/data-sources/browser'
+import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+
+const sourceCatalog = createSourceCatalog(sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => sourceCatalog.get(sourceId)
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 
