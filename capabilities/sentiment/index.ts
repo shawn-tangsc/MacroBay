@@ -75,3 +75,18 @@ export {
   setSentimentOptionsCardToolReader,
   setSentimentOptionsCardTimeZoneReader
 } from './tools/dashboardFactTools'
+export {
+  SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID,
+  SENTIMENT_QUERY_SERIES_HANDLER_ID,
+  handleQuerySentimentSeries,
+  handleQuerySentimentSnapshot,
+  sentimentQueryAgentCapabilities,
+  setSentimentQueryToolPort,
+  type SentimentQueryToolPort
+} from './tools/sentimentQueryTools'
+export {
+  sentimentQueryFiltersSchema,
+  sentimentQueryOutputSchema,
+  sentimentQueryScopeSchema,
+  sentimentQueryTimeBoundInputSchema
+} from './tools/sentimentQuerySchemas'
