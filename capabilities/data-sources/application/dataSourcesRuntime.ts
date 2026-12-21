@@ -1,4 +1,14 @@
 import type { IntelligenceCollectionOwner } from '../schema/intelligenceSource'
+import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import type { WriteAuditDeps } from '@platform/ai/product-tools/writeAudit'
+import type { IntelligenceSourcesIpcService } from '../ipc/registerIntelligenceSourcesIpc'
+import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
+import type { IntelligenceTranslationIpcService } from '../ipc/registerIntelligenceTranslationIpc'
+import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
+import {
+  setDataSourcesToolPorts,
+  type DataSourcesToolPorts
+} from '../tools/sourceToolHandlers'
 import { agentRegistry, panelRegistry } from './activationRegistry'
 import { createConfiguredProviderRegistry, type ProviderRegistry } from './providerRegistry'
 import {
@@ -48,13 +58,25 @@ export type DataSourcesRuntimePorts = Readonly<{
   /** 启用本底座的产品 id（由平台按 `product.manifest.id` 传入，不在能力包写死）。 */
   productId: string
   /** 生成的源注册表投影（原 `sourceRegistryConfiguration` 的输入）。 */
-  sourceRegistry: SourceRegistryData
+  sourceRegistry?: SourceRegistryData
   /** 日历官方 feeds 投影端口（原 `sourceProjectionInput` 的可选入参，由 event-watch 公开入口提供）。 */
   calendarOfficialFeeds?: CalendarOfficialFeedsProjectionPort
   /** 各能力登记的解析器/配置端口绑定（原 `dataSourcePortBindings`）。 */
   portBindings?: readonly DataSourcesPortBinding[]
   /** 源 → 作业定义 id 归属表（原 `sourceJobRegistration` 注入的 `owned`/`additional`）。 */
   sourceJobOwnership?: SourceJobOwnership
+  /** 产品 IPC 注册口：给了服务端口就在这里注册源设置/翻译通道（§4.1.20.3）。 */
+  ipc?: Readonly<{ register: ProductIpcRegistrar }>
+  /** 源服务：同时满足源 IPC 与源写工具的端口形状（由产品装配注入）。 */
+  sourcesService?: IntelligenceSourcesIpcService
+  /** 翻译服务：同时满足翻译 IPC 与翻译写工具的端口形状（由产品装配注入）。 */
+  translationService?: IntelligenceTranslationIpcService & NonNullable<DataSourcesToolPorts['translationService']>
+  /** 单条判读重试，供 operate_intelligence_source 的 retry-assessment 使用。 */
+  retryItemAssessment?: NonNullable<DataSourcesToolPorts['retryItemAssessment']>
+  /** 写工具的审计端口（openChangeLog 由装配注入）。 */
+  audit?: WriteAuditDeps
+  /** 源档案写档后的调度对账回调（源开关 → 作业排期）。 */
+  onProfilesChanged?: () => void | Promise<void>
 }>
 
 export type DataSourcesRuntime = Readonly<{
@@ -72,14 +94,27 @@ export type DataSourcesRuntime = Readonly<{
 }>
 
 let configuredRuntime: DataSourcesRuntime | undefined
+let lastSourceRegistry: SourceRegistryData | undefined
+let lastCalendarOfficialFeeds: CalendarOfficialFeedsProjectionPort | undefined
+let lastSourceJobOwnership: SourceJobOwnership | undefined
 
 /** 平台自动装配在启动时调用一次；传 `undefined` 只供用例清理。 */
 export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | undefined): void {
   if (ports === undefined) {
     configuredRuntime = undefined
+    lastSourceRegistry = undefined
+    lastCalendarOfficialFeeds = undefined
+    lastSourceJobOwnership = undefined
+    setDataSourcesToolPorts(undefined)
     return
   }
-  configureSourceRegistry(ports.sourceRegistry)
+  if (ports.sourceRegistry !== undefined) {
+    lastSourceRegistry = ports.sourceRegistry
+    configureSourceRegistry(ports.sourceRegistry)
+  }
+  if (lastSourceRegistry === undefined) throw new Error('data-sources: source-registry-required')
+  if (ports.calendarOfficialFeeds !== undefined) lastCalendarOfficialFeeds = ports.calendarOfficialFeeds
+  if (ports.sourceJobOwnership !== undefined) lastSourceJobOwnership = ports.sourceJobOwnership
   for (const binding of ports.portBindings ?? []) binding.install()
   const providerRegistry = createConfiguredProviderRegistry()
   const catalog = {
@@ -96,7 +131,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     collectionOwnerBySourceId[definition.sourceId] = definition.collectionOwner
   }
   const projectionInput = (
-    calendarOfficialFeeds: CalendarOfficialFeedsProjectionPort | undefined = ports.calendarOfficialFeeds
+    calendarOfficialFeeds: CalendarOfficialFeedsProjectionPort | undefined = lastCalendarOfficialFeeds
   ): SourceProjectionInput => buildSourceProjectionInput({
     providerRegistry: providerRegistry.providerRegistry,
     sources: providerRegistry.allSources(),
@@ -111,8 +146,24 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     projectionInput: () => projectionInput(),
     providerOf: providerRegistry.getProvider
   })
-  const sourceJobOwnership = ports.sourceJobOwnership ?? DEFAULT_SOURCE_JOB_OWNERSHIP
+  const sourceJobOwnership = lastSourceJobOwnership ?? DEFAULT_SOURCE_JOB_OWNERSHIP
   configureSourceJobOwnership(sourceJobOwnership)
+  if (ports.ipc !== undefined && ports.sourcesService !== undefined) {
+    registerIntelligenceSourcesIpc(ports.productId, ports.ipc.register, ports.sourcesService, {
+      ...(ports.onProfilesChanged === undefined ? {} : { onProfilesChanged: ports.onProfilesChanged })
+    })
+  }
+  if (ports.ipc !== undefined && ports.translationService !== undefined) {
+    registerIntelligenceTranslationIpc(ports.productId, ports.ipc.register, {
+      translationService: ports.translationService
+    })
+  }
+  setDataSourcesToolPorts({
+    ...(ports.sourcesService === undefined ? {} : { sourcesService: ports.sourcesService }),
+    ...(ports.translationService === undefined ? {} : { translationService: ports.translationService }),
+    ...(ports.retryItemAssessment === undefined ? {} : { retryItemAssessment: ports.retryItemAssessment }),
+    ...(ports.audit === undefined ? {} : { audit: ports.audit })
+  })
   configuredRuntime = Object.freeze({
     productId: ports.productId,
     providerRegistry,

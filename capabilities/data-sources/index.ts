@@ -166,6 +166,11 @@ export type { IntelligenceSourceFreshnessStatus, SafeConnectionTestResult, SafeC
 export { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD, dashboardSourceSurfacePolicy, resolveConnectivityStatus, resolveSourceFreshnessStatus, sanitizeSafeView, toSafeHealthView } from './schema/intelligenceSourcesContracts'
 export { registerDashboardSourceConnectionIpc } from './ipc/registerDashboardSourceConnectionIpc'
 export { registerCellEnabledIpc, parseCellEnabledWrite, parseCellSelectionWrite } from './ipc/registerCellEnabledIpc'
+export {
+  registerIntelligenceSourcesIpc,
+  type IntelligenceSourcesIpcHooks,
+  type IntelligenceSourcesIpcService
+} from './ipc/registerIntelligenceSourcesIpc'
 
 export type { SourceProfileStore } from './application/sourceProfileStore'
 export { INTELLIGENCE_DEFAULT_USER_AGENT, IntelligenceSourceFetchError, applySourceCredential, createIntelligenceFetchText, executeIntelligenceFetchTarget } from './adapters/intelligenceHttpFetch'
@@ -285,6 +290,31 @@ export {
   type SourceWriteHandlerDeps,
   type SourceWriteServicePort
 } from './application/sourceWriteHandlers'
+export {
+  configureIntelligenceSourceInputSchema,
+  configureIntelligenceSourceOutputSchema,
+  configureTranslationInputSchema,
+  configureTranslationOutputSchema,
+  dataSourcesWriteActionRules,
+  operateIntelligenceSourceInputSchema,
+  operateIntelligenceSourceOutputSchema,
+  requestSourceCredentialInputSchema,
+  requestSourceCredentialOutputSchema
+} from './tools/sourceToolSchemas'
+export {
+  configureIntelligenceSourceTool,
+  configureTranslationTool,
+  operateIntelligenceSourceTool,
+  requestSourceCredentialTool
+} from './tools/sourceToolDeclarations'
+export {
+  handleConfigureIntelligenceSourceTool,
+  handleConfigureTranslationTool,
+  handleOperateIntelligenceSourceTool,
+  handleRequestSourceCredentialTool,
+  setDataSourcesToolPorts,
+  type DataSourcesToolPorts
+} from './tools/sourceToolHandlers'
 
 export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
 

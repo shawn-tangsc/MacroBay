@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
-import { registerIntelligenceSourcesIpc } from './registerIntelligenceSourcesIpc'
+import { registerIntelligenceSourcesIpc } from '@capabilities/data-sources'
 
 /**
  * **保存开关后必须立刻对账调度**（2026-11-16，Chief 拍板）。
@@ -23,13 +22,11 @@ function fakeModule(result: unknown) {
   const saved = vi.fn(async () => result)
   return {
     saved,
-    module: {
-      sourcesService: {
-        saveProfile: saved,
-        setEnabled: saved,
-        setCalendarEnabled: saved
-      }
-    } as unknown as IntelligenceModule
+    service: {
+      saveProfile: saved,
+      setEnabled: saved,
+      setCalendarEnabled: saved
+    }
   }
 }
 
@@ -41,9 +38,9 @@ describe('intelligenceSources 保存后对账', () => {
       'intelligenceSources.setCalendarEnabled'
     ]) {
       const { handlers, register } = registrar()
-      const { module } = fakeModule({ state: 'saved' })
+      const { service } = fakeModule({ state: 'saved' })
       const onProfilesChanged = vi.fn(async () => undefined)
-      registerIntelligenceSourcesIpc(register as never, {} as never, module, { onProfilesChanged })
+      registerIntelligenceSourcesIpc('market-intelligence', register as never, service as never, { onProfilesChanged })
       await handlers.get(channel)!({})
       expect(onProfilesChanged, channel).toHaveBeenCalledTimes(1)
     }
@@ -51,10 +48,10 @@ describe('intelligenceSources 保存后对账', () => {
 
   it('对账抛错不影响保存：结果照常返回，只留一行 warn', async () => {
     const { handlers, register } = registrar()
-    const { module } = fakeModule({ state: 'saved' })
+    const { service } = fakeModule({ state: 'saved' })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     try {
-      registerIntelligenceSourcesIpc(register as never, {} as never, module, {
+      registerIntelligenceSourcesIpc('market-intelligence', register as never, service as never, {
         onProfilesChanged: async () => { throw new Error('scheduler down') }
       })
       await expect(handlers.get('intelligenceSources.setCalendarEnabled')!({})).resolves.toEqual({ state: 'saved' })

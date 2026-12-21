@@ -155,9 +155,14 @@ export async function handleOperateIntelligenceSource(
  * The credential handoff (design 152 §5): a settings entry point and field
  * names. Never a value, never a mask, never a history row.
  */
+export type RequestSourceCredentialDeps = Readonly<{
+  productId: string
+  sourcesService: Pick<SourceWriteServicePort, 'listDefinitions'>
+}>
+
 export async function handleRequestSourceCredential(
   input: unknown,
-  deps: SourceWriteHandlerDeps
+  deps: RequestSourceCredentialDeps
 ): Promise<unknown> {
   const sourceId = requireString((input as { sourceId?: string }).sourceId, 'sourceId')
   const definition = deps.sourcesService

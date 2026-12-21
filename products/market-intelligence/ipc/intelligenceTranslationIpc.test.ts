@@ -8,7 +8,7 @@ import type { ProductIpcHandler } from '@platform/desktop/ipc/productIpcRegistry
 import { createIntelligencePipeline } from '../../../tools/test-setup/intelligencePipelineTestSupport'
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
-import { registerIntelligenceTranslationIpc } from './registerIntelligenceTranslationIpc'
+import { registerIntelligenceTranslationIpc } from '@capabilities/data-sources'
 import { resetIntelligenceModuleForTests } from '../service/intelligence/intelligenceModule'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 import { sanitizeIntelligenceText } from '@capabilities/intelligence'
@@ -81,9 +81,9 @@ function registerHandlers(
   moduleUnderTest: never
 ) {
   const handlers = new Map<string, ProductIpcHandler>()
-  registerIntelligenceTranslationIpc((productId, method, handler) => {
+  registerIntelligenceTranslationIpc('market-intelligence', (productId, method, handler) => {
     handlers.set(`${productId}:${method}`, handler)
-  }, jobRuntime, moduleUnderTest)
+  }, moduleUnderTest)
   return {
     get(key: string) {
       const handler = handlers.get(`market-intelligence:${key}`)

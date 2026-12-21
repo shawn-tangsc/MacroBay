@@ -12,11 +12,13 @@
  */
 import type {
   CapabilityAgentDeclaration,
+  CapabilityEntrypointDeclaration,
   CapabilityNotificationsDeclaration,
   CapabilitySettingDeclaration
 } from '@platform/capability-registry/types'
 
 import type { CapabilitySourceEntry } from './schema/sourceEntry'
+import { DATA_SOURCES_IPC_METHODS } from './contracts/ipcMethods'
 import {
   INTELLIGENCE_COLLECT_SOURCE_JOB,
   INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
@@ -30,6 +32,24 @@ export { dataSourcesNotificationEvents } from './notifications/events'
 
 export type DataSourcesJobDeclaration = Readonly<{ id: string }>
 
+/** 通道声明（§4.1.20.3 新形）：逻辑 id + 产品 serviceRoutes 内的通道名；handler 由 configure 注册。 */
+export type DataSourcesIpcDeclaration = Readonly<{
+  id: string
+  channel: string
+}>
+
+const SOURCE_IPC_METHOD_KEYS = [
+  'listDefinitions', 'listProfiles', 'getSettingsView', 'revealCredential',
+  'setCalendarEnabled', 'getAgentView', 'getPanelView', 'getPageState',
+  'saveProfile', 'setEnabled', 'testCredentials', 'runNow', 'replayWindow',
+  'getHealth', 'testConnection'
+] as const
+
+const TRANSLATION_IPC_METHOD_KEYS = [
+  'translationGetSettings', 'translationSaveSettings', 'translationQueueMissing',
+  'translationRetryFailed', 'translationGetStatus', 'translationGetModuleStatus'
+] as const
+
 export type DataSourcesCapabilityManifest = Readonly<{
   id: string
   kind: 'common'
@@ -39,6 +59,8 @@ export type DataSourcesCapabilityManifest = Readonly<{
   sources: readonly CapabilitySourceEntry[]
   settings: readonly CapabilitySettingDeclaration[]
   jobs: readonly DataSourcesJobDeclaration[]
+  entrypoints: readonly CapabilityEntrypointDeclaration[]
+  ipc: readonly DataSourcesIpcDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
   runtime: Readonly<{
     configure: Readonly<{ module: string; export: string }>
@@ -49,7 +71,7 @@ export type DataSourcesCapabilityManifest = Readonly<{
 export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Object.freeze({
   id: 'data-sources',
   kind: 'common',
-  version: 1,
+  version: 2,
   name: Object.freeze({ 'zh-CN': '数据源', 'en-US': 'Data sources' }),
   agents: Object.freeze([]),
   sources: Object.freeze([]),
@@ -68,6 +90,38 @@ export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Obje
     Object.freeze({ id: INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB }),
     Object.freeze({ id: INTELLIGENCE_TRANSLATE_ITEMS_JOB }),
     Object.freeze({ id: MARKET_HISTORY_RETENTION_JOB_ID })
+  ]),
+  entrypoints: Object.freeze([
+    Object.freeze({
+      id: 'configure_intelligence_source',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/sourceToolDeclarations.ts', export: 'configureIntelligenceSourceTool' }),
+      handler: Object.freeze({ module: './tools/sourceToolHandlers.ts', export: 'handleConfigureIntelligenceSourceTool' })
+    }),
+    Object.freeze({
+      id: 'operate_intelligence_source',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/sourceToolDeclarations.ts', export: 'operateIntelligenceSourceTool' }),
+      handler: Object.freeze({ module: './tools/sourceToolHandlers.ts', export: 'handleOperateIntelligenceSourceTool' })
+    }),
+    Object.freeze({
+      id: 'configure_translation',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/sourceToolDeclarations.ts', export: 'configureTranslationTool' }),
+      handler: Object.freeze({ module: './tools/sourceToolHandlers.ts', export: 'handleConfigureTranslationTool' })
+    }),
+    Object.freeze({
+      id: 'request_source_credential',
+      access: 'public' as const,
+      tool: Object.freeze({ module: './tools/sourceToolDeclarations.ts', export: 'requestSourceCredentialTool' }),
+      handler: Object.freeze({ module: './tools/sourceToolHandlers.ts', export: 'handleRequestSourceCredentialTool' })
+    })
+  ]),
+  ipc: Object.freeze([
+    ...SOURCE_IPC_METHOD_KEYS.map((key) =>
+      Object.freeze({ id: `intelligenceSources.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] })),
+    ...TRANSLATION_IPC_METHOD_KEYS.map((key) =>
+      Object.freeze({ id: `intelligenceTranslation.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] }))
   ]),
   notifications: Object.freeze({ events: dataSourcesNotificationEvents }),
   runtime: Object.freeze({

@@ -28,17 +28,16 @@ import { createZodiacHallWriter } from '@capabilities/event-watch'
 import { createOxDivisionMemberFileStorage, createOxDivisionMemberStore } from '@capabilities/event-watch'
 import { recordDragonHallEntry } from '@capabilities/macro-research'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
-import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
+import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir, INTELLIGENCE_PRODUCT_ID } from './intelligence/intelligenceModule'
 import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registerAgentTurnPort'
 import { webSearchHooksOf } from '@platform/ai/web-search'
 import { chainSourceToggle } from '@capabilities/data-sources'
-import { registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
+import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
-import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
-import { createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
-import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
+import { configureDataSourcesRuntime, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { createAgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
@@ -465,7 +464,27 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
 
   registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
-  registerIntelligenceSourcesIpc(auditedRegister, deps.jobRuntime, intelligenceModule, { onProfilesChanged: async () => { await zeroXRouterSchedule.syncSchedule(); await narwhalCalendarAssembly.syncSchedule() } })
+  let dataSourcesChangeLog: ReturnType<typeof createAgentChangeLog> | undefined
+  configureDataSourcesRuntime({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    ipc: { register: auditedRegister },
+    sourcesService: intelligenceModule.sourcesService,
+    translationService: intelligenceModule.translationService,
+    retryItemAssessment: (input) => getIntelligenceService(intelligenceModule).retryItemAssessment(input),
+    audit: {
+      openChangeLog: () => {
+        dataSourcesChangeLog ??= createAgentChangeLog(
+          join(getIntelligenceProductDataDir(), 'agent-change-log.sqlite'),
+          { tableName: 'intelligence_agent_change_log' }
+        )
+        return dataSourcesChangeLog
+      }
+    },
+    onProfilesChanged: async () => {
+      await zeroXRouterSchedule.syncSchedule()
+      await narwhalCalendarAssembly.syncSchedule()
+    }
+  })
   registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService({
     transportPolicy: {
       requestTimeoutMs: macroCalendarTransportPolicy.requestTimeoutMs,
@@ -474,7 +493,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     },
     parseStablecoinCore: parseStablecoinCapitalSnapshot
   }))
-  registerIntelligenceTranslationIpc(register, deps.jobRuntime, intelligenceModule)
   registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.
     queryMacroEconomicCalendarMonth: macroEconomicCalendarQueryService.queryMonth,
