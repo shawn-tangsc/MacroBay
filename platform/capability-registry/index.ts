@@ -7,7 +7,7 @@ export type {
   GeneratedCapabilityEntry
 } from './types'
 export {
-  discoverCapabilityManifests, EXCLUDED_CAPABILITY_DIRECTORIES,
+  discoverCapabilityManifests, discoverCommonCapabilityManifests, EXCLUDED_CAPABILITY_DIRECTORIES,
   type DiscoveredCapability
 } from './scan'
 export {

@@ -3,9 +3,11 @@
 
 import type { CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
 import { fundsLedgerReadPorts as funds_ledgerReadPorts } from "@capabilities/funds-ledger"
+import { intelligenceReadPorts as intelligenceReadPorts } from "@capabilities/intelligence"
 import { sentimentReadPorts as sentimentReadPorts } from "@capabilities/sentiment"
 
 export const capabilityReadPorts = [
   { capabilityId: "funds-ledger", readPorts: funds_ledgerReadPorts },
+  { capabilityId: "intelligence", readPorts: intelligenceReadPorts },
   { capabilityId: "sentiment", readPorts: sentimentReadPorts }
 ] as const satisfies readonly CapabilityReadPortsEntry[]

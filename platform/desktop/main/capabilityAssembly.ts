@@ -1,0 +1,129 @@
+/**
+ * 平台自动装配入口（§4.1.17 / §4.1.19 / §4.1.20.6）：
+ * 只消费生成清单 `capabilityAssembly` 与 `capabilityReadPorts`，不静态 import 能力或产品。
+ */
+import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
+import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
+import type { CapabilityAssemblyEntry, CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
+
+export type CapabilityRuntimeLifecycle = Readonly<{
+  start?: () => Promise<void> | void
+  dispose?: () => void
+}>
+
+/** 平台给所有能力的统一端口对象；各能力按自己的子类型接收。 */
+export type CapabilityRuntimePorts = Readonly<{
+  productId: string
+  dataDir: string
+  now: () => string
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Readonly<Record<string, unknown>>) => void
+  jobRuntime: unknown
+  workerRuntime: unknown
+  eventBusRuntime: unknown
+  ipc: Readonly<{ register: unknown; emit: (channel: string, payload: unknown) => void }>
+  notifications: unknown
+  platformFetch: typeof fetch
+  getNetworkSettings: () => Promise<unknown>
+  createPlatformWebSocket: () => new (...args: never[]) => unknown
+  getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
+  getTimeZone: () => string
+  getProviderState: () => Promise<unknown>
+  secretVault?: unknown
+  webSearch?: unknown
+  readPlatformPage?: (url: string, opts?: unknown) => Promise<unknown>
+  capturePoster?: (input: unknown) => Promise<unknown>
+  structuredModelInvocation: unknown
+  analysisRepository: unknown
+  onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[] }>) => void) => () => void
+  registerCache?: unknown
+  registerDisposer?: unknown
+  readPorts: Readonly<{ get<T = unknown>(capabilityId: string): T | undefined }>
+}>
+
+export type CapabilityRuntimeConfigurator = (
+  ports: CapabilityRuntimePorts
+) => CapabilityRuntimeLifecycle | void
+
+export type CapabilityAssemblyEntryWithRuntime = Omit<CapabilityAssemblyEntry, 'configureRuntime'> & Readonly<{
+  configureRuntime?: CapabilityRuntimeConfigurator
+}>
+
+export type CapabilityAssemblyFailure =
+  | Readonly<{ code: 'unknown-capability'; capabilityId: string }>
+  | Readonly<{ code: 'read-port-missing'; capabilityId: string; target: string }>
+  | Readonly<{ code: 'read-capability-disabled'; capabilityId: string; target: string }>
+
+export type CapabilityAssemblyInstance = Readonly<{
+  validate: (enabled: readonly string[]) => readonly CapabilityAssemblyFailure[]
+  configure: (enabled: readonly string[], ports: Omit<CapabilityRuntimePorts, 'readPorts'>) => Promise<CapabilityRuntimeLifecycle>
+}>
+
+function validate(
+  enabled: readonly string[],
+  entries: readonly CapabilityAssemblyEntryWithRuntime[],
+  readPortIds: ReadonlySet<string>
+): readonly CapabilityAssemblyFailure[] {
+  const failures: CapabilityAssemblyFailure[] = []
+  const enabledSet = new Set(enabled)
+  for (const id of enabled) {
+    if (!entries.some((entry) => entry.capabilityId === id)) failures.push({ code: 'unknown-capability', capabilityId: id })
+  }
+  for (const entry of entries) {
+    if (!enabledSet.has(entry.capabilityId) && entry.kind !== 'common') continue
+    for (const target of entry.reads ?? []) {
+      if (!enabledSet.has(target) && !entries.some((each) => each.capabilityId === target && each.kind === 'common')) {
+        failures.push({ code: 'read-capability-disabled', capabilityId: entry.capabilityId, target })
+      }
+      if (!readPortIds.has(target)) failures.push({ code: 'read-port-missing', capabilityId: entry.capabilityId, target })
+    }
+  }
+  return failures
+}
+
+/**
+ * 组装一次能力装配：common 恒启用排最前，再按 product.manifest.capabilities 的顺序；
+ * configure 全部完成后按同序 await start()；dispose 逆序。
+ */
+export function createCapabilityAssembly(
+  entries: readonly CapabilityAssemblyEntryWithRuntime[],
+  readPortEntries: readonly CapabilityReadPortsEntry[]
+): CapabilityAssemblyInstance {
+  const readPortMap = new Map(readPortEntries.map((entry) => [entry.capabilityId, entry.readPorts]))
+  const readPortIds = new Set(readPortMap.keys())
+  return {
+    validate: (enabled) => validate(enabled, entries, readPortIds),
+    async configure(enabled, ports) {
+      const failures = validate(enabled, entries, readPortIds)
+      if (failures.length > 0) {
+        throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
+      }
+      const entryById = new Map(entries.map((entry) => [entry.capabilityId, entry]))
+      const order = [
+        ...entries.filter((entry) => entry.kind === 'common').map((entry) => entry.capabilityId),
+        ...enabled.filter((id) => !entries.some((entry) => entry.capabilityId === id && entry.kind === 'common'))
+      ]
+      const readPorts = Object.freeze({
+        get: <T = unknown>(capabilityId: string): T | undefined => readPortMap.get(capabilityId) as T | undefined
+      })
+      const runtimePorts: CapabilityRuntimePorts = Object.freeze({ ...ports, readPorts })
+      const lifecycles: CapabilityRuntimeLifecycle[] = []
+      for (const id of order) {
+        const entry = entryById.get(id)
+        if (entry?.configureRuntime === undefined) continue
+        const lifecycle = (entry.configureRuntime as (input: unknown) => CapabilityRuntimeLifecycle | void)(runtimePorts)
+        if (lifecycle !== undefined) lifecycles.push(lifecycle)
+      }
+      for (const lifecycle of lifecycles) await lifecycle.start?.()
+      return {
+        dispose: () => {
+          for (const lifecycle of [...lifecycles].reverse()) lifecycle.dispose?.()
+        }
+      }
+    }
+  }
+}
+
+export const capabilityAssemblyRuntime = createCapabilityAssembly(
+  capabilityAssembly as unknown as readonly CapabilityAssemblyEntryWithRuntime[],
+  capabilityReadPorts
+)

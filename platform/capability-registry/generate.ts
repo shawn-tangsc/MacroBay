@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
+import { discoverCapabilityManifests, discoverCommonCapabilityManifests, type DiscoveredCapability } from './scan'
 import {
   renderCapabilityRegistryFile, renderCapabilitySettingsLoadersFile, renderCapabilitySurfaceLoadersFile,
   renderCapabilityAnalysisHooksFile, renderCapabilityAnalysisHooksSwitchesFile,
@@ -328,6 +328,7 @@ async function collectAnalysisHooksSwitches(
 
 export async function buildCapabilityRegistry(workspaceRoot: string): Promise<BuildCapabilityRegistryResult> {
   const capabilities = await discoverCapabilityManifests(workspaceRoot)
+  const commonCapabilities = await discoverCommonCapabilityManifests(workspaceRoot)
   validateCapabilityManifests(capabilities, { workspaceRoot })
   auditCapabilitySources(capabilities)
   await auditCapabilityTools(capabilities)
@@ -347,8 +348,8 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     sourceRegistryContent: renderSourceRegistryFile(capabilities),
     capabilityToolsContent: renderCapabilityToolsFile(capabilities),
     capabilityJobsContent: renderCapabilityJobsFile(capabilities),
-    capabilityAssemblyContent: renderCapabilityAssemblyFile(capabilities),
-    capabilityReadPortsContent: renderCapabilityReadPortsFile(capabilities)
+    capabilityAssemblyContent: renderCapabilityAssemblyFile([...commonCapabilities, ...capabilities]),
+    capabilityReadPortsContent: renderCapabilityReadPortsFile([...commonCapabilities, ...capabilities])
   }
 }
 

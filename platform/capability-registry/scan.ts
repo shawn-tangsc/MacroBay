@@ -113,3 +113,17 @@ export async function discoverCapabilityManifests(workspaceRoot: string): Promis
   }
   return discovered.sort((left, right) => left.capabilityId.localeCompare(right.capabilityId))
 }
+
+/** 读取显式排除但参与平台自动装配的 common 能力 manifest（如 data-sources）。 */
+export async function discoverCommonCapabilityManifests(workspaceRoot: string): Promise<DiscoveredCapability[]> {
+  const capabilitiesRoot = resolve(workspaceRoot, 'capabilities')
+  const discovered: DiscoveredCapability[] = []
+  for (const capabilityId of ['data-sources']) {
+    const directory = resolve(capabilitiesRoot, capabilityId)
+    const manifestPath = resolve(directory, 'capability.manifest.ts')
+    if (!existsSync(manifestPath)) continue
+    const module = (await import(pathToFileURL(manifestPath).href)) as Record<string, unknown>
+    discovered.push({ capabilityId, directory, manifestPath, manifest: pickManifestExport(module, capabilityId) })
+  }
+  return discovered
+}
