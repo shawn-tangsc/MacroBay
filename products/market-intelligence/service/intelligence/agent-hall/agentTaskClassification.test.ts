@@ -23,7 +23,7 @@ function read(relativePath: string): string {
 
 /** 系统级单发：四个真实调用点（行号见设计 §9.7.1）。 */
 const SINGLE_SHOT_FILES = [
-  'intelligence/application/intelligenceTranslationService.ts',
+  '../../../capabilities/data-sources/application/intelligenceTranslationService.ts',
   'intelligence/intelligenceModuleNewsSentiment.ts',
   'bootstrap.ts'
 ]
@@ -43,9 +43,9 @@ describe('系统级单发不写殿', () => {
   })
 
   it('舆情打分不是系统级单发：本地只翻译，评分走申猴 agent 任务', () => {
-    const services = read('intelligence/news-sentiment/newsSentimentServices.ts')
+    const services = read('../../../capabilities/intelligence/news-sentiment/newsSentimentServices.ts')
     expect(services).toContain('translationOnly: true')
-    const scoring = read('intelligence/news-sentiment/newsSentimentScoringService.ts')
+    const scoring = read('../../../capabilities/intelligence/news-sentiment/newsSentimentScoringService.ts')
     expect(scoring).toContain('translationOnly')
   })
 
