@@ -402,7 +402,7 @@
   `desktop/features/industry/shared/signalAnalysisSentence.test.ts` 已迁入本包 `ui/{cockpit,positioning,analysis}/`；
   产品侧只剩产品装配/契约/集成回归：`desktop/pages/intelligence/positioningFigureRowGate.test.ts`、
   `service/intelligence/store/positioningWorkLogWiring.test.ts`、
-  `service/intelligence/analysis-runtime/analysisSessionProfilesPositioning.test.ts`、
+  `analysis-runtime/analysisSessionProfilesPositioning.test.ts`、
   `contracts/derivativesPackageManifest.test.ts`，以及共享信号/通知/工具 asOf 集成用例
   （`signals/moduleSignalQuery.test.ts`、`signalNotificationMerging.test.ts`、`signalNotificationSentences.test.ts`、
   `agent-capabilities/readDashboardFactHandlers.asOf.test.ts` 等）。它们测产品装配，留在产品侧；搬可见面时不得删。

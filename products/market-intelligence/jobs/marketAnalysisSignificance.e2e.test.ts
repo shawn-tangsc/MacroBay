@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
 import type { AgentFact } from '@capabilities/briefing/browser'
-import { createAnalysisSignificanceGate } from '../service/intelligence/analysis-runtime/analysisSignificanceGate'
+import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
 import { projectPreviousBaseline } from '@capabilities/macro-research'
 import { projectTriggerStatus } from '@capabilities/market-open'
 import { signalEvidenceOptions } from '@capabilities/intelligence'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { queryMacroRoute } from '@capabilities/macro-research'
-import { phaseForNewTriggerKey } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
+import { phaseForNewTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 /** 账本行 → 阶段。原先由 `analysisTriggerHistory` 提供；条目触发删除后只剩这一处用法。 */
 function toTriggerHistory(row: { triggerKey: string }): { phase: ReturnType<typeof phaseForNewTriggerKey> } {

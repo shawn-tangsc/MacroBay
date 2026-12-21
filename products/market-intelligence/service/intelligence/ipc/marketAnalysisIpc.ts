@@ -11,7 +11,7 @@ import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '
 
 const PRODUCT_ID = 'market-intelligence'
 
-import type { AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import type { AnalysisTriggerSource } from '../../../analysis-runtime/analysisTriggerSourcePolicy'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import {
   ANALYSIS_WEEKLY_REGIME_RUN_TARGET, isAnalysisManualModuleId, isAnalysisManualRunTarget, type AnalysisManualModuleId

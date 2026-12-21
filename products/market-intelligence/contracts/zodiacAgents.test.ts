@@ -9,7 +9,7 @@ import {
   RESERVED_ZODIAC_KEYS, deputyRoles, writerRoles
 } from '@products/market-intelligence/catalogs/agentRoleCatalog'
 import { POST_WRITER_ID_BY_STYLE } from '@capabilities/we-media'
-import { MODULE_ZODIAC } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
+import { MODULE_ZODIAC } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
 import { marketIntelligenceAgents } from './productAgents'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../desktop/pages/intelligence/analysisPosterBadges'

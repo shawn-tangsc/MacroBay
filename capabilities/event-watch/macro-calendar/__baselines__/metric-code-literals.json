@@ -157,7 +157,7 @@
       "count": 52,
       "why": "Narwhal 系列 → 主测度码：外部系列名的落地位置"
     },
-    "service/intelligence/analysis-runtime/fixtures/calendar-release-snapshot-2026-12-01.json": {
+    "analysis-runtime/fixtures/calendar-release-snapshot-2026-12-01.json": {
       "count": 1,
       "why": "分析线的日历发布快照夹具（2026-12-01 真库那一期）：夹具必须用真实码，否则测的是假数据。"
     },

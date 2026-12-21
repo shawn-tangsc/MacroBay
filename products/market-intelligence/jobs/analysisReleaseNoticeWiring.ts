@@ -12,7 +12,7 @@ import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS
 } from '../catalogs/notificationEventKeys'
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 
@@ -112,7 +112,7 @@ export function createAnalysisNoticeDeps(input: Readonly<{
    * 判读推送的门槛读口（评分侧量级，用户 2026-12-13）：只转手，工厂这里不建库、不缓存。
    * 装配根注入 `readNewsMagnitudeOf(store, …)` 包出来的那一个。
    */
-  newsPushMagnitudeOf?: import('../service/intelligence/analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
 }>) {
   return {
     ...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),

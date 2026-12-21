@@ -16,7 +16,7 @@ import { currentWorkLogActivity } from '@platform/agent-hall/read/workLogActivit
 import { registerWorkLogRunContentProviders } from '@platform/agent-hall/contracts/workLogRunContent'
 import { registerWorkLogActorResolver } from '@platform/agent-hall/contracts/workLogActorResolution'
 import { agentRoles } from '../../../catalogs/agentRoleCatalog'
-import { dshAnalysisRoleForTrigger } from '../analysis-runtime/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from '../../../analysis-runtime/analysisDshRoles'
 import { analysisFailureSentenceOf } from '@platform/ai/analysis-run/run/runFailureDisplay'
 import { dragonWorkLogContentOfRun } from '@capabilities/macro-research'
 import { capitalWorkLogRunContentProvider } from '@capabilities/funds-ledger'

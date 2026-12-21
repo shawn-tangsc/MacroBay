@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
 import { analysisConclusionPushEligible } from '../notifications/analysisConclusionPush'
-import { createAnalysisSignificanceGate } from '../service/intelligence/analysis-runtime/analysisSignificanceGate'
-import { analysisSignificancePolicy } from '../service/intelligence/analysis-runtime/analysisSignificancePolicy'
-import { sessionProfileIdForRun } from '../service/intelligence/analysis-runtime/analysisSessionProfiles'
+import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
+import { analysisSignificancePolicy } from '../analysis-runtime/analysisSignificancePolicy'
+import { sessionProfileIdForRun } from '../analysis-runtime/analysisSessionProfiles'
 import { startScheduledWeeklyRegime, weeklyRegimeMergeKeyOf, type WeeklyRegimeRequest } from '@capabilities/market-watch'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 

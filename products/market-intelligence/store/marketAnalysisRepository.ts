@@ -17,7 +17,7 @@ import {
 } from '@platform/ai/analysis-run/store/marketAnalysisRepository'
 import type { MarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
 import { marketAnalysisTimelineLimits } from '@platform/ai/analysis-run/read/marketAnalysisTimelineLimits'
-import { analysisRunLineOf } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import {
   moduleSignalEvidenceAdapter,
   mostSevereSkippedEvidence,

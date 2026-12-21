@@ -1,5 +1,5 @@
 import { newsInterpretationPreparationPorts as capabilityNewsInterpretationPreparationPorts } from '@capabilities/intelligence'
-import { prepareMarketAnalysisSnapshot, type PreparationDependencies } from '../service/intelligence/analysis-runtime/analysisSnapshotPreparation'
+import { prepareMarketAnalysisSnapshot, type PreparationDependencies } from '../analysis-runtime/analysisSnapshotPreparation'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**

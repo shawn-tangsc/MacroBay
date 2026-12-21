@@ -18,7 +18,7 @@ import type {
 } from '@capabilities/event-watch'
 import { wireMacroCalendarEventInterpretation as wireBase } from '@capabilities/event-watch'
 
-import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../service/intelligence/analysis-runtime/analysisDshRoles'
+import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../analysis-runtime/analysisDshRoles'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
 

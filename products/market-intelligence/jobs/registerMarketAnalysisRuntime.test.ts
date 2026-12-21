@@ -256,7 +256,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       }
       runtime.repository.appendEventGroup(eventGroup)
       const { buildAnalysisSnapshotHash: hash } = await import('@platform/ai/analysis-run/freeze/hash')
-      const { createAnalysisRunService: createRuns } = await import('../service/intelligence/analysis-runtime/analysisLines')
+      const { createAnalysisRunService: createRuns } = await import('../analysis-runtime/analysisLines')
       const snapshotHash = hash(snapshot)
       runtime.repository.appendSnapshot({ ...snapshot, snapshotHash })
       createRuns({ repository: runtime.repository, now: () => asOf, idFactory: () => 'mi-ar-orphan' })
@@ -301,7 +301,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       expect(existing).toBeUndefined()
       const snapshot = { id: 'mi-es-retry', schemaVersion: 1 as const, eventGroupId: 'mi-eg-existing', asOf: '2026-09-28T00:01:00.000Z', dataCutoff: '2026-09-28T00:01:00.000Z', profileId: 'crypto-market-analysis-v1' as const, facts: [], missingDomains: [], caveats: [], evidenceRefs: [], sourceHealth: [], createdAt: '2026-09-28T00:01:00.000Z', policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' as const }
       const { buildAnalysisSnapshotHash } = await import('@platform/ai/analysis-run/freeze/hash')
-      const { createAnalysisRunService } = await import('../service/intelligence/analysis-runtime/analysisLines')
+      const { createAnalysisRunService } = await import('../analysis-runtime/analysisLines')
       const snapshotHash = buildAnalysisSnapshotHash(snapshot)
       runtime.repository.appendSnapshot({ ...snapshot, snapshotHash })
       createAnalysisRunService({ repository: runtime.repository, now: () => snapshot.asOf, idFactory: () => 'mi-ar-retry' }).enqueue({ analysisKind: 'market', eventGroupId: 'mi-eg-existing', snapshotId: snapshot.id, snapshotHash, analysisPhase: 'initial', triggerKey: 'manual.initial' })

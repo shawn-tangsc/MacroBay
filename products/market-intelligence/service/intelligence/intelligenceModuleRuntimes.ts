@@ -92,7 +92,7 @@ export function createIntelligenceRuntimes(input: {
   credentialStore: IntelligenceCredentialStore
   requestGovernanceQueue: ReturnType<typeof createSourceRequestGovernanceQueue>
   /** 殿写入（辰龙）：装配层传进来的写入口；写失败只记日志，不影响结论。 */
-  recordDragonHall?: import('./analysis-runtime/analysisRuntimeDeps').AnalysisRuntimeDeps['recordDragonHall']
+  recordDragonHall?: import('../../analysis-runtime/analysisRuntimeDeps').AnalysisRuntimeDeps['recordDragonHall']
   /** 标准表写库失败的四态读口（写入层）；没绑定就不出现写失败字段。 */
   readStandardWriteFailures?: () => import('@capabilities/event-watch').SourceWriteFailureView | undefined
   hooks: IntelligenceModulePlatformHooks

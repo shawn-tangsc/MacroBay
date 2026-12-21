@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisRunLineOf } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
-import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/service/intelligence/analysis-runtime/analysisDshRoles'
+import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { dshAnalysisRoleForTrigger } from '@products/market-intelligence/analysis-runtime/analysisDshRoles'
 
 /**
  * 每日兜底（用户 2026-12-08「宁可每天一条，也不要两天静默」）：

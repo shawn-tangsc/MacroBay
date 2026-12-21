@@ -19,7 +19,7 @@ import {
   type InitialAnalysisRequestRepository
 } from '@platform/ai/analysis-run/run/requestInitialMarketAnalysis'
 
-import { resolveTriggerKey, type AnalysisTriggerSource } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
+import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
