@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { marketAnalysisTimelineClient } from '../shared/analysisClients'
-import { analysisTimelineRefreshPolicy } from '../pages/intelligence/analysisTimelineRefreshPolicy'
-import { analysisRequestStateForRefusal } from '../pages/intelligence/marketAnalysisRequestRunner'
-import { useAnalysisRequestState } from '../pages/intelligence/useAnalysisRequestState'
+import { analysisTimelineRefreshPolicy } from '@platform/ai/analysis-run/ui/analysisTimelineRefreshPolicy'
+import { analysisRequestStateForRefusal } from '@platform/ai/analysis-run/ui/marketAnalysisRequestRunner'
+import { useAnalysisRequestState } from '@platform/ai/analysis-run/ui/useAnalysisRequestState'
 
 /**
  * 首页页头的「立即分析」运行（§9.12.3）：**首页没有时间轴上下文**，所以这里自己发请求、

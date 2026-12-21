@@ -1,5 +1,6 @@
 import { createMarketAnalysisTimelineClient } from '@platform/ai/analysis-run/read/marketAnalysisTimelineClient'
 import { createModuleSignalClient } from '@platform/ai/analysis-run/read/moduleSignalClient'
+import { configureAnalysisRunInFlightClient } from '@platform/ai/analysis-run/ui/analysisRunInFlight'
 
 import { analysisWorkspacePolicy } from '../../contracts/analysisWorkspaceContracts'
 
@@ -8,3 +9,4 @@ import { analysisWorkspacePolicy } from '../../contracts/analysisWorkspaceContra
  */
 export const marketAnalysisTimelineClient = createMarketAnalysisTimelineClient(analysisWorkspacePolicy.productId)
 export const moduleSignalClient = createModuleSignalClient(analysisWorkspacePolicy.productId)
+configureAnalysisRunInFlightClient(marketAnalysisTimelineClient)

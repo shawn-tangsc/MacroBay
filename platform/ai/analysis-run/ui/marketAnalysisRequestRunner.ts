@@ -3,7 +3,6 @@ import type { AnalysisTimelineRefreshPolicy } from './analysisTimelineRefreshPol
 import type {
   MarketAnalysisAttempt, MarketAnalysisTimelineClient, MarketAnalysisTimelineEntry
 } from '@platform/ai/analysis-run/read/marketAnalysisTimelineClient'
-import type { NewsInterpretationRequestClientView as NewsInterpretationRequestView } from '@capabilities/intelligence/ui'
 import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
 import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 
@@ -13,6 +12,8 @@ import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '@platform/
  * 从 `useMarketAnalysisTimeline` 抽出来，hook 只留编排与渲染态。时间轴自己的按钮与按条「AI 解读」
  * 共用这一份，所以界面上只有一种「正在解析」；两者只是入口不同、落点不同。
  */
+export type ItemAnalysisRequestResult = Readonly<{ state: string; itemId?: string }>
+
 export type PollOutcome = 'published' | 'failed' | 'not-published' | 'pending' | 'unreadable'
 export type PollResult = Readonly<{ outcome: PollOutcome }>
 
@@ -37,7 +38,7 @@ export type AnalysisRequestRunner = Readonly<{
   requestInitialAnalysis: () => Promise<void>
   /** `target`＝「立即分析」下拉里选的那条链路；不传＝盘口（酉鸡），默认行为不变。 */
   requestRefreshAnalysis: (target?: AnalysisRunTargetKey) => Promise<void>
-  requestItemAnalysis: (itemId: string) => Promise<NewsInterpretationRequestView>
+  requestItemAnalysis: (itemId: string) => Promise<ItemAnalysisRequestResult>
   regenerateConclusion: (eventGroupId: string) => Promise<AnalysisRegenerateResult>
 }>
 
@@ -76,7 +77,7 @@ export function createAnalysisRequestRunner(deps: Readonly<{
   setRequestFailure: (failure?: AnalysisRequestFailure) => void
   pollTimer: { current: ReturnType<typeof setTimeout> | undefined }
   client: Pick<MarketAnalysisTimelineClient, 'requestInitialAnalysis'>
-  requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestView>
+  requestNewsInterpretation: (itemId: string) => Promise<ItemAnalysisRequestResult>
 }>): AnalysisRequestRunner {
   const pollForCompletion = async (baselineEntryId: string | undefined, pollAttempt = 0, firstState: 'queued' | 'preparing' = 'queued'): Promise<PollResult> => {
     deps.setRequestState(pollAttempt === 0 ? firstState : 'queued')
@@ -183,7 +184,7 @@ export function createAnalysisRequestRunner(deps: Readonly<{
    * (no judgment, not eligible, not ready, transport) never started a run, so it releases the action
    * instead of pretending something is in flight; the caller shows its own sentence for that case.
    */
-  const requestItemAnalysis = async (itemId: string): Promise<NewsInterpretationRequestView> => {
+  const requestItemAnalysis = async (itemId: string): Promise<ItemAnalysisRequestResult> => {
     deps.setRequestState('loading')
     deps.setRequestFailure(undefined)
     const result = await deps.requestNewsInterpretation(itemId)

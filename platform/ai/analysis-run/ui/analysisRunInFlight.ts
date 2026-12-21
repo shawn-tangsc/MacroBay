@@ -1,6 +1,6 @@
 import { useEffect, useId, useSyncExternalStore } from 'react'
 
-import { marketAnalysisTimelineClient } from '../../shared/analysisClients'
+import type { MarketAnalysisTimelineClient } from '../read/marketAnalysisTimelineClient'
 import { analysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import type { AnalysisRequestState } from './marketAnalysisRequestState'
 
@@ -45,6 +45,13 @@ export function analysisRunInFlight(source: AnalysisRunInFlightSource): boolean 
  *
  * 不在这儿写「某一次请求超时了就算没跑」之类的第二套判断：终态由运行表说。
  */
+let timelineClient: Pick<MarketAnalysisTimelineClient, 'getLatestAttempt'> | undefined
+
+/** 由产品装配注入客户端实例（平台不写死产品 id）。 */
+export function configureAnalysisRunInFlightClient(client: Pick<MarketAnalysisTimelineClient, 'getLatestAttempt'>): void {
+  timelineClient = client
+}
+
 const holders = new Set<string>()
 let runtimeInFlight = false
 let snapshot = false
@@ -84,8 +91,8 @@ function scheduleProbe(): void {
 }
 
 async function probeRuntime(): Promise<void> {
-  if (watchers === 0) return
-  const attempt = await marketAnalysisTimelineClient.getLatestAttempt()
+  if (watchers === 0 || timelineClient === undefined) return
+  const attempt = await timelineClient.getLatestAttempt()
   if (watchers === 0) return
   runtimeInFlight = attempt !== null && (attempt.status === 'queued' || attempt.status === 'running')
   recompute()

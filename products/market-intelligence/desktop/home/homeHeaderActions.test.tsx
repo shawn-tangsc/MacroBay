@@ -14,14 +14,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ANALYSIS_RUN_TARGET_KEYS } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { OX_CALENDAR_TASK_KEYS } from '@capabilities/event-watch/browser'
-import { useAnalysisRunInFlight } from '../pages/intelligence/analysisRunInFlight'
+import { useAnalysisRunInFlight } from '@platform/ai/analysis-run/ui/analysisRunInFlight'
 import { productText } from '../shared/i18n/productText'
 import { HomeHeaderActions } from './homeHeaderActions'
 import { derivativesText } from '@capabilities/derivatives/ui'
 
 // 轮询节奏换成 5ms：生产 1000ms 只让用例变慢，不改状态机。
-vi.mock('../pages/intelligence/analysisTimelineRefreshPolicy', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../pages/intelligence/analysisTimelineRefreshPolicy')>()
+vi.mock('@platform/ai/analysis-run/ui/analysisTimelineRefreshPolicy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@platform/ai/analysis-run/ui/analysisTimelineRefreshPolicy')>()
   return {
     ...actual,
     analysisTimelineRefreshPolicy: { ...actual.analysisTimelineRefreshPolicy, pollIntervalMs: 5 }
