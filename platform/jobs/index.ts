@@ -36,7 +36,14 @@ export {
   type JobRuntimeOptions
 } from './runtime/jobRuntime'
 export { createManagedWorkerRuntime, type ManagedWorkerRuntime } from './runtime/workerRuntime'
-export { registerCapabilityJobs } from './runtime/capabilityJobs'
+export {
+  capabilityJobDefinitionOf,
+  registerCapabilityJobs,
+  registerDeclaredCapabilityJobs,
+  resolveCapabilityJobRegistrations,
+  type CapabilityJobDeclarationResolution,
+  type CapabilityJobRegistrationDefaults
+} from './runtime/capabilityJobs'
 export { createRuntimeStateStore } from './runtime/runtimeStateStore'
 export { createWorkerRunStore, type WorkerRunStore } from './runtime/workerRunStore'
 export {
