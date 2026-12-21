@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisSessionProfile } from '../contracts/sessionDialogue'
-import { sessionProfileIdForRun, sessionProfilesFromContributions } from './sessionProfiles'
+import {
+  sessionProfileIdForRun,
+  sessionProfileMappingsFromContributions,
+  sessionProfilesFromContributions
+} from './sessionProfiles'
 
 const profile: AnalysisSessionProfile = {
   id: 'demo-profile',
@@ -39,5 +43,21 @@ describe('sessionProfiles', () => {
     expect(sessionProfileIdForRun(mappings, { triggerKey: 'schedule.asia.open', zodiacKey: 'scheduledOpen' }))
       .toBe('session-open')
     expect(sessionProfileIdForRun(mappings, { triggerKey: 'manual.refresh' })).toBeUndefined()
+  })
+
+  it('collects selection mappings from capability dialogue declarations', () => {
+    const mappings = sessionProfileMappingsFromContributions([
+      {
+        slots: {
+          dialogue: {
+            profiles: [profile],
+            triggerKeyProfilePrefixes: [{ prefix: 'signal.weekly.', profileId: 'weekly' }],
+            zodiacProfile: [{ zodiacKey: 'scheduledOpen', profileId: 'session-open' }]
+          }
+        }
+      }
+    ])
+    expect(mappings.triggerKeyProfilePrefixes).toEqual([{ prefix: 'signal.weekly.', profileId: 'weekly' }])
+    expect(mappings.zodiacProfile).toEqual([{ zodiacKey: 'scheduledOpen', profileId: 'session-open' }])
   })
 })

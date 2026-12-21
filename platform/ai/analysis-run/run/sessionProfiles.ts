@@ -20,6 +20,32 @@ export function sessionProfilesFromContributions(
   return Object.freeze(profiles)
 }
 
+export type SessionProfileMappings = Readonly<{
+  triggerKeyProfilePrefixes: readonly Readonly<{ prefix: string; profileId: string }>[]
+  zodiacProfile: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
+}>
+
+/** 汇总各能力 `dialogue` 里的选档映射（触发键前缀优先于生肖键）。 */
+export function sessionProfileMappingsFromContributions(
+  contributions: readonly Pick<AnalysisCapabilityHookContribution, 'slots'>[]
+): SessionProfileMappings {
+  const triggerKeyProfilePrefixes: Array<Readonly<{ prefix: string; profileId: string }>> = []
+  const zodiacProfile: Array<Readonly<{ zodiacKey: string; profileId: string }>> = []
+  for (const contribution of contributions) {
+    const dialogue = contribution.slots.dialogue
+    if (dialogue?.triggerKeyProfilePrefixes !== undefined) {
+      triggerKeyProfilePrefixes.push(...dialogue.triggerKeyProfilePrefixes)
+    }
+    if (dialogue?.zodiacProfile !== undefined) {
+      zodiacProfile.push(...dialogue.zodiacProfile)
+    }
+  }
+  return Object.freeze({
+    triggerKeyProfilePrefixes: Object.freeze(triggerKeyProfilePrefixes),
+    zodiacProfile: Object.freeze(zodiacProfile)
+  })
+}
+
 export function sessionProfileIdForRun(
   mappings: Readonly<{
     triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; profileId: string }>[]
