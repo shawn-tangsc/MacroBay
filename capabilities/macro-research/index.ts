@@ -69,7 +69,20 @@ export * from './macro-rates/macroSeriesReadingsQuery'
 export * from './policy-path/policyPathQueryService'
 export { createPolicyPathContextRead } from './policy-path/policyPathContextRead'
 export * from './policy-path/policyPathRuntime'
+export {
+  registerPolicyPathIpc,
+  policyPathIpcPolicy,
+  POLICY_PATH_IPC_METHODS
+} from './ipc/registerPolicyPathIpc'
+export { registerMacroRatesIpc, type MacroRatesSnapshotIpcQuery } from './ipc/registerMacroRatesIpc'
+export {
+  registerMacroMarketIpc,
+  registerDashboardFeedStatusIpc,
+  dailyClosesOnly,
+  type MacroMarketSnapshotIpcQuery
+} from './ipc/registerMacroMarketIpc'
 export * from './signals/ustRatesSignal'
+export * from './signals/attachModuleSignals'
 export * from './analysis/providerReleaseSurprisePolicy'
 
 export { macroResearchAgentRoles } from './agents/roles'

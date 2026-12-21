@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createHash } from 'node:crypto'
 
-import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { queuedSignalEvidence } from '@capabilities/intelligence'
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'

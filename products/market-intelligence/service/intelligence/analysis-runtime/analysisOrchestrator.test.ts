@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
-import { queuedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { queuedSignalEvidence } from '@capabilities/intelligence'
 import { createAnalysisRuntime, createProductAnalysisHookRegistry, marketAnalysisInvocationPolicy } from './analysisRuntime'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from '@platform/ai/analysis-run/run/upstreamRetry'

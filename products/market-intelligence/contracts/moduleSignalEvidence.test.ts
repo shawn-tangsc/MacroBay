@@ -4,7 +4,7 @@ import { moduleSignalPolicy, signalWindow, type ModuleSignal, type SignalCadence
 import {
   moduleSignalEvidencePolicy, mostSevereSkippedEvidence, parseSignalEvidence, queuedSignalEvidence, signalEvidenceJson,
   skippedSignalEvidence, type QueuedSignalEvidence, type SignalWithWindow
-} from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+} from '@capabilities/intelligence'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 
 const intraday: SignalCadence = { kind: 'intraday', bucketMs: 15 * 60_000 }

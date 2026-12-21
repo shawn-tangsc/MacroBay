@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { moduleSignalPolicy, signalWindow, type ModuleSignal } from '@capabilities/briefing/browser'
-import { parseSignalEvidence, queuedSignalEvidence, skippedSignalEvidence } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { parseSignalEvidence, queuedSignalEvidence, skippedSignalEvidence } from '@capabilities/intelligence'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 

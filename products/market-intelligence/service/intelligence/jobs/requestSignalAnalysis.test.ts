@@ -6,7 +6,7 @@ import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSign
 import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '@capabilities/market-open'
 import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
-import { moduleSignalEvidencePolicy, signalEvidenceJson } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import { moduleSignalEvidencePolicy, signalEvidenceJson } from '@capabilities/intelligence'
 import { signalTriggerRetryPolicy } from '../store/marketAnalysisRepository'
 import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'

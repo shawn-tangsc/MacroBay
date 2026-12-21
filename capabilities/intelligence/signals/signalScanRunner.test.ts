@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ModuleSignal, SignalWindow } from '@capabilities/briefing/browser'
-import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import type { SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
-import { createSignalScanRunner } from './signalScanRunner'
+import type { SignalWithWindow } from './moduleSignalEvidence'
+import { createSignalScanRunner, type SignalAnalysisRequest } from './signalScanRunner'
 
 const window: SignalWindow = { unit: 'buckets', amount: 1, bucketMs: 15 * 60_000, upperBoundMs: 15 * 60_000 }
 const entry = (overrides: Partial<ModuleSignal> = {}): SignalWithWindow => ({

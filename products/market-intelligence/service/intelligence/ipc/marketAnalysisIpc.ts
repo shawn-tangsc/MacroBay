@@ -6,7 +6,7 @@ import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInter
 import { rendererBriefingEntryOf } from '@capabilities/briefing/browser'
 import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '@capabilities/event-watch'
 import { createAnalysisTimelineService } from '../analysisTimelineService'
-import { parseSignalEvidence, signalEvidenceOptions } from '../signals/moduleSignalEvidence'
+import { parseSignalEvidence, signalEvidenceOptions } from '@capabilities/intelligence'
 import { getSource } from '../application/providerRegistry'
 import { createAnalysisFailedRunReader } from '@platform/ai/analysis-run/store/failedRunRead'
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'

@@ -1,9 +1,9 @@
-import { newsBudgetLimits } from '@capabilities/intelligence'
 import { describe, expect, it } from 'vitest'
 
+import { newsBudgetLimits } from '../contracts/newsBudgetLimits'
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
-import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import { moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
+import type { SignalWithWindow } from './moduleSignalEvidence'
+import { moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson } from './moduleSignalEvidence'
 import { planSignalScan } from './signalScanRunner'
 
 const asOf = '2026-11-06T10:30:00.000Z'

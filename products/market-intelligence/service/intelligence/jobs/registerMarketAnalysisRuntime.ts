@@ -28,7 +28,7 @@ import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from 
 import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
-import { moduleSignalEvidenceAdapter } from '../signals/moduleSignalEvidence'
+import { moduleSignalEvidenceAdapter } from '@capabilities/intelligence'
 import { registerCalendarReleaseAnalysisScanFromRuntime } from '@capabilities/event-watch'
 import { createCalendarReleaseAnalysisEnqueue } from '@capabilities/event-watch'
 import { calendarReleaseRunOutcome } from '@capabilities/event-watch'
@@ -45,9 +45,9 @@ import { buildEvidenceFingerprint } from '@platform/ai/analysis-run/freeze/hash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { toNewsLanguage } from '@capabilities/intelligence'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
-import type { SignalsQueuedNotice } from '../signals/signalScanRunner'
+import type { SignalsQueuedNotice } from '@capabilities/intelligence'
 import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
-import { createRuntimeSignalScanRunner } from '../signals/signalScanWiring'
+import { createRuntimeSignalScanRunner } from '@capabilities/intelligence'
 import { createSessionSlotChecks } from '@capabilities/market-open'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { isMarketAnalysisEnabled, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '@platform/settings/store/marketAnalysisSettings'
@@ -483,7 +483,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       getRun: (id) => repository.getRun(id)
     })
   })
-  // 扫描器与通知相位的装配在 `signals/signalScanWiring`（装配文件只许变短）。
+  // 扫描器与通知相位的装配在 `@capabilities/intelligence`（装配文件只许变短）。
   const runSignalScan = createRuntimeSignalScanRunner({
     now,
     querySignals: query => input.publicQueryService.queryModuleSignals(query),

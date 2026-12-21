@@ -6,10 +6,17 @@ import { planSignalScan as planPlatformSignalScan } from '@platform/ai/analysis-
 
 import type { SignalWithWindow } from './moduleSignalEvidence'
 import { moduleSignalEvidencePolicy } from './moduleSignalEvidence'
-import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
+import type {
+  SignalAnalysisOutcome as PlatformSignalAnalysisOutcome,
+  SignalAnalysisRequest as PlatformSignalAnalysisRequest
+} from '@platform/ai/analysis-run/run/signalAnalysisRequest'
 import { publishMarketStateNotifications, type MarketStateNotificationDependencies } from '@capabilities/market-watch'
 
 export type { MarketStateNotificationDependencies }
+
+/** 信号分析入口的请求/结果类型：能力层按本产品的信号与事件组类型收窄平台泛型。 */
+export type SignalAnalysisRequest = PlatformSignalAnalysisRequest<SignalWithWindow, EventGroupType>
+export type SignalAnalysisOutcome = PlatformSignalAnalysisOutcome
 
 /**
  * 扫描计划的产品绑定：引擎在 `platform/ai/analysis-run/run/signalScan`，这里只把本产品的模块板位与

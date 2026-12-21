@@ -24,7 +24,7 @@ import {
   parseSignalEvidence,
   signalEvidenceJson,
   type SignalEvidence
-} from '../signals/moduleSignalEvidence'
+} from '@capabilities/intelligence'
 import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints, type WorkLogWritePoints } from './workLogWritePoints'
 

@@ -6,13 +6,11 @@ import { moduleSignalPolicy, type ModuleSignalModuleId } from '@capabilities/bri
 import type { SignalEvidenceAdapter } from '@platform/ai/analysis-run/store/signalLedger'
 import { createSignalEvidenceAdapter } from '@platform/ai/analysis-run/store/signalEvidenceAdapter'
 import {
-  isSignalWindow,
   moduleSignalEvidencePolicy as sharedEvidencePolicy,
   mostSevereSkippedEvidence as sharedMostSevereSkippedEvidence,
   parseSignalEvidence as sharedParseSignalEvidence,
   queuedSignalEvidence as sharedQueuedSignalEvidence,
   signalEvidenceJson as sharedSignalEvidenceJson,
-  signalEvidenceMemberKeys as sharedSignalEvidenceMemberKeys,
   skippedSignalEvidence as sharedSkippedSignalEvidence,
   type ModuleSignalEvidenceOptions,
   type QueuedSignalEvidence,
@@ -51,10 +49,6 @@ export function mostSevereSkippedEvidence(queued: QueuedSignalEvidence): Skipped
   return sharedMostSevereSkippedEvidence(queued)
 }
 
-export function signalEvidenceMemberKeys(evidence: SignalEvidence | null | undefined): readonly string[] {
-  return sharedSignalEvidenceMemberKeys(evidence)
-}
-
 export function signalEvidenceJson(decision: string, evidence: SignalEvidence | null | undefined): string | null {
   return sharedSignalEvidenceJson(decision, evidence, evidenceOptions())
 }
@@ -62,8 +56,6 @@ export function signalEvidenceJson(decision: string, evidence: SignalEvidence | 
 export function parseSignalEvidence(decision: string, raw: string | null | undefined): SignalEvidence | null {
   return sharedParseSignalEvidence(decision, raw, evidenceOptions())
 }
-
-export { isSignalWindow }
 
 /**
  * 把共享证据形状映射为平台读口认的结构形状（product 闭集与上限只在本包装里注入）。

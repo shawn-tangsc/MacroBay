@@ -1,7 +1,7 @@
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '@capabilities/derivatives/browser'
 import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '@capabilities/intelligence/browser'
 import { isCanonicalSignalTime, type ModuleSignalModuleId } from '@capabilities/briefing/browser'
-import type { SignalWithWindow } from './moduleSignalEvidence'
+import type { SignalWithWindow } from '@capabilities/intelligence'
 import { sentimentOptionsCardPolicy } from '@capabilities/sentiment'
 import { createFundingSignFlipSignalQuery, createOpenInterestSignalQuery } from '@capabilities/derivatives/browser'
 import { createEtfFlowAnomalySignalQuery } from '@capabilities/funds-ledger/browser'
@@ -9,14 +9,10 @@ import { createCalendarSignalQuery } from '@capabilities/event-watch'
 import type { ModuleSignalProducer as SharedModuleSignalProducer } from '@capabilities/shared-contracts'
 import { createCapitalStablecoinSignalQuery } from '@capabilities/funds-ledger'
 import { createFearGreedSignalQuery } from '@capabilities/sentiment'
-import { createUstRatesSignalQuery } from '@capabilities/macro-research/browser'
-import {
-  normalizeMacroRouteMonths,
-  queryMacroRoute,
-  type MacroRatesSnapshot,
-  type MacroRouteQuery,
-  type PolicyPathContextRead
-} from '@capabilities/macro-research'
+import { createUstRatesSignalQuery } from './ustRatesSignal'
+import { normalizeMacroRouteMonths, queryMacroRoute, type MacroRouteQuery } from '../public-query/macroRouteQuery'
+import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import {
   attachModuleSignals as attachPlatformModuleSignals,
