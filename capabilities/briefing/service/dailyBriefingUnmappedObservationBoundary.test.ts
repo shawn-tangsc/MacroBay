@@ -13,11 +13,7 @@ import { describe, expect, it } from 'vitest'
  * 动作在 import 那一行就发生了，静态断言才拦得住。
  */
 const ROOTS = [
-  { label: 'capabilities/briefing', dir: join(process.cwd(), 'capabilities/briefing') },
-  {
-    label: 'products/market-intelligence/service/intelligence/daily-briefing',
-    dir: join(process.cwd(), 'products/market-intelligence/service/intelligence/daily-briefing')
-  }
+  { label: 'capabilities/briefing', dir: join(process.cwd(), 'capabilities/briefing') }
 ]
 
 function* walk(dir: string): Generator<string> {

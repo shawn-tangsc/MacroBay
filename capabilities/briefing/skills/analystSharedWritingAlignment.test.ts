@@ -30,8 +30,8 @@ function skillPath(dir: string): string {
   return productPath
 }
 
-/** 每个助手对应的那几份 skill 文件（都是静态文本，复制过一次就会留下痕迹）。 */
-const SKILL_FILES = ['market-analysis', 'macro-event-analysis', 'news-sentiment-analysis'].map((dir) => ({
+/** 每个助手对应的那几份 skill 文件（都是静态文本，复制过一次就会留下痕迹）。`market-analysis` 已随旧产品技能目录删除。 */
+const SKILL_FILES = ['macro-event-analysis', 'news-sentiment-analysis'].map((dir) => ({
   dir,
   path: skillPath(dir)
 }))
