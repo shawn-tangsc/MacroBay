@@ -33,7 +33,6 @@ import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registe
 import { webSearchHooksOf } from '@platform/ai/web-search'
 import { chainSourceToggle } from '../wiring/sourceToggleChain'
 import { registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
-import { createNotificationTestWiring } from '../ipc/notificationTestWiring'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
 import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
@@ -453,10 +452,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // the failure, so no service has to grow a logging dependency for it.
   const auditedRegister = syncAudit ? withSyncAudit(register, syncAudit) : register
 
-  // 装配细节在 `ipc/notificationTestWiring.ts`：这个文件每涨一行都要有人问「为什么必须在这里」。
-  registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, createNotificationTestWiring({
-    readEnabledCalendarFeeds, readTimeZone: currentReaderTimeZone, getAppLanguage: deps.getAppLanguage
-  }), () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
+  registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   registerIntelligenceSourcesIpc(auditedRegister, deps.jobRuntime, intelligenceModule, { onProfilesChanged: async () => { await zeroXRouterSchedule.syncSchedule(); await narwhalCalendarAssembly.syncSchedule() } })
   registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService())

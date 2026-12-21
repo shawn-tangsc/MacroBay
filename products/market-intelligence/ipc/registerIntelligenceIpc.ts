@@ -21,10 +21,7 @@ import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipe
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'
 import { INTELLIGENCE_IPC_METHODS } from '../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
-import { parseIntelligenceTestRequest } from '@platform/notifications/contracts/intelligenceNotificationTest'
-import { sendIntelligenceTestNotification } from '../service/intelligence/sendIntelligenceTestNotification'
 import type { CalendarEventReminderWiring } from '@capabilities/event-watch'
-import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'
 import { createCellEnabledStore, registerCellEnabledIpc, type CellEnabledStore } from '@capabilities/data-sources'
 import {
   createCoreIndicatorSourcePrefsStore,
@@ -92,18 +89,9 @@ export function registerIntelligenceIpc(
     readWithStatus: CalendarEventReminderWiring['readWithStatus']
     writeWithStatus: CalendarEventReminderWiring['writeWithStatus']
     applySchedule: (enabled: boolean) => void
-    /** 提醒作业**原样暴露**的那一份事件读取：测试样例必须与真实提醒同源。 */
-    readEvents: CalendarEventReminderWiring['readEvents']
     /** 手动跑一拍播报（用户 2026-12-15 殿上测试按钮）：`job.runOnce` 原样转发。 */
     runNow: CalendarEventReminderWiring['runNow']
   }>,
-  /**
-   * 三枚测试按钮要的平台侧接缝：通道解析、提交入口、数据源状态、读者时区。
-   *
-   * 由装配处（`bootstrap.ts`）注入，不在这里 import：注册器保持纯转发，用例可以只喂这几个函数。
-   * 缺它是允许的（某些装配不接通知），但那时**这个方法不注册**——不会留下一个点了报错的入口。
-   */
-  notificationTest?: IntelligenceNotificationTestWiring & Readonly<{ now?: () => string }>,
   /**
    * 点击前的通道可用性：平台唯一那一份派生（`resolvePushChannels`），由装配处注射。
    * 这里只**去掉通道名**再交出去——渲染层拿不到名字，就不会拿它去拼「已发到 X」。
@@ -138,19 +126,6 @@ export function registerIntelligenceIpc(
         return typeof report?.generated === 'number' ? report.generated : 0
       }
     }, oxCalendarJobs.log)
-  }
-
-  if (notificationTest && calendarReminder) {
-    // 注册器这一侧的 `read` 只声明成 `unknown`（它给设置页读整份视图）；测试样例要的是**类型化**的
-    // 那一份。两者是同一个存储的同一次读取——这里按契约收窄，不另读一次。
-    const testDeps = {
-      ...notificationTest,
-      intelligence: intelligenceModule,
-      calendarReminder: calendarReminder as unknown as Pick<CalendarEventReminderWiring, 'readWithStatus' | 'readEvents'>
-    }
-    register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.sendTestNotification, async (payload) =>
-      sendIntelligenceTestNotification(parseIntelligenceTestRequest(payload), testDeps)
-    )
   }
 
   if (calendarReminder) {
