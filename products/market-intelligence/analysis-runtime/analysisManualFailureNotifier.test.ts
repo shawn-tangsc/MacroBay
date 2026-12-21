@@ -5,7 +5,7 @@ import {
   manualAnalysisFailureReasonCopy,
   notifyManualAnalysisFailure as platformNotifyManualAnalysisFailure
 } from '@platform/ai/analysis-run/run/manualFailureNotifier'
-import { manualFailureNotifierBindings } from '../jobs/analysisReleaseNoticeWiring'
+import { manualFailureNotifierBindings } from '@capabilities/event-watch'
 
 const buildManualAnalysisFailureRequest = (input: Parameters<typeof platformBuildManualAnalysisFailureRequest>[0]) =>
   platformBuildManualAnalysisFailureRequest(input, manualFailureNotifierBindings)

@@ -25,9 +25,9 @@ import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDeps'
 import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
-import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '@capabilities/briefing'
+import { createAnalysisConclusionManualSend, createAnalysisConclusionNotifier, type AnalysisConclusionSend } from '@capabilities/briefing'
 import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
-import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
+import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from '@capabilities/event-watch'
 import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
 import { moduleSignalEvidenceAdapter } from '@capabilities/intelligence'
@@ -236,7 +236,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now,
     idFactory: () => randomUUID(),
     ...(input.getAppLanguage ? { getLanguage: async () => toNewsLanguage(await input.getAppLanguage!()) } : {}),
-    ...createAnalysisNoticeDeps({ ...input, now, timeZone }),  // newsPushMagnitudeOf 随 input 一起转手
+    ...createAnalysisNoticeDeps({ ...input, now, timeZone, createConclusionNotifier: createAnalysisConclusionNotifier }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
   }, { hookRegistry: createProductAnalysisHookRegistry() })
   const predictionVerification = createPredictionVerificationService({

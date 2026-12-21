@@ -5,7 +5,7 @@ import {
   ANALYSIS_RETRY_ACTION_KEY, ANALYSIS_TIMELINE_ACTION_KEY
 } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { buildAnalysisFailureRequest as platformBuildAnalysisFailureRequest, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
-import { analysisFailureNoticeBindings } from '../jobs/analysisReleaseNoticeWiring'
+import { analysisFailureNoticeBindings } from '@capabilities/event-watch'
 
 const buildAnalysisFailureRequest = (input: Parameters<typeof platformBuildAnalysisFailureRequest>[0]) =>
   platformBuildAnalysisFailureRequest(input, analysisFailureNoticeBindings)

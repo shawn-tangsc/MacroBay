@@ -7,7 +7,7 @@ vi.mock('@platform/notifications/producers/platformEventCopy', () => ({
 }))
 
 import { buildAnalysisFailureNoticeRequest as platformBuildAnalysisFailureNoticeRequest } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisFailureNoticesBindings } from '../jobs/analysisReleaseNoticeWiring'
+import { analysisFailureNoticesBindings } from '@capabilities/event-watch'
 
 const buildAnalysisFailureNoticeRequest = (
   decision: Parameters<typeof platformBuildAnalysisFailureNoticeRequest>[0],

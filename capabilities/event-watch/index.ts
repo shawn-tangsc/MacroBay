@@ -510,6 +510,7 @@ export {
 
 export * from './public-query/exports'
 export * from './store/calendarEvidenceTaskRecord'
+export * from './notifications/analysisReleaseNoticeWiring'
 
 export {
   calendarBroadcastAttemptOf,
