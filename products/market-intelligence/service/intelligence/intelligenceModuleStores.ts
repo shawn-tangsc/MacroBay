@@ -80,7 +80,7 @@ import {
 import { createMacroMarketMetricWindowSink } from '@capabilities/macro-research'
 import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
 import {contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
-import { configureDataSourcesRuntime } from '@capabilities/data-sources'
+import { configureDataSourcesRuntime, SOURCE_REGISTRY_READ_PORT } from '@capabilities/data-sources'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { installDerivativesDataSourcePorts } from '@capabilities/derivatives'
 import { calendarOfficialFeedsProjectionPort, installLegacyCalendarPorts } from '@capabilities/event-watch'
@@ -101,8 +101,15 @@ import { installSentimentDataSourcePorts } from '@capabilities/sentiment'
  */
 configureDataSourcesRuntime({
   productId: 'market-intelligence',
-  sourceRegistry: { sourceCatalogEntries, providerSourceItems },
-  calendarOfficialFeeds: calendarOfficialFeedsProjectionPort()
+  readPorts: Object.freeze({
+    get: <T = unknown>(capabilityId: string): T | undefined => (
+      capabilityId === SOURCE_REGISTRY_READ_PORT
+        ? { sourceCatalogEntries, providerSourceItems } as T
+        : capabilityId === 'event-watch'
+          ? { calendarOfficialFeeds: calendarOfficialFeedsProjectionPort() } as T
+          : undefined
+    )
+  })
 })
 installDerivativesDataSourcePorts()
 installFundsLedgerDataSourcePorts()

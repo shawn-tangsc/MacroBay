@@ -152,10 +152,12 @@ export type {
 } from './application/sourceProjectionInput'
 export { buildSourceProjectionInput } from './application/sourceProjectionInput'
 export {
+  configureDataSourcesServicePorts,
   configureDataSourcesRuntime,
   dataSourcesRuntime,
   dataSourcesRuntimeConfigured,
-  type DataSourcesPortBinding,
+  SOURCE_REGISTRY_READ_PORT,
+  type DataSourcesServicePorts,
   type DataSourcesRuntime,
   type DataSourcesRuntimePorts
 } from './application/dataSourcesRuntime'

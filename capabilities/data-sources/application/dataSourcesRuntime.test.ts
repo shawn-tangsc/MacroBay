@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 import {
@@ -6,6 +6,7 @@ import {
   dataSourcesRuntime,
   dataSourcesRuntimeConfigured
 } from './dataSourcesRuntime'
+import { configureSourceRegistry } from './sourceRegistry'
 import type { SourceDefinition } from './providerRegistryTypes'
 
 const injectedCatalogEntry: IntelligenceSourceDefinition = {
@@ -48,19 +49,36 @@ const injectedSource: SourceDefinition = {
   readiness: 'live'
 }
 
-const sourceRegistry = {
-  sourceCatalogEntries: [injectedCatalogEntry],
-  providerSourceItems: { binance: [injectedSource] }
-} as const
-
 const calendarOfficialFeeds = {
   officialSourceIds: () => ['injected-test-source'],
   availability: () => ({ state: 'enabled' as const })
 }
 
+beforeEach(() => {
+  configureSourceRegistry({
+    sourceCatalogEntries: [injectedCatalogEntry],
+    providerSourceItems: { binance: [injectedSource] }
+  })
+})
+
 afterEach(() => {
   configureDataSourcesRuntime(undefined)
 })
+
+function ports(productId: string, calendarFeeds: typeof calendarOfficialFeeds | undefined = undefined) {
+  return {
+    productId,
+    ...(calendarFeeds === undefined
+      ? {}
+      : {
+          readPorts: {
+            get: <T = unknown>(capabilityId: string): T | undefined => (
+              capabilityId === 'event-watch' ? { calendarOfficialFeeds: calendarFeeds } as T : undefined
+            )
+          }
+        })
+  }
+}
 
 describe('data-sources runtime configuration', () => {
   it('reports unconfigured before configure and after reset', () => {
@@ -69,11 +87,7 @@ describe('data-sources runtime configuration', () => {
   })
 
   it('wires the injected source registry, readers, projection input and source services', () => {
-    configureDataSourcesRuntime({
-      productId: 'fixture-product',
-      sourceRegistry,
-      calendarOfficialFeeds
-    })
+    configureDataSourcesRuntime(ports('fixture-product', calendarOfficialFeeds))
     expect(dataSourcesRuntimeConfigured()).toBe(true)
     const runtime = dataSourcesRuntime()
     expect(runtime.productId).toBe('fixture-product')
@@ -96,33 +110,8 @@ describe('data-sources runtime configuration', () => {
     expect(runtime.services.settingsView().counts.total).toBe(1)
   })
 
-  it('runs injected port bindings once at configure time', () => {
-    const install = vi.fn()
-    configureDataSourcesRuntime({
-      productId: 'fixture-product',
-      sourceRegistry,
-      portBindings: [{ id: 'fixture-binding', install }]
-    })
-    expect(install).toHaveBeenCalledTimes(1)
-  })
-
-  it('projects source job ownership from the injected table', () => {
-    const ownership = {
-      owned: { 'injected-test-source': ['fixture-product.owned-job'] },
-      additional: { other: ['fixture-product.extra-job'] }
-    }
-    configureDataSourcesRuntime({ productId: 'fixture-product', sourceRegistry, sourceJobOwnership: ownership })
-    const runtime = dataSourcesRuntime()
-    expect(runtime.sourceJobIds({ sourceId: 'injected-test-source', kind: 'feed', collection: 'none' }))
-      .toEqual(['fixture-product.owned-job'])
-    expect(runtime.projectJobRegistration(
-      [{ sourceId: 'injected-test-source', kind: 'feed', collection: 'none' }],
-      new Set(['fixture-product.owned-job'])
-    )).toEqual({ 'injected-test-source': true })
-  })
-
   it('defaults source job ownership to empty when none is injected', () => {
-    configureDataSourcesRuntime({ productId: 'fixture-product', sourceRegistry })
+    configureDataSourcesRuntime(ports('fixture-product'))
     const runtime = dataSourcesRuntime()
     expect(runtime.sourceJobIds({ sourceId: 'some-source', kind: 'feed', collection: 'adapter' }))
       .toEqual(['market-intelligence.collect:some-source'])

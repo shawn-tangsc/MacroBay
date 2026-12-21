@@ -7,7 +7,8 @@
  * - `sources: []`：站点级表在 `providerSites`/`providerRegistryTypes`，源项归各能力 manifest `sources`；
  * - `settings: []`：站点设置页由 settings-hub 通用区直接挂 `@capabilities/data-sources/ui`，不经 manifest settings；
  * - `jobs`：有静态定义或需进定时任务页的静态作业声明；每源动态 id（collect/translate）运行期拼，不进 manifest；
- * - `runtime.configure`：平台自动装配调用 `configureDataSourcesRuntime(ports)`，产品 id 与源注册表等由端口显式注入；
+ * - `runtime.configure`：平台自动装配按统一 `CapabilityRuntimePorts` 调 `configureDataSourcesRuntime(ports)`；
+ *   源注册表取生成物，日历官方 feeds 走 `ports.readPorts.get('event-watch')`；
  * - `notifications`：来源健康两条事件（`sourceConsecutiveFailed`/`sourceStale`）。
  */
 import type {

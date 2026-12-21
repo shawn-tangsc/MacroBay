@@ -35,8 +35,8 @@ import { chainSourceToggle } from '@capabilities/data-sources'
 import { getIntelligenceService, registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
-import { configureDataSourcesRuntime, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
-import { createAgentChangeLog } from '@platform/ai/product-tools/agentChangeLog'
+import { configureDataSourcesServicePorts, configureDataSourcesRuntime, createDashboardSourceConnectionService, createSyncAuditStoreIfAvailable, registerDashboardSourceConnectionIpc, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
@@ -461,26 +461,26 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
 
   registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
-  let dataSourcesChangeLog: ReturnType<typeof createAgentChangeLog> | undefined
-  configureDataSourcesRuntime({
-    productId: INTELLIGENCE_PRODUCT_ID,
-    ipc: { register: auditedRegister },
+  configureDataSourcesServicePorts({
     sourcesService: intelligenceModule.sourcesService,
     translationService: intelligenceModule.translationService,
     retryItemAssessment: (input) => getIntelligenceService(intelligenceModule).retryItemAssessment(input),
-    audit: {
-      openChangeLog: () => {
-        dataSourcesChangeLog ??= createAgentChangeLog(
-          join(getIntelligenceProductDataDir(), 'agent-change-log.sqlite'),
-          { tableName: 'intelligence_agent_change_log' }
-        )
-        return dataSourcesChangeLog
-      }
-    },
     onProfilesChanged: async () => {
       await zeroXRouterSchedule.syncSchedule()
       await narwhalCalendarAssembly.syncSchedule()
     }
+  })
+  configureDataSourcesRuntime({
+    productId: INTELLIGENCE_PRODUCT_ID,
+    dataDir: getIntelligenceProductDataDir(),
+    ipc: { register: auditedRegister },
+    readPorts: Object.freeze({
+      get: <T = unknown>(capabilityId: string): T | undefined => (
+        capabilityId === 'event-watch'
+          ? { calendarOfficialFeeds: calendarOfficialFeedsProjectionPort() } as T
+          : undefined
+      )
+    })
   })
   registerDashboardSourceConnectionIpc('market-intelligence', register, createDashboardSourceConnectionService({
     transportPolicy: {
