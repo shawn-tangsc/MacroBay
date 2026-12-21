@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 
 import { IpcChannels } from '../../desktop/ipc/channels'
-import { getNotificationRuntime } from './registerNotificationIpc'
+import { getNotificationRuntime, getPushChannelReadiness } from './registerNotificationIpc'
 
 export function registerNotificationIpcHandlers(): void {
   ipcMain.handle(IpcChannels.notificationsList, (_event, query) => getNotificationRuntime().list(query))
@@ -48,6 +48,8 @@ export function registerNotificationIpcHandlers(): void {
 
   // ── 开关与频道事件表（契约 §5.1 / §5.4）：读/写都只调 runtime，渲染层没有第二个写入 IO。 ──
   // 订阅那一层（逐事件三列矩阵）在 2026-11-04 整层撤销：没有 getSubscriptions/setSubscription 了。
+  // 渲染层「发送到频道」按钮的点击前一问：统一走平台通知 IPC，不再借产品通道。
+  ipcMain.handle(IpcChannels.notificationsGetPushChannelReadiness, () => getPushChannelReadiness())
   ipcMain.handle(IpcChannels.notificationsListEventCatalog, () => getNotificationRuntime().listEventCatalog())
   ipcMain.handle(IpcChannels.notificationsGetDeliverySettings, () =>
     getNotificationRuntime().getDeliverySettings()

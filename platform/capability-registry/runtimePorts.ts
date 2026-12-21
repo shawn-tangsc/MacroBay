@@ -6,6 +6,7 @@ import type {
   NotificationSubmitOutcome,
   NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationSubmitContracts'
+import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
@@ -69,6 +70,8 @@ export type CapabilityRuntimePorts = Readonly<{
     submit: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
     redeliverPush: (input: never) => Promise<never>
     clearAlarmByIdentity: (input: never) => void
+    /** 推送目标唯一派生（`resolvePushChannels`）的读口：平台运行时按当前通道状态现算。 */
+    resolvePushChannels: () => Promise<PushChannelsResolution>
   }>
   platformFetch: typeof fetch
   getNetworkSettings: () => Promise<NetworkSettings>

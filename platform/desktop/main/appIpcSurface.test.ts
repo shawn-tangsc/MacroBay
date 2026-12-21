@@ -700,6 +700,7 @@ describe('notification surface selection surface', () => {
       'platform:notifications-dismiss',
       'platform:notifications-get-channel-events',
       'platform:notifications-get-delivery-settings',
+      'platform:notifications-get-push-channel-readiness',
       'platform:notifications-get-surface-selection',
       'platform:notifications-get-unread-state',
       'platform:notifications-list',

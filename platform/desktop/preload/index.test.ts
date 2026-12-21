@@ -148,6 +148,7 @@ describe('desktop preload platform api', () => {
       'dismiss',
       'getChannelEvents',
       'getDeliverySettings',
+      'getPushChannelReadiness',
       'getSurfaceSelection',
       'getUnreadState',
       'list',

@@ -63,3 +63,18 @@ export const NO_PUSH_CHANNELS: PushChannelsResolution = {
   states: {},
   requestedCount: 0
 }
+
+/**
+ * 渲染层那一问（「现在能不能发到频道」）的闭集结果：只回答能不能、条数，不带通道名。
+ * 通道名只在该次提交的回执里出现，渲染层拿不到名字就不会拿它去拼「已发到 X」。
+ */
+export type PushChannelReadiness =
+  | Readonly<{ state: 'ready' }>
+  | Readonly<{ state: 'unavailable'; enabledChannelCount: number; multiple: false }>
+
+/** 把推送目标派生折成渲染层可读的那一档；单通道/多通道都是合法配置，`multiple` 恒为 false。 */
+export function pushChannelReadinessOf(resolution: PushChannelsResolution): PushChannelReadiness {
+  return resolution.ok
+    ? { state: 'ready' }
+    : { state: 'unavailable', enabledChannelCount: resolution.enabledChannelCount, multiple: false }
+}

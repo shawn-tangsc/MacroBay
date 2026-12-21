@@ -5,7 +5,7 @@ import { createNotificationEventCatalog, type NotificationEventPolicy } from '..
 import type { NotificationRuntimeSettings, NotificationSubmitRequest } from '../contracts/notificationContracts'
 import { createNotificationRuntime, type NotificationStorage } from './notificationRuntime'
 import { createDefaultNotificationStoreState } from '../store/notificationStore'
-import { resolvePushChannels } from '../delivery/pushChannelResolution'
+import { pushChannelReadinessOf, resolvePushChannels } from '../delivery/pushChannelResolution'
 
 /**
  * 判据 1 / 2 / 3（技术方案 §1、§5）：
@@ -134,5 +134,23 @@ describe('the three read sites share one derivation', () => {
     // 让端口拒收三次，熔断记录会落在「派生出来的那条通道」上。
     await runtime.submit(request())
     expect(Object.keys(state().pushBackoff ?? {})).toEqual([])
+  })
+})
+
+describe('pushChannelReadinessOf', () => {
+  it('turns a ready resolution into ready without leaking channel names', () => {
+    const readiness = pushChannelReadinessOf({ ok: true, channels: [{ id: 'a', name: 'Telegram · secret' }] })
+    expect(readiness).toEqual({ state: 'ready' })
+    expect(JSON.stringify(readiness)).not.toContain('Telegram')
+  })
+
+  it('turns an unavailable resolution into the closed unavailable shape with the channel count', () => {
+    expect(pushChannelReadinessOf({
+      ok: false,
+      reason: 'push-unavailable',
+      enabledChannelCount: 0,
+      states: { 'configuration-ready': 1 },
+      requestedCount: 0
+    })).toEqual({ state: 'unavailable', enabledChannelCount: 0, multiple: false })
   })
 })

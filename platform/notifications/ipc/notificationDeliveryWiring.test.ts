@@ -20,6 +20,7 @@ const channels = read('platform/desktop/ipc/channels.ts')
 // 桥面按命名空间拆分后，通知这一段住在这里；读错文件会让这条守卫永远绿（等于没守）。
 const preload = read('platform/desktop/preload/namespaces/notifications.ts')
 const composition = read('platform/desktop/main/composition/notifications.ts')
+const handlers = read('platform/notifications/ipc/notificationIpcHandlers.ts')
 
 describe('应用内投递的接线', () => {
   it('运行时把 toast 与 popup 两个钩子都接上', () => {
@@ -61,5 +62,12 @@ describe('应用内投递的接线', () => {
     expect(preload).toContain('IpcChannels.notificationsDelivered')
     // 退订：外壳切页或卸载后不该继续收事件。
     expect(preload).toMatch(/removeListener\(IpcChannels\.notificationsDelivered/)
+  })
+
+  it('点击前的通道可用性走平台通知 IPC，渲染层只拿状态与条数', () => {
+    expect(handlers).toContain('IpcChannels.notificationsGetPushChannelReadiness')
+    expect(handlers).toContain('getPushChannelReadiness()')
+    expect(preload).toContain('getPushChannelReadiness:')
+    expect(preload).toContain('IpcChannels.notificationsGetPushChannelReadiness')
   })
 })

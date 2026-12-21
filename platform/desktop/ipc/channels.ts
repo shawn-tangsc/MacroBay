@@ -271,6 +271,8 @@ export const IpcChannels = {
   notificationsListEventCatalog: 'platform:notifications-list-event-catalog',
   /** 读投递设置：当前 toastEnabled + desktopEnabled + pushWired + 可用通道；不是只给写口。 */
   notificationsGetDeliverySettings: 'platform:notifications-get-delivery-settings',
+  /** 点击前的通道可用性（只回答能不能、条数；不带通道名）。 */
+  notificationsGetPushChannelReadiness: 'platform:notifications-get-push-channel-readiness',
   // 订阅那一层整层撤销（2026-11-04）：get/set-subscription 与 set-push-channel 三个通道删除。
   notificationsSetToastEnabled: 'platform:notifications-set-toast-enabled',
   /** 桌面开关：打开那一刻才请求系统授权。 */

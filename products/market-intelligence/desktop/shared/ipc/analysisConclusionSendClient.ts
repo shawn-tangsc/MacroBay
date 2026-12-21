@@ -123,7 +123,7 @@ export function readChannelReadiness(value: unknown): SendChannelReadiness {
 }
 
 export async function readAnalysisConclusionSendChannel(): Promise<SendChannelReadiness> {
-  return readChannelReadiness(await window.platform.products.invoke(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getAnalysisConclusionSendChannel, {}))
+  return readChannelReadiness(await window.platform.notifications.getPushChannelReadiness())
 }
 
 export async function sendAnalysisConclusion(analysisRunId: string): Promise<AnalysisConclusionSendReceipt> {
