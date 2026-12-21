@@ -42,8 +42,6 @@ export type LatestConclusionText = Readonly<{
   openDetail: string
 }>
 
-export { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
-
 /**
  * Prominent main-area conclusion surface. It always shows the newest published
  * analysis so the current judgement is the first thing on screen; selecting an
