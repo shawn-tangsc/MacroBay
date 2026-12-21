@@ -22,8 +22,6 @@ import {
  * `platform/ai/analysis-run/access/marketAnalysisSourceAccess`。本文件只交数据。
  */
 
-const HANDLER_PREFIX = 'market-intelligence.'
-
 export const MATRIX_DOMAIN_ORDER: readonly AnalysisDomain[] = ['macro', 'capital', 'sentiment', 'funding', 'cross-asset']
 
 type DomainDefinition = Readonly<Pick<MarketAnalysisDomainAccess, 'domain' | 'sourceIds' | 'admission' | 'publicQueryMethods' | 'ipcMethods'>>
@@ -223,7 +221,8 @@ export function formatMarketAnalysisDataAccessHarness(input: MarketAnalysisDomai
 
 export function compareMarketAnalysisAgentToolRegistration(
   manifestToolNames: readonly string[],
-  handlerIds: readonly string[]
+  handlerIds: readonly string[],
+  handlerPrefix: string
 ): Readonly<{ registeredToolCount: number; mismatchCount: number }> {
-  return platformCompareRegistration(manifestToolNames, handlerIds, HANDLER_PREFIX)
+  return platformCompareRegistration(manifestToolNames, handlerIds, handlerPrefix)
 }

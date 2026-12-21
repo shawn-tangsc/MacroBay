@@ -10,7 +10,7 @@ import {
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { CapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import { buildMarketAnalysisContext } from './analysisContextQuery'
+import { buildMarketAnalysisContext } from '@capabilities/briefing'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { appendAnalysisEventEvidence } from '@capabilities/intelligence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from '@capabilities/intelligence'

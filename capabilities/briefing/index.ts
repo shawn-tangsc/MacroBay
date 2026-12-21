@@ -268,3 +268,14 @@ export type {
   AnalysisConclusionSendInput,
   AnalysisConclusionSendReceipt
 } from './notifications/analysisConclusionManualSend'
+
+export {
+  MATRIX_DOMAIN_ORDER,
+  buildMarketAnalysisDomainAccessMatrix,
+  compareMarketAnalysisAgentToolRegistration,
+  formatMarketAnalysisDataAccessHarness,
+  listMarketAnalysisSourceAccess
+} from './analysis/analysisSourceAccess'
+export type { MarketAnalysisDomainAccessMatrix } from './analysis/analysisSourceAccess'
+
+export { buildMarketAnalysisContext } from './analysis/analysisContextQuery'
