@@ -16,16 +16,16 @@ import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '..
 import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
 import { isRegisteredTriggerKey, isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../catalogs/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'
-import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
+import { createAnalysisRunService } from '../catalogs/analysisLines'
 import { configureEventGroupPolicy, createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
 import { createAnalysisChangeResolverForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
-import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDeps'
-import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
+import type { AnalysisRuntimeDeps } from '../catalogs/analysisRuntimeDeps'
+import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../catalogs/analysisRuntime'
 import { createAnalysisConclusionManualSend, createAnalysisConclusionNotifier, type AnalysisConclusionSend } from '@capabilities/briefing'
-import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
+import { sourceAgentIdOfRun } from '../catalogs/marketRuntimeLine'
 import { analysisFailureNoticeBindings, createAnalysisNoticeDeps, createMarketCalendarAnalysisDueTable, calendarReleaseAnalysisScanDefinition, registerCalendarReleaseAnalysisScanFromRuntime, createCalendarReleaseAnalysisEnqueue, calendarReleaseRunOutcome } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
@@ -122,7 +122,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 判读推送门槛读口（评分侧 GDELT 三字段，装配根包 store）；缺省＝不知道→不推并留诊断。 */
-  newsPushMagnitudeOf?: import('../analysis-runtime/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  newsPushMagnitudeOf?: import('../catalogs/analysisLines').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
   newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /** 殿详情量级三字段读口（评分库 scoring_json）；缺省＝不知道，整块缺席、不回落 strength。 */

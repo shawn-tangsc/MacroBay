@@ -51,9 +51,10 @@ import { sessionProfileIdForRun, sessionProfileOf } from '../catalogs/agentRoleC
 import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai/analysis-run/run/contentNotes'
 import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../catalogs/analysisTriggerSourcePolicy'
 import type { AnalysisRuntimeDeps } from './analysisRuntimeDeps'
+import { createSwitchedHooksRunDriver } from '@platform/ai/analysis-run/run/switchedHooksDriver'
+import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
 import {
   createProductAnalysisHookRegistry,
-  createProductHooksRunDriver,
   promptInputForHooks,
   validationResultForLine
 } from './analysisHooksAssembly'
@@ -83,7 +84,7 @@ type OrchestratorRunContext = Readonly<{
 }>
 
 type ProductRuntimeDriver = ReturnType<
-  typeof createProductHooksRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
+  typeof createSwitchedHooksRunDriver<ReadyFrozen, OrchestratorRunContext, AnalysisLineValidationResult>
 >
 
 export function createAnalysisRuntime(
@@ -475,8 +476,9 @@ export function createAnalysisRuntime(
   }
 
   const hookRegistry = options.hookRegistry ?? createProductAnalysisHookRegistry()
-  const driver: ProductRuntimeDriver = createProductHooksRunDriver({
+  const driver: ProductRuntimeDriver = createSwitchedHooksRunDriver({
     registry: hookRegistry,
+    switchedIdentities: capabilityAnalysisHooksSwitches,
     productDriver,
     now: deps.now,
     timeZone: deps.timeZone,

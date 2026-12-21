@@ -5,7 +5,7 @@
  * 这里只按旧表的顺序聚合与派生查询，供产品装配、分析编排、通知署名与构建脚本使用。
  * 旧的产品 `contracts/agentRoles.ts` 已删除；新增/修改角色只改对应能力包。
  */
-import type { CapabilityAgentRoleRow } from '@capabilities/shared-contracts'
+import type { CapabilityAgentRoleRow, SessionProfile } from '@capabilities/shared-contracts'
 import { briefingAgentRoles } from '@capabilities/briefing/capability.manifest'
 import { derivativesAgentRoles } from '@capabilities/derivatives/capability.manifest'
 import { eventWatchAgentRoles } from '@capabilities/event-watch/capability.manifest'
@@ -170,7 +170,8 @@ configureSessionProfiles({
 })
 
 export const SESSION_PROFILES = configuredSessionProfiles()
-export const sessionProfileOf = configuredSessionProfileOf
+export const sessionProfileOf = (id?: string): SessionProfile =>
+  configuredSessionProfileOf(id) as unknown as SessionProfile
 export const sessionProfileIdOf = configuredSessionProfileIdOf
 export const sessionProfileIdForRun = configuredSessionProfileIdForRun
 export const MARKET_STATE_WEEKLY_TRIGGER_PREFIX = analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix

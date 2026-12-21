@@ -77,7 +77,7 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
   readPlatformPage?: import('@capabilities/intelligence').PlatformPageRead;
   getProviderState?: () => Promise<ProviderState>;
   /** 辰龙结论落库后写殿一条指针的入口（日历侧装配建好 writer 后传进来）。 */
-  recordDragonHall?: import('../../analysis-runtime/analysisRuntimeDeps').AnalysisRuntimeDeps['recordDragonHall']
+  recordDragonHall?: import('../../catalogs/analysisRuntimeDeps').AnalysisRuntimeDeps['recordDragonHall']
   /** 平台落盘日志（app.log）：补跑等后台事实走它，console 只在终端里。 */ log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 模型服务页「默认模型」只读投影；翻译偏好跟随其中的默认翻译模型。 */

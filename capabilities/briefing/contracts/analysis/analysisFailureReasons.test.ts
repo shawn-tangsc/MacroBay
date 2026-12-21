@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisFailureReasonOf, analysisOutputShapeSections } from '@capabilities/briefing/browser'
+import { analysisPromptSchemaExample } from '@platform/ai/analysis-run/prompt/outputLanguage'
+import { marketAnalysisValidationPolicy } from '@capabilities/shared-contracts'
 
 /**
  * 失败原因的分档（用户 2026-11-30）：读者要看得懂「这次为什么失败」，而不是一句罐头话。
@@ -94,5 +96,28 @@ describe('盘口某一问失败：要能说出「哪个数」', () => {
     expect(analysisFailureReasonOf('dialogue-plan:number-not-traced:建议：分批')).toMatchObject({
       question: 'plan', reason: 'number-not-traced', value: '建议：分批'
     })
+  })
+})
+
+/**
+ * 接管自 `analysis-runtime/analysisOutputShapeSections.guard.test.ts`（2026-12-22 迁走）。
+ * 读者看到的「这一块要求哪些键」必须与提示词给模型的那份示例逐字一致。
+ */
+describe('段落键表与提示词示例对账（原 analysisOutputShapeSections.guard）', () => {
+  const example = analysisPromptSchemaExample(marketAnalysisValidationPolicy) as Record<string, unknown>
+
+  it.each(Object.entries(analysisOutputShapeSections))('%s', (section, requiredKeys) => {
+    const value = example[section]
+    if (!Array.isArray(value) && value !== null && typeof value === 'object') {
+      expect([...requiredKeys].sort()).toEqual(Object.keys(value as Record<string, unknown>).sort())
+      return
+    }
+    if (!Array.isArray(value) || typeof value[0] === 'string') {
+      expect(requiredKeys).toEqual([])
+      return
+    }
+    const item = value[0]
+    expect(item !== null && typeof item === 'object').toBe(true)
+    expect([...requiredKeys].sort()).toEqual(Object.keys(item as Record<string, unknown>).sort())
   })
 })

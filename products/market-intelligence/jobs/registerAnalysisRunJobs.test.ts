@@ -10,7 +10,7 @@ const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
 import { calendarReleaseAnalysisScanDefinition } from '@capabilities/event-watch'
 import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
 import { analysisRunJobPolicy, registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
-import { marketAnalysisInvocationPolicy } from '../analysis-runtime/analysisRuntime'
+import { marketAnalysisInvocationPolicy } from '../catalogs/analysisRuntime'
 import { isRegisteredTriggerKey, isSignalTriggerKey } from '../catalogs/analysisTriggerSourcePolicy'
 
 /** 产品装配给平台作业注册注入的身份、能力定义与触发键闸门（与 registerMarketAnalysisRuntime 同形）。 */

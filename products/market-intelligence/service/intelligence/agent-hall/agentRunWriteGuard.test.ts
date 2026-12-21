@@ -15,10 +15,10 @@ const ROOT = join(import.meta.dirname, '../../..')
 const FILES = [
   '../../platform/ai/analysis-run/store/marketAnalysisRepository.ts',
   '../../platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly.ts',
-  'analysis-runtime/analysisRuntime.ts',
-  'analysis-runtime/analysisRuntimeDeps.ts',
-  'analysis-runtime/analysisLines.ts',
-  'analysis-runtime/marketRuntimeLine.ts'
+  'catalogs/analysisRuntime.ts',
+  'catalogs/analysisRuntimeDeps.ts',
+  'catalogs/analysisLines.ts',
+  'catalogs/marketRuntimeLine.ts'
 ]
 
 function read(path: string): string {
