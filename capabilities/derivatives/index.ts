@@ -20,6 +20,11 @@ export * from './contracts/cockpitRisk'
 export * from './futures-crowding/futuresCrowdingRead'
 export * from './futures-crowding/futuresCrowdingCollector'
 export * from './futures-crowding/futuresCrowdingReader'
+export {
+  createFuturesCrowdingSnapshotQuery,
+  queryFuturesCrowdingSnapshotAsync,
+  type FuturesCrowdingSnapshotStore
+} from './futures-crowding/futuresCrowdingSnapshotQuery'
 export * from './futures-crowding/binanceLongShortRatio'
 export * from './store/futuresCrowdingStore'
 export * from './contracts/futuresCrowdingReadPath'
@@ -128,6 +133,8 @@ export {
   type CockpitRuntimeInput
 } from './cockpit/cockpitRuntime'
 export { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
+export type { CockpitExtraSegment, CockpitExtrasPayload } from './cockpit/cockpitExtrasRead'
+export type { CockpitReadings, CockpitSegment } from './cockpit/readCockpitReadings'
 export type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 
 export {

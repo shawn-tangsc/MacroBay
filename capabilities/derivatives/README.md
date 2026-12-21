@@ -28,8 +28,9 @@
   - 其他能力：不 import `sentiment`（双向 0 import）；`fearGreedSnapshotPolicy` 在包内 0 命中，情绪档位只经
     `contracts/sentimentBucketPort.ts` 注入；
   - 本包**没有** `jobs/`、`health/`、`entry/` 目录：采集作业的注册与运行仍由产品
-    `service/intelligence/jobs/registerIntelligenceJobs.ts` / `service/bootstrap.ts` 接线，源级健康在
-    data-sources；本包也没有自己的工具入口（`entrypoints` 未声明）。
+    `registerIntelligenceJobs.ts` / `service/bootstrap.ts` 接线，源级健康在 data-sources；
+    `manifest.jobs` 已声明合约拥挤度三条采集作业 id，`manifest.entrypoints` 已声明两个工具入口与八条公开读口
+    （读口 id 对齐 `contracts/publicQueryMethods.ts` 的按需读方法，实现经本包 `index.ts` 导出）。
 
 ## 入口与声明
 
@@ -47,18 +48,21 @@
 | manifest `settings` | **已声明 1 条** | `contract-sources`（源项配置），绑定上述三个源项 |
 | manifest `cards` / `surfaces` | **已声明** | 卡：`contract-cockpit`（`./ui/cockpit/CockpitCard`）、`perpetual-positioning`（`./ui/positioning/PositioningPanel`）；抽屉：`contract-cockpit-drawer`（`./ui/cockpit/CockpitDrawer`） |
 | manifest `texts` | **已声明** | `./i18n/index.ts`（两语码表 + `useDerivativesText()`） |
-| manifest `jobs` / `entrypoints` | **未声明** | 作业注册与工具入口 handler 仍留产品（见「留产品」）；等平台按 manifest 注册时再收口 |
+| manifest `jobs` | **已声明 3 条** | 合约拥挤度三项采集作业（`FUTURES_CROWDING_JOB_IDS`），迁移期 id 沿用产品前缀；平台生成装配读这份清单 |
+| manifest `entrypoints` | **已声明 10 条** | 工具入口 `get_open_interest_history` / `get_funding_rate_history`（带 `tool`/`handler`），以及公开读口 `query_funding_rate_history` / `query_open_interest_history` / `query_long_short_ratio` / `query_liquidation_map_reference` / `query_footprint_density` / `query_cockpit_readings` / `query_cockpit_extras` / `query_futures_crowding_snapshot` |
 | `browser.ts` 之外的别名 | **无** | 不新增 `@capabilities/derivatives/<别的>` 跨根别名；`@capabilities/derivatives/browser` 是 G3 显式放行的唯一纯值入口 |
 
 ### 关键文件
 
-- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 6`）：`id: 'derivatives'`；name
+- `capability.manifest.ts` —— 能力包唯一声明（纯数据，`version: 7`）：`id: 'derivatives'`；name
   「合约赌坊 / Contract desk」；`dependsOn: ['market-watch', 'funds-ledger', 'event-watch']`（驾驶舱现价与分析快照的公开读口）；`analysis.hooks` 指 `./analysis/hooks.ts`；`sources` 三条、`settings` 一条、`agents` 取 `./agents/roles.ts`、
   `cards` 两条、`surfaces` 一条、`texts: ./i18n/index.ts`。声明内容每变一次 `version` 必须 +1，并重生成
   `capabilities/generated/capabilityRegistry.ts` 与 `capabilitySettingsLoaders.ts`。
 - `index.ts` —— 运行时入口（见上表）。主要转出：`parseBinanceFundingRatePayload`；`derivativesText` /
   `resolveDerivativesText` 等；contracts 全套；`futures-crowding` / `open-interest` / `funding-rate` 的
   client / refresh / read 与历史查询（`queryFundingRateHistoryAsync`、`queryOpenInterestHistoryAsync`）；
+  `futuresCrowdingSnapshotQuery.ts` 的库快照读口（`createFuturesCrowdingSnapshotQuery` /
+  `queryFuturesCrowdingSnapshotAsync`，原在产品的 `queryFuturesCrowdingSnapshot`）；
   `store/` 四个 store；`cockpit/` 的 `createCockpitRuntime` / `createCockpitExtrasQuery`；
   `analysis/` 的 `positioningProfile`、两条信号 producer 与 `projectFundingDomain`；`ipc/` 的按需读 handler；
   `contracts/fundingDomainQueryService.ts` 的最小结构接口；`signals/` 的两条通知出站；
@@ -328,9 +332,9 @@
 
 ### `jobs/` / `health/` / `entry/`
 
-- 都没有建：定时采集与运行注册仍由产品 `service/intelligence/jobs/registerIntelligenceJobs.ts`、`service/bootstrap.ts`
-  接线；源级健康/连接测试/运行记录在 `capabilities/data-sources/`，本包不造第二套；本包没有自己的工具入口 handler
-  （`entrypoints` / `internalTools` 未声明，现有读口方法由产品 IPC 注册表按方法 id 路由）。
+- 都没有建：定时采集与运行注册仍由产品 `sourceCollectionStreamLine.ts` / `service/bootstrap.ts` 接线；源级健康/连接测试/运行记录在
+  `capabilities/data-sources/`，本包不造第二套；`manifest.jobs` 已声明合约拥挤度三条采集作业 id，
+  `manifest.entrypoints` 已声明工具入口与公开读口（见「入口与声明」），现有 IPC 方法仍由产品注册表按方法 id 路由。
 
 ## 端口与到期
 
@@ -381,8 +385,8 @@
     从 `@capabilities/derivatives` 取 runtime / 存储 / read 并装配；到期：平台按能力/清单注册 runtime 后回收。
   - `service/intelligence/application/dataSourcePortBindings.ts`：绑定 `registerSentimentBucketPolicy` 与
     `registerMetricSourceParser('binance-futures-positioning', …)`；到期：平台按 manifest/sources 自动绑定后回收。
-  - `service/intelligence/ipc/registerIntelligencePublicQueryIpc.ts`：按方法 id 注册按需读 handler；到期：平台按入口
-    声明注册后回收（当前 `entrypoints` 未声明）。同目录 `futuresCrowdingQueryIpc.ts`、`cockpitQueryIpc.ts` 现为
+  - `ipc/registerIntelligencePublicQueryIpc.ts`：按方法 id 注册按需读 handler；到期：平台按入口
+    声明注册后回收（`entrypoints` 已声明读口 id；平台读口注册表契约落地后切）。同目录 `futuresCrowdingQueryIpc.ts`、`cockpitQueryIpc.ts` 现为
     薄包装，只绑定产品 id 并转出本包 `ipc/` 的 handler，到期随旧路径清理批删除。
   - `service/intelligence/jobs/registerIntelligenceJobs.ts`（`binance-futures-positioning` 分支调
     `fundingRateHistory.refresh` / `openInterest.refresh`）、`jobs/sourceCollectionStreamLine.ts`（`zodiac-dog` 归属）、

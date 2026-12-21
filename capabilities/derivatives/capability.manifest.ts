@@ -63,7 +63,7 @@ export type DerivativesSettingDeclaration = Readonly<{
 export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureDerivativesRuntime' }) }),
   id: 'derivatives',
-  version: 6,
+  version: 7,
   name: Object.freeze({ 'zh-CN': '合约赌坊', 'en-US': 'Contract desk' }),
   /**
    * 公开读口依赖：market-watch（驾驶舱现价 + 分析快照的跨资产/背离）、funds-ledger（资本域）、
@@ -88,7 +88,17 @@ export const derivativesCapabilityManifest: DerivativesCapabilityManifest = Obje
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'fundingRateHistoryTool' }),
       handler: Object.freeze({ module: './tools/dashboardFactTools.ts', export: 'handleGetFundingRateHistory' })
-    })
+    }),
+    /* 公开读口（§4.1.19 ① public-query 拆分）：与 `contracts/publicQueryMethods.ts` 的按需读方法一一对应，
+       本包公开入口导出实现；产品与平台按这份 id 登记/分发，不写产品 id。 */
+    Object.freeze({ id: 'query_funding_rate_history', access: 'public' as const }),
+    Object.freeze({ id: 'query_open_interest_history', access: 'public' as const }),
+    Object.freeze({ id: 'query_long_short_ratio', access: 'public' as const }),
+    Object.freeze({ id: 'query_liquidation_map_reference', access: 'public' as const }),
+    Object.freeze({ id: 'query_footprint_density', access: 'public' as const }),
+    Object.freeze({ id: 'query_cockpit_readings', access: 'public' as const }),
+    Object.freeze({ id: 'query_cockpit_extras', access: 'public' as const }),
+    Object.freeze({ id: 'query_futures_crowding_snapshot', access: 'public' as const })
   ]),
   sources: derivativesSourceEntries,
   /**
