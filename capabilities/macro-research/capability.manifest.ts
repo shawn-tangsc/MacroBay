@@ -22,7 +22,6 @@ import type {
   CapabilityEntrypointDeclaration
 } from '@platform/capability-registry/types'
 import { macroResearchSourceEntries } from './sources/entries'
-import { dashboardFeedStatusPublicPolicy, macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS } from './contracts/coreIndicatorSourcePrefsIpc'
 import { macroRatesSnapshotPublicPolicy } from './contracts/macroRatesSnapshotContracts'
 import { macroSeriesReadingsPublicPolicy } from './contracts/macroSeriesReadingsContracts'
@@ -101,9 +100,7 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
       module: './ipc/registerMacroMarketIpc.ts',
       export: 'registerMacroMarketIpc',
       methods: Object.freeze([
-        macroMarketSnapshotPublicPolicy.method,
-        macroSeriesReadingsPublicPolicy.method,
-        dashboardFeedStatusPublicPolicy.method
+        macroSeriesReadingsPublicPolicy.method
       ])
     }),
     Object.freeze({
