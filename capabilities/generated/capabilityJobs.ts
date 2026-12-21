@@ -4,36 +4,112 @@
 import type { CapabilityJobRegistryEntry } from '@platform/jobs/contracts/capabilityJobs'
 
 export const capabilityJobs = [
-    {
-      "id": "market-intelligence.dailyBriefing",
-      "capabilityId": "briefing"
-    },
-    {
-      "id": "market-intelligence.collect-futures-crowding-ratio",
-      "capabilityId": "derivatives"
-    },
-    {
-      "id": "market-intelligence.collect-futures-crowding-footprint",
-      "capabilityId": "derivatives"
-    },
-    {
-      "id": "market-intelligence.collect-futures-crowding-liquidation",
-      "capabilityId": "derivatives"
-    },
-    {
-      "id": "market-intelligence.calendarReleaseAnalysis",
-      "capabilityId": "event-watch"
-    },
-    {
-      "id": "market-intelligence.analysisSessionSlots",
-      "capabilityId": "market-open"
-    },
-    {
-      "id": "market-intelligence.dailyMacroAnalysis",
-      "capabilityId": "macro-research"
-    },
-    {
-      "id": "market-intelligence.collect-option-skew",
-      "capabilityId": "sentiment"
-    }
-  ] as const satisfies readonly CapabilityJobRegistryEntry[]
+  {
+    "id": "market-intelligence.dailyBriefing",
+    "capabilityId": "briefing"
+  },
+  {
+    "id": "market-intelligence.collect-futures-crowding-ratio",
+    "capabilityId": "derivatives"
+  },
+  {
+    "id": "market-intelligence.collect-futures-crowding-footprint",
+    "capabilityId": "derivatives"
+  },
+  {
+    "id": "market-intelligence.collect-futures-crowding-liquidation",
+    "capabilityId": "derivatives"
+  },
+  {
+    "id": "market-intelligence.calendarReleaseAnalysis",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.calendar-event-reminder",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.calendar-integrity-audit",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshNarwhalCalendarTick.automatic",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshNarwhalCalendarSweep.automatic",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshNarwhalHolidays.automatic",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshBeaOfficialReleases.schedule",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.syncBlsScheduleAndValues.automatic",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshMarketCalendar.automatic.economic-data",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshMarketCalendar.automatic.financial-events",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.refreshMarketCalendar.automatic.central-bank-activities",
+    "capabilityId": "event-watch"
+  },
+  {
+    "id": "market-intelligence.collectSquareHotTopics",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.enrichNewsDocuments",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.scoreNewsSentiment",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.assessChangedItems",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.refreshSentimentAggregates",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.reevaluateClusters",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.reevaluateSentimentScopes",
+    "capabilityId": "intelligence"
+  },
+  {
+    "id": "market-intelligence.dailyMacroAnalysis",
+    "capabilityId": "macro-research"
+  },
+  {
+    "id": "market-intelligence.collect-policy-path",
+    "capabilityId": "macro-research"
+  },
+  {
+    "id": "market-intelligence.analysisSessionSlots",
+    "capabilityId": "market-open"
+  },
+  {
+    "id": "market-intelligence.marketStateWeekly",
+    "capabilityId": "market-watch"
+  },
+  {
+    "id": "market-intelligence.collect-option-skew",
+    "capabilityId": "sentiment"
+  }
+] as const satisfies readonly CapabilityJobRegistryEntry[]

@@ -8,7 +8,7 @@ export const capabilityRegistry = [
     id: "briefing",
     declaration: {
       "id": "briefing",
-      "version": 3,
+      "version": 4,
       "name": {
         "zh-CN": "日报社",
         "en-US": "Daily briefing"
@@ -67,7 +67,7 @@ export const capabilityRegistry = [
     id: "derivatives",
     declaration: {
       "id": "derivatives",
-      "version": 6,
+      "version": 7,
       "name": {
         "zh-CN": "合约赌坊",
         "en-US": "Contract desk"
@@ -147,6 +147,38 @@ export const capabilityRegistry = [
             "module": "./tools/dashboardFactTools.ts",
             "export": "handleGetFundingRateHistory"
           }
+        },
+        {
+          "id": "query_funding_rate_history",
+          "access": "public"
+        },
+        {
+          "id": "query_open_interest_history",
+          "access": "public"
+        },
+        {
+          "id": "query_long_short_ratio",
+          "access": "public"
+        },
+        {
+          "id": "query_liquidation_map_reference",
+          "access": "public"
+        },
+        {
+          "id": "query_footprint_density",
+          "access": "public"
+        },
+        {
+          "id": "query_cockpit_readings",
+          "access": "public"
+        },
+        {
+          "id": "query_cockpit_extras",
+          "access": "public"
+        },
+        {
+          "id": "query_futures_crowding_snapshot",
+          "access": "public"
         }
       ],
       "cards": [
@@ -201,7 +233,7 @@ export const capabilityRegistry = [
     id: "event-watch",
     declaration: {
       "id": "event-watch",
-      "version": 4,
+      "version": 6,
       "name": {
         "zh-CN": "事件监听台",
         "en-US": "Event Watch"
@@ -330,17 +362,41 @@ export const capabilityRegistry = [
       "entrypoints": [
         {
           "id": "query_macro_calendar",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/calendarCapabilities.ts",
+            "export": "queryMacroCalendarTool"
+          },
+          "handler": {
+            "module": "./tools/calendarToolHandlers.ts",
+            "export": "handleQueryMacroCalendarTool"
+          }
         }
       ],
       "internalTools": [
         {
           "id": "get_calendar_state",
-          "access": "internal"
+          "access": "internal",
+          "tool": {
+            "module": "./tools/calendarCapabilities.ts",
+            "export": "getCalendarStateTool"
+          },
+          "handler": {
+            "module": "./tools/calendarToolHandlers.ts",
+            "export": "handleGetCalendarStateTool"
+          }
         },
         {
           "id": "operate_macro_calendar",
-          "access": "internal"
+          "access": "internal",
+          "tool": {
+            "module": "./tools/calendarCapabilities.ts",
+            "export": "operateMacroCalendarTool"
+          },
+          "handler": {
+            "module": "./tools/calendarToolHandlers.ts",
+            "export": "handleOperateMacroCalendarTool"
+          }
         }
       ],
       "cards": [
@@ -359,6 +415,36 @@ export const capabilityRegistry = [
       "jobs": [
         {
           "id": "market-intelligence.calendarReleaseAnalysis"
+        },
+        {
+          "id": "market-intelligence.calendar-event-reminder"
+        },
+        {
+          "id": "market-intelligence.calendar-integrity-audit"
+        },
+        {
+          "id": "market-intelligence.refreshNarwhalCalendarTick.automatic"
+        },
+        {
+          "id": "market-intelligence.refreshNarwhalCalendarSweep.automatic"
+        },
+        {
+          "id": "market-intelligence.refreshNarwhalHolidays.automatic"
+        },
+        {
+          "id": "market-intelligence.refreshBeaOfficialReleases.schedule"
+        },
+        {
+          "id": "market-intelligence.syncBlsScheduleAndValues.automatic"
+        },
+        {
+          "id": "market-intelligence.refreshMarketCalendar.automatic.economic-data"
+        },
+        {
+          "id": "market-intelligence.refreshMarketCalendar.automatic.financial-events"
+        },
+        {
+          "id": "market-intelligence.refreshMarketCalendar.automatic.central-bank-activities"
         }
       ],
       "analysis": {
@@ -431,6 +517,16 @@ export const capabilityRegistry = [
           "description": "看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。"
         }
       ],
+      "entrypoints": [
+        {
+          "id": "queryCapitalConditionsSnapshot",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/capitalConditionsReadPorts.ts",
+            "export": "queryCapitalConditionsSnapshot"
+          }
+        }
+      ],
       "internalTools": [
         {
           "id": "get_capital_conditions_snapshot",
@@ -473,7 +569,7 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 8,
+      "version": 10,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
@@ -623,23 +719,63 @@ export const capabilityRegistry = [
         },
         {
           "id": "explain_figure",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/explainFigure.ts",
+            "export": "explainFigureTool"
+          },
+          "handler": {
+            "module": "./tools/explainFigure.ts",
+            "export": "handleExplainFigure"
+          }
         },
         {
           "id": "get_daily_pulse",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceReadTools.ts",
+            "export": "dailyPulseTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceReadTools.ts",
+            "export": "handleGetDailyPulseTool"
+          }
         },
         {
           "id": "get_evidence_excerpt",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "evidenceExcerptTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "handleGetEvidenceExcerptTool"
+          }
         },
         {
           "id": "get_intelligence_timeline",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceReadTools.ts",
+            "export": "intelligenceTimelineTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceReadTools.ts",
+            "export": "handleGetIntelligenceTimelineTool"
+          }
         },
         {
           "id": "get_latest_conclusion",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceReadTools.ts",
+            "export": "latestConclusionTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceReadTools.ts",
+            "export": "handleGetLatestConclusionTool"
+          }
         },
         {
           "id": "get_news_material",
@@ -667,11 +803,27 @@ export const capabilityRegistry = [
         },
         {
           "id": "get_source_health",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "sourceHealthTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "handleGetSourceHealthTool"
+          }
         },
         {
           "id": "query_impact_timeline",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "queryImpactTimelineTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "handleQueryImpactTimelineTool"
+          }
         },
         {
           "id": "query_news_sentiment",
@@ -687,13 +839,104 @@ export const capabilityRegistry = [
         },
         {
           "id": "query_related_events",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "queryRelatedEventsTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceQueryTools.ts",
+            "export": "handleQueryRelatedEventsTool"
+          }
+        },
+        {
+          "id": "get_operations_health",
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "operationsHealthTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "handleGetOperationsHealthTool"
+          }
+        },
+        {
+          "id": "list_intelligence_sources",
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "listSourcesTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "handleListIntelligenceSourcesTool"
+          }
+        },
+        {
+          "id": "get_source_detail",
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "sourceDetailTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "handleGetSourceDetailTool"
+          }
+        },
+        {
+          "id": "get_translation_status",
+          "access": "public",
+          "tool": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "translationStatusTool"
+          },
+          "handler": {
+            "module": "./tools/intelligenceSourceOpsTools.ts",
+            "export": "handleGetTranslationStatusTool"
+          }
+        },
+        {
+          "id": "describe_intelligence_capabilities",
+          "access": "public",
+          "tool": {
+            "module": "./tools/describeCapabilitiesTool.ts",
+            "export": "describeCapabilitiesTool"
+          },
+          "handler": {
+            "module": "./tools/describeCapabilitiesTool.ts",
+            "export": "handleDescribeIntelligenceCapabilitiesTool"
+          }
         }
       ],
       "cards": [
         {
           "id": "news-sentiment",
           "component": "./ui/news-sentiment/NewsSentimentCard"
+        }
+      ],
+      "jobs": [
+        {
+          "id": "market-intelligence.collectSquareHotTopics"
+        },
+        {
+          "id": "market-intelligence.enrichNewsDocuments"
+        },
+        {
+          "id": "market-intelligence.scoreNewsSentiment"
+        },
+        {
+          "id": "market-intelligence.assessChangedItems"
+        },
+        {
+          "id": "market-intelligence.refreshSentimentAggregates"
+        },
+        {
+          "id": "market-intelligence.reevaluateClusters"
+        },
+        {
+          "id": "market-intelligence.reevaluateSentimentScopes"
         }
       ],
       "analysis": {
@@ -712,7 +955,7 @@ export const capabilityRegistry = [
     id: "macro-research",
     declaration: {
       "id": "macro-research",
-      "version": 4,
+      "version": 5,
       "name": {
         "zh-CN": "宏观研究所",
         "en-US": "Macro research"
@@ -834,6 +1077,9 @@ export const capabilityRegistry = [
       "jobs": [
         {
           "id": "market-intelligence.dailyMacroAnalysis"
+        },
+        {
+          "id": "market-intelligence.collect-policy-path"
         }
       ],
       "texts": {
@@ -926,7 +1172,7 @@ export const capabilityRegistry = [
     id: "market-watch",
     declaration: {
       "id": "market-watch",
-      "version": 7,
+      "version": 9,
       "name": {
         "zh-CN": "行情观察台",
         "en-US": "Market watch"
@@ -987,11 +1233,27 @@ export const capabilityRegistry = [
       "entrypoints": [
         {
           "id": "get_cross_asset_snapshot",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/crossAssetSnapshotTool.ts",
+            "export": "crossAssetSnapshotTool"
+          },
+          "handler": {
+            "module": "./tools/marketWatchToolHandlers.ts",
+            "export": "handleGetCrossAssetSnapshotTool"
+          }
         },
         {
           "id": "get_market_analysis_context",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/marketAnalysisContextTool.ts",
+            "export": "marketAnalysisContextTool"
+          },
+          "handler": {
+            "module": "./tools/marketWatchToolHandlers.ts",
+            "export": "handleGetMarketAnalysisContextTool"
+          }
         },
         {
           "id": "get_price_candles",
@@ -1028,9 +1290,61 @@ export const capabilityRegistry = [
             "module": "./tools/macroMarketSnapshotTool.ts",
             "export": "handleGetMacroMarketSnapshot"
           }
+        },
+        {
+          "id": "queryCrossAssetSnapshot",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/marketWatchReadPorts.ts",
+            "export": "queryCrossAssetSnapshot"
+          }
+        },
+        {
+          "id": "getCrossAssetQueryFailure",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/marketWatchReadPorts.ts",
+            "export": "getCrossAssetQueryFailure"
+          }
+        },
+        {
+          "id": "queryMarketDivergence",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/marketWatchReadPorts.ts",
+            "export": "queryMarketDivergence"
+          }
+        },
+        {
+          "id": "queryMacroMarketSnapshot",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/marketWatchReadPorts.ts",
+            "export": "queryMacroMarketSnapshot"
+          }
+        },
+        {
+          "id": "dashboardFeedStatus",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/marketWatchReadPorts.ts",
+            "export": "dashboardFeedStatus"
+          }
         }
       ],
       "internalTools": [
+        {
+          "id": "configure_cross_asset_interface",
+          "access": "internal",
+          "tool": {
+            "module": "./tools/crossAssetWriteTool.ts",
+            "export": "configureCrossAssetInterfaceTool"
+          },
+          "handler": {
+            "module": "./tools/marketWatchToolHandlers.ts",
+            "export": "handleConfigureCrossAssetInterfaceTool"
+          }
+        },
         {
           "id": "get_market_divergence",
           "access": "internal",
@@ -1048,6 +1362,11 @@ export const capabilityRegistry = [
         {
           "id": "cross-asset-observation",
           "component": "./ui/CrossAssetObservationPanel"
+        }
+      ],
+      "jobs": [
+        {
+          "id": "market-intelligence.marketStateWeekly"
         }
       ],
       "texts": {
@@ -1179,11 +1498,43 @@ export const capabilityRegistry = [
       "entrypoints": [
         {
           "id": "query_sentiment_snapshot",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/sentimentQueryTools.ts",
+            "export": "querySentimentSnapshotTool"
+          },
+          "handler": {
+            "module": "./tools/sentimentQueryTools.ts",
+            "export": "handleQuerySentimentSnapshot"
+          }
         },
         {
           "id": "query_sentiment_series",
-          "access": "public"
+          "access": "public",
+          "tool": {
+            "module": "./tools/sentimentQueryTools.ts",
+            "export": "querySentimentSeriesTool"
+          },
+          "handler": {
+            "module": "./tools/sentimentQueryTools.ts",
+            "export": "handleQuerySentimentSeries"
+          }
+        },
+        {
+          "id": "queryFearGreedSnapshot",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/sentimentReadPorts.ts",
+            "export": "queryFearGreedSnapshot"
+          }
+        },
+        {
+          "id": "querySentimentOptionsCard",
+          "access": "public",
+          "handler": {
+            "module": "./public-query/sentimentReadPorts.ts",
+            "export": "querySentimentOptionsCard"
+          }
         }
       ],
       "internalTools": [
