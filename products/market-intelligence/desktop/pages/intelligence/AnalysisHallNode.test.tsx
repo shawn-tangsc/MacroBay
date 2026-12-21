@@ -17,16 +17,13 @@ describe('AnalysisHallNode resolveText adapter', () => {
         hall={({ resolveText }) => <span>{resolveText(SUBJECT_KEY, { object: '稳定币 1 日净流' })}</span>}
       >
         <AnalysisHallNode
-          compact
           resolveText={(key, params) => (key === SUBJECT_KEY && params?.object !== undefined ? `「${String(params.object)}」` : key)}
-          timeline={{} as never}
-          text={{ refreshAnalysis: '', failureList: '', settings: '', runTarget: {} as never }}
-          onOpenFailures={() => undefined}
-          onOpenSettings={() => undefined}
         />
       </HallOutletProvider>
     )
     expect(html).toContain('「稳定币 1 日净流」')
     expect(html).not.toContain('{object}')
+    // 旧时间轴抽屉与抽屉头动作已删；殿本体只剩 HallOutlet。
+    expect(html).not.toContain('mi-analysis-drawer__section-head')
   })
 })

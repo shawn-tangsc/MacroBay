@@ -15,13 +15,9 @@ import type { CalendarCardReactionReader } from '@capabilities/event-watch/ui'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import { findOpenTimelineEntry } from './analysisTimelineEntryLookup'
 import { useProductOrSentimentTextKey } from '../../shared/i18n/useProductOrSentimentTextKey'
-import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
-import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
-import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
 import { AnalysisHallNode } from './AnalysisHallNode'
 import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
-import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCard'
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import { withPackagedReasonText } from './analysisTimelinePackagedText'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
@@ -153,7 +149,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const [binding, setBinding] = useState<AnalysisWorkspaceBinding>()
   const [selectionState, setSelectionState] = useState<AnalysisSelectionState>('none')
   const [openEntryId, setOpenEntryId] = useState<string>()
-  const [timelineOpen, setTimelineOpen] = useState(false)
   const [analysisSettingsOpen, setAnalysisSettingsOpen] = useState(false)
   // 底部聊天框（只有对话 + 输入 + 一条「选中事件」）开着没有。
   const [chatSheetOpen, setChatSheetOpen] = useState(false)
@@ -206,7 +201,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     setReturnGripFocus(false)
   }, [analysisDrawerOpen, returnGripFocus])
   // 抽屉那两套手势（右缘拖、两指横滑）：自绘层按**槽位**让路，窗口级模态单列一处——不是同一个问题，见 `sideLayerOrder.ts`。
-  const windowModalOpen = chatSheetOpen || timelineOpen || analysisSettingsOpen || eventDetail !== undefined
+  const windowModalOpen = chatSheetOpen || analysisSettingsOpen || eventDetail !== undefined
   const drawerCovered = sideLayersCoverDrawer({ agentSlot: layerOrder.agentSlot, aboveLayerOpen: openEntryId !== undefined, windowModalOpen })
   /** 抽屉宽：与样式里那条 `width` 同源（908 → 454，吸附线 151.33）；右缘 0–24px 起拖、左移 ≥ 4px 跟手
    *  （判据在 `analysisDrawerDrag.ts`），胶囊 `position: fixed`，命中矩形按视口算。 */
@@ -275,7 +270,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => { if (entry) { detailTrigger.current = detailTriggerNow(); layerOrder.detailOpened() } setOpenEntryId(entry?.id) }
   // 后打开的在上面：任一层开着，Esc 就归它，不再顺手把下面的抽屉也关了。
   // 详情只在它真的在上面时才算「上面那层」：抽屉后开时它让到了下槽，Esc 就归抽屉（否则谁都关不掉）。
-  layerAbove.current = timelineOpen || analysisSettingsOpen || eventDetail !== undefined
+  layerAbove.current = analysisSettingsOpen || eventDetail !== undefined
     || (openEntry !== undefined && layerOrder.detailSlot === 'above')
   // The dashboard renders this ref as a named mount point directly under the
   // macro release strip; the card is portalled into it so the dashboard stays
@@ -323,37 +318,13 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
    * 「最新 AI 结论」卡都不再渲染——下面 `conclusionCardNode` 已无渲染处，是等清理的死代码。 */
   // 殿：抽屉与右栏共用同一份节点（见 AnalysisHallNode）。
   const embeddedTimelineNode = (
-    <AnalysisHallNode
-      compact={compact}
-      onOpenFailures={() => setTimelineOpen(true)}
-      onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-      resolveText={resolveWorkspaceText}
-      text={{
-        refreshAnalysis: timelineText.refreshAnalysis,
-        failureList: text.analysisDrawer.failureList,
-        settings: timelineText.settings,
-        runTarget: timelineText.runTarget
-      }}
-      timeline={timeline}
-    />
+    <AnalysisHallNode resolveText={resolveWorkspaceText} />
   )
-
-  /** 「最新 AI 结论」那张卡：块在 `AnalysisDashboardConclusionCard`，这里只接线。 */
-  const conclusionCardNode = <AnalysisDashboardConclusionCard
-    detailText={detailText}
-    onOpenAnalysisSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-    onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
-    onOpenTimeline={() => setTimelineOpen(true)}
-    resolveWorkspaceText={resolveWorkspaceText}
-    timeline={timeline}
-    timelineText={timelineText}
-    workspaceText={workspaceText}
-  />
 
   // 另有模态层开着时圆钮不渲染：它的 z（1100）比那些层（1000/1150/1200）高，压上去就是第二层入口。
   // 并排档仍渲染（用户 2026-11-24：跟右半的抽屉不重叠，点它 = 问一句），只是被遮罩压着、宿主 inert；
   // 整幅档（盖住整幅）才不渲染。`dashboardModalOpen` 是看板报上来的（设置 / 关键指标 / 政策详情）。
-  const agentSuppressed = timelineOpen || analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
+  const agentSuppressed = analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
     || (compact && analysisDrawerOpen && drawerTier === 'full') || dashboardModalOpen
   return <div
     className="mi-analysis-dashboard-layout"
@@ -391,15 +362,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
             text={timelineText}
           />
           : null}
-        <AnalysisTimelineDrawer
-          onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-          onClose={() => setTimelineOpen(false)}
-          onOpenChange={setOpenEntry}
-          open={timelineOpen}
-          openEntry={openEntry}
-          text={timelineText}
-          timeline={timeline}
-        />
         {/* The reader's event detail, drawn by the page over this same pane: left and unmasked, so
             the chart it came from stays visible underneath. */}
         {eventDetail && renderEventDetailDrawer ? renderEventDetailDrawer(eventDetail, () => setEventDetail(undefined)) : null}
@@ -467,17 +429,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         onClose={closeAnalysisDrawer}
         onOpen={() => { setChatSheetOpen(false); openDrawer(true) }}
         /* 标题行右端三颗（用户 2026-12-01）：立即分析、失败明细、设置。 */
-        headerActions={<AnalysisDrawerHeaderActions
-          onOpenFailures={() => setTimelineOpen(true)}
-          onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-          text={{
-            refreshAnalysis: timelineText.refreshAnalysis,
-            failureList: text.analysisDrawer.failureList,
-            settings: timelineText.settings,
-            runTarget: timelineText.runTarget
-          }}
-          timeline={timeline}
-        />}
         open={analysisDrawerOpen}
         resolveText={resolveWorkspaceText}
         settling={drawerSettling}
