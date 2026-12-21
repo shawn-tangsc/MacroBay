@@ -357,6 +357,8 @@
 
 ## 仍留产品侧（与到期条件）
 
+- **旧路径收口核对（2026-12-22）**：event-watch 已进 `platformCapabilities`，统一路径只走 `configureEventWatchRuntime(ports)`。产品 `service/bootstrap.ts` 仍有 legacy 调用待殿开发摘除：`createEnabledCalendarFeeds`/`createEnabledZeroXRouterFeeds`、`wireZeroXRouterCalendarSchedule`、`registerMacroEconomicCalendarIpc`、`configureEventWatchIpc`（剩余日历工具依赖绑定）、`scheduleHistoricalValueFill`（死 import）；这些调用摘掉后，能力包内 `registerMacroEconomicCalendarIpc` 与 `implementationExports.ts` 中只服务旧路径的导出同批删除。`wireCrossAsset` 的 `installBriefBackfill` 已交回 briefing：`briefingReadPorts.installBriefBackfill` 暴露给 market-watch 统一入口读取。
+
 | 留产品的部分 | 在哪 | 到期条件 |
 |---|---|---|
 | 产品文案表（含日历与设置文案） | `products/market-intelligence/desktop/shared/i18n/**` | settings-hub 切换（S10/S9）后删已迁旧键；包内设置文案已自持（`settings/calendarSettingsText.ts`） |

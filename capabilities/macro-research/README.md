@@ -347,6 +347,8 @@
 
 ## 仍留产品侧（及到期条件）
 
+- **旧路径收口核对（2026-12-22）**：macro-research 已进 `platformCapabilities`，统一路径只走 `configureMacroResearchRuntime(ports)`；`configureMacroResearchIpc` 已不再作为公开入口导出。产品 `service/bootstrap.ts` 仍保留的旧 IPC/接线调用待殿开发摘除：`registerMacroMarketIpc`、`registerMacroRatesIpc`、`registerPolicyPathIpc`、`wireMacroIndicatorReadings`、`createPolicyPathRuntime`（及产品侧 `recordDragonHallEntry` 装配）；这些调用摘掉后，能力包内对应只服务旧路径的导出同批删除。
+
 - **已无产品侧转发壳**：`jobs/{manualDailyMacro,manualMacroRead}`、`public-query/macroRouteQuery`、
   `ipc/registerCoreIndicatorSourcePrefsIpc.ts`、`service/wiring/macroIndicatorReadings.ts` 已迁入本包或删除
   （`0e69f6607`、`cb2764b10` 等）；消费方已改从 `@capabilities/macro-research` 或 `/ui` 直接 import。
