@@ -471,6 +471,7 @@ export {
   createRuntimeNewsItemReader
 } from './store/pipelineSnapshotNewsItemReader'
 export { createNewsInterpretationGroupEnsurer } from './jobs/newsInterpretationGroupEnsurer'
+export { itemIdOf, wireNewsWorkflow } from './askbot/wireNewsWorkflow'
 export {
   newsInterpretationPreparationPorts,
   type NewsInterpretationPreparationInput
