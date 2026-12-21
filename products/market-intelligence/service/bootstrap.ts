@@ -264,7 +264,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
     crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime
-  } = wireCrossAsset({ register, deps, intelligenceModule, productId: 'market-intelligence', productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
+  } = wireCrossAsset({ register, deps, intelligenceModule, productId: 'market-intelligence', installBriefBackfill: installBriefMarketBackfill, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
   // 保留期：所有 store 共用每日一跑与启动各看一眼；cross-asset 库打不开时记一行 skip，不拖累其余站。
   registerMarketRetention({
     jobRuntime: deps.jobRuntime,

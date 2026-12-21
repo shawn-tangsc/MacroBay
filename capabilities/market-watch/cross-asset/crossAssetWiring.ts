@@ -14,7 +14,6 @@ import { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/browse
 import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
-import { installBriefMarketBackfill } from '@capabilities/briefing'
 import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { attachMarketStateRangeBreakSignals } from '@capabilities/market-watch'
 import { attachMarketStateReadingChangeSignals } from '@capabilities/market-watch'
@@ -91,6 +90,8 @@ export function wireCrossAsset(input: Readonly<{
   intelligenceModule: CrossAssetWiringModule
   productId: string
   productDataDir: string
+  /** 简报回补接线（由调用方注入，避免 market-watch 与 briefing 的入口互相 import）。 */
+  installBriefBackfill?: (store: NonNullable<ReturnType<typeof createCrossAssetStore>>, client: ReturnType<typeof createBinanceCrossAssetClient>) => unknown
   /** 读者的显示时区（周档 cron 用它）；缺省按宿主时区。 */
   readerTimeZone?: () => string
 }>): Readonly<{
@@ -104,7 +105,7 @@ export function wireCrossAsset(input: Readonly<{
   try { crossAssetStore = createCrossAssetStore(join(input.productDataDir, crossAssetStoragePolicy.fileName)) }
   catch { /* Preserve the unavailable feature database; other product capabilities remain usable. */ }
   const crossAssetClient = createBinanceCrossAssetClient({ platformFetch: input.deps.platformFetch ?? (async () => { throw new Error('dependency-unavailable') }), requestGovernanceQueue: input.intelligenceModule.requestGovernanceQueue })
-  if (crossAssetStore) installBriefMarketBackfill(crossAssetStore, crossAssetClient)
+  if (crossAssetStore) input.installBriefBackfill?.(crossAssetStore, crossAssetClient)
   // The real Nasdaq 100 index is collected by its own five-minute job into the same store the Binance
   // proxy writes to: the row prefers the licensed index and falls back to the labelled proxy, and both
   // legs have to be on disk for that choice to be made from data rather than from hope. One store, one
