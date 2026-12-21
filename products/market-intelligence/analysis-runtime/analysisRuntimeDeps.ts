@@ -71,7 +71,7 @@ import { previousSessionOf } from '@capabilities/market-open'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
-import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
+import { sessionProfileIdOf, sessionProfileOf } from '../catalogs/agentRoleCatalog'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 

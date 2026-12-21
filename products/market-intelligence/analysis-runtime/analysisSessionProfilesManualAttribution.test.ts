@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { fearGreedProfile, marketStateProfile, positioningProfile } from './analysisSessionProfiles'
+import { fearGreedProfile, marketStateProfile, positioningProfile } from '../catalogs/agentRoleCatalog'
 
 /**
  * 手动运行**不许交代「这次为什么跑」**（用户 2026-12-07 定）。

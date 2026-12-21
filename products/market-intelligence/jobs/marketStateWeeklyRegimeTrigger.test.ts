@@ -5,7 +5,7 @@ import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/a
 import { analysisConclusionPushEligible } from '@capabilities/briefing'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
 import { analysisSignificancePolicy } from '../analysis-runtime/analysisSignificanceGate'
-import { sessionProfileIdForRun } from '../analysis-runtime/analysisSessionProfiles'
+import { sessionProfileIdForRun } from '../catalogs/agentRoleCatalog'
 import { startScheduledWeeklyRegime, weeklyRegimeMergeKeyOf, type WeeklyRegimeRequest } from '@capabilities/market-watch'
 import { createMarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 

@@ -48,7 +48,7 @@ import {
 import { nextSummaryVersionOf } from '@platform/ai/analysis-run/run/summaryVersion'
 import { weeklyRegimePredictionOf } from '@capabilities/market-watch'
 import { nextWeeklyRegimeDueAt } from '@capabilities/market-watch'
-import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
+import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from '../catalogs/agentRoleCatalog'
 
 /**
  * 市场线（R39 §2）。

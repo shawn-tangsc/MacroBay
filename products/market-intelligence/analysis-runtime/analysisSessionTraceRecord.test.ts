@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketStateProfile } from './analysisSessionProfiles'
+import { marketStateProfile } from '../catalogs/agentRoleCatalog'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { MARKET_STATE_QUESTIONS } from '@capabilities/market-watch'
 import { parseSessionChip } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'

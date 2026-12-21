@@ -61,3 +61,50 @@ export function sessionProfileIdForRun(
   if (input.zodiacKey === undefined) return undefined
   return mappings.zodiacProfile?.find(mapping => mapping.zodiacKey === input.zodiacKey)?.profileId
 }
+
+type ConfiguredSessionProfiles = Readonly<{
+  profiles: Readonly<Record<string, AnalysisSessionProfile>>
+  mappings: SessionProfileMappings
+  defaultProfileId: string
+}>
+
+let configured: ConfiguredSessionProfiles | undefined
+
+/** 装配处按能力 `dialogue` 声明注入一次；平台不认识任何具体档位。 */
+export function configureSessionProfiles(input: Readonly<{
+  profiles: readonly AnalysisSessionProfile[]
+  mappings: SessionProfileMappings
+  defaultProfileId?: string
+}>): void {
+  configured = Object.freeze({
+    profiles: Object.freeze(Object.fromEntries(input.profiles.map(profile => [profile.id, profile]))),
+    mappings: input.mappings,
+    defaultProfileId: input.defaultProfileId ?? 'session-open'
+  })
+}
+
+export function configuredSessionProfiles(): Readonly<Record<string, AnalysisSessionProfile>> {
+  if (configured === undefined) throw new Error('analysis-run: session-profiles-not-configured')
+  return configured.profiles
+}
+
+export function configuredSessionProfileOf(id?: string): AnalysisSessionProfile {
+  if (configured === undefined) throw new Error('analysis-run: session-profiles-not-configured')
+  const profile = configured.profiles[id ?? configured.defaultProfileId]
+  if (profile === undefined) throw new Error(`analysis-run: session-profile-missing:${id ?? configured.defaultProfileId}`)
+  return profile
+}
+
+export function configuredSessionProfileIdOf(zodiacKey?: string): string | undefined {
+  if (configured === undefined) throw new Error('analysis-run: session-profiles-not-configured')
+  return zodiacKey === undefined
+    ? undefined
+    : configured.mappings.zodiacProfile.find(mapping => mapping.zodiacKey === zodiacKey)?.profileId
+}
+
+export function configuredSessionProfileIdForRun(
+  input: Readonly<{ triggerKey?: string; zodiacKey?: string }>
+): string | undefined {
+  if (configured === undefined) throw new Error('analysis-run: session-profiles-not-configured')
+  return sessionProfileIdForRun(configured.mappings, input) ?? configuredSessionProfileIdOf(input.zodiacKey)
+}

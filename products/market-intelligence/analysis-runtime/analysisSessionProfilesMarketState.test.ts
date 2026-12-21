@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
-import { marketStateProfile } from './analysisSessionProfiles'
+import { marketStateProfile } from '../catalogs/agentRoleCatalog'
 
 /**
  * 子鼠六问（市场状态线 2026-12-06 规格）：配置换了问法与白名单之后，**行为契约**必须是

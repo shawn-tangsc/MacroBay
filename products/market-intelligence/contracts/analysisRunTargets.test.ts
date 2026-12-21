@@ -10,7 +10,7 @@ import {
   type AnalysisRunTargetKey
 } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { analysisRoleForTrigger } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { sessionProfileIdForRun, sessionProfileIdOf } from '../analysis-runtime/analysisSessionProfiles'
+import { sessionProfileIdForRun, sessionProfileIdOf } from '../catalogs/agentRoleCatalog'
 import { marketStateWeeklyTriggerKey } from '@capabilities/market-watch'
 
 /**

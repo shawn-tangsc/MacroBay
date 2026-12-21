@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sessionProfileOf } from './analysisSessionProfiles'
+import { sessionProfileOf } from '../catalogs/agentRoleCatalog'
 import { PROFILE_SECTION_KEYS, dialogueRecordOf } from './analysisSessionDialogueRecord'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 

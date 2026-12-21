@@ -17,7 +17,7 @@ import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/mac
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import type { SelfReviewRecord } from '@capabilities/sentiment'
 
-import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
+import { sessionProfileOf, type SessionProfile, type SessionProfileId } from '../catalogs/agentRoleCatalog'
 import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
 
 export { dialogueFailureCodeOf, dialogueFailureDetailCodeOf }

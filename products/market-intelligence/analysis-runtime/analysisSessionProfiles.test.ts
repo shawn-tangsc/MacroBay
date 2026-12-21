@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarEventProfile, fearGreedProfile, marketStateProfile, sessionProfileIdOf } from './analysisSessionProfiles'
+import { calendarEventProfile, fearGreedProfile, marketStateProfile, sessionProfileIdOf } from '../catalogs/agentRoleCatalog'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { readableAnalysisName } from '@capabilities/briefing/browser'
 

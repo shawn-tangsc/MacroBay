@@ -19,7 +19,25 @@ import { sentimentAgentRoles } from '@capabilities/sentiment/capability.manifest
 import { tradingDeskAgentRoles } from '@capabilities/trading-desk/capability.manifest'
 import { weMediaDeputyRoles, weMediaRoleRows } from '@capabilities/we-media/capability.manifest'
 import { capabilityAnalysisRoleProjection } from '@capabilities/generated/capabilityAnalysisRoleProjection'
+import { capabilityAnalysisHookContributions } from '@capabilities/generated/capabilityAnalysisHooks'
 import { createAnalysisRoleResolver } from '@platform/ai/analysis-run/run/role'
+import { sessionOpenProfile } from '@capabilities/market-open'
+import { calendarEventProfile, CALENDAR_QUESTION_FAMILIES } from '@capabilities/event-watch/browser'
+import { ustRatesProfile } from '@capabilities/macro-research'
+import { marketStateProfile, marketStateWeeklyProfile } from '@capabilities/market-watch'
+import { capitalProfile, capitalQuietProfile } from '@capabilities/funds-ledger/browser'
+import { fearGreedProfile } from '@capabilities/sentiment/browser'
+import { positioningProfile } from '@capabilities/derivatives/browser'
+import {
+  configureSessionProfiles,
+  configuredSessionProfileIdForRun,
+  configuredSessionProfileIdOf,
+  configuredSessionProfileOf,
+  configuredSessionProfiles,
+  sessionProfileMappingsFromContributions,
+  sessionProfilesFromContributions
+} from '@platform/ai/analysis-run/run/sessionProfiles'
+import { analysisTriggerSourcePolicy } from '../analysis-runtime/analysisTriggerSourcePolicy'
 
 export type AgentRole = CapabilityAgentRoleRow
 
@@ -117,3 +135,47 @@ export const analysisModuleZodiac = analysisRoleResolver.moduleZodiac
 export const analysisRoleForZodiacKey = analysisRoleResolver.roleForZodiacKey
 export const analysisRoleForTrigger = analysisRoleResolver.roleForTrigger
 export type { AnalysisAuthorRole } from '@platform/ai/analysis-run/run/role'
+
+/**
+ * 会话档位聚合：各能力 `dialogue` 声明提供 profile 对象，平台 `run/sessionProfiles` 建档位表；
+ * 这里只保留产品选档映射（生肖键、两条例外触发前缀）并注入一次。
+ */
+const sessionProfileObjects = sessionProfilesFromContributions(
+  capabilityAnalysisHookContributions
+)
+const collectedDialogueMappings = sessionProfileMappingsFromContributions(
+  capabilityAnalysisHookContributions
+)
+configureSessionProfiles({
+  profiles: Object.values(sessionProfileObjects),
+  mappings: {
+    triggerKeyProfilePrefixes: [
+      { prefix: 'signal.ust-rates.', profileId: 'ust-rates' },
+      { prefix: analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix, profileId: 'market-state-weekly' },
+      ...collectedDialogueMappings.triggerKeyProfilePrefixes
+    ],
+    zodiacProfile: [
+      { zodiacKey: 'scheduledOpen', profileId: 'session-open' },
+      { zodiacKey: 'macro-calendar', profileId: 'calendar-event' },
+      { zodiacKey: 'calendarBroadcast', profileId: 'calendar-event' },
+      { zodiacKey: 'ust-rates', profileId: 'ust-rates' },
+      { zodiacKey: 'market-state', profileId: 'market-state' },
+      { zodiacKey: 'capital', profileId: 'capital' },
+      { zodiacKey: 'fear-greed', profileId: 'fear-greed' },
+      { zodiacKey: 'open-interest', profileId: 'positioning' },
+      ...collectedDialogueMappings.zodiacProfile
+    ]
+  },
+  defaultProfileId: 'session-open'
+})
+
+export const SESSION_PROFILES = configuredSessionProfiles()
+export const sessionProfileOf = configuredSessionProfileOf
+export const sessionProfileIdOf = configuredSessionProfileIdOf
+export const sessionProfileIdForRun = configuredSessionProfileIdForRun
+export const MARKET_STATE_WEEKLY_TRIGGER_PREFIX = analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix
+export {
+  sessionOpenProfile, calendarEventProfile, ustRatesProfile, marketStateProfile, marketStateWeeklyProfile,
+  capitalProfile, fearGreedProfile, positioningProfile, CALENDAR_QUESTION_FAMILIES
+}
+export type { SessionProfile, SessionProfileId, SessionQuestionFamily, SessionQuestionSpec } from '@capabilities/shared-contracts'
