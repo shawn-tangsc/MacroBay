@@ -71,6 +71,8 @@ import { openInterestUnavailable, type OpenInterestHistoryResult } from '@capabi
 import { divergenceUnavailable, type MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
 import { attachModuleSignals, type SignalAnalysisReader } from '@capabilities/macro-research'
+import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
+import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
 import type { SignalWithWindow } from '@capabilities/intelligence'
 import type { ModuleSignal, ModuleSignalModuleId } from '@capabilities/briefing/browser'
@@ -82,7 +84,7 @@ import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'
 import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from '@capabilities/intelligence'
 import { buildQueryResultHash } from '@capabilities/intelligence'
-import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCoverageAsOf'
+import { buildSourceCoverageAsOf, summarizeSourceCoverage } from '@capabilities/shared-contracts'
 import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import type { MacroEconomicCalendarMonthResult } from '@capabilities/event-watch'
 import type {
@@ -100,6 +102,18 @@ import { createMarketCalendarReadSurface, type MarketCalendarBinding } from '@ca
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
 
+const sourceCoveragePolicy = Object.freeze({
+  isSourceStale: (input: {
+    sourceId: string
+    adapterConfig?: Record<string, unknown>
+    lastSuccessAt: string
+    asOf: string
+  }) => isSourceStaleAsOf({
+    ...input,
+    defaultFreshnessMs: DEFAULT_SOURCE_FRESHNESS_MS
+  }),
+  isRetiredSource: isDefillamaStablecoinRetiredPath
+})
 
 export type MarketIntelligencePublicQueryService = {
   querySentimentSnapshot: (
@@ -387,7 +401,7 @@ export function createMarketIntelligencePublicQueryService(
         items,
         asOf,
         includedSourceIds: item ? new Set([item.sourceId]) : undefined
-      })
+      }, sourceCoveragePolicy)
       return buildEnvelope({
         queryType: MARKET_INTELLIGENCE_QUERY_TYPES.evidenceExcerpt,
         asOf,
@@ -653,7 +667,7 @@ async function executeQuery<TData>(input: {
     items,
     asOf,
     includedSourceIds
-  })
+  }, sourceCoveragePolicy)
 
   if (sourceCoverage.every((entry) => entry.productionState !== 'fresh' && !entry.includedInResult)) {
     caveats.push(MARKET_INTELLIGENCE_QUERY_CAVEATS.insufficientSourceCoverage)

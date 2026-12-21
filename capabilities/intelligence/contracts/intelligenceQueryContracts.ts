@@ -2,6 +2,13 @@
  * Public Market Intelligence query contracts.
  * Cross-product consumers must import from this module only.
  */
+import type {
+  MarketIntelligenceQueryCaveat,
+  SourceCoverageAsOf
+} from '@capabilities/shared-contracts'
+
+export { MARKET_INTELLIGENCE_QUERY_CAVEATS } from '@capabilities/shared-contracts'
+export type { MarketIntelligenceQueryCaveat, SourceCoverageAsOf } from '@capabilities/shared-contracts'
 
 export const MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION = 1
 
@@ -19,33 +26,6 @@ export const MARKET_INTELLIGENCE_QUERY_TYPES = {
 
 export type MarketIntelligenceQueryType =
   (typeof MARKET_INTELLIGENCE_QUERY_TYPES)[keyof typeof MARKET_INTELLIGENCE_QUERY_TYPES]
-
-export const MARKET_INTELLIGENCE_QUERY_CAVEATS = {
-  insufficientSourceCoverage: 'insufficient-source-coverage',
-  sourceStale: 'source-stale',
-  sourceFailedBeforeAsOf: 'source-failed-before-as-of',
-  sourcePendingFirstCollection: 'source-pending-first-collection',
-  sentimentNotComputedAsOf: 'sentiment-not-computed-as-of',
-  impactNotComputedAsOf: 'impact-not-computed-as-of',
-  eventDetectedAfterActionTime: 'event-detected-after-action-time',
-  lowConfidenceAggregation: 'low-confidence-aggregation',
-  fixtureOnlySourceExcluded: 'fixture-only-source-excluded',
-  plannedSourceUnavailable: 'planned-source-unavailable',
-  /**
-   * A source whose only granularity is an official daily close. FRED's rate series are one
-   * observation per trading day, so a conclusion may use them for a level and a day-over-day change
-   * but never to explain an intraday move.
-   */
-  officialDailyClose: 'official-daily-close',
-  scopeResolvedByAssetFallback: 'scope-resolved-by-asset-fallback',
-  explicitWindowOverrodeLookback: 'explicit-window-overrode-lookback',
-  maxItemsTruncated: 'max-items-truncated',
-  evidenceNotVisibleAsOf: 'evidence-not-visible-as-of',
-  invalidVisibleTimestamp: 'invalid-visible-timestamp'
-} as const
-
-export type MarketIntelligenceQueryCaveat =
-  (typeof MARKET_INTELLIGENCE_QUERY_CAVEATS)[keyof typeof MARKET_INTELLIGENCE_QUERY_CAVEATS]
 
 export type MarketIntelligenceQueryScope = {
   canonicalInstrumentId?: string
@@ -131,29 +111,6 @@ export type {
   FundingRateHistoryQueryInput,
   FundingRateHistoryResult
 } from '@capabilities/derivatives'
-
-export type SourceCoverageAsOf = {
-  sourceId: string
-  sourceKind: string
-  layer: string
-  focusMarkets: string[]
-  readiness: 'live' | 'fixture-ready' | 'planned'
-  productionState:
-    | 'fresh'
-    | 'stale'
-    | 'pending'
-    | 'failed'
-    | 'disabled'
-    | 'fixture-only'
-    | 'planned'
-    | 'unknown'
-  includedInResult: boolean
-  latestSuccessAt?: string
-  latestFailureAt?: string
-  latestVisibleItemAt?: string
-  confidence: number
-  caveats: MarketIntelligenceQueryCaveat[]
-}
 
 export type AgentSafeEvidenceRef = {
   evidenceRefId: string

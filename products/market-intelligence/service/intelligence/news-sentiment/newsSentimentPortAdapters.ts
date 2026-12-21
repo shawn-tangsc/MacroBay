@@ -1,4 +1,6 @@
-import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
+import { buildSourceCoverageAsOf } from '@capabilities/shared-contracts'
+import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
+import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import { productSourceCatalogReader, productSourceItemReader } from '../../../application/sourceRegistryPorts'
 
 import type { AnalysisRunPort, NotificationEventPort, SignalLedgerPort } from '@capabilities/intelligence'
@@ -11,6 +13,19 @@ import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/inte
 import type { MarketAnalysisRepository } from '../../../store/marketAnalysisRepository'
 import type { PipelineReadPort } from '@capabilities/intelligence'
 import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
+
+const sourceCoveragePolicy = {
+  isSourceStale: (input: {
+    sourceId: string
+    adapterConfig?: Record<string, unknown>
+    lastSuccessAt: string
+    asOf: string
+  }) => isSourceStaleAsOf({
+    ...input,
+    defaultFreshnessMs: DEFAULT_SOURCE_FRESHNESS_MS
+  }),
+  isRetiredSource: isDefillamaStablecoinRetiredPath
+} as const
 
 /**
  * 舆情能力的 P1 适配器：把产品侧真实的源目录与覆盖构建交给能力包。
@@ -48,7 +63,7 @@ export function createNewsSentimentSourcePorts(
         ...(input.enabledSourceIds === undefined
           ? {}
           : { enabledSourceIds: new Set(input.enabledSourceIds) })
-      })
+      }, sourceCoveragePolicy)
   }
 }
 

@@ -1,26 +1,100 @@
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { IntelligenceItem } from '@capabilities/intelligence'
-import {
-  MARKET_INTELLIGENCE_QUERY_CAVEATS,
-  type MarketIntelligenceQueryCaveat,
-  type SourceCoverageAsOf
-} from '@capabilities/intelligence/browser'
-import { compareIsoTime, isVisibleAsOf, VISIBLE_AT } from '@capabilities/intelligence'
-import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
-import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
+import { compareIsoTime, isVisibleAsOf, VISIBLE_AT } from './asOfVisibility'
 
-export type SourceCoverageInput = {
-  definitions: IntelligenceSourceDefinition[]
-  runtimeStates: RuntimeStateRecord[]
-  items: IntelligenceItem[]
-  asOf: string
-  enabledSourceIds?: Set<string>
-  includedSourceIds?: Set<string>
+/**
+ * 公共只读「截至」投影：来源覆盖率（`sourceCoverage`）。
+ *
+ * 依赖的领域判读（新鲜度阈值、退市源）由调用方注入，shared-contracts 不 import 任何能力包。
+ */
+export const MARKET_INTELLIGENCE_QUERY_CAVEATS = {
+  insufficientSourceCoverage: 'insufficient-source-coverage',
+  sourceStale: 'source-stale',
+  sourceFailedBeforeAsOf: 'source-failed-before-as-of',
+  sourcePendingFirstCollection: 'source-pending-first-collection',
+  sentimentNotComputedAsOf: 'sentiment-not-computed-as-of',
+  impactNotComputedAsOf: 'impact-not-computed-as-of',
+  eventDetectedAfterActionTime: 'event-detected-after-action-time',
+  lowConfidenceAggregation: 'low-confidence-aggregation',
+  fixtureOnlySourceExcluded: 'fixture-only-source-excluded',
+  plannedSourceUnavailable: 'planned-source-unavailable',
+  /**
+   * A source whose only granularity is an official daily close. FRED's rate series are one
+   * observation per trading day, so a conclusion may use them for a level and a day-over-day change
+   * but never to explain an intraday move.
+   */
+  officialDailyClose: 'official-daily-close',
+  scopeResolvedByAssetFallback: 'scope-resolved-by-asset-fallback',
+  explicitWindowOverrodeLookback: 'explicit-window-overrode-lookback',
+  maxItemsTruncated: 'max-items-truncated',
+  evidenceNotVisibleAsOf: 'evidence-not-visible-as-of',
+  invalidVisibleTimestamp: 'invalid-visible-timestamp'
+} as const
+
+export type MarketIntelligenceQueryCaveat =
+  (typeof MARKET_INTELLIGENCE_QUERY_CAVEATS)[keyof typeof MARKET_INTELLIGENCE_QUERY_CAVEATS]
+
+export type SourceCoverageAsOf = {
+  sourceId: string
+  sourceKind: string
+  layer: string
+  focusMarkets: string[]
+  readiness: 'live' | 'fixture-ready' | 'planned'
+  productionState:
+    | 'fresh'
+    | 'stale'
+    | 'pending'
+    | 'failed'
+    | 'disabled'
+    | 'fixture-only'
+    | 'planned'
+    | 'unknown'
+  includedInResult: boolean
+  latestSuccessAt?: string
+  latestFailureAt?: string
+  latestVisibleItemAt?: string
+  confidence: number
+  caveats: MarketIntelligenceQueryCaveat[]
 }
 
-export function buildSourceCoverageAsOf(input: SourceCoverageInput): SourceCoverageAsOf[] {
+export type SourceCoverageDefinition = Readonly<{
+  sourceId: string
+  sourceKind?: string
+  sourceGroup?: string
+  intelligenceLayer?: string
+  focusMarkets?: readonly string[]
+  readiness?: 'live' | 'fixture-ready' | 'planned'
+  adapterConfig?: Record<string, unknown>
+}>
+
+export type SourceCoverageItem = Readonly<{
+  sourceId: string
+  detectedAt: string
+}>
+
+export type SourceCoverageInput = Readonly<{
+  definitions: readonly SourceCoverageDefinition[]
+  runtimeStates: readonly RuntimeStateRecord[]
+  items: readonly SourceCoverageItem[]
+  asOf: string
+  enabledSourceIds?: ReadonlySet<string>
+  includedSourceIds?: ReadonlySet<string>
+}>
+
+export type SourceCoveragePolicy = Readonly<{
+  isSourceStale: (input: {
+    sourceId: string
+    adapterConfig?: Record<string, unknown>
+    lastSuccessAt: string
+    asOf: string
+  }) => boolean
+  isRetiredSource: (sourceId: string) => boolean
+}>
+
+export function buildSourceCoverageAsOf(
+  input: SourceCoverageInput,
+  policy: SourceCoveragePolicy
+): SourceCoverageAsOf[] {
   const statesBySource = new Map<string, RuntimeStateRecord>()
   for (const state of input.runtimeStates) {
     if (state.resourceId) {
@@ -29,7 +103,7 @@ export function buildSourceCoverageAsOf(input: SourceCoverageInput): SourceCover
   }
 
   return input.definitions
-    .filter((definition) => !isDefillamaStablecoinRetiredPath(definition.sourceId))
+    .filter((definition) => !policy.isRetiredSource(definition.sourceId))
     .map((definition) =>
       buildOneSourceCoverage({
         definition,
@@ -37,18 +111,20 @@ export function buildSourceCoverageAsOf(input: SourceCoverageInput): SourceCover
         items: input.items,
         asOf: input.asOf,
         enabled: input.enabledSourceIds ? input.enabledSourceIds.has(definition.sourceId) : true,
-        includedInResult: input.includedSourceIds ? input.includedSourceIds.has(definition.sourceId) : false
+        includedInResult: input.includedSourceIds ? input.includedSourceIds.has(definition.sourceId) : false,
+        policy
       })
     )
 }
 
 function buildOneSourceCoverage(input: {
-  definition: IntelligenceSourceDefinition
+  definition: SourceCoverageDefinition
   state?: RuntimeStateRecord
-  items: IntelligenceItem[]
+  items: readonly SourceCoverageItem[]
   asOf: string
   enabled: boolean
   includedInResult: boolean
+  policy: SourceCoveragePolicy
 }): SourceCoverageAsOf {
   const caveats: MarketIntelligenceQueryCaveat[] = []
   const readiness = input.definition.readiness ?? 'live'
@@ -90,12 +166,11 @@ function buildOneSourceCoverage(input: {
     productionState = 'pending'
     caveats.push(MARKET_INTELLIGENCE_QUERY_CAVEATS.sourcePendingFirstCollection)
   } else if (
-    isSourceStaleAsOf({
+    input.policy.isSourceStale({
       sourceId: input.definition.sourceId,
-      adapterConfig: input.definition.adapterConfig,
+      ...(input.definition.adapterConfig === undefined ? {} : { adapterConfig: input.definition.adapterConfig }),
       lastSuccessAt,
-      asOf: input.asOf,
-      defaultFreshnessMs: DEFAULT_SOURCE_FRESHNESS_MS
+      asOf: input.asOf
     })
   ) {
     productionState = 'stale'
@@ -108,7 +183,7 @@ function buildOneSourceCoverage(input: {
 
   return {
     sourceId: input.definition.sourceId,
-    sourceKind: input.definition.sourceKind ?? input.definition.sourceGroup,
+    sourceKind: input.definition.sourceKind ?? input.definition.sourceGroup ?? '',
     layer: input.definition.intelligenceLayer ?? 'industry',
     focusMarkets: [...(input.definition.focusMarkets ?? [])],
     readiness,
@@ -122,7 +197,7 @@ function buildOneSourceCoverage(input: {
   }
 }
 
-export function summarizeSourceCoverage(sources: SourceCoverageAsOf[]): {
+export function summarizeSourceCoverage(sources: readonly SourceCoverageAsOf[]): {
   freshCount: number
   staleCount: number
   failedCount: number
