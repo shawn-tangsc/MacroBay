@@ -9,7 +9,7 @@ import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContrac
 import { macroCalendarAuthor } from './macroCalendarAuthor'
 import { buildCalendarInterpretationRequest, interpretationPeriodLabelOf, renderCalendarInterpretationNotification } from './calendarInterpretationPush'
 import { createCalendarInterpretationOnRelease, calendarBackfillLogFields } from './interpretation/calendarEventInterpretationBackfillJob'
-import { createCalendarInterpretationDshInvoke, calendarInterpretationDshTimeoutMs, type CalendarInterpretationDshRuntime } from './interpretation/calendarInterpretationDshInvoke'
+import { createCalendarInterpretationInvoke, calendarInterpretationTimeoutMs, type CalendarInterpretationRuntime } from './interpretation/calendarInterpretationInvoke'
 import { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { createCalendarInterpretationIoStore, type CalendarInterpretationIoStore } from './interpretation/calendarInterpretationIoStore'
 import { interpretationFactsOfEvent } from './interpretation/calendarInterpretationFacts'
@@ -86,12 +86,12 @@ export type CalendarInterpretationWiringDeps = Readonly<{
    * 写解读正文的那只 DSH bot（默认按角色表取丑牛）：只在测试/演示装配里替换。
    * 拿不到运行时 → 具名失败 `dsh-runtime-unavailable`，**不退回产品本地模型**。
    */
-  resolveDshRuntime?: () => Promise<CalendarInterpretationDshRuntime | undefined>
+  resolveDshRuntime?: () => Promise<CalendarInterpretationRuntime | undefined>
   /** 回执行（`mi_calendar_interpretation_io`）：不传就按本库建（与解读行同库，保留期一处说了算）。 */
   interpretationIo?: CalendarInterpretationIoStore
 }>
 
-async function defaultResolveDshRuntime(): Promise<CalendarInterpretationDshRuntime | undefined> {
+async function defaultResolveDshRuntime(): Promise<CalendarInterpretationRuntime | undefined> {
   return resolveAnalysisAuthorRuntime(eventWatchActorDeclaration.actorKey).catch(() => undefined)
 }
 
@@ -218,9 +218,9 @@ export function wireMacroCalendarEventInterpretation(deps: CalendarInterpretatio
        * 失败一律具名（`dsh-runtime-unavailable` / `dsh-invoke-failed` / 端口自己的码），
        * 没有「悄悄退回本地模型」这条暗路——回退靠 revert 这一笔。
        */
-      invoke: createCalendarInterpretationDshInvoke({
+      invoke: createCalendarInterpretationInvoke({
         resolveRuntime: deps.resolveDshRuntime ?? defaultResolveDshRuntime,
-        timeoutMs: calendarInterpretationDshTimeoutMs,
+        timeoutMs: calendarInterpretationTimeoutMs,
         io: interpretationIo,
         ...(deps.log === undefined ? {} : {
           log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) =>

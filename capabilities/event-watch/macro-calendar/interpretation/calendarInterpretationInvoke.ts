@@ -22,16 +22,16 @@ import type { CalendarInterpretationIoStore } from './calendarInterpretationIoSt
  * 4. 每次真调用先落一行回执（`mi_calendar_interpretation_io`）：成功只留状态与耗时，
  *    失败留题面原文与具名码。
  */
-export const calendarInterpretationDshProviderId = 'dsh'
+export const calendarInterpretationProviderId = 'dsh'
 
 /**
  * 解读一次调用的总超时（业务给，端口不设默认）：一段两三句的正文，不是长篇日报。
  * 90 秒足够覆盖冷启动 + 一次自校正；再长就是卡住，让读者看到「超时，可以重试」比吊着好。
  */
-export const calendarInterpretationDshTimeoutMs = 90_000
+export const calendarInterpretationTimeoutMs = 90_000
 
 /** 具名失败码（写进回执行与日志；`dsh-` 前缀与端口自己的码同一族）。 */
-export const calendarInterpretationDshFailureCodes = Object.freeze({
+export const calendarInterpretationFailureCodes = Object.freeze({
   /** 解析不到丑牛的 DSH 运行时（DSH 没起、bot 没登记）。**重试无意义**，等配置好了再说。 */
   runtimeUnavailable: 'dsh-runtime-unavailable',
   /** 端口抛错（连调用都没发出去）。 */
@@ -42,11 +42,11 @@ export const calendarInterpretationDshFailureCodes = Object.freeze({
   outputUnparsable: 'dsh-output-unparsable'
 })
 
-export type CalendarInterpretationDshRuntime = Readonly<{ port: InvocationPort; botId: string }>
+export type CalendarInterpretationRuntime = Readonly<{ port: InvocationPort; botId: string }>
 
-export function createCalendarInterpretationDshInvoke(deps: Readonly<{
+export function createCalendarInterpretationInvoke(deps: Readonly<{
   /** 每次现取（DSH 按需拉起）：拿不到就具名失败，不缓存失败结论。 */
-  resolveRuntime: () => Promise<CalendarInterpretationDshRuntime | undefined>
+  resolveRuntime: () => Promise<CalendarInterpretationRuntime | undefined>
   /** 业务给的总超时：解读是一段两三句的正文，不是长篇；由装配点一处决定。 */
   timeoutMs: number
   /** 回执行；不接就只留日志（测试与演示装配可以不接）。 */
@@ -64,7 +64,7 @@ export function createCalendarInterpretationDshInvoke(deps: Readonly<{
     const identity = request.identity
     const trace = (botId: string | undefined, errorCode?: StructuredModelInvocationErrorCode) => ({
       taskId: request.taskId,
-      providerId: calendarInterpretationDshProviderId,
+      providerId: calendarInterpretationProviderId,
       ...(botId === undefined ? {} : { modelId: botId }),
       durationMs: now() - startedAt,
       ...(errorCode === undefined ? {} : { errorCode })
@@ -77,16 +77,16 @@ export function createCalendarInterpretationDshInvoke(deps: Readonly<{
     if (runtime === undefined) {
       emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_UNAVAILABLE', {
         eventKey: identity.eventKey, dataKey: identity.dataKey, locale: identity.locale,
-        detailCode: calendarInterpretationDshFailureCodes.runtimeUnavailable
+        detailCode: calendarInterpretationFailureCodes.runtimeUnavailable
       })
-      return failure('model-not-ready', calendarInterpretationDshFailureCodes.runtimeUnavailable)
+      return failure('model-not-ready', calendarInterpretationFailureCodes.runtimeUnavailable)
     }
 
     const text = request.messages.map((message) => message.content).join('\n\n')
     // 先落题面：这一行证明「发出去过」，不是事后按结果补写的。
     const row = deps.io?.begin({
       eventKey: identity.eventKey, dataKey: identity.dataKey, locale: identity.locale,
-      generation: identity.generation, botId: runtime.botId, providerId: calendarInterpretationDshProviderId,
+      generation: identity.generation, botId: runtime.botId, providerId: calendarInterpretationProviderId,
       timeoutMs: deps.timeoutMs, prompt: { taskId: request.taskId, idempotencyKey: idempotencyKeyOf(identity), text },
       atMs: startedAt
     })
@@ -101,14 +101,14 @@ export function createCalendarInterpretationDshInvoke(deps: Readonly<{
       })
     } catch (error) {
       if (row !== undefined) {
-        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationDshFailureCodes.invokeFailed })
+        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.invokeFailed })
       }
       emit('warn', 'MI_CALENDAR_INTERPRETATION_DSH_FAILED', {
         eventKey: identity.eventKey, botId: runtime.botId,
-        detailCode: calendarInterpretationDshFailureCodes.invokeFailed,
+        detailCode: calendarInterpretationFailureCodes.invokeFailed,
         reason: error instanceof Error ? error.message : 'threw'
       })
-      return failure('provider-error', calendarInterpretationDshFailureCodes.invokeFailed, runtime.botId)
+      return failure('provider-error', calendarInterpretationFailureCodes.invokeFailed, runtime.botId)
     }
 
     if (result.outcome.state !== 'completed') {
@@ -130,9 +130,9 @@ export function createCalendarInterpretationDshInvoke(deps: Readonly<{
       output = request.parse(result.outcome.text)
     } catch {
       if (row !== undefined) {
-        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationDshFailureCodes.outputUnparsable })
+        deps.io?.complete({ id: row.id, status: 'failed', failureDetailCode: calendarInterpretationFailureCodes.outputUnparsable })
       }
-      return failure('invalid-json', calendarInterpretationDshFailureCodes.outputUnparsable, runtime.botId)
+      return failure('invalid-json', calendarInterpretationFailureCodes.outputUnparsable, runtime.botId)
     }
     if (row !== undefined) {
       // 成功不留原文：正文已经在解读表里，这里只回答「谁在哪一刻调了几次」。
@@ -142,7 +142,7 @@ export function createCalendarInterpretationDshInvoke(deps: Readonly<{
       })
     }
     return {
-      ok: true, output, providerId: calendarInterpretationDshProviderId, modelId: runtime.botId,
+      ok: true, output, providerId: calendarInterpretationProviderId, modelId: runtime.botId,
       trace: trace(runtime.botId)
     }
   }
@@ -165,7 +165,7 @@ export function failureOf(outcome: InvocationOutcome): Readonly<{
     case 'unavailable': return { errorCode: 'model-not-ready', detailCode: outcome.code }
     case 'running':
     case 'waiting-human':
-      return { errorCode: 'timeout', detailCode: calendarInterpretationDshFailureCodes.stillRunning }
+      return { errorCode: 'timeout', detailCode: calendarInterpretationFailureCodes.stillRunning }
     case 'completed':
       // 调用方只在非 completed 时进来；真进来了就按失败说清楚，不当成功。
       return { errorCode: 'provider-error', detailCode: 'dsh-unexpected-completed' }

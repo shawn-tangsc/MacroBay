@@ -17,7 +17,7 @@ import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } 
  * 从产品 `analysis/analysisDshTaskMessage.ts` 的新闻分支迁入能力包；通用消息外壳在
  * `@platform/ai/analysis-run/prompt/taskMessage`。人设仍归 bot 自己的 SKILL.md，这里没有系统消息。
  */
-export function buildNewsDshAnalysisTaskMessage(
+export function buildNewsAnalysisTaskMessage(
   input: AnalysisTaskMessageInput
 ): readonly StructuredModelMessage[] {
   const { task } = input

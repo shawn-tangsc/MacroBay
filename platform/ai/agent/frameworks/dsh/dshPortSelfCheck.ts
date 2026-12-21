@@ -10,7 +10,7 @@
  *
  * 三条硬约束：
  * 1. **失败不许影响启动**：`run()` 永不抛，失败只落日志；
- * 2. **只有系统级原因才升级**：`dsh-model-quota` / `dsh-unavailable` 按 `dshFailureNoticePolicy` 的
+ * 2. **只有系统级原因才升级**：`dsh-model-quota` / `dsh-unavailable` 按 `failureNoticePolicy` 的
  *    系统级走一次（同日同码只一条，去重交给通知层）；其余按任务级，不另发；
  * 3. **日志不带 url/token/preview**：`fieldNames` 只取键名。
  */

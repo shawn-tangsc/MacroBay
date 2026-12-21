@@ -14,7 +14,7 @@
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 
 /** 端口/映射层给出的失败码（不含 `running/completed/waiting-human`）。 */
-export type DshFailureCode =
+export type FailureNoticeCode =
   | 'dsh-model-quota'
   | 'dsh-unavailable'
   /** 鉴权失败（DSH 回 401/403，或我们拿不到可用凭据）：不是「跑了被停」，重试也不会好。 */
@@ -52,14 +52,14 @@ export type DshFailureCode =
   | 'dsh-empty-output'
   | 'dsh-output-truncated'
 
-export type DshFailureNoticePolicy = Readonly<{
+export type FailureNoticePolicy = Readonly<{
   /** `task` 走所属任务既有的失败通知；`system` 另发一条系统通知。 */
   layer: 'task' | 'system'
   /** 是否推手机。任务级恒为 false（它已经在那条任务自己的通知里）。 */
   phone: boolean
 }>
 
-export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureNoticePolicy>> = Object.freeze({
+export const failureNoticePolicy: Readonly<Record<FailureNoticeCode, FailureNoticePolicy>> = Object.freeze({
   // 读者能自己处理（充值）：系统级 + 手机，值得把人从别处叫回来。
   'dsh-model-quota': Object.freeze({ layer: 'system', phone: true }),
   // 本地重启就能恢复：系统级、进中心与桌面，但不推手机（手机上做不了这件事）。
@@ -86,7 +86,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
 })
 
 /** 文案键的一段：句子在 `productText…analysisTimeline.dshFailure[<这一段>]`。 */
-export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = Object.freeze({
+export const failureCopySegment: Readonly<Record<FailureNoticeCode, string>> = Object.freeze({
   'dsh-model-quota': 'quota',
   'dsh-unavailable': 'unavailable',
   'dsh-unauthorized': 'unauthorized',
@@ -108,7 +108,7 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
 })
 
 /** 系统级通知的去重键：同类同一天只一条。 */
-export function dshSystemNoticeKey(code: DshFailureCode, date: string): string {
+export function systemNoticeKey(code: FailureNoticeCode, date: string): string {
   return `dsh-system:${code}:${date}`
 }
 
@@ -116,17 +116,17 @@ export function dshSystemNoticeKey(code: DshFailureCode, date: string): string {
  * 这一次要不要发系统通知。任务级的码**永远返回 false**（它已经有自己的任务通知），
  * 系统级的码看当天发过没有——发过就不再发，发过几次都一样。
  */
-export function shouldSendDshSystemNotice(input: Readonly<{
-  code: DshFailureCode
+export function shouldSendSystemNotice(input: Readonly<{
+  code: FailureNoticeCode
   date: string
   alreadySentToday: readonly string[]
 }>): boolean {
-  if (dshFailureNoticePolicy[input.code].layer !== 'system') return false
-  return !input.alreadySentToday.includes(dshSystemNoticeKey(input.code, input.date))
+  if (failureNoticePolicy[input.code].layer !== 'system') return false
+  return !input.alreadySentToday.includes(systemNoticeKey(input.code, input.date))
 }
 
 /** 从端口四态里挑出可通知的失败码；`running/completed/waiting-human/timeout` 各有各的处理。 */
-export function dshFailureCodeOf(outcome: InvocationOutcome): DshFailureCode | undefined {
+export function failureCodeOf(outcome: InvocationOutcome): FailureNoticeCode | undefined {
   if (outcome.state === 'failed') return outcome.code
   if (outcome.state === 'timeout') return 'dsh-run-timeout'
   if (outcome.state === 'unavailable') return 'dsh-unavailable'

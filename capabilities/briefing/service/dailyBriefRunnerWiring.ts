@@ -2,7 +2,7 @@ import { getDshComposition } from '@platform/desktop/main/composition/dshComposi
 import { resolveDshBriefRuntime } from '@platform/ai/agent/capabilities/runtime'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
-import { createDshBriefRunner } from './dailyBriefDshRunner'
+import { createDailyBriefProviderRunner } from './dailyBriefProviderRunner'
 
 /**
  * 日报生成用的 runner：走 DSH 卯兔会话（用户 2026-12-06：换调用点，不加开关，回退靠 revert）。
@@ -11,7 +11,7 @@ import { createDshBriefRunner } from './dailyBriefDshRunner'
  * 拿不到运行时就是 `dsh-unavailable` 具名失败，不静默退回旧链路。
  */
 export function createDailyBriefRunnerForRuntime(): DailyBriefAgentRunner {
-  return createDshBriefRunner({
+  return createDailyBriefProviderRunner({
     resolveRuntime: resolveBriefRuntime,
     timeoutMs: 600_000
   })

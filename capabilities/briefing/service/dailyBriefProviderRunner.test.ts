@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
-import { createDshBriefRunner } from '@capabilities/briefing'
+import { createDailyBriefProviderRunner } from '@capabilities/briefing'
 
 /**
  * 日报生成走 DSH 卯兔（runner 层换实现，下游六块校验/存库/推送一行不改）。
@@ -13,7 +13,7 @@ const invokeWith = (outcome: InvocationOutcome, toolCalls: readonly Readonly<{ n
 describe('DSH 日报 runner', () => {
   it('sends the fact packet as the first message under a fixed idempotency key', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'session-1046036e', text: '六块正文' })
-    const runner = createDshBriefRunner({
+    const runner = createDailyBriefProviderRunner({
       port: {
         invoke,
         // 随带平台的端口改动（`b5bb5d137` 把 `startFreshPart` 变必填）：日报不复用会话，按旧能力给 not-started。
@@ -33,7 +33,7 @@ describe('DSH 日报 runner', () => {
 
   it('carries the tool steps back as runtime invocations', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' }, [{ name: 'get_daily_pulse', callId: 'call-1' }])
-    const runner = createDshBriefRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+    const runner = createDailyBriefProviderRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
     const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
     expect(result.toolInvocations).toEqual([{ toolCallId: 'call-1', toolName: 'get_daily_pulse' }])
   })
@@ -45,7 +45,7 @@ describe('DSH 日报 runner', () => {
       [{ state: 'unavailable', code: 'dsh-unavailable' }, 'dsh-unavailable']
     ] as const
     for (const [outcome, code] of cases) {
-      const runner = createDshBriefRunner({ port: { invoke: invokeWith(outcome as InvocationOutcome), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+      const runner = createDailyBriefProviderRunner({ port: { invoke: invokeWith(outcome as InvocationOutcome), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
       const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
       expect(result, code).toMatchObject({ stopped: true, stoppedReason: 'failed', failureCode: code, assistantText: '' })
     }
@@ -53,14 +53,14 @@ describe('DSH 日报 runner', () => {
 
   it('fails by name when the DSH runtime cannot be resolved — never falls back silently', async () => {
     // 装配点拿不到 {port, botId}（DSH 起不来 / 没登记）→ dsh-unavailable；不许悄悄走旧链路。
-    const runner = createDshBriefRunner({ resolveRuntime: async () => undefined, timeoutMs: 1_000 })
+    const runner = createDailyBriefProviderRunner({ resolveRuntime: async () => undefined, timeoutMs: 1_000 })
     const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
     expect(result).toMatchObject({ stopped: true, stoppedReason: 'failed', failureCode: 'dsh-unavailable', assistantText: '' })
   })
 
   it('hands back the trace identity for the attempts row', async () => {
     const onTrace = vi.fn()
-    const runner = createDshBriefRunner({
+    const runner = createDailyBriefProviderRunner({
       port: { invoke: invokeWith({ state: 'completed', runId: 'session-1046036e', text: 'x' }), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) },
       botId: 'session-1046036e', timeoutMs: 1_000, onTrace
     })
@@ -73,7 +73,7 @@ describe('DSH 日报 runner', () => {
 
   it('keeps the edition identity on the correction turn instead of borrowing the session id', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' })
-    const runner = createDshBriefRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+    const runner = createDailyBriefProviderRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
     await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'en-US', prompt: 'p' })
     await runner.continue('session-1', '纠正轮')
     expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({

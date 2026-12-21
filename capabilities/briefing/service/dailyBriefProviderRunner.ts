@@ -19,7 +19,7 @@ import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
  * 终态：沿用端口那条**已标注的降级判据**（host 桥 `chat` 没有「跑完没有」的字段），
  * 端口每次走降级都会打 `dsh-terminal-heuristic`——这不许在本层吞掉。
  */
-export type DshBriefTrace = Readonly<{
+export type DailyBriefProviderTrace = Readonly<{
   botId: string
   runId: string
   mode: 'terminal' | 'queued'
@@ -31,7 +31,7 @@ export type DshBriefTrace = Readonly<{
   locale: 'zh-CN' | 'en-US'
 }>
 
-export type DshBriefRunnerDeps = Readonly<{
+export type DailyBriefProviderRunnerDeps = Readonly<{
   /** 固定端口（测试/已接线时）。真正装配用下面的 `resolveRuntime`。 */
   port?: InvocationPort
   /** 卯兔的**真实 bot/session id**（角色键不是 id；解析不到就别发请求）。 */
@@ -44,7 +44,7 @@ export type DshBriefRunnerDeps = Readonly<{
   /** 业务给的总超时（日报 300–600s），端口不设默认。 */
   timeoutMs: number
   /** 落 trace：`daily_briefing_attempts.trace_json` 由调用方写（这里只交数据）。 */
-  onTrace?: (trace: DshBriefTrace) => void
+  onTrace?: (trace: DailyBriefProviderTrace) => void
 }>
 
 /** 端口四态 → runner 的三态（失败原因一律具名，不吞）。 */
@@ -62,7 +62,7 @@ function stoppedOf(outcome: InvocationOutcome): Readonly<{ stopped?: true; stopp
 const toolInvocationsOf = (calls: readonly Readonly<{ name: string; callId: string | null }>[]): readonly AgentRuntimeToolInvocation[] =>
   calls.map((call) => ({ toolCallId: call.callId ?? call.name, toolName: call.name }))
 
-export function createDshBriefRunner(deps: DshBriefRunnerDeps): DailyBriefAgentRunner {
+export function createDailyBriefProviderRunner(deps: DailyBriefProviderRunnerDeps): DailyBriefAgentRunner {
   let turn = 0
   /** 这一期的身份（start 定、continue 沿用）：key 与 trace 都要它，continue 的入参里没有。 */
   let edition: Readonly<{ editionDate: string; periodId: string; locale: 'zh-CN' | 'en-US' }> | undefined

@@ -110,7 +110,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `dailyBriefingWindow.ts` / `readerTimeZone.ts`、`dailyBriefingCalendarWindow.ts`、`briefingDisplayValue.ts`、`briefingRefusalReasons.ts`、
   `briefingPorts.ts`、`briefingPosterProducer.ts` / `briefingPosterSource.ts`、`briefingWorkLogContent.ts`、
   `briefingMacroDiagnostic.ts`、`briefingFirstTierEvents.ts`、`briefingHistoryWindows.ts`、`briefingMacroReleaseLifecycle.ts`、
-  `dailyBriefAgentAllowedTools.ts` / `dailyBriefAgentRunner.ts` / `dailyBriefAgentTurn.ts` / `dailyBriefDshRunner.ts` /
+  `dailyBriefAgentAllowedTools.ts` / `dailyBriefAgentRunner.ts` / `dailyBriefAgentTurn.ts` / `dailyBriefProviderRunner.ts` /
   `dailyBriefRunnerWiring.ts`、`dailyBriefCoreFactPolicy.ts`、`dailyBriefCrossAssetGap.ts`、`dailyBriefEditorSessionNaming.ts`、
   `dailyBriefGracePolicy.ts`、`dailyBriefMarketReading.ts`、`dailyBriefReadinessGate.ts`、`dailyBriefWebEvidence.ts`、
   `dailyBriefBackfillFacts.ts`、`dailyBriefCollectDataGaps.ts`、`dailyBriefMarketBackfill.ts`、`dailyBriefProgressWaiting.ts`、

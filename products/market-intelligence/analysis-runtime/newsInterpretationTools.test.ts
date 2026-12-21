@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { agentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
-import { analysisDshAllowedToolsFor, newsSentimentAllowedToolsOfRole } from '@capabilities/intelligence'
+import { analysisAllowedToolsFor, newsSentimentAllowedToolsOfRole } from '@capabilities/intelligence'
 import {
   logNewsToolAudit, newsToolAuditOf, newsVerificationInstruction, newsVerificationToolNames,
   newsVerificationWriteToolsOf
@@ -24,7 +24,7 @@ describe('只读工具白名单', () => {
     for (const toolId of ['query_news_sentiment', 'get_news_sentiment_item', 'get_intelligence_timeline', 'get_market_analysis_context', 'get_evidence_excerpt']) {
       expect(newsSentimentAllowedToolsOfRole()).toContain(toolId)
     }
-    expect(analysisDshAllowedToolsFor('news-sentiment')).toEqual(newsSentimentAllowedToolsOfRole())
+    expect(analysisAllowedToolsFor('news-sentiment')).toEqual(newsSentimentAllowedToolsOfRole())
   })
 
   it('never lets a write tool into the allowlist', () => {

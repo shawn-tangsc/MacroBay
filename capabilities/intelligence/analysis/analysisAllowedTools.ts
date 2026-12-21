@@ -38,7 +38,7 @@ export function newsSentimentAllowedToolsOfRole(): readonly string[] {
 }
 
 /** 这一档该给哪些工具：只有宏观那档与舆情给联网，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */
-export function analysisDshAllowedToolsFor(zodiacKey: string | undefined): readonly string[] | undefined {
+export function analysisAllowedToolsFor(zodiacKey: string | undefined): readonly string[] | undefined {
   if (zodiacKey === 'macro-calendar') return MACRO_ANALYSIS_ALLOWED_TOOLS
   // 申猴：允许它自己查（核实读数）。给的是**只读**子集，写工具一律不进。
   if (zodiacKey === 'news-sentiment') return newsSentimentAllowedToolsOfRole()

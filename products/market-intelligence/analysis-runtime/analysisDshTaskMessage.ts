@@ -9,7 +9,7 @@ import {
   type AnalysisTask,
   type AnalysisTaskMessageInput
 } from '@platform/ai/analysis-run/prompt/taskMessage'
-import { buildNewsDshAnalysisTaskMessage } from '@capabilities/intelligence'
+import { buildNewsAnalysisTaskMessage } from '@capabilities/intelligence'
 
 /** 产出字段结构示例的公共策略：语言无关契约来自 shared-contracts，中文方向话术来自平台。 */
 const dshTaskPromptSchemaPolicy = Object.freeze({
@@ -21,14 +21,14 @@ const dshTaskPromptSchemaPolicy = Object.freeze({
  * 发给生肖 bot 的任务消息（产品绑定壳）。
  *
  * 通用消息外壳在平台 `prompt/taskMessage`；舆情档的新闻专用内容归 intelligence 能力的
- * `buildNewsDshAnalysisTaskMessage`；这里只保留市场档的领域契约文案与角色分派。
+ * `buildNewsAnalysisTaskMessage`；这里只保留市场档的领域契约文案与角色分派。
  * 人设与写法不在这里（归 bot 自己的 SKILL.md），也没有系统消息。
  */
 export type { AnalysisTask } from '@platform/ai/analysis-run/prompt/taskMessage'
 
 export function buildDshAnalysisTaskMessages(input: AnalysisTaskMessageInput): readonly StructuredModelMessage[] {
   const { task } = input
-  if (task.role === 'news-sentiment') return buildNewsDshAnalysisTaskMessage(input)
+  if (task.role === 'news-sentiment') return buildNewsAnalysisTaskMessage(input)
   const bodyLines = [
     '## 你要交什么',
     '按你自己那份 skill 的写法，把下面这份**冻结证据**写成一份结论，并且只输出一个 JSON 对象（不要 Markdown、不要额外顶层或嵌套字段）。',

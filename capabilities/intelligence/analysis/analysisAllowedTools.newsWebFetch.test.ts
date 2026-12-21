@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 
-import { analysisDshAllowedToolsFor, newsSentimentAllowedToolsOfRole } from './analysisDshAllowedTools'
+import { analysisAllowedToolsFor, newsSentimentAllowedToolsOfRole } from './analysisAllowedTools'
 
 /**
  * 申猴这档放行**内置** `web_fetch`（用户 2026-12-09：「webfetch 这个不是基础工具吗？」）。
@@ -30,10 +30,10 @@ describe('申猴的联网许可', () => {
   })
 
   it('leaves the macro tier unchanged, and every other tier untouched', () => {
-    expect(analysisDshAllowedToolsFor('macro-calendar')).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
-    expect(analysisDshAllowedToolsFor('news-sentiment')).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
+    expect(analysisAllowedToolsFor('macro-calendar')).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
+    expect(analysisAllowedToolsFor('news-sentiment')).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
     // 别的档不给联网：返回 undefined 表示「沿用 bot 自己那套」。
-    expect(analysisDshAllowedToolsFor('scheduledOpen')).toBeUndefined()
-    expect(analysisDshAllowedToolsFor('open-interest')).toBeUndefined()
+    expect(analysisAllowedToolsFor('scheduledOpen')).toBeUndefined()
+    expect(analysisAllowedToolsFor('open-interest')).toBeUndefined()
   })
 })

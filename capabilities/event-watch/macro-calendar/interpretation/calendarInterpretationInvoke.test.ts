@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { InvocationPort, InvocationResult } from '@platform/ai/agent/capabilities/invocation'
 
 import {
-  calendarInterpretationDshFailureCodes, createCalendarInterpretationDshInvoke, idempotencyKeyOf
-} from './calendarInterpretationDshInvoke'
+  calendarInterpretationFailureCodes, createCalendarInterpretationInvoke, idempotencyKeyOf
+} from './calendarInterpretationInvoke'
 import { createCalendarInterpretationIoStore } from './calendarInterpretationIoStore'
 
 /**
@@ -45,16 +45,16 @@ const request = {
 describe('解读调用点：DSH 丑牛', () => {
   it('解析不到运行时 → 具名 dsh-runtime-unavailable，不发任何请求、不落回执、不退回本地模型', async () => {
     const io = ioStore()
-    const invoke = createCalendarInterpretationDshInvoke({ resolveRuntime: async () => undefined, timeoutMs: 1_000, io })
+    const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => undefined, timeoutMs: 1_000, io })
     const result = await invoke(request)
     expect(result.ok).toBe(false)
-    expect(result).toMatchObject({ errorCode: 'model-not-ready', failureDetailCode: calendarInterpretationDshFailureCodes.runtimeUnavailable })
+    expect(result).toMatchObject({ errorCode: 'model-not-ready', failureDetailCode: calendarInterpretationFailureCodes.runtimeUnavailable })
     expect(io.readByEventKey({ eventKey: identity.eventKey })).toHaveLength(0)
   })
 
   it('端口收到丑牛的 botId、解读身份做幂等键、正文是两条消息拼起来的那一段', async () => {
     const { port, calls } = portReturning(completed('正文一段'))
-    const invoke = createCalendarInterpretationDshInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
+    const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
     const result = await invoke(request)
     expect(result).toMatchObject({ ok: true, output: { text: '正文一段' }, providerId: 'dsh', modelId: 'session-ox' })
     expect(calls).toHaveLength(1)
@@ -80,7 +80,7 @@ describe('解读调用点：DSH 丑牛', () => {
       },
       startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
     }
-    const invoke = createCalendarInterpretationDshInvoke({
+    const invoke = createCalendarInterpretationInvoke({
       resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000, io
     })
     await invoke(request)
@@ -96,13 +96,13 @@ describe('解读调用点：DSH 丑牛', () => {
       invoke: async () => { throw new Error('socket closed') },
       startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
     }
-    const invoke = createCalendarInterpretationDshInvoke({
+    const invoke = createCalendarInterpretationInvoke({
       resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000, io
     })
     const result = await invoke(request)
-    expect(result).toMatchObject({ ok: false, errorCode: 'provider-error', failureDetailCode: calendarInterpretationDshFailureCodes.invokeFailed })
+    expect(result).toMatchObject({ ok: false, errorCode: 'provider-error', failureDetailCode: calendarInterpretationFailureCodes.invokeFailed })
     const [row] = io.readByEventKey({ eventKey: identity.eventKey })
-    expect(row).toMatchObject({ outputStatus: 'failed', failureDetailCode: calendarInterpretationDshFailureCodes.invokeFailed })
+    expect(row).toMatchObject({ outputStatus: 'failed', failureDetailCode: calendarInterpretationFailureCodes.invokeFailed })
     // 失败必留原文：题面仍是可读的那一段（照它就能重放）。
     expect(row?.prompt).toMatchObject({ state: 'read' })
   })
@@ -112,7 +112,7 @@ describe('解读调用点：DSH 丑牛', () => {
       outcome: { state: 'failed', runId: 'run-9', code: 'dsh-run-failed', detail: 'ACCOUNT_QUOTA', retryable: true },
       runId: 'run-9', mode: 'queued', fieldNames: [], replayed: false
     })
-    const invoke = createCalendarInterpretationDshInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
+    const invoke = createCalendarInterpretationInvoke({ resolveRuntime: async () => ({ port, botId: 'session-ox' }), timeoutMs: 1_000 })
     await expect(invoke(request)).resolves.toMatchObject({
       ok: false, errorCode: 'provider-error', failureDetailCode: 'dsh-run-failed'
     })
@@ -123,7 +123,7 @@ describe('解读调用点：DSH 丑牛', () => {
       outcome: { state: 'timeout', runId: 'run-2', code: 'dsh-run-timeout' },
       runId: 'run-2', mode: 'queued', fieldNames: [], replayed: false
     })
-    await expect(createCalendarInterpretationDshInvoke({
+    await expect(createCalendarInterpretationInvoke({
       resolveRuntime: async () => ({ port: timedOut.port, botId: 'session-ox' }), timeoutMs: 1_000
     })(request)).resolves.toMatchObject({ ok: false, errorCode: 'timeout', failureDetailCode: 'dsh-run-timeout' })
 
@@ -131,7 +131,7 @@ describe('解读调用点：DSH 丑牛', () => {
       outcome: { state: 'failed', runId: 'run-3', code: 'dsh-not-ready', retryable: true },
       runId: 'run-3', mode: 'queued', fieldNames: [], replayed: false
     })
-    await expect(createCalendarInterpretationDshInvoke({
+    await expect(createCalendarInterpretationInvoke({
       resolveRuntime: async () => ({ port: notReady.port, botId: 'session-ox' }), timeoutMs: 1_000
     })(request)).resolves.toMatchObject({ ok: false, errorCode: 'model-not-ready', failureDetailCode: 'dsh-not-ready' })
   })

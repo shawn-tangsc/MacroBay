@@ -67,7 +67,7 @@ export {
   type NewsPromptSliceInput
 } from './newsPromptSlice'
 export { newsObservedAtText } from './newsTimeText'
-export { buildNewsDshAnalysisTaskMessage } from './newsDshTaskMessage'
+export { buildNewsAnalysisTaskMessage } from './newsTaskMessage'
 export {
   resolveAnalysisNewsAnchor,
   type AnalysisNewsAnchorResolution
@@ -261,9 +261,9 @@ export {
 } from './newsAnalysisLine'
 export {
   MACRO_ANALYSIS_ALLOWED_TOOLS,
-  analysisDshAllowedToolsFor,
+  analysisAllowedToolsFor,
   newsSentimentAllowedToolsOfRole
-} from './analysisDshAllowedTools'
+} from './analysisAllowedTools'
 export {
   createMaterialFirstMagnitudeOf,
   createNewsArrivalNotifier,
