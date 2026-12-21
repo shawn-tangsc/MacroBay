@@ -46,7 +46,7 @@ import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisRoleForTrigger, dshAnalysisRoleForZo
 import { analysisDshAllowedToolsFor } from '@capabilities/intelligence'
 import { buildDshAnalysisTaskMessages } from './analysis-runtime/analysisDshTaskMessage'
 import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
-import { createPolicyPathContextRead } from './policyPathQueryWiring'
+import { createPolicyPathContextRead } from '@capabilities/macro-research'
 import { randomUUID } from 'node:crypto'
 import { resolveDshRuntimeForRole } from '@platform/ai/analysis-run/run/dshRuntime'
 import { resolveBriefingRunAllowedTools } from '@capabilities/briefing'
@@ -606,7 +606,7 @@ export function getIntelligenceModule(
       macroMarketLive, structuredModelInvocation, dashboardFeedStatus,
       setPolicyPathQuery: (query: PolicyPathQueryService) => {
         briefingPolicyPathQuery = query
-        // 包装的判据搬在 `policyPathQueryWiring`（源关掉回答 disabled），这里只绑一次。
+        // 包装的判据在能力包 `createPolicyPathContextRead`（源关掉回答 disabled），这里只绑一次。
         publicQueryService.setPolicyPathQuery({
           read: createPolicyPathContextRead({
             query,
