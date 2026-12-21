@@ -22,7 +22,7 @@ import {
   type SignalGroupMergeKeyRules
 } from '@platform/ai/analysis-run/run/requestSignalAnalysis'
 
-import { eventGroupPolicy } from '../analysis-runtime/eventGroupService'
+import { configureEventGroupPolicy, configuredEventGroupPolicy } from '@platform/ai/analysis-run/run/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { signalRevisionPolicy } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
 import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSignalRunRetryPolicy'
@@ -32,6 +32,12 @@ import { isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/share
 import { queuedSignalEvidence, type SignalWithWindow } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+
+configureEventGroupPolicy({
+  version: 'cryptoMarketAnalysisTriggerPolicy.v1',
+  mergeWindowMs: 20 * 60 * 1_000,
+  reviewWindowMs: 120 * 60 * 1_000
+})
 
 export type SignalAnalysisRequest = PlatformSignalAnalysisRequest<SignalWithWindow, EventGroupType>
 export type SignalAnalysisOutcome = PlatformSignalAnalysisOutcome
@@ -96,7 +102,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         hasTriggerSnapshot: eventGroupId => deps.repository.listSnapshots(eventGroupId).some(snapshot => snapshot.trigger !== undefined)
       }),
     itemIdOfStoryKey,
-    reviewWindowMs: eventGroupPolicy.reviewWindowMs,
+    reviewWindowMs: configuredEventGroupPolicy().reviewWindowMs,
     signalRevisionPolicy,
     signalRunRetryPolicy,
     signalWakeCooldownPolicy,

@@ -17,7 +17,7 @@ import { createAnalysisSlotTick, type SessionSlotInstant } from '@capabilities/m
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
-import { createEventGroupService } from '../analysis-runtime/eventGroupService'
+import { createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
@@ -52,7 +52,7 @@ import { createSessionSlotChecks } from '@capabilities/market-open'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { isMarketAnalysisEnabled, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '@platform/settings/store/marketAnalysisSettings'
 import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import type { AnalysisDomain, AnalysisKind, MarketAnalysisDataAccessProfileId } from '@capabilities/briefing/browser'
+import type { AnalysisDomain, AnalysisKind, EventGroupType, MarketAnalysisDataAccessProfileId } from '@capabilities/briefing/browser'
 import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
@@ -184,7 +184,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     log: (line) => { console.log(JSON.stringify(line)) },
     previousRunOf: (day) => day === null ? null : (capitalWorkRecords.listByStablecoinDay(day).at(-1)?.runId ?? null)
   })
-  const groups = createEventGroupService({ now, idFactory: () => `mi-eg-${randomUUID()}` })
+  const groups = createConfiguredEventGroupService<AnalysisDomain, EventGroupType>({ now, idFactory: () => `mi-eg-${randomUUID()}` })
   // 按 itemId 读持久化完整条目：手动按条解读与冻结都只认它（内存 Map 只是缓存）。
   const readNewsItem = createRuntimeNewsItemReader({ ...input, now })
 

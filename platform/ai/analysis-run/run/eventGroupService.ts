@@ -9,6 +9,23 @@ export type EventGroupPolicy = Readonly<{
   reviewWindowMs: number
 }>
 
+let configuredPolicy: EventGroupPolicy | undefined
+
+/** 装配处按产品/能力声明注入一次事件组策略；平台不认识具体窗口数值。 */
+export function configureEventGroupPolicy(policy: EventGroupPolicy): void {
+  configuredPolicy = Object.freeze({ ...policy })
+}
+
+export function configuredEventGroupPolicy(): EventGroupPolicy {
+  if (configuredPolicy === undefined) throw new Error('analysis-run: event-group-policy-not-configured')
+  return configuredPolicy
+}
+
+/** 只给测试清场用；生产装配不调用。 */
+export function resetEventGroupPolicyForTests(): void {
+  configuredPolicy = undefined
+}
+
 export type AnalysisChange<TDomain extends string = string, TGroupType extends string = string> = Readonly<{
   changeId: string
   domain: TDomain
@@ -110,6 +127,19 @@ export function createEventGroupService<TDomain extends string, TGroupType exten
   }
 
   return { shouldMerge, create, addChange }
+}
+
+/** 用装配处注入的策略创建服务（装配入口只配置一次，调用方不再各自带策略）。 */
+export function createConfiguredEventGroupService<TDomain extends string, TGroupType extends string>(
+  deps: Readonly<{ now: () => string; idFactory: () => string }>
+): EventGroupService<TDomain, TGroupType> {
+  return createEventGroupService<TDomain, TGroupType>(deps, configuredEventGroupPolicy())
+}
+
+export function configuredEventGroupMergeKey<TDomain extends string, TGroupType extends string>(
+  change: AnalysisChange<TDomain, TGroupType>
+): string {
+  return eventGroupMergeKey(change, configuredEventGroupPolicy())
 }
 
 function releaseBucket(timestamp: string, policy: EventGroupPolicy): string {
