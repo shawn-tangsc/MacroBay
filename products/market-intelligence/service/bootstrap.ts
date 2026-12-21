@@ -17,11 +17,10 @@ import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
-import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 
 import { OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
-import { marketWatchCrossAssetOps, marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
-import { eventWatchMacroCalendarOps, eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
+import { marketWatchReadPorts, setMacroMarketSnapshotToolReader } from '@capabilities/market-watch'
+import { eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
 import { macroResearchReadPorts, macroResearchSyncPolicyPathSchedules, recordDragonHallWithConfiguredWriter } from '@capabilities/macro-research'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
 import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch/browser'
@@ -199,16 +198,4 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // Start only now that the socket constructor is bound: a first reconcile before this would fail
   // once and then sit in backoff for a whole profile-check interval.
   void intelligenceModule.macroMarketLive.reconcile().catch(() => undefined)
-  // The agent write surface reaches these two runtimes only through the facades below. The calendar
-  // writes are the same functions `registerMacroEconomicCalendarIpc` calls (one factory, one result
-  // boundary), and the three reads are what the audit records before/after and what the calendar
-  // revision hashes. The cross-asset lease runtime stays the single implementation too.
-  const crossAssetOps = marketWatchCrossAssetOps()
-  registerIntelligenceAgentToolHandlers(deps.registerProductAgentToolHandler, {
-    jobRuntime: deps.jobRuntime,
-    intelligenceModule,
-    getAppLanguage: deps.getAppLanguage,
-    macroCalendarOps: eventWatchMacroCalendarOps(),
-    crossAssetOps
-  })
 }

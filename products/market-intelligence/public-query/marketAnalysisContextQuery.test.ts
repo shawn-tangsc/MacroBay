@@ -1,13 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { JobRuntime } from '@platform/jobs'
-import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
-import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
-import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
-const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
-
-type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
-
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
@@ -26,14 +18,12 @@ import type { MacroRatesSnapshot } from '@capabilities/macro-research'
 import {
   buildMarketAnalysisDomainAccessMatrix,
   buildMarketAnalysisContext,
-  compareMarketAnalysisAgentToolRegistration,
   formatMarketAnalysisDataAccessHarness,
   listMarketAnalysisSourceAccess
 } from '../catalogs/analysisContextQuery'
 import type { MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { computeSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
-import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import {
   marketCalendarPublicPolicy,
   type MarketCalendarEvent,
@@ -47,16 +37,7 @@ import type { CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import type { FearGreedSnapshotResult, FundingRateHistoryResult, MarketIntelligenceQueryResult, MarketIntelligenceQueryType, SourceCoverageAsOf } from '@capabilities/intelligence/browser'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/funds-ledger'
 
-/**
- * 按真实签名收窄的空端口：注册期不需要任何方法，真被调用就抛。
- * 类型上是完整端口，所以不是用 `as never` 把判断瞒过去。
- */
-function unusedOps<T extends object>(): T {
-  return new Proxy({}, { get: () => () => { throw new Error('port-not-used-in-this-test') } }) as T
-}
-function unusedPort<T>(): T {
-  return new Proxy({}, { get: () => { throw new Error('port-not-used-in-this-test') } }) as T
-}
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
 
 const AS_OF = '2026-09-25T08:30:00.000Z'
 
@@ -350,26 +331,11 @@ describe('market analysis data-access matrix', () => {
     expect(capital.autoTriggerAllowed).toBe(false)
   })
 
-  it('derives the manifest tools from the capability catalog and registers a handler for each', () => {
+  it('derives the manifest tools from the capability catalog', () => {
     // 产品旧工具目录已删除：所有工具由 capabilityTools + 平台名册注册入口提供。
-    const manifestToolNames: string[] = []
-    const handlerIds: string[] = []
-    registerIntelligenceAgentToolHandlers((registration) => handlerIds.push(registration.handlerId), {
-      // 这条用例只数"注册了几个 handler"：端口里没有一个会被调用。
-      jobRuntime: unusedPort<JobRuntime>(),
-      intelligenceModule: unusedPort<IntelligenceModule>(),
-      macroCalendarOps: unusedOps<MacroCalendarOps>(),
-      crossAssetOps: unusedOps<CrossAssetOps>()
-    })
-
-    expect(manifestToolNames).toEqual([])
-    expect(manifestToolNames).not.toContain('get_market_analysis_context')
     expect(capabilityTools.some(tool => tool.toolName === 'get_market_analysis_context')).toBe(true)
     // explain_figure 由能力 manifest 声明、经 capabilityTools 注册，不再出现在产品旧目录里。
-    expect(manifestToolNames).not.toContain('explain_figure')
-    expect(manifestToolNames).not.toEqual(expect.arrayContaining([
-      'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'get_square_hot_topics'
-    ]))
+    expect(capabilityTools.some(tool => tool.toolName === 'explain_figure')).toBe(true)
     expect(allIntelligenceAgentCapabilities.map(capability => capability.id)).toEqual(expect.arrayContaining([
       'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'get_square_hot_topics'
     ]))
@@ -434,10 +400,6 @@ describe('market analysis data-access matrix', () => {
     for (const agent of marketIntelligenceProductManifest.agents) {
       for (const skillId of agent.skillIds ?? []) expect(declaredSkills.has(skillId), `${agent.id} skill ${skillId}`).toBe(true)
     }
-    expect(compareMarketAnalysisAgentToolRegistration(manifestToolNames, handlerIds)).toEqual({
-      registeredToolCount: 0,
-      mismatchCount: 0
-    })
   })
 
   it('names the macro limitations in the tool descriptions the model reads', () => {
