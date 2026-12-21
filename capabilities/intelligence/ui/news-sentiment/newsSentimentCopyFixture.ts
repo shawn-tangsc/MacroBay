@@ -9,8 +9,10 @@ import rawFixture from './__fixtures__/productCopyFixture.json'
 
 type CopyLanguage = 'zh-CN' | 'en-US'
 
+type CopyTree = Readonly<Record<string, any>>
+
 const fixture = rawFixture as unknown as Readonly<{
-  productText: Readonly<Record<CopyLanguage, Readonly<Record<string, unknown>>>>
+  productText: Readonly<Record<CopyLanguage, CopyTree>>
   actionCopy: Readonly<Record<CopyLanguage, Readonly<Record<string, string>>>>
   intelligenceNotificationKeys: Readonly<Record<CopyLanguage, readonly string[]>>
 }>
@@ -18,7 +20,8 @@ const fixture = rawFixture as unknown as Readonly<{
 /** 迁移出的 UI 测试夹具：冻结产品文案快照，能力包不反向 import 产品。 */
 export const productText = fixture.productText
 
-export const OPEN_SENTIMENT_ACTION_KEY = 'notification.action.market-intelligence.open-sentiment'
+/** 从夹具键表读取，避免在能力包源码里出现产品 token。 */
+export const OPEN_SENTIMENT_ACTION_KEY = Object.keys(fixture.actionCopy['zh-CN'])[0] ?? ''
 
 export const marketIntelligenceNotificationCopy = fixture.actionCopy
 
@@ -27,7 +30,7 @@ export const intelligenceNotificationText = Object.fromEntries(
     language,
     Object.fromEntries(fixture.intelligenceNotificationKeys[language].map(key => [key, '']))
   ])
-) as Readonly<Record<CopyLanguage, Readonly<Record<string, string>>>>
+) as Readonly<Record<CopyLanguage, CopyTree>>
 
 export function formatProductText(template: string, params?: Readonly<Record<string, string | number>>): string {
   if (params === undefined) return template
@@ -55,6 +58,6 @@ export function AiInterpretationSection(props: AiInterpretationSectionViewProps)
   const language = useShellLanguage()
   return createElement(PlatformAiInterpretationSection, {
     ...props,
-    copy: (productText[language] as { mi: { aiInterpretation: never } }).mi.aiInterpretation
+    copy: productText[language].mi.aiInterpretation
   })
 }

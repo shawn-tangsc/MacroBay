@@ -1613,7 +1613,7 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
    * 断的是「按溢出判」——把 180 字阈值改回来，下面「260 字但没溢出」那条会红。
    */
   const stubBox = (metrics: Readonly<{ scrollHeight: number; clientHeight: number }> | undefined): (() => void) => {
-    const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>
     const scroll = Object.getOwnPropertyDescriptor(proto, 'scrollHeight')
     const client = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
     if (metrics === undefined) {
