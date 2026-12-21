@@ -41,7 +41,9 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `readPorts`）；不再收产品定制的 `ipc`/`jobs` 对象或服务实例；不写死产品 id、不 import 产品/生成物。
   目前只登记统一端口并绑定 `briefingReadPorts`；日报服务装配搬进来被六家读口卡住（见「仍留产品侧」）。
 - `public-query/briefingReadPorts.ts`：本包公开读口 `briefingReadPorts`（`queryMacroHistoryAsOf`，经
-  `ports.readPorts.get('macro-research')` 取宏观历史读口；没配返回 `undefined`，不当成没有数据）。
+  `ports.readPorts.get('macro-research')` 取宏观历史读口；没配返回 `undefined`，不当成没有数据）；
+  另含 `installBriefBackfill`（= `installBriefMarketBackfill`，供 market-watch 的 cross-asset 装配经
+  `ports.readPorts.get('briefing')` 取用，跨资产库建好后回填简报素材）。
 - `expiryRegister.test.ts`：到期棘轮——产品 `service/intelligence/daily-briefing/` 0 非测试实现、旧 IPC 壳已删、
   日报 job id 只由本包 manifest 声明、纯产品展示文件与 README 到期登记在。
 - `README.md`：本文件。
