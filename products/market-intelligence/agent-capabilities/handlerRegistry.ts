@@ -24,6 +24,9 @@ import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 import { handleConfigureCrossAssetInterface } from '@capabilities/market-watch'
 import {
   handleOperateMacroCalendar as handleCapabilityOperateMacroCalendar,
+  readCalendarProviderSnapshot,
+  readCalendarReleaseTimeSnapshot,
+  readCalendarRevisionSnapshot,
   handleSearchReleaseValue as handleCapabilitySearchReleaseValue,
   type MacroCalendarWriteDeps,
   type SearchReleaseValueOutput
@@ -34,12 +37,7 @@ import {
   handleOperateIntelligenceSource,
   handleRequestSourceCredential
 } from './sourceWriteHandlers'
-import { handleConfigureTranslation } from './translationWriteHandlers'
-import {
-  readCalendarProviderSnapshot,
-  readCalendarReleaseTimeSnapshot,
-  readCalendarRevisionSnapshot
-} from './writeState'
+import { handleConfigureTranslation as handleConfigureTranslationCapability } from '@capabilities/data-sources'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 import {
   handleDescribeIntelligenceCapabilities,
@@ -307,6 +305,17 @@ function write(
   return (deps) => (input, context) => handle(input, deps.writeDeps, context)
 }
 
+function handleConfigureTranslation(
+  input: unknown,
+  deps: WriteHandlerDeps,
+  context: ToolCallContext
+): Promise<unknown> {
+  return handleConfigureTranslationCapability(input, {
+    translationService: deps.intelligenceModule.translationService,
+    audit: deps
+  }, context)
+}
+
 async function handleOperateMacroCalendar(
   input: unknown,
   deps: WriteHandlerDeps,
@@ -315,9 +324,9 @@ async function handleOperateMacroCalendar(
   const capabilityDeps: MacroCalendarWriteDeps = {
     macroCalendarOps: deps.macroCalendarOps,
     runAuditedWrite: (call) => runAuditedWrite({ ...call, deps }),
-    readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(deps, providerId),
-    readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps, eventKey),
-    readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps)
+    readProviderSnapshot: (providerId) => readCalendarProviderSnapshot(deps.macroCalendarOps, providerId),
+    readReleaseTimeSnapshot: (eventKey) => readCalendarReleaseTimeSnapshot(deps.macroCalendarOps, eventKey),
+    readRevisionSnapshot: () => readCalendarRevisionSnapshot(deps.macroCalendarOps)
   }
   return handleCapabilityOperateMacroCalendar(input, capabilityDeps, context)
 }
