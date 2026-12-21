@@ -382,7 +382,7 @@ export async function buildCapabilityRegistry(workspaceRoot: string): Promise<Bu
     analysisRoleProjectionContent,
     sourceRegistryContent: renderSourceRegistryFile(capabilities),
     capabilityToolsContent: renderCapabilityToolsFile(assemblyCapabilities),
-    capabilityJobsContent: renderCapabilityJobsFile(capabilities),
+    capabilityJobsContent: renderCapabilityJobsFile(assemblyCapabilities),
     capabilityAssemblyContent: renderCapabilityAssemblyFile(assemblyCapabilities),
     capabilityReadPortsContent: renderCapabilityReadPortsFile(assemblyCapabilities),
     capabilityAgentRolesContent

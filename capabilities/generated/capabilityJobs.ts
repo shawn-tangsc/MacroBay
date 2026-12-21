@@ -5,6 +5,46 @@ import type { CapabilityJobRegistryEntry } from '@platform/jobs/contracts/capabi
 
 export const capabilityJobs = [
   {
+    "id": "market-intelligence.collectSource",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.normalizeRawRecords",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.recoverPendingRawRecords",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.translateItems",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.archiveCompaction",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.parquetExport",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.purge",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.replayWindow",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.reindex",
+    "capabilityId": "data-sources"
+  },
+  {
+    "id": "market-intelligence.retain-market-history",
+    "capabilityId": "data-sources"
+  },
+  {
     "id": "market-intelligence.dailyBriefing",
     "capabilityId": "briefing"
   },

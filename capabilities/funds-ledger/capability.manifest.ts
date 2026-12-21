@@ -76,7 +76,7 @@ export type FundsLedgerCardDeclaration = Readonly<{
 export type FundsLedgerSourceDeclaration = CapabilitySourceEntry
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
-  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureFundsLedgerRuntime' }) }),
+  runtime: Object.freeze({ configure: Object.freeze({ module: './entry/configureFundsLedgerRuntime.ts', export: 'configureFundsLedgerRuntime' }) }),
   id: 'funds-ledger',
   version: 9,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),

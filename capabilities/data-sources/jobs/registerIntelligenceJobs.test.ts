@@ -8,11 +8,9 @@ import {
   INTELLIGENCE_ARCHIVE_COMPACTION_JOB,
   INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
   INTELLIGENCE_COLLECT_SOURCE_JOB,
-  INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB,
   INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
   INTELLIGENCE_REFRESH_SENTIMENT_AGGREGATES_JOB,
   INTELLIGENCE_REPLAY_WINDOW_JOB,
-  INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
   INTELLIGENCE_TRANSLATE_ITEMS_JOB
 } from '../contracts/jobIds'
 import { zeroXRouterSourcePolicy } from '../application/zeroXRouterSourcePolicy'
@@ -120,62 +118,6 @@ describe('registerIntelligenceJobs', () => {
         payload: { sourceId: 'coindesk-rss', newItemIds: ['item-1'], itemIds: ['item-1'] }
       })
     )
-  })
-
-  it('carries the source-first-collection flag from collection all the way to the scoring pass', async () => {
-    // 判据（R40 §5）：某个源的**第一次**成功采集是建档，不是「来新闻了」，整轮一条都不许响。
-    // 这条判据跨了四个 handler，所以只能在这里验：只看某一段都会得出「有人带着这个标记」，看不出它是不是断在中途。
-    const handlers = new Map<string, JobHandler>()
-    const enqueueDefinition = vi.fn(async (_definition: { handlerId: string; payload: Record<string, unknown> }) => ({ id: 'run-1' }))
-    const jobRuntime = {
-      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
-      enqueueDefinition
-    } as unknown as JobRuntime
-    const scoreItems = vi.fn(async (_input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => ({
-      // 健康计数是评分返回形状的一部分（2026-12-11）：mock 补齐，不去改被测类型迁就用例。
-      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0,
-      unscored: {}, escalated: {}, consecutiveUnavailableRounds: 0
-    }))
-    const enrichItems = vi.fn(async (_input: Record<string, unknown>) => ({ processed: 1, available: 1, tooShort: 0, failed: 0, skipped: 0 }))
-    registerTestJobs(jobRuntime, {
-      pipeline: createPipelineStub(),
-      newsSentiment: { enrichItems, scoreItems }
-    })
-
-    // ① 采集：库里这个源一条都没有 → 这一轮是建档。
-    await handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!({ sourceId: 'coindesk-rss' }, createContext('collect-run'))
-    expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({
-      handlerId: INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
-      payload: { sourceId: 'coindesk-rss', firstCollection: true }
-    }))
-
-    // ② 归一化：把标记原样交给下游。
-    enqueueDefinition.mockClear()
-    await handlers.get(INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB)!(
-      { sourceId: 'coindesk-rss', firstCollection: true },
-      createContext('normalize-run')
-    )
-    for (const call of enqueueDefinition.mock.calls) {
-      expect((call[0] as { payload: Record<string, unknown> }).payload.firstCollection).toBe(true)
-    }
-
-    // ③ 抓正文：再交给评分时标记还在。
-    enqueueDefinition.mockClear()
-    await handlers.get(INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB)!(
-      { itemIds: ['item-1'], firstCollection: true },
-      createContext('enrich-run')
-    )
-    expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({
-      handlerId: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
-      payload: expect.objectContaining({ newItemIds: ['item-1'], firstCollection: true })
-    }))
-
-    // ④ 评分：翻译成「这一轮不发桌面提醒」。
-    await handlers.get(INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB)!(
-      { itemIds: ['item-1'], firstCollection: true },
-      createContext('score-run')
-    )
-    expect(scoreItems).toHaveBeenCalledWith(expect.objectContaining({ itemIds: ['item-1'], suppressArrivalNotices: true }))
   })
 
   it('leaves the flag off when the source already had items, so a normal round still rings', async () => {
@@ -394,40 +336,6 @@ describe('registerIntelligenceJobs', () => {
 
     // No counts means the row reads as legacy, never as a batch that succeeded zero times.
     expect(result).not.toHaveBeenCalled()
-  })
-  it('评分前补正文不再写死每轮 10 条：不传 limit，这轮候选全做', async () => {
-    // 用户 2026-12-13：新闻线不要任何按条数挡的额度。补 10 条塞回去，这条立刻红。
-    const handlers = new Map<string, JobHandler>()
-    const enrichItems = vi.fn(async () => ({ processed: 200, available: 200, tooShort: 0, failed: 0, skipped: 0 }))
-    const scoreItems = vi.fn(async () => ({
-      processed: 200, model: 0, rules: 0, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0,
-      unscored: {}, escalated: {}, consecutiveUnavailableRounds: 0
-    }))
-    registerTestJobs({
-      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
-      enqueueDefinition: vi.fn(async () => ({ id: 'run-1' }))
-    } as unknown as JobRuntime, { pipeline: createPipelineStub(), newsSentiment: { enrichItems, scoreItems } })
-
-    await handlers.get(INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB)!({ itemIds: ['item-1'] }, createContext('score-run'))
-    expect(enrichItems).toHaveBeenCalledWith({ itemIds: ['item-1'] })
-  })
-
-  it('读者重建：补正文一轮全做（不传 limit、不带 itemIds），再把评分重建排下去', async () => {
-    // 服务没有分页，不传 limit 就是一遍全做；原先是写死 500，重建会只补前 500 条。
-    const handlers = new Map<string, JobHandler>()
-    const enqueueDefinition = vi.fn(async () => ({ id: 'run-1' }))
-    const enrichItems = vi.fn(async () => ({ processed: 200, available: 200, tooShort: 0, failed: 0, skipped: 0 }))
-    registerTestJobs({
-      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
-      enqueueDefinition
-    } as unknown as JobRuntime, { pipeline: createPipelineStub(), newsSentiment: { enrichItems, scoreItems: vi.fn() } })
-
-    await handlers.get(INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB)!({ rebuild: true }, createContext('rebuild-run'))
-    expect(enrichItems).toHaveBeenCalledWith({})
-    expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({
-      handlerId: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
-      payload: { rebuild: true }
-    }))
   })
 })
 

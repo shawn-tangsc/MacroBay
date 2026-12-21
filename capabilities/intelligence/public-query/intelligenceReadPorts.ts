@@ -4,8 +4,21 @@ import type { NewsSentimentQuery, NewsSentimentRecord } from '../schema/newsSent
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import type { NewsWorkLogJudgement } from '../contracts/newsWorkLogContent'
 import type { PersistedNewsItemReader } from '../store/persistedNewsItemReader'
-import type { RawRecordStore, RetainedStore, SourceProfileStore } from '@capabilities/data-sources'
-import { configuredIntelligenceRuntime, configuredIntelligenceSelfRuntime, configuredNewsRetentionStore } from '../analysis/intelligenceRuntime'
+import type {
+  IntelligencePipeline,
+  IntelligenceSourcesService,
+  IntelligenceTranslationService,
+  RawRecordStore,
+  RetainedStore,
+  SourceProfileStore
+} from '@capabilities/data-sources'
+import {
+  configuredIntelligenceRuntime,
+  configuredIntelligenceSelfRuntime,
+  configuredNewsRetentionStore,
+  syncIntelligenceSquareHotTopics
+} from '../analysis/intelligenceRuntime'
+import { SQUARE_HOT_TOPICS_SOURCE_ID } from '../square-hot-topics/squareHotTopicsJob'
 import { postNewsReadPort, type NewsPostReadPort } from '../news-sentiment/postNewsReadPort'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { decideItemTriggerSeverity, isNewsSeveritySource } from '../analysis/analysisItemSeverity'
@@ -53,6 +66,12 @@ export type IntelligenceReadPorts = Readonly<{
   readonly rawRecordStore: RawRecordStore | undefined
   readonly fetchText: ((url: string, sourceId: string) => Promise<string>) | undefined
   readonly listMetricEvents: () => readonly MetricIntelligenceEvent[]
+  /** 自建运行时持有的同一份流水线/服务实例；data-sources 经读口取用，不另建第二份。 */
+  readonly pipeline: IntelligencePipeline | undefined
+  readonly sourcesService: IntelligenceSourcesService | undefined
+  readonly translationService: IntelligenceTranslationService | undefined
+  readonly retryItemAssessment: ((input: Readonly<{ itemId: string }>) => Promise<Readonly<Record<string, unknown>>>) | undefined
+  readonly onSourceEnabledChanged: (sourceId: string) => Promise<void>
 }>
 
 let configuredReadPort: IntelligenceReadPort | undefined
@@ -144,5 +163,25 @@ export const intelligenceReadPorts: IntelligenceReadPorts = Object.freeze({
   },
   get listMetricEvents() {
     return configuredIntelligenceSelfRuntime()?.pipeline.listMetricEvents ?? (() => [])
+  },
+  get pipeline() {
+    return configuredIntelligenceSelfRuntime()?.pipeline
+  },
+  get sourcesService() {
+    return configuredIntelligenceSelfRuntime()?.sourcesService
+  },
+  get translationService() {
+    return configuredIntelligenceSelfRuntime()?.translationService
+  },
+  get retryItemAssessment() {
+    const service = configuredIntelligenceSelfRuntime()?.service
+    if (service === undefined) return undefined
+    return async (input: Readonly<{ itemId: string }>) =>
+      (await service.retryItemAssessment(input)) as unknown as Readonly<Record<string, unknown>>
+  },
+  get onSourceEnabledChanged() {
+    return async (sourceId: string) => {
+      if (sourceId === SQUARE_HOT_TOPICS_SOURCE_ID) await syncIntelligenceSquareHotTopics()
+    }
   }
 })

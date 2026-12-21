@@ -68,8 +68,6 @@ function inertJobRuntime(onRegister: (handlerId: string) => void): JobRuntime {
 
 const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.analysisSessionSlots',
-  'market-intelligence.archiveCompaction',
-  'market-intelligence.assessChangedItems',
   'market-intelligence.calendarReleaseAnalysis',
   // AI 解读的「补生成」作业已撤（用户 2026-12-15：「我不需要你补生成」）：
   // 自动解读改由「发布到点」那条链触发（播报那一拍），不再有独立作业——这一格里不该出现它。
@@ -84,38 +82,22 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.collect-futures-crowding-ratio',
   'market-intelligence.collect-macro-market',
   'market-intelligence.collect-realmarketapi-dxy',
-  'market-intelligence.collectSource',
   // 每日宏观（2026-12-08 用户定）：辰龙每天 22:15Z 一次，UTC 日桶。
   'market-intelligence.dailyMacroAnalysis',
-  'market-intelligence.enrichNewsDocuments',
   'market-intelligence.freezeMarketAnalysisSnapshot',
-  'market-intelligence.normalizeRawRecords',
-  'market-intelligence.parquetExport',
-  'market-intelligence.purge',
   'market-intelligence.recoverMarketAnalysisRuns',
-  // 原始记录回捞（0.4.5 #44，`53a6b9f47`）：定时把积压的原始记录拉回来，注册在 boot 主 runtime 上。
-  // 那条线提交时漏了这里，快照把它当「多出来的一个 handler」报出来——补登记，不是放宽断言。
-  'market-intelligence.recoverPendingRawRecords',
-  'market-intelligence.reevaluateClusters',
-  'market-intelligence.reevaluateSentimentScopes',
   // 0xrouter 三路日历：每条 feed 一个定义（2026-11-16 接回装配；此前全仓没有生产调用点，
   // 所以「设置里打开了」并不等于「有作业在跑」）。
   // 休市表年度拉取（R47）：注册在日历读侧装配（`wiring/calendarReadings.ts`），
   // 启用才排期；漏登记＝这条作业第一次跑才会炸。
-  'market-intelligence.refreshSentimentAggregates',
-  'market-intelligence.reindex',
-  'market-intelligence.replayWindow',
   'market-intelligence.runMarketAnalysis',
-  'market-intelligence.scoreNewsSentiment',
   // 分析线的收尸作业（`SWEEP_STALLED_ANALYSIS_RUNS_JOB`）：它确实在注册面上，
   // 快照没登记就会红——补上是让快照与注册面一致，不是放宽断言。
   'market-intelligence.sweepStalledAnalysisRuns',
-  // 发布落地后的一次性同步（2026-11-25）：BEA 作业 `updated` 时入队，**不进调度表**
-  // （一次性定义没有 `audience`）。不登记它，这条链路要等真机第一次发布才会被发现没接线。
-  'market-intelligence.translateItems',
   'market-intelligence.verifyMarketAnalysisPredictions',
-  // event-watch 的 11 条日历作业与 macro-research 的政策路径作业已由能力运行时注册（端口 start），
-  // 产品 bootstrap 不再注册它们，因此不在这份产品侧快照里。
+  // 采集/判读流水线作业归能力运行时注册：data-sources configure 注册 9 个采集侧 handler，
+  // intelligence configure 注册 6 个判读 handler；产品 bootstrap 不再注册它们。
+  // event-watch 的日历作业与 macro-research 的政策路径作业同样由能力运行时注册。
 ]
 
 beforeEach(() => {

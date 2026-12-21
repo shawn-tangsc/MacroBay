@@ -31,14 +31,11 @@ import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabil
 import { registerMarketAnalysisRuntime } from '../../catalogs/registerMarketAnalysisRuntime'
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
-import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'
+import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents } from '@capabilities/data-sources'
 import { createWorkLogNewsJudgement, rebuildNewsSentimentStorage, setNewsSentimentAnalysisPorts, createNewsSentimentAnalysisPorts, createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy, setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger, newsSentimentEventTriggers, createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSentimentSignalReaders } from '@capabilities/intelligence'
 import { syncIntelligenceSquareHotTopics } from '@capabilities/intelligence'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
-import { getSource } from '@capabilities/data-sources/browser'
-import { agentRoles } from '../../catalogs/agentRoleCatalog'
-import { readStablecoinRefreshState, stablecoinRefreshLogMessage } from '@capabilities/funds-ledger'
 import type { IntelligencePipeline } from '@capabilities/data-sources'
 import type { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
@@ -102,12 +99,11 @@ export function createIntelligenceRuntimes(input: {
   const {
     jobRuntime, dataDir, timeZone, getAppLanguage, pipeline, rawRecordStore, translationService,
     capitalConditions, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
-    etfCurrentStateRefresh, fundingRateHistoryRefresh, openInterestWithSignals, newsSentiment, profileStore, workerRuntime,
+    newsSentiment, profileStore, workerRuntime,
     credentialStore, requestGovernanceQueue, structuredModelInvocation, hooks, readStandardWriteFailures
   } = input
   const {
-    newsSentimentExposure, assembleNewsSentiment, newsSentimentFilePath, newsSentimentStore,
-    newsSentimentEnrichment, newsSentimentScoring
+    newsSentimentExposure, assembleNewsSentiment, newsSentimentFilePath, newsSentimentStore
   } = newsSentiment
   const archiveService = createIntelligenceArchiveService({
     rawRecordStore,
@@ -133,37 +129,6 @@ export function createIntelligenceRuntimes(input: {
     }
   })
 
-  // Passed by reference on purpose: a rebuild swaps the services, and the registered handlers
-  // must see the new ones without being re-registered (a second registration throws).
-  let intelligenceNewsSentimentDeps = newsSentimentEnrichment && newsSentimentScoring
-    ? { enrichItems: newsSentimentEnrichment.enrichItems, scoreItems: newsSentimentScoring.scoreItems }
-    : undefined
-  const intelligenceJobDeps: Parameters<typeof registerIntelligenceJobs>[1] = {
-    pipeline,
-    // 回捞要先量队列长度：它读的就是采集写进来的那张原始记录表，与归一化同一份。
-    rawRecordStore,
-    archiveService,
-    replayService,
-    translationService,
-    productId: INTELLIGENCE_PRODUCT_ID,
-    roleNameOf: (actorKey, language) => {
-      const role = agentRoles.find((candidate) => candidate.agentId === actorKey)
-      return role === undefined ? undefined : language === 'en-US' ? role.en : role.zh
-    },
-    sourceDefinitionOf: getSource,
-    get newsSentiment() { return intelligenceNewsSentimentDeps },
-    capitalConditions: {
-      refresh: () => capitalConditions.refresh(),
-      describeRefresh: (refreshed) => ({
-        level: readStablecoinRefreshState(refreshed) === 'unavailable' ? 'warn' : 'info',
-        message: stablecoinRefreshLogMessage(refreshed)
-      })
-    },
-    etfFlowHistory: etfCurrentStateRefresh,
-    fundingRateHistory: fundingRateHistoryRefresh,
-    openInterest: openInterestWithSignals
-  }
-  registerIntelligenceJobs(jobRuntime, intelligenceJobDeps)
   /* 采集写了库 → 发一条 `intelligence.dataChanged`（形状见合同，映射在 `jobs/dataChangedJobMap.ts`）。 */
   registerIntelligenceDataChangedEvents(INTELLIGENCE_PRODUCT_ID, { resolveTarget: intelligenceDataChangedTarget })
   // Judgments are event-driven: normalize only sends the items it just created. A cleared
@@ -299,10 +264,6 @@ export function createIntelligenceRuntimes(input: {
     newsSentimentExposure.enrichment = pieces.enrichment
     newsSentimentExposure.scoring = pieces.scoring
     newsSentimentExposure.query = pieces.query
-    intelligenceNewsSentimentDeps = {
-      enrichItems: pieces.enrichment.enrichItems,
-      scoreItems: pieces.scoring.scoreItems
-    }
     return rebuilt.quarantinedCopy ? { quarantinedCopy: rebuilt.quarantinedCopy } : {}
   }
   const marketAnalysisSettingsService = createMarketAnalysisSettingsService({

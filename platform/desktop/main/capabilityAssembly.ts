@@ -3,6 +3,7 @@
  * 只消费生成清单 `capabilityAssembly` 与 `capabilityReadPorts`，不静态 import 能力或产品。
  */
 import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
+import { capabilityAgentRoles } from '@capabilities/generated/capabilityAgentRoles'
 import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
 import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
 import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
@@ -159,6 +160,10 @@ const platformReadPortEntries: readonly CapabilityReadPortsEntry[] = [
   {
     capabilityId: 'platform.sourceRegistry',
     readPorts: Object.freeze({ sourceCatalogEntries, providerSourceItems })
+  },
+  {
+    capabilityId: 'platform.agentRoles',
+    readPorts: Object.freeze({ roles: capabilityAgentRoles })
   }
 ]
 

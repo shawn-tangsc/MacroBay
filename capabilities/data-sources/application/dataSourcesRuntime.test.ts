@@ -1,9 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { SYNC_RUN_IPC_METHODS } from '../contracts/syncRunRecords'
+import { DATA_SOURCES_IPC_METHODS } from '../contracts/ipcMethods'
+import {
+  INTELLIGENCE_ARCHIVE_COMPACTION_JOB,
+  INTELLIGENCE_COLLECT_SOURCE_JOB,
+  INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
+  INTELLIGENCE_PARQUET_EXPORT_JOB,
+  INTELLIGENCE_PURGE_JOB,
+  INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB,
+  INTELLIGENCE_REINDEX_JOB,
+  INTELLIGENCE_REPLAY_WINDOW_JOB,
+  INTELLIGENCE_TRANSLATE_ITEMS_JOB
+} from '../contracts/jobIds'
 import { createSyncAuditStore } from '../audit/syncAuditStore'
 import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 import {
@@ -159,6 +171,11 @@ describe('data-sources runtime configuration', () => {
       handlers.set(method, handler)
     }
     const jobRuntime = {
+      registerHandler: () => undefined,
+      setSchedule: () => undefined,
+      removeSchedule: () => undefined,
+      listSchedules: () => [],
+      enqueueDefinition: async () => ({ id: 'run-1' }),
       getRun: () => null,
       listRuns: () => [],
       listRunPage: () => ({ runs: [], nextCursor: null }),
@@ -219,6 +236,73 @@ describe('data-sources runtime configuration', () => {
       ])
     } finally {
       store.close()
+      rmSync(dataDir, { recursive: true, force: true })
+    }
+  })
+
+  it('registers the collection pipeline jobs from configure on the unified jobRuntime', () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'data-sources-jobs-'))
+    const registered: string[] = []
+    const jobRuntime = {
+      registerHandler: (id: string) => { registered.push(id) },
+      setSchedule: () => undefined,
+      removeSchedule: () => undefined,
+      listSchedules: () => [],
+      enqueueDefinition: async () => ({ id: 'run-1' })
+    }
+    try {
+      configureDataSourcesRuntime({
+        productId: 'fixture-product',
+        dataDir,
+        jobRuntime: jobRuntime as never
+      })
+      expect(registered.sort()).toEqual([
+        INTELLIGENCE_ARCHIVE_COMPACTION_JOB,
+        INTELLIGENCE_COLLECT_SOURCE_JOB,
+        INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
+        INTELLIGENCE_PARQUET_EXPORT_JOB,
+        INTELLIGENCE_PURGE_JOB,
+        INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB,
+        INTELLIGENCE_REINDEX_JOB,
+        INTELLIGENCE_REPLAY_WINDOW_JOB,
+        INTELLIGENCE_TRANSLATE_ITEMS_JOB
+      ].sort())
+    } finally {
+      configureDataSourcesRuntime(undefined)
+      rmSync(dataDir, { recursive: true, force: true })
+    }
+  })
+
+  it('registers source and translation IPC from capability read ports', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'data-sources-ipc-'))
+    const handlers = new Map<string, (payload: unknown) => Promise<unknown>>()
+    const register = (_productId: string, method: string, handler: (payload: unknown) => Promise<unknown>) => {
+      handlers.set(method, handler)
+    }
+    const saveProfile = vi.fn(async () => ({ profileId: 'p', sourceId: 'injected-test-source', enabled: true }))
+    const getSettings = vi.fn(async () => ({ autoTranslateEnabled: false }))
+    const readPorts = {
+      get: <T,>(capabilityId: string): T | undefined => capabilityId === 'intelligence'
+        ? {
+            sourcesService: { listProfiles: async () => [], saveProfile },
+            translationService: { getSettings }
+          } as T
+        : undefined
+    }
+    try {
+      configureDataSourcesRuntime({
+        productId: 'fixture-product',
+        dataDir,
+        ipc: { register: register as never },
+        readPorts
+      })
+      expect(handlers.has(DATA_SOURCES_IPC_METHODS.saveProfile)).toBe(true)
+      expect(handlers.has(DATA_SOURCES_IPC_METHODS.translationGetSettings)).toBe(true)
+      await expect(handlers.get(DATA_SOURCES_IPC_METHODS.translationGetSettings)!({})).resolves.toEqual({ autoTranslateEnabled: false })
+      await handlers.get(DATA_SOURCES_IPC_METHODS.saveProfile)!({ sourceId: 'injected-test-source' })
+      expect(saveProfile).toHaveBeenCalledWith({ sourceId: 'injected-test-source' })
+    } finally {
+      configureDataSourcesRuntime(undefined)
       rmSync(dataDir, { recursive: true, force: true })
     }
   })

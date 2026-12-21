@@ -3,6 +3,7 @@ import type {
   CapitalConditionsSnapshotQueryInput,
   CapitalConditionsSnapshotResult
 } from '../contracts/capitalConditionsQueryTypes'
+import type { FundsLedgerSourceRefreshPort } from '../capital-conditions/fundsLedgerSourceRefresh'
 
 /**
  * 资金面快照读口（§4.1.19 ①：从原产品公开查询面迁回能力公开入口）。
@@ -37,6 +38,7 @@ export function createCapitalConditionsReadPort(
 }
 
 let configuredReadPort: CapitalConditionsReadPort | undefined
+let configuredSourceRefresh: FundsLedgerSourceRefreshPort | undefined
 
 /** 平台装配/能力 configure 在启动时绑定一次；传 `undefined` 只供用例清理。 */
 export function configureFundsLedgerReadPorts(input: CapitalConditionsReadPortInput | undefined): void {
@@ -45,6 +47,11 @@ export function configureFundsLedgerReadPorts(input: CapitalConditionsReadPortIn
 
 export function fundsLedgerReadPortsConfigured(): boolean {
   return configuredReadPort !== undefined
+}
+
+/** 采集作业刷新口（data-sources 的 collectSource 分支经读口调用）；配置/清理由能力运行时做。 */
+export function configureFundsLedgerSourceRefreshPort(port: FundsLedgerSourceRefreshPort | undefined): void {
+  configuredSourceRefresh = port
 }
 
 /** 公开读口方法（平台按 manifest 的 `readPorts` / `entrypoints.handler` 调用）。 */
@@ -59,5 +66,8 @@ export const queryCapitalConditionsSnapshot = async (
 }
 
 export const fundsLedgerReadPorts = Object.freeze({
-  queryCapitalConditionsSnapshot
+  queryCapitalConditionsSnapshot,
+  get sourceRefresh() {
+    return configuredSourceRefresh
+  }
 })

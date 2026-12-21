@@ -52,7 +52,7 @@ import { createOxDivisionIpcHandler } from '@capabilities/event-watch/ipc/oxDivi
 import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/contracts/oxDivisionIpc'
 import { configureEventWatchIpc } from '../ipc/registerEventWatchIpc'
 import { searchReleaseValueDepsOfPorts } from '../tools/searchReleaseValueToolHandler'
-import { configureEventWatchCalendarBackend } from '../public-query/eventWatchReadPorts'
+import { configureEventWatchCalendarBackend, configureEventWatchSourceWatchPort } from '../public-query/eventWatchReadPorts'
 import type { EventWatchCalendarPlatformPorts } from './eventWatchCalendarRuntime'
 
 type EventWatchCalendarBackend = ReturnType<typeof import('@capabilities/event-watch').createMacroCalendarScheduleBackend>
@@ -109,6 +109,7 @@ export function resetEventWatchCalendarRuntimeState(): void {
   configuredCalendarOps = undefined
   configuredSyncSchedules = undefined
   configuredSourceToggleListeners = new Map()
+  configureEventWatchSourceWatchPort(undefined)
 }
 
 export type EventWatchCalendarCompositionInput = Readonly<{
@@ -321,6 +322,11 @@ export function startEventWatchCalendarComposition(input: EventWatchCalendarComp
     await zeroXRouterSchedule.syncSchedule()
     await narwhalCalendarAssembly.syncSchedule()
   }
+  configureEventWatchSourceWatchPort({
+    refreshSourceToggles: eventWatchRefreshSourceToggles,
+    onSourceEnabledChanged: eventWatchOnSourceEnabledChanged,
+    syncCalendarSchedules: eventWatchSyncCalendarSchedules
+  })
   void (async () => {
     const refresh = macroCalendarBackend.fedFomcRefresh
     if (!refresh) return

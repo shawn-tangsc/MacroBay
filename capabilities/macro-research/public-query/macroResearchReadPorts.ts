@@ -24,6 +24,17 @@ let boundPolicyPathQueryReader: Readonly<{
   read: (input: Readonly<{ asOf: string }>) => PolicyPathReading | undefined
 }> | undefined
 
+export type MacroResearchSourceWatchPort = Readonly<{
+  onSourceEnabledChanged: (sourceId: string) => void | Promise<void>
+  syncPolicyPathSchedules: () => Promise<void>
+}>
+
+let boundSourceWatch: MacroResearchSourceWatchPort | undefined
+
+export function configureMacroResearchSourceWatchPort(port: MacroResearchSourceWatchPort | undefined): void {
+  boundSourceWatch = port
+}
+
 export function setMacroResearchMarketSnapshotQuery(query: MacroSnapshotQuery | undefined): void {
   macroReadPort.setMacroMarketSnapshotQuery(query)
 }
@@ -70,6 +81,10 @@ export const macroResearchReadPorts = Object.freeze({
   projectMacroDomain,
   policyPathQuery: Object.freeze({
     read: (input: Readonly<{ asOf: string }>) => boundPolicyPathQueryReader?.read(input)
+  }),
+  sourceWatch: Object.freeze({
+    onSourceEnabledChanged: (sourceId: string) => boundSourceWatch?.onSourceEnabledChanged(sourceId),
+    syncPolicyPathSchedules: () => boundSourceWatch?.syncPolicyPathSchedules() ?? Promise.resolve()
   })
 })
 

@@ -18,7 +18,7 @@ import { createDerivativesOwnedReadPorts } from '../public-query/derivativesOwne
  * 原样交给核心，不建存储。
  */
 export type DerivativesPlatformRuntimePorts = DerivativesRuntimePorts
-  & Partial<Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch'>>
+  & Partial<Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'notifications' | 'getTimeZone'>>
 
 export function configureDerivativesRuntime(
   ports: DerivativesPlatformRuntimePorts | DerivativesLegacyRuntimePorts | undefined
@@ -37,6 +37,8 @@ export function configureDerivativesRuntime(
     dataDir: ports.dataDir,
     platformFetch: ports.platformFetch,
     readPorts: ports.readPorts,
+    ...(ports.notifications === undefined ? {} : { notifications: ports.notifications }),
+    ...(ports.getTimeZone === undefined ? {} : { getTimeZone: ports.getTimeZone }),
     ...(ports.log === undefined ? {} : { log: ports.log })
   }))
 }

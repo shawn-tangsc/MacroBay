@@ -22,9 +22,14 @@ import type { CapabilitySourceEntry } from './schema/sourceEntry'
 import { DATA_SOURCES_IPC_METHODS } from './contracts/ipcMethods'
 import { SYNC_RUN_IPC_METHODS } from './contracts/syncRunRecords'
 import {
+  INTELLIGENCE_ARCHIVE_COMPACTION_JOB,
   INTELLIGENCE_COLLECT_SOURCE_JOB,
   INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
+  INTELLIGENCE_PARQUET_EXPORT_JOB,
+  INTELLIGENCE_PURGE_JOB,
   INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB,
+  INTELLIGENCE_REINDEX_JOB,
+  INTELLIGENCE_REPLAY_WINDOW_JOB,
   INTELLIGENCE_TRANSLATE_ITEMS_JOB,
   MARKET_HISTORY_RETENTION_JOB_ID
 } from './contracts/jobIds'
@@ -90,13 +95,19 @@ export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Obje
    *   `sourceCollectJobDefinitionId` / `translationJobDefinitionId` 拼，不进 manifest；
    * - recoverPendingRawRecords：interval 10 min 回捞（定义在 `rawRecordRecoveryJob.ts`）；
    * - retain-market-history：interval 24 h 保留期执行（定义在 `retention/marketHistoryRetentionJob.ts`）。
-   * 其余 11 个 id（6 个归 intelligence、5 个归 data-sources 但无静态定义）只由 configure 注册 handler，不在此声明。
+   * collectSource 按源动态拼定义 id；其余流水线 handler 无静态定义，由 configure 注册 handler，
+   * 声明它们的 id 以便生成 capabilityJobs 与完整性校验。
    */
   jobs: Object.freeze([
     Object.freeze({ id: INTELLIGENCE_COLLECT_SOURCE_JOB }),
     Object.freeze({ id: INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB }),
     Object.freeze({ id: INTELLIGENCE_RECOVER_PENDING_RAW_RECORDS_JOB }),
     Object.freeze({ id: INTELLIGENCE_TRANSLATE_ITEMS_JOB }),
+    Object.freeze({ id: INTELLIGENCE_ARCHIVE_COMPACTION_JOB }),
+    Object.freeze({ id: INTELLIGENCE_PARQUET_EXPORT_JOB }),
+    Object.freeze({ id: INTELLIGENCE_PURGE_JOB }),
+    Object.freeze({ id: INTELLIGENCE_REPLAY_WINDOW_JOB }),
+    Object.freeze({ id: INTELLIGENCE_REINDEX_JOB }),
     Object.freeze({ id: MARKET_HISTORY_RETENTION_JOB_ID })
   ]),
   entrypoints: Object.freeze([

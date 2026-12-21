@@ -11,6 +11,14 @@ import { createBinanceLongShortRatioRead } from '../futures-crowding/binanceLong
 import { createFuturesCrowdingRead } from '../futures-crowding/futuresCrowdingRead'
 import { createFuturesCrowdingReader } from '../futures-crowding/futuresCrowdingReader'
 import { createFuturesCrowdingSnapshotQuery } from '../futures-crowding/futuresCrowdingSnapshotQuery'
+import { createBinanceFundingRateHistoryClient } from '../funding-rate/binanceFundingRateHistoryClient'
+import { queryFundingRateHistoryAsync } from '../funding-rate/fundingRateHistoryQuery'
+import { createFundingRateHistoryRefreshService } from '../funding-rate/fundingRateHistoryRefreshService'
+import { createBinanceOpenInterestClient } from '../open-interest/binanceOpenInterestClient'
+import { queryOpenInterestHistoryAsync } from '../open-interest/openInterestHistoryQuery'
+import { createOpenInterestRefreshService } from '../open-interest/openInterestRefreshService'
+import { createSignalledFundingSignFlipRefresh } from '../signals/fundingSignFlipNotifier'
+import { createSignalledOpenInterestRefresh } from '../signals/openInterestSignalNotifier'
 import { createFundingRateHistorySqliteStore, fundingRateHistoryStoragePolicy } from '../store/fundingRateHistoryStore'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from '../store/futuresCrowdingStore'
 import { createPerpetualPositioningSqliteStore, perpetualPositioningStoragePolicy } from '../store/perpetualPositioningStore'
@@ -31,7 +39,11 @@ import type { DerivativesReadPortInput } from './derivativesReadPorts'
  * - 未绑定的可选读口不在结果里，`createDerivativesQueryReadServices` 回显式 unavailable。
  */
 export type DerivativesOwnedReadPortPorts = Pick<CapabilityRuntimePorts, 'dataDir' | 'platformFetch' | 'readPorts'>
-  & Readonly<{ log?: CapabilityRuntimePorts['log'] }>
+  & Readonly<{
+    log?: CapabilityRuntimePorts['log']
+    notifications?: CapabilityRuntimePorts['notifications']
+    getTimeZone?: CapabilityRuntimePorts['getTimeZone']
+  }>
 
 type SentimentReadPortShape = Readonly<{
   queryFearGreedSnapshot?: (input: Readonly<{ asOf: string }>) => Promise<
@@ -163,6 +175,36 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
 
   const cockpitExtrasQuery = createCockpitExtrasQuery(cockpitRuntime.store)
   const futuresCrowdingSnapshot = createFuturesCrowdingSnapshotQuery(futuresCrowdingStore)
+  const positioningEnabled = async (): Promise<boolean> => {
+    try {
+      return (await dataSources()?.crossAssetProfiles?.resolveProfile('binance-futures-positioning'))?.enabled === true
+    } catch {
+      return false
+    }
+  }
+  const fundingRateHistoryRefresh = createFundingRateHistoryRefreshService({
+    isEnabled: positioningEnabled,
+    requestHistory: createBinanceFundingRateHistoryClient({ platformFetch: ports.platformFetch }).requestHistory,
+    store: fundingRateHistoryStore,
+    now: () => new Date().toISOString()
+  })
+  const openInterestRefresh = createOpenInterestRefreshService({
+    isEnabled: positioningEnabled,
+    client: createBinanceOpenInterestClient({ platformFetch: ports.platformFetch }),
+    store: perpetualPositioningStore,
+    now: () => new Date().toISOString()
+  })
+  const fundingRateHistoryWithSignals = createSignalledFundingSignFlipRefresh({
+    refresh: fundingRateHistoryRefresh.refresh,
+    readHistory: input => queryFundingRateHistoryAsync({ ...input, store: fundingRateHistoryStore }),
+    timeZone: () => ports.getTimeZone?.() ?? 'UTC',
+    ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit })
+  })
+  const openInterestWithSignals = createSignalledOpenInterestRefresh({
+    refresh: openInterestRefresh.refresh,
+    readHistory: input => queryOpenInterestHistoryAsync({ ...input, store: perpetualPositioningStore }),
+    ...(ports.notifications === undefined ? {} : { submit: ports.notifications.submit })
+  })
 
   return {
     fundingRateHistoryStore,
@@ -173,6 +215,10 @@ export function createDerivativesOwnedReadPorts(ports: DerivativesOwnedReadPortP
     ...(cockpitExtrasQuery === undefined ? {} : { queryCockpitExtras: cockpitExtrasQuery }),
     queryLongShortRatio: (input) => futuresCrowding.ratios(input),
     queryLiquidationMapReference: (input) => futuresCrowding.liquidationMap(input),
-    queryFootprintDensity: (input) => futuresCrowding.footprint(input)
+    queryFootprintDensity: (input) => futuresCrowding.footprint(input),
+    sourceRefresh: {
+      fundingRateHistory: fundingRateHistoryWithSignals,
+      openInterest: openInterestWithSignals
+    }
   }
 }

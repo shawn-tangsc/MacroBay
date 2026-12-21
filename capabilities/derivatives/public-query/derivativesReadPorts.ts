@@ -39,10 +39,20 @@ export type DerivativesReadPortInput = Readonly<{
   queryLongShortRatio?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
   queryLiquidationMapReference?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
   queryFootprintDensity?: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
+  /** data-sources 采集作业按源开关触发的刷新口（由本能力自建读口构造）。 */
+  sourceRefresh?: DerivativesSourceRefreshPort
+}>
+
+export type DerivativesSourceRefreshPort = Readonly<{
+  fundingRateHistory?: Readonly<{ refresh: () => Promise<unknown> }>
+  openInterest?: Readonly<{
+    refresh: (input?: Readonly<{ log?: (entry: Readonly<{ level: 'warn'; message: string }>) => void | Promise<void> }>) => Promise<unknown>
+  }>
 }>
 
 export type DerivativesReadPorts = Readonly<{
   funding: FundingDomainQueryService
+  readonly sourceRefresh?: DerivativesSourceRefreshPort
 }>
 
 /** IPC handler 用的同一份绑定（不在 manifest `readPorts` 对象上，保持对外形状仍是 `{ funding }`）。 */
@@ -123,12 +133,14 @@ export function createDerivativesQueryReadServices(
 
 let configuredReadPort: DerivativesReadPorts | undefined
 let configuredServices: DerivativesQueryReadServices | undefined
+let configuredSourceRefresh: DerivativesSourceRefreshPort | undefined
 const defaultServices = createDerivativesQueryReadServices()
 
 /** 平台/产品装配在启动时绑定一次；传 `undefined` 只供用例清理。 */
 export function configureDerivativesReadPorts(input: DerivativesReadPortInput | undefined): void {
   const services = input === undefined ? undefined : createDerivativesQueryReadServices(input)
   configuredServices = services
+  configuredSourceRefresh = input?.sourceRefresh
   configuredReadPort = services === undefined ? undefined : Object.freeze({ funding: services.funding })
 }
 
@@ -160,5 +172,8 @@ export const derivativesReadPorts: DerivativesReadPorts = Object.freeze({
       }
       return port.queryFuturesCrowdingSnapshot(input)
     }
-  })
+  }),
+  get sourceRefresh() {
+    return configuredSourceRefresh
+  }
 })

@@ -41,6 +41,19 @@ export function configureEventWatchCalendarBackend(
 const calendarReadPort = createCalendarReadPort()
 let boundRefreshNow: ((input: Readonly<{ timeoutMs: number }>) => Promise<unknown>) | undefined
 
+/** 源档案/开关变化后由 data-sources 经读口转给日历运行时的三个动作。 */
+export type EventWatchSourceWatchPort = Readonly<{
+  refreshSourceToggles: () => void
+  onSourceEnabledChanged: (sourceId: string) => void
+  syncCalendarSchedules: () => Promise<void>
+}>
+
+let boundSourceWatch: EventWatchSourceWatchPort | undefined
+
+export function configureEventWatchSourceWatchPort(port: EventWatchSourceWatchPort | undefined): void {
+  boundSourceWatch = port
+}
+
 /** 装配根绑定标准表市值日历月读口；传 `undefined` 只供用例清理。 */
 export function configureEventWatchReadPorts(
   input: Readonly<{
@@ -72,5 +85,10 @@ export const eventWatchReadPorts = Object.freeze({
         : boundRefreshNow(input)
   }),
   /** 政策路径（macro-research）与事件解读共用日历库，经此句柄取同一份存储。 */
-  calendarBackend: () => boundCalendarBackend
+  calendarBackend: () => boundCalendarBackend,
+  sourceWatch: Object.freeze({
+    refreshSourceToggles: () => boundSourceWatch?.refreshSourceToggles(),
+    onSourceEnabledChanged: (sourceId: string) => boundSourceWatch?.onSourceEnabledChanged(sourceId),
+    syncCalendarSchedules: () => boundSourceWatch?.syncCalendarSchedules() ?? Promise.resolve()
+  })
 })

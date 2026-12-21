@@ -173,7 +173,6 @@ export {
   buildCapitalSnapshot,
   capitalSnapshotDomains,
   capitalSnapshotReadCapabilities,
-  configureFundsLedgerRuntime,
   fundsLedgerRuntimeConfigured,
   type CapitalSnapshotReadPorts,
   type FundsLedgerRuntimePorts

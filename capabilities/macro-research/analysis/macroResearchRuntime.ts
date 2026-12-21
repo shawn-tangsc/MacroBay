@@ -26,7 +26,8 @@ import {
   setMacroResearchMarketSnapshotQuery,
   setMacroResearchPolicyPathQuery,
   setMacroResearchPolicyPathQueryReader,
-  setMacroResearchRatesSnapshotQuery
+  setMacroResearchRatesSnapshotQuery,
+  configureMacroResearchSourceWatchPort
 } from '../public-query/macroResearchReadPorts'
 import { setMacroRatesSnapshotToolReader } from '../tools/macroRatesSnapshotTool'
 import { recordDragonHallEntry } from './dragonHallEntry'
@@ -89,6 +90,7 @@ export function installMacroResearchRuntime(
     disposed = true
     configuredPolicyPathRuntime = undefined
     configuredDragonHallWriter = undefined
+    configureMacroResearchSourceWatchPort(undefined)
     disposeRuntime?.()
     disposeRuntime = undefined
   }
@@ -114,6 +116,7 @@ function buildMacroResearchRuntime(ports: MacroResearchRuntimePlatformPorts): ()
     queryMacroMarketSnapshot?: () => unknown
   }>>('market-watch')
   const backend = eventWatch?.calendarBackend?.()
+  configureMacroResearchSourceWatchPort(undefined)
   const listMetricEvents = () =>
     (intelligence?.listMetricEvents?.() ?? []) as unknown as MetricIntelligenceEvent[]
   const macroMarketStore = marketWatchMacroMarket()?.store
@@ -177,10 +180,17 @@ function buildMacroResearchRuntime(ports: MacroResearchRuntimePlatformPorts): ()
     isEnabled: isPolicyPathEnabled
   })
   configuredPolicyPathRuntime = policyPathRuntime
+  configureMacroResearchSourceWatchPort({
+    onSourceEnabledChanged: (sourceId) => {
+      if (sourceId === 'policy-path-market') void macroResearchSyncPolicyPathSchedules()
+    },
+    syncPolicyPathSchedules: macroResearchSyncPolicyPathSchedules
+  })
   policyPathRuntime.start()
 
   return () => {
     configuredPolicyPathRuntime = undefined
     configuredDragonHallWriter = undefined
+    configureMacroResearchSourceWatchPort(undefined)
   }
 }

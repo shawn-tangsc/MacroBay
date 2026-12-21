@@ -9,17 +9,13 @@ import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { webSearchHooksOf } from '@platform/ai/web-search'
-import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { getIntelligenceModule } from './intelligence/intelligenceModule'
-import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from '../catalogs/analysisRunIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { currentCapabilityQueryDispatch } from '@platform/ai/analysis-run/query/capabilityQueryDispatch'
 import { currentPlatformAnalysisRuntime } from '@platform/desktop/main/analysisRuntimeAssembly'
 
-import { sentimentOnSourceEnabledChanged, sentimentOptionSkewProbe } from '@capabilities/sentiment'
-import { eventWatchOnSourceEnabledChanged, eventWatchReadPorts, eventWatchRefreshSourceToggles, eventWatchSyncCalendarSchedules } from '@capabilities/event-watch'
-import { macroResearchSyncPolicyPathSchedules } from '@capabilities/macro-research'
+import { eventWatchReadPorts } from '@capabilities/event-watch'
 
 /**
  * 产品启动依赖 = 宿主注入面 + 产品自己的会话端口 + **平台的智能体会话契约**。
@@ -75,14 +71,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...(deps.getNetworkSettings
       ? { createPlatformWebSocket: () => createPlatformWebSocketFactory({ getNetworkSettings: deps.getNetworkSettings! }) }
       : {}),
-    ...(deps.onSettingsCommitted ? { onSettingsCommitted: deps.onSettingsCommitted } : {}), onCalendarEnabledChanged: () => { void eventWatchSyncCalendarSchedules() },
-    // 读者一拨开关：期权偏斜、日历/宏观作业按各自能力的回调重排期；
-    // 通用采集作业与宏观市场、DXY、Nasdaq 100 那几条不由这里管：它们的闸是服务里的同一处。
-    onSourceEnabledChanged: (sourceId) => {
-      sentimentOnSourceEnabledChanged(sourceId)
-      eventWatchOnSourceEnabledChanged(sourceId)
-      if (sourceId === 'policy-path-market') void macroResearchSyncPolicyPathSchedules()
-    },
+    ...(deps.onSettingsCommitted ? { onSettingsCommitted: deps.onSettingsCommitted } : {}),
     ...(deps.capturePoster === undefined ? {} : { capturePoster: deps.capturePoster })
   })
   deps.registerProductDisposer?.(async () => {
@@ -91,25 +80,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     intelligenceModule.marketAnalysisRuntime.dispose()
   })
 
-  configureDataSourcesServicePorts({
-    sourcesService: intelligenceModule.sourcesService,
-    translationService: intelligenceModule.translationService,
-    retryItemAssessment: (input) => getIntelligenceService(intelligenceModule).retryItemAssessment(input),
-    crossAssetProfiles: intelligenceModule.crossAssetProfiles,
-    sourceCredentials: intelligenceModule.sourceCredentials,
-    requestGovernanceQueue: intelligenceModule.requestGovernanceQueue,
-    onProfilesChanged: async () => {
-      eventWatchRefreshSourceToggles()
-      await eventWatchSyncCalendarSchedules()
-      await macroResearchSyncPolicyPathSchedules()
-    }
-  })
-  // 统一期权偏斜运行时（sentiment configure）的连接探针接给「数据源 → Deribit 期权 → 测试连接」。
-  intelligenceModule.sourcesService.setSourceConnectionProbe('deribit-options', async () => {
-    const probe = sentimentOptionSkewProbe()
-    const outcome = probe === undefined ? undefined : await probe()
-    return { ok: outcome?.state === 'available' }
-  })
   if (currentPlatformAnalysisRuntime() === undefined) registerMarketAnalysisIpc(register, intelligenceModule.marketAnalysisRuntime.repository, {
     // The same two queries the analysis macro route reads, so an event's context matches it.
     queryMacroEconomicCalendarMonth: (input) => eventWatchReadPorts.queryMacroEconomicCalendarMonth(input as never),

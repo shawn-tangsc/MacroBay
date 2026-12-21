@@ -46,6 +46,15 @@ import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
 import { configureSourceServices, sourceServices } from './sourceServices'
 import { registerIntelligenceDataChangedEvents } from './registerIntelligenceDataChanged'
 import { intelligenceDataChangedTarget } from '../jobs/dataChangedJobMap'
+import { registerDataSourceSourceJobs } from '../jobs/registerDataSourceJobs'
+import {
+  createDeferredSourcesService,
+  createDeferredTranslationService,
+  notifyCalendarEnabledChanged,
+  notifyProfilesChanged,
+  notifySourceEnabledChanged,
+  retryItemAssessmentReader
+} from './sourceRuntimeReadPorts'
 
 /**
  * data-sources 的运行时配置出口（§4.1.17 / §4.1.19 / §4.1.20.6，`runtime.configure` 指向本函数）。
@@ -133,6 +142,10 @@ let registeredSourcesIpc = false
 let registeredTranslationIpc = false
 let registeredCellEnabledIpc = false
 let registeredSyncRunIpc = false
+let registeredSourceJobs = false
+let sourceServiceBridge: IntelligenceSourcesIpcService | undefined
+let translationServiceBridge: IntelligenceTranslationIpcService | undefined
+let retryItemAssessmentBridge: ((input: Readonly<{ itemId: string }>) => Promise<Readonly<Record<string, unknown>>>) | undefined
 let cellEnabledStore: CellEnabledStore | undefined
 let syncAuditStore: SyncAuditStore | undefined
 let syncAuditDataDir: string | undefined
@@ -229,9 +242,15 @@ function closeSyncAuditStore(expected?: SyncAuditStore): void {
  * 审计库没建成时原样返回，不改变调用方的注册行为。
  */
 export function withDataSourcesSyncAudit(register: ProductIpcRegistrar): ProductIpcRegistrar {
-  ensureSyncAuditStore(lastDataDir)
-  const store = syncAuditStore
-  return store === undefined ? register : withSyncAudit(register, store)
+  const dataDir = lastDataDir
+  if (dataDir === undefined) return register
+  const store = ensureSyncAuditStore(dataDir)
+  if (store !== undefined) return withSyncAudit(register, store)
+  return withSyncAudit(register, {
+    append(entry) {
+      ensureSyncAuditStore(dataDir)?.append(entry)
+    }
+  })
 }
 
 function registerDataSourcesIpc(): void {
@@ -242,17 +261,18 @@ function registerDataSourcesIpc(): void {
     registerCellEnabledIpc(lastPlatform.productId, lastPlatform.register, cellEnabledStore)
     registeredCellEnabledIpc = true
   }
-  if (configuredServicePorts.sourcesService !== undefined && !registeredSourcesIpc) {
-    registerIntelligenceSourcesIpc(lastPlatform.productId, auditedRegister, configuredServicePorts.sourcesService, {
-      ...(configuredServicePorts.onProfilesChanged === undefined
-        ? {}
-        : { onProfilesChanged: configuredServicePorts.onProfilesChanged })
+  const sourcesService = configuredServicePorts.sourcesService ?? sourceServiceBridge
+  if (sourcesService !== undefined && !registeredSourcesIpc) {
+    const lookup = () => lastCapabilityReadPorts
+    registerIntelligenceSourcesIpc(lastPlatform.productId, auditedRegister, sourcesService, {
+      onProfilesChanged: configuredServicePorts.onProfilesChanged ?? (() => notifyProfilesChanged(lookup))
     })
     registeredSourcesIpc = true
   }
-  if (configuredServicePorts.translationService !== undefined && !registeredTranslationIpc) {
+  const translationService = configuredServicePorts.translationService ?? translationServiceBridge
+  if (translationService !== undefined && !registeredTranslationIpc) {
     registerIntelligenceTranslationIpc(lastPlatform.productId, lastPlatform.register, {
-      translationService: configuredServicePorts.translationService
+      translationService
     })
     registeredTranslationIpc = true
   }
@@ -311,6 +331,8 @@ function refreshDataSourcesReadPorts(): void {
 /** 供子鼠/market-watch 经 `ports.readPorts.get('data-sources')` 读取的统一读口（属性取实时值）。 */
 export const dataSourcesReadPorts: DataSourcesReadPorts = Object.freeze({
   get crossAssetProfiles() {
+    const shared = lastCapabilityReadPorts?.get<{ sourceProfileStore?: Pick<SourceProfileStore, 'getProfile' | 'resolveProfile'> }>('intelligence')?.sourceProfileStore
+    if (configuredServicePorts.crossAssetProfiles === undefined && shared !== undefined) return shared
     if (configuredReadPorts === undefined) throw new Error('data-sources: read-ports-not-configured')
     return configuredReadPorts.crossAssetProfiles
   },
@@ -326,9 +348,15 @@ export const dataSourcesReadPorts: DataSourcesReadPorts = Object.freeze({
 
 function syncDataSourcesToolPorts(): void {
   setDataSourcesToolPorts({
-    ...(configuredServicePorts.sourcesService === undefined ? {} : { sourcesService: configuredServicePorts.sourcesService }),
-    ...(configuredServicePorts.translationService === undefined ? {} : { translationService: configuredServicePorts.translationService }),
-    ...(configuredServicePorts.retryItemAssessment === undefined ? {} : { retryItemAssessment: configuredServicePorts.retryItemAssessment }),
+    ...((configuredServicePorts.sourcesService ?? sourceServiceBridge) === undefined
+      ? {}
+      : { sourcesService: configuredServicePorts.sourcesService ?? sourceServiceBridge }),
+    ...((configuredServicePorts.translationService ?? translationServiceBridge) === undefined
+      ? {}
+      : { translationService: configuredServicePorts.translationService ?? translationServiceBridge }),
+    ...((configuredServicePorts.retryItemAssessment ?? retryItemAssessmentBridge) === undefined
+      ? {}
+      : { retryItemAssessment: configuredServicePorts.retryItemAssessment ?? retryItemAssessmentBridge }),
     ...(configuredServicePorts.audit === undefined ? {} : { audit: configuredServicePorts.audit }),
     ...(lastDataDir === undefined ? {} : { dataDir: lastDataDir })
   })
@@ -340,6 +368,18 @@ export function configureDataSourcesServicePorts(ports: DataSourcesServicePorts 
   syncDataSourcesToolPorts()
   registerDataSourcesIpc()
   refreshDataSourcesReadPorts()
+}
+
+function registerSourceJobs(ports: DataSourcesRuntimePorts): void {
+  if (registeredSourceJobs || ports.jobRuntime === undefined || ports.dataDir === undefined) return
+  registerDataSourceSourceJobs({
+    productId: ports.productId,
+    dataDir: ports.dataDir,
+    archiveBaseDir: join(ports.dataDir, 'intelligence-archive'),
+    jobRuntime: ports.jobRuntime,
+    lookup: () => lastCapabilityReadPorts
+  })
+  registeredSourceJobs = true
 }
 
 /** 平台自动装配按统一 `CapabilityRuntimePorts` 调用；传 `undefined` 只供用例清理。 */
@@ -354,6 +394,10 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     registeredSourcesIpc = false
     registeredTranslationIpc = false
     registeredCellEnabledIpc = false
+    registeredSourceJobs = false
+    sourceServiceBridge = undefined
+    translationServiceBridge = undefined
+    retryItemAssessmentBridge = undefined
     cellEnabledStore = undefined
     closeSyncAuditStore()
     lastReaders = undefined
@@ -372,6 +416,15 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
   if (ports.jobRuntime !== undefined) lastJobRuntime = ports.jobRuntime
   if (ports.readPorts !== undefined) lastCapabilityReadPorts = ports.readPorts
   if (ports.analysisRepository !== undefined) lastAnalysisRepository = ports.analysisRepository
+  if (ports.readPorts !== undefined) {
+    const lookup = () => lastCapabilityReadPorts
+    sourceServiceBridge = createDeferredSourcesService(lookup, {
+      onSourceEnabledChanged: (sourceId) => notifySourceEnabledChanged(lookup, sourceId),
+      onCalendarEnabledChanged: () => notifyCalendarEnabledChanged(lookup)
+    })
+    translationServiceBridge = createDeferredTranslationService(lookup)
+    retryItemAssessmentBridge = retryItemAssessmentReader(lookup)
+  }
   syncDataSourcesToolPorts()
   ensureSourceRegistry(ports)
   const calendarOfficialFeeds = calendarOfficialFeedsOf(ports)
@@ -414,6 +467,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     lastPlatform = { productId: ports.productId, register: ports.ipc.register }
     registerDataSourcesIpc()
   }
+  registerSourceJobs(ports)
   // 采集写了库 → intelligence.dataChanged 的运行终态发射器：能力自己挂到平台扇出上（幂等）。
   registerIntelligenceDataChangedEvents(ports.productId, { resolveTarget: intelligenceDataChangedTarget })
   configuredRuntime = Object.freeze({
