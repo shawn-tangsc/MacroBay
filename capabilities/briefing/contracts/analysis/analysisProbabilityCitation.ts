@@ -1,5 +1,3 @@
-import type { AnalysisConclusion } from '@capabilities/briefing/browser'
-import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '@capabilities/briefing/browser'
 import {
   policyProbabilityDefect as platformPolicyProbabilityDefect,
   untracedProsePercentageDefect as platformUntracedProsePercentageDefect,
@@ -8,9 +6,11 @@ import {
   type ProseBearingOutput as PlatformProseBearingOutput
 } from '@platform/ai/analysis-run/validation/probabilityCitation'
 
+import { MARKET_ANALYSIS_POLICY_PATH_METRICS, type AnalysisConclusion } from './marketAnalysisContracts'
+
 /**
- * How a conclusion cites policy probabilities: the platform owns the reading, this module
- * injects the market metric and the defect codes recorded in `failure_detail_code`.
+ * How a conclusion cites policy probabilities: the platform owns the reading, briefing injects
+ * the market metric and the defect codes recorded in `failure_detail_code`.
  */
 export const analysisProbabilityDefects = Object.freeze({
   absent: 'policy-probability-absent',

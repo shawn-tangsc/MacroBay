@@ -27,6 +27,7 @@ export * from './contracts/dailyBriefing/periodId'
 export * from './contracts/analysis/marketAnalysisContracts'
 export * from './contracts/analysis/analysisKinds'
 export * from './contracts/analysis/analysisReaderVisibleText'
+export * from './contracts/analysis/analysisProbabilityCitation'
 export * from './contracts/analysis/analystSharedWriting'
 export * from './contracts/analysis/marketAnalysisWorkRecord'
 export * from './contracts/analysis/newsInterpretationContracts'
@@ -124,7 +125,6 @@ export * from './read/dayClosePercentile'
 export * from './read/dailyBriefBackfill'
 
 export * from './contracts/briefingIdentity'
-export * from './contracts/briefingIpcMethods'
 export * from './contracts/briefingIpcMethods'
 export { briefingNotificationCopy } from './i18n/briefingNotificationCopy'
 
@@ -267,4 +267,3 @@ export type {
   AnalysisConclusionSendInput,
   AnalysisConclusionSendReceipt
 } from './notifications/analysisConclusionManualSend'
-export * from './entry/configureBriefingRuntime'
