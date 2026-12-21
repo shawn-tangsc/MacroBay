@@ -3,7 +3,9 @@
  * 只消费生成清单 `capabilityAssembly` 与 `capabilityReadPorts`，不静态 import 能力或产品。
  */
 import { capabilityAssembly } from '@capabilities/generated/capabilityAssembly'
+import { capabilityJobs } from '@capabilities/generated/capabilityJobs'
 import { capabilityReadPorts } from '@capabilities/generated/capabilityReadPorts'
+import { registerDeclaredCapabilityJobs, type JobRuntime } from '@platform/jobs'
 import type { CapabilityAssemblyEntry, CapabilityReadPortsEntry } from '@platform/capability-registry/assembly'
 
 export type CapabilityRuntimeLifecycle = Readonly<{
@@ -153,15 +155,26 @@ export async function runCapabilityAssembly(input: Readonly<{
   enabledCapabilities: readonly string[]
   ports?: Omit<CapabilityRuntimePorts, 'readPorts'>
   legacyConfigureRuntime?: () => void | Promise<void>
-}>): Promise<CapabilityRuntimeLifecycle> {
-  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities)
+  serviceRoutes?: readonly string[]
+  jobRuntime?: JobRuntime
+  productId?: string
+}>): Promise<void> {
+  const failures = capabilityAssemblyRuntime.validate(input.enabledCapabilities, input.serviceRoutes)
   if (failures.length > 0) {
     throw new Error(`capability-assembly-invalid:${failures.map((failure) => JSON.stringify(failure)).join(',')}`)
   }
   if (input.legacyConfigureRuntime !== undefined) {
     await input.legacyConfigureRuntime()
-    return
+  } else {
+    if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
+    await capabilityAssemblyRuntime.configure(input.enabledCapabilities, input.ports, input.serviceRoutes)
   }
-  if (input.ports === undefined) throw new Error('capability-assembly-ports-required')
-  await capabilityAssemblyRuntime.configure(input.enabledCapabilities, input.ports)
+  if (input.jobRuntime !== undefined) {
+    const commonCapabilities = capabilityAssembly
+      .filter((entry) => 'kind' in entry && entry.kind === 'common')
+      .map((entry) => entry.capabilityId)
+    await registerDeclaredCapabilityJobs(input.jobRuntime, capabilityJobs, [...input.enabledCapabilities, ...commonCapabilities], {
+      ...(input.productId === undefined ? {} : { productId: input.productId })
+    })
+  }
 }

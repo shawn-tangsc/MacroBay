@@ -714,6 +714,8 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       registerProductServices: async () => runCapabilityAssembly({
         enabledCapabilities: productManifests.flatMap((manifest) => manifest.capabilities ?? []),
         serviceRoutes: productManifests.flatMap((manifest) => (manifest.serviceRoutes ?? []).map((route) => route.method)),
+        jobRuntime,
+        ...(productManifests[0] === undefined ? {} : { productId: productManifests[0].id }),
         legacyConfigureRuntime: () => options.registerProductServices?.({
               register: productIpcRegistry.register,
               jobRuntime,
