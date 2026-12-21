@@ -52,6 +52,15 @@
 `marketWatchReadPorts` 作为本包 `readPorts` 导出，供别的能力 `ports.readPorts.get('market-watch')`。
 产品旧读口接线暂经 `configureMarketWatchAnalysisPorts` 过渡，统一装配切走后删除。
 
+- **IPC 自注册**：`configureMarketWatchRuntime` 收到 `ports.ipc` 时经 `ports.ipc.register` 注册
+  manifest 声明的 11 条通道（8 条 cross-asset + 宏观市场快照 + 看板来源状态 + 背离公开查询）。
+  cross-asset runtime/query/configuration 由 `wireCrossAsset` 晚绑定登记，handler 每次调用现取；
+  若同一产品已由 configure 注册，旧 `wireCrossAsset` 不再重复注册 cross-asset 通道。
+- **保留期目标**：`marketWatchReadPorts.retentionStores()` 晚取 `{ macroStore?, crossAssetStore?,
+  skipReasons }`；`wireCrossAsset` 建好 store 后登记。`crossAssetStore` 打不开时
+  `skipReasons.crossAsset = 'cross-asset-store-unavailable'`（`macro` 缺席记 `store-unavailable`），
+  调用方在 `retain-market-history` 作业执行/启动时调用，不在 configure 时求值。
+
 crossAsset 装配的统一端口入口是 `wireCrossAssetFromRuntimePorts`（平台字段取
 `CapabilityRuntimePorts`）；产品 bootstrap 目前仍调旧的 `wireCrossAsset` 过渡壳。源档案、凭据与
 请求治理队列经 `readPorts.get('data-sources')` 取（data-sources 读口提供 `crossAssetProfiles`、

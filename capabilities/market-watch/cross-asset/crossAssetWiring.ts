@@ -36,6 +36,8 @@ import { attachMarketStateSignals } from '@capabilities/market-watch'
 import { notifySourceRefusal } from '@capabilities/market-watch'
 import { createSourceRefusalRegistry } from '@capabilities/market-watch/browser'
 import type { SourceProfileStore } from '@capabilities/data-sources'
+import { configureMarketWatchCrossAssetIpcState, marketWatchIpcConfiguredFor } from '../ipc/marketWatchIpcRuntime'
+import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
 
 /**
  * 跨资产装配用的产品端口（结构类型）：产品侧 `IntelligenceModule` / `ProductBootstrapDependencies`
@@ -228,7 +230,19 @@ export function wireCrossAsset(input: Readonly<{
     // 确认不了的那条从这里留痕，不走 console（主进程 stdout 不进 app.log）。
     log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) })
   }) : undefined
-  registerCrossAssetIpc(input.register, { productId: input.productId, now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
+  if (!marketWatchIpcConfiguredFor(input.productId)) {
+    registerCrossAssetIpc(input.register, { productId: input.productId, now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
+  }
+  configureMarketWatchCrossAssetIpcState({
+    ...(crossAssetRuntime === undefined ? {} : { runtime: crossAssetRuntime }),
+    ...(crossAssetQuery === undefined ? {} : { query: crossAssetQuery }),
+    configuration: crossAssetConfiguration,
+    now: Date.now
+  })
+  configureMarketWatchRetentionStores({
+    macroStore: input.intelligenceModule.macroMarket.store,
+    ...(crossAssetStore === undefined ? {} : { crossAssetStore })
+  })
   // One cross-asset source, two readers with two shapes: the analysis context reads through the
   // public query method, which validates with the renderer's own parser, while the prediction
   // verifier takes the raw synchronous query and parses the snapshot itself. Handing the async

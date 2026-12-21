@@ -8,9 +8,13 @@ import {
   type CrossAssetFailureReason
 } from './crossAssetFailureReason'
 import type { MarketDivergenceResult } from '../contracts/marketDivergence'
+import { divergenceUnavailable } from '../contracts/marketDivergence'
 import { queryMarketDivergenceAsync, type DivergenceLegReader } from '../divergence/marketDivergenceQuery'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import { configuredMarketWatchReads } from '../analysis/marketStateSnapshot'
+import { queryMarketDivergenceFromReadPorts } from './divergenceReadPortQuery'
+import { configuredMarketWatchReadPortLookup } from './marketWatchReadRuntime'
+import { marketWatchRetentionStores } from './marketWatchRetentionPorts'
 
 /**
  * market-watch 的公开读口（§4.1.19 ①）：跨资产快照、背离、美元/黄金宏观市场快照、看板来源状态。
@@ -62,7 +66,9 @@ export const marketWatchReadPorts = Object.freeze({
   getCrossAssetQueryFailure,
   queryMarketDivergence,
   queryMacroMarketSnapshot,
-  dashboardFeedStatus
+  dashboardFeedStatus,
+  /** 保留期目标（`retain-market-history` 作业晚取）：调用时才读当前已登记的 store 与缺站原因。 */
+  retentionStores: marketWatchRetentionStores
 })
 
 /**
@@ -70,9 +76,12 @@ export const marketWatchReadPorts = Object.freeze({
  */
 export async function queryMarketDivergence(input: Readonly<{
   asOf: string
-  read: DivergenceLegReader
+  read?: DivergenceLegReader
 }>): Promise<MarketDivergenceResult> {
-  return queryMarketDivergenceAsync(input)
+  if (input.read !== undefined) return queryMarketDivergenceAsync({ asOf: input.asOf, read: input.read })
+  const lookup = configuredMarketWatchReadPortLookup()
+  if (lookup === undefined) return divergenceUnavailable('all-legs-missing')
+  return queryMarketDivergenceFromReadPorts(lookup, { asOf: input.asOf })
 }
 
 export function queryMacroMarketSnapshot(): MacroMarketSnapshot | undefined {

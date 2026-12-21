@@ -31,6 +31,10 @@ import { crossAssetCaveatsOf } from '../public-query/crossAssetDomainCaveats'
 import { projectCrossAsset } from '../public-query/crossAssetFactProjection'
 import { pushDivergenceFacts } from '../public-query/divergenceFactProjection'
 import { projectMacroMarket } from './marketStateMacroMarketProjection'
+import { registerMarketWatchIpcHandlers, resetMarketWatchIpcRegistration } from '../ipc/marketWatchIpcRuntime'
+import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
+import { configureMarketWatchReadPortLookup } from '../public-query/marketWatchReadRuntime'
+import { configureMarketWatchRetentionStores } from '../public-query/marketWatchRetentionPorts'
 
 /**
  * 市场状态快照的读口装配（§4.1.14 裁定 C：本能力 + dependsOn 公开入口）。
@@ -74,9 +78,12 @@ export type EventWatchCalendarReadPort = Readonly<{
 
 /** 平台统一 `CapabilityRuntimePorts` 的窄口（本能力实际用到的字段）。 */
 export type MarketStatePlatformPorts = Readonly<{
+  productId?: CapabilityRuntimePorts['productId']
   now: CapabilityRuntimePorts['now']
+  newId?: CapabilityRuntimePorts['newId']
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
+  ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
   log?: CapabilityRuntimePorts['log']
 }>
 
@@ -101,12 +108,17 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
   if (ports === undefined) {
     configuredPlatformRuntime = undefined
     configuredRuntime = undefined
+    configureMarketWatchReadPortLookup(undefined)
+    configureMarketWatchRetentionStores(undefined)
+    resetMarketWatchIpcRegistration()
     return
   }
+  const newId = ports.newId
   configuredPlatformRuntime = {
     now: ports.now,
-    // CapabilityRuntimePorts 目前没有 newId/idFactory；先由能力自生，等平台端口补 newId 后改取。
-    idFactory: () => `mi-es-${globalThis.crypto.randomUUID()}`,
+    idFactory: newId === undefined
+      ? () => `mi-es-${globalThis.crypto.randomUUID()}`
+      : () => `mi-es-${newId()}`,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     policyVersion: MARKET_WATCH_ANALYSIS_POLICY_VERSION,
     reads: {
@@ -115,6 +127,15 @@ export function configureMarketWatchRuntime(ports: MarketStatePlatformPorts | un
       queryMacroMarketSnapshot: () => undefined,
       queryMarketCalendarMonth: calendarReadOf(ports)
     }
+  }
+  configureMarketWatchReadPortLookup(ports.readPorts)
+  if (ports.ipc !== undefined) {
+    registerMarketWatchIpcHandlers({
+      register: ports.ipc.register,
+      productId: ports.productId ?? MARKET_WATCH_PRODUCT_ID,
+      reads: () => configuredMarketWatchReads(),
+      ...(ports.readPorts === undefined ? {} : { readPorts: ports.readPorts })
+    })
   }
 }
 
