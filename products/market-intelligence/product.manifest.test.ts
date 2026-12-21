@@ -108,9 +108,6 @@ describe('market-intelligence product manifest', () => {
 
   it('allows only the approved read-only IPC clients in page composition and keeps portal components isolated', () => {
     const page = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/index.tsx'), 'utf8')
-    const portal = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/AgentPortal.tsx'), 'utf8')
-    const model = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/agentPortalModel.ts'), 'utf8')
-    const portalSources = [portal, model].join('\n')
     // The page composes these injected read-only clients and nothing else; each is named here so
     // another one cannot slip in without this list changing.
     // 页面现已不再 import 任何 `shared/ipc/*` 路径：格级启用客户端也改从
@@ -123,7 +120,7 @@ describe('market-intelligence product manifest', () => {
     // （信用利差 / 美元供给），读口自带 available / unavailable + 理由码，渲染层不补 0、不插值。
     const approvedClients: string[] = []
 
-    expect(page).toContain('AgentPortal')
+    expect(page).not.toContain('AgentPortal')
     const imports = [...page.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1])
     expect(imports.filter(path => /ipc\//.test(path))).toEqual(approvedClients)
     expect(imports).toContain('@capabilities/market-watch/ui')
@@ -132,7 +129,6 @@ describe('market-intelligence product manifest', () => {
       .filter(line => !approvedClients.some((client, index) => line.includes(client) || line.includes(approvedNames[index]!)))
       .join('\n')
     expect(withoutApprovedClients).not.toMatch(/intelligenceSourcesClient|window\.platform|service\/|\/service|ipc\/|node:|\bfetch\(|axios|WebSocket|require\s*\(/)
-    expect(portalSources).not.toMatch(/intelligenceSourcesClient|window\.platform|service\/|\/service|ipc\/|\bfetch\(|axios|WebSocket/)
   })
 })
 

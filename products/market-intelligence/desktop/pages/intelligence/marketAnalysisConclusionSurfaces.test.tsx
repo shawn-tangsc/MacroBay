@@ -12,10 +12,22 @@ import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
 import { detailTriggerNow } from './analysisDetailTrigger'
-import { TimelinePanel } from './TimelinePanel'
 import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
 import { selectLatestPublishedEntry } from '@capabilities/briefing/browser'
 import { parseConclusionDirection } from '@capabilities/briefing/ui'
+
+/** 旧 TimelinePanel 只是 MarketAnalysisTimeline 的薄包装；测试继续走同一个列表组件。 */
+function TimelinePanel(props: {
+  text: React.ComponentProps<typeof MarketAnalysisTimeline>['text']
+  timeline: UseMarketAnalysisTimelineResult
+  onOpenChange: (entry: Parameters<NonNullable<React.ComponentProps<typeof MarketAnalysisTimeline>['onSelect']>>[0] | undefined) => void
+}): React.ReactElement {
+  return createElement(MarketAnalysisTimeline, {
+    text: props.text,
+    timeline: props.timeline,
+    onSelect: entry => { props.onOpenChange(entry); void props.timeline.select(entry) }
+  })
+}
 
 const asOf = '2026-09-28T00:00:00.000Z'
 const portal = productText['zh-CN'].pages.intelligence.portal

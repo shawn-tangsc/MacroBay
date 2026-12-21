@@ -9,9 +9,6 @@ import { intelligenceSentimentOptionsCardClient } from '@capabilities/sentiment/
 import { intelligenceFundingRateHistoryClient, intelligenceOpenInterestClient } from '@capabilities/derivatives/ui'
 import { collectCapitalConditionsSources, intelligenceCapitalConditionsClient } from '@capabilities/funds-ledger/ui'
 import { runCapitalConditionsSourceNow } from '../../features/industry/capital-conditions/runCapitalConditionsSourceNow'
-import { AgentPortal } from './AgentPortal'
-import { useCryptoActivation } from './useCryptoActivation'
-import { marketIntelligenceAgents } from './agentPortalModel'
 import { cellEnabledClient } from '@capabilities/data-sources/ui'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { DailyBriefingPage } from '@capabilities/briefing/ui'
@@ -91,7 +88,6 @@ function IntelligencePageBody(): React.ReactElement {
   const language = useShellLanguage()
   const text = productText[language].pages.intelligence.portal
   const now = useCallback(() => new Date(), [])
-  const { activation, sourceCounts, retry: retryActivation } = useCryptoActivation()
   /** 设置中心（settings-hub）的打开请求：入口在别的视图里，抽屉挂在看板这一层。 */
   const [settingsHubRequest, setSettingsHubRequest] = useState(0)
   const [settingsHubEntry, setSettingsHubEntry] = useState<SettingsHubEntryId>('sources')
@@ -114,22 +110,12 @@ function IntelligencePageBody(): React.ReactElement {
     // 只订阅一次：处理器只调 setState，不读 props/state 快照。
   }, [])
   /**
-   * 打开「情报」直接落在看板。
-   * 用户 2026-11-06：智能体选择页先留着不删，多智能体方案未定前不改结构，只改默认落点。
-   * 用户 2026-11-09：看板页头那颗「返回 Agent」整个去掉——那个说法已经不存在——**选择页仍留着，
-   * 但暂时没有入口**。所以 `'portal'` 这一档现在没有任何调用点能落到；它不是死代码，等用户想好
-   * 多智能体的入口怎么给，再决定是恢复一个入口还是把这一屏下线。别当成无主代码清掉。
+   * 打开「情报」直接落在看板。旧智能体选择页已按用户 2026-12-21 指示删除；
+   * 无数据/未启用态由看板自己的状态面承担，不再有 portal 分支。
    */
-  const [activeView, setActiveView] = useState<'portal' | 'dashboard' | 'briefing'>('dashboard')
+  const [activeView, setActiveView] = useState<'dashboard' | 'briefing'>('dashboard')
   /** 时间轴那一行点进来时要打开的那一期（不指定＝今天那一期）。 */
   const [briefingInitialEdition, setBriefingInitialEdition] = useState<Readonly<{ editionDate: string; periodId: string }> | undefined>(undefined)
-  const openCryptoPrimary = (): void => {
-    setActiveView('dashboard')
-  }
-  /** 门户/看板「配置来源」：**新抽屉**，预设看板筛选（旧看板抽屉入口一并收口）。 */
-  const openCryptoSources = (): void => {
-    openSettingsHub('sources')
-  }
   /**
    * 打开日历抽屉的**唯一入口**（旧日历页已删，日历只剩这一扇抽屉）。
    *
@@ -182,7 +168,7 @@ function IntelligencePageBody(): React.ReactElement {
           onOpenSettings={() => openSettingsHub('module:briefing')}
         />
         </ErrorBoundary>
-      ) : activeView === 'dashboard' ? (
+      ) : (
         <ErrorBoundary scope="intelligence-dashboard">
         <MarketAnalysisDashboardLayout
           onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
@@ -242,18 +228,6 @@ function IntelligencePageBody(): React.ReactElement {
           text={text.dashboard}
         />
         </MarketAnalysisDashboardLayout>
-        </ErrorBoundary>
-      ) : (
-        <ErrorBoundary scope="intelligence-portal">
-        <AgentPortal
-          activation={activation}
-          agents={marketIntelligenceAgents}
-          onOpenSources={openCryptoSources}
-          onPrimary={openCryptoPrimary}
-          onRetryActivation={retryActivation}
-          sourceCounts={sourceCounts}
-          text={text}
-        />
         </ErrorBoundary>
       )}
     </div>

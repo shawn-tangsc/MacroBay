@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { derivativesText } from '@capabilities/derivatives/ui'
@@ -105,11 +104,11 @@ describe('日报行在组件里', () => {
     const opened: unknown[] = []
     function Embedded(): React.ReactElement {
       const timeline = useMarketAnalysisTimeline({ text, onSelect: () => undefined })
-      return createElement(AnalysisDrawerTimeline, {
-        timeline, timelineText: text, onOpenDetail: () => undefined,
+      return createElement(MarketAnalysisTimeline, {
+        embedded: true, timeline, text,
+        onSelect: () => undefined,
         onOpenDailyBriefing: (edition) => opened.push(edition),
-        onOpenSettings: () => undefined, onOpenFailures: () => undefined,
-        text: { refreshAnalysis: text.refreshAnalysis, failureList: 'failureList', settings: text.settings, runTarget: text.runTarget }
+        onOpenSettings: () => undefined
       })
     }
     const container = document.createElement('div')

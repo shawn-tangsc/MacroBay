@@ -22,7 +22,6 @@ import {
 } from '@capabilities/sentiment/ui'
 import type { MacroMarketSnapshotView } from '@capabilities/market-watch/browser'
 import type { MacroEconomicCalendarEventView } from '@capabilities/event-watch/browser'
-import { AgentPortal } from './AgentPortal'
 import { CryptoIntelligenceDashboard as RawCryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/browser'
 import { resetDashboardCellEnabledCacheForTests } from './dashboardCellEnabled'
@@ -59,14 +58,12 @@ function portalCopyWithSentiment(locale: 'zh-CN' | 'en-US') {
     dashboard: dashboardCopyWithSentiment(locale)
   }
 }
-import { marketIntelligenceAgents } from './agentPortalModel'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellInstant, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
 import { derivativesText, projectDashboardPositioning, projectPositioningSourceRow } from '@capabilities/derivatives/ui'
 import { dashboardCellId } from './dashboardCellEnabled'
 
 const page = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/index.tsx'), 'utf8')
-const portal = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/AgentPortal.tsx'), 'utf8')
 const dashboard = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx'), 'utf8')
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
 /** 资金卡自己的样式（规则已随卡进包；页面样式表只管页面节奏与门户色板）。 */
@@ -127,7 +124,8 @@ describe('settings hub entries', () => {
   it('routes every product entry into settings-hub entries', () => {
     // S10：旧配置抽屉已删；页面只把入口映射到 settings-hub 的通用/模块入口。
     expect(page).toContain('openSettingsHub')
-    expect(page.match(/openSettingsHub\('sources'\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
+    // 旧智能体选择页删除后少了一处入口；页面余下三处来源配置入口都经 settings-hub。
+    expect(page.match(/openSettingsHub\('sources'\)/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
     expect(page).toContain("openSettingsHub('module:briefing')")
     expect(page).toContain("openSettingsHub('module:intelligence')")
     expect(page).not.toContain('openConfigDrawer')
@@ -580,7 +578,7 @@ describe('crypto intelligence dashboard', () => {
   })
 
   it('contains no IPC, service, network, AI, or chart path', () => {
-    const sources = [page, portal, dashboard].join('\n')
+    const sources = [page, dashboard].join('\n')
     // The injected read-only clients are the only IPC these files may name; every other line
     // still has to stay free of transport, service and network paths.
     /**
@@ -1048,8 +1046,8 @@ describe('crypto intelligence dashboard', () => {
     })))
     await flush()
 
-    // 用户 2026-11-09：那个说法已经不存在，按钮整个去掉。选择页仍留着（暂时没有入口），
-    // 所以这里钉的是「页头不提供离开看板的入口」，不是「那一屏不存在」。
+    // 用户 2026-11-09：那个说法已经不存在，按钮整个去掉。旧智能体选择页已于 2026-12-21 删除，
+    // 这里继续钉住「页头不提供离开看板的入口」。
     expect(container.querySelector('.mi-crypto-dashboard__back')).toBeNull()
     // 页头命令就是这两颗：多一颗（尤其那颗复活）就红，少了也不放过。
     const tools = container.querySelector<HTMLElement>('.mi-crypto-dashboard__tools')!
