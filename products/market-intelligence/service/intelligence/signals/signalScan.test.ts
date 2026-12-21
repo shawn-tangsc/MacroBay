@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import type { SignalWithWindow } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
 import { moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson } from '@products/market-intelligence/service/intelligence/signals/moduleSignalEvidence'
-import { planSignalScan } from './signalScan'
+import { planSignalScan } from './signalScanRunner'
 
 const asOf = '2026-11-06T10:30:00.000Z'
 const window: SignalWindow = { unit: 'buckets', amount: 1, bucketMs: 15 * 60_000, upperBoundMs: 15 * 60_000 }

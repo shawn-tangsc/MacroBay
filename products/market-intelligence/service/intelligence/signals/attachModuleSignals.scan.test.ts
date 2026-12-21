@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CapitalConditionsSnapshotResult } from '@capabilities/intelligence/browser'
 import { snapshotFromStablecoinSeries } from '@capabilities/funds-ledger/browser'
 import { attachModuleSignals } from './attachModuleSignals'
-import { planSignalScan } from './signalScan'
+import { planSignalScan } from './signalScanRunner'
 
 /**
  * 资金面（稳定币）真的接进了扫描。
