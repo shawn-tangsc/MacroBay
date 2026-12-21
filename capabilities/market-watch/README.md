@@ -144,6 +144,9 @@
 
 - `analysisSchedulePolicy.ts` — 分析时段槽（`asia`/`europe`/`us`）、触发键映射与每日宏观触发
   策略；作为读口闭包随包，产品分析编排本身仍留产品。
+- `traceabilityOwners.ts`（+ `traceabilityOwners.test.ts`）— 口径溯源的 owner 装配：把本能力与
+  data-sources 的策略常量、函数引用注册进平台 `configureTraceabilityOwners`，由 `index.ts` 导出
+  `registerTraceabilityOwners` 供装配期调用。
 
 ### `sources/` — 行情解析器
 

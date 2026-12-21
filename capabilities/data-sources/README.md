@@ -120,6 +120,8 @@ capabilities/data-sources/
 - profile/配置/运行时：`sourceProfileStore.ts`、`defaultSourceProfiles.ts`、`sourceProfileGuards.ts`、
   `sourceRuntimeConfig.ts`、`sourceConfigParserRegistry.ts`、`runtimeFingerprint.ts`、
   `keylessSourceDefaultsMigration.ts`、`sourceStartupRecoveryPolicies.ts`、`revisionResolver.ts`；
+- 源开关回调链：`sourceToggleChain.ts` — `chainSourceToggle` 把同一 `sourceId` 的多条启用回调按
+  登记顺序串起来（偏斜排期与日历开关缓存共用），避免后登记的覆盖先登记的；`index.ts` 导出；
 - 请求治理/健康：`sourceRequestGovernance.ts`（按源限额/并发/退避共享）、`sourceStaleness.ts`、
   `sourceHealthThresholdDebt.ts`、`zeroXRouterConnectionProbe.ts`、`zeroXRouterHttpTransport.ts`、
   `narwhalSourcePolicy.ts`、`zeroXRouterSourcePolicy.ts`、`sourceCapabilities.ts`；
