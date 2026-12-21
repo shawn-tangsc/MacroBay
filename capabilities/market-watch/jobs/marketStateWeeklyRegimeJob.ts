@@ -1,6 +1,7 @@
 import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
 import { MARKET_STATE_WEEKLY_REASON_CODE } from '../analysis/marketStateTriggerKeys'
+import { MARKET_STATE_WEEKLY_JOB_ID } from '../contracts/jobIds'
 
 /**
  * 周档作业（用户 2026-12-13 拍板：周一 08:00、读者时区；方案 184 §1.1）。
@@ -14,7 +15,7 @@ import { MARKET_STATE_WEEKLY_REASON_CODE } from '../analysis/marketStateTriggerK
  *    `market-state.weekly.<周>` 不是它的精确键，不带 moduleId 会回落到产品侧作者、写不出正文
  *    （`text-invoker-missing`）。用例里有反向红证钉这一条。
  */
-export const MARKET_STATE_WEEKLY_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.marketStateWeekly`
+export { MARKET_STATE_WEEKLY_JOB_ID } from '../contracts/jobIds'
 
 export const marketStateWeeklyPolicy = Object.freeze({
   jobId: MARKET_STATE_WEEKLY_JOB_ID,

@@ -1,8 +1,9 @@
 import type { JobRuntime } from '@platform/jobs'
 import { realMarketApiPolicy } from './realMarketApiPolicy'
 import { MARKET_WATCH_PRODUCT_ID } from './marketWatchIdentity'
+import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '../contracts/jobIds'
 
-export const REAL_MARKET_API_DXY_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-realmarketapi-dxy`
+export { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '../contracts/jobIds'
 const PRODUCT_ID = MARKET_WATCH_PRODUCT_ID
 
 /**

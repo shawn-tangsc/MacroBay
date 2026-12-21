@@ -199,6 +199,9 @@ export * from './public-query/crossAssetDiagnostics'
 export * from './public-query/crossAssetDomainCaveats'
 export * from './public-query/crossAssetFactProjection'
 export * from './public-query/crossAssetFailureReason'
+export * from './public-query/marketWatchReadPorts'
+export * from './public-query/marketWatchSourceAccess'
+export * from './public-query/divergenceFactProjection'
 
 export {
   isSafeRealMarketApiKey,
@@ -211,7 +214,9 @@ export {
 
 export { sourceOwnedJobDefinitions, sourceOwnedJobSourceId, syncSourceOwnedJobSchedules, type SourceOwnedJobDefinition } from './jobs/sourceOwnedJobSchedules'
 
-export { registerCrossAssetIpc } from './ipc/registerCrossAssetIpc'
+export * from './ipc/registerCrossAssetIpc'
+export * from './ipc/macroMarketIpc'
+export * from './contracts/marketWatchIpcMethods'
 
 export { registerTraceabilityOwners } from './analysis/traceabilityOwners'
 

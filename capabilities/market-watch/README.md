@@ -31,11 +31,14 @@
 - **`ui/index.ts`** — 渲染层组件入口（`@capabilities/market-watch/ui`）。只做转出，不写组件、
   不做注册：面板与图表件、hooks/store、`DashboardCellState`、读口客户端类型、`i18n` 表与
   `settings/QuotesSourceSettings`（文件名即导出名，设置中心按 manifest 的 `component` 懒加载）。
-- **`capability.manifest.ts`** — 能力包声明（当前 version 5，纯数据）：`id: 'market-watch'`、
+- **`capability.manifest.ts`** — 能力包声明（当前 version 8，纯数据）：`id: 'market-watch'`、
   `name` 两语、`dependsOn: ['event-watch']`（取公开入口 `/browser` 读日历）、`agents`（唯一真源
   `agents/roles.ts`）、`sources`（四个源项，后两条带 `parser` 指针）、`texts: { module: './i18n/index.ts' }`、
   `settings`（`quotes`，`./settings/QuotesSourceSettings.tsx`，`sources` 两条）、
   `cards`（`cross-asset-observation` → `./ui/CrossAssetObservationPanel`）。
+  version 8 补 `jobs`（周档平台调度）与 5 个公开读口 `entrypoints`（`queryCrossAssetSnapshot` /
+  `getCrossAssetQueryFailure` / `queryMarketDivergence` / `queryMacroMarketSnapshot` /
+  `dashboardFeedStatus`，handler 指向 `public-query/marketWatchReadPorts.ts`，不写 `tool`）。
 - **`agents/roles.ts`** — 子鼠声明数据（`MARKET_WATCH_RAT_AGENT_ID = 'zodiac-rat'`，`lead`，标题
   `子鼠`，角色名 `行情观察台`，`color: 'sky'`，`order: 100`，`skills: ['market-state']`）。角色行由本包唯一声明，
   漂移由产品侧 `marketWatchPackageManifest.test.ts` 对齐。
@@ -59,7 +62,11 @@
   `DashboardFeedSourceStatus` / `DashboardFeedStatusView`、`dashboardFeedStatusPublicPolicy`。
 - `marketDivergence.ts` — 背离策略与类型：`divergencePolicy`（pairs）、`divergenceLegIds`、
   `DivergenceLeg` / `DivergenceDirection` / `DivergenceBound` / `DivergenceRow`。
-- 以上六份均经 `browser.ts` 转出。
+- `jobIds.ts` — 本包四条作业 id（`MARKET_STATE_WEEKLY_JOB_ID` 等，纯数据，manifest 与作业实现共用）。
+- `marketWatchIpcMethods.ts` — 本包拥有的 10 条现网 IPC 方法数据（cross-asset 8 条 + 宏观市场快照
+  + 来源状态）；`CapabilityManifest` 的 `ipc` 字段落地前先放这里，由 manifest 引用。
+- 跨资产/行情/背离/来源状态契约经 `browser.ts` 转出；`jobIds.ts` 与 `marketWatchIpcMethods.ts`
+  只走主入口（服务端/装配期用）。
 
 ### `macro-market/` — `macro-market` 行情半（bar 族、采集、快照、存储、拒绝、session）
 
@@ -116,6 +123,28 @@
 
 - `marketDivergenceQuery.ts` — 背离查询（读数策略/类型在 `contracts/marketDivergence.ts`）。
 - `priceLegReading.ts` — 价格腿读数。
+
+### `public-query/` — 公开读口与域投影
+
+- `marketWatchReadPorts.ts`（+ `.test.ts`）— 5 个公开读口的稳定入口：跨资产快照（调用
+  `configureMarketWatchRuntime(ports).reads` 注入的读口实例并复核形状）、跨资产失败原因、背离规则
+  （六腿由平台查询分发拼好传入）、美元/黄金宏观市场快照、看板来源状态；不导出晚绑定 setter。
+- `crossAssetFailureReason.ts`（+ `.test.ts`）— 跨资产读失败原因（未接线 / 抛错 / 校验拒）。
+- `crossAssetFactProjection.ts`（+ `.test.ts`）— 跨资产快照 → 价格与相对收益事实。
+- `crossAssetDomainCaveats.ts`、`crossAssetDiagnostics.ts` — 域 caveat 与跨资产诊断日志。
+- `divergenceFactProjection.ts`（+ `.test.ts`）— 背离事实投影 `pushDivergenceFacts`（全仓唯一一份；
+  原样搬到本包，`marketStateSnapshot` 改引它）。
+- `marketWatchSourceAccess.ts`（+ `.test.ts`）— 分析来源访问矩阵里归本能力的行：跨资产域行、
+  `twelve-data-market` 源行、持仓源上的跨资产 IPC 引用。
+
+### `ipc/` — 本包拥有的 IPC handler
+
+- `registerCrossAssetIpc.ts`（+ `.test.ts`）— `createCrossAssetIpcHandlers(deps)` 按方法名拆出 8 条
+  cross-asset handler；`registerCrossAssetIpc` 仍按原签名逐条注册。
+- `macroMarketIpc.ts`（+ `.test.ts`）— `createMacroMarketSnapshotIpcHandler` 与
+  `createDashboardFeedStatusIpcHandler` 两条读 IPC handler（以及 `registerMacroMarketReadIpc`
+  注册入口）；原注册壳在 `capabilities/macro-research/ipc/registerMacroMarketIpc.ts`，撤旧由
+  Chief 排期。
 
 ### `signals/` — 市场状态纯判据与规则名
 

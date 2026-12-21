@@ -1,8 +1,9 @@
 import type { JobRuntime } from '@platform/jobs'
 import { crossAssetPolicy } from './crossAssetPolicy'
 import { MARKET_WATCH_PRODUCT_ID } from '../macro-market/marketWatchIdentity'
+import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '../contracts/jobIds'
 
-export const CROSS_ASSET_INDEX_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-cross-asset-index`
+export { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '../contracts/jobIds'
 const PRODUCT_ID = MARKET_WATCH_PRODUCT_ID
 
 /**

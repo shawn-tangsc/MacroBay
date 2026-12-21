@@ -1,8 +1,9 @@
 import type { JobRuntime } from '@platform/jobs'
 import { macroMarketPolicy } from './macroMarketPolicy'
 import { MARKET_WATCH_PRODUCT_ID } from './marketWatchIdentity'
+import { MACRO_MARKET_COLLECT_JOB_ID } from '../contracts/jobIds'
 
-export const MACRO_MARKET_COLLECT_JOB_ID = `${MARKET_WATCH_PRODUCT_ID}.collect-macro-market`
+export { MACRO_MARKET_COLLECT_JOB_ID } from '../contracts/jobIds'
 export const MACRO_MARKET_PRODUCT_ID = MARKET_WATCH_PRODUCT_ID
 
 /** A five-minute clock: the plan decides which of those ticks actually spends a credit. */

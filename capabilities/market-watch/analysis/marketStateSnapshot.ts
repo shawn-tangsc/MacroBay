@@ -22,10 +22,12 @@ import {
 import type { CrossAssetRange, CrossAssetSnapshot } from '../contracts/crossAssetObservationContracts'
 import type { MacroMarketSnapshot } from '../macro-market/macroMarketSnapshotQuery'
 import type { MarketDivergenceResult } from '../contracts/marketDivergence'
+import type { DashboardFeedStatusQuery } from '../macro-market/dashboardFeedStatusQuery'
 import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
 import { readCrossAssetSnapshots } from '../public-query/crossAssetDiagnostics'
 import { crossAssetCaveatsOf } from '../public-query/crossAssetDomainCaveats'
 import { projectCrossAsset } from '../public-query/crossAssetFactProjection'
+import { pushDivergenceFacts } from '../public-query/divergenceFactProjection'
 import { projectMacroMarket } from './marketStateMacroMarketProjection'
 
 /**
@@ -48,6 +50,8 @@ export type MarketStateReadPorts = Readonly<{
   queryMacroMarketSnapshot: () => MacroMarketSnapshot | undefined
   queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
   queryMarketDivergence?: (input: Readonly<{ asOf: string }>) => Promise<MarketDivergenceResult>
+  /** 看板来源状态的读口实例（`createDashboardFeedStatusQuery`）；缺席＝未接，不猜健康。 */
+  dashboardFeedStatus?: Pick<DashboardFeedStatusQuery, 'status'>
 }>
 
 export type MarketStateRuntimePorts = Readonly<{
@@ -67,6 +71,11 @@ export function configureMarketWatchRuntime(ports: MarketStateRuntimePorts | und
 
 export function marketWatchRuntimeConfigured(): boolean {
   return configuredRuntime !== undefined
+}
+
+/** 包内读口（`public-query/marketWatchReadPorts.ts`）取同一次注入的读口实例；不经公开入口导出。 */
+export function configuredMarketWatchReads(): MarketStateReadPorts | undefined {
+  return configuredRuntime?.reads
 }
 
 const UNCONFIGURED_ERROR = 'analysis-read-runtime-unconfigured'
@@ -189,33 +198,6 @@ function addCalendarFacts(
     return
   }
   observations.macro = mergeDomainObservation(observations.macro, observation('available', 'fresh', factCount, factCount, []))
-}
-
-const DIVERGENCE_ANCHOR_SOURCE: Readonly<Record<string, string>> = {
-  'liquidity-leverage': 'defillama-stablecoins',
-  'flows-price': '0xrouter',
-  'narrative-price': 'fear-greed'
-}
-
-function pushDivergenceFacts(
-  domain: AnalysisDomain,
-  divergence: MarketDivergenceResult | undefined,
-  asOf: string,
-  facts: AgentFact[],
-  pairs: readonly string[]
-): number {
-  if (!divergence || divergence.state !== 'available') return 0
-  if (divergence.escalated) {
-    facts.push(fact(domain, 'divergence', 'divergence-escalation', divergence.rows.length, null, 'market-divergence', divergence.asOf, asOf, 'comparable', 'escalation', { identityFromEventOnly: true }))
-  }
-  let count = 0
-  for (const row of divergence.rows) {
-    if (!pairs.includes(row.pairId)) continue
-    const oldest = row.legs.reduce<string>((instant, leg) => (leg.observedAt < instant ? leg.observedAt : instant), row.legs[0]!.observedAt)
-    facts.push(fact(domain, 'divergence', `divergence-${row.pairId}`, row.direction, null, DIVERGENCE_ANCHOR_SOURCE[row.pairId] ?? 'market-divergence', oldest, asOf, 'comparable', row.pairId, { identityFromEventOnly: true }))
-    count += 1
-  }
-  return count + (divergence.escalated ? 1 : 0)
 }
 
 function sortFacts(facts: readonly AgentFact[]): readonly AgentFact[] {

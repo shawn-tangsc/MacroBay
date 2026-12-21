@@ -14,6 +14,7 @@ import type { CapabilitySourceEntry } from '@capabilities/data-sources/browser'
 import type { CapabilityAnalysisDeclaration, CapabilityEntrypointDeclaration, CapabilityNotificationsDeclaration } from '@platform/capability-registry/types'
 import { marketWatchSourceEntries } from './sources/entries'
 import { marketWatchNotificationEvents } from './notifications/events'
+import { MARKET_STATE_WEEKLY_JOB_ID } from './contracts/jobIds'
 export { marketStateRegimeChangedNotificationEvent, marketWatchNotificationEvents } from './notifications/events'
 import {
   MARKET_WATCH_RAT_AGENT_ID, marketWatchAgentDeclarations, type MarketWatchAgentDeclaration
@@ -35,6 +36,8 @@ export type MarketWatchCapabilityManifest = Readonly<{
   internalTools?: readonly CapabilityEntrypointDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
+  jobs?: readonly Readonly<{ id: string }>[]
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export type MarketWatchSettingDeclaration = Readonly<{
@@ -52,8 +55,9 @@ export type MarketWatchCardDeclaration = Readonly<{ id: string; component?: stri
 export type MarketWatchSourceDeclaration = CapabilitySourceEntry
 
 export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Object.freeze({
+  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMarketWatchRuntime' }) }),
   id: 'market-watch',
-  version: 7,
+  version: 8,
   name: Object.freeze({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' }),
   /** `macroLegSessionCalendar` 取 `@capabilities/event-watch/browser`（同层走公开入口）。 */
   dependsOn: Object.freeze(['event-watch']),
@@ -64,6 +68,13 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
     hooks: Object.freeze({ module: './analysis/hooks.ts', export: 'marketWatchAnalysisHookContributions' }),
     hooksSwitch: Object.freeze({ module: './analysis/hooksSwitch.ts', export: 'marketWatchAnalysisHooksSwitch' })
   }),
+  /**
+   * 平台调度的周档换档作业；三条源自有采集作业（宏观市场 / 真实美元指数 / 真实纳指）
+   * 走 data-sources 的 `sourceOwnedJobSchedules` 按源增删，不在 manifest 重复声明。
+   */
+  jobs: Object.freeze([
+    Object.freeze({ id: MARKET_STATE_WEEKLY_JOB_ID })
+  ]),
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_cross_asset_snapshot', access: 'public' as const }),
     Object.freeze({ id: 'get_market_analysis_context', access: 'public' as const }),
@@ -84,6 +95,46 @@ export const marketWatchCapabilityManifest: MarketWatchCapabilityManifest = Obje
       access: 'public' as const,
       tool: Object.freeze({ module: './tools/macroMarketSnapshotTool.ts', export: 'macroMarketSnapshotTool' }),
       handler: Object.freeze({ module: './tools/macroMarketSnapshotTool.ts', export: 'handleGetMacroMarketSnapshot' })
+    }),
+    Object.freeze({
+      id: 'queryCrossAssetSnapshot',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/marketWatchReadPorts.ts',
+        export: 'queryCrossAssetSnapshot'
+      })
+    }),
+    Object.freeze({
+      id: 'getCrossAssetQueryFailure',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/marketWatchReadPorts.ts',
+        export: 'getCrossAssetQueryFailure'
+      })
+    }),
+    Object.freeze({
+      id: 'queryMarketDivergence',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/marketWatchReadPorts.ts',
+        export: 'queryMarketDivergence'
+      })
+    }),
+    Object.freeze({
+      id: 'queryMacroMarketSnapshot',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/marketWatchReadPorts.ts',
+        export: 'queryMacroMarketSnapshot'
+      })
+    }),
+    Object.freeze({
+      id: 'dashboardFeedStatus',
+      access: 'public' as const,
+      handler: Object.freeze({
+        module: './public-query/marketWatchReadPorts.ts',
+        export: 'dashboardFeedStatus'
+      })
     })
   ]),
   internalTools: Object.freeze([

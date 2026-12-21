@@ -4,12 +4,22 @@ import type { createCrossAssetSnapshotQuery } from '@capabilities/market-watch/b
 import type { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/browser'
 import { crossAssetMethods, parseCrossAssetInput, parseCrossAssetSnapshot, parseCrossAssetCommandResult } from '@capabilities/market-watch/browser'
 
-export function registerCrossAssetIpc(register: ProductIpcRegistrar, deps: {
-  productId: string; runtime?: ReturnType<typeof createCrossAssetRuntime>; query?: ReturnType<typeof createCrossAssetSnapshotQuery>
+export type CrossAssetIpcDeps = Readonly<{
+  runtime?: ReturnType<typeof createCrossAssetRuntime>
+  query?: ReturnType<typeof createCrossAssetSnapshotQuery>
   configuration: ReturnType<typeof createCrossAssetSourceConfiguration>; now: () => number
-}) {
+}>
+
+export type CrossAssetIpcHandler = (payload: unknown) => Promise<unknown>
+
+/**
+ * 按方法名拆出的逐方法 handler（§4.1.19 ① 的 `ipc` 声明要 `(payload) => unknown`）。
+ * 校验失败/内部失败一律收成契约里的 `invalid-request` / `unavailable`，不把私有错误带出边界。
+ */
+export function createCrossAssetIpcHandlers(deps: CrossAssetIpcDeps): Readonly<Record<string, CrossAssetIpcHandler>> {
+  const handlers: Record<string, CrossAssetIpcHandler> = {}
   for (const [key, method] of Object.entries(crossAssetMethods)) {
-    register(deps.productId, method, async payload => {
+    handlers[method] = async payload => {
       try {
         const input = parseCrossAssetInput(method, payload, deps.now())
         if (!input) return { state: 'invalid-request' }
@@ -31,6 +41,12 @@ export function registerCrossAssetIpc(register: ProductIpcRegistrar, deps: {
         }
         return parseCrossAssetCommandResult(key, output, deps.now()) ?? { state: 'unavailable' }
       } catch { return { state: 'unavailable' } }
-    })
+    }
   }
+  return Object.freeze(handlers)
+}
+
+export function registerCrossAssetIpc(register: ProductIpcRegistrar, deps: CrossAssetIpcDeps & { productId: string }) {
+  const handlers = createCrossAssetIpcHandlers(deps)
+  for (const [method, handler] of Object.entries(handlers)) register(deps.productId, method, handler)
 }
