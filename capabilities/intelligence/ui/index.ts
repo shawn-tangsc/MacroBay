@@ -73,6 +73,7 @@ export {
   type NewsAnalysisDetailProjection,
   type NewsAnalysisDetailSlotDetail
 } from './zodiacHall/newsAnalysisDetail/NewsAnalysisDetailSlot'
+export { registerNewsAnalysisHallDetail } from './zodiacHall/newsAnalysisDetail/registerNewsAnalysisHallDetail'
 export { formatTokenCount } from './zodiacHall/tokenCount'
 export { NEWS_INTERPRETATION_IPC_METHODS, NEWS_SENTIMENT_IPC_METHODS } from '../contracts/newsIpcMethods'
 export {

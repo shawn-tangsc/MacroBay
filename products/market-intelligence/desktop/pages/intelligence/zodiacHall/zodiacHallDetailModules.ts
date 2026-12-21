@@ -8,9 +8,9 @@
  */
 import { registerPostAgentDirectory, setPostDetailClient } from '@capabilities/we-media/ui'
 import { createPostRunSourceClient } from '@capabilities/we-media/ui'
+import { registerMarketStateHallDetail } from '@capabilities/market-watch/ui'
+import { registerNewsAnalysisHallDetail } from '@capabilities/intelligence/ui'
 import { allAgentRoles } from '../../../../catalogs/agentRoleCatalog'
-
-import './zodiacHallDetailDefaults'
 import '@capabilities/we-media/ui'
 import { registerFearGreedDetail } from '@capabilities/sentiment/ui'
 
@@ -24,6 +24,8 @@ registerPostAgentDirectory(allAgentRoles.map((role) => ({
   emoji: role.emoji
 })))
 setPostDetailClient(createPostRunSourceClient())
+registerMarketStateHallDetail()
+registerNewsAnalysisHallDetail()
 
 // 寅虎恐贪那一条是函数式注册（不是 import 副作用），在页面模块加载时显式挂上。
 registerFearGreedDetail()
