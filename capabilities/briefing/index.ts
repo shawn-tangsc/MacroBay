@@ -232,6 +232,7 @@ export * from './service/dailyBriefingSourceIssues'
 export * from './ipc/registerDailyBriefingIpc'
 export * from './ipc/registerDailyBriefingPeriodIpc'
 export * from './entry/configureBriefingRuntime'
+export * from './public-query/briefingReadPorts'
 
 /* AI 分析结论推送的绑定/文案（§4.1.19 ④：从产品 notifications/ 迁入 briefing 能力）。 */
 export {

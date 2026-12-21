@@ -31,13 +31,17 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 - `capability.manifest.ts`：`id: briefing`、`name: 日报社 / Daily briefing`、`dependsOn: ['funds-ledger']`、
   `agents`（卯兔 lead，`skills: ['daily-briefing','plain-speech']`）、`jobs: [{ id: DAILY_BRIEFING_JOB }]`、
   `notifications: { events: briefingNotificationEvents }`、
-  `runtime: { configure: { module: './index.ts', export: 'configureBriefingRuntime' } }`、
+  `runtime: { configure: { module: './index.ts', export: 'configureBriefingRuntime' }, reads: ['data-sources','intelligence','event-watch','sentiment','derivatives','funds-ledger','market-watch','macro-research'] }`、
+  `readPorts: { module: './index.ts', export: 'briefingReadPorts' }`、
   `ipc: { module: './ipc/registerDailyBriefingIpc.ts', export: 'registerDailyBriefingIpc', methods: <16 个方法名> }`、
   `settings: [{ id: 'daily-briefing', title: '日报设置', component: './settings/DailyBriefingSettingsPanel.tsx' }]`（无 `sources`）。
-- `entry/configureBriefingRuntime.ts`：能力运行时出口 `configureBriefingRuntime(ports)`——显式参数
-  （`productId` 由平台端口传入、不写死；不 import 产品/生成物）；有 `ipc` 端口时按注入的产品 id 注册
-  16 个日报方法（12 + 4 个期次），有 `jobs` 端口时接线每期作业（排期/补跑），并给出换时区后的重排函数。未配置时
-  `briefingRuntimeConfigured()` 为 false。
+- `entry/configureBriefingRuntime.ts`：能力运行时出口 `configureBriefingRuntime(ports)`——只收平台统一契约
+  `CapabilityRuntimePorts`（`platform/capability-registry/runtimePorts.ts`，按本包用到的字段收窄：`productId`/
+  `dataDir`/`now`/`log`/`jobRuntime`/`ipc`/`notifications`/`getAppLanguage`/`getTimeZone`/`onSettingsCommitted`/
+  `readPorts`）；不再收产品定制的 `ipc`/`jobs` 对象或服务实例；不写死产品 id、不 import 产品/生成物。
+  目前只登记统一端口并绑定 `briefingReadPorts`；日报服务装配搬进来被六家读口卡住（见「仍留产品侧」）。
+- `public-query/briefingReadPorts.ts`：本包公开读口 `briefingReadPorts`（`queryMacroHistoryAsOf`，经
+  `ports.readPorts.get('macro-research')` 取宏观历史读口；没配返回 `undefined`，不当成没有数据）。
 - `expiryRegister.test.ts`：到期棘轮——产品 `service/intelligence/daily-briefing/` 0 非测试实现、旧 IPC 壳已删、
   日报 job id 只由本包 manifest 声明、纯产品展示文件与 README 到期登记在。
 - `README.md`：本文件。
@@ -224,7 +228,20 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   同一轮把纯形状 `MarketAnalysisSourceAccess`（每个源的分析访问行）补进本包分析契约，供各能力的来源访问行引用。
 - 平台 `capability.manifest` 的 `ipc` 字段尚未进 `CapabilityManifest` 类型；briefing 先按 `{ module, export, methods }`
   在本地声明（生成器的 `normalizeDeclaration` 不序列化它，不影响现有生成物），平台接 `ipc` 后按平台形状对齐。
-- `runtime.configure` 已声明；平台生成物 `capabilities/generated/capabilityAssembly.ts` 需由注册表主人重生成才会带上
-  `briefing.configureBriefingRuntime`（本线按分工不改生成物）。
+- **runtime.configure 收口（2026-12-21 晚，§4.1.20.6）**：`configureBriefingRuntime(ports)` 已改收统一
+  `CapabilityRuntimePorts`（按用到的字段收窄），不再收产品 `ipc`/`jobs` 对象；服务装配搬进能力的缺口
+  （manifest `runtime.reads` 已列出）：**data-sources** 的 `sourceProfileStore`/`listSourceDefinitions`/
+  `getSourceDefinition`/`declaredSourceIdsForFact`/`sourceJobIds`/`sourceIssuePolicy`/`listRuntimeStatesAsOf`；
+  **macro-research** 的 `queryPolicyPath`/`queryMacroRatesSnapshot`/`queryMacroHistoryAsOf`；
+  **derivatives** 的 `queryFundingRateHistory`/`queryOpenInterestHistory`；
+  **market-watch** 的 `queryCrossAssetSnapshot`/`getCrossAssetQueryFailure`/`queryMacroMarketSnapshot`；
+  **event-watch** 的 `queryMacroEconomicCalendarMonth`/`queryMarketCalendarMonth`/`queryMarketCalendarFreshness`/
+  `readUsEquityTradingDayClosures` + `calendarCommands`。各家在 manifest 补 `readPorts` 声明并导出、注册表主人
+  重生成 `capabilityReadPorts.ts` 后，把 `intelligenceModule.ts` 的 `createDailyBriefingService` 等装配搬进
+  `configureBriefingRuntime`，同笔删产品侧 `bootstrap.ts`/`intelligenceModule.ts` 的日报装配。
+  另：`calendarCommands.refreshNow` 是写命令（触发日历采集），不能进 `readPorts`，统一端口也没有跨能力命令通道
+  ——口径待平台/Chief 定（`ports.jobRuntime` 按作业 id 触发，或 `CapabilityRuntimePorts` 增命令口）。
+- 生成物待注册表主人重生成：`capabilityRegistry.ts`（version 5）、`capabilityReadPorts.ts`（加 briefing 读口）、
+  `capabilityAssembly.ts`（加 `runtime.reads`）。
 
 维护者：殿开发；归属口径：观潮项目总架构师。

@@ -9,8 +9,10 @@
  * - `settings` 声明本包的日报设置面：期次增删改、生成设置、AI 设置（编辑开关 / 联网搜索）。
  *   它是非源项类设置（本包今天没有 `sources`），所以不写 `sources`。
  * - `dependsOn`：`funds-ledger`（`contracts/marketPulse.ts` 的 ETF 陈旧窗口取自 `@capabilities/funds-ledger/browser` 的 `etfFlowStaleAfterMs`，单一处定义，不在本包另写一份阈值）。
- * - `runtime.configure`（§4.1.17 / §4.1.19 ①）：平台自动装配按 `configureBriefingRuntime(ports)` 调一次；
- *   端口显式传入，产品 id 由平台按 `product.manifest.id` 注入，能力包不写死。
+ * - `runtime`（§4.1.17 / §4.1.19 ① / §4.1.20.6）：平台自动装配按 `configureBriefingRuntime(ports)` 调一次，
+ *   只收统一 `CapabilityRuntimePorts`（按用到的字段收窄）；产品 id 由平台按 `product.manifest.id` 注入。
+ *   `runtime.reads` 列出装配搬进能力后要读的读口能力 id（§4.1.20.1 B；目前 6 家读口未导出，见 README）。
+ * - `readPorts`（§4.1.20.2）：本包进程内公开读口 `briefingReadPorts`（`queryMacroHistoryAsOf`）。
  * - `ipc`（§4.1.19 ④）：日报 16 个 IPC 方法（12 个日报读取/生成/设置 + 4 个期次增删改）的声明，
  *   注册入口在 `./ipc/registerDailyBriefingIpc.ts`；方法名值逐字沿用迁移期产品命名空间。
  * - `entrypoints` 不写：briefing 没有只属于自己的工具读口（卯兔的 tools 都是别包声明过的公开入口），
@@ -53,13 +55,22 @@ export type BriefingCapabilityManifest = Readonly<{
   jobs: readonly Readonly<{ id: string }>[]
   notifications?: CapabilityNotificationsDeclaration
   ipc?: BriefingIpcDeclaration
-  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
+  readPorts?: Readonly<{ module: string; export: string }>
+  runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }>; reads?: readonly string[] }>
 }>
 
 export const briefingCapabilityManifest: BriefingCapabilityManifest = Object.freeze({
-  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureBriefingRuntime' }) }),
+  runtime: Object.freeze({
+    configure: Object.freeze({ module: './index.ts', export: 'configureBriefingRuntime' }),
+    /** 装配搬进能力后要用的读口能力 id（§4.1.20.1 B）：六家读口尚未导出/注册，平台装配切过来之前补齐。 */
+    reads: Object.freeze([
+      'data-sources', 'intelligence', 'event-watch', 'sentiment',
+      'derivatives', 'funds-ledger', 'market-watch', 'macro-research'
+    ])
+  }),
+  readPorts: Object.freeze({ module: './index.ts', export: 'briefingReadPorts' }),
   id: 'briefing',
-  version: 4,
+  version: 5,
   name: Object.freeze({ 'zh-CN': '日报社', 'en-US': 'Daily briefing' }),
   dependsOn: Object.freeze(['funds-ledger']),
   agents: briefingAgentDeclarations,
