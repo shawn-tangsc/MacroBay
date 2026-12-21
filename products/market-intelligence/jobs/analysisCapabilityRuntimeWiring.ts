@@ -6,7 +6,7 @@ import {
 } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { configureEventWatchAnalysisPorts } from '@capabilities/event-watch'
-import { configureFundsLedgerRuntime, fundsLedgerReadPorts } from '@capabilities/funds-ledger'
+import { fundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { projectCapital } from '@capabilities/funds-ledger'
 import {
   configureIntelligenceRuntime,
@@ -122,17 +122,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
       funding: query,
       queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      querySourceHealth
-    }
-  })
-
-  configureFundsLedgerRuntime({
-    ...common,
-    reads: {
-      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      queryMarketDivergence: queryInput => query.queryMarketDivergence(queryInput),
-      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
-      ...(query.getCrossAssetQueryFailure === undefined ? {} : { getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null }),
       querySourceHealth
     }
   })

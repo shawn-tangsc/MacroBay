@@ -4,8 +4,6 @@ import type { IntelligenceModule } from '../service/intelligence/intelligenceMod
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
-import { registerCapitalConditionsQueryIpc } from '@capabilities/funds-ledger'
-import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import type {
   FearGreedSnapshotQueryInput,
   FearGreedSnapshotResult,
@@ -88,12 +86,6 @@ export function registerIntelligencePublicQueryIpc(
     }
   })
 
-  registerCapitalConditionsQueryIpc(
-    PRODUCT_ID,
-    register,
-    () => publicQueryService(),
-    (fields) => getModulePlatformHooks()?.log?.('warn', 'MI_CAPITAL_READ_UNAVAILABLE', fields)
-  )
 }
 
 function asFearGreedSnapshotInput(value: unknown): FearGreedSnapshotQueryInput | undefined {

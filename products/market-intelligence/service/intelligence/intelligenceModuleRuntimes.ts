@@ -4,6 +4,7 @@ import {
   createCockpitExtrasQuery, FUTURES_CROWDING_FRESHNESS_MS, futuresCrowdingStoragePolicy,
   configureDerivativesReadPorts
 } from '@capabilities/derivatives'
+import { configureFundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerAgentHallWorkLogWiring } from '@platform/agent-hall/runtime/workLogWiring'
 import { analysisRunStallPolicy } from '@platform/ai/analysis-run/run/staleness'
@@ -14,14 +15,17 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { createIntelligenceArchiveService, createIntelligenceReplayService } from '@capabilities/data-sources'
 import { createIntelligenceSourcesService } from './intelligenceModuleStores'
-import { createMarketIntelligencePublicQueryService } from '../../public-query/publicQueryService'
+import {
+  createMarketIntelligencePublicQueryService,
+  intelligenceSourceCoveragePolicy
+} from '../../public-query/publicQueryService'
 import { queryFearGreedSnapshot } from '@capabilities/sentiment'
 import { setAnalysisDiagnosticLog } from '@platform/ai/analysis-run/run/diagnosticLog'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidenceLookup'
 import { registerAnalysisRepository } from '@platform/ai/analysis-run/store/analysisRepositoryRuntime'
-import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
+import { configureIntelligenceReadPorts, createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from '@capabilities/intelligence'
 import { registerMarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from '@platform/ai/analysis-run/run/modelNetworkReadiness'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB, enqueueIntelligencePipelineJobs, intelligenceDataChangedTarget, registerIntelligenceDataChangedEvents, registerIntelligenceJobs } from '@capabilities/data-sources'
@@ -363,6 +367,13 @@ export function createIntelligenceRuntimes(input: {
     queryLongShortRatio: publicQueryService.queryLongShortRatio,
     queryLiquidationMapReference: publicQueryService.queryLiquidationMapReference,
     queryFootprintDensity: publicQueryService.queryFootprintDensity
+  })
+  // funds-ledger / intelligence 的进程内读口同样晚绑定到这一份服务；其他能力经统一 readPorts
+  // 取它们时不再落回未配置占位。
+  configureFundsLedgerReadPorts({ capitalConditionsQuery })
+  configureIntelligenceReadPorts({
+    pipeline,
+    sourceCoveragePolicy: intelligenceSourceCoveragePolicy
   })
   // The divergence card asks whether the day's news was priced; that needs the same scored
   // headlines the news page and the analysis read, not the sentiment aggregate (which only

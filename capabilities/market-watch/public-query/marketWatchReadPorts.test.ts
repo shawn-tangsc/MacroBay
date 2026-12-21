@@ -48,6 +48,7 @@ function runtime(reads: Partial<MarketStateAnalysisPorts['reads']> = {}): Market
 
 afterEach(() => {
   configureMarketWatchRuntime(undefined)
+  configureMarketWatchAnalysisPorts(undefined)
   recordCrossAssetFailure(null)
 })
 
@@ -124,6 +125,15 @@ describe('market-watch public read ports · divergence', () => {
     expect(result.withheld).toContainEqual({
       pairId: 'liquidity-leverage', reason: 'leg-missing', leg: 'stablecoin'
     })
+  })
+
+  it('uses the legacy injected divergence reader when no unified read-port lookup is configured', async () => {
+    const legacyQuery = vi.fn(async () => ({ state: 'available' as const, asOf, rows: [], withheld: [], escalated: false }))
+    configureMarketWatchAnalysisPorts(runtime({ queryMarketDivergence: legacyQuery }))
+    await expect(queryMarketDivergence({ asOf })).resolves.toEqual({
+      state: 'available', asOf, rows: [], withheld: [], escalated: false
+    })
+    expect(legacyQuery).toHaveBeenCalledWith({ asOf })
   })
 })
 

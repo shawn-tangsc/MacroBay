@@ -6,7 +6,6 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { registerIntelligencePublicQueryIpc } from './registerIntelligencePublicQueryIpc'
-import { setModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import { asMarketDivergenceInput } from './registerIntelligencePublicQueryIpc'
 
 const mockPublicQueryService = {
@@ -60,10 +59,6 @@ const mockPublicQueryService = {
     dvol: { state: 'not-connected' },
     price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   })),
-  queryCapitalConditionsSnapshot: vi.fn(async (): Promise<unknown> => ({
-    state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
-    coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }, conclusion: 'partial'
-  }))
 }
 
 /** The composition root builds the module once; the registrar receives that instance. */
@@ -211,164 +206,7 @@ describe('registerIntelligencePublicQueryIpc', () => {
       state: 'unavailable', failureCode: 'fear-greed-query-unavailable'
     })
   })
-  it('reconstructs a capital snapshot and rejects an extended input before service invocation', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    const expected = {
-      state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
-      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }, conclusion: 'partial'
-    }
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
-
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockClear()
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf, sourceUrl: 'https://secret.example.test' })).resolves.toEqual({
-      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
-    })
-    expect(mockPublicQueryService.queryCapitalConditionsSnapshot).not.toHaveBeenCalled()
-  })
-
-  it('writes one diagnostic line when the capital read is not available', async () => {
-    // 2026-12-14 真机：整卡「暂时读不到」而库里数据健康，链上没有任何一行说明是哪一层拒的。
-    // 这行诊断只记判定的事实（asOf / 终态 / 原因码），不带读数正文、不带密钥。
-    const log = vi.fn()
-    setModulePlatformHooks({ log } as never)
-    try {
-      const handlers = new Map<string, ProductIpcHandler>()
-      registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-      mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
-        state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
-      })
-
-      await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' })
-
-      expect(log).toHaveBeenCalledWith('warn', 'MI_CAPITAL_READ_UNAVAILABLE', {
-        asOf: '2026-08-06T12:00:00.000Z', state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
-      })
-    } finally {
-      setModulePlatformHooks(undefined)
-    }
-  })
-
-  it('keeps an empty result empty even when it carries the ETF projection', async () => {
-    // 服务层从 2026-12-13 起会在 empty/unavailable 上带一个 etf（稳定币没答上时 ETF 照样有）。
-    // 这条 IPC 的输出形状不许跟着变：渲染层客户端与卡片模型各有一份「键必须正好这几个」的白名单，
-    // 多一个键就把 empty 判成「读不到」——2026-12-14 用户看到的整卡读不到就是这个形状。
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
-      state: 'empty', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }
-    })
-
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' }))
-      .resolves.toEqual({ state: 'empty', asOf: '2026-08-06T12:00:00.000Z' })
-  })
-
-  it('drops the ETF projection from an unavailable result instead of widening the wire shape', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
-      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable', etf: { state: 'unavailable' }
-    })
-
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' }))
-      .resolves.toEqual({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
-  })
-
-  it('refuses a service result still carrying the removed background-supply key', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
-      state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
-      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 },
-      usdStablecoinSupplyUsd: 315, conclusion: 'partial'
-    })
-
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' })).resolves.toEqual({
-      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
-    })
-  })
-
-  it('passes only the compact stablecoin history rows through IPC', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    const expected = {
-      state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
-      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10, dailyFlows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index })) }, conclusion: 'partial'
-    }
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
-  })
-
-  /**
-   * 盘中总供给要能过 IPC：这条路由的形状守卫按「键的个数 + 白名单」判，加一个合法键却忘了放行，
-   * 整条资金面查询会变成不可用（跨资产线踩过同一个坑）。
-   */
-  it('passes today’s live total through IPC, and rejects a non-positive one', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    const core = { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }
-    const expected = { state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }, coreStablecoins: { ...core, todayTotalUsd: 315 }, conclusion: 'partial' as const }
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
-
-    // 0 不是「没有」，是坏数据：整条判不可用，不许把 0 当盘中总供给放出去。
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({ ...expected, coreStablecoins: { ...core, todayTotalUsd: 0 } } as never)
-    const rejected = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })
-    expect(rejected).toMatchObject({ state: 'unavailable' })
-  })
-
-  it.each([
-    ['a safe versioned ETF result', safeEtfResult()],
-    ['an ETF result with an extra provider field', { ...safeEtfResult(), providerPayload: 'secret' }],
-    ['an ETF result with the wrong BTC asset', { ...safeEtfResult(), btc: { ...safeEtfResult().btc, asset: 'ETH' } }],
-    ['an ETF result with a non-finite flow', { ...safeEtfResult(), btc: { ...safeEtfResult().btc, rows: [{ ...safeEtfResult().btc.rows[0], netFlowUsd: Number.NaN }] } }],
-    ['an ETF result older than the named 48-hour policy', { ...safeEtfResult(), verifiedAt: '2026-08-04T11:59:59.999Z' }]
-  ])('only passes the exact safe %s through IPC', async (_name, etf) => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
-      state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf,
-      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }, conclusion: 'partial'
-    })
-
-    const result = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' })
-    if (_name === 'a safe versioned ETF result') {
-      expect(result).toMatchObject({ state: 'available', etf: safeEtfResult() })
-    } else {
-      expect(result).toEqual({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
-    }
-  })
-
-  it('passes a complete legal 30-row BTC/ETH ETF DTO through IPC within the named response budget', async () => {
-    const handlers = new Map<string, ProductIpcHandler>()
-    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(capitalResultWithFullEtf())
-
-    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' })).resolves.toMatchObject({ state: 'available', etf: { state: 'available' } })
-  })
 })
-
-function safeEtfResult() {
-  return {
-    state: 'available' as const, schemaVersion: 1, sourceId: '0xrouter', windowEnd: '2026-08-05', verifiedAt: '2026-08-06T10:00:00.000Z',
-    btc: { asset: 'BTC' as const, rows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, observedAt: '2026-08-06T10:00:00.000Z' })) },
-    eth: { asset: 'ETH' as const, rows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: -(index + 1), observedAt: '2026-08-06T10:00:00.000Z' })) }
-  }
-}
-
-function capitalResultWithFullEtf() {
-  const dates = Array.from({ length: 30 }, (_, index) => new Date(Date.parse('2026-07-07T00:00:00.000Z') + index * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10))
-  const etf = {
-    state: 'available' as const, schemaVersion: 1, sourceId: '0xrouter', windowEnd: dates.at(-1)!, verifiedAt: '2026-08-06T10:00:00.000Z',
-    btc: { asset: 'BTC' as const, rows: dates.map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, observedAt: '2026-08-06T10:00:00.000Z' })) },
-    eth: { asset: 'ETH' as const, rows: dates.map((tradingDate, index) => ({ tradingDate, netFlowUsd: -(index + 1), observedAt: '2026-08-06T10:00:00.000Z' })) }
-  }
-  return {
-    state: 'available' as const, asOf: '2026-08-06T12:00:00.000Z', etf,
-    coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }, conclusion: 'partial' as const
-  }
-}
 
 describe('market divergence route', () => {
   const asMarketDivergenceInputForTest = asMarketDivergenceInput

@@ -80,8 +80,12 @@ export async function queryMarketDivergence(input: Readonly<{
 }>): Promise<MarketDivergenceResult> {
   if (input.read !== undefined) return queryMarketDivergenceAsync({ asOf: input.asOf, read: input.read })
   const lookup = configuredMarketWatchReadPortLookup()
-  if (lookup === undefined) return divergenceUnavailable('all-legs-missing')
-  return queryMarketDivergenceFromReadPorts(lookup, { asOf: input.asOf })
+  if (lookup !== undefined) return queryMarketDivergenceFromReadPorts(lookup, { asOf: input.asOf })
+  // 过渡：旧路径此刻只由 `configureMarketWatchAnalysisPorts` 注入了 reads，没有统一 readPorts
+  // 查找口；用它自己那份背离读取器兜底，别把明明已接的读口答成 all-legs-missing。
+  const legacyRead = configuredMarketWatchReads()?.queryMarketDivergence
+  if (legacyRead !== undefined) return legacyRead({ asOf: input.asOf })
+  return divergenceUnavailable('all-legs-missing')
 }
 
 export function queryMacroMarketSnapshot(): MacroMarketSnapshot | undefined {

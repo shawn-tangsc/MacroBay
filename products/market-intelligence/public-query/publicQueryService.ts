@@ -75,7 +75,7 @@ import { createCalendarReadPort, type MarketCalendarBinding } from '@capabilitie
 import type { UsEquityTradingDayClosures } from '@capabilities/event-watch/browser'
 import type { PolicyPathContextRead } from '@capabilities/macro-research'
 
-const sourceCoveragePolicy = Object.freeze({
+export const intelligenceSourceCoveragePolicy = Object.freeze({
   isSourceStale: (input: {
     sourceId: string
     adapterConfig?: Record<string, unknown>
@@ -277,7 +277,7 @@ export function createMarketIntelligencePublicQueryService(
   const intelligenceReadPort = createIntelligenceReadPort({
     pipeline: input.pipeline,
     listSourceDefinitions,
-    sourceCoveragePolicy
+    sourceCoveragePolicy: intelligenceSourceCoveragePolicy
   })
   let crossAssetQuery: CrossAssetQuery | undefined
   let newsSentimentQuery: { query: (input: NewsSentimentQuery) => Promise<NewsSentimentView> } | undefined

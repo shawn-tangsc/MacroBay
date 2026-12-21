@@ -16,7 +16,13 @@ import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
 import { createIntelligenceNewsSentiment } from './intelligenceModuleNewsSentiment'
 import { createIntelligenceRuntimes } from './intelligenceModuleRuntimes'
-import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from '@capabilities/intelligence'
+import {
+  createNewsAnalysisBaselineStore,
+  intelligenceReadPortsConfigured,
+  newsAnalysisBaselinePolicy
+} from '@capabilities/intelligence'
+import { fundsLedgerReadPortsConfigured } from '@capabilities/funds-ledger'
+import { derivativesReadPortsConfigured } from '@capabilities/derivatives'
 
 /**
  * M5 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。
@@ -102,6 +108,9 @@ describe('intelligenceModule 运行时段', () => {
     expect(runtimes.sourcesService).toBeTruthy()
     expect(runtimes.archiveService).toBeTruthy()
     expect(runtimes.replayService).toBeTruthy()
+    expect(derivativesReadPortsConfigured()).toBe(true)
+    expect(fundsLedgerReadPortsConfigured()).toBe(true)
+    expect(intelligenceReadPortsConfigured()).toBe(true)
 
     // H 段里它是占位：`throw news-sentiment-storage-unavailable`。M5 接上之后就**不该**再抛。
     expect(() => newsSentiment.newsSentimentExposure.rebuildStorage()).not.toThrow()
