@@ -4,7 +4,7 @@ import {
   FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB,
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
-import { analysisSlotTickPolicy } from '@capabilities/market-open'
+import { marketOpenSessionSlotsJobDefinition } from '@capabilities/market-open'
 import { freezeFailureReasonCodeOf } from '@platform/ai/analysis-run/freeze/reasonCodes'
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../service/intelligence/analysis-runtime/analysisTriggerSourcePolicy'
@@ -197,12 +197,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: marketAnalysisJobPolicy.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
-  const sessionSlotDefinition = {
-    id: ANALYSIS_SESSION_SLOTS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
-    handlerId: ANALYSIS_SESSION_SLOTS_JOB, title: 'Serve the market analysis session slots',
-    audience: 'user' as const,
-    trigger: { kind: 'interval', intervalMs: analysisSlotTickPolicy.intervalMs, anchor: 'lastComplete' }, payload: {}
-  } as const
+  const sessionSlotDefinition = marketOpenSessionSlotsJobDefinition(marketAnalysisJobPolicy.productId)
   const dailyMacroDefinition = {
     id: DAILY_MACRO_ANALYSIS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
     handlerId: DAILY_MACRO_ANALYSIS_JOB, title: 'Daily macro reading',
