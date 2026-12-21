@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from './analysisSignificanceGate'
 import type { MacroRoute } from '@capabilities/macro-research'
 import { dailyMacroTriggerPolicy } from '@capabilities/market-watch/browser'
-import { analysisSignificancePolicy } from './analysisSignificancePolicy'
+import { analysisSignificancePolicy } from './analysisSignificanceGate'
 import { automaticTriggerKeyRules } from './analysisTriggerSourcePolicy'
 
 const asOf = '2026-10-09T12:00:00.000Z'

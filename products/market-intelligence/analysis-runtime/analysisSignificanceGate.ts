@@ -18,7 +18,17 @@ import {
   moduleGateFor as platformModuleGateFor,
   type ModuleGate
 } from '@platform/ai/analysis-run/run/analysisModuleGates'
-import { analysisSignificancePolicy, evaluateSignificance } from './analysisSignificancePolicy'
+import type { MacroCalendarProviderObservation } from '@capabilities/event-watch'
+import { slotForTriggerKey } from '@capabilities/shared-contracts'
+import { slotDedupeDay } from '@capabilities/market-open'
+import { marketWatchAnalysisHookContributions } from '@capabilities/market-watch'
+import { providerReleaseSurprisePolicy, providerReleaseSurprises } from '@capabilities/macro-research/browser'
+import {
+  configureAnalysisSignificancePolicy as configurePlatformAnalysisSignificancePolicy,
+  configuredAnalysisSignificancePolicy as configuredPlatformAnalysisSignificancePolicy,
+  type SignificanceDecision,
+  type SignificanceEvaluationInput
+} from '@platform/ai/analysis-run/run/analysisSignificancePolicy'
 import {
   analysisRunLineOf,
   isDailyMacroTriggerKey,
@@ -41,6 +51,31 @@ configureAnalysisModuleGates<ModuleGateInput>({
   contributions: capabilityAnalysisHookContributions,
   moduleIdOf: signalModuleOf
 })
+
+const weeklyRegimeReasonCode = marketWatchAnalysisHookContributions
+  .flatMap(contribution => contribution.slots.triggerKeys ?? [])
+  .find(declaration => declaration.category === 'market-state-weekly')?.category
+if (weeklyRegimeReasonCode === undefined) throw new Error('market-watch-weekly-reason-code-missing')
+
+configurePlatformAnalysisSignificancePolicy({
+  isGateEligible,
+  slotForTriggerKey,
+  sessionSlotChangeHash: (slot, now) => `session-slot:${slot}:${slotDedupeDay(now)}`,
+  providerSurpriseReasonCode: providerReleaseSurprisePolicy.reasonCode,
+  weeklyRegimeReasonCode,
+  providerReleaseSurprises: input => providerReleaseSurprises({
+    ...input,
+    observations: input.observations as readonly MacroCalendarProviderObservation[]
+  })
+})
+const boundSignificancePolicy = configuredPlatformAnalysisSignificancePolicy()
+
+export const analysisSignificancePolicy = boundSignificancePolicy.analysisSignificancePolicy
+export const evaluateSignificance = boundSignificancePolicy.evaluateSignificance
+export const significanceChangeHash = boundSignificancePolicy.significanceChangeHash
+export const sessionSlotReasonCode = boundSignificancePolicy.sessionSlotReasonCode
+export const sessionSlotChangeHash = boundSignificancePolicy.sessionSlotChangeHash
+export type { SignificanceDecision, SignificanceEvaluationInput }
 
 /**
  * 产品侧绑定壳：闸门引擎在 `platform/ai/analysis-run/run/analysisSignificanceGate`；
