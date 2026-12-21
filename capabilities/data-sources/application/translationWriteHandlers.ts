@@ -1,8 +1,16 @@
-import type {IntelligenceTranslationSettings, TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import type { ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
-import type { WriteHandlerDeps } from './handlerRegistry'
-import { runAuditedWrite } from '@platform/ai/product-tools/writeAudit'
-import { readTranslationSnapshot } from './writeState'
+import { computeTranslationRevision } from '@platform/ai/product-tools/configurationRevision'
+import {
+  runAuditedWrite,
+  type WriteAuditDeps,
+  type WriteSnapshot
+} from '@platform/ai/product-tools/writeAudit'
+
+import type {
+  IntelligenceTranslationSettings,
+  TranslateIntelligenceItemsJobInput
+} from '../schema/intelligenceTranslation'
+import type { IntelligenceTranslationService } from './intelligenceTranslationService'
 
 const TRANSLATION_CAPABILITY = { id: 'configure_translation', domain: 'translation' } as const
 
@@ -31,18 +39,46 @@ type TranslationInput = {
   filters?: TranslationFilters
 }
 
+/** 翻译写 handler 的注入面：翻译服务 + 平台审计端口（写点的 openChangeLog 由装配给）。 */
+export type TranslationWriteHandlerDeps = Readonly<{
+  translationService: Pick<
+    IntelligenceTranslationService,
+    'getSettings' | 'saveSettings' | 'queueMissing' | 'retryFailed'
+  >
+  audit: WriteAuditDeps
+}>
+
+/** Translation settings as the agent may see them; no provider secret lives here. */
+async function readTranslationSnapshot(
+  deps: TranslationWriteHandlerDeps
+): Promise<WriteSnapshot> {
+  const settings = await deps.translationService.getSettings()
+  return {
+    revision: computeTranslationRevision(settings),
+    value: {
+      autoTranslateEnabled: settings.autoTranslateEnabled === true,
+      targetLocale: settings.targetLocale,
+      providerId: settings.providerId ?? null,
+      modelId: settings.modelId ?? null,
+      translateTitle: settings.translateTitle === true,
+      translateSummary: settings.translateSummary === true,
+      translateEvidenceExcerpt: settings.translateEvidenceExcerpt === true
+    }
+  }
+}
+
 export async function handleConfigureTranslation(
   input: unknown,
-  deps: WriteHandlerDeps,
+  deps: TranslationWriteHandlerDeps,
   context: ToolCallContext
 ): Promise<unknown> {
   const value = input as TranslationInput
-  const translationService = deps.intelligenceModule.translationService
+  const translationService = deps.translationService
 
   if (value.action === 'save-settings') {
     const patch = settingsPatch(value)
     return runAuditedWrite({
-      deps,
+      deps: deps.audit,
       context,
       capability: TRANSLATION_CAPABILITY,
       action: value.action,
@@ -56,7 +92,7 @@ export async function handleConfigureTranslation(
 
   const selection = itemSelection(value)
   return runAuditedWrite({
-    deps,
+    deps: deps.audit,
     context,
     capability: TRANSLATION_CAPABILITY,
     action: value.action,

@@ -1,18 +1,35 @@
-import { isFailingHealthState, sourceHealthState, type SourceHealthFact } from '@capabilities/data-sources'
-import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
+import type { JobRuntime } from '@platform/jobs'
 import { computeConfigurationRevision } from '@platform/ai/product-tools/configurationRevision'
-import {
-  projectSourceDetail,
-  projectSourceSummary
-} from './projections'
+
 import type {
-  ListSourcesInput,
-  ReadHandlerDeps,
-  SourceDetailInput
-} from './readHandlerContracts'
+  IntelligenceSourceDefinition,
+  IntelligenceSourceProfile
+} from '../schema/intelligenceSource'
+import type { SafeIntelligenceSourceDetailView } from '../schema/intelligenceSourcesContracts'
+import { isFailingHealthState, sourceHealthState, type SourceHealthFact } from './sourceProjection'
+import { projectSourceDetail, projectSourceSummary } from './sourceAgentProjection'
 
 const STUCK_RUN_MS = 15 * 60_000
 const RUN_SAMPLE_LIMIT = 200
+
+export type SourceHealthOperations = Readonly<{
+  sources: readonly Readonly<{ runtimeStatus: string; consecutiveFailures: number }>[]
+}>
+
+/** 站点级读口注入面（由产品装配把 sourcesService / 运行健康服务接成这组方法；能力不认产品模块）。 */
+export type SourceReadHandlerSourcesPort = Readonly<{
+  getOperationsHealth: () => Promise<SourceHealthOperations>
+  listDefinitions: () => readonly IntelligenceSourceDefinition[]
+  listProfiles: () => Promise<readonly IntelligenceSourceProfile[]>
+  getDetail: (sourceId: string) => Promise<SafeIntelligenceSourceDetailView>
+}>
+
+export type ReadSourceHandlerDeps = Readonly<{
+  /** 当前产品 id（由装配注入，能力不写死产品名）；用于过滤本产品登记的任务与排期。 */
+  productId: string
+  jobRuntime: Pick<JobRuntime, 'listRecentRuns' | 'listSchedules'>
+  sources: SourceReadHandlerSourcesPort
+}>
 
 /** 操作健康里只带得到粗档字符串；认不出的档不给健康对象（＝不亮），不猜成失败。 */
 function healthFactState(
@@ -26,12 +43,12 @@ function healthFactState(
 
 export async function handleGetOperationsHealth(
   _input: unknown,
-  deps: ReadHandlerDeps
+  deps: ReadSourceHandlerDeps
 ): Promise<unknown> {
-  const health = await getIntelligenceService(deps.intelligenceModule).getOperationsHealth()
+  const health = await deps.sources.getOperationsHealth()
   const ownedRuns = deps.jobRuntime
     .listRecentRuns(RUN_SAMPLE_LIMIT)
-    .filter((run) => run.productId === 'market-intelligence' || run.handlerId.startsWith('market-intelligence.'))
+    .filter((run) => run.productId === deps.productId || run.handlerId.startsWith(`${deps.productId}.`))
   const running = ownedRuns.filter((run) => run.status === 'running')
   const nowMs = Date.now()
   const lastJobAt = running
@@ -54,7 +71,7 @@ export async function handleGetOperationsHealth(
     operations: {
       registeredSchedules: deps.jobRuntime
         .listSchedules()
-        .filter((definition) => definition.productId === 'market-intelligence' || definition.id.startsWith('market-intelligence.')).length,
+        .filter((definition) => definition.productId === deps.productId || definition.id.startsWith(`${deps.productId}.`)).length,
       runningJobs: running.length,
       ...(lastJobAt ? { lastJobAt } : {}),
       stuck: failedSource || stuckRun
@@ -63,15 +80,17 @@ export async function handleGetOperationsHealth(
   }
 }
 
+type ListSourcesInput = { domain?: 'all' | 'dashboard' | 'calendar'; includeDisabled?: boolean }
+type SourceDetailInput = { sourceId: string }
+
 export async function handleListIntelligenceSources(
   input: unknown,
-  deps: ReadHandlerDeps
+  deps: ReadSourceHandlerDeps
 ): Promise<unknown> {
   const { domain = 'all', includeDisabled = false } = (input ?? {}) as ListSourcesInput
-  const sourcesService = deps.intelligenceModule.sourcesService
   const [definitions, profiles] = await Promise.all([
-    Promise.resolve(sourcesService.listDefinitions()),
-    sourcesService.listProfiles()
+    Promise.resolve(deps.sources.listDefinitions()),
+    deps.sources.listProfiles()
   ])
   const definitionById = new Map(definitions.map((definition) => [definition.sourceId, definition]))
   const revision = computeConfigurationRevision({ profiles })
@@ -94,16 +113,15 @@ export async function handleListIntelligenceSources(
 
 export async function handleGetSourceDetail(
   input: unknown,
-  deps: ReadHandlerDeps
+  deps: ReadSourceHandlerDeps
 ): Promise<unknown> {
   const { sourceId } = (input ?? {}) as SourceDetailInput
-  const sourcesService = deps.intelligenceModule.sourcesService
-  const known = sourcesService.listDefinitions().some((definition) => definition.sourceId === sourceId)
+  const known = deps.sources.listDefinitions().some((definition) => definition.sourceId === sourceId)
   if (!known) {
     return { state: 'unavailable', caveats: ['unknown-source'] }
   }
 
-  const detail = await sourcesService.getDetail(sourceId)
+  const detail = await deps.sources.getDetail(sourceId)
   return {
     state: 'available',
     source: projectSourceDetail({

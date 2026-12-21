@@ -265,6 +265,20 @@ export type {
 } from './application/intelligenceSourcesTypes'
 export { createDefaultProfileForDefinition } from './application/intelligenceSourcesConfigSurface'
 
+export * from './application/sourceAgentProjection'
+export {
+  handleGetOperationsHealth,
+  handleGetSourceDetail,
+  handleListIntelligenceSources,
+  type ReadSourceHandlerDeps,
+  type SourceHealthOperations,
+  type SourceReadHandlerSourcesPort
+} from './application/sourceReadHandlers'
+export {
+  handleConfigureTranslation,
+  type TranslationWriteHandlerDeps
+} from './application/translationWriteHandlers'
+
 export { createDashboardSourceConnectionService, dashboardSourceConnectionPolicy, type DashboardSourceConnectionService, type DashboardSourceConnectionServiceDeps, type DashboardSourceConnectionTransportPolicy } from './application/dashboardSourceConnectionService'
 
 export { createSourceRuntimeOrchestrator, intelligenceCollectJobId, intelligenceWorkerId, type SourceRuntimeOrchestrator } from './application/sourceRuntimeOrchestrator'

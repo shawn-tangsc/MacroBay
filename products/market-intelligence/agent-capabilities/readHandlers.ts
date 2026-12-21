@@ -14,11 +14,12 @@ import {
 } from './readHandlerContracts'
 
 export type { ReadHandlerDeps } from './readHandlerContracts'
-export {
-  handleGetOperationsHealth,
-  handleListIntelligenceSources,
-  handleGetSourceDetail
-} from './readSourceHandlers'
+import {
+  handleGetOperationsHealth as handleGetOperationsHealthCapability,
+  handleGetSourceDetail as handleGetSourceDetailCapability,
+  handleListIntelligenceSources as handleListIntelligenceSourcesCapability,
+  type ReadSourceHandlerDeps
+} from '@capabilities/data-sources'
 import {
   handleGetCalendarState as handleCapabilityGetCalendarState,
   handleQueryMacroCalendar as handleCapabilityQueryMacroCalendar
@@ -38,6 +39,31 @@ function calendarDepsOf(deps: ReadHandlerDeps) {
     macroCalendarOps: deps.macroCalendarOps,
     intelligenceModule: { publicQueryService: deps.intelligenceModule.publicQueryService }
   }
+}
+
+function sourceReadDepsOf(deps: ReadHandlerDeps): ReadSourceHandlerDeps {
+  return {
+    productId: 'market-intelligence',
+    jobRuntime: deps.jobRuntime,
+    sources: {
+      getOperationsHealth: () => getIntelligenceService(deps.intelligenceModule).getOperationsHealth(),
+      listDefinitions: () => deps.intelligenceModule.sourcesService.listDefinitions(),
+      listProfiles: () => deps.intelligenceModule.sourcesService.listProfiles(),
+      getDetail: (sourceId) => deps.intelligenceModule.sourcesService.getDetail(sourceId)
+    }
+  }
+}
+
+export function handleGetOperationsHealth(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleGetOperationsHealthCapability(input, sourceReadDepsOf(deps))
+}
+
+export function handleListIntelligenceSources(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleListIntelligenceSourcesCapability(input, sourceReadDepsOf(deps))
+}
+
+export function handleGetSourceDetail(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return handleGetSourceDetailCapability(input, sourceReadDepsOf(deps))
 }
 
 export function handleQueryMacroCalendar(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
