@@ -11,6 +11,7 @@ import type { MarketCalendarBinding } from '../macro-calendar/marketCalendarRead
  *   未绑定时回 `unavailable`，不把「没接线」说成「本月没有」。
  */
 const calendarReadPort = createCalendarReadPort()
+let boundRefreshNow: ((input: Readonly<{ timeoutMs: number }>) => Promise<unknown>) | undefined
 
 /** 装配根绑定标准表市值日历月读口；传 `undefined` 只供用例清理。 */
 export function configureEventWatchReadPorts(
@@ -23,8 +24,23 @@ export function configureEventWatchReadPorts(
   calendarReadPort.setMacroEconomicCalendarQuery(input?.macroEconomicCalendarQuery)
 }
 
+/** 日历补跑命令（briefing 的「立刻采集」）：由日历装配根晚绑定；未绑定时如实回失败码。 */
+export function configureEventWatchCalendarCommands(
+  input: Readonly<{ refreshNow?: (input: Readonly<{ timeoutMs: number }>) => Promise<unknown> }> | undefined
+): void {
+  boundRefreshNow = input?.refreshNow
+}
+
 export const eventWatchReadPorts = Object.freeze({
   calendarOfficialFeeds: calendarOfficialFeedsProjectionPort(),
   queryMacroEconomicCalendarMonth: calendarReadPort.queryMacroEconomicCalendarMonth,
-  queryMarketCalendarMonth: calendarReadPort.queryMarketCalendarMonth
+  queryMarketCalendarMonth: calendarReadPort.queryMarketCalendarMonth,
+  queryMarketCalendarFreshness: calendarReadPort.queryMarketCalendarFreshness,
+  readUsEquityTradingDayClosures: calendarReadPort.readUsEquityTradingDayClosures,
+  calendarCommands: Object.freeze({
+    refreshNow: (input: Readonly<{ timeoutMs: number }>) =>
+      boundRefreshNow === undefined
+        ? Promise.resolve({ state: 'failed', failureCode: 'host-hook-missing' } as const)
+        : boundRefreshNow(input)
+  })
 })

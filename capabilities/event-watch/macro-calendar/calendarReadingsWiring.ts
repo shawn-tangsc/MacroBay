@@ -24,7 +24,7 @@ import { runCalendarInterpretationRelease } from '@capabilities/event-watch/brow
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { readReadyInterpretationText } from '@capabilities/event-watch/browser'
 import { calendarValueKey } from '@capabilities/event-watch/browser'
-import { configureEventWatchReadPorts } from '../public-query/eventWatchReadPorts'
+import { configureEventWatchCalendarCommands, configureEventWatchReadPorts } from '../public-query/eventWatchReadPorts'
 import { webBackfillAlternates } from '@capabilities/event-watch/browser'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
@@ -459,7 +459,7 @@ export function wireCalendarReadings(input: Readonly<{
   // 语义没变：排上作业才算触发，排不上就如实说失败。
   // 「排上了」不等于「采到了」：排完等作业到终态（最多 20 秒），按终态回答；超时就是超时，
   // 不写成失败。判 `collected` 与 `unchanged` 看**数据有没有真的写进来**，不看作业跑没跑。
-  input.intelligenceModule.bindBriefingCalendarRefresh(createMarketCalendarBriefingRefresh({
+  const briefingCalendarRefresh = createMarketCalendarBriefingRefresh({
     jobRuntime: input.jobRuntime,
     // **补采必须按**下发名单**排**（不是写死一路）：名单来自 `listSchedules()`，这里给出
     // sourceId → 作业定义的映射；名单里没有的源跳过，删源时这份映射自然变短。
@@ -469,7 +469,9 @@ export function wireCalendarReadings(input: Readonly<{
       return feed === undefined ? undefined : `${zeroXRouterCalendarSchedulerPolicy.definitionId}.${feed.key}`
     },
     readLastWrittenAt: readCalendarLastWrittenAt
-  }))
+  })
+  input.intelligenceModule.bindBriefingCalendarRefresh(briefingCalendarRefresh)
+  configureEventWatchCalendarCommands({ refreshNow: briefingCalendarRefresh })
 
   /**
    * **日历侧到点 → 调检索**这一环的口子（Chief 2026-12-07）：与日报那条 `macroWebReadFromHooks`

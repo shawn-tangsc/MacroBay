@@ -90,7 +90,8 @@ import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
 import { registerTraceabilityOwners } from '@capabilities/market-watch'
 import {
-  createMacroRatesSnapshotQuery
+  createMacroRatesSnapshotQuery,
+  setMacroResearchPolicyPathQueryReader
 } from '@capabilities/macro-research'
 import { configureMacroResearchIpc } from '@capabilities/macro-research'
 import { macroCalendarTransportPolicy } from '@capabilities/event-watch/browser'
@@ -234,6 +235,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readTargetRange: () => readPublishedTargetRange(intelligenceModule.pipeline.listMetricEvents())
   })
   intelligenceModule.setPolicyPathQuery(policyPathQueryService)
+  setMacroResearchPolicyPathQueryReader({ read: (input) => policyPathQueryService.read(input) })
   policyPathRuntime.start()
   sourceEnableListeners.set('policy-path-market', () => { void policyPathRuntime.sync() })
   // 期权偏斜（合并卡右半）：采集归产品自有作业（一小时一轮），开关一拨就排期/撤期；

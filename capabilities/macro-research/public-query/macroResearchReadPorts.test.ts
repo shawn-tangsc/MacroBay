@@ -5,7 +5,8 @@ import {
   macroResearchReadPorts,
   projectMacroDomain,
   setMacroResearchMarketSnapshotQuery,
-  setMacroResearchPolicyPathQuery
+  setMacroResearchPolicyPathQuery,
+  setMacroResearchPolicyPathQueryReader
 } from './macroResearchReadPorts'
 
 /**
@@ -52,5 +53,13 @@ describe('macro-research 公开读口', () => {
     })
     expect(observations.macro).toBeDefined()
     expect(caveats.has('query-unavailable')).toBe(true)
+  })
+
+  it('briefing 的同步 policyPathQuery 读口绑定后返回原始 PolicyPathReading', () => {
+    const reading = { meetingDate: '2026-12-09' } as never
+    expect(macroResearchReadPorts.policyPathQuery.read({ asOf: '2026-12-01T00:00:00.000Z' })).toBeUndefined()
+    setMacroResearchPolicyPathQueryReader({ read: () => reading })
+    expect(macroResearchReadPorts.policyPathQuery.read({ asOf: '2026-12-01T00:00:00.000Z' })).toBe(reading)
+    setMacroResearchPolicyPathQueryReader(undefined)
   })
 })

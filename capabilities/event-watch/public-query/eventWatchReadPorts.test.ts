@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { configureEventWatchReadPorts, eventWatchReadPorts } from './eventWatchReadPorts'
+import {
+  configureEventWatchCalendarCommands,
+  configureEventWatchReadPorts,
+  eventWatchReadPorts
+} from './eventWatchReadPorts'
 
 /**
  * event-watch 公开读口（manifest `readPorts`）：日历月读口与官方 feeds 投影都从同一对象导出，
@@ -9,6 +13,7 @@ import { configureEventWatchReadPorts, eventWatchReadPorts } from './eventWatchR
 describe('event-watch 公开读口', () => {
   afterEach(() => {
     configureEventWatchReadPorts(undefined)
+    configureEventWatchCalendarCommands(undefined)
   })
 
   it('未绑定时日历月读口回 unavailable，官方 feeds 投影口仍在', () => {
@@ -26,5 +31,18 @@ describe('event-watch 公开读口', () => {
     configureEventWatchReadPorts(undefined)
     expect(eventWatchReadPorts.queryMarketCalendarMonth({ month: '2026-12' }))
       .toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
+  })
+
+  it('新鲜度、休市日与日历补跑命令都经同一读口晚绑定', async () => {
+    await expect(eventWatchReadPorts.queryMarketCalendarFreshness())
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'query-unavailable' })
+    expect(eventWatchReadPorts.readUsEquityTradingDayClosures([2026])).toBeUndefined()
+    await expect(eventWatchReadPorts.calendarCommands.refreshNow({ timeoutMs: 100 }))
+      .resolves.toEqual({ state: 'failed', failureCode: 'host-hook-missing' })
+    const refreshNow = vi.fn(async () => ({ state: 'unchanged' as const }))
+    configureEventWatchCalendarCommands({ refreshNow })
+    await expect(eventWatchReadPorts.calendarCommands.refreshNow({ timeoutMs: 100 }))
+      .resolves.toEqual({ state: 'unchanged' })
+    expect(refreshNow).toHaveBeenCalledWith({ timeoutMs: 100 })
   })
 })
