@@ -79,8 +79,9 @@ export function createSentimentReadPort(input: SentimentReadPortInput): Sentimen
 let configuredReadPort: SentimentReadPort | undefined
 
 /** 平台装配/能力 configure 在启动时绑定一次；传 `undefined` 只供用例清理。 */
-export function configureSentimentReadPorts(input: SentimentReadPortInput | undefined): void {
+export function configureSentimentReadPorts(input: SentimentReadPortInput | undefined): SentimentReadPort | undefined {
   configuredReadPort = input === undefined ? undefined : createSentimentReadPort(input)
+  return configuredReadPort
 }
 
 export function sentimentReadPortsConfigured(): boolean {

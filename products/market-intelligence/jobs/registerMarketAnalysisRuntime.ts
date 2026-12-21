@@ -50,7 +50,6 @@ import { createPredictionVerificationService } from '@capabilities/market-watch'
 import type { PredictionVerificationObservation } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'
 import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
-import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
 import { isSignalLedgerError, resolveItemDomain, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
 import { acceptsNewsTriggerPointer, itemIdOfStoryKey, queuedSignalEvidence, type SignalWithWindow } from '@capabilities/intelligence'
@@ -190,7 +189,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now, resolveItemDomain, newsItemDomain: 'sentiment', groupTypeOf: domain => domain as EventGroupType
   })
   const snapshots = createEvidenceSnapshotService<AnalysisDomain, MarketAnalysisDataAccessProfileId, 'cryptoMarketAnalysisTriggerPolicy.v1', 'intelligence-item'>({ now, idFactory: () => `mi-es-${randomUUID()}`, schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' })
-  configureAnalysisCapabilityRuntimes({ now, idFactory: () => `mi-es-${randomUUID()}`, publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository, readItem: readNewsItem, ...(input.newsSentimentQuery === undefined ? {} : { newsSentimentQuery: input.newsSentimentQuery }), ...(input.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: input.latestNewsSentiment }), ...(input.latestNewsSentimentByStoryKey === undefined ? {} : { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }), newsJudgementOf: input.newsJudgementOf, ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence }) })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
