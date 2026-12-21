@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
@@ -8,15 +8,13 @@ import { createAnalysisTimelineService } from '../analysisTimelineService'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { marketAnalysisRunViewFields } from '@platform/ai/analysis-run/read/marketAnalysisRunViewFields'
 import { sanitizeDetail } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
-import { loadMarketAnalysisRunOutcome } from '../../../desktop/shared/ipc/marketAnalysisRunOutcome'
 
 /**
  * 「运行详情在 IPC 上的键集」只有一份（`marketAnalysisRunViewFields`），这条守卫把**真投影**和它
  * 比对集合相等——投影新加一个键、或键表漏登记一个键，都当场红。
  *
- * 为什么需要它：这一路有两个精确键集校验器（详情抽屉、自动会话卡片），各自抄一份键表的下场已经
- * 出现过三次——主进程加键、校验器没跟上，整张卡被判成「读不到」。只修这一次的键不够，要让下一次
- * 加键的提交自己撞上这条用例。
+ * 为什么需要它：各自抄一份键表的下场已经出现过三次——主进程加键、校验器没跟上，整张卡被判成
+ * 「读不到」。只修这一次的键不够，要让下一次加键的提交自己撞上这条用例。
  */
 const asOf = '2026-11-30T07:00:00.000Z'
 const itemId = 'item-rss:guid:news-1'
@@ -59,8 +57,6 @@ function run(id: string, analysisPhase: AnalysisRun['analysisPhase']): AnalysisR
   }
 }
 
-afterEach(() => vi.unstubAllGlobals())
-
 describe('analysis run view keys', () => {
   it('keeps the projection and the one key table equal, in both directions', () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
@@ -91,13 +87,11 @@ describe('analysis run view keys', () => {
       const projected = service.getAnalysisRun('mi-ar-review')
       const expected = [...marketAnalysisRunViewFields.required, ...marketAnalysisRunViewFields.optional].sort()
       expect(Object.keys(projected).sort()).toEqual(expected)
-      // 两个校验器都要吃得下这份真投影：投影加键、或键表漏登记，这里会红。
+      // 详情校验器要吃得下这份真投影：投影加键、或键表漏登记，这里会红。
       expect(sanitizeDetail(
         { analysisRunId: 'mi-ar-review', eventGroupId: group.id, summaryRef: null, status: 'failed' } as never,
         projected, undefined, []
       )).toBeDefined()
-      vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => projected) } } })
-      return expect(loadMarketAnalysisRunOutcome('mi-ar-review')).resolves.toMatchObject({ state: 'available' })
     } finally {
       repository.close()
     }
