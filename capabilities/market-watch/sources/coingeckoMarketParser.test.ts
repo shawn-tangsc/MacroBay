@@ -1,14 +1,20 @@
-import '../../application/dataSourcePortBindings'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import {getIntelligenceSourceDefinition } from '../../application/sourceCatalog'
-import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
-import { productSourceItemReader } from '../../application/sourceRegistryPorts'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase, registerMetricSourceParser, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
+import { configureSourceRegistry, createConfiguredProviderRegistry, createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import {metricRestApiAdapter } from '@capabilities/data-sources'
 import { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from '@capabilities/market-watch'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+registerMetricSourceParser('coingecko-market', (payload, config) => parseCoingeckoGlobalPayload(payload, config))
+const allSources = () => createConfiguredProviderRegistry().allSources()
+const productSourceItemReader = { get: (id: string) => allSources().find(source => source.sourceId === id), all: () => allSources() }
+const sourceCatalog = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const getIntelligenceSourceDefinition = (sourceId: string) => sourceCatalog.get(sourceId)
 import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseCoingeckoGlobalPayload', () => {
@@ -110,7 +116,7 @@ function config(): IntelligenceSourceConfig {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../data-sources/adapters/fixtures', name), 'utf8')
 }
 
 const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>
