@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import { ANALYSIS_DIRECTION_TERMS, renderAnalystSharedWritingRules } from '@capabilities/briefing/browser'
-import { sessionOpenQuestionSet } from '@capabilities/market-open'
+import { calendarEventQuestionSet } from '@capabilities/event-watch/browser'
 import { runSessionDialogue } from '@platform/ai/analysis-run/run/sessionDialogueRun'
-import { calendarEventQuestionSet, ustRatesNarrativeSectionLabels } from './analysisSessionDialoguePrototype'
-import { ustRatesProfile } from '@capabilities/macro-research'
-import { sessionProfileIdOf } from './analysisSessionProfiles'
+import { ustRatesNarrativeSectionLabels, ustRatesProfile } from './ustRatesProfile'
 
 type DialogueInput = Omit<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>
   & Partial<Pick<Parameters<typeof runSessionDialogue>[0], 'questions' | 'directionTerms'>>
 const runSessionOpenDialogue = (deps: DialogueInput): ReturnType<typeof runSessionDialogue> =>
   runSessionDialogue({
     ...deps,
-    questions: deps.questions ?? sessionOpenQuestionSet,
+    questions: deps.questions ?? { id: 'ust-rates', questions: ustRatesProfile.questions },
     directionTerms: deps.directionTerms ?? ANALYSIS_DIRECTION_TERMS
   })
 
@@ -47,7 +45,7 @@ describe('曲线触发的题面与背景', () => {
   })
 
   it('asks about 「这次变动」 first, and titles the first section accordingly', () => {
-    expect(sessionProfileIdOf('ust-rates')).toBe('ust-rates')
+    expect(ustRatesProfile.id).toBe('ust-rates')
     const first = ustRatesProfile.questions[0]!
     expect(first.id).toBe('event')
     expect(first.zh).toContain('这次是什么变动')

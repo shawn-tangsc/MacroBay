@@ -55,3 +55,11 @@ export const ustRatesProfile: SessionProfile = Object.freeze({
   triggerBrief: true,
   triggerBriefQuestionIds: ['event'] as const
 })
+
+/**
+ * 曲线/利率路径触发那档的四个段标题（这次没有「发布」，第一段标题是「这次变动」）。
+ */
+export const ustRatesNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '这次变动', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作' }),
+  'en-US': Object.freeze({ previous: 'This move', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
+})
