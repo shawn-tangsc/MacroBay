@@ -6,9 +6,9 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { createIntelligenceFetchText } from './application/sourceServices'
 import { executeIntelligenceFetchTarget } from './application/sourceServices'
-import { createIntelligencePipeline } from './application/intelligencePipeline'
-import { createSourceIssueWiring } from './application/sourceIssueWiring'
-import { createIntelligenceEventPublisher } from './application/intelligenceEventPublisher'
+import { createIntelligencePipeline } from '../../application/intelligencePipeline'
+import { createSourceIssueWiring } from '../../application/sourceIssueWiring'
+import { createIntelligenceEventPublisher } from '../../application/intelligenceEventPublisher'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import {createProfileJsonStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './application/sourceServices'

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
 import {
   createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries,
   createEmptyWatchlistScope,
@@ -16,7 +16,7 @@ import {
 } from '@capabilities/intelligence'
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 
 const productSourceCatalog = {
   list: listIntelligenceSourceDefinitions,
@@ -262,9 +262,9 @@ function createMatchContext(): WorkspaceMatchContext {
 function loadFixture(name: string): string {
   // 持仓/费率 fixtures 随 G11-4 迁入 derivatives，宏观四支随 G11-3 迁入 macro-research，其余仍在 data-sources。
   const roots = [
-    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures'),
-    path.join(__dirname, '../../../../../capabilities/derivatives/sources/fixtures'),
-    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures')
+    path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures'),
+    path.join(__dirname, '../../../capabilities/derivatives/sources/fixtures'),
+    path.join(__dirname, '../../../capabilities/macro-research/adapters/fixtures')
   ]
   for (const root of roots) {
     const file = path.join(root, name)

@@ -101,7 +101,7 @@ import {
   setMacroRatesSnapshotToolReader,
   setPolicyPathToolReader
 } from '@capabilities/macro-research'
-import { createDashboardSourceConnectionService } from './intelligence/application/dashboardSourceConnectionService'
+import { createDashboardSourceConnectionService } from '../application/dashboardSourceConnectionService'
 import { createBlsApiCompatibilityHost } from '@capabilities/event-watch/browser'
 import type { BlsApiCompatibilityProbe } from '@capabilities/event-watch/browser'
 import { createBlsEmploymentMvpEvidence } from '@capabilities/event-watch'

@@ -1,7 +1,7 @@
 import type { OptionSkewStoreRead } from '@capabilities/sentiment'
 import { randomUUID } from 'node:crypto'
 
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
 import '../application/sourceRegistryConfiguration.ts'
 import type { IntelligenceImpact } from '@capabilities/intelligence'

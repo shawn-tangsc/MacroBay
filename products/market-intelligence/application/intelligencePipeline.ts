@@ -52,10 +52,10 @@ import {
   type IntelligencePipelineBindings,
   type IntelligencePipeline as CapabilityIntelligencePipeline
 } from '@capabilities/data-sources'
-import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
+import { getIntelligenceAdapter } from '../service/intelligence/adapters/adapterRegistry'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
+import { productSourceCatalogReader, productSourceItemReader } from '../service/intelligence/application/sourceRegistryPorts'
 
 export type { IntelligencePipelineHealth } from '@capabilities/data-sources'
 export type { SourceCollectionCounts, SourceCollectionResult } from '@capabilities/data-sources'

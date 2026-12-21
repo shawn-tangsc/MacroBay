@@ -11,12 +11,12 @@ import type { NormalizedMarketEvent } from '@capabilities/event-watch/browser'
 import {
   createIntelligenceService,
   createMarketEventJsonStorage
-} from '../application/intelligenceService'
+} from '../../../application/intelligenceService'
 import { createMarketEventStore } from '@capabilities/event-watch'
 import type {
   IntelligenceWorkspaceFilters,
   IntelligenceWorkspaceView
-} from '../application/intelligenceWorkspaceQueries'
+} from '../../../application/intelligenceWorkspaceQueries'
 import type { NewsSentimentQuery } from '@capabilities/intelligence'
 import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '@capabilities/data-sources'

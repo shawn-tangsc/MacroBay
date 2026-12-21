@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
 import { parseProcessingLabels } from '@capabilities/intelligence'
 
 describe('source classification pipeline', () => {
@@ -64,7 +64,7 @@ async function collectNormalizeAssess(
   sourceId: string,
   fixtureName: string
 ) {
-  const fixtureText = readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', fixtureName), 'utf8')
+  const fixtureText = readFileSync(path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures', fixtureName), 'utf8')
   await pipeline.collectSource({ sourceId, runId: 'run-test', fixtureText })
   await pipeline.normalizeRawRecords({ sourceId })
   await pipeline.assessChangedItems({})

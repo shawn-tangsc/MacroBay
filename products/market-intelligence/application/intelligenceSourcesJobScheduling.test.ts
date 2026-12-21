@@ -4,14 +4,14 @@ import { createJobRuntime, type JobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
+import { registerIntelligenceJobs } from '../service/intelligence/jobs/registerIntelligenceJobs'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
-import { createDefaultSourceProfile } from './sourceServices'
+import { createDefaultSourceProfile } from '../service/intelligence/application/sourceServices'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   sourceOwnedJobDefinitions,

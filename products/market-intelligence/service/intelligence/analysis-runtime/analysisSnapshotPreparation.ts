@@ -7,7 +7,7 @@ import {
   MARKET_ANALYSIS_CONTEXT_SCHEMA_VERSION,
   MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS
 } from '@capabilities/briefing/browser'
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'

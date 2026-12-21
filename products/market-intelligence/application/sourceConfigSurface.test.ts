@@ -5,10 +5,10 @@ import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
-import { createDefaultSourceProfile } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
+import { createDefaultSourceProfile } from '../service/intelligence/application/sourceServices'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 

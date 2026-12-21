@@ -7,11 +7,11 @@ import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScop
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
 import { createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries, type WorkspaceMatchContext } from '@capabilities/intelligence'
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 
 const productSourceCatalog = {
   list: listIntelligenceSourceDefinitions,
@@ -371,8 +371,8 @@ function createMatchContext(): WorkspaceMatchContext {
 function loadFixture(name: string): string {
   // 宏观四支 fixtures 随 G11-3 迁入 macro-research，其余仍在 data-sources。
   const roots = [
-    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures'),
-    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures')
+    path.join(__dirname, '../../../capabilities/macro-research/adapters/fixtures'),
+    path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures')
   ]
   for (const root of roots) {
     try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }

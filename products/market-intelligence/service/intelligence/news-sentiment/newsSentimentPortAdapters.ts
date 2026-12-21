@@ -10,7 +10,7 @@ import {
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { PipelineReadPort } from '@capabilities/intelligence'
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
 
 /**
  * 舆情能力的 P1 适配器：把产品侧真实的源目录与覆盖构建交给能力包。

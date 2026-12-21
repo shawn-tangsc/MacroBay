@@ -18,10 +18,10 @@ import {
 import { notifyCalendarRefreshFailed } from '@capabilities/event-watch'
 import { notifyMacroEventLandings } from '@capabilities/event-watch'
 import { beginCalendarCollectionStreamLine } from '@capabilities/event-watch'
-import { notificationAuthorOf } from '../../../productNotifications'
+import { notificationAuthorOf } from '../productNotifications'
 import { calendarTableNotificationSentence as calendarNotificationSentence } from '@capabilities/event-watch'
-import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
-import { beginSourceCollectionStreamLine } from '../jobs/sourceCollectionStreamLine'
+import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
+import { beginSourceCollectionStreamLine } from '../service/intelligence/jobs/sourceCollectionStreamLine'
 
 export function installLegacyCalendarPorts(): void {
   registerCalendarNotifyPort({

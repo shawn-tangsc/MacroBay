@@ -9,9 +9,9 @@ import type { IntelligenceTranslationPipeline, IntelligenceTranslationStorage } 
 import { createIntelligenceTranslationService as createBase } from '@capabilities/data-sources'
 import { sanitizeIntelligenceText } from '@capabilities/intelligence'
 
-import { INTELLIGENCE_PRODUCT_ID } from '../intelligenceModuleContracts'
+import { INTELLIGENCE_PRODUCT_ID } from '../service/intelligence/intelligenceModuleContracts'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 
 export type { IntelligenceTranslationService } from '@capabilities/data-sources'
 export { createDefaultTranslationSettings } from '@capabilities/data-sources'

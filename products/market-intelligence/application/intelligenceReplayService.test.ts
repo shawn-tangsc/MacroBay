@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
 import { createIntelligenceReplayService } from '@capabilities/data-sources'
 
 describe('intelligenceReplayService', () => {
@@ -89,5 +89,5 @@ describe('intelligenceReplayService', () => {
 })
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }

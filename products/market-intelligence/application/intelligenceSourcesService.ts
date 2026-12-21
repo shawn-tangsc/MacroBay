@@ -30,10 +30,10 @@ import {
 } from '@capabilities/macro-research'
 import { cryptoEtfSourcePolicy, probeCryptoEtfConnection } from '@capabilities/funds-ledger'
 
-import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
+import { getIntelligenceAdapter } from '../service/intelligence/adapters/adapterRegistry'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
-import { projectJobRegistration } from './sourceJobRegistration'
-import './sourceServices'
+import { projectJobRegistration } from '../service/intelligence/application/sourceJobRegistration'
+import '../service/intelligence/application/sourceServices'
 
 export type IntelligenceSourcesService = BaseService & Readonly<{
   /** 期权偏斜采集器的探针：`bootstrap` 在装配完采集运行时后绑定。 */

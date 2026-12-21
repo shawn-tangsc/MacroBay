@@ -12,12 +12,12 @@ import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from './intelligencePipeline'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
+import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../service/intelligence/application/sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
-import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
-import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
+import { registerIntelligenceJobs } from '../service/intelligence/jobs/registerIntelligenceJobs'
+import { createMarketIntelligencePublicQueryService } from '../service/intelligence/public-query/publicQueryService'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'
 import { createIntelligenceEventPublisher } from './intelligenceEventPublisher'
 
@@ -1011,8 +1011,8 @@ async function seedBlsSentimentPipeline(pipeline: ReturnType<typeof createIntell
 function loadFixture(name: string): string {
   // 宏观四支 fixtures 随 G11-3 迁入 macro-research，其余仍在 data-sources。
   const roots = [
-    path.join(__dirname, '../../../../../capabilities/macro-research/adapters/fixtures'),
-    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures')
+    path.join(__dirname, '../../../capabilities/macro-research/adapters/fixtures'),
+    path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures')
   ]
   for (const root of roots) {
     try { return readFileSync(path.join(root, name), 'utf8') } catch { /* try next */ }

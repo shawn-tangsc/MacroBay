@@ -1,4 +1,4 @@
-import './dataSourcePortBindings'
+import '../service/intelligence/application/dataSourcePortBindings'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -10,10 +10,10 @@ import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 import {macroAdapterConfigForSource } from '@capabilities/macro-research/browser'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
+import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../service/intelligence/application/sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
+import { createSourceProfileStore } from '../service/intelligence/application/sourceServices'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore, defaultIntelligenceCredentialRef } from '@capabilities/data-sources'
 import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 
@@ -136,7 +136,7 @@ describe('probeIntelligenceSourceConnection', () => {
   it('probes OKX against the announcements endpoint the collector reads, not the help-centre shell', async () => {
     mockedHttpRequest.mockClear()
     mockedHttpRequest.mockResolvedValueOnce(response(
-      readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures/okx-announcements-api-sample.json'), 'utf8')
+      readFileSync(path.join(__dirname, '../../../capabilities/data-sources/adapters/fixtures/okx-announcements-api-sample.json'), 'utf8')
     ))
 
     const result = await probeIntelligenceSourceConnection(okxConfig('okx-api-announcements'))

@@ -29,7 +29,7 @@ import { projectFundingDomain } from '@capabilities/derivatives'
 import { fact, observation, safeProject, safeQuery, type MarketAnalysisDomainObservation } from '@capabilities/shared-contracts'
 import type { WebEvidenceLookup } from '@platform/ai/analysis-run/evidence/webEvidence'
 
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import type { IntelligencePipeline } from '../../../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { safeSourceHealth, toSourceHealthFlag } from '../public-query/marketAnalysisContextSupport'
 import { pushDivergenceFacts } from '../public-query/marketAnalysisContextProjection'

@@ -12,7 +12,7 @@ import type { NormalizedMarketEvent } from '@capabilities/event-watch/browser'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
+import '../service/intelligence/application/sourceRegistryConfiguration.ts'
 
 export type {
   IntelligenceDetailView,

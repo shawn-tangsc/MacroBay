@@ -1,7 +1,7 @@
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 
 import { translationRecordsBytes } from '@capabilities/data-sources'
-import type { IntelligenceTranslationService } from '../intelligence/application/intelligenceTranslationService'
+import type { IntelligenceTranslationService } from '../../application/intelligenceTranslationService'
 
 /**
  * 「翻译记录」这份派生缓存的注册：inspect / clear / compact 三件事都跟着缓存走，装配根只留一行调用。

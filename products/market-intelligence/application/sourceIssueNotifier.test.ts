@@ -7,7 +7,7 @@ import type { NotificationRuntimeSettings } from '@platform/notifications/contra
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { marketIntelligenceProductNotifications } from '../../../productNotifications'
+import { marketIntelligenceProductNotifications } from '../productNotifications'
 import {
   createSourceIssueNotifier,
   decideSourceIssue,
