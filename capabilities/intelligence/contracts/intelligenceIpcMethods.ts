@@ -1,9 +1,9 @@
 /**
  * intelligence 能力自己注册的 IPC 通道名（§4.1.20.6 / §4.1.19：manifest `ipc[].channel` 的唯一来源）。
  *
- * 值沿用迁移期产品命名空间（`intelligence.*`），与 `products/market-intelligence/contracts/`
- * 的路由封版清单逐字一致；产品壳删除后，这份常量就是渠道名的真源。能力包不得写死产品 id，
- * 所以这里只有通道名，注册时 `productId` 由平台统一端口注入。
+ * 值沿用迁移期产品命名空间（`intelligence.*`），与产品 `contracts/` 的路由封版清单逐字一致；
+ * 产品壳删除后，这份常量就是渠道名的真源。能力包不得写死产品 id，所以这里只有通道名，
+ * 注册时 `productId` 由平台统一端口注入。
  */
 export const INTELLIGENCE_IPC_CHANNELS = Object.freeze({
   getTimeline: 'intelligence.getTimeline',
