@@ -89,7 +89,12 @@ describe('macro-research 包声明：与产品角色表一致', () => {
     ])
     expect(macroResearchCapabilityManifest.surfaces).toEqual([
       { id: 'macro-indicator-drawer', kind: 'drawer', primary: true },
-      { id: 'policy-path-drawer', kind: 'drawer' }
+      {
+        id: 'policy-path-drawer',
+        kind: 'drawer',
+        title: { 'zh-CN': '辰龙 · 利率路径', 'en-US': 'Dragon · Policy Path' },
+        component: './ui/policy-path/PolicyPathSurface'
+      }
     ])
     for (const card of macroResearchCapabilityManifest.cards) {
       const file = join(ROOT, 'capabilities/macro-research', card.component!)
