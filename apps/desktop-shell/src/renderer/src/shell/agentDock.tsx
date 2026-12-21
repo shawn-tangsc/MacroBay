@@ -93,6 +93,11 @@ export type ShellAgentDockProps = Readonly<{
 
 type AgentDockPhase = 'idle' | 'starting' | 'open' | 'failed'
 
+/** 主进程状态查询的轮询间隔（starting 期间；直到 open/failed/idle）。 */
+const AGENT_DOCK_STATUS_POLL_MS = 500
+/** starting 的最长等待：超过就落到失败态（可重试），不一直转圈。 */
+const AGENT_DOCK_STARTING_TIMEOUT_MS = 30_000
+
 /**
  * 壳层自己注册、自己渲染的那颗全局浮钮。
  *
@@ -130,6 +135,42 @@ export function ShellAgentDock({ label, labelKey, statusLabels }: ShellAgentDock
       window.removeEventListener('focus', sync)
     }
   }, [])
+
+  /**
+   * `starting` 不是终态：主进程可能正在起 DSH 或加载窗口，状态会随后变成 open/failed/idle。
+   * preload 没有变更订阅，所以这里定时问一次 status()；本次点击的 open() 未返回时保持现有
+   * pending 语义（不并发查），open() 返回后 phase 变化，effect 清理定时器。
+   */
+  useEffect(() => {
+    if (phase !== 'starting') return undefined
+    let alive = true
+    let inFlight = false
+    const poll = (): void => {
+      if (!alive || inFlight || pending.current) return
+      const agentWindow = window.platform?.agentWindow
+      if (agentWindow === undefined) return
+      inFlight = true
+      void agentWindow.status()
+        .then((result) => {
+          if (!alive || pending.current) return
+          setPhase((current) => (current === result.status ? current : result.status))
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false
+        })
+    }
+    const interval = setInterval(poll, AGENT_DOCK_STATUS_POLL_MS)
+    const timeout = setTimeout(() => {
+      if (!alive || pending.current) return
+      setPhase((current) => (current === 'starting' ? 'failed' : current))
+    }, AGENT_DOCK_STARTING_TIMEOUT_MS)
+    return () => {
+      alive = false
+      clearInterval(interval)
+      clearTimeout(timeout)
+    }
+  }, [phase])
 
   const stateKey = phase === 'starting'
     ? 'agentDock.status.starting'

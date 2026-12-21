@@ -22,6 +22,7 @@ let root: Root | undefined
 afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
+  vi.useRealTimers()
   document.body.replaceChildren()
 })
 
@@ -246,5 +247,106 @@ describe('ShellAgentDock：浮钮四态', () => {
       await Promise.resolve()
     })
     expect(dockButton()?.getAttribute('data-state')).toBe('open')
+  })
+})
+
+describe('ShellAgentDock：starting 期间轮询状态', () => {
+  type AgentWindowApi = {
+    open: ReturnType<typeof vi.fn>
+    status: ReturnType<typeof vi.fn>
+    retry: ReturnType<typeof vi.fn>
+  }
+
+  function api(): AgentWindowApi {
+    return (window as unknown as { platform: { agentWindow: AgentWindowApi } }).platform.agentWindow
+  }
+
+  it('mount 读到 starting 后轮询到 open：按钮转 open 并停止轮询', async () => {
+    vi.useFakeTimers()
+    api().status
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockResolvedValue({ status: 'open' })
+    await mount()
+    expect(dockButton()?.getAttribute('data-state')).toBe('starting')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童已打开')
+    const callsAtOpen = api().status.mock.calls.length
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(api().status.mock.calls.length).toBe(callsAtOpen)
+  })
+
+  it('轮询读到 failed：显示失败态，点击走 retry 而不是 open', async () => {
+    vi.useFakeTimers()
+    api().status
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockResolvedValue({ status: 'failed', reason: 'load-failed' })
+    api().retry.mockResolvedValue({ status: 'open' })
+    await mount()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('failed')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童启动失败，点按重试')
+
+    await act(async () => dockButton()?.click())
+    expect(api().retry).toHaveBeenCalledTimes(1)
+    expect(api().open).not.toHaveBeenCalled()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+  })
+
+  it('长时间停在 starting（30s）落失败态且可重试', async () => {
+    vi.useFakeTimers()
+    api().status.mockResolvedValue({ status: 'starting' })
+    api().retry.mockResolvedValue({ status: 'open' })
+    await mount()
+    expect(dockButton()?.getAttribute('data-state')).toBe('starting')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('failed')
+
+    await act(async () => dockButton()?.click())
+    expect(api().retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('unmount 清除轮询定时器', async () => {
+    vi.useFakeTimers()
+    api().status.mockResolvedValue({ status: 'starting' })
+    await mount()
+    const beforeUnmount = api().status.mock.calls.length
+    await act(async () => root?.unmount())
+    root = undefined
+    document.body.replaceChildren()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(api().status.mock.calls.length).toBe(beforeUnmount)
+  })
+
+  it('idle 不轮询', async () => {
+    api().status.mockResolvedValue({ status: 'idle' })
+    await mount()
+    // idle 态宿主不写 data-state（属性只给 starting/open/failed 三态）。
+    expect(dockButton()?.getAttribute('data-state')).toBeNull()
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童一卦')
+    expect(api().status).toHaveBeenCalledTimes(1)
+    // 轮询间隔 500ms：等过一个周期仍只有挂载那次同步。
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+    })
+    expect(api().status).toHaveBeenCalledTimes(1)
   })
 })
