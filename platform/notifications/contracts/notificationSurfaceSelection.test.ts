@@ -166,7 +166,7 @@ describe('the approval table keeps the group honest', () => {
    *
    * **数据由本用例自己拥有**（b3-1）：平台测试不再读产品事件，所以这里用合成来源造一个
    * 「每组两行、跨两个来源」的真实形状。情报那两条日历事件真的同组同档，由产品侧
-   * `contracts/notificationApprovals.test.ts` 守——那份断的是产品自己的签署文件。
+   * `catalogs/notificationApprovals.ts` 签署表管——那份断的是产品自己的签署文件。
    */
   const sources: readonly NotificationEventDeclarationSource[] = [
     {

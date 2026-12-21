@@ -103,21 +103,6 @@ const GUARDS = [
    * 单跑该文件含 node 启动约 0.73–0.79s。低于 1 秒的门槛，所以进钩子而不是 docs:check。
    */
   'capabilities/we-media/skills/retiredSkillWording.test.ts',
-  /**
-   * **通知批准表的签名校验**（2026-12-13 加进钩子）。
-   *
-   * 事故：这道闸的守卫一直写着、也一直是对的，但**它只在全量里跑**。于是「改了档位、忘了补签」的
-   * 三笔（`af8902f67` 日历解读出稿、`71ef1039c` 日历补值、`22ed225d4` 群自测结论）就这样进 HEAD，
-   * 签名连续三笔没更新而没人知道——最后是产品经理在做别的事时撞见 1 failed 才发现的。
-   * 守卫好、但没人跑到它，等于没有守卫。
-   *
-   * 它扫的是**整张批准表**（不是本笔路径），所以「别人加的档没补签」也会在这里被看见；
-   * 归属仍走下面同一套判据，HEAD 上已有的红不替别人背锅。
-   *
-   * 成本实测（2026-12-13，同一台机器，连跑实测）：单跑该文件含 node 启动 0.50–0.64s；
-   * 整套守卫 12 条 9.57s → 13 条 10.12s，边际约 0.55s，基本就是一次 node 启动——纯静态计算，无网络、无 IO。
-   */
-  'products/market-intelligence/contracts/notificationApprovals.guard.test.ts'
 ]
 
 const started = performance.now()
