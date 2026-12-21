@@ -33,6 +33,7 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `notifications: { events: briefingNotificationEvents }`、
   `runtime: { configure: { module: './index.ts', export: 'configureBriefingRuntime' }, reads: ['data-sources','intelligence','event-watch','sentiment','derivatives','funds-ledger','market-watch','macro-research'] }`、
   `readPorts: { module: './index.ts', export: 'briefingReadPorts' }`、
+  `windowEntries: [{ id: 'briefing-poster', component: { module: './ui/page/BriefingPosterEntry.tsx', export: 'BriefingPosterEntry' } }]`（全局 id `briefing.briefing-poster`，§4.1.21）、
   `ipc: { module: './ipc/registerDailyBriefingIpc.ts', export: 'registerDailyBriefingIpc', methods: <16 个方法名> }`、
   `settings: [{ id: 'daily-briefing', title: '日报设置', component: './settings/DailyBriefingSettingsPanel.tsx' }]`（无 `sources`）。
 - `entry/configureBriefingRuntime.ts`：能力运行时出口 `configureBriefingRuntime(ports)`——只收平台统一契约
@@ -144,6 +145,8 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   只产内容不写库）、`briefingWorkKey`、`briefingWriteDecision(latest)`（纯决策 `write | repair | skip`；入参是平台写点
   端口 `latestOf` 读出的最新行 `{ titleParams, payload }`，不查库）、`runBackfill`；平台
   `platform/agent-hall/store/workLogWritePoints.ts` 的 `briefingSaved` / `backfillBusinessRows('briefing')` 通过能力扩展端口转调。
+
+- `briefingPosterRuntime.ts` 与 `ui/page/BriefingPosterEntry.tsx`：海报默认 `entryId` 取 `BRIEFING_POSTER_WINDOW_ENTRY_ID = briefing.briefing-poster`，与 manifest `windowEntries` 的 `<capabilityId>.<entryId>` 由 `expiryRegister.test.ts` 守卫；`BriefingPosterEntry.tsx` 是能力窗口入口（§4.1.21）。
 - `dailyBriefingNoticeSentences.ts` / `dailyBriefingNotifier.ts`：通知成品句与提交请求（用 `briefingIdentity`/`briefingNotificationCopy` 与平台通知契约）。
 - B1 余项（读口/事实补齐/补采/海报/jobs）：`dailyBriefingSource.ts`（事实读口编排；`repository`/`publicQuery`/`news`/源声明/源作业/源问题判定全走端口）、`dailyBriefingRenderLocalize.ts` / `dailyBriefingMarketAsOf.ts` / `dailyBriefingCalendarCatchUp.ts` / `dailyBriefingMacroBackfill.ts` / `dailyBriefingMacroValueLookup.ts` / `dailyBriefingMacroWebSource.ts` / `dailyBriefingNewsFallback.ts`、`dailyBriefingReadingSources.ts`、`dailyBriefingSourceIssues.ts`、`dailyBriefFactEnsure.ts` / `dailyBriefFactEnsureCache.ts` / `dailyBriefFactEnsureStartup.ts` / `dailyBriefCoreFactPatch.ts`、`dailyBriefingJobs.ts`、`briefingPosterRuntime.ts`。包内不 import 产品；依赖产品的源注册表/公开查询/源目录/静默判定/WorkLog 写点由产品旧路径适配壳注入（见「仍留产品侧」）。
 
@@ -167,15 +170,16 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
 
 ### `ui/`
 
-- `index.ts`：渲染层公开入口：转出 `ui/read/dailyBriefingClient`、`settings/` 两件与 `ui/page/` 全部页面组件/hooks/helper（`dailyBriefingIssueLabels` 显式导出避免 `rowLabel` 重名）；补 `BriefingPosterWindow` 具名导出供产品海报窗挂载。
+- `index.ts`：渲染层公开入口：转出 `ui/read/dailyBriefingClient`、`settings/` 两件与 `ui/page/` 全部页面组件/hooks/helper（`dailyBriefingIssueLabels` 显式导出避免 `rowLabel` 重名）；转出 `BriefingPosterWindow` 与能力窗口入口 `BriefingPosterEntry`（manifest `windowEntries` 经全局 id `briefing.briefing-poster` 懒加载）。
 - `read/dailyBriefingClient.ts`：日报 IPC 客户端（`invokeRegisteredMethod` + 方法 id；`getToday/list/get/listAttempts/regenerate/publishToPhone/getProgress/getSettings/saveSettings/getStorageState/retryUpgrade/deletePeriod`），产品旧路径转发壳指 `@capabilities/briefing/ui`。
 - `page/`：完整日报页面与部件：`DailyBriefingPage.tsx`（页面本体/多期/历史轨/语言/分享/发布/设置入口）、`DailyBriefingContent`/`BriefingDataArea`/`DailyBriefingShareCard`（含 `dailyBriefingShareCard.css`）/`BriefingPosterWindow.tsx` + `dailyBriefingPoster.ts`（含导出与海报）、
   `DailyBriefingHistoryRail`/`DailyBriefingRailDrawer`/`DailyBriefingIssueDrawer`/`BriefingManualRunDialog`/`DailyBriefingAttempts`/`DailyBriefingGenerationTimeline`/`DailyBriefingLiveSteps`/`DailyBriefingStageList`/`DailyBriefingFailurePanel`/`DailyBriefingNoEditionPanel`/`DailyBriefingStorageNotice`/`DailyBriefingGeneratedBanner`（含 CSS）等全部页面件；
   `useBriefingReload.ts`/`useBriefingRunActions.ts`/`useBriefingManualRun.ts`/`useBriefingEditionDelete.ts`/`useBriefingPushToPhone.ts`/`useBriefingShareActions.ts`/`useDailyBriefingProgress.ts`/`useDailyBriefingIssueDeletion.ts`/`useBriefingBackgroundRunReload.ts`/`useBriefingEditionReader.ts` 等 hooks；
   `dailyBriefingPushClient.ts`/`dailyBriefingPushWiring.ts`/`dailyBriefingPushText.ts`/`DailyBriefingPushToPhoneButton.tsx`/`BriefingPushResultStrip.tsx` 推送件；
+  `BriefingPosterEntry.tsx`（能力级窗口入口，默认导出 `BriefingPosterEntry({ params })` → `<BriefingPosterWindow params={params} />`，只画海报、不挂壳层）；
   `briefingPageChrome.ts`（去平台设置用 `navigateTo({page:'settings',panel:'models'})`）、`dailyBriefingPaymentDirections.ts`（复用 derivatives/sentiment 文案 + `briefingUiText` 两词）、`dailyBriefingText.ts`（`DailyBriefingText` 类型、档位说明、`resolveBriefingStateReason`、`briefingTextForLocale`）、`dailyBriefingPoster.ts`、`dailyBriefingExport.ts`、`dailyBriefingMode.ts`、`dailyBriefingIssues.ts`、`briefingIssueRows.ts`、`briefingIssueMacro.ts`、`briefingPublishInputs.ts`、`briefingEventTitles.ts`、`briefingFailureSentence.ts`、`briefingMacroEmptyCopy.ts`、`briefingDataGeometry.ts`、`briefingDocumentInvalidIssue.ts`、`briefingEditionDeleteConfirm.ts`、`briefingEditionSelection.ts`、`briefingFailureSentence.ts`、`briefingScreenEdition.ts`、`briefingPageChrome.ts`、`dailyBriefingCompletenessNote.ts`、`dailyBriefingEditorialNotice.ts`、`dailyBriefingEventTitle.ts`、`dailyBriefingFailureDetail.ts`、`dailyBriefingGeneratedBanner.css`、`dailyBriefing.css`、`dailyBriefingStorageNotice.css`、`dailyBriefingShareCard.css` 等；
   共享 helper：`analysisConclusionDirectionPolicy.ts`、`analysisDrawerDrag.ts`、`channelResultText.ts`、`policyGaugePaint.ts`、`useMatchMedia.ts`（产品同名旧路径转发壳，产品分析/日历 UI 仍可引用）。
-- 产品侧当前保留的页面挂载/导航：`products/market-intelligence/desktop/pages/intelligence/index.tsx` 等（旧 `DailyBriefingPage`/`DailyBriefingGeneratedBanner` 等为转发壳指 `@capabilities/briefing/ui`）；`briefing-poster/index.tsx` 改从 UI 入口取 `BriefingPosterWindow`。到期：挂载/导航永不进能力包（产品壳职责），旧转发壳 C8 删。
+- 产品侧当前保留的页面挂载/导航：`products/market-intelligence/desktop/pages/intelligence/index.tsx` 等（旧 `DailyBriefingPage`/`DailyBriefingGeneratedBanner` 等为转发壳指 `@capabilities/briefing/ui`）。海报窗入口已由产品 `desktop/pages/briefing-poster/` 迁入本包 `ui/page/BriefingPosterEntry.tsx`，产品 `windowEntries` 声明已删（§4.1.21；平台产品字段/壳回落分支的 S3 清理另批）。到期：挂载/导航永不进能力包（产品壳职责），旧转发壳 C8 删。
 
 ### `skills/`
 
@@ -210,8 +214,8 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   `webSearchHooks.ts`（`WebSearchProductHooks` / `macroWebReadFromHooks`）已从产品 service 迁入本包 service；`analysisRecordReader` 的行为测试归平台 `platform/ai/analysis-run/store/`。
 - 产品 `service/intelligence/ipc/registerDailyBriefing*.ts` 已删；`service/bootstrap.ts` 直接引用 `@capabilities/briefing` 的注册入口（到期随 C4/B4 收口）。
 - 旧 AI 分析时间轴整组（`hallBriefingRow`、`hallBriefingMerge` 及其页面测试）已于 2026-12-21 随旧时间轴 UI 删除；
-  产品侧剩 `desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`（旧摘要形状校验，到期：旧校验器收口时同删）与
-  `desktop/pages/briefing-poster/index.tsx`（只挂载能力窗口）；到期：无（产品壳职责）。
+  产品侧只剩 `desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts`（旧摘要形状校验，到期：旧校验器收口时同删）；
+  产品 `desktop/pages/briefing-poster/` 已删，海报窗走本包 manifest `windowEntries` 的全局 id `briefing.briefing-poster`（生成物 `capabilityWindowLoaders` 由注册表主人重生成）。
 - 产品旧 `jobs/intelligenceJobIds.ts` 的调用方已由殿开发改直引能力入口，本包不再断言该文件存在（由殿开发删除）；
   产品 `jobs/dataChangedJobMap.ts` 仍登记 `'market-intelligence.dailyBriefing' → NONE`（产品作业影响面表，随产品作业表收口）。
 - `macro-calendar/macroCalendarBriefingCatchUp.test.ts` 属 event-watch 日历补采旧壳测试，不计 briefing 实现。

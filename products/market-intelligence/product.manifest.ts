@@ -45,11 +45,6 @@ export const marketIntelligenceProductManifest = {
     rendererBootModules: [
       { module: './desktop/pages/intelligence/agentHallAvatars' }
     ],
-    /* 一次性窗口入口（自动推送带图）：主进程起隐藏窗口把这一版画成海报，不进菜单、不进路由。
-       模块必须真实存在，由生成器校验——否则要到出图那一刻才报错，报错只会变成「这次没图」。 */
-    windowEntries: [
-      { id: 'briefing-poster', module: './desktop/pages/briefing-poster' }
-    ],
     /* 平台设置侧不再放本产品的配置（用户 2026-11-11）。设置抽屉壳已归
        capabilities/settings-hub（用户 2026-12-19），产品不再声明任何 settingsDrawer 菜单；
        settingsSections 保持空，平台仍按注册数据驱动。 */

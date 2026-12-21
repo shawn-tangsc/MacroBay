@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { briefingCapabilityManifest } from './capability.manifest'
+import { BRIEFING_POSTER_WINDOW_ENTRY_ID } from './contracts/briefingIdentity'
 import { DAILY_BRIEFING_JOB } from './jobs/ids'
 
 /**
@@ -35,12 +36,26 @@ describe('briefing 临时件与到期登记', () => {
 
   it('产品侧只保留展示/挂载文件，README 登记了剩余项与到期条件', () => {
     for (const display of [
-      'products/market-intelligence/desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts',
-      'products/market-intelligence/desktop/pages/briefing-poster/index.tsx'
+      'products/market-intelligence/desktop/shared/ipc/marketAnalysisBriefingSanitizer.ts'
     ]) expect(existsSync(join(ROOT, display)), display).toBe(true)
+    expect(existsSync(join(ROOT, 'products/market-intelligence/desktop/pages/briefing-poster'))).toBe(false)
     const readme = readFileSync(join(ROOT, 'capabilities/briefing/README.md'), 'utf8')
-    for (const token of ['仍留产品侧与到期条件', 'briefing-poster', 'briefingUiText', 'expiryRegister.test.ts']) {
+    for (const token of ['仍留产品侧与到期条件', 'briefing.briefing-poster', 'windowEntries', 'briefingUiText', 'expiryRegister.test.ts']) {
       expect(readme, `README 缺 ${token}`).toContain(token)
     }
+  })
+
+  it('窗口入口由 manifest 声明，海报默认 entryId 走全局 id', () => {
+    const entries = briefingCapabilityManifest.windowEntries
+    expect(entries).toEqual([{
+      id: 'briefing-poster',
+      component: { module: './ui/page/BriefingPosterEntry.tsx', export: 'BriefingPosterEntry' }
+    }])
+    const entry = entries?.[0]
+    expect(`${briefingCapabilityManifest.id}.${entry?.id}`).toBe('briefing.briefing-poster')
+    expect(BRIEFING_POSTER_WINDOW_ENTRY_ID).toBe(`${briefingCapabilityManifest.id}.${entry?.id}`)
+    const runtime = readFileSync(join(ROOT, 'capabilities/briefing/service/briefingPosterRuntime.ts'), 'utf8')
+    expect(runtime).toContain('input.entryId ?? BRIEFING_POSTER_WINDOW_ENTRY_ID')
+    expect(runtime).not.toContain("'briefing-poster'")
   })
 })

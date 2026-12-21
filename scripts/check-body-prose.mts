@@ -47,7 +47,7 @@ type Finding = { file: string; line: number; key: string }
  *   用例在 `scripts/capture-surfaces.test.mts`）；
  * - 加一条要过架构师：名单只在本文件的 diff 里增删，别处不得改；
  * - 结构上也要立得住：条目必须能被反向依赖证明「只被那个导出入口引用」
- *   （`BriefingPosterWindow` 的 importer 恰好是 `pages/briefing-poster/index.tsx`，多一个可见页面即红）；
+ *   （`BriefingPosterWindow` 的 importer 恰好是 `capabilities/briefing/ui/page/BriefingPosterEntry.tsx`，多一个可见页面即红）；
  * - 同样的命中出现在**别的**文件里照样红：白名单不是整门禁的旁路，基线那边照旧只降不升。
  *
  * 今天两条，形状同一个：导出面自己一个文件。

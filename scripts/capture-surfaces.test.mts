@@ -17,7 +17,7 @@ const ROOT = process.cwd()
 const SOURCE_ROOTS = ['apps', 'platform', 'products', 'capabilities']
 const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', '.git', 'coverage'])
 const POSTER_WINDOW = 'capabilities/briefing/ui/page/BriefingPosterWindow.tsx'
-const POSTER_ENTRY = 'products/market-intelligence/desktop/pages/briefing-poster/index.tsx'
+const POSTER_ENTRY = 'capabilities/briefing/ui/page/BriefingPosterEntry.tsx'
 const SHARE_HOST = 'capabilities/briefing/ui/page/DailyBriefingShareHost.tsx'
 
 function walk(dir: string, out: string[] = []): string[] {

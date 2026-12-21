@@ -2,7 +2,7 @@ import { configureBriefingPosterRead } from '@platform/channels/briefingPosterRe
 
 import type { DailyBriefingStore } from './dailyBriefingServiceContracts'
 import type { DailyBriefingStore as _Store, DailyBriefingStoredEdition } from './dailyBriefingServiceContracts'
-import { BRIEFING_PRODUCT_ID } from '../contracts/briefingIdentity'
+import { BRIEFING_POSTER_WINDOW_ENTRY_ID, BRIEFING_PRODUCT_ID } from '../contracts/briefingIdentity'
 import type { BriefingPosterWorkLogWrites } from './briefingPorts'
 import { briefingWorkLogContent } from './briefingWorkLogContent'
 import type { DailyBriefingLocale } from '../contracts/dailyBriefingLocale'
@@ -44,7 +44,7 @@ export function createBriefingPosterRuntime(input: Readonly<{
 
   const capture = input.capture
   const product = input.productId ?? BRIEFING_PRODUCT_ID
-  const entry = input.entryId ?? 'briefing-poster'
+  const entry = input.entryId ?? BRIEFING_POSTER_WINDOW_ENTRY_ID
   const renderPoster = createBriefingPosterProducer({
     capture: (target) => capture({
       product,

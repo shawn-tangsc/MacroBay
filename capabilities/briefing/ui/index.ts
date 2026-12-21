@@ -12,6 +12,7 @@ export {
 } from '../settings/DailyBriefingSettingsPanel'
 export { useBriefingSettingsFacts } from '../settings/useBriefingSettingsFacts'
 export { default as BriefingPosterWindow } from './page/BriefingPosterWindow'
+export { default as BriefingPosterEntry } from './page/BriefingPosterEntry'
 export * from './page/BriefingDataArea'
 export * from './page/BriefingEditorialNotice'
 export * from './page/BriefingManualRunDialog'

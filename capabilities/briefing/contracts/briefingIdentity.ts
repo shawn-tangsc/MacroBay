@@ -11,6 +11,9 @@ export const BRIEFING_PRODUCT_ID = PRODUCT_ID_PARTS.join('-') as BriefingProduct
 /** 日报作业 handler id。 */
 export const DAILY_BRIEFING_JOB_ID = `${BRIEFING_PRODUCT_ID}.dailyBriefing`
 
+/** 能力级窗口入口的全局 id（`<capabilityId>.<entryId>`，§4.1.21）：海报窗由壳按此 id 查能力装载表。 */
+export const BRIEFING_POSTER_WINDOW_ENTRY_ID = 'briefing.briefing-poster'
+
 /** 日报三条通知事件 id（与产品 `notificationEventKeys` 声明逐字一致）。 */
 export const BRIEFING_NOTIFICATION_EVENT_IDS = Object.freeze({
   briefingFailed: `${BRIEFING_PRODUCT_ID}.briefing.failed`,
