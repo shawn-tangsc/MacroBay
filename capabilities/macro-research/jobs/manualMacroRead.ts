@@ -1,3 +1,4 @@
+import { setMacroResearchManualMacroReads } from '../ipc/configureMacroResearchIpc'
 import type { EventGroup } from '@capabilities/briefing/browser'
 import type { AnalysisRun } from '@capabilities/briefing/browser'
 
@@ -145,7 +146,7 @@ export function createManualMacroReadsFor(input: Readonly<{
   idFactory: () => string
 }>): ManualMacroReads {
   const ensureGroup = createManualMacroGroupEnsurer({ repository: input.runtime.repository, now: input.now, idFactory: () => manualMacroGroupIdOf(input.idFactory()) })
-  return createManualMacroReads({
+  const reads = createManualMacroReads({
     repository: input.runtime.repository,
     ensureGroup,
     macroRatesAvailable: () => input.queryMacroRatesSnapshot() !== undefined,
@@ -153,4 +154,7 @@ export function createManualMacroReadsFor(input: Readonly<{
     requestGroupCorrection: input.runtime.requestGroupCorrection,
     sendConclusion: input.runtime.sendConclusion
   })
+  // 统一 IPC 自注册：能力 configure 记下 ports.ipc.register 后，这份读口一装配好就接上。
+  setMacroResearchManualMacroReads(reads)
+  return reads
 }

@@ -26,6 +26,7 @@ import { CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS } from './contracts/coreIndicat
 import { macroRatesSnapshotPublicPolicy } from './contracts/macroRatesSnapshotContracts'
 import { macroSeriesReadingsPublicPolicy } from './contracts/macroSeriesReadingsContracts'
 import { POLICY_PATH_IPC_METHODS } from './contracts/policyPathIpc'
+import { MANUAL_MACRO_IPC_METHODS } from './contracts/manualMacroIpc'
 import { POLICY_PATH_JOB_ID } from './contracts/macroResearchIdentity'
 import {
   MACRO_RESEARCH_DRAGON_AGENT_ID, macroResearchAgentDeclarations, type MacroResearchAgentDeclaration
@@ -122,6 +123,11 @@ export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = 
       module: './ipc/registerCoreIndicatorSourcePrefsIpc.ts',
       export: 'registerCoreIndicatorSourcePrefsIpc',
       methods: Object.freeze(Object.values(CORE_INDICATOR_SOURCE_PREFS_IPC_METHODS))
+    }),
+    Object.freeze({
+      module: './ipc/registerManualMacroIpc.ts',
+      export: 'registerManualMacroIpc',
+      methods: Object.freeze(Object.values(MANUAL_MACRO_IPC_METHODS))
     })
   ]),
   entrypoints: Object.freeze([

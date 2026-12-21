@@ -15,6 +15,7 @@ import {
 } from '@capabilities/intelligence'
 import { buildMacroAnalysisContext } from './macroSnapshotContext'
 import { configureMacroResearchIpc } from '../ipc/configureMacroResearchIpc'
+import type { ManualMacroReads } from '../jobs/manualMacroRead'
 import type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
 
 export type { MacroResearchReadPorts, MacroResearchRuntimePorts } from './macroSnapshotPorts'
@@ -43,6 +44,7 @@ export type MacroResearchPlatformPorts = Readonly<{
   readPorts?: CapabilityRuntimePorts['readPorts']
   analysisRepository?: CapabilityRuntimePorts['analysisRepository']
   webEvidence?: CapabilityRuntimePorts['webEvidence']
+  manualMacroReads?: ManualMacroReads
   log?: CapabilityRuntimePorts['log']
 }>
 
@@ -59,7 +61,12 @@ export function configureMacroResearchRuntime(ports: MacroResearchPlatformPorts 
   }
   configuredRuntime = macroResearchRuntimeFromPlatformPorts(ports)
   if (ports.productId !== undefined && ports.dataDir !== undefined && ports.ipc !== undefined) {
-    configureMacroResearchIpc({ productId: ports.productId, dataDir: ports.dataDir, ipc: ports.ipc })
+    configureMacroResearchIpc({
+      productId: ports.productId,
+      dataDir: ports.dataDir,
+      ipc: ports.ipc,
+      ...(ports.manualMacroReads === undefined ? {} : { manualMacroReads: ports.manualMacroReads })
+    })
   }
 }
 
