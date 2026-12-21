@@ -40,7 +40,15 @@ import type { FootprintDensityResult } from '@capabilities/derivatives'
 import { openInterestUnavailable, type OpenInterestHistoryResult } from '@capabilities/derivatives/browser'
 import { divergenceUnavailable, type MarketDivergenceResult } from '@capabilities/market-watch/browser'
 import { queryMarketDivergenceAsync, readSentimentLeg, type DivergenceLegReader } from '@capabilities/market-watch'
-import { attachModuleSignals, createMacroReadPort, type SignalAnalysisReader } from '@capabilities/macro-research'
+import {
+  attachModuleSignals,
+  createMacroReadPort,
+  setMacroResearchHistoryAsOfQuery,
+  setMacroResearchMarketSnapshotQuery,
+  setMacroResearchPolicyPathQuery,
+  setMacroResearchRatesSnapshotQuery,
+  type SignalAnalysisReader
+} from '@capabilities/macro-research'
 import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '@capabilities/macro-research'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import type { ModuleSignalAnalysisRead } from '@platform/ai/analysis-run/store/signalAnalysisRead'
@@ -349,6 +357,23 @@ export function createMarketIntelligencePublicQueryService(
       newsSentimentQuery = query
     },
     ...macroReadPort,
+    // 能力公开读口（manifest `readPorts`）与产品查询面绑同一份晚绑定：统一端口路径取到同一数据。
+    setMacroMarketSnapshotQuery(query) {
+      macroReadPort.setMacroMarketSnapshotQuery(query)
+      setMacroResearchMarketSnapshotQuery(query)
+    },
+    setMacroRatesSnapshotQuery(query) {
+      macroReadPort.setMacroRatesSnapshotQuery(query)
+      setMacroResearchRatesSnapshotQuery(query)
+    },
+    setMacroHistoryAsOfQuery(query) {
+      macroReadPort.setMacroHistoryAsOfQuery(query)
+      setMacroResearchHistoryAsOfQuery(query)
+    },
+    setPolicyPathQuery(query) {
+      macroReadPort.setPolicyPathQuery(query)
+      setMacroResearchPolicyPathQuery(query)
+    },
     setOptionSkewReader(reader) {
       optionSkewReader = reader
     },

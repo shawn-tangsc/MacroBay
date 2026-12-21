@@ -66,6 +66,7 @@ export type MacroResearchCapabilityManifest = Readonly<{
   ipc?: readonly MacroResearchIpcDeclaration[]
   entrypoints?: readonly CapabilityEntrypointDeclaration[]
   internalTools?: readonly CapabilityEntrypointDeclaration[]
+  readPorts?: Readonly<{ module: string; export: string }>
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
@@ -81,6 +82,10 @@ export type MacroResearchSourceDeclaration = CapabilitySourceEntry
 
 export const macroResearchCapabilityManifest: MacroResearchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureMacroResearchRuntime' }) }),
+  readPorts: Object.freeze({
+    module: './public-query/macroResearchReadPorts.ts',
+    export: 'macroResearchReadPorts'
+  }),
   id: 'macro-research',
   version: 5,
   name: Object.freeze({ 'zh-CN': '宏观研究所', 'en-US': 'Macro research' }),

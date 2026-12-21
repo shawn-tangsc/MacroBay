@@ -75,11 +75,16 @@ export type EventWatchCapabilityManifest = Readonly<{
   ipc?: readonly EventWatchIpcDeclaration[]
   notifications?: CapabilityNotificationsDeclaration
   analysis?: CapabilityAnalysisDeclaration
+  readPorts?: Readonly<{ module: string; export: string }>
   runtime?: Readonly<{ configure: Readonly<{ module: string; export: string }> }>
 }>
 
 export const eventWatchCapabilityManifest: EventWatchCapabilityManifest = Object.freeze({
   runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureEventWatchRuntime' }) }),
+  readPorts: Object.freeze({
+    module: './public-query/eventWatchReadPorts.ts',
+    export: 'eventWatchReadPorts'
+  }),
   id: 'event-watch',
   version: 6,
   name: Object.freeze({ 'zh-CN': '事件监听台', 'en-US': 'Event Watch' }),

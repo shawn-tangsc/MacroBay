@@ -6,7 +6,7 @@ import {
 } from '@capabilities/briefing/browser'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '@capabilities/briefing/browser'
 import { configureDerivativesRuntime } from '@capabilities/derivatives'
-import { configureEventWatchRuntime } from '@capabilities/event-watch'
+import { configureEventWatchAnalysisPorts } from '@capabilities/event-watch'
 import { configureFundsLedgerRuntime, fundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { projectCapital } from '@capabilities/funds-ledger'
 import {
@@ -16,7 +16,7 @@ import {
   type NewsSentimentRecord,
   type PersistedNewsItemReader
 } from '@capabilities/intelligence'
-import { configureMacroResearchRuntime } from '@capabilities/macro-research'
+import { configureMacroResearchAnalysisPorts } from '@capabilities/macro-research'
 import { configureMarketOpenRuntime } from '@capabilities/market-open'
 import {
   crossAssetAnalysisRanges,
@@ -91,15 +91,30 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
 
   configureMarketWatchAnalysisRuntime({ now: input.now, idFactory: input.idFactory, publicQueryService: query })
 
-  configureMarketOpenRuntime({
-    ...common,
-    reads: {
-      queryCrossAssetSnapshot: queryInput => query.queryCrossAssetSnapshot(queryInput),
-      funding: query,
-      queryCapitalConditionsSnapshot: queryInput => query.queryCapitalConditionsSnapshot(queryInput),
-      sentiment: query,
-      queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput)
+  // 平台统一端口形状（过渡期产品装配按统一读口 lookup 传；平台自动装配接管后改传真实 readPorts）。
+  const intelligenceReadPorts = Object.freeze({
+    get: <T = unknown>(capabilityId: string): T | undefined => {
+      if (capabilityId === 'market-watch') {
+        return {
+          queryCrossAssetSnapshot: (queryInput: { range: '1h' | '24h' | '7d'; asOf: string; knowledgeAt: string }) =>
+            query.queryCrossAssetSnapshot(queryInput),
+          getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null,
+          queryMarketDivergence: (queryInput: { asOf: string }) => query.queryMarketDivergence(queryInput)
+        } as T
+      }
+      if (capabilityId === 'derivatives') return { funding: query } as T
+      if (capabilityId === 'funds-ledger') return fundsLedgerReadPorts as T
+      if (capabilityId === 'sentiment') return sentimentReadPorts as T
+      if (capabilityId === 'event-watch') {
+        return { queryMarketCalendarMonth: (queryInput: unknown) => query.queryMarketCalendarMonth(queryInput) } as T
+      }
+      return undefined
     }
+  })
+
+  configureMarketOpenRuntime({
+    now: input.now,
+    readPorts: intelligenceReadPorts
   })
 
   configureSentimentRuntime({
@@ -139,26 +154,6 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
     }
   })
 
-  // 平台统一端口形状（过渡期产品装配按统一读口 lookup 传；平台自动装配接管后改传真实 readPorts）。
-  const intelligenceReadPorts = Object.freeze({
-    get: <T = unknown>(capabilityId: string): T | undefined => {
-      if (capabilityId === 'market-watch') {
-        return {
-          queryCrossAssetSnapshot: (queryInput: { range: '1h' | '24h' | '7d'; asOf: string; knowledgeAt: string }) =>
-            query.queryCrossAssetSnapshot(queryInput),
-          getCrossAssetQueryFailure: () => query.getCrossAssetQueryFailure?.() ?? null,
-          queryMarketDivergence: (queryInput: { asOf: string }) => query.queryMarketDivergence(queryInput)
-        } as T
-      }
-      if (capabilityId === 'derivatives') return { funding: query } as T
-      if (capabilityId === 'funds-ledger') return fundsLedgerReadPorts as T
-      if (capabilityId === 'sentiment') return sentimentReadPorts as T
-      if (capabilityId === 'event-watch') {
-        return { queryMarketCalendarMonth: (queryInput: unknown) => query.queryMarketCalendarMonth(queryInput) } as T
-      }
-      return undefined
-    }
-  })
   configureIntelligenceRuntime({
     productId: 'market-intelligence',
     now: input.now,
@@ -190,7 +185,7 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
     ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence })
   })
 
-  configureMacroResearchRuntime({
+  configureMacroResearchAnalysisPorts({
     ...common,
     reads: {
       queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),
@@ -265,7 +260,7 @@ export function configureAnalysisCapabilityRuntimes(input: Readonly<{
       })
   }
 
-  configureEventWatchRuntime({
+  configureEventWatchAnalysisPorts({
     ...common,
     reads: {
       queryMarketCalendarMonth: queryInput => query.queryMarketCalendarMonth(queryInput),

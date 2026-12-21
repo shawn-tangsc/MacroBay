@@ -21,6 +21,7 @@ import { runCalendarInterpretationRelease } from '@capabilities/event-watch/brow
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { readReadyInterpretationText } from '@capabilities/event-watch/browser'
 import { calendarValueKey } from '@capabilities/event-watch/browser'
+import { configureEventWatchReadPorts } from '../public-query/eventWatchReadPorts'
 import { webBackfillAlternates } from '@capabilities/event-watch/browser'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
@@ -293,7 +294,7 @@ export function wireCalendarReadings(input: Readonly<{
       })
     } catch { return [] }
   }
-  input.intelligenceModule.publicQueryService.setMarketCalendarQuery({
+  const marketCalendarBinding = {
     queryMonth: standardCalendarReader.queryMonth,
     // 交易日口径（R47 §6）：表里有那一年就用表，没有就是 `undefined`——日报行据此走规则兜底，
     // 并在 `tradingDayBasis` 里说 `'rule'`，不把近似冒充成源给的事实。
@@ -313,7 +314,10 @@ export function wireCalendarReadings(input: Readonly<{
         })
       })
     }
-  })
+  }
+  input.intelligenceModule.publicQueryService.setMarketCalendarQuery(marketCalendarBinding)
+  // 能力公开读口（manifest `readPorts`）与产品旧查询面绑同一份月读口，统一端口路径取到的是同一数据。
+  configureEventWatchReadPorts({ marketCalendarQuery: marketCalendarBinding })
   // **休市表年度拉取**（R47 §4）：和上面三件作业同一处注册——日历自己的装配点。
   // 启用才注册；启动补拉一次（表新鲜时 0 请求，判据与计数在 runtime 里）。
   const narwhalHolidaysJob = registerNarwhalHolidaysJob(input.jobRuntime, {

@@ -509,6 +509,7 @@ export {
 } from './tools/searchReleaseValueHandler'
 
 export * from './public-query/exports'
+export { configureEventWatchReadPorts, eventWatchReadPorts } from './public-query/eventWatchReadPorts'
 export * from './store/calendarEvidenceTaskRecord'
 export * from './notifications/analysisReleaseNoticeWiring'
 
