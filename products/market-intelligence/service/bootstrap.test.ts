@@ -64,7 +64,7 @@ const bootServices = (
  * we-media 的 postRunSource 目前未写 manifest `ipc`，这里显式补上。
  */
 const PLATFORM_OWNED_METHODS = new Set<string>([
-  ...['derivatives', 'funds-ledger', 'intelligence'].flatMap((capabilityId) => {
+  ...['briefing', 'derivatives', 'funds-ledger', 'intelligence'].flatMap((capabilityId) => {
     const entry = capabilityAssembly.find((candidate) => candidate.capabilityId === capabilityId) as
       | Readonly<{ ipcChannels?: readonly string[] }>
       | undefined
@@ -130,30 +130,6 @@ describe('market-intelligence product bootstrap', () => {
       expect(await registry.invoke('market-intelligence', crossAssetMethods.query, { range: '1h' })).toEqual({ state: 'unavailable' })
     } finally { open.mockRestore(); for (const dispose of disposers) await dispose() }
   })
-  it('serves the schedule from the period list, with no generation block left in settings', async () => {
-    // The old check read the reader's zone out of the settings view's `generation` block. That block
-    // is gone: the schedule is its own store now, and the settings view must not carry a second copy
-    // of it. The reader's zone is decided where a stored wall-clock time is read, so a period has no
-    // zone of its own to be silently wrong about.
-    resetTempDir()
-    const registry = createProductIpcRegistry()
-    bootServices({ register: registry.register, jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
-      getTimeZone: () => 'Asia/Shanghai' })
-    try {
-      registry.seal()
-      const view = await registry.invoke('market-intelligence', 'intelligence.dailyBriefing.getSettings', {}) as Record<string, unknown>
-      expect('generation' in view).toBe(false)
-      const periods = await registry.invoke('market-intelligence', 'intelligence.dailyBriefing.listPeriods', { locale: 'zh-CN' }) as
-        readonly Readonly<Record<string, unknown>>[]
-      expect(periods[0]).toMatchObject({ id: 'default', generationTime: '07:00', windowHours: 24 })
-      expect('generationTimeZone' in periods[0]!).toBe(false)
-    } finally {
-      // 模块没有 dispose（历史上那行是可选的空调用）；清场用既有的测试重置入口。
-      resetIntelligenceModuleForTests()
-    }
-  })
-
   /**
    * **平台的只读检索必须透传进模块 hooks**（2026-12-10 真因）：以前只转了「供应商就绪」这一个判断，
    * `searchWeb` 一次都没进来，`releaseSearchAccessFromHooks` 永远走「宿主没给口子」，

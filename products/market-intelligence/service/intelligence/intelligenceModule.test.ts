@@ -385,11 +385,6 @@ describe('intelligence module calendar evidence composition', () => {
     expect(module.pipeline).toBeTruthy()
   })
 
-  it('exposes the deterministic daily-brief core-fact ensure service', () => {
-    const module = getIntelligenceModule(createJobRuntime(), platformHooks())
-
-    expect(typeof module.dailyBriefFactEnsure.ensure).toBe('function')
-  })
 })
 
 async function writePersistedFearGreedRawRecord(input: { processingState: 'received' | 'parsed' | 'normalized' }): Promise<string> {

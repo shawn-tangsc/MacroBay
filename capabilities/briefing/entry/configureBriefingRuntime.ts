@@ -205,14 +205,24 @@ export function configureBriefingRuntime(ports: CapabilityRuntimePorts | undefin
     getSnapshot: (id) => { try { return analysisRepo.getSnapshot?.(id) as never } catch { return undefined } }
   }
 
-  const workLogWrites: BriefingPosterWorkLogWrites = analysisRepo.workLogWrites ?? {
-    briefingSaved: () => {
-      ports.log?.('warn', 'briefing.worklog.write-point-missing', { at: now() })
-      return false
+  // `analysisRepository` is a deferred platform port: resolve the write point at call time, not
+  // during configure (the product registers the repository after platform assembly starts).
+  const workLogWrites: BriefingPosterWorkLogWrites = {
+    briefingSaved: (entry) => {
+      const writes = analysisRepo.workLogWrites
+      if (writes === undefined) {
+        ports.log?.('warn', 'briefing.worklog.write-point-missing', { at: now() })
+        return false
+      }
+      return writes.briefingSaved(entry)
     },
-    backfillBusinessRows: () => {
-      ports.log?.('warn', 'briefing.worklog.write-point-missing', { at: now() })
-      return 0
+    backfillBusinessRows: (kind, entries, window) => {
+      const writes = analysisRepo.workLogWrites
+      if (writes === undefined) {
+        ports.log?.('warn', 'briefing.worklog.write-point-missing', { at: now() })
+        return 0
+      }
+      return writes.backfillBusinessRows(kind, entries, window)
     }
   }
 

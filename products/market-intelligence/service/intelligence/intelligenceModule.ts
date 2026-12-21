@@ -8,7 +8,6 @@ import { createManagedWorkerRuntime } from '@platform/jobs'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 import { registerAlarmCascadePairs } from '@platform/notifications/runtime/notificationAlarmCascade'
 import { SOURCE_ALARM_CASCADE_PAIRS } from '../../catalogs/notificationEventKeys'
-import type { DailyBriefingLocale } from '@capabilities/briefing/browser'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { firstReboundSingletonHook } from './intelligenceModuleHooks'
 import { app } from 'electron'
@@ -25,23 +24,7 @@ import {
   createNewsSentimentSettingsStore, createNewsSentimentSqliteStore, createNewsSentimentEnrichmentService,
   sanitizeIntelligenceText, createNewsSentimentScoringService, createNewsSentimentQuery
 } from '@capabilities/intelligence'
-import { allSources } from '@capabilities/data-sources/browser'
-import { sourceJobIds } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import { decideSourceIssueWithMacroFreshness as decideSourceIssue } from '@capabilities/macro-research'
-import { silenceWindowFor } from '@capabilities/data-sources'
-import { createDailyBriefingService, createDailyBriefReadinessFor, type DailyBriefingService } from '@capabilities/briefing'
-import type { readBriefingTimeline } from '@capabilities/briefing'
-import { macroWebReadFromHooks } from '@capabilities/briefing'
-import { briefingNotificationPorts, createBriefingCalendarCommands, type BriefingCalendarRefresh } from '@capabilities/briefing'
-import { currentBriefMarketBackfill } from '@capabilities/briefing'
-import { createDailyBriefingPeriodDeletion, type DailyBriefingPeriodDeletion } from '@capabilities/briefing'
-import { createBriefingPeriodsSource } from '@capabilities/briefing'
-import { applyDailyBriefingSchedules } from '@capabilities/briefing'
-import { createBriefingPosterRuntimeWithWorkLog, createDailyBriefFactEnsure, createDailyBriefFactEnsureJsonCache, createDailyBriefingSource, DAILY_BRIEFING_SOURCE_IDS, declaredSourceIdsForFact, ensureDailyBriefFactsAtStartup, unavailableNewsQuery, wireDailyBriefingJobs } from '@capabilities/briefing'
-import type { BriefingPeriodsEditor } from '@capabilities/briefing'
-import { createDailyBriefSessionLinkStore } from '@capabilities/briefing'
-import { createDailyBriefRunnerForRuntime } from '@capabilities/briefing'
 import { configureAnalysisAuthors, registerAnalysisAuthorForRole } from '@platform/ai/analysis-run/run/authors'
 import { analysisAuthorZodiacKeys, analysisRoleForTrigger, analysisRoleForZodiacKey } from '../../catalogs/agentRoleCatalog'
 import { analysisAllowedToolsFor } from '@capabilities/intelligence'
@@ -50,29 +33,23 @@ import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/
 import { createPolicyPathContextRead } from '@capabilities/macro-research'
 import { randomUUID } from 'node:crypto'
 import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
-import { resolveBriefingRunAllowedTools } from '@capabilities/briefing'
-import { createDailyBriefBackfillExecutor } from '@capabilities/briefing'
-import { createEtfHistoryAsOf } from '@capabilities/briefing'
-import { createStablecoinHistoryAsOf } from '@capabilities/briefing'
 import type { PolicyPathQueryService } from '@capabilities/macro-research'
-import { createDailyBriefingAiSettingsStore, createDailyBriefingAiSettingsJsonStorage } from '@capabilities/briefing'
-import { createEditionLanguageSettingsService, createEditionLanguageSettingsJsonStorage } from '@capabilities/briefing'
-import { createDailyBriefingAiSettingsService } from '@capabilities/briefing'
-import { readDailyBriefingPeriodsSettings } from '@capabilities/briefing'
-import { createJsonFileStorage } from '@platform/storage/jsonFileStorage'
-import {
-  createDailyBriefingSettingsService,
-  type DailyBriefingSettingsService
-} from '@capabilities/briefing'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { INTELLIGENCE_REPLAY_WINDOW_JOB } from '@capabilities/data-sources'
 import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import { createMacroCalendarEvidenceArchive } from '@capabilities/event-watch'
-import { createCapitalConditionsSourceIntegration, etfFlowAnomalyHandoff } from '@capabilities/funds-ledger'
+import { createCapitalConditionsSourceIntegration } from '@capabilities/funds-ledger'
+import {
+  createDailyBriefingAiSettingsJsonStorage,
+  createDailyBriefingAiSettingsService,
+  createDailyBriefingAiSettingsStore,
+  createDailyBriefingSettingsService,
+  createEditionLanguageSettingsJsonStorage,
+  createEditionLanguageSettingsService,
+  type DailyBriefingSettingsService
+} from '@capabilities/briefing'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
-import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger'
-import { resolveFactSource } from '@capabilities/briefing/browser'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { createZeroXRouterCalendarEvidenceAdmissionService } from '@capabilities/event-watch'
 import type { MacroMarketRuntime } from '@capabilities/market-watch'
@@ -99,14 +76,11 @@ import { createIntelligenceStartup } from './intelligenceModuleStartup'
    hooks 类型从原路径**再导出**：`newsSentimentServices.ts` 等调用的 import 路径一个字没变。 */
 export type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 
-let briefingPolicyPathQuery: PolicyPathQueryService | undefined
 /** 标准表写失败的 late-bound 读口；细节见 `intelligenceModuleCalendarWritePort`。 */
 const calendarWritePort = createCalendarStandardWritePort()
 export type IntelligenceModule = {
   /** 模块启动链的完成信号（默认源迁移 → 会话归位 → 补跑 → 恢复）；一次性工作挂这里，别用微任务。 */
   startupReady: Promise<void>
-  /** Re-anchor the brief schedule after the reader changes their display zone (no settings save). */
-  rescheduleBriefingForDisplayTimeZone: (timeZone: string) => Promise<void>
   pipeline: IntelligencePipeline
   sourcesService: IntelligenceSourcesService
   translationService: ReturnType<typeof createIntelligenceTranslationService>
@@ -130,23 +104,6 @@ export type IntelligenceModule = {
   replayService: ReturnType<typeof createIntelligenceReplayService>
   archiveService: ReturnType<typeof createIntelligenceArchiveService>
   publicQueryService: ReturnType<typeof createMarketIntelligencePublicQueryService>
-  dailyBriefingService: DailyBriefingService; dailyBriefingTimelinePorts: Parameters<typeof readBriefingTimeline>[0] | Record<string, never>
-  deleteDailyBriefingPeriod: DailyBriefingPeriodDeletion
-  /**
-   * The reader's period store behind the runtime's list — the same instance, so the settings
-   * surface's writes go through the one-time move and cannot create a second, marker-less file.
-   */
-  briefingPeriods: BriefingPeriodsEditor
-  /** The deterministic core-fact pass, exposed for logs and focused verification. */
-  dailyBriefFactEnsure: ReturnType<typeof createDailyBriefFactEnsure>
-  /**
-   * 日报的 **AI 编辑与语言设置**：模型 / WebSearch / 编辑开关 + 全局语言偏好，
-   * 由 `dailyBriefingSettingsService` 组合 AI 与语言两个服务而来。抽屉日报屏的 `getSettings` /
-   * `saveSettings` 是这组设置**唯一的读写口**——删掉它等于让读者少一组设置（要删必须先给它一条
-   * 新路径，B：新增专属 IPC 并切调用点；C：C7 换新面）。
-   * 字段名 `dailyBriefingAiSettings` 是历史名（早期只装 AI 那半），改名会动四处调用点，本批不动。
-   */
-  dailyBriefingAiSettings: DailyBriefingSettingsService
   rawRecordStore: ReturnType<typeof createRawRecordStore>
   macroCalendarEvidenceArchive: ReturnType<typeof createMacroCalendarEvidenceArchive>
   macroCalendarEvidenceReady: boolean
@@ -189,11 +146,12 @@ export type IntelligenceModule = {
   /** 通知提交口（平台注入）：装配层用它给「品种被永久拒绝」这类事件发一次提醒（用户 2026-11-16）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   setPolicyPathQuery: (query: PolicyPathQueryService) => void
-  bindBriefingCalendarRefresh: (refresh: BriefingCalendarRefresh) => void
   /** 绑定写入层读口；`sourcesService` 取视图时现读，不缓存。 */
   bindCalendarStandardWriteLayer: (read: CalendarStandardWriteLayerReader) => void
   /** The gold price stream. Reads only: it never appends to the macro-market series store. */
   macroMarketLive: GoldLiveRuntime
+  /** 兼容旧日历工具读口：日报能力自建运行时里的同一份设置文件。 */
+  dailyBriefingAiSettings: DailyBriefingSettingsService
   structuredModelInvocation: ReturnType<typeof createStructuredModelInvocationService>
 }
 
@@ -336,51 +294,22 @@ export function getIntelligenceModule(
         await translationStorage.writeSettings(createDefaultTranslationSettings(await getAppLanguage()))
       }
     })().catch(() => undefined)
+    // 旧日历工具仍经 `wireCalendarReadings` 读日报 AI 设置视图；真正的日报运行时已归 briefing 能力，
+    // 这里只保留同一份设置文件的只读服务，待 event-watch 统一后删除。
     const dailyBriefingAiSettings = createDailyBriefingAiSettingsService({
       store: createDailyBriefingAiSettingsStore(
         createDailyBriefingAiSettingsJsonStorage(join(dataDir, 'daily-briefing-settings.json')),
         () => new Date().toISOString()
       )
     })
-    // Periods are the runtime's schedule (§11.6b): the old settings file is still read by the
-    // settings surface, but it no longer decides when an edition runs.
-    const dailyBriefSessionLinks = createDailyBriefSessionLinkStore(join(dataDir, 'daily-brief-sessions.sqlite'))
-    const briefingPeriodsSource = createBriefingPeriodsSource({
-      filePath: join(dataDir, 'daily-briefing-periods.json'),
-      locale: getAppLanguage,
-      // The one-time move of the old settings' periods into this file. Lazy closures on purpose:
-      // the two services are assembled further down, and the move runs on the first read, which is
-      // the job registration below — after both exist.
-      // The one-time move reads the old file through its pure reader — never through a service
-      // that could write it — so the file stays exactly as the previous version left it.
-      legacyPeriodsMigration: {
-        readLegacyPeriods: async () => {
-          const raw = await createJsonFileStorage<unknown>(join(dataDir, 'daily-briefing-generation-settings.json'), undefined).read()
-          return readDailyBriefingPeriodsSettings(raw, new Date().toISOString()).periods
-        },
-        additionalLanguages: async () => (await dailyBriefingLanguageSettings.getSettings()).additional,
-        ...(hooks?.log ? { log: hooks.log } : {})
-      },
-      // Asked only when a stored period predates "language belongs to a period": one read of the
-      // links before today, then periodId → the languages its editions were actually written in.
-      editionLocales: async () => {
-        const links = await dailyBriefSessionLinks.listBefore(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))
-        const byPeriod = new Map<string, Set<DailyBriefingLocale>>()
-        for (const link of links) {
-          const languages = byPeriod.get(link.periodId) ?? new Set<DailyBriefingLocale>()
-          languages.add(link.locale)
-          byPeriod.set(link.periodId, languages)
-        }
-        return byPeriod
-      }
-    })
     const dailyBriefingLanguageSettings = createEditionLanguageSettingsService({
-      storage: createEditionLanguageSettingsJsonStorage(join(dataDir, 'daily-briefing-language-settings.json')), uiLanguage: getAppLanguage })
+      storage: createEditionLanguageSettingsJsonStorage(join(dataDir, 'daily-briefing-language-settings.json')),
+      uiLanguage: getAppLanguage
+    })
     const dailyBriefingSettings = createDailyBriefingSettingsService({
       ai: dailyBriefingAiSettings,
       language: dailyBriefingLanguageSettings
     })
-    const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
     // 已切模块：定时盘口由酉鸡写、日历发布与国债/利率路径由辰龙写、重点舆情由申猴写
     // （2026-12-07 补上；其余模块按顺序逐个登记，不批量切）。
     // 每个角色各一枚作者、各解各的运行时：登记点里写死一个触发键会让别的角色署错名（2026-12-06）。
@@ -400,173 +329,8 @@ export function getIntelligenceModule(
         }
       })
     }
-    const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntimeWithWorkLog({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.capturePoster === undefined ? {} : { capture: hooks.capturePoster }), workLogWrites: marketAnalysisRuntime.repository.workLogWrites }) // 海报：文件、海报表、取图口、出图生产者一处装好；十二生肖殿 W4 在同一个包装里（跨库事后补）
-    const isSourceEnabled = async (sourceId: string): Promise<boolean | undefined> => {
-      try {
-        return (await profileStore.resolveProfile(sourceId)).enabled
-      } catch {
-        return undefined
-      }
-    }
-    // The ETF and core-stablecoin readers are memoised per cutoff, not per process: the same cutoff
-    // owns one downloaded series (startup ensure, generation ensure and the Agent backfill share
-    // it), while a new cutoff must read again because a daily source's newest row is not final
-    // until its day ends. The persistent ensure cache still prevents a later launch from asking for
-    // the same editionDate|metric|asOf at all.
-    const backfillReaders = new Map<string, Readonly<{
-      etfHistory: ReturnType<typeof createEtfHistoryAsOf>
-      stablecoinHistory: ReturnType<typeof createStablecoinHistoryAsOf>
-    }>>()
-    const backfillReadersFor = (cutoff: string) => {
-      const existing = backfillReaders.get(cutoff)
-      if (existing) return existing
-      const created = Object.freeze({
-        etfHistory: createEtfHistoryAsOf({
-          requestWindow: async () => {
-            // 同样的两道闸：源关着不绕过去读；没有密钥是「没有接口」，不是「这次读失败」。
-            // 2026-11-13 用户拍板：日报回溯改读 CryptoETF（免费档只保留 30 天；今天切，受影响
-            // 的历史日报为 0 份）。旧源保留不动，但这里不再是它的读取点。
-            const profile = await profileStore.resolveProfile(cryptoEtfSourcePolicy.sourceId)
-            if (!profile.enabled) return Object.freeze({ state: 'not-configured' as const })
-            const credential = await cryptoEtfCredential()
-            if (!credential?.apiKey) return Object.freeze({ state: 'not-configured' as const })
-            const window = await cryptoEtfFlowClient.readSettledWindow(credential.apiKey)
-            const rowsOf = (reading: { days?: readonly { tradingDate: string; netFlowUsd: number }[] } | undefined) =>
-              reading?.days?.map(day => ({ date: Date.parse(`${day.tradingDate}T00:00:00.000Z`), changeUsd: day.netFlowUsd }))
-            if (window.state === 'available') {
-              return Object.freeze({ state: 'available' as const, btc: rowsOf(window.btc), eth: rowsOf(window.eth) })
-            }
-            if (window.state === 'partial') {
-              return Object.freeze({
-                state: 'partial' as const,
-                ...(window.btc === undefined ? {} : { btc: rowsOf(window.btc) }),
-                ...(window.eth === undefined ? {} : { eth: rowsOf(window.eth) })
-              })
-            }
-            return Object.freeze({ state: 'unavailable' as const })
-          }
-        }),
-        stablecoinHistory: createStablecoinHistoryAsOf({
-          requestHistory: async () => {
-            // A switched-off stablecoin source is a missing interface, not a reason to bypass it.
-            const profile = await profileStore.resolveProfile(DAILY_BRIEFING_SOURCE_IDS.stablecoin)
-            if (!profile.enabled) return Object.freeze({ state: 'not-configured' as const })
-            return capitalConditionsHistoryHttp.requestStablecoinHistoryPayload()
-          }
-        })
-      })
-      if (backfillReaders.size >= 2) {
-        const oldest = backfillReaders.keys().next().value
-        if (oldest) backfillReaders.delete(oldest)
-      }
-      backfillReaders.set(cutoff, created)
-      return created
-    }
-    const backfillFactory = (cutoff: string) => {
-      const readers = backfillReadersFor(cutoff)
-      return createDailyBriefBackfillExecutor({
-        cutoff,
-        publicQuery: publicQueryService,
-        // The outer gate is what keeps a cached series from outliving a reader's "off": the reader
-        // cache answers by asset, so a switch flipped after a successful read would otherwise still
-        // be bypassed.
-        etfHistory: async (request) => (await isSourceEnabled(zeroXRouterSourcePolicy.sourceId)) === true
-          ? readers.etfHistory.read(request)
-          : Object.freeze({
-            state: 'unavailable' as const,
-            asset: request.asset,
-            asOf: request.asOf,
-            gapCode: 'historical-api-unavailable' as const,
-            detail: 'the ETF source is switched off; the gap stays.'
-          }),
-        stablecoinHistory: async (request) => (await isSourceEnabled(DAILY_BRIEFING_SOURCE_IDS.stablecoin)) === true
-          ? readers.stablecoinHistory.read(request)
-          : Object.freeze({
-            state: 'unavailable' as const,
-            asOf: request.asOf,
-            gapCode: 'historical-api-unavailable' as const,
-            detail: 'the stablecoin source is switched off; the gap stays.'
-          }),
-        now: () => new Date().toISOString()
-      })
-    }
-    const dailyBriefFactEnsure = createDailyBriefFactEnsure({
-      backfillFor: backfillFactory,
-      cache: createDailyBriefFactEnsureJsonCache(join(dataDir, 'daily-brief-fact-ensure.json')),
-      isSourceEnabled,
-      resolveFactSource: resolveEtfFactSource,
-      declaredSourceIdsForFact: (factId) => declaredSourceIdsForFact(allSources(), factId),
-      now: () => new Date().toISOString(),
-    })
-    const briefingCalendar = createBriefingCalendarCommands(() => jobRuntime.listSchedules().map((definition) => definition.id))
-    const dailyBriefingService = createDailyBriefingService({
-      source: createDailyBriefingSource({
-        repository: marketAnalysisRuntime.repository,
-        publicQuery: publicQueryService,
-        policyPathQuery: { read: (input) => briefingPolicyPathQuery?.read(input) },
-        // 只读取历史版次：早报把窗口内更早的简报结论与分析结论一起综合，不复制其中任何一份。
-        briefEditions: dailyBriefingStore,
-        news: {
-          query: (input) => newsSentimentExposure.query
-            ? newsSentimentExposure.query.query(input)
-            : unavailableNewsQuery.query(input)
-        },
-        profiles: profileStore,
-        declaredSourceIdsForFact: (factId) => declaredSourceIdsForFact(allSources(), factId),
-        sourceJobIds,
-        sourceIssuePolicy: {
-          sourceDefinitionOf: (sourceId) => {
-            const definition = getIntelligenceSourceDefinition(sourceId)
-            return definition === undefined ? undefined : { category: definition.category, displayName: definition.displayName }
-          },
-          decideSourceIssue,
-          silenceWindowFor
-        },
-        // 来源静默/连续失败（`02` v2.167）：读采集运行状态，写进冻结的日报文档。
-        sourceStates: () => pipeline.listRuntimeStates(),
-        calendarCommands: briefingCalendar.commands,
-        macroWebRead: macroWebReadFromHooks(hooks, () => dailyBriefingAiSettings.getView()),
-      }),
-      store: dailyBriefingStore,
-      ...briefingNotificationPorts(hooks), ...(briefingRenderPoster === undefined ? {} : { renderPoster: briefingRenderPoster }),
-      ...(dailyBriefAgentRunner ? { agentRunner: dailyBriefAgentRunner } : {}),
-      editorialEnabled: async () => (await dailyBriefingAiSettings.getView()).settings.editorialEnabled,
-      readiness: createDailyBriefReadinessFor(publicQueryService, hooks?.log ? { log: hooks.log } : {}),
-      marketBackfill: currentBriefMarketBackfill,
-      generationSettings: async () => (await briefingPeriodsSource.getPeriods())[0]!, readPeriods: () => briefingPeriodsSource.getPeriods(),
-      backfillFactory,
-      coreFactEnsure: async ({ document, cutoff }) =>
-        (await dailyBriefFactEnsure.ensure({ document, cutoff, trigger: 'generation' })).document,
-      agentAllowedTools: () => resolveBriefingRunAllowedTools({
-        getView: () => dailyBriefingAiSettings.getView(),
-        ...(hooks?.isWebSearchProviderReady ? { isWebSearchProviderReady: hooks.isWebSearchProviderReady } : {})
-      })
-    })
-    // The deterministic pass runs once per module start, after the default sources exist and the
-    // source runtime is up: a fresh install would otherwise look as if every source were switched
-    // off. It is fire-and-forget so the renderer is never held; the latest stored edition is the
-    // only document it may amend.
-    void startupReady
-      .then(() => ensureDailyBriefFactsAtStartup({
-        store: dailyBriefingStore,
-        ensure: dailyBriefFactEnsure.ensure,
-        locale: getAppLanguage,
-        now: () => new Date().toISOString(),
-        }))
-      .catch(() => undefined)
-    const rescheduleBriefingForDisplayTimeZone = wireDailyBriefingJobs({
-      jobRuntime,
-      service: dailyBriefingService,
-      getLocale: getAppLanguage,
-      timeZone: shellTimeZone,
-      periods: briefingPeriodsSource,
-      ...(hooks?.log === undefined ? {} : { log: hooks.log }),
-      ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {})
-    })
-    getModulePlatformHooks()?.onSettingsCommitted?.((change) => { if (change.changedKeys.includes('timeZone')) void rescheduleBriefingForDisplayTimeZone(change.next.timeZone) })
     intelligenceModule = {
       startupReady,
-      rescheduleBriefingForDisplayTimeZone,
       pipeline,
       workerRuntime,
       archiveService,
@@ -574,10 +338,7 @@ export function getIntelligenceModule(
       translationService,
       newsSentiment: newsSentimentExposure,
       sourcesService,
-      publicQueryService, dailyBriefingService,
-      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.list ? { list: dailyBriefingStore.list.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks }),
-      dailyBriefFactEnsure,
-      dailyBriefingAiSettings: dailyBriefingSettings,
+      publicQueryService,
       rawRecordStore,
       macroCalendarEvidenceArchive,
       macroCalendarEvidenceReady: macroCalendarEvidenceMigration.state !== 'unavailable',
@@ -605,8 +366,8 @@ export function getIntelligenceModule(
         return { enabled: profile.enabled === true, hasCredential: Boolean(credential?.apiKey) }
       },
       macroMarketLive, structuredModelInvocation, dashboardFeedStatus,
+      dailyBriefingAiSettings: dailyBriefingSettings,
       setPolicyPathQuery: (query: PolicyPathQueryService) => {
-        briefingPolicyPathQuery = query
         // 包装的判据在能力包 `createPolicyPathContextRead`（源关掉回答 disabled），这里只绑一次。
         publicQueryService.setPolicyPathQuery({
           read: createPolicyPathContextRead({
@@ -615,7 +376,6 @@ export function getIntelligenceModule(
           })
         })
       },
-      bindBriefingCalendarRefresh: briefingCalendar.bind,
       /* 写入层读口：装配根在日历后端建好之后绑；绑之前视图里不出现写失败字段。 */
       bindCalendarStandardWriteLayer: calendarWritePort.bind
     }

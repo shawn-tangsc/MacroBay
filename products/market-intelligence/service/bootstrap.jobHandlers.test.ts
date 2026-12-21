@@ -104,7 +104,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.collect-policy-path',
   'market-intelligence.collect-realmarketapi-dxy',
   'market-intelligence.collectSource',
-  'market-intelligence.dailyBriefing',
   // 每日宏观（2026-12-08 用户定）：辰龙每天 22:15Z 一次，UTC 日桶。
   'market-intelligence.dailyMacroAnalysis',
   'market-intelligence.enrichNewsDocuments',

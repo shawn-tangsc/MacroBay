@@ -43,7 +43,6 @@ import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
 import { wireCrossAsset } from '@capabilities/market-watch'
 import { registerTranslationRecordsCache } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
-import { registerDailyBriefingIpc } from '@capabilities/briefing'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import { mountSignalAnalysisReader } from '@platform/ai/analysis-run/run/mountSignalAnalysisReader'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
@@ -506,7 +505,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     repository: intelligenceModule.marketAnalysisRuntime.repository,
     analysisOffByReader: async () => !(await intelligenceModule.marketAnalysisRuntime.getSettings()).enabled
   })
-  registerDailyBriefingIpc(register, intelligenceModule.dailyBriefingService, intelligenceModule.dailyBriefingAiSettings, intelligenceModule.deleteDailyBriefingPeriod, intelligenceModule.briefingPeriods)
   // Read-only startup diagnostic. The timeline renders the same empty state for "the
   // table is empty" and "the read failed", so the main process states the count it
   // can actually read. Counts only: no row contents and no credentials.

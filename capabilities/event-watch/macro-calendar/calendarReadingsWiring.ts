@@ -5,7 +5,6 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications'
 
 import type { ReleaseValueLookupHooks, ReleaseValueLookupSettingsView } from '../release-lookup/releaseValueLookupPort'
-import type { MarketCalendarBriefingRefresh } from './macroCalendarBriefingCatchUp'
 
 type CalendarReadingsIntelligenceModule = Readonly<{
   sourceProfileStore: Readonly<{ listProfiles: () => Promise<readonly Readonly<{ sourceId?: string; enabled?: boolean }>[]> }>
@@ -16,7 +15,6 @@ type CalendarReadingsIntelligenceModule = Readonly<{
   }>
   marketAnalysisRuntime: Readonly<{ repository: Readonly<{ workLogWrites: Parameters<typeof wireCalendarBroadcastWorkLog>[0]['workLogWrites'] }> }>
   dailyBriefingAiSettings: Readonly<{ getView: () => Promise<ReleaseValueLookupSettingsView> }>
-  bindBriefingCalendarRefresh: (refresh: MarketCalendarBriefingRefresh) => unknown
 }>
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
 import { resolveStandardRowTitle } from '@capabilities/event-watch'
@@ -470,7 +468,6 @@ export function wireCalendarReadings(input: Readonly<{
     },
     readLastWrittenAt: readCalendarLastWrittenAt
   })
-  input.intelligenceModule.bindBriefingCalendarRefresh(briefingCalendarRefresh)
   configureEventWatchCalendarCommands({ refreshNow: briefingCalendarRefresh })
 
   /**
