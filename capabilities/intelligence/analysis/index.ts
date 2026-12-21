@@ -278,3 +278,4 @@ export {
   type NewsPushMagnitudeOf
 } from './analysisNewsPushMagnitudeWiring'
 export * from './newsTriggerPointerGuard'
+export { buildAnalysisTaskMessages, type AnalysisTask } from './analysisTaskMessage'

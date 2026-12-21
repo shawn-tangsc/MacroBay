@@ -4,13 +4,13 @@ import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { validateNewsInterpretation } from '@capabilities/intelligence'
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { buildNewsAnalysisMessages } from '@capabilities/intelligence'
-import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
+import { buildAnalysisTaskMessages } from '@capabilities/intelligence'
 
 /**
  * 发给生肖 bot 的消息：只有「任务 + 冻结核据 + 输出契约」，**没有产品侧人设**。
  * 用户 2026-12-06：酉鸡有自己的 skill，别拿「你是数字货币市场分析器」盖掉它。
  */
-const messages = () => buildDshAnalysisTaskMessages({
+const messages = () => buildAnalysisTaskMessages({
   task: { role: 'scheduledOpen', slot: 'asia', asOf: '2026-12-06T00:00:00.000Z', language: 'zh-CN', trigger: '定时到点：亚洲盘开盘' },
   facts: [{ factRef: 'f1', metric: 'price-return-1h-pct', value: 0.4 }],
   evidenceRefs: [{ evidenceRefId: 'e1' }]
@@ -33,7 +33,7 @@ describe('DSH 任务消息', () => {
   })
 
   it('carries the previous session readings, and says so when there are none', () => {
-    const withPrevious = buildDshAnalysisTaskMessages({
+    const withPrevious = buildAnalysisTaskMessages({
       task: { role: 'scheduledOpen', slot: 'europe', asOf: '2026-12-06T08:00:00.000Z', language: 'zh-CN', trigger: '定时到点：欧洲盘开盘' },
       facts: [], evidenceRefs: [],
       previousSession: { triggerKey: 'schedule.asia.open', asOf: '2026-12-06T00:00:00.000Z', readings: [{ metric: 'price-return-24h', value: '-1.86', unit: 'percent', observedAt: '2026-12-06T00:00:00.000Z' }] }
@@ -41,7 +41,7 @@ describe('DSH 任务消息', () => {
     expect(withPrevious[0]!.content).toContain('上一个盘口（schedule.asia.open')
     expect(withPrevious[0]!.content).toContain('price-return-24h')
     // 没有上一盘读数时，第一段只能写缺口——消息里必须明确这句话。
-    const withoutPrevious = buildDshAnalysisTaskMessages({
+    const withoutPrevious = buildAnalysisTaskMessages({
       task: { role: 'scheduledOpen', slot: 'europe', asOf: '2026-12-06T08:00:00.000Z', language: 'zh-CN', trigger: '定时到点' },
       facts: [], evidenceRefs: []
     })
@@ -65,7 +65,7 @@ describe('DSH 任务消息', () => {
   })
 
   it('passes the orchestration rules as task requirements, not as persona', () => {
-    const [message] = buildDshAnalysisTaskMessages({
+    const [message] = buildAnalysisTaskMessages({
       task: { role: 'newsSentiment', asOf: '2026-12-06T00:00:00.000Z', language: 'zh-CN', trigger: '新闻触发' },
       facts: [], evidenceRefs: [],
       taskRules: ['**这条新闻的身份**：某来源 2026-12-05 报道《标题》']
@@ -82,7 +82,7 @@ describe('DSH 任务消息', () => {
  * 的 13 条校验按 what/reading/outlook/gaps 判——整片拒收，比切之前更糟。
  */
 describe('DSH 任务消息：舆情档用新闻契约', () => {
-  const news = () => buildDshAnalysisTaskMessages({
+  const news = () => buildAnalysisTaskMessages({
     task: { role: 'news-sentiment', asOf: '2026-12-07T01:00:00.000Z', language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story' },
     facts: [{ factRef: 'f1', metric: 'news-sentiment', value: 4 }],
     evidenceRefs: [{ evidenceRefId: 'e1' }],
@@ -136,7 +136,7 @@ describe('申猴任务消息给的是短句柄，不是长 id（2026-12-07 三�
       subject: 'fomc', value: '2026-12-09', unit: null, observedAt: asOf
     }
     const market2 = { ...policy, factId: 'mi-fact-etf', evidenceRefId: 'mi-ev-etf', metric: 'etf-net-flow-usd', value: -2.92, unit: 'percent' }
-    const [message] = buildDshAnalysisTaskMessages({
+    const [message] = buildAnalysisTaskMessages({
       task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story', timeZone: 'UTC' },
       facts: [trigger, policy, market2],
       evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: queryRef }, { evidenceRefId: 'mi-ev-etf' }]
@@ -195,7 +195,7 @@ describe('合格判据：两条提示词共用同一份文本（2026-12-07）', 
       factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}`, metric: 'news-sentiment', domain: 'sentiment',
       subject: 'BTC', subjectLabel: 'Copper Falls', sourceId: 'binance-square-news', value: 'excerpt', observedAt: asOf
     }
-    const [dshMessage] = buildDshAnalysisTaskMessages({
+    const [dshMessage] = buildAnalysisTaskMessages({
       task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story', timeZone: 'Asia/Shanghai' },
       facts: [trigger],
       evidenceRefs: [{ evidenceRefId: `news:${itemId}` }]
@@ -229,7 +229,7 @@ describe('申猴任务消息里的观测时刻：与校验同源（2026-12-07）
       factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}`, metric: 'news-sentiment', domain: 'sentiment',
       subject: 'BTC', subjectLabel: 'Copper Falls', sourceId: 'binance-square-news', value: 'excerpt', observedAt
     }
-    const [message] = buildDshAnalysisTaskMessages({
+    const [message] = buildAnalysisTaskMessages({
       task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story', timeZone: 'Asia/Shanghai' },
       facts: [trigger, market, market2],
       evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: 'mi-ev-1' }, { evidenceRefId: 'mi-ev-2' }]
@@ -275,7 +275,7 @@ describe('新闻线任务消息切片（申猴这条路，2026-12-07）', () => 
       value: 'excerpt body', observedAt: '2026-12-07T02:32:00.000Z'
     }
     const facts = [trigger, ...Array.from({ length: 150 }, (_, index) => fact(index))]
-    const [message] = buildDshAnalysisTaskMessages({
+    const [message] = buildAnalysisTaskMessages({
       task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story' },
       facts,
       evidenceRefs: facts.map(entry => ({ evidenceRefId: entry.evidenceRefId }))
