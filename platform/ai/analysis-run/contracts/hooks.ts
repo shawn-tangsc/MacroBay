@@ -3,6 +3,10 @@ import type { EvidenceSnapshot } from './analysisEvidence'
 import type { AnalysisOutputRedaction, AnalysisProseLanguage } from './analysisOutput'
 import type { AnalysisContentNote } from '../run/contentNotes'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import type {
+  AnalysisDialogueProfileDeclaration,
+  AnalysisSessionProfile
+} from './sessionDialogue'
 
 export type AnalysisTriggerInput = Readonly<{
   triggerKey: string
@@ -131,7 +135,32 @@ export type AnalysisProfileDeclaration = Readonly<{
 
 /** 多轮对话引擎由能力给出的钩子：平台只保留引擎与状态机，问题与切片归能力。 */
 export type AnalysisDialogueHooks = Readonly<{
-  profiles: readonly string[]
+  /**
+   * 本能力提供的对话档位：新声明传完整 profile 对象，过渡期仍接受旧 profile id 字符串。
+   * 平台 `run/sessionProfiles` 只从对象项建档位表，字符串项在能力改造完成前不参与。
+   */
+  profiles: readonly AnalysisDialogueProfileDeclaration[]
+  /** 触发键前缀 → 档位 id（周档等一个生肖下有多档时用）。 */
+  triggerKeyProfilePrefixes?: readonly Readonly<{ prefix: string; profileId: string }>[]
+  /** 生肖角色键 → 档位 id。 */
+  zodiacProfile?: readonly Readonly<{ zodiacKey: string; profileId: string }>[]
+  /** 同一档位按事实换档（如资金面平静日短版）。 */
+  selectProfile?: (input: Readonly<{ baseProfileId: string; facts: readonly unknown[] }>) => AnalysisSessionProfile | undefined
+  /** 账本触发读数的文字行；平台只渲染，不认识领域规则名。 */
+  triggerBrief?: (input: Readonly<{
+    profileId: string
+    triggerKind?: string
+    triggerSlotName?: string
+    facts: readonly unknown[]
+  }>) => readonly string[]
+  /** 档位专属记录段（dragonWork / sessionPlan / judged 等）。 */
+  record?: (input: Readonly<{
+    profileId: string
+    answers: Readonly<Partial<Record<string, string>>>
+    selfReview?: unknown
+    facts: readonly unknown[]
+    run: AnalysisRun
+  }>) => Readonly<Record<string, unknown>>
   start?(input: AnalysisRunContext & Readonly<{ profileId: string }>): unknown | Promise<unknown>
   answer?(input: AnalysisRunContext & Readonly<{ profileId: string; questionId: string; answer: unknown }>): unknown | Promise<unknown>
 }>
@@ -230,6 +259,14 @@ export type AnalysisCapabilityHookSlots<TOutput = unknown> = Readonly<{
   profiles?: readonly AnalysisProfileDeclaration[]
   /** 多轮对话引擎的档位与问题钩子。 */
   dialogue?: AnalysisDialogueHooks
+  /** 分析主流程前的多轮/新闻早对话钩子（§4.1.20.6 ②）；不认领返回 undefined。 */
+  earlyDialogue?(input: Readonly<{
+    run: AnalysisRun
+    frozen: unknown
+    laneHeld?: boolean
+    model?: Readonly<{ providerId?: string; modelId?: string }>
+    signal?: AbortSignal
+  }>): Promise<unknown> | unknown
   /** 本分析档的署名角色与可用工具声明。 */
   agentRole?(input: AnalysisRunContext): AnalysisAgentRole | undefined | Promise<AnalysisAgentRole | undefined>
 }>
