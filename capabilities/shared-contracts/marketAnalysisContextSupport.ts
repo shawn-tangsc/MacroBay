@@ -1,5 +1,6 @@
 import type { AgentFact, SourceHealthFlag } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 
+import { MARKET_ANALYSIS_CONTRACT_POLICY } from './analysisConstants'
 import { safeQuery } from './safeQuery'
 import type { SourceCoverageAsOf } from './sourceCoverageAsOf'
 
@@ -51,4 +52,18 @@ export function toSourceHealthFlag(source: SourceCoverageAsOf, asOf: string): So
 
 export function utf8JsonBytes(value: unknown): number {
   try { return new TextEncoder().encode(JSON.stringify(value)).byteLength } catch { return Number.POSITIVE_INFINITY }
+}
+
+/**
+ * Canonical UTC instant: millisecond precision with a trailing `Z` and a round-trip identical string.
+ * Moved here from `capabilities/briefing/contracts/analysis/marketAnalysisContracts.ts`
+ * (2026-12-22, public-query 4 件收口前置); briefing keeps a re-export so existing callers do not break.
+ */
+export function isMarketAnalysisCanonicalUtc(value: unknown): value is string {
+  if (typeof value !== 'string' || !MARKET_ANALYSIS_CONTRACT_POLICY.canonicalUtcMillisPattern.test(value)) return false
+  try {
+    return new Date(value).toISOString() === value
+  } catch {
+    return false
+  }
 }

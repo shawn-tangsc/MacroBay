@@ -1,5 +1,6 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY, type EventGroupType } from '@capabilities/shared-contracts'
 import type { AnalysisDomain, MarketAnalysisQueryState } from '@capabilities/shared-contracts'
+import { isMarketAnalysisCanonicalUtc } from '@capabilities/shared-contracts'
 
 /** 公共只读语义已上移 shared-contracts；这里保留转出，旧调用方不改。 */
 export { MARKET_ANALYSIS_QUERY_STATES } from '@capabilities/shared-contracts'
@@ -307,14 +308,8 @@ export type Prediction = PlatformPrediction<'BTC' | 'ETH'>
 export type PredictionLedgerEntry = PlatformPredictionLedgerEntry<'BTC' | 'ETH'>
 export type EventGroup = PlatformEventGroup<EventGroupType>
 
-export function isMarketAnalysisCanonicalUtc(value: unknown): value is string {
-  if (typeof value !== 'string' || !MARKET_ANALYSIS_CONTRACT_POLICY.canonicalUtcMillisPattern.test(value)) return false
-  try {
-    return new Date(value).toISOString() === value
-  } catch {
-    return false
-  }
-}
+/* 规范 UTC 时刻守卫的定义已移到 `@capabilities/shared-contracts`（2026-12-22）；这里保留转出入口，旧调用方不必改。 */
+export { isMarketAnalysisCanonicalUtc }
 
 /** 合法有限数。`-0` 算：它在 JSON 里就是 `0`；`NaN`/`±Infinity` 仍拒。 */
 export function isMarketAnalysisFiniteNumber(value: unknown): value is number {
