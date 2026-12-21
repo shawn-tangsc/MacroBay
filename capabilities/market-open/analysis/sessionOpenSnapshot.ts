@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-
 import type { AnalysisRunContext } from '@platform/ai/analysis-run/contracts/hooks'
 import type { AgentEvidenceRef, AgentFact, EvidenceSnapshot } from '@platform/ai/analysis-run/contracts/analysisEvidence'
 import { prepareSnapshot } from '@platform/ai/analysis-run/run/snapshotPreparation'
@@ -316,7 +314,7 @@ export async function buildSessionOpenSnapshot(input: AnalysisRunContext): Promi
     ? MARKET_OPEN_POLICY_VERSION
     : input.run.policyVersion
   return Object.freeze({
-    id: runSnapshotId === '' ? `mi-es-${randomUUID()}` : runSnapshotId,
+    id: runSnapshotId === '' ? `mi-es-${globalThis.crypto.randomUUID()}` : runSnapshotId,
     schemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.schemaVersion,
     eventGroupId,
     asOf: prepared.context.asOf,

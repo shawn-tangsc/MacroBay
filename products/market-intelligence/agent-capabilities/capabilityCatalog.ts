@@ -8,6 +8,10 @@ import { rosterCapabilities } from '@platform/ai/product-tools/rosterCapability'
  * 声明并经生成物 `capabilityTools` 注册；本目录只保留到这两个工具各有声明为止。
  */
 export const intelligenceAgentCapabilities = [
-  ...releaseLookupCapabilities, ...rosterCapabilities
+  ...releaseLookupCapabilities,
+  ...rosterCapabilities.map((capability) => ({
+    ...capability,
+    handlerId: `market-intelligence.${capability.handlerId}`
+  }))
 ] as const satisfies readonly IntelligenceAgentCapability[]
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

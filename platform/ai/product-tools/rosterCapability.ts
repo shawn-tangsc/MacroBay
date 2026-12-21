@@ -30,7 +30,7 @@ export const rosterCapabilities = [
       + '目录里查不到的工具不会被编一个标签，而是进 caveats（tool-not-in-catalog:<角色>:<工具>）。',
     inputSchema: agentRosterInputSchema,
     outputSchema: agentRosterOutputSchema,
-    handlerId: 'market-intelligence.get-agent-roster',
+    handlerId: 'get-agent-roster',
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   }
