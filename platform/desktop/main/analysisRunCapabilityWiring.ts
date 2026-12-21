@@ -30,6 +30,25 @@ import {
   type InitialAnalysisRequestRepository
 } from '@platform/ai/analysis-run/run/requestInitialMarketAnalysis'
 import type { JobRuntime } from '@platform/jobs'
+import type { AnalysisPhase } from '@platform/ai/analysis-run/contracts/analysisRun'
+import { configureEventGroupPolicy, configuredEventGroupPolicy, type EventGroupPolicy } from '@platform/ai/analysis-run/run/eventGroupService'
+import { interpretationKindForGroup } from '@platform/ai/analysis-run/run/interpretationKind'
+import { signalRevisionPolicy } from '@platform/ai/analysis-run/run/analysisSignalRevisionPolicy'
+import { signalRunRetryPolicy } from '@platform/ai/analysis-run/run/analysisSignalRunRetryPolicy'
+import { signalWakeCooldownPolicy } from '@platform/ai/analysis-run/run/signalWakeCooldownPolicy'
+import {
+  createSignalAnalysisRequest as platformCreateSignalAnalysisRequest,
+  queuedReasonCodeOf as platformQueuedReasonCodeOf,
+  type SignalAnalysisEntryLike,
+  type SignalAnalysisPolicy,
+  type SignalAnalysisRepositoryPort,
+  type SignalAnalysisRequest as PlatformSignalAnalysisRequest,
+  type SignalAnalysisService
+} from '@platform/ai/analysis-run/run/signalAnalysisRequest'
+import {
+  signalGroupMergeKey as platformSignalGroupMergeKey,
+  type SignalGroupMergeKeyRules
+} from '@platform/ai/analysis-run/run/requestSignalAnalysis'
 
 /** 情报能力的严重度读口（纯判定函数，运行时由能力包注入）。 */
 type NewsSeverityReads = Readonly<{
@@ -195,3 +214,121 @@ export function createGroupCorrectionRequestForProduct<TGroupType extends string
     newRefusalId: () => `${identity.refusalIdPrefix}${randomUUID()}`
   })
 }
+
+export type SignalAnalysisMergeKeyRules = Readonly<{
+  mergeKeyPrefix: string
+  /** 新闻按哪一条：`story:` 前缀的 dedupeKey 直接当锚。 */
+  storyAnchor: Readonly<{ moduleId: string; prefix: string }>
+  /** 日历按哪场发布：releaseKey 非空时当锚。 */
+  releaseAnchorModuleId: string
+}>
+
+/** 信号分析入口的产品接线：身份、策略数据与能力公开函数由产品装配注入。 */
+export type SignalAnalysisRequestWiring<TEntry extends SignalAnalysisEntryLike = SignalAnalysisEntryLike, TGroupType extends string = string> = Readonly<{
+  productId: string
+  freezeDefinitionIdPrefix: string
+  freezeTitle: string
+  eventGroupPolicy: EventGroupPolicy
+  policy: SignalAnalysisPolicy
+  mergeKeyRules: SignalAnalysisMergeKeyRules
+  stateMachineWakeTriggerKeyPrefix: string
+  interpretation: Readonly<{ newsModuleId: string; newsGroupTypes: readonly TGroupType[] }>
+  triggerKeyOf: (signal: Readonly<{ moduleId: string; ruleId: string }>) => string | undefined
+  queuedEvidenceOf: (signals: readonly TEntry[]) => unknown
+  itemIdOfStoryKey: (dedupeKey: string) => string | undefined
+  phaseOf: (triggerKey: string) => AnalysisPhase
+  isShapeMismatchLedgerError: (error: unknown) => boolean
+  isRewriteRefusedLedgerError: (error: unknown) => boolean
+}>
+
+function mergeKeyRulesOf(rules: SignalAnalysisMergeKeyRules): SignalGroupMergeKeyRules {
+  return {
+    mergeKeyPrefix: rules.mergeKeyPrefix,
+    anchorOf: (moduleId, { storyKey, releaseKey }) => {
+      const story = typeof storyKey === 'string' && storyKey.startsWith(rules.storyAnchor.prefix) ? storyKey : undefined
+      if (moduleId === rules.storyAnchor.moduleId && story !== undefined) return story
+      const release = typeof releaseKey === 'string' && releaseKey.trim().length > 0 ? releaseKey.trim() : undefined
+      if (moduleId === rules.releaseAnchorModuleId && release !== undefined) return release
+      return undefined
+    }
+  }
+}
+
+/** 测试与产品装配共用的组键拼法（`<前缀>|<模块>|<锚>`）。 */
+export function signalGroupMergeKeyForProduct(
+  wiring: Pick<SignalAnalysisRequestWiring, 'mergeKeyRules'>,
+  moduleId: string,
+  observedAt: string,
+  storyKey?: string,
+  releaseKey?: string
+): string {
+  return platformSignalGroupMergeKey(moduleId, observedAt, mergeKeyRulesOf(wiring.mergeKeyRules), {
+    ...(storyKey === undefined ? {} : { storyKey }),
+    ...(releaseKey === undefined ? {} : { releaseKey })
+  })
+}
+
+/** 账本允许码：规则码优先，否则按严重度（纯机制，策略表由产品注入）。 */
+export function signalQueuedReasonCodeOf(
+  wiring: Pick<SignalAnalysisRequestWiring, 'policy'>,
+  signal: Readonly<{ moduleId: string; ruleId: string; severity: string }>
+): string {
+  return platformQueuedReasonCodeOf(signal, wiring.policy)
+}
+
+/**
+ * 信号分析入口：机制在平台 `analysis-run`，产品策略/能力函数由装配注入；冻结作业身份由 productId 派生。
+ */
+export function createSignalAnalysisRequestForProduct<
+  TEntry extends SignalAnalysisEntryLike = SignalAnalysisEntryLike,
+  TGroupType extends string = string
+>(
+  deps: Readonly<{
+    repository: SignalAnalysisRepositoryPort<TGroupType> & Readonly<{
+      listSnapshots: (eventGroupId: string) => readonly Readonly<{ trigger?: unknown }>[]
+    }>
+    jobRuntime: Parameters<typeof platformCreateSignalAnalysisRequest<TEntry, TGroupType>>[0]['jobRuntime']
+    now: () => string
+    idFactory: () => string
+    isEnabled: () => Promise<boolean>
+  }>,
+  wiring: SignalAnalysisRequestWiring<TEntry, TGroupType>
+): SignalAnalysisService<TEntry, TGroupType> {
+  configureEventGroupPolicy(wiring.eventGroupPolicy)
+  return platformCreateSignalAnalysisRequest<TEntry, TGroupType>({
+    repository: deps.repository,
+    jobRuntime: deps.jobRuntime,
+    now: deps.now,
+    idFactory: deps.idFactory,
+    isEnabled: deps.isEnabled,
+    policy: wiring.policy,
+    triggerKeyOf: wiring.triggerKeyOf,
+    queuedEvidenceOf: wiring.queuedEvidenceOf,
+    mergeKeyOf: (primary, _groupType, releaseKey) =>
+      signalGroupMergeKeyForProduct(wiring, primary.signal.moduleId, primary.signal.observedAt, primary.signal.dedupeKey, releaseKey),
+    isStateMachineWakeTriggerKey: triggerKey => triggerKey.startsWith(wiring.stateMachineWakeTriggerKeyPrefix),
+    phaseOf: wiring.phaseOf,
+    interpretationKindOf: (group, moduleId) =>
+      interpretationKindForGroup(group, { moduleId }, {
+        newsModuleId: wiring.interpretation.newsModuleId,
+        newsGroupTypes: wiring.interpretation.newsGroupTypes,
+        hasTriggerSnapshot: eventGroupId => deps.repository.listSnapshots(eventGroupId).some(snapshot => snapshot.trigger !== undefined)
+      }),
+    itemIdOfStoryKey: wiring.itemIdOfStoryKey,
+    reviewWindowMs: configuredEventGroupPolicy().reviewWindowMs,
+    signalRevisionPolicy,
+    signalRunRetryPolicy,
+    signalWakeCooldownPolicy,
+    isShapeMismatchLedgerError: wiring.isShapeMismatchLedgerError,
+    isRewriteRefusedLedgerError: wiring.isRewriteRefusedLedgerError,
+    freezeJob: Object.freeze({
+      handlerId: analysisRunJobIds(wiring.productId).freezeSnapshot,
+      definitionIdPrefix: wiring.freezeDefinitionIdPrefix,
+      owner: 'product' as const,
+      productId: wiring.productId,
+      title: wiring.freezeTitle
+    })
+  })
+}
+
+export type { PlatformSignalAnalysisRequest, SignalAnalysisService }

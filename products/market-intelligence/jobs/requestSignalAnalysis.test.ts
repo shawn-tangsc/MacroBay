@@ -1,14 +1,30 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { EventGroup } from '@capabilities/briefing/browser'
-import type { ModuleSignal, SignalWindow } from '@capabilities/briefing/browser'
+import type { EventGroup, EventGroupType } from '@capabilities/briefing/browser'
+import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '@capabilities/briefing/browser'
 import { createAnalysisSignificanceGate } from '../analysis-runtime/analysisSignificanceGate'
-import { analysisRunLineOf } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { analysisRunLineOf, phaseForSignalTriggerKey } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '@capabilities/market-open'
-import { SignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
-import { moduleSignalEvidencePolicy, signalEvidenceJson } from '@capabilities/intelligence'
+import { SignalLedgerError, isSignalLedgerError, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
+import { itemIdOfStoryKey, moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson, type SignalWithWindow } from '@capabilities/intelligence'
 import { signalTriggerRetryPolicy } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
-import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
+import { createSignalAnalysisRequestForProduct, signalGroupMergeKeyForProduct, type PlatformSignalAnalysisRequest, type SignalAnalysisService } from '@platform/desktop/main/analysisRunCapabilityWiring'
+import { marketAnalysisSignalPolicy as signalAnalysisPolicy, marketAnalysisSignalWiring } from '../catalogs/analysisSignalPolicy'
+
+type SignalAnalysisRequest = PlatformSignalAnalysisRequest<SignalWithWindow, EventGroupType>
+const signalWiring = {
+  ...marketAnalysisSignalWiring,
+  triggerKeyOf: (signal: Readonly<{ moduleId: string; ruleId: string }>) => signalTriggerKey(signal.moduleId as never, signal.ruleId),
+  queuedEvidenceOf: queuedSignalEvidence,
+  itemIdOfStoryKey,
+  phaseOf: phaseForSignalTriggerKey,
+  isShapeMismatchLedgerError: (error: unknown) => isSignalLedgerError(error, signalLedgerErrorCodes.shapeMismatch),
+  isRewriteRefusedLedgerError: (error: unknown) => isSignalLedgerError(error, signalLedgerErrorCodes.rewriteRefused)
+}
+const createSignalAnalysisRequest = (deps: Record<string, unknown>): SignalAnalysisService<SignalWithWindow, EventGroupType> =>
+  createSignalAnalysisRequestForProduct<SignalWithWindow, EventGroupType>(deps as never, signalWiring as never)
+const signalGroupMergeKey = (moduleId: string, observedAt: string, storyKey?: string, releaseKey?: string) =>
+  signalGroupMergeKeyForProduct(marketAnalysisSignalWiring, moduleId, observedAt, storyKey, releaseKey)
 import { analysisRunJobIds } from '@platform/ai/analysis-run/run/jobIds'
 const { freezeSnapshot: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } = analysisRunJobIds('market-intelligence')
 import { DAILY_MACRO_ANALYSIS_JOB } from '@capabilities/macro-research'

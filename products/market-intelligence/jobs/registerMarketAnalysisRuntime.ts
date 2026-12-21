@@ -15,10 +15,10 @@ import type { MarketIntelligencePublicQueryService } from '../public-query/publi
 import { createCapitalWorkRecordStore, createCapitalWorkWriter } from '@capabilities/funds-ledger'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis-runtime/analysisSignificanceGate'
 import { createAnalysisSlotTick, marketOpenSessionSlotsJobDefinition, type SessionSlotInstant } from '@capabilities/market-open'
-import { isRegisteredTriggerKey, isSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
+import { isRegisteredTriggerKey, isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource } from '../analysis-runtime/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '@capabilities/macro-research'
 import { createAnalysisRunService } from '../analysis-runtime/analysisLines'
-import { createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
+import { configureEventGroupPolicy, createConfiguredEventGroupService } from '@platform/ai/analysis-run/run/eventGroupService'
 import { createAnalysisChangeResolverForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { createEvidenceSnapshotService } from '@platform/ai/analysis-run/freeze/snapshotService'
 import { hashAnalysisJson } from '@platform/ai/analysis-run/freeze/hash'
@@ -27,15 +27,10 @@ import type { AnalysisRuntimeDeps } from '../analysis-runtime/analysisRuntimeDep
 import { createAnalysisRuntime, createProductAnalysisHookRegistry } from '../analysis-runtime/analysisRuntime'
 import { createAnalysisConclusionManualSend, createAnalysisConclusionNotifier, type AnalysisConclusionSend } from '@capabilities/briefing'
 import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
-import { analysisFailureNoticeBindings, createAnalysisNoticeDeps } from '@capabilities/event-watch'
-import { createMarketCalendarAnalysisDueTable } from '@capabilities/event-watch'
+import { analysisFailureNoticeBindings, createAnalysisNoticeDeps, createMarketCalendarAnalysisDueTable, calendarReleaseAnalysisScanDefinition, registerCalendarReleaseAnalysisScanFromRuntime, createCalendarReleaseAnalysisEnqueue, calendarReleaseRunOutcome } from '@capabilities/event-watch'
 import { listLatestSignalLedgerStates } from '@platform/ai/analysis-run/store/signalLedger'
-import { moduleSignalEvidenceAdapter } from '@capabilities/intelligence'
-import { calendarReleaseAnalysisScanDefinition, registerCalendarReleaseAnalysisScanFromRuntime } from '@capabilities/event-watch'
-import { createCalendarReleaseAnalysisEnqueue } from '@capabilities/event-watch'
-import { calendarReleaseRunOutcome } from '@capabilities/event-watch'
 import { createMarketAnalysisSqlite } from '@platform/ai/analysis-run/store/sqlite'
-import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '@capabilities/intelligence'
+import { latestNewsSentimentForFreeze, newsSentimentForAttempt, moduleSignalEvidenceAdapter } from '@capabilities/intelligence'
 import { prepareMarketAnalysisSnapshot } from '../analysis-runtime/analysisSnapshotPreparation'
 import { createRuntimeNewsItemReader } from '@capabilities/intelligence'
 import { createNewsInterpretationGroupEnsurer, createNewsInterpretationEndpoints, ensureBodyOf, toNewsLanguage, itemIdOfEscalationDedupeKey, createRuntimeSignalScanRunner, type NewsBodyEnrichment, type SignalsQueuedNotice } from '@capabilities/intelligence'
@@ -47,9 +42,8 @@ import { readCanonicalAsOf, readSignificanceSignals, readString } from '@platfor
 import { createSessionSlotChecks } from '@capabilities/market-open'
 import { resolveTriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { isMarketAnalysisEnabled, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '@platform/settings/store/marketAnalysisSettings'
-import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES } from '@capabilities/briefing/browser'
-import type { AnalysisDomain, AnalysisKind, EventGroupType, MarketAnalysisDataAccessProfileId } from '@capabilities/briefing/browser'
-import type { ModuleSignalModuleId } from '@capabilities/briefing/browser'
+import { MARKET_ANALYSIS_CONTRACT_POLICY, MARKET_ANALYSIS_ERROR_CODES, signalTriggerKey } from '@capabilities/briefing/browser'
+import type { AnalysisDomain, AnalysisKind, EventGroupType, MarketAnalysisDataAccessProfileId, ModuleSignalModuleId } from '@capabilities/briefing/browser'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '@platform/settings/store/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '@platform/settings/store/marketAnalysisSettingsStore'
 import { createPredictionVerificationService } from '@capabilities/market-watch'
@@ -58,8 +52,8 @@ import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '@capabilities/
 import { registerAnalysisRunJobs } from '@platform/ai/analysis-run/run/registerAnalysisRunJobs'
 import { configureAnalysisCapabilityRuntimes } from './analysisCapabilityRuntimeWiring'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '@platform/ai/analysis-run/run/failureNotice'
-import { resolveItemDomain } from '@capabilities/shared-contracts'
-import { acceptsNewsTriggerPointer } from '@capabilities/intelligence'
+import { isSignalLedgerError, resolveItemDomain, signalLedgerErrorCodes } from '@capabilities/shared-contracts'
+import { acceptsNewsTriggerPointer, itemIdOfStoryKey, queuedSignalEvidence, type SignalWithWindow } from '@capabilities/intelligence'
 import { analysisLedgerRowForRun } from '@platform/ai/analysis-run/run/analysisLedgerLink'
 import { createAnalysisRunHousekeeping, initialMarketAnalysisRequestPolicy } from '@platform/ai/analysis-run'
 import { join } from 'node:path'
@@ -71,8 +65,11 @@ const ANALYSIS_SESSION_SLOTS_JOB = MARKET_OPEN_SESSION_SLOTS_JOB
 import { createGroupCorrectionRequestForProduct, createInitialAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
 import { marketAnalysisInitialRequestIdentity } from '../catalogs/analysisRunRequestIdentity'
 import { DAILY_MACRO_ANALYSIS_JOB, startScheduledDailyMacro } from '@capabilities/macro-research'
-import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
+import { createSignalAnalysisRequestForProduct } from '@platform/desktop/main/analysisRunCapabilityWiring'
+import { marketAnalysisSignalWiring } from '../catalogs/analysisSignalPolicy'
+import type { SignalAnalysisService as PlatformSignalAnalysisService } from '@platform/ai/analysis-run/run/signalAnalysisRequest'
 export { buildMarketAnalysisVerificationObservations } from '@capabilities/market-watch'
+configureEventGroupPolicy(marketAnalysisSignalWiring.eventGroupPolicy)
 export type MarketAnalysisRuntime = Readonly<{
   repository: MarketAnalysisRepository
   /**
@@ -90,7 +87,7 @@ export type MarketAnalysisRuntime = Readonly<{
   /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）也能重跑一次。 */
   requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   /** 最后一跳：规则线把一条模块信号交给它（见 `requestSignalAnalysis`）。 */
-  requestSignalAnalysis: SignalAnalysisService
+  requestSignalAnalysis: PlatformSignalAnalysisService<SignalWithWindow, EventGroupType>
   /** 抽屉里那枚「发送到频道」：按运行 id 取结论，走与自动推送同一条提交路。 */
   sendConclusion: AnalysisConclusionSend
   /** 只读：这条新闻有没有已有解读、是哪份证据的（R37 §9.2）。 */
@@ -463,13 +460,15 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 
   // 最后一跳的接收端：规则线把一条信号交给它，它建组、写账本行、入 freeze。额度在闸门里判，
   // 这里只保证入口认得 `signal.*`（事件线）并把尝试行的 id 带进载荷。
-  const requestSignalAnalysis = createSignalAnalysisRequest({
-    repository,
+  const requestSignalAnalysis = createSignalAnalysisRequestForProduct<SignalWithWindow, EventGroupType>({
+    repository: repository as never,
     jobRuntime: input.jobRuntime,
     now,
     idFactory: () => randomUUID(),
     isEnabled
-  })
+  }, { ...marketAnalysisSignalWiring, triggerKeyOf: signal => signalTriggerKey(signal.moduleId as ModuleSignalModuleId, signal.ruleId), queuedEvidenceOf: queuedSignalEvidence, itemIdOfStoryKey, phaseOf: phaseForSignalTriggerKey,
+    isShapeMismatchLedgerError: error => isSignalLedgerError(error, signalLedgerErrorCodes.shapeMismatch),
+    isRewriteRefusedLedgerError: error => isSignalLedgerError(error, signalLedgerErrorCodes.rewriteRefused) })
   // 日历发布分析的到点扫描：表、入队、回问都收在 `macro-calendar` 那边（装配文件只许变短）。
   registerCalendarReleaseAnalysisScanFromRuntime({
     jobRuntime: input.jobRuntime,

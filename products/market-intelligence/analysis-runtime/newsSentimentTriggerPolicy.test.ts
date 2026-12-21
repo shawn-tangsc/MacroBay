@@ -7,7 +7,12 @@ import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
 import { configuredAnalysisModuleGates } from '@platform/ai/analysis-run/run/analysisModuleGates'
 import './analysisSignificanceGate'
 import type { ModuleGateInput } from './analysisSignificanceGate'
-import { queuedReasonCodeOf } from '../jobs/requestSignalAnalysis'
+import { queuedReasonCodeOf as platformQueuedReasonCodeOf } from '@platform/ai/analysis-run/run/signalAnalysisRequest'
+import { marketAnalysisSignalPolicy } from '../catalogs/analysisSignalPolicy'
+
+function queuedReasonCodeOf(signal: Readonly<{ moduleId: string; ruleId: string; severity: string }>): string {
+  return platformQueuedReasonCodeOf(signal, marketAnalysisSignalPolicy)
+}
 import {
   decideNewsSentimentEscalation,
   decideNewsSentimentTrigger,

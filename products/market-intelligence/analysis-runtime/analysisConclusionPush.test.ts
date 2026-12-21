@@ -17,7 +17,7 @@ import { analysisConclusionDirectionPolicy } from '@capabilities/briefing/ui'
 import { explainableTriggerReasonCodes } from '../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { productText } from '../desktop/shared/i18n/productText'
 import { analysisPosterBadgeKeyFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../desktop/pages/intelligence/analysisPosterBadges'
-import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
+import { marketAnalysisSignalPolicy as signalAnalysisPolicy } from '../catalogs/analysisSignalPolicy'
 
 const analysisConclusionPushesPhone = (input: Parameters<typeof platformConclusionPushesPhone>[0]) =>
   platformConclusionPushesPhone(input, analysisConclusionPushPolicy.perBucketDailyLimit)
