@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import { withDataSourcesSyncAudit } from '@capabilities/data-sources'
 
 import {
   MACRO_ECONOMIC_CALENDAR_IPC_METHODS, calendarBackfillItems, type CalendarBackfillIdentity,
@@ -68,7 +69,7 @@ export function resetMonthFallbackGateForTests(): void {
 }
 
 export function registerMacroEconomicCalendarIpc(
-  register: ProductIpcRegistrar,
+  rawRegister: ProductIpcRegistrar,
   repository: Pick<MacroCalendarRepository, 'listEffectiveMonthAsOf' | 'getEffectiveEventAsOf'>,
   manualBlsIcs: ManualBlsIcsImportService,
   providerSettings?: MacroCalendarProviderSettingsService,
@@ -124,6 +125,8 @@ export function registerMacroEconomicCalendarIpc(
    */
   pushUpcomingToPhone?: () => Promise<unknown>
 ): void {
+  // 读者的日历写动作与源开关共用 data-sources 的同步审计库；未配置审计库时原样透传。
+  const register = withDataSourcesSyncAudit(rawRegister)
   const releaseTimeOverrides = connection?.releaseTimeOverrides
   const valueOverrides = connection?.valueOverrides
   // Seed the synchronous view before the first query; until it lands, a row falls back to its

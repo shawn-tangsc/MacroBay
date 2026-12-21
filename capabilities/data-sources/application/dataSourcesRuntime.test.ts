@@ -1,12 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
+import { SYNC_RUN_IPC_METHODS } from '../contracts/syncRunRecords'
+import { createSyncAuditStore } from '../audit/syncAuditStore'
 import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 import {
   configureDataSourcesServicePorts,
   configureDataSourcesRuntime,
   dataSourcesReadPorts,
   dataSourcesRuntime,
-  dataSourcesRuntimeConfigured
+  dataSourcesRuntimeConfigured,
+  withDataSourcesSyncAudit
 } from './dataSourcesRuntime'
 import { configureSourceRegistry } from './sourceRegistry'
 import type { SourceDefinition } from './providerRegistryTypes'
@@ -143,5 +149,77 @@ describe('data-sources runtime configuration', () => {
     expect(dataSourcesReadPorts.crossAssetProfiles).toBe(crossAssetProfiles)
     expect(dataSourcesReadPorts.sourceCredentials).toBe(sourceCredentials)
     expect(dataSourcesReadPorts.requestGovernanceQueue).toBe(requestGovernanceQueue)
+  })
+
+  it('self-registers the sync run IPC and its audit store from the unified ports', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'data-sources-runtime-'))
+    const handlers = new Map<string, (payload: unknown) => Promise<unknown>>()
+    const register = (productId: string, method: string, handler: (payload: unknown) => Promise<unknown>) => {
+      expect(productId).toBe('fixture-product')
+      handlers.set(method, handler)
+    }
+    const jobRuntime = {
+      getRun: () => null,
+      listRuns: () => [],
+      listRunPage: () => ({ runs: [], nextCursor: null }),
+      listRunAggregates: () => ({ state: 'available', rows: [] })
+    }
+    const analysisRepository = { listRuns: () => [] }
+    try {
+      configureDataSourcesRuntime({
+        productId: 'fixture-product',
+        dataDir,
+        jobRuntime: jobRuntime as never,
+        analysisRepository: analysisRepository as never,
+        ipc: { register: register as never }
+      })
+
+      expect([...handlers.keys()]).toEqual(expect.arrayContaining([
+        SYNC_RUN_IPC_METHODS.list,
+        SYNC_RUN_IPC_METHODS.aggregates
+      ]))
+      await expect(handlers.get(SYNC_RUN_IPC_METHODS.aggregates)!({})).resolves.toEqual({
+        state: 'available', rows: []
+      })
+      expect(existsSync(join(dataDir, 'sync-audit.sqlite'))).toBe(true)
+      // 审计库建好后，别处注册的写动作（源/日历）走同一份包好的 registrar。
+      const raw = register as never
+      expect(withDataSourcesSyncAudit(raw)).not.toBe(raw)
+    } finally {
+      configureDataSourcesRuntime(undefined)
+      rmSync(dataDir, { recursive: true, force: true })
+    }
+    expect(withDataSourcesSyncAudit(register as never)).toBe(register)
+  })
+
+  it('records audited IPC actions in the capability-owned sync audit store', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'data-sources-audit-'))
+    let handler: ((payload: unknown) => Promise<unknown>) | undefined
+    try {
+      configureDataSourcesRuntime({ productId: 'fixture-product', dataDir })
+      const method = 'intelligence.macro.economicCalendar.refreshFedFomcDecision'
+      const audited = withDataSourcesSyncAudit(((productId: string, registered: string, next: (payload: unknown) => Promise<unknown>) => {
+        expect(productId).toBe('fixture-product')
+        expect(registered).toBe(method)
+        handler = next
+      }) as never)
+      audited('fixture-product', method, async () => ({ state: 'ok' }))
+      await expect(handler!({})).resolves.toEqual({ state: 'ok' })
+    } finally {
+      configureDataSourcesRuntime(undefined)
+    }
+    const store = createSyncAuditStore(join(dataDir, 'sync-audit.sqlite'))
+    try {
+      expect(store.list({ since: '1970-01-01T00:00:00.000Z', limit: 10 })).toEqual([
+        expect.objectContaining({
+          action: 'refresh',
+          target: 'macro-calendar-fed',
+          outcome: 'succeeded'
+        })
+      ])
+    } finally {
+      store.close()
+      rmSync(dataDir, { recursive: true, force: true })
+    }
   })
 })

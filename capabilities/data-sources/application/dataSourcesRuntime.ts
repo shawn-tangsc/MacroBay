@@ -1,12 +1,16 @@
 import type { CapabilityRuntimePorts } from '@platform/capability-registry/runtimePorts'
 import type { WriteAuditDeps } from '@platform/ai/product-tools/writeAudit'
+import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { join } from 'node:path'
 
 import type { IntelligenceSourcesIpcService } from '../ipc/registerIntelligenceSourcesIpc'
 import { registerIntelligenceSourcesIpc } from '../ipc/registerIntelligenceSourcesIpc'
 import { registerCellEnabledIpc } from '../ipc/registerCellEnabledIpc'
+import { registerSyncRunIpc } from '../ipc/registerSyncRunIpc'
 import type { IntelligenceTranslationIpcService } from '../ipc/registerIntelligenceTranslationIpc'
 import { registerIntelligenceTranslationIpc } from '../ipc/registerIntelligenceTranslationIpc'
+import { withSyncAudit } from '../audit/syncAuditRecorder'
+import { createSyncAuditStoreIfAvailable, syncAuditPolicy, type SyncAuditStore } from '../audit/syncAuditStore'
 import type { IntelligenceCollectionOwner } from '../schema/intelligenceSource'
 import { createCellEnabledStore, type CellEnabledStore } from './cellEnabledStore'
 import { createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
@@ -63,6 +67,8 @@ export type DataSourcesRuntimePorts = Readonly<{
   dataDir?: CapabilityRuntimePorts['dataDir']
   /** 平台统一 IPC 端口：只取注册口，不另收产品定制 ipc 对象。 */
   ipc?: Pick<CapabilityRuntimePorts['ipc'], 'register'>
+  /** 平台统一作业运行时：同步运行记录 IPC 的只读投影来源。 */
+  jobRuntime?: CapabilityRuntimePorts['jobRuntime']
   /** 平台统一读口：日历官方 feeds 从 event-watch 读口取。 */
   readPorts?: CapabilityRuntimePorts['readPorts']
   /** 平台统一分析仓：保留期作业按它取结论/判定/账本与调用记录的清理目标。 */
@@ -114,13 +120,22 @@ export type DataSourcesRuntime = Readonly<{
   services: typeof sourceServices
 }>
 
+/** 平台装配可调用的生命周期（退出时关闭同步审计库）。 */
+export type DataSourcesRuntimeLifecycle = Readonly<{
+  start?: () => Promise<void> | void
+  dispose?: () => void
+}>
+
 let configuredRuntime: DataSourcesRuntime | undefined
 let configuredServicePorts: DataSourcesServicePorts = {}
 let configuredReadPorts: DataSourcesReadPorts | undefined
 let registeredSourcesIpc = false
 let registeredTranslationIpc = false
 let registeredCellEnabledIpc = false
+let registeredSyncRunIpc = false
 let cellEnabledStore: CellEnabledStore | undefined
+let syncAuditStore: SyncAuditStore | undefined
+let syncAuditDataDir: string | undefined
 let lastReaders: Readonly<{ catalog: SourceRegistryReaders['catalog']; sourceItems: SourceRegistryReaders['sourceItems'] }> | undefined
 let defaultReadPortStores: Readonly<{
   dataDir: string
@@ -133,6 +148,7 @@ let lastPlatform: Readonly<{
   productId: string
   register: NonNullable<DataSourcesRuntimePorts['ipc']>['register']
 }> | undefined
+let lastJobRuntime: CapabilityRuntimePorts['jobRuntime'] | undefined
 let lastCalendarOfficialFeeds: CalendarOfficialFeedsProjectionPort | undefined
 /** 统一端口的读口与分析仓：保留期作业在运行/启动时经这两个引用晚取目标，configure 时不求值。 */
 let lastCapabilityReadPorts: CapabilityRuntimePorts['readPorts'] | undefined
@@ -185,15 +201,49 @@ function calendarOfficialFeedsOf(ports: DataSourcesRuntimePorts): CalendarOffici
   return lastCalendarOfficialFeeds
 }
 
+/** 与产品数据目录里的同步审计库同库：只在有数据目录时懒建，坏库不挡启动。 */
+function ensureSyncAuditStore(dataDir: string | undefined): SyncAuditStore | undefined {
+  if (dataDir === undefined) return syncAuditStore
+  if (syncAuditStore !== undefined && syncAuditDataDir === dataDir) return syncAuditStore
+  if (syncAuditDataDir !== undefined && syncAuditDataDir !== dataDir) {
+    syncAuditStore?.close()
+    syncAuditStore = undefined
+    syncAuditDataDir = undefined
+  }
+  if (syncAuditStore !== undefined) return syncAuditStore
+  syncAuditStore = createSyncAuditStoreIfAvailable(join(dataDir, syncAuditPolicy.fileName))
+  if (syncAuditStore !== undefined) syncAuditDataDir = dataDir
+  return syncAuditStore
+}
+
+function closeSyncAuditStore(expected?: SyncAuditStore): void {
+  if (expected !== undefined && syncAuditStore !== expected) return
+  syncAuditStore?.close()
+  syncAuditStore = undefined
+  syncAuditDataDir = undefined
+  registeredSyncRunIpc = false
+}
+
+/**
+ * 同步审计还包着别处注册的写动作（如宏观日历的手动刷新）：调用方拿到它包好的寄存器再注册。
+ * 审计库没建成时原样返回，不改变调用方的注册行为。
+ */
+export function withDataSourcesSyncAudit(register: ProductIpcRegistrar): ProductIpcRegistrar {
+  ensureSyncAuditStore(lastDataDir)
+  const store = syncAuditStore
+  return store === undefined ? register : withSyncAudit(register, store)
+}
+
 function registerDataSourcesIpc(): void {
   if (lastPlatform === undefined) return
+  const auditedRegister = withDataSourcesSyncAudit(lastPlatform.register)
   if (!registeredCellEnabledIpc && lastDataDir !== undefined) {
     cellEnabledStore ??= createCellEnabledStore(join(lastDataDir, 'intelligence-cell-enabled.json'))
     registerCellEnabledIpc(lastPlatform.productId, lastPlatform.register, cellEnabledStore)
     registeredCellEnabledIpc = true
   }
   if (configuredServicePorts.sourcesService !== undefined && !registeredSourcesIpc) {
-    registerIntelligenceSourcesIpc(lastPlatform.productId, lastPlatform.register, configuredServicePorts.sourcesService, {
+    registerIntelligenceSourcesIpc(lastPlatform.productId, auditedRegister, configuredServicePorts.sourcesService, {
       ...(configuredServicePorts.onProfilesChanged === undefined
         ? {}
         : { onProfilesChanged: configuredServicePorts.onProfilesChanged })
@@ -205,6 +255,20 @@ function registerDataSourcesIpc(): void {
       translationService: configuredServicePorts.translationService
     })
     registeredTranslationIpc = true
+  }
+  if (lastJobRuntime !== undefined && !registeredSyncRunIpc) {
+    const repository = lastAnalysisRepository
+    const analysis = repository === undefined
+      ? undefined
+      : { listRuns: () => repository.listRuns?.() ?? [] }
+    const audit = {
+      list: (input: Parameters<SyncAuditStore['list']>[0]) => {
+        const store = ensureSyncAuditStore(lastDataDir)
+        return store === undefined ? [] : store.list(input)
+      }
+    }
+    registerSyncRunIpc(lastPlatform.register, lastJobRuntime, undefined, audit, analysis, lastPlatform.productId)
+    registeredSyncRunIpc = true
   }
 }
 
@@ -279,10 +343,10 @@ export function configureDataSourcesServicePorts(ports: DataSourcesServicePorts 
 }
 
 /** 平台自动装配按统一 `CapabilityRuntimePorts` 调用；传 `undefined` 只供用例清理。 */
-export function configureDataSourcesRuntime(ports: CapabilityRuntimePorts | undefined): void
+export function configureDataSourcesRuntime(ports: CapabilityRuntimePorts | undefined): DataSourcesRuntimeLifecycle | void
 /** 过渡：产品旧装配只传用到的统一端口字段（productId / dataDir / ipc.register / readPorts）。 */
-export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | undefined): void
-export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | undefined): void {
+export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | undefined): DataSourcesRuntimeLifecycle | void
+export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | undefined): DataSourcesRuntimeLifecycle | void {
   if (ports === undefined) {
     configuredRuntime = undefined
     configuredServicePorts = {}
@@ -291,11 +355,13 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     registeredTranslationIpc = false
     registeredCellEnabledIpc = false
     cellEnabledStore = undefined
+    closeSyncAuditStore()
     lastReaders = undefined
     defaultReadPortStores?.requestGovernanceQueue.close()
     defaultReadPortStores = undefined
     lastDataDir = undefined
     lastPlatform = undefined
+    lastJobRuntime = undefined
     lastCalendarOfficialFeeds = undefined
     lastCapabilityReadPorts = undefined
     lastAnalysisRepository = undefined
@@ -303,6 +369,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     return
   }
   if (ports.dataDir !== undefined) lastDataDir = ports.dataDir
+  if (ports.jobRuntime !== undefined) lastJobRuntime = ports.jobRuntime
   if (ports.readPorts !== undefined) lastCapabilityReadPorts = ports.readPorts
   if (ports.analysisRepository !== undefined) lastAnalysisRepository = ports.analysisRepository
   syncDataSourcesToolPorts()
@@ -342,6 +409,7 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
   const sourceJobOwnership = DEFAULT_SOURCE_JOB_OWNERSHIP
   configureSourceJobOwnership(sourceJobOwnership)
   refreshDataSourcesReadPorts()
+  ensureSyncAuditStore(ports.dataDir)
   if (ports.ipc !== undefined) {
     lastPlatform = { productId: ports.productId, register: ports.ipc.register }
     registerDataSourcesIpc()
@@ -361,6 +429,8 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     ) => projectJobRegistrationBase(sources, scheduledDefinitionIds, sourceJobOwnership),
     services
   })
+  const store = syncAuditStore
+  return { dispose: () => closeSyncAuditStore(store) }
 }
 
 export function dataSourcesRuntime(): DataSourcesRuntime {

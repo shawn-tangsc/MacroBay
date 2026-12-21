@@ -8,8 +8,6 @@ import { projectDailyAggregates } from '../audit/syncRunAggregation'
 import { projectSyncAudit, projectSyncRun, projectSyncRuns, type SyncRunAnalysisLookup } from '../audit/syncRunProjection'
 import type { SyncAuditStore } from '../audit/syncAuditStore'
 
-const productId = INTELLIGENCE_JOB_NAMESPACE
-
 /**
  * The read side the analysis column needs: every analysis run, so one page can be joined without a
  * query per row. The caller owns the store; this module only reads it.
@@ -24,7 +22,8 @@ export function registerSyncRunIpc(
   jobRuntime: Pick<JobRuntime, 'getRun' | 'listRuns' | 'listRunPage' | 'listRunAggregates'>,
   now: () => string = () => new Date().toISOString(),
   audit?: Pick<SyncAuditStore, 'list'>,
-  analysis?: SyncRunAnalysisSource
+  analysis?: SyncRunAnalysisSource,
+  productId: string = INTELLIGENCE_JOB_NAMESPACE
 ): void {
   const read = (payload: unknown): SyncRunResult => {
     const query = parseQuery(payload)
@@ -54,7 +53,7 @@ export function registerSyncRunIpc(
         : []
       // A notification's target may be older than the newest page the list reads; fetch that one
       // task row on its own so the link can still locate it instead of reporting "not found".
-      const focused = focusedJobRun(jobRuntime, query, analysisLookup)
+      const focused = focusedJobRun(jobRuntime, query, analysisLookup, productId)
       const focusedRow = focused ? projectSyncRun(focused, analysisLookup) : undefined
       const rows = dedupeById([
         ...jobRows,
@@ -125,7 +124,8 @@ type SyncRunRowLike = ReturnType<typeof projectSyncRun>
 function focusedJobRun(
   jobRuntime: Pick<JobRuntime, 'getRun' | 'listRuns'>,
   query: SyncRunQuery,
-  lookup: SyncRunAnalysisLookup | undefined
+  lookup: SyncRunAnalysisLookup | undefined,
+  productId: string
 ): JobRunRecord | undefined {
   const analysisRunId = query.analysisRunId
   if (!analysisRunId || !lookup) return undefined

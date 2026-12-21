@@ -20,6 +20,7 @@ import type {
 
 import type { CapabilitySourceEntry } from './schema/sourceEntry'
 import { DATA_SOURCES_IPC_METHODS } from './contracts/ipcMethods'
+import { SYNC_RUN_IPC_METHODS } from './contracts/syncRunRecords'
 import {
   INTELLIGENCE_COLLECT_SOURCE_JOB,
   INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB,
@@ -125,6 +126,8 @@ export const dataSourcesCapabilityManifest: DataSourcesCapabilityManifest = Obje
     })
   ]),
   ipc: Object.freeze([
+    Object.freeze({ id: 'syncRuns.list', channel: SYNC_RUN_IPC_METHODS.list }),
+    Object.freeze({ id: 'syncRuns.aggregates', channel: SYNC_RUN_IPC_METHODS.aggregates }),
     ...SOURCE_IPC_METHOD_KEYS.map((key) =>
       Object.freeze({ id: `intelligenceSources.${key}`, channel: DATA_SOURCES_IPC_METHODS[key] })),
     ...TRANSLATION_IPC_METHOD_KEYS.map((key) =>

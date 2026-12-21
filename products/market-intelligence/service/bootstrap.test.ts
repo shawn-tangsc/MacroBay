@@ -43,6 +43,7 @@ const bootServices = (
   configureDataSourcesRuntime({
     productId: 'market-intelligence',
     dataDir: join(tmpdir(), 'market-intelligence-bootstrap-test', 'products', 'market-intelligence'),
+    jobRuntime: deps.jobRuntime,
     ipc: { register: deps.register },
     readPorts: Object.freeze({
       get: <T = unknown>(capabilityId: string): T | undefined => (

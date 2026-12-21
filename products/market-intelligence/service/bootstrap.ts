@@ -21,7 +21,7 @@ import { webSearchHooksOf } from '@platform/ai/web-search'
 import { chainSourceToggle } from '@capabilities/data-sources'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
-import { configureDataSourcesServicePorts, createSyncAuditStoreIfAvailable, registerSyncRunIpc, withSyncAudit } from '@capabilities/data-sources'
+import { configureDataSourcesServicePorts } from '@capabilities/data-sources'
 import { wireZeroXRouterCalendarSchedule } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
 import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
@@ -354,9 +354,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
       return beaOfficialReleaseJobs?.initialize()
     })
     .catch(() => undefined)
-  // Product-side audit lives beside the calendar but in its own file: it must not carry the
-  // calendar's schema version or backup policy.
-  const syncAudit = createSyncAuditStoreIfAvailable(join(getIntelligenceProductDataDir(), 'sync-audit.sqlite'))
   // Catch-up: the decision refresh otherwise only runs while a release window is open, so a machine
   // that was asleep on the meeting day would never collect that statement - and the policy card
   // would keep a dash where the vote belongs.
@@ -385,11 +382,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     macroCalendarJobs.dispose(); zeroXRouterSchedule.dispose()
     macroCalendarBackend.dispose()
     intelligenceModule.marketAnalysisRuntime.dispose()
-    syncAudit?.close()
   })
-  // Audit the reader's own actions on the IPC seam: one place sees the payload, the duration and
-  // the failure, so no service has to grow a logging dependency for it.
-  const auditedRegister = syncAudit ? withSyncAudit(register, syncAudit) : register
 
   configureDataSourcesServicePorts({
     sourcesService: intelligenceModule.sourcesService,
@@ -446,11 +439,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     database: macroCalendarBackend.storage.database,
     fetchText: (url, sourceId) => intelligenceModule.fetchText(url, sourceId)
   })
-  registerSyncRunIpc(register, deps.jobRuntime, undefined, syncAudit, {
-    // Read-only: the run log joins a task to the analysis it produced, and never writes either side.
-    listRuns: () => intelligenceModule.marketAnalysisRuntime.repository.listRuns()
-  })
-  registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
+  registerMacroEconomicCalendarIpc(register, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
     calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers, evidenceTask: createEvidenceTaskRecorder({ database: intelligenceModule.marketAnalysisRuntime.database, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore }), ...(deps.log === undefined ? {} : { log: deps.log }) }
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
