@@ -5,6 +5,7 @@
  * 未知键返回空串，不回退成键名（全产品同一口径）。
  */
 import { resolveSentimentText } from '@capabilities/sentiment/browser'
+import { resolveNewsSentimentText } from '@capabilities/intelligence/browser'
 
 import { productText } from './productText'
 
@@ -73,5 +74,6 @@ export function resolveProductOrSentimentTextKey(
   params?: Readonly<Record<string, string | number>>
 ): string {
   const product = resolveProductTextKey(language, key, params)
-  return product === '' ? resolveSentimentText(language, key, params) : product
+  if (product !== '') return product
+  return resolveSentimentText(language, key, params) || resolveNewsSentimentText(language, key, params)
 }

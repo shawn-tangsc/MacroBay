@@ -2,3 +2,5 @@
 export * from './analysisTimelineFailureReasons'
 export * from './analysisNewsInterpretationResult'
 export * from './newsInterpretationResultCopy'
+export * from './aiInterpretationCopy'
+export * from './newsSentimentCopy'

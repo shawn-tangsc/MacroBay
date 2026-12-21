@@ -11,7 +11,7 @@ import { triggerRuleNames, triggerSentenceCopy } from '@capabilities/market-watc
  * 只有 9 个已注册指标在这里；provider 的长尾事件不起中文名，用它自己的 `displayName`。
  * 改动这里之前先想清楚：模型侧词表与服务侧 `analysisModelVocabulary` 必须同时改，否则红了是对的。
  */
-import { miText } from './text/mi'
+import { aiInterpretationCopy } from '@capabilities/intelligence/browser'
 import { registeredEventNames } from '@capabilities/event-watch/browser'
 import { dailyBriefingText } from '@capabilities/briefing/browser'
 import { newsInterpretationTemplateText } from '@capabilities/intelligence/browser'
@@ -51,7 +51,7 @@ export const productText = {
     // 卡片空态的产品句（唯一出处）：键名与平台 `ui.state.*` 同形，由 `StateView` 的产品句入口按
     // 调用方给的键解析；`{time}` 由调用方用平台时间格式化器算好后作为参数传入。旧的
     // `newsSentiment.emptyStates` 已在迁移时删除，同一句话不再有两个出处。
-mi: miText['zh-CN'],
+mi: { aiInterpretation: aiInterpretationCopy['zh-CN'] },
     pages: {
       intelligence: {
         title: '情报',
@@ -1764,7 +1764,7 @@ intelligenceSources: intelligenceSourcesText['zh-CN']
     }
   },
   'en-US': {
-mi: miText['en-US'],
+mi: { aiInterpretation: aiInterpretationCopy['en-US'] },
     pages: {
       intelligence: {
         title: 'Intelligence',

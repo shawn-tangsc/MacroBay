@@ -14,6 +14,7 @@ import {
   type OpenInterestNotificationVariant
 } from '@capabilities/derivatives/browser'
 import { newsArrivalTemplates } from '@capabilities/intelligence'
+import { postGenerationResultCopy } from '@capabilities/we-media'
 import { marketStateNotificationCopy } from '@capabilities/market-watch/browser'
 import { sourceSymbolRefusedNotificationCopy } from '@capabilities/market-watch/browser'
 import { briefingNotificationCopy } from '@capabilities/briefing/browser'
@@ -160,9 +161,9 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 「生成帖子」（用户 2026-12-13 定为标准流程，不再是测试链路）：
     // 标题不带任何测试标记；正文一律由业务线拼好（成功＝「结论：…」+帖子本身，失败＝卡在谁第几棒），
     // 这一格只原样承接。中性的「结果」二字同时覆盖成功与失败。
-    [TITLE(IDS.postGenerationResult)]: '帖子生成结果 · {title}',
-    [BODY(IDS.postGenerationResult)]: '{body}',
-    [REASON(IDS.postGenerationResult)]: '生成帖子的一次结果。',
+    [TITLE(IDS.postGenerationResult)]: postGenerationResultCopy['zh-CN'].title,
+    [BODY(IDS.postGenerationResult)]: postGenerationResultCopy['zh-CN'].body,
+    [REASON(IDS.postGenerationResult)]: postGenerationResultCopy['zh-CN'].reason,
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
@@ -245,9 +246,9 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.macroEventLanded)]: en.macro.reason,
 
     // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
-    [TITLE(IDS.postGenerationResult)]: 'Post generation result · {title}',
-    [BODY(IDS.postGenerationResult)]: '{body}',
-    [REASON(IDS.postGenerationResult)]: 'One generated-post result.',
+    [TITLE(IDS.postGenerationResult)]: postGenerationResultCopy['en-US'].title,
+    [BODY(IDS.postGenerationResult)]: postGenerationResultCopy['en-US'].body,
+    [REASON(IDS.postGenerationResult)]: postGenerationResultCopy['en-US'].reason,
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',

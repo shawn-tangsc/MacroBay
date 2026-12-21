@@ -1,7 +1,10 @@
-/* 只搬位置，不改句子：本条文案归这个文件独占，改之前先看清它属于哪条线。 */
-export const miText = {
+/**
+ * 「AI 解读」小节的读者可见文案（中英各一份）。
+ *
+ * 本节正文由情报能力的新闻解读链路产出，文案归 intelligence；产品只负责按当前语言把它挂到页面上。
+ */
+export const aiInterpretationCopy = {
   'zh-CN': {
-  aiInterpretation: {
     // 可见标题自解释（产品定），菜单项仍是动作名「AI 解读」，两者不是一回事。
     title: '这条新闻对市场的影响',
     // 产品终版（2026-11-16）：只进 ⓘ 浮层，正文不放；日历事件详情复用同一组件时语义同样成立。
@@ -28,22 +31,7 @@ export const miText = {
       snapshotHash: '数据版本'
     }
   },
-  newsSentiment: {
-    unavailable: '舆情暂时不可用。',
-    // 2026-11-18：有新闻、但没判出来。三句分别对应「原因不明 / 模型没开 / 模型不可用」——
-    // 都不许退回「这段时间没有相关消息」，那是一句假话。
-    unjudged: '有新条目，但都还没有判定。',
-    unjudgedModelOff: '有新条目，但都还没有判定——判断新闻方向用的模型没有开启，在舆情设置里开启后就会判出来。',
-    unjudgedModelUnavailable: '有新条目，但都还没有判定——判断新闻方向用的模型暂时不可用，恢复后会判出来。',
-    'sources-disabled': '数据源未开启',
-    'collection-failed': '采集失败',
-    'never-ran': '还没跑过',
-    stale: '数据已过期 · 最后更新 {time}',
-    quiet: '这段时间没有相关消息'
-  }
-},
   'en-US': {
-  aiInterpretation: {
     title: 'How this story affects the market',
     info: 'Which assets this story affects and how; when it affects nothing, it says so too.',
     readFailed: 'This interpretation could not be read; try again',
@@ -66,17 +54,7 @@ export const miText = {
       runId: 'Analysis run',
       snapshotHash: 'Data version'
     }
-  },
-  newsSentiment: {
-    unavailable: 'News sentiment is unavailable.',
-    unjudged: 'New stories arrived, but none has been judged yet.',
-    unjudgedModelOff: 'New stories arrived, but none has been judged yet — the model that judges news direction is off; turn it on in Sentiment settings and they will be judged.',
-    unjudgedModelUnavailable: 'New stories arrived, but none has been judged yet — the model that judges news direction is unavailable right now; they will be judged once it is back.',
-    'sources-disabled': 'Data sources are off',
-    'collection-failed': 'Collection failed',
-    'never-ran': "Hasn't run yet",
-    stale: 'Data is out of date · last updated {time}',
-    quiet: 'No related news in this period'
   }
-}
 } as const
+
+export type AiInterpretationCopy = typeof aiInterpretationCopy
