@@ -8,7 +8,7 @@ import { explainFigureTool } from '@capabilities/intelligence'
 import { MARKET_INTELLIGENCE_QUERY_TYPES } from '@capabilities/intelligence/browser'
 import { provenanceMethods } from '@platform/ai/analysis-run/contracts/provenanceContracts'
 import { traceabilityFamiliesOwnedHere } from '@platform/ai/analysis-run/provenance/traceabilityCatalog'
-import { registerTraceabilityOwners } from '../wiring/traceabilityOwners'
+import { registerTraceabilityOwners } from '@capabilities/market-watch'
 
 registerTraceabilityOwners()
 

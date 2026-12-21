@@ -15,13 +15,12 @@ import { barRetentionPolicy } from '@capabilities/data-sources'
 import { configureTraceabilityOwners } from '@platform/ai/analysis-run/provenance/traceabilityCatalog'
 
 /**
- * 口径溯源的服务侧 owner 装配（B1，2026-12-20）。
+ * 口径溯源的 owner 装配：归 market-watch（策略常量、函数与保留期口径的 owner 都在本能力或
+ * data-sources 里）。
  *
- * 平台 provenance 机制只拿 ref id 与函数名；真正的策略值与函数由产品装配期从这里注入
+ * 平台 provenance 机制只拿 ref id 与函数名；真正的策略值与函数由装配期从这里注入
  * （`platform/ai/analysis-run/provenance/traceabilityCatalog.ts` 的 `configureTraceabilityOwners`）。
- * 产品只留这段装配：每个 ref id 指向能力自己的策略常量，回答时现读，不抄一份快照到平台。
- *
- * 到期：B4/A9 收口后产品 `service/**` 清零，这段装配随最后的 bootstrap 一起删或并入平台注册口。
+ * 每个 ref id 指向能力自己的策略常量，回答时现读，不抄一份快照到平台。
  */
 export function registerTraceabilityOwners(): void {
   configureTraceabilityOwners({

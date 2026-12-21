@@ -212,3 +212,5 @@ export {
 export { sourceOwnedJobDefinitions, sourceOwnedJobSourceId, syncSourceOwnedJobSchedules, type SourceOwnedJobDefinition } from './jobs/sourceOwnedJobSchedules'
 
 export { registerCrossAssetIpc } from './ipc/registerCrossAssetIpc'
+
+export { registerTraceabilityOwners } from './analysis/traceabilityOwners'

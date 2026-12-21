@@ -31,7 +31,7 @@ import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
 import { registerAnalysisAgentTurnPort } from './intelligence/agent-hall/registerAgentTurnPort'
 import { webSearchHooksOf } from '@platform/ai/web-search'
-import { chainSourceToggle } from '../wiring/sourceToggleChain'
+import { chainSourceToggle } from '@capabilities/data-sources'
 import { registerIntelligenceIpc } from '../ipc/registerIntelligenceIpc'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from '@capabilities/event-watch'
 import { registerIntelligencePublicQueryIpc } from '../ipc/registerIntelligencePublicQueryIpc'
@@ -95,7 +95,7 @@ import { createMacroMarketSnapshotQuery, setMacroMarketSnapshotToolReader } from
 import { registerPostRunSourceIpc } from '@capabilities/we-media'
 import { createMacroHistoryAsOfQuery } from '@capabilities/briefing'
 import { registerProvenanceIpc } from '@platform/ai/analysis-run/provenance/registerProvenanceIpc'
-import { registerTraceabilityOwners } from '../wiring/traceabilityOwners'
+import { registerTraceabilityOwners } from '@capabilities/market-watch'
 import {
   createMacroRatesSnapshotQuery,
   setMacroRatesSnapshotToolReader,
