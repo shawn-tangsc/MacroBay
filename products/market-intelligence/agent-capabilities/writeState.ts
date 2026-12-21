@@ -1,7 +1,5 @@
-import type { MacroCalendarSettingsProviderId } from '@capabilities/event-watch/browser'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
-  computeCalendarRevision,
   computeConfigurationRevision,
   computeCrossAssetRevision,
   computeTranslationRevision
@@ -12,12 +10,6 @@ import type { WriteHandlerDeps } from './handlerRegistry'
 export type SourceConfigurationState = {
   revision: string
   profiles: readonly IntelligenceSourceProfile[]
-}
-
-export type CalendarConfigurationState = {
-  revision: string
-  providers: Readonly<Record<string, boolean>>
-  releaseTimes: Readonly<Record<string, Readonly<{ scheduledAt: string; scheduledDate: string }>>>
 }
 
 /** One read of the two things the source configuration revision is computed from. */
@@ -64,51 +56,6 @@ export async function readSourceSnapshot(
 /** Operations that change no configuration still carry the revision they ran under. */
 export async function readRevisionSnapshot(deps: WriteHandlerDeps): Promise<WriteSnapshot> {
   const state = await readSourceConfiguration(deps)
-  return { revision: state.revision, value: {} }
-}
-
-/** One read of the provider enable map and every release time the calendar owns. */
-export async function readCalendarConfiguration(
-  deps: WriteHandlerDeps
-): Promise<CalendarConfigurationState> {
-  const configuration = await deps.macroCalendarOps.readConfiguration()
-  return {
-    revision: computeCalendarRevision(configuration),
-    providers: configuration.providers,
-    releaseTimes: configuration.releaseTimes
-  }
-}
-
-export async function readCalendarProviderSnapshot(
-  deps: WriteHandlerDeps,
-  providerId: MacroCalendarSettingsProviderId
-): Promise<WriteSnapshot> {
-  const [state, enabled] = await Promise.all([
-    readCalendarConfiguration(deps),
-    deps.macroCalendarOps.readProviderState(providerId)
-  ])
-  return { revision: state.revision, value: { enabled } }
-}
-
-export async function readCalendarReleaseTimeSnapshot(
-  deps: WriteHandlerDeps,
-  eventKey: string
-): Promise<WriteSnapshot> {
-  const [state, releaseTime] = await Promise.all([
-    readCalendarConfiguration(deps),
-    deps.macroCalendarOps.readReleaseTime(eventKey)
-  ])
-  return {
-    revision: state.revision,
-    value: {
-      releaseTime: releaseTime?.scheduledAt ?? null,
-      releaseDate: releaseTime?.scheduledDate ?? null
-    }
-  }
-}
-
-export async function readCalendarRevisionSnapshot(deps: WriteHandlerDeps): Promise<WriteSnapshot> {
-  const state = await readCalendarConfiguration(deps)
   return { revision: state.revision, value: {} }
 }
 
