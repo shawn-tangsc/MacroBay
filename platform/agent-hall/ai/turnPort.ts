@@ -9,7 +9,7 @@
 import type { AgentTurnPort, AgentTurnRequest, AgentTurnResult } from '@platform/agent-hall/ai/agentTurn'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
-import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 
 /** 与 `AnalysisInvocationRuntime` 同形，便于用例注入假运行时。 */
 export type AgentTurnRuntime = Readonly<{ port: InvocationPort; botId: string }>

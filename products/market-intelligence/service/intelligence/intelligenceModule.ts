@@ -51,7 +51,7 @@ import { buildDshAnalysisTaskMessages } from '../../analysis-runtime/analysisDsh
 import { createManualMacroReadsFor, type ManualMacroReads } from '@capabilities/macro-research'
 import { createPolicyPathContextRead } from '@capabilities/macro-research'
 import { randomUUID } from 'node:crypto'
-import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 import { resolveBriefingRunAllowedTools } from '@capabilities/briefing'
 import { createDailyBriefBackfillExecutor } from '@capabilities/briefing'
 import { createEtfHistoryAsOf } from '@capabilities/briefing'

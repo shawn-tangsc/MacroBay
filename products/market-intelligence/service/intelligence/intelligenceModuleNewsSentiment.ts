@@ -16,7 +16,7 @@ import { createSquareHotTopicsCollector, type PlatformPageRead } from '@capabili
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabilities/intelligence'
 import { createAnalysisInvocation } from '@platform/ai/analysis-run/run/invocation'
 import { buildDshAnalysisTaskMessages } from '../../analysis-runtime/analysisDshTaskMessage'
-import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 import { dshAnalysisRoleForTrigger } from '../../analysis-runtime/analysisDshRoles'
 import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '@capabilities/intelligence'

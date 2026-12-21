@@ -30,3 +30,4 @@ export {
 } from '../frameworks/dsh/dshToolLedger'
 export { wrapToolWithAnalysisBudget } from '../frameworks/dsh/dshToolLedger'
 export { DSH_MCP_SERVER_NAME } from '../frameworks/dsh/dshMcp'
+export { resolveAnalysisAuthorRuntime } from '../frameworks/dsh/analysisRuntime'

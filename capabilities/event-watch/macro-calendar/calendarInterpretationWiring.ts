@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
-import { resolveAnalysisAuthorRuntime } from '@platform/ai/analysis-run/run/authorRuntime'
+import { resolveAnalysisAuthorRuntime } from '@platform/ai/agent/capabilities/runtime'
 
 import type { MarketCalendarEvent } from '../contracts/marketCalendarEventContracts'
 import type { MarketCalendarPage } from '../contracts/marketCalendarQueryContracts'
