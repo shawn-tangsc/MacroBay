@@ -235,14 +235,15 @@ jobs/记录、完整日报页面与文案、通知身份与成品句，以及卯
   同一轮把纯形状 `MarketAnalysisSourceAccess`（每个源的分析访问行）补进本包分析契约，供各能力的来源访问行引用。
 - **runtime.configure 自建自注册（2026-12-22，§4.1.20.6）**：`configureBriefingRuntime(ports)` 已按统一 `CapabilityRuntimePorts`
   在能力内建全部日报服务并自注册 IPC/作业（见上）；`briefingReadPorts` 提供 `queryMacroHistoryAsOf` 与
-  `installBriefBackfill`（market-watch 经 `ports.readPorts.get('briefing')` 取）。产品 `bootstrap.ts`（`registerDailyBriefingIpc`）与
-  `intelligenceModule.ts` 里的日报装配（约 240 行）待殿开发把 briefing 切进 `platformCapabilities` 时同笔删除。
+  `installBriefBackfill`（market-watch 经 `ports.readPorts.get('briefing')` 取）。**旧路径收口核对（2026-12-22）**：briefing 已进 `platformCapabilities`；产品 `bootstrap.ts` 的 `registerDailyBriefingIpc` 调用已删，`intelligenceModule.ts` 原约 240 行日报装配已删。
+  能力包的 `ipc/registerDailyBriefingIpc.ts`、`ipc/registerDailyBriefingPeriodIpc.ts`、`contracts/briefingIpcMethods.ts` 与两套 IPC 用例是**统一路径**的注册实现与守卫（`configureBriefingRuntime` 调 `registerDailyBriefingIpc`、经 `ports.ipc.register` 注册），不是旧路径，保留。
+  产品侧只剩两处待殿开发摘掉：① `service/bootstrap.ts:26` 的 `installBriefMarketBackfill` import 与 `:260` 的 `wireCrossAsset({ … installBriefBackfill: installBriefMarketBackfill … })`——待 market-watch 切 `platformCapabilities` 后删（market-watch 统一入口已从 `ports.readPorts.get('briefing').installBriefBackfill` 取）；② `service/intelligence/intelligenceModule.ts` 的只读 `dailyBriefingAiSettings` 残留（import 44-48 行、type 151 行、创建 296-302 行、module 字段 358 行）——全仓已无消费者，可删。
   尚未进统一读口、当前按「缺读口＝显式缺口」处理的字段：event-watch 的 `queryMacroEconomicCalendarMonth`/
   `queryMarketCalendarFreshness`/`readUsEquityTradingDayClosures`/`calendarCommands.refreshNow`（现有读口只有月读）；
   macro-research 的同步 `policyPathQuery`（现有只有异步 `queryPolicyPath`）；AR 仓库扩展面上的 `workLogWrites` 与
   `listTimeline`/`listPredictions`（`ports.analysisRepository` 基础类型未声明，运行期由产品仓库对象提供，缺则记一条警告不丢装配）。
   data-sources 的源档案/凭据/运行时状态在能力内按 `dataDir` 同文件自建读取。
-- 生成物待注册表主人重生成：`capabilityRegistry.ts`（version 5）、`capabilityReadPorts.ts`（加 briefing 读口）、
-  `capabilityAssembly.ts`（加 `runtime.reads`）。
+- 生成物已由注册表主人重生成：`capabilityRegistry.ts`（briefing version 7）、`capabilityReadPorts.ts`（briefing 读口）、
+  `capabilityAssembly.ts`（briefing `reads` 与 16 条 `ipcChannels`）。
 
 维护者：殿开发；归属口径：观潮项目总架构师。

@@ -10,7 +10,7 @@ import { DAILY_BRIEFING_JOB } from './jobs/ids'
 /**
  * briefing 的临时件到期清单棘轮（A9 收口）：
  * 1. 产品 `service/intelligence/daily-briefing/` 只剩测试，0 个实现/转发壳；
- * 2. 日报 IPC 旧转发壳已删（注册接线留产品并直引能力入口）；
+ * 2. 日报 IPC 旧转发壳已删；`registerDailyBriefingIpc`/`PeriodIpc` 与 `contracts/briefingIpcMethods` 是统一路径的注册实现（configureBriefingRuntime 调用），产品侧不再有旧调用；
  * 3. 日报 job id 只由本包 manifest 声明；产品旧 id 表不再由本包断言、由殿开发删除；
  * 4. 产品侧只留展示/挂载文件；README 登记剩余项与到期条件。
  */
@@ -28,6 +28,23 @@ describe('briefing 临时件与到期登记', () => {
     for (const file of ['registerDailyBriefingIpc.ts', 'registerDailyBriefingPeriodIpc.ts']) {
       expect(existsSync(join(PRODUCT_IPC, file)), file).toBe(false)
     }
+  })
+
+  it('旧路径入口核对：IPC 注册归统一路径（configureBriefingRuntime），产品侧无 registerDailyBriefingIpc 旧调用', () => {
+    const configure = readFileSync(join(ROOT, 'capabilities/briefing/entry/configureBriefingRuntime.ts'), 'utf8')
+    expect(configure).toContain("import { registerDailyBriefingIpc } from '../ipc/registerDailyBriefingIpc'")
+    expect(configure).toContain('ports.ipc.register')
+    for (const file of [
+      'products/market-intelligence/service/bootstrap.ts',
+      'products/market-intelligence/service/intelligence/intelligenceModule.ts'
+    ]) {
+      const source = readFileSync(join(ROOT, file), 'utf8')
+      expect(source, `${file} 仍有 registerDailyBriefingIpc 旧调用`).not.toContain('registerDailyBriefingIpc')
+      expect(source, `${file} 仍有 registerDailyBriefingPeriodIpc 旧调用`).not.toContain('registerDailyBriefingPeriodIpc')
+    }
+    const readme = readFileSync(join(ROOT, 'capabilities/briefing/README.md'), 'utf8')
+    expect(readme).toContain('installBriefMarketBackfill')
+    expect(readme).toContain('dailyBriefingAiSettings')
   })
 
   it('日报 job id 只由本包 manifest 声明', () => {
