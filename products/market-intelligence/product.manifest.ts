@@ -1,6 +1,6 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
 import { marketIntelligenceAgents } from './contracts/productAgents'
-import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
+import { marketIntelligenceServiceRoutes } from './contracts/productServiceRoutes'
 
 /**
  * How long the same rule's notifications stay one record: two hours.

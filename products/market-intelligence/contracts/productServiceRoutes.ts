@@ -1,6 +1,6 @@
-import type { ProductManifest } from '../../platform/product-manifest'
-import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
-import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
+import type { ProductManifest } from '../../../platform/product-manifest'
+import { MARKET_ANALYSIS_IPC_METHODS } from './marketAnalysisIpcContracts'
+import { INTELLIGENCE_IPC_METHODS } from './intelligenceIpcMethods'
 import { POST_RUN_SOURCE_IPC_METHODS } from '@capabilities/we-media'
 import { OX_DIVISION_IPC_METHODS } from '@capabilities/event-watch/browser'
 import { OX_CALENDAR_TASK_IPC_METHODS } from '@capabilities/event-watch/browser'
@@ -9,7 +9,7 @@ import { dashboardFeedStatusPublicPolicy } from '@capabilities/market-watch/brow
 import { macroMarketSnapshotPublicPolicy } from '@capabilities/market-watch/browser'
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import { macroSeriesReadingsPublicPolicy } from '@capabilities/macro-research/browser'
-import { provenanceMethods } from '../../platform/ai/analysis-run/contracts/provenanceContracts'
+import { provenanceMethods } from '../../../platform/ai/analysis-run/contracts/provenanceContracts'
 
 /**
  * 市场情报产品的 IPC 路由清单（封版基线）。
