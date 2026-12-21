@@ -4,7 +4,7 @@ import { traceabilityPolicy } from '@platform/ai/analysis-run/contracts/provenan
 import { macroRatesSnapshotPublicPolicy } from '@capabilities/macro-research/browser'
 import {FRED_MACRO_ADAPTER_CONFIG } from '@capabilities/macro-research/browser'
 import * as serviceSide from '@platform/ai/analysis-run/provenance/traceabilityCatalog'
-import { registerTraceabilityOwners } from '../../../../service/wiring/traceabilityOwners'
+import { registerTraceabilityOwners } from '../service/wiring/traceabilityOwners'
 import * as rendererSide from '@capabilities/market-watch/ui'
 import { buildUstRows, changeSet } from '@capabilities/macro-research/browser'
 
