@@ -16,13 +16,14 @@ import { createIntelligencePipeline } from '../../application/intelligencePipeli
 import { createIntelligenceReplayService } from '@capabilities/data-sources'
 import { createIntelligenceSourcesService } from '../../application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
-import { createIntelligenceTranslationService } from '../../application/intelligenceTranslationService'
+import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../../application/sourceServices'
 import { createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 import { createNewsSentimentEnrichmentService } from '@capabilities/intelligence'
+import { sanitizeIntelligenceText } from '@capabilities/intelligence'
 import { createNewsSentimentScoringService } from '../../news-sentiment/newsSentimentScoringService'
 import { createNewsSentimentQuery } from '@capabilities/intelligence'
 import { allSources } from '../../application/providerRegistry'
@@ -273,7 +274,10 @@ export function getIntelligenceModule(
       pipeline,
       jobRuntime,
       structuredModelInvocation,
-      getAppLanguage
+      getAppLanguage,
+      productId: PRODUCT_ID,
+      getSourceDefinition: getIntelligenceSourceDefinition,
+      sanitizeText: sanitizeIntelligenceText
     })
     const newsSentiment = createIntelligenceNewsSentiment({
       dataDir,

@@ -6,11 +6,14 @@ import { createStructuredModelInvocationService } from '@platform/ai/invocation/
 import type { ProductIpcHandler } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
-import { createIntelligenceTranslationService } from '../application/intelligenceTranslationService'
+import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from './registerIntelligenceTranslationIpc'
 import { resetIntelligenceModuleForTests } from '../service/intelligence/intelligenceModule'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
+import { sanitizeIntelligenceText } from '@capabilities/intelligence'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import '../application/sourceRegistryConfiguration.ts'
 describe('intelligenceTranslation IPC', () => {
   it('returns safe settings without raw prompt payloads or secrets', async () => {
     const { service, jobRuntime, moduleUnderTest } = createTranslationModule()
@@ -65,7 +68,10 @@ function createTranslationModule() {
     pipeline,
     jobRuntime,
     structuredModelInvocation,
-    getAppLanguage: async () => 'zh-CN'
+    getAppLanguage: async () => 'zh-CN',
+    productId: 'market-intelligence',
+    getSourceDefinition: getIntelligenceSourceDefinition,
+    sanitizeText: sanitizeIntelligenceText
   })
   const moduleUnderTest = { translationService: service } as never
   return { service, jobRuntime, moduleUnderTest }

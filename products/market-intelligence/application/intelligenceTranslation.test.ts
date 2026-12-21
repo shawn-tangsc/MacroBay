@@ -6,11 +6,14 @@ import { createDefaultProviderState } from '@platform/ai/providers/providerStore
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { createIntelligenceTranslationService } from './intelligenceTranslationService'
+import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import {computeTranslationSourceHash, createDefaultTranslationSettings, resolveTargetLocale } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 import type { IntelligenceItem } from '@capabilities/intelligence'
+import { sanitizeIntelligenceText } from '@capabilities/intelligence'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
+import './sourceRegistryConfiguration.ts'
 
 const sampleItem = (): IntelligenceItem => ({
   itemId: 'item-1',
@@ -57,7 +60,10 @@ function createService(input?: {
     pipeline,
     jobRuntime,
     structuredModelInvocation,
-    getAppLanguage: async () => input?.appLanguage ?? 'zh-CN'
+    getAppLanguage: async () => input?.appLanguage ?? 'zh-CN',
+    productId: 'market-intelligence',
+    getSourceDefinition: getIntelligenceSourceDefinition,
+    sanitizeText: sanitizeIntelligenceText
   })
   jobRuntime.registerHandler(INTELLIGENCE_TRANSLATE_ITEMS_JOB, async (payload) => {
     await service.translateItems(payload as never)

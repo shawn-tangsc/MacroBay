@@ -38,7 +38,7 @@ import { createNewsSentimentSignalQuery, newsSentimentEscalationHandoff, newsSen
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from '../../application/intelligencePipeline'
-import type { createIntelligenceTranslationService } from '../../application/intelligenceTranslationService'
+import type { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { RawRecordStore } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '@capabilities/data-sources'
