@@ -1,6 +1,7 @@
 /** funds-ledger 的渲染层转出（只做转出，不写组件、不做注册）。 */
 export * from './FundsLedgerUiContext'
 export * from './ports'
+export * from './agentAvatar'
 export * from './CapitalConditionsPanel'
 export * from './CapitalFlowChart'
 export * from './CapitalFlowDailyTable'

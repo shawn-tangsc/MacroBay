@@ -8,7 +8,7 @@
 import chiefUrl from './assets/home/chief.png'
 import dogUrl from './assets/home/dog.png'
 import dragonUrl from './assets/home/dragon.png'
-import goatUrl from './assets/home/goat.png'
+import { FUNDS_LEDGER_AGENT_AVATAR_URL as goatUrl } from '@capabilities/funds-ledger/ui'
 import horseUrl from './assets/home/horse.png'
 import masterUrl from './assets/home/master.png'
 import monkeyUrl from './assets/home/monkey.png'
