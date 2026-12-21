@@ -272,3 +272,5 @@ export type {
   IntelligencePipelineDeps
 } from './application/intelligencePipeline'
 export type { IntelligencePipelineJudgementPort } from './contracts/intelligencePipelinePorts'
+
+export { registerTranslationRecordsCache } from './application/registerTranslationRecordsCache'

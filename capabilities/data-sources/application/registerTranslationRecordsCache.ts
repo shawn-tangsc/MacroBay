@@ -1,7 +1,7 @@
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 
-import { translationRecordsBytes } from '@capabilities/data-sources'
-import type { IntelligenceTranslationService } from '../application/intelligenceTranslationService'
+import { translationRecordsBytes } from './intelligenceTranslationCache'
+import type { IntelligenceTranslationService } from './intelligenceTranslationService'
 
 /**
  * 「翻译记录」这份派生缓存的注册：inspect / clear / compact 三件事都跟着缓存走，装配根只留一行调用。
@@ -11,12 +11,14 @@ import type { IntelligenceTranslationService } from '../application/intelligence
  * 判据在 `bootstrap.test.ts` 与翻译套件里。
  */
 export function registerTranslationRecordsCache(input: Readonly<{
+  productId: string
   registerProductCache: ProductCacheRegistrar
   translation: IntelligenceTranslationService
 }>): void {
-  const { registerProductCache, translation } = input
-  registerProductCache('market-intelligence', {
-    cacheId: 'market-intelligence.translation-records',
+  const { productId, registerProductCache, translation } = input
+  const cacheId = `${productId}.translation-records`
+  registerProductCache(productId, {
+    cacheId,
     displayName: 'Translation records',
     displayNameI18n: {
       'zh-CN': '翻译记录',
@@ -49,7 +51,7 @@ export function registerTranslationRecordsCache(input: Readonly<{
           .filter((value) => Number.isFinite(value))
           .sort((left, right) => right - left)[0]
         return {
-          cacheId: 'market-intelligence.translation-records',
+          cacheId,
           status: records.length > 0 ? 'ready' : 'empty',
           recordCount: records.length,
           sizeBytes: translationRecordsBytes(records),
@@ -64,7 +66,7 @@ export function registerTranslationRecordsCache(input: Readonly<{
         const removedBytes = translationRecordsBytes(records)
         if (dryRun === true) {
           return {
-            cacheId: 'market-intelligence.translation-records',
+            cacheId,
             operation: 'clear',
             dryRun: true,
             status: records.length > 0 ? 'skipped' : 'succeeded',
@@ -75,7 +77,7 @@ export function registerTranslationRecordsCache(input: Readonly<{
         }
         await translation.replaceRecords([])
         return {
-          cacheId: 'market-intelligence.translation-records',
+          cacheId,
           operation: 'clear',
           dryRun: false,
           status: 'succeeded',
@@ -96,7 +98,7 @@ export function registerTranslationRecordsCache(input: Readonly<{
           // record carries `dryRun`, so a preview is never counted as a removal that happened.
           const removableBytes = Math.max(0, bytesBefore - translationRecordsBytes(plan.next))
           return {
-            cacheId: 'market-intelligence.translation-records',
+            cacheId,
             operation: 'compact',
             dryRun: true,
             status: plan.removedCount > 0 ? 'skipped' : 'succeeded',
@@ -111,7 +113,7 @@ export function registerTranslationRecordsCache(input: Readonly<{
         const result = await translation.compactDerivedRecords({ retentionMode: 'balanced' })
         const bytesAfter = translationRecordsBytes(await translation.listRecords())
         return {
-          cacheId: 'market-intelligence.translation-records',
+          cacheId,
           operation: 'compact',
           dryRun: false,
           status: 'succeeded',

@@ -44,7 +44,7 @@ import { scheduleHistoricalValueFill } from '@capabilities/event-watch'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from '@capabilities/event-watch'
 import { wireMacroIndicatorReadings } from '@capabilities/macro-research'
 import { wireCrossAsset } from '../wiring/crossAsset'
-import { registerTranslationRecordsCache } from '../wiring/translation'
+import { registerTranslationRecordsCache } from '@capabilities/data-sources'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import { registerDailyBriefingIpc } from '@capabilities/briefing'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
@@ -443,6 +443,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // 翻译记录缓存的注册细节搬到了 `wiring/translation.ts`（组合根按域拆的第一段）：这个文件每涨一行
   // 都要有人问「为什么必须在这里」。
   registerTranslationRecordsCache({
+    productId: 'market-intelligence',
     registerProductCache: deps.registerProductCache,
     translation: intelligenceModule.translationService
   })
