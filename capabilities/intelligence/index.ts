@@ -312,7 +312,13 @@ export type { SquareHotTopicsAskPort } from './square-hot-topics/squareHotTopics
 export { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
 export { SQUARE_HOT_TOPICS_NOT_CAPTURED, handleGetSquareHotTopics, setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
 export { squareHotTopicsTool } from './tools/squareHotTopicsTool'
-export { explainFigureTool, handleExplainFigure, type ExplainFigureResult } from './tools/explainFigure'
+export {
+  explainFigureTool,
+  handleExplainFigure,
+  provenanceExplainInputSchema,
+  provenanceExplainOutputSchema,
+  type ExplainFigureResult
+} from './tools/explainFigure'
 export {
   handleGetNewsMaterial,
   handleGetNewsSentimentItem,
@@ -330,6 +336,34 @@ export {
   handleQueryNewsSentimentWithDeps,
   type NewsReadHandlerDeps
 } from './tools/readNewsHandlers'
+export {
+  dailyPulseFailureOf,
+  handleGetDailyPulseWithDeps,
+  handleGetIntelligenceTimelineWithDeps,
+  handleGetLatestConclusionWithDeps,
+  projectTimelineItem,
+  projectTimelineRow,
+  type DailyPulseFailure,
+  type DailyPulseReadDeps,
+  type IntelligenceTimelineReadDeps,
+  type IntelligenceTimelineServicePort,
+  type LatestConclusionReadDeps
+} from './tools/intelligenceReadHandlers'
+export {
+  dailyPulseInputSchema,
+  dailyPulseOutputSchema,
+  latestConclusionInputSchema,
+  latestConclusionOutputSchema,
+  timelineInputSchema,
+  timelineOutputSchema
+} from './tools/intelligenceReadSchemas'
+export {
+  configureIntelligenceSourceInputSchema,
+  configureIntelligenceSourceOutputSchema,
+  intelligenceSourceWriteActionRules,
+  operateIntelligenceSourceInputSchema,
+  operateIntelligenceSourceOutputSchema
+} from './tools/intelligenceWriteSchemas'
 export {
   markEscalationsHandled,
   newsSentimentEscalationHandoff

@@ -19,14 +19,14 @@ import { buildProvenanceIndex, renderProvenanceIndex } from '@platform/ai/analys
  * owner 注册表（策略值与函数引用）由装配方经平台 `configureTraceabilityOwners` 注入；
  * 本文件不写任何产品 id 或产品路径。
  */
-const provenanceExplainInputSchema = {
+export const provenanceExplainInputSchema = {
   type: 'object',
   additionalProperties: false,
   properties: { family: { type: 'string' } }
 } as const
 
 /** 两种状态：给了族名 → 该族的口径与现值；没给 → 索引（有哪些族可查）。 */
-const provenanceExplainOutputSchema = {
+export const provenanceExplainOutputSchema = {
   type: 'object',
   required: ['state'],
   properties: {
