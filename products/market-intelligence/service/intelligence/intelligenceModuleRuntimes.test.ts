@@ -22,7 +22,6 @@ import {
   newsAnalysisBaselinePolicy
 } from '@capabilities/intelligence'
 import { fundsLedgerReadPortsConfigured } from '@capabilities/funds-ledger'
-import { derivativesReadPortsConfigured } from '@capabilities/derivatives'
 
 /**
  * M5 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。
@@ -108,7 +107,6 @@ describe('intelligenceModule 运行时段', () => {
     expect(runtimes.sourcesService).toBeTruthy()
     expect(runtimes.archiveService).toBeTruthy()
     expect(runtimes.replayService).toBeTruthy()
-    expect(derivativesReadPortsConfigured()).toBe(true)
     expect(fundsLedgerReadPortsConfigured()).toBe(true)
     expect(intelligenceReadPortsConfigured()).toBe(true)
 

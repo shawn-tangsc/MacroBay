@@ -1,8 +1,6 @@
 import {
-  createBinanceLongShortRatioRead, createFuturesCrowdingCollector, createFuturesCrowdingRead,
-  createFuturesCrowdingReader, createFuturesCrowdingSqliteStore, createCockpitRuntime,
-  createCockpitExtrasQuery, FUTURES_CROWDING_FRESHNESS_MS, futuresCrowdingStoragePolicy,
-  configureDerivativesReadPorts
+  createFuturesCrowdingCollector, createFuturesCrowdingRead,
+  createFuturesCrowdingSqliteStore, createCockpitRuntime, futuresCrowdingStoragePolicy
 } from '@capabilities/derivatives'
 import { configureFundsLedgerReadPorts } from '@capabilities/funds-ledger'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
@@ -273,104 +271,14 @@ export function createIntelligenceRuntimes(input: {
     ...(cockpitRuntime.collector === undefined ? {} : { cockpit: { collect: (input) => cockpitRuntime.collector!.collect(input) } }),
     ...(hooks?.log === undefined ? {} : { log: hooks.log })
   })
-  /**
-   * 库优先读路径（2026-12-07）：库新鲜（<= 2 小时）直接答、零请求；过期或空才现取并回写。
-   * 没建出库时退回现取——一个可选能力打不开，不该让整行消失。
-   */
-  /**
-   * 多空比首选币安直连（2026-12-07 用户定）：公开接口、无密钥、不计 0xRouter 额度；
-   * 它在时 0xRouter 每小时只剩足迹 2 + 清算 2 = 4 次。币安失败才回退 0xRouter 那三条，回退不改选择。
-   */
-  const binanceRatioRead = hooks?.platformFetch === undefined ? undefined : createBinanceLongShortRatioRead({
-    request: async ({ url }) => {
-      try {
-        const response = await (hooks.platformFetch as unknown as typeof fetch)(url, { headers: { accept: 'application/json' } })
-        if (!response.ok) return { ok: false as const, reason: `http-${response.status}` }
-        return { ok: true as const, body: await response.text() }
-      } catch { return { ok: false as const, reason: 'request-failed' } }
-    }
-  })
-  const futuresCrowdingReader = futuresCrowdingStore === undefined ? undefined : createFuturesCrowdingReader({
-    read: futuresCrowdingRead,
-    store: futuresCrowdingStore,
-    ...(binanceRatioRead === undefined ? {} : { ratioPrimary: (queryInput) => binanceRatioRead.ratios(queryInput) })
-  })
   // 启动时对一次表：读者关掉的项不该还挂着作业。
   void futuresCrowdingCollector?.sync()
 
-  /**
-   * 分析侧那份「只读库」的快照：与图同一份库、同一个新鲜度常量，**不现取**。
-   * 过期或空就返回 empty/unavailable，由投影记 caveat（不许在分析里临时补一份新数据）。
-   */
-  const queryFuturesCrowdingSnapshot = futuresCrowdingStore === undefined
-    ? undefined
-    : async ({ asOf }: { asOf: string }) => {
-        const [btc, eth, footBtc, footEth] = await Promise.all([
-          futuresCrowdingStore.readRatioSeries({ asset: 'btc', asOf, windowMs: 7 * 24 * 3_600_000 }),
-          futuresCrowdingStore.readRatioSeries({ asset: 'eth', asOf, windowMs: 7 * 24 * 3_600_000 }),
-          futuresCrowdingStore.readFootprint({ asset: 'btc', asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.footprint }),
-          futuresCrowdingStore.readFootprint({ asset: 'eth', asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.footprint })
-        ])
-        if (btc.state === 'unavailable' || eth.state === 'unavailable'
-          || footBtc.state === 'unavailable' || footEth.state === 'unavailable') {
-          return { state: 'unavailable' as const }
-        }
-        const latestOf = (value: typeof btc): { observedAt: string; topPositions: number; topAccounts: number; allAccounts: number } | undefined => {
-          if (value.state !== 'available') return undefined
-          const last = value.value.at(-1)
-          return last === undefined ? undefined : {
-            observedAt: new Date(last.bucketMs).toISOString(),
-            topPositions: last.topPositions, topAccounts: last.topAccounts, allAccounts: last.allAccounts
-          }
-        }
-        const densest = (value: typeof footBtc): { lowPrice: number; highPrice: number; sharePercent: number } | undefined => {
-          if (value.state !== 'available' || value.value.bands.length === 0) return undefined
-          const total = value.value.bands.reduce((sum, band) => sum + band.buyBase + band.sellBase, 0)
-          if (!(total > 0)) return undefined
-          const top = value.value.bands.reduce((best, band) => (band.buyBase + band.sellBase > best.buyBase + best.sellBase ? band : best))
-          return {
-            lowPrice: top.lowPrice, highPrice: top.highPrice,
-            sharePercent: ((top.buyBase + top.sellBase) / total) * 100
-          }
-        }
-        const ratios = { ...(latestOf(btc) === undefined ? {} : { btc: latestOf(btc)! }), ...(latestOf(eth) === undefined ? {} : { eth: latestOf(eth)! }) }
-        const footprint = { ...(densest(footBtc) === undefined ? {} : { btc: densest(footBtc)! }), ...(densest(footEth) === undefined ? {} : { eth: densest(footEth)! }) }
-        if (Object.keys(ratios).length === 0 && Object.keys(footprint).length === 0) return { state: 'empty' as const }
-        return {
-          state: 'available' as const,
-          ...(Object.keys(ratios).length === 0 ? {} : { ratios }),
-          ...(Object.keys(footprint).length === 0 ? {} : { footprint })
-        }
-      }
-
-  const cockpitExtrasQuery = createCockpitExtrasQuery(cockpitRuntime.store)
   const publicQueryService = createMarketIntelligencePublicQueryService({
-    pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
-    ...(queryFuturesCrowdingSnapshot === undefined ? {} : { futuresCrowdingSnapshot: queryFuturesCrowdingSnapshot }),
-    ...(cockpitRuntime.read === undefined ? {} : { cockpitReadings: cockpitRuntime.read }),
-    ...(cockpitExtrasQuery === undefined ? {} : { cockpitExtras: cockpitExtrasQuery }),
-    futuresCrowding: {
-      // 库命中零请求；过期或空才落到 0xRouter。
-      ratios: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).ratios(queryInput),
-      liquidationMap: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).liquidationMap(queryInput),
-      footprint: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).footprint(queryInput)
-    }
+    pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore
   })
-  // derivatives 公开查询 IPC 已由统一端口 `configureDerivativesRuntime(ports)` 自注册；这里把
-  // 进程内读口绑到同一份 store/服务上。handler 每次请求延迟取绑定，绑定早于/晚于自注册都成立。
-  configureDerivativesReadPorts({
-    fundingRateHistoryStore: input.fundingRateHistoryStore,
-    perpetualPositioningStore: input.perpetualPositioningStore,
-    hasFuturesCrowding: () => publicQueryService.hasFuturesCrowding?.() ?? false,
-    ...(queryFuturesCrowdingSnapshot === undefined ? {} : { queryFuturesCrowdingSnapshot }),
-    ...(publicQueryService.queryCockpitReadings === undefined ? {} : { queryCockpitReadings: publicQueryService.queryCockpitReadings }),
-    ...(publicQueryService.queryCockpitExtras === undefined ? {} : { queryCockpitExtras: publicQueryService.queryCockpitExtras }),
-    queryLongShortRatio: publicQueryService.queryLongShortRatio,
-    queryLiquidationMapReference: publicQueryService.queryLiquidationMapReference,
-    queryFootprintDensity: publicQueryService.queryFootprintDensity
-  })
-  // funds-ledger / intelligence 的进程内读口同样晚绑定到这一份服务；其他能力经统一 readPorts
-  // 取它们时不再落回未配置占位。
+  // funds-ledger 的进程内读口同样晚绑定到这一份服务；其他能力经统一 readPorts
+  // 取它时不再落回未配置占位。derivatives / intelligence 的读口由各能力从统一端口自建。
   configureFundsLedgerReadPorts({ capitalConditionsQuery })
   // The divergence card asks whether the day's news was priced; that needs the same scored
   // headlines the news page and the analysis read, not the sentiment aggregate (which only
