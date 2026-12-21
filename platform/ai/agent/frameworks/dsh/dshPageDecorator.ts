@@ -161,7 +161,7 @@ export function applyDshPageDecorator(input: {
   contents.on('did-navigate-in-page', (() => { injectBrand() }) as never)
   contents.on('did-fail-load', ((...args: unknown[]) => {
     const [errorCode, errorDescription, validatedURL] = args as [number?, string?, string?]
-    input.log?.('dsh.load-failed', {
+    input.log?.('load-failed', {
       event: 'did-fail-load',
       errorCode: errorCode ?? null,
       description: errorDescription ?? '',
@@ -170,7 +170,7 @@ export function applyDshPageDecorator(input: {
   }) as never)
   contents.on('render-process-gone', ((...args: unknown[]) => {
     const [details] = args as [{ reason?: string; exitCode?: number }?]
-    input.log?.('dsh.load-failed', {
+    input.log?.('load-failed', {
       event: 'render-process-gone',
       reason: details?.reason ?? 'unknown',
       exitCode: details?.exitCode ?? null
@@ -178,6 +178,6 @@ export function applyDshPageDecorator(input: {
   }) as never)
   contents.on('certificate-error', ((...args: unknown[]) => {
     const [url, error] = args as [string?, string?]
-    input.log?.('dsh.load-failed', { event: 'certificate-error', error: error ?? '', url: sanitizeUrlForLog(url ?? '') })
+    input.log?.('load-failed', { event: 'certificate-error', error: error ?? '', url: sanitizeUrlForLog(url ?? '') })
   }) as never)
 }

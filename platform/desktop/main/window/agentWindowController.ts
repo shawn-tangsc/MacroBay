@@ -16,6 +16,16 @@ import {
   type AgentWindowBounds,
   type AgentWindowWorkArea
 } from './agentWindowState'
+import {
+  AgentWindowOpenError,
+  openFailureOf,
+  reasonOf,
+  runAgentWindowLoad,
+  sanitizeAgentWindowFailureReason,
+  sanitizeAgentWindowUrl,
+  withTimeout,
+  type AgentWindowLoadContents
+} from './agentWindowLoad'
 
 export type AgentWindowProcessState = Readonly<{
   status: 'idle' | 'starting' | 'ready' | 'failed'
@@ -29,10 +39,7 @@ export type AgentWindowStatus = Readonly<{
   reason?: string
 }>
 
-export type AgentWindowContentsLike = Readonly<{
-  loadURL: (url: string) => Promise<void>
-  on: (event: string, listener: (...args: never[]) => void) => unknown
-}>
+export type AgentWindowContentsLike = AgentWindowLoadContents
 
 export type AgentWindowLike = Readonly<{
   webContents: AgentWindowContentsLike
@@ -75,6 +82,12 @@ export type AgentWindowControllerDeps = Readonly<{
   workAreas?: () => { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
   /** 当前实际 bounds 落在哪块屏（用于保存 displayId）；缺省不存 displayId。 */
   displayIdFor?: (bounds: AgentWindowBounds) => number | undefined
+  /** loadURL 超时（毫秒）；缺省 20s。测试/装配可覆盖。 */
+  loadTimeoutMs?: number
+  /** 位置/语言/清 cookie 等短步骤超时；超时按缺省降级，不让 open 挂住。 */
+  stepTimeoutMs?: number
+  /** 起/重启 DSH 进程的超时；缺省 60s。 */
+  processTimeoutMs?: number
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
@@ -101,6 +114,10 @@ function failedStatus(reason: string): AgentWindowStatus {
   return { status: 'failed', reason }
 }
 
+const DEFAULT_LOAD_TIMEOUT_MS = 20_000
+const DEFAULT_STEP_TIMEOUT_MS = 10_000
+const DEFAULT_PROCESS_TIMEOUT_MS = 60_000
+
 export function createAgentWindowController(deps: AgentWindowControllerDeps): AgentWindowController {
   let window: AgentWindowLike | null = null
   let opening: Promise<AgentWindowStatus> | null = null
@@ -109,6 +126,9 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   let allowedPort: number | null = null
   let placementTimer: ReturnType<typeof setTimeout> | null = null
   let placementWindow: AgentWindowLike | null = null
+  const loadTimeoutMs = deps.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS
+  const stepTimeoutMs = deps.stepTimeoutMs ?? DEFAULT_STEP_TIMEOUT_MS
+  const processTimeoutMs = deps.processTimeoutMs ?? DEFAULT_PROCESS_TIMEOUT_MS
 
   const clearPlacementTimer = (): void => {
     if (placementTimer !== null) {
@@ -169,8 +189,14 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   }> => {
     let saved: WindowPlacement | null = null
     try {
-      saved = (await deps.loadPlacement?.()) ?? null
-    } catch {
+      const pending = deps.loadPlacement === undefined
+        ? Promise.resolve(null)
+        : Promise.resolve().then(() => deps.loadPlacement!())
+      saved = (await withTimeout(pending, stepTimeoutMs, () =>
+        new AgentWindowOpenError('placement', 'window-placement-timeout', 'loadPlacement timed out')
+      )) ?? null
+    } catch (error) {
+      deps.log?.('load-degraded', { stage: 'placement', reason: reasonOf(error) })
       saved = null
     }
     const areas = deps.workAreas?.()
@@ -209,6 +235,28 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     return failedStatus(reason)
   }
 
+  const logFailure = (failure: AgentWindowOpenError, url: string | undefined): void => {
+    deps.log?.('load-failed', {
+      stage: failure.stage,
+      url: url === undefined ? '(none)' : sanitizeAgentWindowUrl(url),
+      reason: sanitizeAgentWindowFailureReason(failure.message)
+    })
+  }
+
+  const logDegraded = (stage: string, error: unknown): void => {
+    deps.log?.('load-degraded', { stage, reason: sanitizeAgentWindowFailureReason(reasonOf(error)) })
+  }
+
+  const timedProcessCall = (
+    call: () => Promise<AgentWindowProcessState>,
+    stage: string,
+    statusReason: string
+  ): Promise<AgentWindowProcessState> => withTimeout(
+    Promise.resolve().then(call),
+    processTimeoutMs,
+    () => new AgentWindowOpenError(stage, statusReason, `${stage} timed out after ${processTimeoutMs}ms`)
+  )
+
   const disposeWindow = (): void => {
     const current = window
     window = null
@@ -221,11 +269,28 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
 
   const loadInto = async (win: AgentWindowLike, state: AgentWindowProcessState): Promise<AgentWindowStatus> => {
     const url = state.url
-    if (url === undefined) return recordFailure('dsh-url-unavailable')
-    const removed = (await deps.clearLoopbackCookies?.(win.webContents).catch(() => 0)) ?? 0
+    if (url === undefined) {
+      const failure = new AgentWindowOpenError('url', 'dsh-url-unavailable', 'DSH process has no URL yet')
+      logFailure(failure, undefined)
+      return recordFailure(failure.statusReason)
+    }
+    let removed = 0
+    if (deps.clearLoopbackCookies !== undefined) {
+      try {
+        removed = (await withTimeout(
+          Promise.resolve().then(() => deps.clearLoopbackCookies!(win.webContents)),
+          stepTimeoutMs,
+          () => new AgentWindowOpenError('clear-cookies', 'cookie-clear-timeout', 'clearLoopbackCookies timed out')
+        )) ?? 0
+      } catch (error) {
+        logDegraded('clear-cookies', error)
+        removed = 0
+      }
+    }
     if (removed > 0) deps.log?.('cleared-loopback-cookies', { count: removed })
-    await win.webContents.loadURL(url)
-    deps.log?.('dsh.load', { url: sanitizeForLog(url) })
+    deps.log?.('load-start', { url: sanitizeAgentWindowUrl(url) })
+    await runAgentWindowLoad(win.webContents, url, loadTimeoutMs)
+    deps.log?.('load', { url: sanitizeAgentWindowUrl(url) })
     return { status: 'open' }
   }
 
@@ -235,16 +300,35 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   ): Promise<AgentWindowStatus> => {
     allowedPort = portOf(state) ?? null
     const placement = await resolvePlacement()
-    const title = await deps.getTitle()
-    const win = deps.createWindow({
-      title,
-      partition: deps.getPartition(),
-      isAllowedUrl,
-      minWidth: placement.minWidth,
-      minHeight: placement.minHeight,
-      ...(placement.bounds === undefined ? {} : { bounds: placement.bounds })
-    })
+    deps.log?.('open-stage', { stage: 'placement' })
+    let title = ''
+    try {
+      title = await withTimeout(
+        Promise.resolve().then(() => deps.getTitle()),
+        stepTimeoutMs,
+        () => new AgentWindowOpenError('title', 'window-title-timeout', 'getTitle timed out')
+      )
+    } catch (error) {
+      logDegraded('title', error)
+    }
+    deps.log?.('open-stage', { stage: 'title' })
+    let win: AgentWindowLike
+    try {
+      win = deps.createWindow({
+        title,
+        partition: deps.getPartition(),
+        isAllowedUrl,
+        minWidth: placement.minWidth,
+        minHeight: placement.minHeight,
+        ...(placement.bounds === undefined ? {} : { bounds: placement.bounds })
+      })
+    } catch (error) {
+      const failure = openFailureOf(error, 'create-window')
+      logFailure(failure, state.url)
+      return recordFailure(failure.statusReason)
+    }
     window = win
+    deps.log?.('open-stage', { stage: 'window-created' })
     win.on('closed', () => {
       if (window === win) window = null
       if (placementWindow === win) {
@@ -267,17 +351,32 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
       win.show()
       win.focus()
     })
-    deps.decorate?.(win.webContents)
+    try {
+      deps.decorate?.(win.webContents)
+    } catch (error) {
+      const failure = openFailureOf(error, 'decorate')
+      logFailure(failure, state.url)
+      disposeWindow()
+      return recordFailure(failure.statusReason)
+    }
     try {
       const result = await loadInto(win, state)
       if (result.status === 'open') lastError = null
       return result
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error)
-      deps.log?.('dsh.load-failed', { stage: 'load', reason: detail })
+      const failure = openFailureOf(error, 'load')
+      logFailure(failure, state.url)
       disposeWindow()
-      if (!allowRestartOnce) return recordFailure('load-failed')
-      const restarted = await deps.restartProcess().catch(() => ({ status: 'failed' as const, reason: 'restart-failed' }))
+      if (!allowRestartOnce) return recordFailure(failure.statusReason)
+      const restarted = await timedProcessCall(
+        () => deps.restartProcess(),
+        'restart-process',
+        'dsh-restart-timeout'
+      ).catch((restartError: unknown) => {
+        const restartFailure = openFailureOf(restartError, 'restart-process')
+        logFailure(restartFailure, state.url)
+        return { status: 'failed' as const, reason: restartFailure.statusReason }
+      })
       if (restarted.status !== 'ready') return recordFailure(restarted.reason ?? 'dsh-unavailable')
       return await openWithState(restarted, false)
     }
@@ -285,14 +384,46 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
 
   const openInternal = async (): Promise<AgentWindowStatus> => {
     if (disposing) return failedStatus('app-quitting')
-    const modelReady = deps.getModelReady === undefined ? true : await deps.getModelReady().catch(() => false)
-    if (!modelReady) return recordFailure('model-credential-missing')
-    let state = deps.getProcessState()
-    if (state.status !== 'ready') state = await deps.startProcess()
-    if (state.status === 'starting') state = await deps.startProcess()
-    if (state.status === 'failed') return recordFailure(state.reason ?? 'dsh-unavailable')
-    if (state.status !== 'ready') return recordFailure('dsh-unavailable')
-    return await openWithState(state, true)
+    try {
+      deps.log?.('open-begin', {})
+      let modelReady = true
+      if (deps.getModelReady !== undefined) {
+        try {
+          modelReady = await withTimeout(
+            Promise.resolve().then(() => deps.getModelReady!()),
+            stepTimeoutMs,
+            () => new AgentWindowOpenError('model-ready', 'model-credential-timeout', 'getModelReady timed out')
+          )
+        } catch (error) {
+          if (error instanceof AgentWindowOpenError) {
+            logFailure(error, deps.getProcessState().url)
+            return recordFailure(error.statusReason)
+          }
+          modelReady = false
+        }
+      }
+      if (!modelReady) {
+        const failure = new AgentWindowOpenError('model-ready', 'model-credential-missing', 'model credential not ready')
+        logFailure(failure, deps.getProcessState().url)
+        return recordFailure(failure.statusReason)
+      }
+      deps.log?.('open-stage', { stage: 'model-ready' })
+      let state = deps.getProcessState()
+      if (state.status !== 'ready') {
+        state = await timedProcessCall(() => deps.startProcess(), 'start-process', 'dsh-start-timeout')
+      }
+      if (state.status === 'starting') {
+        state = await timedProcessCall(() => deps.startProcess(), 'start-process', 'dsh-start-timeout')
+      }
+      if (state.status === 'failed') return recordFailure(state.reason ?? 'dsh-unavailable')
+      if (state.status !== 'ready') return recordFailure('dsh-unavailable')
+      deps.log?.('open-stage', { stage: 'process-ready' })
+      return await openWithState(state, true)
+    } catch (error) {
+      const failure = openFailureOf(error, 'open')
+      logFailure(failure, deps.getProcessState().url)
+      return recordFailure(failure.statusReason)
+    }
   }
 
   const focus = (): boolean => {
@@ -325,24 +456,39 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
       if (disposing) return failedStatus('app-quitting')
       disposeWindow()
       lastError = null
-      let state = await deps.restartProcess().catch(() => ({ status: 'failed' as const, reason: 'restart-failed' }))
-      if (state.status === 'starting') state = await deps.startProcess()
+      let state = await timedProcessCall(
+        () => deps.restartProcess(),
+        'restart-process',
+        'dsh-restart-timeout'
+      ).catch((error: unknown) => {
+        const failure = openFailureOf(error, 'restart-process')
+        logFailure(failure, deps.getProcessState().url)
+        return { status: 'failed' as const, reason: failure.statusReason }
+      })
+      if (state.status === 'starting') {
+        state = await timedProcessCall(
+          () => deps.startProcess(),
+          'start-process',
+          'dsh-start-timeout'
+        ).catch((error: unknown) => {
+          const failure = openFailureOf(error, 'start-process')
+          logFailure(failure, deps.getProcessState().url)
+          return { status: 'failed' as const, reason: failure.statusReason }
+        })
+      }
       if (state.status !== 'ready') return recordFailure(state.reason ?? 'dsh-unavailable')
-      return await openWithState(state, false)
+      try {
+        return await openWithState(state, false)
+      } catch (error) {
+        const failure = openFailureOf(error, 'open')
+        logFailure(failure, state.url)
+        return recordFailure(failure.statusReason)
+      }
     },
     focus,
     dispose() {
       disposing = true
       disposeWindow()
     }
-  }
-}
-
-function sanitizeForLog(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return `${parsed.origin}${parsed.pathname}`
-  } catch {
-    return '(unparsable-url)'
   }
 }

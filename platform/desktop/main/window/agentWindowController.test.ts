@@ -14,11 +14,13 @@ type FakeWindow = AgentWindowLike & {
   maximized: boolean
   emit: (event: string) => void
   emitOnce: (event: string) => void
+  emitContents: (event: string, ...args: unknown[]) => void
 }
 
 function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
   const listeners = new Map<string, Array<(...args: never[]) => void>>()
   const onceListeners = new Map<string, Array<(...args: never[]) => void>>()
+  const contentsListeners = new Map<string, Array<(...args: unknown[]) => void>>()
   const win: FakeWindow = {
     focusCalls: 0,
     showCalls: 0,
@@ -29,7 +31,14 @@ function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
     maximized: false,
     webContents: {
       loadURL,
-      on: () => undefined
+      on: (event: string, listener: (...args: never[]) => void) => {
+        contentsListeners.set(event, [...(contentsListeners.get(event) ?? []), listener as unknown as (...args: unknown[]) => void])
+        return undefined
+      },
+      removeListener: (event: string, listener: (...args: never[]) => void) => {
+        contentsListeners.set(event, (contentsListeners.get(event) ?? []).filter((item) => item !== (listener as unknown as (...args: unknown[]) => void)))
+        return undefined
+      }
     } as unknown as AgentWindowContentsLike,
     show: () => { win.showCalls += 1 },
     focus: () => { win.focusCalls += 1 },
@@ -54,6 +63,9 @@ function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
     },
     emitOnce: (event) => {
       for (const listener of onceListeners.get(event) ?? []) listener()
+    },
+    emitContents: (event, ...args) => {
+      for (const listener of contentsListeners.get(event) ?? []) listener(...args)
     }
   }
   return win
@@ -69,9 +81,15 @@ function setup(overrides: {
   savePlacement?: (placement: WindowPlacement) => void
   workAreas?: { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
   displayIdFor?: (bounds: { x: number; y: number; width: number; height: number }) => number | undefined
+  loadTimeoutMs?: number
+  stepTimeoutMs?: number
+  processTimeoutMs?: number
+  getTitle?: () => string | Promise<string>
+  clearLoopbackCookies?: (contents: AgentWindowContentsLike) => Promise<number>
 } = {}) {
   const windows: FakeWindow[] = []
   const createdInputs: Array<Parameters<Parameters<typeof createAgentWindowController>[0]['createWindow']>[0]> = []
+  const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
   const loadURL = overrides.load ?? (async () => undefined)
   let state: AgentWindowProcessState = overrides.state ?? { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
   const startProcess = vi.fn(async () => overrides.start ? await overrides.start() : state)
@@ -83,7 +101,7 @@ function setup(overrides: {
       windows.push(win)
       return win
     },
-    getTitle: () => '小道童一卦',
+    getTitle: overrides.getTitle ?? (() => '小道童一卦'),
     getPartition: () => 'agent-dsh',
     getProcessState: () => state,
     startProcess,
@@ -93,9 +111,13 @@ function setup(overrides: {
     ...(overrides.savePlacement === undefined ? {} : { savePlacement: overrides.savePlacement }),
     ...(overrides.workAreas === undefined ? {} : { workAreas: () => overrides.workAreas! }),
     ...(overrides.displayIdFor === undefined ? {} : { displayIdFor: overrides.displayIdFor }),
-    log: () => undefined
+    ...(overrides.loadTimeoutMs === undefined ? {} : { loadTimeoutMs: overrides.loadTimeoutMs }),
+    ...(overrides.stepTimeoutMs === undefined ? {} : { stepTimeoutMs: overrides.stepTimeoutMs }),
+    ...(overrides.processTimeoutMs === undefined ? {} : { processTimeoutMs: overrides.processTimeoutMs }),
+    ...(overrides.clearLoopbackCookies === undefined ? {} : { clearLoopbackCookies: overrides.clearLoopbackCookies }),
+    log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
   })
-  return { controller, windows, createdInputs, startProcess, restartProcess, setState: (next: AgentWindowProcessState) => { state = next } }
+  return { controller, windows, createdInputs, startProcess, restartProcess, logs, setState: (next: AgentWindowProcessState) => { state = next } }
 }
 
 describe('agentWindowController 单实例与生命周期', () => {
@@ -143,6 +165,95 @@ describe('agentWindowController 单实例与生命周期', () => {
     f.restartProcess.mockResolvedValue({ status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 })
     await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'load-failed' })
     expect(f.restartProcess).toHaveBeenCalledTimes(1)
+    expect(f.controller.status()).toMatchObject({ status: 'failed', reason: 'load-failed' })
+    expect(f.logs).toContainEqual(expect.objectContaining({
+      event: 'load-failed',
+      fields: expect.objectContaining({ stage: 'load-url', url: 'http://127.0.0.1:5000/' })
+    }))
+  })
+
+  it('loadURL 永不 resolve → 超时落 failed/load-timeout，opening 释放', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = setup({ load: () => new Promise<void>(() => undefined), loadTimeoutMs: 25 })
+      const pending = f.controller.open()
+      await vi.advanceTimersByTimeAsync(25)
+      await vi.advanceTimersByTimeAsync(25)
+      await expect(pending).resolves.toMatchObject({ status: 'failed', reason: 'load-timeout' })
+      expect(f.controller.status()).toMatchObject({ status: 'failed', reason: 'load-timeout' })
+      expect(f.logs).toContainEqual(expect.objectContaining({
+        event: 'load-failed',
+        fields: expect.objectContaining({ stage: 'timeout', url: 'http://127.0.0.1:5000/' })
+      }))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('did-fail-load → failed/load-failed；日志带 stage、脱敏 url 与原因', async () => {
+    let f!: ReturnType<typeof setup>
+    f = setup({
+      load: async () => {
+        const win = f.windows.at(-1)!
+        win.emitContents('did-fail-load', {}, -102, 'ERR_CONNECTION_REFUSED', 'http://127.0.0.1:5000/?token=t', true)
+        return await new Promise<void>(() => undefined)
+      }
+    })
+    await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'load-failed' })
+    expect(f.controller.status()).toMatchObject({ status: 'failed', reason: 'load-failed' })
+    expect(f.logs).toContainEqual(expect.objectContaining({
+      event: 'load-failed',
+      fields: expect.objectContaining({
+        stage: 'did-fail-load',
+        url: 'http://127.0.0.1:5000/',
+        reason: expect.stringContaining('ERR_CONNECTION_REFUSED')
+      })
+    }))
+  })
+
+  it('render-process-gone → failed/render-process-gone，opening 释放', async () => {
+    let f!: ReturnType<typeof setup>
+    f = setup({
+      load: async () => {
+        f.windows.at(-1)!.emitContents('render-process-gone', {}, { reason: 'crashed', exitCode: 1 })
+        return await new Promise<void>(() => undefined)
+      }
+    })
+    await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'render-process-gone' })
+    expect(f.controller.status()).toMatchObject({ status: 'failed', reason: 'render-process-gone' })
+    expect(f.logs).toContainEqual(expect.objectContaining({
+      event: 'load-failed',
+      fields: expect.objectContaining({ stage: 'render-process-gone', reason: expect.stringContaining('crashed') })
+    }))
+  })
+
+  it('getTitle 抛错不挂住 opening：降级标题并正常开窗', async () => {
+    const f = setup({ getTitle: async () => { throw new Error('settings read failed') } })
+    await expect(f.controller.open()).resolves.toMatchObject({ status: 'open' })
+    expect(f.createdInputs[0]!.title).toBe('')
+    expect(f.logs).toContainEqual(expect.objectContaining({
+      event: 'load-degraded',
+      fields: expect.objectContaining({ stage: 'title' })
+    }))
+  })
+
+  it('clearLoopbackCookies 挂住按短步骤超时降级，load 照常完成', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = setup({
+        stepTimeoutMs: 20,
+        clearLoopbackCookies: () => new Promise<number>(() => undefined)
+      })
+      const pending = f.controller.open()
+      await vi.advanceTimersByTimeAsync(20)
+      await expect(pending).resolves.toMatchObject({ status: 'open' })
+      expect(f.logs).toContainEqual(expect.objectContaining({
+        event: 'load-degraded',
+        fields: expect.objectContaining({ stage: 'clear-cookies' })
+      }))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('retry 会重启进程再开窗；dispose 后拒绝再开', async () => {
