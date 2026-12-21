@@ -1,5 +1,4 @@
 import { syncInUseModelPatrolSchedule } from '../../../ai/providers/registerInUseModelPatrolJob'
-import { ProductAgentToolHandlerRegistration } from '../../../ai/product-tools/productAgentToolBootstrapContracts'
 import { ProductAgentToolRegistry } from '../../../ai/product-tools'
 import { setProductMcpToolSource } from '../mcp/productMcpTools'
 import type { createPlatformCore } from './platformCore'
@@ -20,9 +19,6 @@ export function createAgentRuntime(ports: AgentRuntimePorts) {
   const { core } = ports
   const { providerStore } = core
   const productAgentToolRegistry = new ProductAgentToolRegistry()
-  function registerProductAgentToolHandler(registration: ProductAgentToolHandlerRegistration): void {
-    productAgentToolRegistry.registerHandler(registration)
-  }
   // 旁路的 MCP 暴露：工具清单从这张产品工具表长出来（产品加一个只读能力，那边自动多一个工具）。
   // 这里只给取数函数，不在装配期取——旁路是懒启动的，取数发生在用户真的点开那一页时。
   setProductMcpToolSource(() => productAgentToolRegistry.listResolvedRegistrations())
@@ -40,7 +36,6 @@ export function createAgentRuntime(ports: AgentRuntimePorts) {
   }
 
   return {
-    registerProductAgentToolHandler,
     syncInUseModelPatrolScheduleFromState,
     productAgentToolRegistry
   }

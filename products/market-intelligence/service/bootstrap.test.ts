@@ -137,7 +137,7 @@ describe('market-intelligence product bootstrap', () => {
     resetTempDir()
     const searchWeb = vi.fn(async () => ({ results: [] }))
     bootServices({ register: vi.fn(), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      registerProductCache: vi.fn(), platformFetch: vi.fn(),
       searchWeb, getTimeZone: () => 'Asia/Shanghai' })
     try {
       expect(getModulePlatformHooks()?.searchWeb).toBe(searchWeb)
@@ -145,7 +145,7 @@ describe('market-intelligence product bootstrap', () => {
 
     resetTempDir()
     bootServices({ register: vi.fn(), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      registerProductCache: vi.fn(), platformFetch: vi.fn(),
       getTimeZone: () => 'Asia/Shanghai' })
     try {
       // 没给就不带这个键（不要写 undefined 键）。
@@ -157,7 +157,7 @@ describe('market-intelligence product bootstrap', () => {
     const fetch = vi.fn()
     const methods: string[] = []
     bootServices({ register: (_id, method) => methods.push(method), jobRuntime: createJobRuntime(),
-      eventBusRuntime: createEventBusRuntime(), registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch })
+      eventBusRuntime: createEventBusRuntime(), registerProductCache: vi.fn(), platformFetch: fetch })
     // 两条方法由 event-watch 能力运行时自注册（manifest 声明仍在）；产品 bootstrap 不再注册它们。
     expect(methods).not.toContain(marketCalendarPublicPolicy.methods.refresh)
     expect(methods).not.toContain(marketCalendarPublicPolicy.methods.query)
@@ -182,7 +182,6 @@ describe('market-intelligence product bootstrap', () => {
       register: (_productId, method) => registeredMethods.push(method),
       jobRuntime: createJobRuntime(),
       eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(),
       registerProductCache: vi.fn(),
       platformFetch: fetch
     })
@@ -195,7 +194,7 @@ describe('market-intelligence product bootstrap', () => {
   it('prepares the sealed BLS refresh route without invoking injected fetch at startup', () => {
     const fetch = vi.fn()
     const registeredMethods: string[] = []
-    bootServices({ register: (_id, method) => registeredMethods.push(method), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(), registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch })
+    bootServices({ register: (_id, method) => registeredMethods.push(method), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(), registerProductCache: vi.fn(), platformFetch: fetch })
     expect(registeredMethods).not.toContain(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease)
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease)
     expect(fetch).not.toHaveBeenCalled()
@@ -210,7 +209,6 @@ describe('market-intelligence product bootstrap', () => {
       register: registry.register,
       jobRuntime: createJobRuntime(),
       eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(),
       registerProductCache: vi.fn(), secretVault: vault()
     })
 
@@ -229,7 +227,7 @@ describe('market-intelligence product bootstrap', () => {
       platformFetch: vi.fn(),
       register: (_productId, method) => registeredMethods.push(method),
       jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), secretVault: vault()
+      registerProductCache: vi.fn(), secretVault: vault()
     })
 
     // sentiment 的 IPC 已由统一端口 `configureSentimentRuntime` 自注册，产品 bootstrap 不再注册两条情绪通道。
@@ -254,7 +252,7 @@ describe('market-intelligence product bootstrap', () => {
     bootServices({
       register: (_productId, method) => registeredMethods.push(method),
       jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: fetch
+      registerProductCache: vi.fn(), platformFetch: fetch
     })
 
     expect(marketIntelligenceProductManifest.serviceRoutes.map(({ method }) => method)).toContain(
@@ -273,7 +271,6 @@ describe('market-intelligence product bootstrap', () => {
       register: vi.fn(),
       jobRuntime: createJobRuntime(),
       eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(),
       registerProductCache: vi.fn(), secretVault: vault(),
       registerProductDisposer
     })
@@ -291,7 +288,6 @@ describe('market-intelligence product bootstrap', () => {
       register: (_productId, method) => registeredMethods.push(method),
       jobRuntime: createJobRuntime(),
       eventBusRuntime: createEventBusRuntime(),
-      registerProductAgentToolHandler: vi.fn(),
       registerProductCache: vi.fn()
     })
 
@@ -364,7 +360,7 @@ describe('market-intelligence product bootstrap', () => {
 
   it('declares and registers the fixed Fed and BEA provider settings IPC methods', () => {
     const registeredMethods: string[] = []
-    bootServices({ register: (_productId, method) => registeredMethods.push(method), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(), registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), secretVault: vault(), platformFetch: vi.fn() })
+    bootServices({ register: (_productId, method) => registeredMethods.push(method), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(), registerProductCache: vi.fn(), secretVault: vault(), platformFetch: vi.fn() })
 
     expect(registeredMethods).not.toEqual(expect.arrayContaining([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderPageState,

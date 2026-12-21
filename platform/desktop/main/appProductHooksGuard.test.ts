@@ -28,7 +28,6 @@ describe('the host exposes exactly one extra read-only search entry', () => {
       'searchWeb: (request) => webSearchService.searchKeywords(request)',
       'fetchUrls: (request) => webSearchService.fetchUrls(request)',
       'askOtherBot: async (goal) => {',
-      'registerProductAgentToolHandler',
       'platformFetch: getPlatformFetch()'
     ]) {
       expect(`${source}\n${wiringSource}`, handler).toContain(handler)

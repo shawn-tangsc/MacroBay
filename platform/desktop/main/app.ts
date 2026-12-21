@@ -43,7 +43,6 @@ import { createElectronSecretVault } from '../../secrets'
 import { productKnownAgents, resolveDefaultAgentId, summarizeProductManifests, type ProductAgentToolRegistration, type ProductManifest } from '../../product-manifest'
 import { capabilityRegistry } from '@capabilities/generated/capabilityRegistry'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
-import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
 import type { AppSettingsPatch, NetworkSettings } from '../../settings/schema/appSettings'
 import { createDefaultAppSettings } from '../../settings/schema/appSettings'
 import { createSettingsStore, type SettingsCommittedListener } from '../../settings/store/settingsStore'
@@ -234,7 +233,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
   })
   const {
     productAgentToolRegistry,
-    registerProductAgentToolHandler,
     syncInUseModelPatrolScheduleFromState
   } = agentRuntime
 
@@ -424,7 +422,6 @@ export type DesktopAppBootstrapOptions = {
     onSettingsCommitted?: (listener: SettingsCommittedListener) => () => void
     platformFetch: typeof fetch
     secretVault: ReturnType<typeof createElectronSecretVault>
-    registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
     registerProductCache: ReturnType<typeof createProductCacheRegistrar>
     registerProductDisposer: ReturnType<typeof createProductServiceDisposerRegistry>['register']
   } & ProductHiddenWindowDeps & ProductAgentPlatformDeps) => void | Promise<void>
@@ -774,7 +771,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
               onSettingsCommitted: settingsStore.onCommitted,
               platformFetch: getPlatformFetch(),
               secretVault: providerSecretVault,
-              registerProductAgentToolHandler,
               registerProductCache,
               registerProductDisposer: productServiceDisposerRegistry.register,
               ...hiddenWindowDeps,

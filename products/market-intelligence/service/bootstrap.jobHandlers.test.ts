@@ -129,7 +129,6 @@ function bootAndCaptureHandlerIds(): readonly string[] {
     register: () => undefined,
     jobRuntime: spying,
     eventBusRuntime: createEventBusRuntime(),
-    registerProductAgentToolHandler: vi.fn(),
     registerProductCache: vi.fn(),
     platformFetch: vi.fn(async () => '{}' as never)
   })

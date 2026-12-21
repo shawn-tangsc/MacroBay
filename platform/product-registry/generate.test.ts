@@ -163,8 +163,6 @@ describe('product registry generator', () => {
 
       const productServicesSource = readFileSync(join(outputDir, 'productServices.ts'), 'utf8')
 
-      expect(productServicesSource).toContain('registerProductAgentToolHandler')
-      expect(productServicesSource).toContain('ProductAgentToolHandlerRegistration')
       expect(productServicesSource).toContain('registerProductCache')
       expect(productServicesSource).toContain('ProductCacheRegistrar')
       expect(productServicesSource).toContain('registerProductDisposer')

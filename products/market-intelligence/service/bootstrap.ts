@@ -4,7 +4,6 @@ import type { JobRuntime } from '@platform/jobs'
 import { getNotificationRuntime } from '@platform/notifications'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
@@ -47,7 +46,6 @@ export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 模型服务页「默认模型」只读投影（翻译偏好跟随其中的默认翻译模型）。 */
   /** Reader zone: schedule and day boundary follow it. */ getTimeZone: () => string
-  registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
   registerProductCache: ProductCacheRegistrar
   registerProductDisposer?: ProductServiceDisposerRegistrar
   secretVault?: SecretVault

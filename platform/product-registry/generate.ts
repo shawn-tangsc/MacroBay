@@ -351,7 +351,6 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import type { JobRuntime } from '@platform/jobs'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'
 import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'
@@ -375,7 +374,6 @@ export type ProductServiceDependencies = {
   log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   platformFetch: typeof fetch
   secretVault: SecretVault
-  registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
   registerProductCache: ProductCacheRegistrar
   registerProductDisposer: ProductServiceDisposerRegistrar
   isWebSearchProviderReady?: () => Promise<boolean>
