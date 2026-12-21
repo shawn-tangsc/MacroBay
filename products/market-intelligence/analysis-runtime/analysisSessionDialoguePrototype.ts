@@ -40,11 +40,18 @@ export { calendarEventQuestions, calendarEventQuestionSet } from '@capabilities/
  * - **稳定币快照没有百分比读数**（`projectCapital` 只投美元金额），所以不许自己换算成百分比；
  * - **ETF 是 T+1，稳定币是完整 UTC 日**，两条腿不同天时各自写「截至哪天」。
  */
+import {
+  capitalNarrativeSectionLabels,
+  capitalQuietNarrativeSectionLabels
+} from '@capabilities/funds-ledger/browser'
+
 export {
   capitalQuestions,
   capitalQuestionSet,
   capitalQuietQuestions,
-  capitalQuietQuestionSet
+  capitalQuietQuestionSet,
+  capitalNarrativeSectionLabels,
+  capitalQuietNarrativeSectionLabels
 } from '@capabilities/funds-ledger/browser'
 
 /** 每问的返回形状：前四问是人话，第五问是唯一的结构化一行。 */
@@ -73,27 +80,6 @@ export function failurePolicyOf(id: SessionOpenQuestionId): SessionAnswerFailure
 export const sessionNarrativeSectionLabels = Object.freeze({
   'zh-CN': Object.freeze({ previous: '过去 8 小时', expectation: '后面 8 小时预期', judgement: '原因', plan: '操作建议' }),
   'en-US': Object.freeze({ previous: 'Last 8 hours', expectation: 'Next 8 hours', judgement: 'Why', plan: 'What to do' })
-})
-
-/**
- * 资金面那档的四个标题（2026-12-06）：**不沿用盘口那套**。
- *
- * 「过去 8 小时」对资金面没有意义——它是日粒度的存量与净流；套上盘口标题，读者会以为在讲
- * 价格走势。四个标题各自对应一问（或两问）的语义，顺序与 `capitalProfile.narrative` 一致。
- */
-export const capitalNarrativeSectionLabels = Object.freeze({
-  'zh-CN': Object.freeze({ previous: '钱在往哪走', judgement: '是持续还是一次性', expectation: '背离与接下来', plan: '怎么做' }),
-  'en-US': Object.freeze({ previous: 'Where the money is going', judgement: 'Persistent or one-off', expectation: 'Divergence and what to watch', plan: 'What to do' })
-})
-
-/**
- * 资金面**平静日短版**的两个标题（用户 2026-12-08）：短版只有两段，用「是持续还是一次性」
- * 这种标题会留一个空段，读者会以为那段丢了。
- */
-export const capitalQuietNarrativeSectionLabels = Object.freeze({
-  // 四段（用户 2026-12-07 定，手动/自动一样）：结论 / 依据 / 判断 / 操作建议。
-  'zh-CN': Object.freeze({ previous: '结论', judgement: '论据', expectation: '判断', plan: '操作建议' }),
-  'en-US': Object.freeze({ previous: 'The call', judgement: 'Evidence', expectation: 'What is likely', plan: 'What to do' })
 })
 
 /**
