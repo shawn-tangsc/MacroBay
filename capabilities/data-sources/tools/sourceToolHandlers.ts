@@ -13,6 +13,7 @@ import {
   handleConfigureTranslation,
   type TranslationWriteHandlerDeps
 } from '../application/translationWriteHandlers'
+import { createDataSourcesWriteAudit } from '../application/sourceWriteAudit'
 import {
   configureIntelligenceSourceInputSchema,
   configureTranslationInputSchema,
@@ -25,19 +26,25 @@ import {
  * data-sources 四个 agent 工具的平台签名入口（manifest `entrypoints[].handler` 指向这里）。
  *
  * 产品旧的 `wrapProductToolHandler`（输入校验 → handler → 输出脱敏）与依赖注入一起迁到这里：
- * 装配处经 `configureDataSourcesRuntime` 绑一次端口；未绑定时 fail-closed 回具名错误，不静默空答。
+ * 装配处经 `configureDataSourcesServicePorts` 绑一次端口；未绑定时 fail-closed 回具名错误，不静默空答。
  */
 export type DataSourcesToolPorts = Readonly<{
   sourcesService?: SourceWriteServicePort
   translationService?: TranslationWriteHandlerDeps['translationService']
   retryItemAssessment?: (input: Readonly<{ itemId: string }>) => Promise<Readonly<Record<string, unknown>>>
   audit?: WriteAuditDeps
+  /** 统一端口里的产品数据目录；给了就由能力自己建变更日志（不再要装配注入 audit）。 */
+  dataDir?: string
 }>
 
 let boundPorts: DataSourcesToolPorts | undefined
+let boundAuditFromDataDir: WriteAuditDeps | undefined
 
 export function setDataSourcesToolPorts(ports: DataSourcesToolPorts | undefined): void {
   boundPorts = ports
+  boundAuditFromDataDir = ports?.audit === undefined && ports?.dataDir !== undefined
+    ? createDataSourcesWriteAudit(ports.dataDir)
+    : undefined
 }
 
 async function guarded(
@@ -61,7 +68,7 @@ async function guarded(
 function sourceWritePorts(ports: DataSourcesToolPorts | undefined) {
   const service = ports?.sourcesService
   const retryItemAssessment = ports?.retryItemAssessment
-  const audit = ports?.audit
+  const audit = ports?.audit ?? boundAuditFromDataDir
   if (service === undefined || retryItemAssessment === undefined || audit === undefined) {
     throw new ProductToolGuardError('handler-error', 'data-sources-tool-unconfigured')
   }
@@ -129,7 +136,7 @@ export async function handleConfigureTranslationTool(
   context: ToolCallContext
 ): Promise<unknown> {
   const translationService = boundPorts?.translationService
-  const audit = boundPorts?.audit
+  const audit = boundPorts?.audit ?? boundAuditFromDataDir
   if (translationService === undefined || audit === undefined) {
     throw new ProductToolGuardError('handler-error', 'data-sources-translation-tool-unconfigured')
   }

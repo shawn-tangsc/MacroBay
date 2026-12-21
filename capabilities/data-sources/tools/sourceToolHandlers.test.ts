@@ -1,3 +1,7 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ToolCallContext } from '@platform/ai/product-tools/capabilityTypes'
@@ -133,5 +137,39 @@ describe('data-sources tool handlers', () => {
       autoTranslateEnabled: true
     }, context)).resolves.toMatchObject({ state: 'saved' })
     expect(saveSettings).toHaveBeenCalledWith({ autoTranslateEnabled: true })
+  })
+
+  it('builds the audit change log from the unified ports dataDir when no audit port is injected', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'data-sources-audit-'))
+    try {
+      const setEnabled = vi.fn(async () => ({ state: 'saved' }))
+      setDataSourcesToolPorts({
+        dataDir,
+        sourcesService: {
+          listDefinitions: () => [{
+            sourceId: 'source-a',
+            displayName: 'Source A',
+            authMode: 'api-key',
+            sourceSpecificFields: ['apiKey']
+          }],
+          listProfiles: async () => [await profile()],
+          saveProfile: vi.fn(),
+          setEnabled,
+          runNow: vi.fn(),
+          testConnection: vi.fn()
+        } as never,
+        retryItemAssessment: vi.fn()
+      })
+
+      await expect(handleConfigureIntelligenceSourceTool({
+        action: 'set-enabled',
+        sourceId: 'source-a',
+        enabled: true
+      }, context)).resolves.toMatchObject({ state: 'saved', sourceId: 'source-a', enabled: true })
+      expect(setEnabled).toHaveBeenCalledWith({ sourceId: 'source-a', enabled: true })
+      expect(existsSync(join(dataDir, 'agent-change-log.sqlite'))).toBe(true)
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true })
+    }
   })
 })
