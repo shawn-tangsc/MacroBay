@@ -5,14 +5,22 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   NotificationSubmitOutcome, NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationSubmitContracts'
-import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../application/sourceServices'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { configureSourceRegistry, createConfiguredProviderRegistry, createSourceCatalog, currentSourceRegistry } from '@capabilities/data-sources/browser'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createMacroMarketRuntime, type MacroMarketRuntime } from '@capabilities/market-watch'
 import { createMacroMarketSnapshotQuery } from '@capabilities/market-watch'
 import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { realMarketApiPolicy } from '@capabilities/market-watch'
 import { realMarketApiCandleResponse, realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
+
+configureSourceRegistry({ sourceCatalogEntries, providerSourceItems })
+const sourceCatalogReader = createSourceCatalog(currentSourceRegistry().sourceCatalogEntries)
+const sourceItemReader = {
+  get: (sourceId: string) => createConfiguredProviderRegistry().allSources().find(source => source.sourceId === sourceId),
+  all: () => createConfiguredProviderRegistry().allSources()
+}
 
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
@@ -68,7 +76,7 @@ async function compose(routes: Routes = {}, options: Readonly<{
       text: async () => JSON.stringify(route?.body ?? instrumentBody(target))
     }
   }) as unknown as typeof fetch
-  const profileStore = createSourceProfileStore(createInMemoryProfileStorage())
+  const profileStore = createSourceProfileStore(createInMemoryProfileStorage(), sourceCatalogReader, sourceItemReader)
   const credentialStore = createIntelligenceCredentialStore(createInMemoryIntelligenceCredentialStorage())
   const macro: MacroMarketRuntime = createMacroMarketRuntime({
     jobRuntime: {
