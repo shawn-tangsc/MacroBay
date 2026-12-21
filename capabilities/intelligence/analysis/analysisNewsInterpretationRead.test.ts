@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, AnalysisSummary, EventGroup } from '@capabilities/briefing/browser'
-import { createNewsInterpretationReader } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { createSourceCatalog } from '@capabilities/data-sources/browser'
+import { sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
+
+const catalog = createSourceCatalog(sourceCatalogEntries)
 
 /**
  * 「AI 解读」的只读判读（R37 §9.2/§9.3）。
@@ -51,7 +54,7 @@ const summary = { id: 'mi-as-1', analysisRunId: 'mi-ar-1', eventGroupId: group.i
 function reader(overrides: Readonly<{ run?: AnalysisRun; summary?: AnalysisSummary | undefined }> = {}) {
   return createNewsInterpretationReader({
     // 预计算在这条用例里不参与：链路上读不到上下文会让当前指纹为 null，判读逻辑仍可验。
-    catalog: productSourceCatalogReader,
+    catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
     pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
     repository: {
@@ -109,7 +112,7 @@ describe('只读判读：哪条解读、能不能读', () => {
   it('names the step that stopped the fingerprint, instead of leaving it unexplained', async () => {
     // 确定性的一种「建不出」：这组找不到。原因必须是那个**具名码**，不是一句兜底。
     const noGroup = createNewsInterpretationReader({
-      catalog: productSourceCatalogReader,
+      catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
       repository: {
@@ -149,7 +152,7 @@ describe('只读判读：哪条解读、能不能读', () => {
   it('gives every null fingerprint a non-empty reason (no silent exit)', async () => {
     // 逐条枚举出口：随便删掉哪一条的 reason 赋值，这一组就红。
     const noVerdict = createNewsInterpretationReader({
-      catalog: productSourceCatalogReader,
+      catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
       repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary } as never,
@@ -165,7 +168,7 @@ describe('只读判读：哪条解读、能不能读', () => {
     expect(notFound.currentEvidenceFingerprintReason?.length).toBeGreaterThan(0)
 
     const missingGroup = createNewsInterpretationReader({
-      catalog: productSourceCatalogReader,
+      catalog: catalog,
       prepareSnapshot: async () => ({ state: 'unavailable' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing' }),
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
       repository: { listEventGroups: () => [], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary } as never,
