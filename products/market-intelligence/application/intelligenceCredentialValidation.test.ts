@@ -1,10 +1,12 @@
-import './dataSourcePortBindings'
 import { describe, expect, it, vi } from 'vitest'
 
 import { httpRequest, type HttpClientResponse } from '@platform/jobs/transport/httpClient'
 
 import { validateIntelligenceCredential as validateIntelligenceCredentialBase } from '@capabilities/data-sources'
-import { productSourceCatalogReader } from './sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
+import { installMacroResearchDataSourcePorts } from '@capabilities/macro-research'
+
+installMacroResearchDataSourcePorts()
 
 // The application injects the platform's proxy-aware fetch at startup. Tests never reach the
 // network, so a stub stands in for it — the point is that the module boundary stays real and no

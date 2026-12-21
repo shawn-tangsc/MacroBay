@@ -1,10 +1,11 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore } = sourceServices
 import { createJobRuntime } from '@platform/jobs'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 
 /**

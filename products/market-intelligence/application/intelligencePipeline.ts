@@ -54,8 +54,7 @@ import {
 } from '@capabilities/data-sources'
 import { getIntelligenceAdapter } from '@capabilities/intelligence'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader, sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
 
 export type { IntelligencePipelineHealth } from '@capabilities/data-sources'
 export type { SourceCollectionCounts, SourceCollectionResult } from '@capabilities/data-sources'

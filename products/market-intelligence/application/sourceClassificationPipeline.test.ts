@@ -1,3 +1,7 @@
+import { installDataSourcePortBindingsForTests } from '../../../tools/test-setup/installDataSourcePortBindings'
+installDataSourcePortBindingsForTests()
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore } = sourceServices
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -5,7 +9,6 @@ import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import { parseProcessingLabels } from '@capabilities/intelligence'
 
 describe('source classification pipeline', () => {

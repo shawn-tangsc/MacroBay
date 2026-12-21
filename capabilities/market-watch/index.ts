@@ -15,6 +15,7 @@ export {
 } from './agents/roles'
 
 export { parseBinanceSpotMarketPayload } from './sources/binanceSpotMarketParser'
+export { installMarketWatchDataSourcePorts } from './dataSourcePorts'
 export {
   normalizeCoingeckoUpdatedAt,
   parseCoingeckoGlobalPayload

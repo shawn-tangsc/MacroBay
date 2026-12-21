@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
-import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader, sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
 
 describe('source profile store calendar feeds', () => {
   it('persists an official calendar switch even though it has no collector definition', async () => {

@@ -1,13 +1,11 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore, createDefaultSourceProfile } = sourceServices
 import { describe, expect, it } from 'vitest'
 
 import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
-import { createDefaultSourceProfile } from './sourceServices'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-
 describe('intelligenceSourceCoverage', () => {
   it('marks planned and fixture-only sources without treating them as fresh live coverage', () => {
     const profileStore = createSourceProfileStore(createInMemoryProfileStorage())

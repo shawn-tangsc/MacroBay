@@ -27,7 +27,7 @@ vi.mock('@capabilities/funds-ledger', async (importOriginal) => {
 import { createJobRuntime } from '@platform/jobs'
 import { net } from 'electron'
 
-import {allSources } from '../../application/providerRegistry'
+import { allSources } from '@capabilities/data-sources/browser'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'
 import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'

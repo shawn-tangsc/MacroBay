@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {allSources, getSource } from '../../../application/providerRegistry'
+import { allSources, getSource } from '@capabilities/data-sources/browser'
 import { resolveFactSource } from '@capabilities/briefing/browser'
 import { DASHBOARD_SOURCE_MODULES } from './dashboardSourceModules'
 

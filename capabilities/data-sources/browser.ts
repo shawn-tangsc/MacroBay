@@ -57,6 +57,17 @@ export {
 export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'
 export { createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
 export { createConfiguredProviderRegistry } from './application/providerRegistry'
+export {
+  allSources,
+  configuredProviderRegistry,
+  configuredSourceProjectionInput,
+  getAgent,
+  getPanel,
+  getProvider,
+  getSource,
+  sourceCatalogReader,
+  sourceItemReader
+} from './application/configuredSources'
 export { agentRegistry, activationGroupSourceViolations, panelRegistry } from './application/activationRegistry'
 export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'
 export type { CapabilitySourceEntry, CapabilitySourceParserRef } from './schema/sourceEntry'

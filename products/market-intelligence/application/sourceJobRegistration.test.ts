@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { projectJobRegistration, sourceJobIds } from './sourceJobRegistration'
+import { projectJobRegistration, sourceJobIds } from '@capabilities/data-sources'
 
 const source = (sourceId: string, kind = 'official-calendar', collection = 'provider') => ({ sourceId, kind, collection })
 

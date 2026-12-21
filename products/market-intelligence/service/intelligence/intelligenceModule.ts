@@ -1,3 +1,5 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore } = sourceServices
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 
@@ -19,15 +21,13 @@ import { createMarketIntelligencePublicQueryService } from '../../public-query/p
 import { createIntelligenceTranslationService } from '@capabilities/data-sources'
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../../application/sourceServices'
 import {
   createNewsSentimentSettingsStore, createNewsSentimentSqliteStore, createNewsSentimentEnrichmentService,
   sanitizeIntelligenceText, createNewsSentimentScoringService, createNewsSentimentQuery
 } from '@capabilities/intelligence'
-import { allSources } from '../../application/providerRegistry'
-import { sourceJobIds } from '../../application/sourceJobRegistration'
+import { allSources } from '@capabilities/data-sources/browser'
+import { sourceJobIds } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../../application/sourceRegistryConfiguration.ts'
 import { decideSourceIssueWithMacroFreshness as decideSourceIssue } from '@capabilities/macro-research'
 import { silenceWindowFor } from '@capabilities/data-sources'
 import { createDailyBriefingService, createDailyBriefReadinessFor, type DailyBriefingService } from '@capabilities/briefing'

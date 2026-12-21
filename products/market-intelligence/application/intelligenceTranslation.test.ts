@@ -13,8 +13,6 @@ import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 import type { IntelligenceItem } from '@capabilities/intelligence'
 import { sanitizeIntelligenceText } from '@capabilities/intelligence'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-
 const sampleItem = (): IntelligenceItem => ({
   itemId: 'item-1',
   primaryRawRecordId: 'raw-1',

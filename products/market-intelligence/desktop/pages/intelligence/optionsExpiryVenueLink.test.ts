@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {providerDefinitions } from '../../../application/providerRegistry'
+import { configuredProviderRegistry } from '@capabilities/data-sources/browser'
 import { deribitOptionsUrl, optionsExpiryVenueCurrencies } from '@capabilities/event-watch/ui'
 
 /**
@@ -12,6 +12,7 @@ import { deribitOptionsUrl, optionsExpiryVenueCurrencies } from '@capabilities/e
  *    `?expiry=` 是拼出来的）：地址里不许出现查询串；
  * 3. 币种落在闭集 `BTC` / `ETH`。
  */
+const providerDefinitions = configuredProviderRegistry().providerDefinitions
 const deribitWebsite = providerDefinitions.find((provider) => provider.providerId === 'deribit')?.website
 
 describe('the Deribit options address is built in one place', () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {auditSourceRegistries, reportSourceSiteUsage, type RegistryAuditInput } from '@capabilities/data-sources'
-import {allSources, providerRegistry } from './providerRegistry'
+import { allSources, configuredProviderRegistry } from '@capabilities/data-sources/browser'
 import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-
 import { calendarFeedRegistry } from '@capabilities/event-watch'
+
+const providerRegistry = configuredProviderRegistry().providerRegistry
 
 /**
  * 三表交叉审计（设计 §3.4.1）：审计函数在 data-sources 里是参数化的，不认识任何能力包；

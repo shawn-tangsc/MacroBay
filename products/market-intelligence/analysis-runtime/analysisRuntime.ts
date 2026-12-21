@@ -14,7 +14,7 @@ import {
 } from '@capabilities/briefing/browser'
 import { analysisInvocationPolicy as marketAnalysisInvocationPolicy } from '@platform/ai/analysis-run/run/invocationPolicy'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { defaultPushDiagnostic } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { withFearGreedWork } from '@capabilities/sentiment'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'

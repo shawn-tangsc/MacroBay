@@ -2,7 +2,8 @@ import type { IntelligenceCollectionOwner } from '../schema/intelligenceSource'
 import { agentRegistry, panelRegistry } from './activationRegistry'
 import { createConfiguredProviderRegistry, type ProviderRegistry } from './providerRegistry'
 import {
-  EMPTY_SOURCE_JOB_OWNERSHIP,
+  DEFAULT_SOURCE_JOB_OWNERSHIP,
+  configureSourceJobOwnership,
   projectJobRegistration as projectJobRegistrationBase,
   sourceJobIds as sourceJobIdsBase,
   type JobAwareSource,
@@ -110,7 +111,8 @@ export function configureDataSourcesRuntime(ports: DataSourcesRuntimePorts | und
     projectionInput: () => projectionInput(),
     providerOf: providerRegistry.getProvider
   })
-  const sourceJobOwnership = ports.sourceJobOwnership ?? EMPTY_SOURCE_JOB_OWNERSHIP
+  const sourceJobOwnership = ports.sourceJobOwnership ?? DEFAULT_SOURCE_JOB_OWNERSHIP
+  configureSourceJobOwnership(sourceJobOwnership)
   configuredRuntime = Object.freeze({
     productId: ports.productId,
     providerRegistry,

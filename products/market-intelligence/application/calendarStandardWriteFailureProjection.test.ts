@@ -1,7 +1,8 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { settingsView } = sourceServices
 import { describe, expect, it } from 'vitest'
 
 import { readStandardWriteFailures, writeFailureStateOf } from '@capabilities/event-watch'
-import { settingsView } from './sourceServices'
 
 /**
  * 整页口径的五条（用户 2026-11-19 派）：写入层 → 设置页视图。

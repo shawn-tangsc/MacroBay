@@ -1,3 +1,5 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore, createDefaultSourceProfile } = sourceServices
 import { describe, expect, it, vi } from 'vitest'
 
 
@@ -5,10 +7,7 @@ import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
-import { createDefaultSourceProfile } from './sourceServices'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 

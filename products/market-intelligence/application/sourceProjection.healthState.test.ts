@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {isFailingHealthState, providerHealthMarker, providerHealthState, sourceHealthMarker, sourceHealthState, type SourceHealthState } from '@capabilities/data-sources'
 import {panelView as panelViewBase } from '@capabilities/data-sources'
-import { productSourceProjectionInput } from './sourceProjectionInput'
+import { configuredSourceProjectionInput as productSourceProjectionInput } from '@capabilities/data-sources/browser'
 
 /**
  * 五态只在这一处派生（C6，2026-11-10）。三条要钉的事：

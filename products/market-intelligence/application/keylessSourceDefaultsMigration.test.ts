@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import {createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
-import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader, sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
 import {KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER, KEYLESS_SOURCES_ENABLED_MARKER } from '@capabilities/data-sources'
 import {disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase, migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase } from '@capabilities/data-sources'
 

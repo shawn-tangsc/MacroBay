@@ -1,3 +1,5 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createDefaultSourceProfile, createSourceProfileStore } = sourceServices
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -7,10 +9,7 @@ import {
 } from '@capabilities/intelligence'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import type { IntelligenceSentimentAggregateRow } from '@capabilities/intelligence'
 
 const productSourceCatalog = {

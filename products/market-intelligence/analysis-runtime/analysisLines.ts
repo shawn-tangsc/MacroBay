@@ -28,7 +28,7 @@ import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significa
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '@capabilities/briefing'
 import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 
 const newsAnalysisLine = createNewsAnalysisLine({
   catalog: productSourceCatalogReader,

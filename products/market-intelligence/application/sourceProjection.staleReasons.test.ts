@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import {allSources } from './providerRegistry'
+import { allSources } from '@capabilities/data-sources/browser'
 import {settingsView as settingsViewBase } from '@capabilities/data-sources'
-import { productSourceProjectionInput } from './sourceProjectionInput'
+import { configuredSourceProjectionInput as productSourceProjectionInput } from '@capabilities/data-sources/browser'
 
 /**
  * 采集**产出**状态在来源投影里的位置（2026-11-21 新闻静默事故）。

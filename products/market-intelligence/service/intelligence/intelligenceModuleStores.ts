@@ -1,18 +1,17 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createIntelligenceFetchText, executeIntelligenceFetchTarget, createSourceProfileStore } = sourceServices
 import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createIntelligenceFetchText } from '../../application/sourceServices'
-import { executeIntelligenceFetchTarget } from '../../application/sourceServices'
 import { createIntelligencePipeline } from '../../application/intelligencePipeline'
 import { createSourceIssueWiring } from '@capabilities/data-sources'
 import { createIntelligenceEventPublisher } from '@capabilities/intelligence'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import {createProfileJsonStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../../application/sourceServices'
-import { productSourceCatalogReader } from '../../application/sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { DEFAULT_SOURCE_FRESHNESS_MS, resolveMacroFreshnessWindowMs } from '@capabilities/macro-research'
 import {createIntelligenceCredentialJsonStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipelineJsonStorage, readIntelligencePipelineSnapshotSync } from '@capabilities/intelligence'
@@ -24,6 +23,32 @@ import { createMacroMarketStore, macroMarketStoragePolicy } from '@capabilities/
 import { createMacroMarketMetricWindowSink } from '@capabilities/macro-research'
 import {createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
 import {contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
+import { configureDataSourcesRuntime } from '@capabilities/data-sources'
+import { providerSourceItems, sourceCatalogEntries } from '@capabilities/generated/sourceRegistry'
+import { installDerivativesDataSourcePorts } from '@capabilities/derivatives'
+import { calendarOfficialFeedsProjectionPort, installLegacyCalendarPorts } from '@capabilities/event-watch'
+import { installFundsLedgerDataSourcePorts } from '@capabilities/funds-ledger'
+import { installMacroResearchDataSourcePorts } from '@capabilities/macro-research'
+import { installMarketWatchDataSourcePorts } from '@capabilities/market-watch'
+import { installSentimentDataSourcePorts } from '@capabilities/sentiment'
+
+/**
+ * 数据源底座运行时装配（原 `application/providerRegistry` / `sourceRegistryConfiguration` /
+ * `sourceRegistryPorts` / `sourceProjectionInput` / `sourceServices` / `dataSourcePortBindings` /
+ * `sourceJobRegistration` 七件产品壳的调用点）：生成的源注册表与日历端口在这里显式注入能力公开入口，
+ * 各能力自带采集端口绑定随后装好。平台自动装配接管后这一块随平台装配迁走。
+ */
+configureDataSourcesRuntime({
+  productId: 'market-intelligence',
+  sourceRegistry: { sourceCatalogEntries, providerSourceItems },
+  calendarOfficialFeeds: calendarOfficialFeedsProjectionPort()
+})
+installDerivativesDataSourcePorts()
+installFundsLedgerDataSourcePorts()
+installMacroResearchDataSourcePorts()
+installMarketWatchDataSourcePorts()
+installSentimentDataSourcePorts()
+installLegacyCalendarPorts()
 
 /**
  * `intelligenceModule` 的本地存储与采集底座（拆分 M2，2026-11-15，**只搬不改**）。

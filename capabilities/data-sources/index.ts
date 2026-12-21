@@ -233,6 +233,17 @@ export {
 } from './application/sourceCatalogApplicability'
 export { createSourceCatalogEntryFactory } from './application/sourceCatalogEntryFactory'
 export { createConfiguredProviderRegistry, createProviderRegistry, type ProviderRegistry, type ProviderRegistryInput } from './application/providerRegistry'
+export {
+  allSources,
+  configuredProviderRegistry,
+  configuredSourceProjectionInput,
+  getAgent,
+  getPanel,
+  getProvider,
+  getSource,
+  sourceCatalogReader,
+  sourceItemReader
+} from './application/configuredSources'
 export { createSourceRegistryReaders, type SourceRegistryReaders } from './application/sourceRegistryPorts'
 export { configureSourceServices, registerSourceServiceDefaults, requireSourceServiceDefaults, sourceServices, type SourceServiceDefaults } from './application/sourceServices'
 export * from './contracts/jobIds'

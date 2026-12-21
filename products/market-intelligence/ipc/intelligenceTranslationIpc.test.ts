@@ -13,7 +13,6 @@ import { resetIntelligenceModuleForTests } from '../service/intelligence/intelli
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '@capabilities/data-sources'
 import { sanitizeIntelligenceText } from '@capabilities/intelligence'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
 describe('intelligenceTranslation IPC', () => {
   it('returns safe settings without raw prompt payloads or secrets', async () => {
     const { service, jobRuntime, moduleUnderTest } = createTranslationModule()

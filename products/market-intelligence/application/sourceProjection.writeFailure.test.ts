@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import {allSources } from './providerRegistry'
+import { allSources } from '@capabilities/data-sources/browser'
 import {settingsView as settingsViewBase } from '@capabilities/data-sources'
-import { productSourceProjectionInput } from './sourceProjectionInput'
+import { configuredSourceProjectionInput as productSourceProjectionInput } from '@capabilities/data-sources/browser'
 
 /**
  * 标准表**写库失败**在投影里的位置（用户 2026-11-19 定，`f817070` 提供数据）：

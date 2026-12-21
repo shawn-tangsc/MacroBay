@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {providerRegistry } from './providerRegistry'
+import { configuredProviderRegistry } from '@capabilities/data-sources/browser'
 
 /**
  * 加源规范：**要密钥的源必须填官网**（用户 2026-11-13）。
@@ -11,6 +11,8 @@ import {providerRegistry } from './providerRegistry'
  * 下面这份名单是**历史欠账**（不是白名单）：修好一个就把它从这里删掉，删掉不会让这条失败。
  * 只许变小、不许变大——新增一个缺官网的源，等于把欠账变成规范。
  */
+const providerRegistry = configuredProviderRegistry().providerRegistry
+
 const KNOWN_MISSING_WEBSITE = [
   'coinmarketcal',
   'cryptopanic',

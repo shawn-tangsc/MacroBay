@@ -4,8 +4,8 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 
-import {allSources } from '../../application/providerRegistry'
-import { projectJobRegistration } from '../../application/sourceJobRegistration'
+import { allSources } from '@capabilities/data-sources/browser'
+import { projectJobRegistration } from '@capabilities/data-sources'
 import {
   type EtfFlowHistoryRow, cryptoEtfSourcePolicy, etfMergePrecedence, readMergedEtfRows, tagEtfSourceRows,
   createEtfCurrentStateRefreshService,

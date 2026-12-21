@@ -5,6 +5,8 @@
  * 由拥有它们的包经 `SourceJobOwnership` 注入；默认的通用采集 id 由本模块按源派生。
  * 状态**只认 `listSchedules()` 的实结果**，不从启用开关反推。
  */
+import { jobDefinitionIdOf } from '@platform/jobs/contracts/jobIds'
+
 import { sourceCollectJobDefinitionId } from '../contracts/jobIds'
 
 export type JobAwareSource = Readonly<{
@@ -28,6 +30,37 @@ export const EMPTY_SOURCE_JOB_OWNERSHIP: SourceJobOwnership = Object.freeze({
   additional: Object.freeze({})
 })
 
+/**
+ * 迁移期默认归属表（原产品 `application/sourceJobRegistration.ts` 的注入值）：
+ * 各源自有的作业定义 id 归拥有它们的包；等各能力 `jobs` 声明生成归属表后由装配注入替换。
+ */
+export const DEFAULT_SOURCE_JOB_OWNERSHIP: SourceJobOwnership = Object.freeze({
+  owned: Object.freeze({
+    'deribit-options': Object.freeze([jobDefinitionIdOf('market-intelligence', 'collect-option-skew')]),
+    'macro-calendar-narwhal-holidays': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalHolidays')}.automatic`])
+  }),
+  additional: Object.freeze({
+    'macro-calendar-narwhal-economic-data': Object.freeze([
+      `${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalCalendarTick')}.automatic`,
+      `${jobDefinitionIdOf('market-intelligence', 'refreshNarwhalCalendarSweep')}.automatic`
+    ]),
+    'macro-calendar-0xrouter-economic-data': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.automatic.economic-data`]),
+    'macro-calendar-0xrouter-financial-events': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.automatic.financial-events`]),
+    'macro-calendar-0xrouter-central-bank-activities': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'refreshMarketCalendar')}.automatic.central-bank-activities`]),
+    'macro-calendar-bls': Object.freeze([`${jobDefinitionIdOf('market-intelligence', 'syncBlsScheduleAndValues')}.automatic`])
+  })
+})
+
+let activeOwnership: SourceJobOwnership = DEFAULT_SOURCE_JOB_OWNERSHIP
+
+export function configureSourceJobOwnership(ownership: SourceJobOwnership | undefined): void {
+  activeOwnership = ownership ?? DEFAULT_SOURCE_JOB_OWNERSHIP
+}
+
+export function configuredSourceJobOwnership(): SourceJobOwnership {
+  return activeOwnership
+}
+
 /** Sources whose automatic collection is owned by the job runtime. */
 export function needsSourceJob(source: JobAwareSource): boolean {
   return source.collection === 'adapter'
@@ -40,7 +73,10 @@ export function needsSourceJob(source: JobAwareSource): boolean {
  * The job definition ids that can own a source. The collect job is the default
  * for polling sources; calendar feeds and product-owned jobs come from the injected ownership.
  */
-export function sourceJobIds(source: JobAwareSource, ownership: SourceJobOwnership): readonly string[] {
+export function sourceJobIds(
+  source: JobAwareSource,
+  ownership: SourceJobOwnership = activeOwnership
+): readonly string[] {
   const owned = ownership.owned[source.sourceId]
   if (owned !== undefined) return owned
   return [
@@ -57,7 +93,7 @@ export function sourceJobIds(source: JobAwareSource, ownership: SourceJobOwnersh
 export function projectJobRegistration(
   sources: readonly JobAwareSource[],
   scheduledDefinitionIds: ReadonlySet<string>,
-  ownership: SourceJobOwnership
+  ownership: SourceJobOwnership = activeOwnership
 ): Readonly<Record<string, boolean>> {
   const result: Record<string, boolean> = {}
   for (const source of sources) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { settingsView as settingsViewBase } from '@capabilities/data-sources'
-import { productSourceProjectionInput } from './sourceProjectionInput'
+import { configuredSourceProjectionInput as productSourceProjectionInput } from '@capabilities/data-sources/browser'
 
 /**
  * 采集节奏归谁：官方日历源（`macro-calendar-fed` / `-bea` / `-bls`）在目录（`sourceCatalog`）里

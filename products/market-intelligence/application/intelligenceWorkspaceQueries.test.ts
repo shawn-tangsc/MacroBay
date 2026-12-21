@@ -1,3 +1,7 @@
+import { installDataSourcePortBindingsForTests } from '../../../tools/test-setup/installDataSourcePortBindings'
+installDataSourcePortBindingsForTests()
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore } = sourceServices
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -7,12 +11,9 @@ import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScop
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import { createIntelligenceWorkspaceQueries as createCapabilityWorkspaceQueries, type WorkspaceMatchContext } from '@capabilities/intelligence'
 import { buildSourceCoverageWithMacroFreshness as buildSourceCoverage } from '@capabilities/macro-research'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-
 const productSourceCatalog = {
   list: listIntelligenceSourceDefinitions,
   get: getIntelligenceSourceDefinition

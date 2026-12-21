@@ -19,6 +19,7 @@ export {
 } from './sources/cryptoEtfSourcePolicy'
 export { cryptoEtfRefreshSchedulePolicy } from './sources/cryptoEtfRefreshSchedule'
 export { parseDefillamaTvlPayload } from './sources/defillamaParser'
+export { installFundsLedgerDataSourcePorts } from './dataSourcePorts'
 export {
   parseCryptoEtfFundsResponse,
   type CryptoEtfFundsAudit,

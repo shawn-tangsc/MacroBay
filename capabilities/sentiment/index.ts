@@ -7,6 +7,7 @@
  * 设置界面在 `./settings/`，只经 `ui/index.ts` 转出，本入口不 import/export 它（G15″）。
  */
 export { parseAlternativeFearGreedPayload } from './sources/alternativeFearGreedParser'
+export { installSentimentDataSourcePorts } from './dataSourcePorts'
 
 export * from './analysis/fearGreedTriggerPolicy'
 export * from './analysis/fearGreedSignal'

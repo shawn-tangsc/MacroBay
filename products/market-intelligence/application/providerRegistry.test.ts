@@ -1,16 +1,15 @@
-import './dataSourcePortBindings'
 import { describe, expect, it } from 'vitest'
 
 import { activationGroupSourceViolations, type PanelId } from '@capabilities/data-sources'
-import {agentRegistry, allSources, getPanel, getProvider, getSource, panelRegistry, providerRegistry } from './providerRegistry'
+import {agentRegistry, allSources, configuredProviderRegistry, getPanel, getProvider, getSource, panelRegistry } from '@capabilities/data-sources/browser'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
-import { productSourceItemReader } from './sourceRegistryPorts'
-import { productSourceProjectionInput } from './sourceProjectionInput'
+import { sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
+import { configuredSourceProjectionInput as productSourceProjectionInput } from '@capabilities/data-sources/browser'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
 import {resolveSourceCapabilities as resolveSourceCapabilitiesBase } from '@capabilities/data-sources'
 import {agentView as agentViewBase, countAgentGroups as countAgentGroupsBase, panelView as panelViewBase, settingsView as settingsViewBase } from '@capabilities/data-sources'
 
+const providerRegistry = configuredProviderRegistry().providerRegistry
 const sources = allSources()
 
 function sourceIds(view: ReturnType<typeof settingsView>): string[] {

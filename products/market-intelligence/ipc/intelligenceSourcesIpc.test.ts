@@ -1,3 +1,5 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore, resolveRuntimeConfig } = sourceServices
 import { describe, expect, it, vi } from 'vitest'
 
 const platformFetch = vi.hoisted(() => vi.fn())
@@ -6,7 +8,6 @@ vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => plat
 import { createJobRuntime, createManagedWorkerRuntime } from '@platform/jobs'
 
 import {createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
-import { createSourceProfileStore } from '../application/sourceServices'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
@@ -14,9 +15,7 @@ import { createDefaultProfileForDefinition, createIntelligenceSourcesService } f
 import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '@capabilities/data-sources'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '@capabilities/market-watch'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
-import { resolveRuntimeConfig } from '../application/sourceServices'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
 import { realMarketApiPriceResponse } from '@capabilities/market-watch/browser'
 import type {IntelligenceSourceProfile } from '@capabilities/data-sources'
 

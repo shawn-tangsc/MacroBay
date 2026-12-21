@@ -1,13 +1,14 @@
+import { installDataSourcePortBindingsForTests } from '../../../tools/test-setup/installDataSourcePortBindings'
+installDataSourcePortBindingsForTests()
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore, createDefaultSourceProfile } = sourceServices
 import { describe, expect, it, vi } from 'vitest'
 
 import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
-import { createDefaultSourceProfile } from './sourceServices'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from '@capabilities/data-sources'

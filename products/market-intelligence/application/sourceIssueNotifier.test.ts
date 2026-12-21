@@ -21,8 +21,6 @@ import {
   decideSourceIssuesWithMacroFreshness as decideSourceIssues,
   resolveMacroFreshnessWindowMs
 } from '@capabilities/macro-research'
-import './sourceRegistryConfiguration.ts'
-
 function createSourceIssueNotifier(
   deps: Omit<Parameters<typeof createBaseSourceIssueNotifier>[0], 'productId' | 'resolveFreshnessWindowMs'>
 ) {

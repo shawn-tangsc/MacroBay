@@ -15,6 +15,7 @@ export {
 } from './agents/roles'
 
 export { parseBeaEconomicSeriesPayload } from './adapters/metricParsers/beaEconomicSeriesParser'
+export { installMacroResearchDataSourcePorts } from './dataSourcePorts'
 export { parseBlsEconomicSeriesPayload } from './adapters/metricParsers/blsEconomicSeriesParser'
 export {
   parseFredRatesLiquidityPayload,

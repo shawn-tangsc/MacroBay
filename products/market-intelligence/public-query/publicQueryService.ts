@@ -2,7 +2,6 @@ import type { OptionSkewStoreRead } from '@capabilities/sentiment'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources/browser'
-import '../application/sourceRegistryConfiguration.ts'
 import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { crossAssetNotWired, crossAssetRejected, crossAssetThrew, readCrossAssetFailure, recordCrossAssetFailure } from '@capabilities/market-watch'
 import { parseCrossAssetSnapshot, type CrossAssetRange, type CrossAssetSnapshot } from '@capabilities/market-watch/browser'

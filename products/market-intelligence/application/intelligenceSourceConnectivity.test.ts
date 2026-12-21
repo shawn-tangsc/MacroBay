@@ -1,4 +1,5 @@
-import './dataSourcePortBindings'
+import { sourceServices } from '@capabilities/data-sources'
+const { createDefaultSourceProfile, resolveAndValidateRuntimeConfig, createSourceProfileStore } = sourceServices
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -10,10 +11,7 @@ import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 import {macroAdapterConfigForSource } from '@capabilities/macro-research/browser'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import {createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore, defaultIntelligenceCredentialRef } from '@capabilities/data-sources'
 import type {IntelligenceSourceConfig } from '@capabilities/data-sources'
 

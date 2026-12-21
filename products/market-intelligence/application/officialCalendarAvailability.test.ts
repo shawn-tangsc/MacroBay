@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/event-watch'
-import {allSources } from './providerRegistry'
+import { allSources } from '@capabilities/data-sources/browser'
 import {panelView as panelViewBase } from '@capabilities/data-sources'
 import { calendarOfficialFeedsProjectionPort } from '@capabilities/event-watch'
-import { productSourceProjectionInput as baseProductSourceProjectionInput } from './sourceProjectionInput'
+import { configuredSourceProjectionInput as baseProductSourceProjectionInput } from '@capabilities/data-sources/browser'
 
 const productSourceProjectionInput = () => baseProductSourceProjectionInput(calendarOfficialFeedsProjectionPort())
 

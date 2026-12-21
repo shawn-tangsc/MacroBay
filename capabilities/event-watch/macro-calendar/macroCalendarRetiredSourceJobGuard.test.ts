@@ -40,8 +40,6 @@ describe('已下线源的作业定义不再被引用', () => {
    */
   const KNOWN_OFFENDERS = [
     'products/market-intelligence/service/bootstrap.ts: refreshNarwhalCalendarTick',
-    'products/market-intelligence/application/sourceJobRegistration.ts: refreshNarwhalCalendarTick',
-    'products/market-intelligence/application/sourceJobRegistration.ts: refreshNarwhalCalendarSweep',
     'capabilities/data-sources/audit/syncRunProjection.ts: refreshNarwhalCalendarTick',
     'capabilities/data-sources/audit/syncRunProjection.ts: refreshNarwhalCalendarSweep'
   ]

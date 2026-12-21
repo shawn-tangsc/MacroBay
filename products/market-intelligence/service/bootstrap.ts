@@ -70,7 +70,7 @@ import { createMacroEconomicCalendarQueryService } from '@capabilities/event-wat
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { createBtcDayCloseReader, OPTION_SKEW_COLLECT_JOB_ID, wireOptionSkew } from '@capabilities/sentiment'
-import {allSources } from '../application/providerRegistry'
+import { allSources } from '@capabilities/data-sources/browser'
 import { syncOfficialStandardRows } from '@capabilities/event-watch'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { eventTypeNameByCode, nameByMetricKey } from '@capabilities/event-watch/browser'

@@ -1,12 +1,13 @@
-import './dataSourcePortBindings'
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
 import {resolveMonitoredSymbols, resolveSafeDashboardSourceScheduleRule } from '@capabilities/data-sources'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
-import { productSourceItemReader } from './sourceRegistryPorts'
+import { sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
+import { installMacroResearchDataSourcePorts } from '@capabilities/macro-research'
 import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'
+
+installMacroResearchDataSourcePorts()
 
 describe('sourceRuntimeConfig', () => {
   it('resolves defaults when profile is missing', () => {

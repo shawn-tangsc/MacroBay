@@ -13,7 +13,7 @@ import type { WorkLogActorStatus, WorkLogAppendedEntry, WorkLogEntryInput } from
 import type { ZodiacActorKey } from '../catalogs/zodiacActorKeys'
 import { configureProductWorkLogDetailProjection, ensureProductAgentHallPorts } from '../service/intelligence/agent-hall/registerProductAgentHallPorts'
 import { newsAnalysisDetailOf } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { analysisModelVocabulary } from '../analysis-runtime/analysisModelVocabulary'
 import { triggerRuleNames } from '@capabilities/market-watch/browser'
 

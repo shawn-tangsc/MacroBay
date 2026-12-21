@@ -5,9 +5,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
 import {createDefaultSourceProfile as createDefaultSourceProfileBase } from '@capabilities/data-sources'
-import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader, sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
 import {createInMemoryProfileStorage, createProfileJsonStorage } from '@capabilities/data-sources'
 import {createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
 

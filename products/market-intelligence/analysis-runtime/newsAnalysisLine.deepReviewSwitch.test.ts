@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createNewsAnalysisLine, createNewsDeepReviewRecorder } from '@capabilities/intelligence'
 import { createNewsDeepReviewStore } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { sourceAgentIdOfRun } from './marketRuntimeLine'
 

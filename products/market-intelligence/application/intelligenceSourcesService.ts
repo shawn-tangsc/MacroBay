@@ -32,8 +32,7 @@ import { cryptoEtfSourcePolicy, probeCryptoEtfConnection } from '@capabilities/f
 
 import { getIntelligenceAdapter } from '@capabilities/intelligence'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
-import { projectJobRegistration } from './sourceJobRegistration'
-import './sourceServices'
+import { projectJobRegistration } from '@capabilities/data-sources'
 
 export type IntelligenceSourcesService = BaseService & Readonly<{
   /** 期权偏斜采集器的探针：`bootstrap` 在装配完采集运行时后绑定。 */

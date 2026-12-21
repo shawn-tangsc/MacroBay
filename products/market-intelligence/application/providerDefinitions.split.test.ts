@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { providerDefinitions } from './providerRegistry'
+import { configuredProviderRegistry } from '@capabilities/data-sources/browser'
 import {providerSites } from '@capabilities/data-sources'
 import { providerSourceItems } from '@capabilities/generated/sourceRegistry'
 
@@ -10,6 +10,7 @@ import { providerSourceItems } from '@capabilities/generated/sourceRegistry'
  * 拆分回归：`providerDefinitions` 是拆分前整表的规范 JSON 快照。
  * 2026-12-18 这把「站点表 + 源项清单」拆开后，拼回来的结果必须逐项相等。
  */
+const providerDefinitions = configuredProviderRegistry().providerDefinitions
 const PRE_SPLIT_CANONICAL_SHA256 = '1c33c9b3fdea44b8450ade25426506bf6d74dfe2c9d523c89310a27ad506d3c4'
 
 function canonical(value: unknown): unknown {

@@ -1,11 +1,11 @@
-import { productSourceCatalogReader, productSourceItemReader } from '../../application/sourceRegistryPorts'
+import { sourceServices } from '@capabilities/data-sources'
+const { disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } = sourceServices
+import { sourceCatalogReader as productSourceCatalogReader, sourceItemReader as productSourceItemReader } from '@capabilities/data-sources/browser'
 import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
 
 import { intelligenceRawRecordStartupRecoveryPolicy } from './intelligenceModuleContracts'
-import { disableMaintenanceOnlyKeylessSources } from '../../application/sourceServices'
-import { migrateKeylessSourceDefaults } from '../../application/sourceServices'
 import type { createIntelligenceSourcesService } from '../../application/intelligenceSourcesService'
 import type { MarketAnalysisRuntime } from '../../jobs/registerMarketAnalysisRuntime'
 import type { SourceProfileStore } from '@capabilities/data-sources'

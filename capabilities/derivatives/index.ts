@@ -5,6 +5,7 @@
  * 产品与平台只当数据读。运行时入口不含 `.tsx`/CSS；渲染层走 `./ui` 入口。
  */
 export { parseBinanceFundingRatePayload } from './sources/binanceFuturesPositioningParser'
+export { installDerivativesDataSourcePorts } from './dataSourcePorts'
 
 /* 包内文案的两语码表与纯查表（主进程/服务侧也可读；渲染层还有 `useDerivativesText()`）。 */
 export { derivativesText, derivativesTextKeys, resolveDerivativesText, formatDerivativesText, type DerivativesTextLanguage, type DerivativesTextTables } from './i18n/tables'

@@ -10,6 +10,14 @@ import { validateIntelligenceCredential as validateIntelligenceCredentialBase } 
 import { sourceDisplayNameFor as sourceDisplayNameForBase } from './sourceDisplayNames'
 import { createIntelligenceFetchText as createIntelligenceFetchTextBase, executeIntelligenceFetchTarget as executeIntelligenceFetchTargetBase } from '../adapters/intelligenceHttpFetch'
 import { resolveSourceCapabilities as resolveSourceCapabilitiesBase } from './sourceCapabilities'
+import {
+  configuredProviderRegistry,
+  sourceCatalogReader,
+  sourceItemReader
+} from './configuredSources'
+import { agentRegistry, panelRegistry } from './activationRegistry'
+import { listIntelligenceSourceDefinitions } from './sourceRegistry'
+import { buildSourceProjectionInput } from './sourceProjectionInput'
 
 /**
  * data-sources 通用服务的默认读口注册：目录/来源读口、投影输入与 provider 查找由产品/能力的
@@ -35,10 +43,29 @@ export function configureSourceServices(defaults: SourceServiceDefaults) {
 }
 
 export function requireSourceServiceDefaults(): SourceServiceDefaults {
-  if (currentDefaults === undefined) {
+  if (currentDefaults !== undefined) return currentDefaults
+  try {
+    const registry = configuredProviderRegistry()
+    const collectionOwnerBySourceId: Record<string, 'adapter' | 'product'> = {}
+    for (const definition of listIntelligenceSourceDefinitions()) {
+      collectionOwnerBySourceId[definition.sourceId] = definition.collectionOwner
+    }
+    currentDefaults = Object.freeze({
+      catalog: sourceCatalogReader,
+      sourceItems: sourceItemReader,
+      projectionInput: () => buildSourceProjectionInput({
+        providerRegistry: registry.providerRegistry,
+        sources: registry.allSources(),
+        collectionOwnerBySourceId,
+        agents: agentRegistry,
+        panels: panelRegistry
+      }),
+      providerOf: registry.getProvider
+    })
+    return currentDefaults
+  } catch {
     throw new Error('data-sources: source-service-defaults-not-registered')
   }
-  return currentDefaults
 }
 
 export function createDefaultSourceProfile(

@@ -9,7 +9,7 @@ import { createAnalysisRuntime } from './analysisRuntime'
 import { isCalendarFact } from '@capabilities/intelligence'
 import { selectNewsPromptFacts } from '@capabilities/intelligence'
 import { newsInterpretationRules, validateNewsInterpretation } from '@capabilities/intelligence'
-import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
+import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 
 /**
  * 离线端到端回放（Chief 2026-12-07 派工）。

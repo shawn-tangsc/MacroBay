@@ -1,3 +1,5 @@
+import { sourceServices } from '@capabilities/data-sources'
+const { createSourceProfileStore } = sourceServices
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -5,7 +7,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import { createIntelligenceReplayService } from '@capabilities/data-sources'
 
 describe('intelligenceReplayService', () => {

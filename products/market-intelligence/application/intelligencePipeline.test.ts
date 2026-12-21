@@ -1,3 +1,7 @@
+import { installDataSourcePortBindingsForTests } from '../../../tools/test-setup/installDataSourcePortBindings'
+installDataSourcePortBindingsForTests()
+import { sourceServices } from '@capabilities/data-sources'
+const { createDefaultSourceProfile, resolveAndValidateRuntimeConfig, createSourceProfileStore } = sourceServices
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,10 +16,7 @@ import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from './intelligencePipeline'
 import {createRawRecordStore } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources/browser'
-import './sourceRegistryConfiguration.ts'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './sourceServices'
 import { registerIntelligenceJobs } from '@capabilities/data-sources'
 import { createMarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { INTELLIGENCE_EVENT_TOPICS } from '@capabilities/intelligence/browser'

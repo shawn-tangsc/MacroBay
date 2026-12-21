@@ -33,7 +33,9 @@ export default {
     setupFiles: [
       resolve(__dirname, 'tools/test-setup/domFramePolyfill.ts'),
       // 临时目录闸门：生产路径必须由 platformCore 先探可写；测试环境统一打开（见该文件注释）。
-      resolve(__dirname, 'tools/test-setup/markTempDirectoryVerified.ts')
+      resolve(__dirname, 'tools/test-setup/markTempDirectoryVerified.ts'),
+      // 源注册表生成物 + 各能力采集端口绑定：测试环境与启动链注入同一份（各用例不再各自 import 生成物）。
+      resolve(__dirname, 'tools/test-setup/configureDataSourceRegistry.ts')
     ],
     // 保持 5 秒。把它抬到 15 秒等于关掉今天唯一暴露问题的那盏灯：AppShell 的模块 import 从
     // 2.91 秒涨到 7.63 秒，正是被 5 秒默认值撑出来的；抬到 15 秒之后，同样的增长会静默通过。
