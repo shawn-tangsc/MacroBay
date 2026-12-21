@@ -94,7 +94,8 @@ export const analysisConclusionPushPolicy = Object.freeze({
 export const conclusionPushBindings: ConclusionPushBindings = Object.freeze({
   eventTypeId: BRIEFING_NOTIFICATION_EVENT_IDS.analysisConclusion,
   triggerOriginOf: conclusionPushTriggerOriginOf,
-  readableNames: conclusionPushReadableNames,
+  /** `readableNames` 要合并各能力钩子词表：首次读取（调用期）才碰生成表，避免模块求值期循环依赖。 */
+  get readableNames() { return conclusionPushReadableNames() },
   triggerLineOf: conclusionPushTriggerLineOf,
   renderedCopy,
   badges: analysisConclusionPushBadges,

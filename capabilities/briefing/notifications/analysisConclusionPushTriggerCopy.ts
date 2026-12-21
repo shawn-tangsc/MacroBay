@@ -52,7 +52,13 @@ const valueNamesByKey: NamesByKey = (() => {
   return names
 })()
 
-/** 合并各能力钩子贡献的 `readableNames` 槽位（同步结果；异步实现不在同步推送路径里等）。 */
+/**
+ * 合并各能力钩子贡献的 `readableNames` 槽位（同步结果；异步实现不在同步推送路径里等）。
+ *
+ * 注意：这里**只能在第一次调用时**读生成物 `capabilityAnalysisHookContributions`，不能在模块求值期读。
+ * 生成物会 import 各能力 hooks，其中 macro-research hooks 又经统一运行时 import 本包入口；
+ * 模块求值期读会让这条环在生成物还没初始化时拿到 undefined（`...undefined` 报 not iterable）。
+ */
 function hookReadableNames(): AnalysisReadableNames {
   const merged: Record<string, Record<string, Record<string, string>>> = {}
   const context = {} as AnalysisRunContext
@@ -72,15 +78,19 @@ function hookReadableNames(): AnalysisReadableNames {
   return merged as AnalysisReadableNames
 }
 
-/** 能力 `readableNames` 形状的推送词表：`rule` 与 `value` 两类补齐钩子尚未提供的规则名/读数名。 */
-export const conclusionPushReadableNames: AnalysisReadableNames = (() => {
+let conclusionPushReadableNamesCache: AnalysisReadableNames | undefined
+
+/** 能力 `readableNames` 形状的推送词表：`rule` 与 `value` 两类补齐钩子尚未提供的规则名/读数名。首次取值时才读生成表。 */
+export function conclusionPushReadableNames(): AnalysisReadableNames {
+  if (conclusionPushReadableNamesCache !== undefined) return conclusionPushReadableNamesCache
   const fromHooks = hookReadableNames()
-  return Object.freeze({
+  conclusionPushReadableNamesCache = Object.freeze({
     ...fromHooks,
     rule: Object.freeze({ ...(fromHooks.rule ?? {}), ...ruleNamesByKey }),
     value: Object.freeze({ ...(fromHooks.value ?? {}), ...valueNamesByKey })
   })
-})()
+  return conclusionPushReadableNamesCache
+}
 
 const fallbackHookBase: AnalysisCapabilityHooks = {
   capabilityId: '',
@@ -92,17 +102,25 @@ const fallbackHookBase: AnalysisCapabilityHooks = {
   validateOutput: () => ({ ok: true, output: {} })
 }
 
-const hookRegistry = createAnalysisHookRegistry()
-for (const contribution of capabilityAnalysisHookContributions) {
-  const base = (contribution as AnalysisCapabilityHookContribution).base ?? fallbackHookBase
-  hookRegistry.register({
-    ...fallbackHookBase,
-    ...contribution.slots,
-    ...base,
-    capabilityId: contribution.capabilityId,
-    analysisKind: contribution.analysisKind,
-    analysisId: contribution.analysisId
-  })
+let hookRegistryCache: ReturnType<typeof createAnalysisHookRegistry> | undefined
+
+/** 首次解析来源时才建注册表并读生成表（理由同 `hookReadableNames`：模块求值期读会撞循环依赖）。 */
+function hookRegistry(): ReturnType<typeof createAnalysisHookRegistry> {
+  if (hookRegistryCache !== undefined) return hookRegistryCache
+  const registry = createAnalysisHookRegistry()
+  for (const contribution of capabilityAnalysisHookContributions) {
+    const base = (contribution as AnalysisCapabilityHookContribution).base ?? fallbackHookBase
+    registry.register({
+      ...fallbackHookBase,
+      ...contribution.slots,
+      ...base,
+      capabilityId: contribution.capabilityId,
+      analysisKind: contribution.analysisKind,
+      analysisId: contribution.analysisId
+    })
+  }
+  hookRegistryCache = registry
+  return registry
 }
 
 /**
@@ -114,7 +132,7 @@ export function conclusionPushTriggerOriginOf(
   input: Readonly<{ triggerKey: string; moduleId?: string | null }>
 ): Readonly<{ category: string }> | undefined {
   if (input.triggerKey.startsWith('signal.') && (input.moduleId === undefined || input.moduleId === null)) return undefined
-  const origin = hookRegistry.triggerOriginOf({ triggerKey: input.triggerKey, moduleId: input.moduleId ?? null })
+  const origin = hookRegistry().triggerOriginOf({ triggerKey: input.triggerKey, moduleId: input.moduleId ?? null })
   if (origin !== undefined) {
     // 能力钩子的市场状态类别词是分析档 id；推送标题沿用产品分类词 `marketStatus`。
     const category = origin.category === 'market-state' ? 'marketStatus' : origin.category
@@ -160,5 +178,5 @@ export function composePushTriggerSentence(input: Readonly<{
   revision?: Readonly<{ key: string; previous: number; current: number }>
   retry?: boolean
 }>): string | undefined {
-  return platformComposePushTriggerSentence(input, { readableNames: conclusionPushReadableNames })
+  return platformComposePushTriggerSentence(input, { readableNames: conclusionPushReadableNames() })
 }
