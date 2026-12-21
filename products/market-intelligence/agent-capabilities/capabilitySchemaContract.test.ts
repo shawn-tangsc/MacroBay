@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from './capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 import { validateCapabilityInput } from '@platform/ai/product-tools/strictInputGuard'
 
 /**
@@ -16,6 +16,8 @@ import { validateCapabilityInput } from '@platform/ai/product-tools/strictInputG
  * 2. 用 schema 声明的 `required` 拼一个最小合法入参，`validateCapabilityInput` 必须接受；
  * 3. `additionalProperties` 只能是 `false`（不许放宽成接受任意字段）。
  */
+const intelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
+
 type SchemaLike = Record<string, unknown>
 
 function minimalValueFor(schema: SchemaLike, key: string): unknown {

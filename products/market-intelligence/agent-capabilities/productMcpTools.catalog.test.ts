@@ -4,7 +4,7 @@ import { resolveProductMcpTools, setProductMcpToolSource } from '@platform/deskt
 import type { ProductAgentToolResolvedRegistration } from '@platform/ai/product-tools/productAgentToolSchemas'
 import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
 
-import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRegistrations'
 
 /**
@@ -16,6 +16,8 @@ import { toManifestRegistrations } from '@platform/ai/product-tools/toManifestRe
  * 用例本身不写任何工具名清单——它只比较「目录有几条只读」与「工具有几个」，
  * 所以任何人往 MCP 层手写第二份声明，这里不会红；但把目录删掉一条，工具一定少一条。
  */
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
+
 function resolvedFromCatalog(
   capabilities: readonly IntelligenceAgentCapability[]
 ): ProductAgentToolResolvedRegistration[] {

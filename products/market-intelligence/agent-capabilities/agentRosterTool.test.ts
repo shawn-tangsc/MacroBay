@@ -4,7 +4,9 @@ import { agentRoles, allAgentRoles } from '@products/market-intelligence/catalog
 import { rosterCapabilities } from '@platform/ai/product-tools/rosterCapability'
 import { toMcpReadTools } from '@platform/ai/product-tools/mcpReadTools'
 import { handleGetAgentRoster } from '@platform/agent-hall'
-import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
+
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
 
 const intelligenceAgentCapabilities = rosterCapabilities.map((capability) => ({
   ...capability,

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 
 /**
  * 旁路生成物与源的一致性（Chief 2026-12-11 第四条守卫）：
@@ -12,6 +12,8 @@ import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
  *
  * 生成入口：`pnpm generate:dsh-roles`（pretest / prebuild / predev 都会跑）。
  */
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
+
 type GeneratedCapability = { id: string; title: Record<string, string>; required: string[]; outputs: string[] }
 
 const propertyKeys = (schema: unknown): string[] => {

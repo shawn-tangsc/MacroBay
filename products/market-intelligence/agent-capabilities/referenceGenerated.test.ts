@@ -4,7 +4,9 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { renderReference } from '../../../scripts/agentCapabilityReference'
-import { allIntelligenceAgentCapabilities } from './capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
+
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
 
 /**
  * 守卫：**目录改了、生成物没更，就红。**

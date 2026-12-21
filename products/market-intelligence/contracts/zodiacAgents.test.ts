@@ -13,9 +13,11 @@ import { analysisModuleZodiac } from '@products/market-intelligence/catalogs/age
 import { marketIntelligenceAgents } from './productAgents'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../desktop/pages/intelligence/analysisPosterBadges'
-import { allIntelligenceAgentCapabilities as intelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 import { DSH_PRESETS } from '@platform/ai/agent/capabilities/roster'
 import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/capabilities/roster'
+
+const intelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
 
 /**
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。

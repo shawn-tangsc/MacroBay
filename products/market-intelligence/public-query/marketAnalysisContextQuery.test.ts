@@ -4,11 +4,13 @@ import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import type { MacroCalendarWriteOps as MacroCalendarOps } from '@capabilities/event-watch'
 import type { CrossAssetSnapshotToolPort, CrossAssetWriteHandlerDeps } from '@capabilities/market-watch'
+const allIntelligenceAgentCapabilities = buildPlatformCapabilityCatalog({ productId: 'market-intelligence' })
+
 type CrossAssetOps = CrossAssetWriteHandlerDeps['crossAssetOps'] & Pick<CrossAssetSnapshotToolPort, 'readLeaseState'>
 
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { marketIntelligenceSkills } from '@products/market-intelligence/catalogs/agentSkills'
-import { allIntelligenceAgentCapabilities } from '../agent-capabilities/capabilityToolCatalog'
+import { buildPlatformCapabilityCatalog } from '@platform/ai/product-tools'
 import { capabilityTools } from '@capabilities/generated/capabilityTools'
 import {
   MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENTS,
