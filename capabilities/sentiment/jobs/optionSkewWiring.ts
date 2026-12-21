@@ -10,7 +10,7 @@ import { createDeribitOptionsClient } from '../option-skew/deribitOptionsClient'
 import { createDeribitDvolClient } from '../option-skew/deribitDvolClient'
 import { createDvolPointStore } from '../store/deribitDvolStore'
 import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewStoreRead } from '../store/optionSkewPointStore'
-import { EMPTY_OPTION_SKEW_STORE } from '../option-skew/optionSkewPolicy'
+import { EMPTY_OPTION_SKEW_STORE, OPTIONS_EXPIRY_DATABASE_UNAVAILABLE } from '../option-skew/optionSkewPolicy'
 import { EMPTY_DVOL_STORE } from '../store/deribitDvolStore'
 import {
   optionsExpirySnapshotPolicy,
@@ -39,12 +39,41 @@ export type OptionSkewWiring = Readonly<{
   sync: (options?: Readonly<{ collectNow?: boolean }>) => void
 }>
 
+/** 运行时就绪后交给装配方的读口与探针（两个调用方共享同一份实例）。 */
+export type OptionSkewReadyParts = Readonly<{
+  readSnapshot: () => OptionSkewStoreRead
+  /**
+   * 最近一轮的失败码，**不筛种类**（连接、HTTP、形状都算）。
+   *
+   * 日历的到期规模要用它判「这一轮到底采没采到」：`readSnapshot().lastFailureCause` 只把两种
+   * 连接类失败摊出来，形状失败在它那里是 `undefined`——于是上一轮的快照会被当成这一轮发出去。
+   */
+  readLastFailureCode: () => string | undefined
+  /**
+   * **链没抓到**的原因（到期规模只认这一个）：`lastFailureCode` 还包括「链抓到了但 25Δ 括号
+   * 没凑出来」，拿它判采集失败会把有数的到期说成「暂时读不到」。
+   */
+  readLastFetchFailureCode: () => string | undefined
+  /**
+   * DVOL（Chief 2026-12-13）：BTC / ETH 各一条只读读数，形态同 VIX 那条。
+   * 页面上 DVOL 那一格等这个口子有了再画。
+   */
+  readDvol: (index: DvolIndex) => DvolReadResult
+  /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
+  probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
+}>
+
 export type OptionSkewWiringDeps = {
   jobRuntime: JobRuntime
   platformFetch: typeof fetch
   dataDir: string
   /** 日历库：到期规模快照写它（R46 §5）。不传就不写（演示装配可以只要偏斜）。 */
   database?: DatabaseSync
+  /**
+   * 日历库的晚取口（统一 `CapabilityRuntimePorts` 路径）：每次写到期规模时现取。
+   * 取不到是**显式 unavailable**（`calendar-database-unavailable`）——读口缺失不等于「不用写」。
+   */
+  expiryDatabase?: () => DatabaseSync | undefined
   /**
    * 产品日志。**「这一轮采到没采到、聚合出几行、写进去几行」只有接上它才看得见**：
    * 不接，运行时的每一句都进 `() => undefined`，采集就成了「跑完了、什么也没说」——
@@ -55,31 +84,42 @@ export type OptionSkewWiringDeps = {
   /** 产品身份与作业 id 由装配方注入（能力包不写产品 id）。 */
   productId: string
   jobId: string
-  onReady: (parts: Readonly<{
-    readSnapshot: () => OptionSkewStoreRead
-    /**
-     * 最近一轮的失败码，**不筛种类**（连接、HTTP、形状都算）。
-     *
-     * 日历的到期规模要用它判「这一轮到底采没采到」：`readSnapshot().lastFailureCause` 只把两种
-     * 连接类失败摊出来，形状失败在它那里是 `undefined`——于是上一轮的快照会被当成这一轮发出去。
-     */
-    readLastFailureCode: () => string | undefined
-    /**
-     * **链没抓到**的原因（到期规模只认这一个）：`lastFailureCode` 还包括「链抓到了但 25Δ 括号
-     * 没凑出来」，拿它判采集失败会把有数的到期说成「暂时读不到」。
-     */
-    readLastFetchFailureCode: () => string | undefined
-    /**
-     * DVOL（Chief 2026-12-13）：BTC / ETH 各一条只读读数，形态同 VIX 那条。
-     * 页面上 DVOL 那一格等这个口子有了再画。
-     */
-    readDvol: (index: DvolIndex) => DvolReadResult
-    /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
-    probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
-  }>) => void
+  onReady: (parts: OptionSkewReadyParts) => void
 }
 
+type ActiveOptionSkewWiring = {
+  ready: Promise<void>
+  sync: OptionSkewWiring['sync']
+  parts?: OptionSkewReadyParts
+}
+
+/** 同一 (product, jobId, dataDir) 只保留一份运行时：平台装配与产品过渡装配同时调用时不双重注册。 */
+const activeOptionSkewWirings = new Map<string, ActiveOptionSkewWiring>()
+
 export function wireOptionSkew(deps: OptionSkewWiringDeps): OptionSkewWiring {
+  const key = `${deps.productId}\u0000${deps.jobId}\u0000${deps.dataDir}`
+  const existing = activeOptionSkewWirings.get(key)
+  if (existing !== undefined) {
+    const ready = existing.ready.then(() => {
+      if (existing.parts !== undefined) deps.onReady(existing.parts)
+    }).catch(() => undefined)
+    return { ready, sync: existing.sync }
+  }
+  const record: ActiveOptionSkewWiring = { ready: Promise.resolve(), sync: () => undefined, parts: undefined }
+  const wiring = wireOptionSkewOnce({
+    ...deps,
+    onReady: (parts) => {
+      record.parts = parts
+      deps.onReady(parts)
+    }
+  })
+  record.ready = wiring.ready
+  record.sync = wiring.sync
+  activeOptionSkewWirings.set(key, record)
+  return wiring
+}
+
+function wireOptionSkewOnce(deps: OptionSkewWiringDeps): OptionSkewWiring {
   const store = createOptionSkewPointStore({
     storage: createJsonFileStorage(join(deps.dataDir, 'option-skew-points.json'), EMPTY_OPTION_SKEW_STORE)
   })
@@ -87,6 +127,12 @@ export function wireOptionSkew(deps: OptionSkewWiringDeps): OptionSkewWiring {
   const dvolStore = createDvolPointStore({
     storage: createJsonFileStorage(join(deps.dataDir, 'deribit-dvol-points.json'), EMPTY_DVOL_STORE)
   })
+  const resolveExpiryDatabase = (): DatabaseSync => {
+    const database = deps.expiryDatabase !== undefined ? deps.expiryDatabase() : deps.database
+    if (database === undefined) throw new Error(OPTIONS_EXPIRY_DATABASE_UNAVAILABLE)
+    return database
+  }
+  const hasExpiryDatabase = deps.expiryDatabase !== undefined || deps.database !== undefined
   const runtime = createOptionSkewRuntime({
     jobRuntime: deps.jobRuntime,
     store,
@@ -101,14 +147,17 @@ export function wireOptionSkew(deps: OptionSkewWiringDeps): OptionSkewWiring {
     ...(deps.log === undefined ? {} : {
       log: (entry) => deps.log?.(entry.level, 'option-skew.round', { message: entry.message })
     }),
-    ...(deps.database === undefined ? {} : {
+    ...(hasExpiryDatabase ? {
       expirySnapshots: {
-        write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
-        writeDays: (rows, round) => writeOptionsExpiryRound(deps.database!, rows, round, optionsExpirySnapshotPolicy.sourceId),
-        writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(deps.database!, months, observedAt, optionsExpirySnapshotPolicy.sourceId),
-        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today) + purgeOptionsExpiryDays(deps.database!, today)
+        write: (snapshots) => writeOptionsExpirySnapshots(resolveExpiryDatabase(), snapshots, optionsExpirySnapshotPolicy.sourceId),
+        writeDays: (rows, round) => writeOptionsExpiryRound(resolveExpiryDatabase(), rows, round, optionsExpirySnapshotPolicy.sourceId),
+        writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(resolveExpiryDatabase(), months, observedAt, optionsExpirySnapshotPolicy.sourceId),
+        purge: (today) => {
+          const database = resolveExpiryDatabase()
+          return purgeOptionsExpirySnapshots(database, today) + purgeOptionsExpiryDays(database, today)
+        }
       }
-    })
+    } : {})
   })
   // 两份存储各自 load：DVOL 那份读坏了不影响偏斜启动（读取口回 unavailable，不回空序列）。
   const ready = Promise.all([store.load(), dvolStore.load().catch(() => undefined)])

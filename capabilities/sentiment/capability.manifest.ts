@@ -77,7 +77,7 @@ export type SentimentSurfaceDeclaration = Readonly<{
 }>
 
 export const sentimentCapabilityManifest: SentimentCapabilityManifest = Object.freeze({
-  runtime: Object.freeze({ configure: Object.freeze({ module: './index.ts', export: 'configureSentimentRuntime' }) }),
+  runtime: Object.freeze({ configure: Object.freeze({ module: './entry/configureSentimentRuntime.ts', export: 'configureSentimentRuntime' }) }),
   id: 'sentiment',
   version: 4,
   name: Object.freeze({ 'zh-CN': '情绪交易所', 'en-US': 'Sentiment exchange' }),

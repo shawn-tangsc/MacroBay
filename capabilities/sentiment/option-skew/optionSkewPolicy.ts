@@ -35,6 +35,15 @@ export const optionSkewPolicy = {
 
 export type OptionSkewFailureCode = 'upstream-shape-invalid' | 'no-bracketing-expiry'
 
+/**
+ * 到期规模写库的日历库读口缺失/不可用时的显式失败码（不是「不用写」）。
+ * 只在这一处命名：写侧抛它、运行侧认它、作业结论上报它。
+ */
+export const OPTIONS_EXPIRY_DATABASE_UNAVAILABLE = 'calendar-database-unavailable'
+
+/** 作业运行结论用的点分小写原因码（与上面同一个事实，按作业契约的形状）。 */
+export const OPTIONS_EXPIRY_DATABASE_UNAVAILABLE_REASON = 'options-expiry.calendar-database-unavailable'
+
 /** One listed contract, normalized off the wire. Times are epoch milliseconds. */
 export type DeribitOptionInstrument = Readonly<{
   instrumentName: string

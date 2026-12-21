@@ -5,13 +5,26 @@ import type { DeribitChainSnapshot, DeribitOptionsClient } from '../option-skew/
 import type { DeribitDvolClient } from '../option-skew/deribitDvolClient'
 import type { DvolPointStore } from '../store/deribitDvolStore'
 import type { OptionSkewPointStore } from '../store/optionSkewPointStore'
-import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from '../option-skew/optionSkewPolicy'
+import {
+  OPTIONS_EXPIRY_DATABASE_UNAVAILABLE,
+  optionSkewPolicy,
+  utcDayOf,
+  type OptionSkewPoint,
+  type OptionSkewStoreState
+} from '../option-skew/optionSkewPolicy'
+import { optionSkewRunReport } from './optionSkewJobOutcome'
 import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '@capabilities/event-watch/browser'
 import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '@capabilities/event-watch/browser'
 
 export type OptionSkewRunResult =
   | Readonly<{ state: 'disabled' }>
-  | Readonly<{ state: 'recorded'; day: string; riskReversal: number }>
+  | Readonly<{
+    state: 'recorded'
+    day: string
+    riskReversal: number
+    /** 到期规模写库不可用时显式带出（偏斜本身已经记下了，不把它当成整轮成功）。 */
+    expirySnapshots?: Readonly<{ state: 'unavailable'; failureCode: string }>
+  }>
   | Readonly<{ state: 'skipped'; failureCode: string }>
 
 /**
@@ -101,7 +114,7 @@ export function createOptionSkewRuntime(deps: {
 
     // 到期规模：链已经在这一轮里了，按 `settlement_period='month'` 聚合并写快照表。
     // 失败只记一条日志——它不该让偏斜那一轮变成失败（两张卡共用一次采集，一张腿断不该连累另一张）。
-    recordExpiries(snapshot)
+    const expirySnapshots = recordExpiries(snapshot)
 
     const computed = computeOptionSkew({
       instruments: snapshot.instruments,
@@ -123,7 +136,12 @@ export function createOptionSkewRuntime(deps: {
       tenorDays: 30
     }
     await deps.store.recordPoint(point)
-    return { state: 'recorded', day: point.day, riskReversal: point.riskReversal }
+    return {
+      state: 'recorded',
+      day: point.day,
+      riskReversal: point.riskReversal,
+      ...(expirySnapshots === undefined ? {} : { expirySnapshots })
+    }
   }
 
   /** DVOL 这一轮：读到了写日点，读不到只记失败；任何异常都不外抛。 */
@@ -144,7 +162,9 @@ export function createOptionSkewRuntime(deps: {
     }
   }
 
-  function recordExpiries(snapshot: Extract<DeribitChainSnapshot, { state: 'available' }>): void {
+  function recordExpiries(
+    snapshot: Extract<DeribitChainSnapshot, { state: 'available' }>
+  ): Readonly<{ state: 'unavailable'; failureCode: string }> | undefined {
     const sink = deps.expirySnapshots
     /**
      * 装配没给库就不写——但**要说一句**。这句是「没请求」与「写了没落库」的分界：
@@ -152,7 +172,7 @@ export function createOptionSkewRuntime(deps: {
      */
     if (sink === undefined) {
       log({ level: 'warn', message: 'Options expiry snapshots skipped: no database wired.' })
-      return
+      return undefined
     }
     let stage: 'aggregate' | 'months' | 'write' | 'purge' = 'aggregate'
     try {
@@ -221,10 +241,17 @@ export function createOptionSkewRuntime(deps: {
           }, {} as Record<string, number>))} written=${daysWritten}`
           + ` dropped=${JSON.stringify(daysAggregation.dropped)}.`
       })
+      return undefined
     } catch (error) {
       // 错误原文必须留下：只有「失败了」这一句，等于把原因又藏回去一遍。
       const reason = error instanceof Error ? error.message : String(error)
+      if (reason === OPTIONS_EXPIRY_DATABASE_UNAVAILABLE) {
+        // 读口缺失是「拿不到库」，不是「没采到」：显式 unavailable，不让这一轮以成功收场。
+        log({ level: 'warn', message: `Options expiry snapshots unavailable: ${OPTIONS_EXPIRY_DATABASE_UNAVAILABLE}.` })
+        return { state: 'unavailable', failureCode: OPTIONS_EXPIRY_DATABASE_UNAVAILABLE }
+      }
       log({ level: 'warn', message: `Options expiry snapshot ${stage} failed: ${reason.slice(0, 200)}` })
+      return undefined
     }
   }
 
@@ -254,19 +281,9 @@ export function createOptionSkewRuntime(deps: {
     start() {
       deps.jobRuntime.registerHandler(deps.jobId, async (_payload, context) => {
         const result = await run()
-        await context.log({
-          level: result.state === 'recorded' ? 'info' : 'warn',
-          message: result.state === 'recorded'
-            ? `Option skew recorded for ${result.day}: ${result.riskReversal}.`
-            : `Option skew round ended ${result.state}${'failureCode' in result ? ` (${result.failureCode})` : ''}.`
-        })
-        await context.result?.({
-          counts: result.state === 'recorded'
-            ? { total: 1, succeeded: 1, failed: 0, skipped: 0 }
-            : result.state === 'disabled'
-              ? { total: 1, succeeded: 0, failed: 0, skipped: 1 }
-              : { total: 1, succeeded: 0, failed: 1, skipped: 0 }
-        })
+        const report = optionSkewRunReport(result)
+        await context.log({ level: report.level, message: report.message })
+        await context.result?.(report.outcome)
       })
       void sync()
     }

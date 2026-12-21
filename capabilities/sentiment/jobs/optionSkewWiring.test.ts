@@ -3,6 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
+import {
+  createMacroCalendarSqlite,
+  migrateMacroCalendarSchema,
+  readOptionsExpiryMonthSchedule
+} from '@capabilities/event-watch'
+
+import { buildOptionSkewChainFixture } from '../option-skew/optionSkewChainFixture'
 import { wireOptionSkew } from './optionSkewWiring'
 
 const PRODUCT_ID = 'demo-product'
@@ -115,4 +122,128 @@ describe('option skew wiring: startup catch-up', () => {
     expect(jobRuntime.enqueueManual).not.toHaveBeenCalled()
   })
 
+})
+
+function deribitChainFetch(nowMs: number): (url: string, init?: RequestInit) => Promise<Response> {
+  const fixture = buildOptionSkewChainFixture({ nowMs })
+  const instruments = fixture.instruments.map((instrument) => ({
+    instrument_name: instrument.instrumentName,
+    expiration_timestamp: instrument.expiryMs,
+    strike: instrument.strike,
+    option_type: instrument.optionType,
+    contract_size: 1,
+    settlement_period: 'month'
+  }))
+  const summaries = fixture.quotes.map((quote) => ({
+    instrument_name: quote.instrumentName,
+    mark_iv: quote.markIv,
+    bid_price: quote.bidPrice,
+    ask_price: quote.askPrice,
+    open_interest: quote.openInterest,
+    underlying_price: quote.underlyingPrice
+  }))
+  return async (url: string) => {
+    if (url.includes('currency=ETH')) return new Response('{}', { status: 503 })
+    if (url.includes('get_instruments')) {
+      return new Response(JSON.stringify({ result: instruments }), { status: 200 })
+    }
+    if (url.includes('get_book_summary_by_currency')) {
+      return new Response(JSON.stringify({ result: summaries }), { status: 200 })
+    }
+    if (url.includes('get_index_price')) {
+      return new Response(JSON.stringify({ result: { index_price: 90_000 } }), { status: 200 })
+    }
+    return new Response('{}', { status: 404 })
+  }
+}
+
+function handlerOf(jobRuntime: ReturnType<typeof jobRuntimeStub>) {
+  const call = jobRuntime.registerHandler.mock.calls[0] as unknown[] | undefined
+  return call?.[1] as ((payload: unknown, context: unknown) => Promise<void>) | undefined
+}
+
+function handlerContext(logs: string[], results: Array<Record<string, unknown>>) {
+  return {
+    jobRunId: 'run-1',
+    signal: new AbortController().signal,
+    log: async (entry: Readonly<{ message: string }>) => { logs.push(entry.message) },
+    progress: async () => undefined,
+    result: async (outcome: Record<string, unknown>) => { results.push(outcome) }
+  }
+}
+
+describe('option skew wiring: late calendar database and single active wiring', () => {
+  it('writes options-expiry rows through a database resolved at write time', async () => {
+    const dataDir = await tempDir()
+    const storage = createMacroCalendarSqlite(':memory:')
+    migrateMacroCalendarSchema(storage.database)
+    try {
+      const jobRuntime = jobRuntimeStub()
+      const wiring = wireOptionSkew({
+        productId: PRODUCT_ID,
+        jobId: JOB_ID,
+        jobRuntime: jobRuntime as never,
+        platformFetch: deribitChainFetch(Date.now()) as never,
+        dataDir,
+        isEnabled: async () => true,
+        onReady: () => undefined,
+        expiryDatabase: () => storage.database
+      })
+      await wiring.ready
+      const logs: string[] = []
+      const results: Array<Record<string, unknown>> = []
+      await handlerOf(jobRuntime)!({}, handlerContext(logs, results))
+
+      expect(readOptionsExpiryMonthSchedule(storage.database).length).toBeGreaterThan(0)
+      expect(results[0]).toMatchObject({ counts: { succeeded: 1, failed: 0 } })
+    } finally {
+      storage.close()
+    }
+  })
+
+  it('reports unavailable when the calendar database read port is missing, instead of a silent success', async () => {
+    const dataDir = await tempDir()
+    const jobRuntime = jobRuntimeStub()
+    const wiring = wireOptionSkew({
+      productId: PRODUCT_ID,
+      jobId: JOB_ID,
+      jobRuntime: jobRuntime as never,
+      platformFetch: deribitChainFetch(Date.now()) as never,
+      dataDir,
+      isEnabled: async () => true,
+      onReady: () => undefined,
+      expiryDatabase: () => undefined
+    })
+    await wiring.ready
+    const logs: string[] = []
+    const results: Array<Record<string, unknown>> = []
+    await handlerOf(jobRuntime)!({}, handlerContext(logs, results))
+
+    expect(logs.some((line) => line.includes('calendar-database-unavailable'))).toBe(true)
+    expect(results[0]).toMatchObject({
+      counts: { succeeded: 0, failed: 1, skipped: 0 },
+      reasonCode: expect.stringContaining('calendar-database-unavailable')
+    })
+  })
+
+  it('keeps a single active runtime when wired again for the same data directory', async () => {
+    const dataDir = await tempDir()
+    const jobRuntime = jobRuntimeStub()
+    const firstReady = vi.fn()
+    const secondReady = vi.fn()
+    const fetchImpl = deribitChainFetch(Date.now()) as never
+    const first = wireOptionSkew({
+      productId: PRODUCT_ID, jobId: JOB_ID, jobRuntime: jobRuntime as never,
+      platformFetch: fetchImpl, dataDir, isEnabled: async () => true, onReady: firstReady
+    })
+    const second = wireOptionSkew({
+      productId: PRODUCT_ID, jobId: JOB_ID, jobRuntime: jobRuntime as never,
+      platformFetch: fetchImpl, dataDir, isEnabled: async () => true, onReady: secondReady
+    })
+    await Promise.all([first.ready, second.ready])
+
+    expect(jobRuntime.registerHandler).toHaveBeenCalledTimes(1)
+    expect(firstReady).toHaveBeenCalledTimes(1)
+    expect(secondReady).toHaveBeenCalledTimes(1)
+  })
 })

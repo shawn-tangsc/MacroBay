@@ -11,7 +11,7 @@ import { configureIntelligenceRuntime as configureIntelligenceRuntime } from "@c
 import { configureMacroResearchRuntime as configureMacroResearchRuntime } from "@capabilities/macro-research"
 import { configureMarketOpenRuntime as configureMarketOpenRuntime } from "@capabilities/market-open"
 import { configureMarketWatchRuntime as configureMarketWatchRuntime } from "@capabilities/market-watch"
-import { configureSentimentRuntime as configureSentimentRuntime } from "@capabilities/sentiment"
+import { configureSentimentRuntime as configureSentimentRuntime } from "@capabilities/sentiment/entry/configureSentimentRuntime"
 import { configureWeMediaRuntime as configureWeMediaRuntime } from "@capabilities/we-media"
 
 export const capabilityAssembly = [

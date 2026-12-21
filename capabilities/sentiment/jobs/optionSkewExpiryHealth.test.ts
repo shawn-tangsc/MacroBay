@@ -281,6 +281,34 @@ describe('到期规模：一轮采集跑完，表里该有一行', () => {
     await runtime.run(NOW_MS)
     expect(logs.some((line) => line.includes('no database wired'))).toBe(true)
   })
+
+  it('reports the expiry database unavailable instead of calling the round a silent success', async () => {
+    const store = realStore()
+    await store.load()
+    const logs: string[] = []
+    const runtime = runtimeWith({
+      store,
+      snapshot: {
+        state: 'available', ...buildOptionSkewChainFixture(),
+        chains: [{ currency: 'BTC' as const, ...monthlyChain() }],
+        missingCurrencies: ['ETH'] as const,
+        observedAt
+      },
+      logs,
+      expirySnapshots: {
+        write: () => 0,
+        writeMonths: () => { throw new Error('calendar-database-unavailable') },
+        purge: () => 0
+      }
+    })
+
+    const result = await runtime.run(NOW_MS)
+    expect(result).toMatchObject({
+      state: 'recorded',
+      expirySnapshots: { state: 'unavailable', failureCode: 'calendar-database-unavailable' }
+    })
+    expect(logs.some((line) => line.includes('Options expiry snapshots unavailable: calendar-database-unavailable'))).toBe(true)
+  })
 })
 
 describe('源优先、规则兜底：采集这一轮记什么', () => {
