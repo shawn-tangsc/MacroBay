@@ -90,7 +90,8 @@ export {
   SENTIMENT_QUERY_SERIES_HANDLER_ID,
   handleQuerySentimentSeries,
   handleQuerySentimentSnapshot,
-  sentimentQueryAgentCapabilities,
+  querySentimentSeriesTool,
+  querySentimentSnapshotTool,
   setSentimentQueryToolPort,
   type SentimentQueryToolPort
 } from './tools/sentimentQueryTools'

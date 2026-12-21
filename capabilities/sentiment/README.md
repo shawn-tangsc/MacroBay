@@ -29,9 +29,13 @@
     与 `deribit-options`（站点 `deribit`）。
   - `settings`：`fear-greed-sources`（恐惧与防跌溢价），绑定上面两条源项，组件
     `./settings/FearGreedSourcesSettings.tsx`。
-  - `entrypoints`：`query_sentiment_snapshot`、`query_sentiment_series`（均 `public`）；`internalTools`：
+  - `entrypoints`：`query_sentiment_snapshot`、`query_sentiment_series`（均 `public`，带 `tool`+`handler`，
+    由生成物 `capabilityTools` 统一注册）；`queryFearGreedSnapshot`、`querySentimentOptionsCard`（公开读口）；
+    `internalTools`：
     `get_fear_greed_snapshot`、`get_sentiment_options_card`（均 `internal`，带 tool/handler 声明；不认领
     产品的 `get_daily_pulse` / `get_latest_conclusion` / `get_evidence_excerpt`）。
+  - `ipc`：新形 `{ id, channel }[]`，两条通道 `intelligence.queryFearGreedSnapshot` /
+    `intelligence.querySentimentOptionsCard`（channel 值取产品封版路由表里既有值）。
   - `jobs`：`OPTION_SKEW_COLLECT_JOB_ID`（期权偏斜采集作业，平台生成装配注册）。
   - `analysis`：`hooks` 指向 `./analysis/hooks.ts` 的 `sentimentAnalysisHookContributions`（槽位 + base 四方法）。
   - `cards`：`sentiment-options` → `./ui/market-sentiment/SentimentOptionsCard`。
@@ -40,7 +44,8 @@
 - **`index.ts`（运行时入口，`@capabilities/sentiment`）**：只导 `.ts`，不含 `.tsx`/CSS。导出解析器、契约、
   option-skew policy、两个 store、取数客户端（Deribit options / DVOL）与计算器、fixture、触发规则与信号、
   fear-greed profile / work / 自审 / base 钩子（`matchTrigger`/`buildPrompt`/`buildSnapshot`/`validateOutput`）、
-  工作记录内容、`sentimentQueryAgentCapabilities` 与两个查询工具 handler / `setSentimentQueryToolPort`、
+  工作记录内容、两个查询工具声明（`querySentimentSnapshotTool` / `querySentimentSeriesTool`）与 handler /
+  `setSentimentQueryToolPort`、
   `createBtcDayCloseReader`、option-skew 作业、情绪读口与 IPC 响应整形、快照运行时注入
   （`configureSentimentRuntime`/`buildFearGreedSnapshot`）、manifest 与 agent 声明。存储与 jobs 依赖注入，
   包内不写产品 id。
@@ -180,7 +185,8 @@
 - `dashboardFactTools.ts`：`get_fear_greed_snapshot`、`get_sentiment_options_card` 的工具声明、输入输出 schema 与 handler；
   reader 端口由产品 `handlerRegistry.ts` 注入。
 - `sentimentQueryTools.ts` + `sentimentQuerySchemas.ts`：`query_sentiment_snapshot`、`query_sentiment_series` 的
-  工具声明、schema、handler（读口走注入的 `SentimentQueryToolPort`，未配置返回具名 unavailable）。
+  `CapabilityToolDeclaration`（`querySentimentSnapshotTool` / `querySentimentSeriesTool`）、schema、handler
+  （读口走注入的 `SentimentQueryToolPort`，未配置返回具名 unavailable）；manifest `entrypoints[].tool` 指向它们。
 - `sentimentOptionsCardHandler.test.ts`、`sentimentQueryTools.test.ts` 分别覆盖两个读口与查询工具。
 
 ### `public-query/`

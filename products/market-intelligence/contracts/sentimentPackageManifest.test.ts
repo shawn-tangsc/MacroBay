@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { sentimentCapabilityManifest } from '@capabilities/sentiment'
 
 import { allAgentRoles } from '@products/market-intelligence/catalogs/agentRoleCatalog'
+import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
 
 /**
  * sentiment 包声明与产品角色目录的一致性守卫（S5 / W1）。
@@ -112,10 +113,22 @@ describe('sentiment 包声明：与产品角色表、设置契约一致', () => 
       module: './public-query/sentimentReadPorts.ts',
       export: 'sentimentReadPorts'
     })
-    expect(sentimentCapabilityManifest.ipc?.methods).toEqual([
-      'intelligence.queryFearGreedSnapshot',
-      'intelligence.querySentimentOptionsCard'
+    expect(sentimentCapabilityManifest.entrypoints.slice(0, 2).map(({ id, tool, handler }) => ({
+      id,
+      hasTool: tool !== undefined,
+      hasHandler: handler !== undefined
+    }))).toEqual([
+      { id: 'query_sentiment_snapshot', hasTool: true, hasHandler: true },
+      { id: 'query_sentiment_series', hasTool: true, hasHandler: true }
     ])
+    expect(sentimentCapabilityManifest.ipc).toEqual([
+      { id: 'sentiment.queryFearGreedSnapshot', channel: 'intelligence.queryFearGreedSnapshot' },
+      { id: 'sentiment.querySentimentOptionsCard', channel: 'intelligence.querySentimentOptionsCard' }
+    ])
+    const routes = new Set(marketIntelligenceServiceRoutes.map(({ method }) => method))
+    for (const declaration of sentimentCapabilityManifest.ipc ?? []) {
+      expect(routes.has(declaration.channel), declaration.channel).toBe(true)
+    }
     expect(sentimentCapabilityManifest.internalTools?.map(({ id, access }) => ({ id, access }))).toEqual([
       { id: 'get_fear_greed_snapshot', access: 'internal' },
       { id: 'get_sentiment_options_card', access: 'internal' }

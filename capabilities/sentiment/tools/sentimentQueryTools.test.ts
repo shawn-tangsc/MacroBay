@@ -3,28 +3,35 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   handleQuerySentimentSeries,
   handleQuerySentimentSnapshot,
+  querySentimentSeriesTool,
+  querySentimentSnapshotTool,
   SENTIMENT_QUERY_SERIES_HANDLER_ID,
   SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID,
-  sentimentQueryAgentCapabilities,
   setSentimentQueryToolPort
 } from './sentimentQueryTools'
 
 afterEach(() => setSentimentQueryToolPort(undefined))
 
 describe('sentiment query tools', () => {
-  it('declares the two sentiment query tools with stable handler ids and schemas', () => {
-    expect(sentimentQueryAgentCapabilities.map(tool => tool.id)).toEqual([
-      'query_sentiment_snapshot',
-      'query_sentiment_series'
+  it('declares the two sentiment query tools with stable handler keys and schemas', () => {
+    expect([querySentimentSnapshotTool, querySentimentSeriesTool].map(tool => tool.title)).toEqual([
+      { 'zh-CN': '情绪快照查询', 'en-US': 'Sentiment snapshot' },
+      { 'zh-CN': '情绪序列查询', 'en-US': 'Sentiment series' }
     ])
-    expect(sentimentQueryAgentCapabilities.map(tool => tool.handlerId)).toEqual([
-      SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID,
-      SENTIMENT_QUERY_SERIES_HANDLER_ID
+    expect([querySentimentSnapshotTool, querySentimentSeriesTool].map(tool => tool.handlerKey)).toEqual([
+      'query-sentiment-snapshot',
+      'query-sentiment-series'
     ])
-    for (const tool of sentimentQueryAgentCapabilities) {
-      expect(tool.domain).toBe('query')
-      expect(tool.kind).toBe('read')
-      expect(tool.inputSchema).toMatchObject({ required: ['asOf'] })
+    expect(SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID).toBe('market-intelligence.query-sentiment-snapshot')
+    expect(SENTIMENT_QUERY_SERIES_HANDLER_ID).toBe('market-intelligence.query-sentiment-series')
+    for (const tool of [querySentimentSnapshotTool, querySentimentSeriesTool]) {
+      expect(tool.schemaVersion).toBe(1)
+      expect(tool.readOnly).toBe(true)
+      expect(tool.requiresTemporalBoundary).toBe(true)
+      expect(tool.requiresApproval).toBe('never')
+      expect(tool.timeoutMs).toBe(10_000)
+      expect(tool.maxOutputBytes).toBe(64 * 1024)
+      expect(tool.inputSchema).toMatchObject({ required: ['asOf'], additionalProperties: false })
       expect(tool.outputSchema).toMatchObject({ required: expect.arrayContaining(['schemaVersion', 'data']) })
     }
   })

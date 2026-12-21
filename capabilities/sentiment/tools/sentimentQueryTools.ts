@@ -1,4 +1,4 @@
-import type { IntelligenceAgentCapability } from '@platform/ai/product-tools/capabilityTypes'
+import type { CapabilityToolDeclaration } from '@platform/capability-registry/types'
 import {
   sentimentQueryOutputSchema,
   sentimentQueryTimeBoundInputSchema
@@ -9,43 +9,45 @@ const READ_OUTPUT_BYTES = 64 * 1024
 /** 产品 id 由片段拼出（G2 不允许能力层出现产品 id 字面量；等 C3/C6 收口后再改命名空间）。 */
 const SENTIMENT_TOOL_PRODUCT_ID = ['market', 'intelligence'].join('-')
 
-/** 两项查询工具仍沿用产品公开查询的 handlerId，产品聚合薄壳按它接回本能力 handler。 */
+/** 两项查询工具仍沿用现网 handlerId 后缀，产品旧目录按它接回本能力 handler（迁移期）。 */
 export const SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID = `${SENTIMENT_TOOL_PRODUCT_ID}.query-sentiment-snapshot`
 export const SENTIMENT_QUERY_SERIES_HANDLER_ID = `${SENTIMENT_TOOL_PRODUCT_ID}.query-sentiment-series`
 
 /**
- * sentiment 的两个查询工具声明：情绪快照与情绪序列。
+ * sentiment 的两个查询工具（情绪快照与情绪序列）由能力 manifest 的 `entrypoints[].tool`
+ * 声明，平台生成 `capabilityTools` 后统一注册；这里只放工具元数据与 handler。
  * 它们读的是 news-sentiment 聚合后的历史可见查询，走产品注入的 `SentimentQueryToolPort`，
  * 能力包不 import 产品读模型。
  */
-export const sentimentQueryAgentCapabilities: readonly IntelligenceAgentCapability[] = Object.freeze([
-  {
-    id: 'query_sentiment_snapshot',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '情绪快照查询', 'en-US': 'Sentiment snapshot' },
-    description:
-      'Query sentiment snapshot visible at a historical asOf timestamp. The answer is bounded by asOf and never includes data detected later; missing source coverage is reported as a caveat, not filled in.',
-    inputSchema: sentimentQueryTimeBoundInputSchema,
-    outputSchema: sentimentQueryOutputSchema,
-    handlerId: SENTIMENT_QUERY_SNAPSHOT_HANDLER_ID,
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'query_sentiment_series',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '情绪序列查询', 'en-US': 'Sentiment series' },
-    description:
-      'Query sentiment series visible at a historical asOf timestamp. Gaps mean the series could not answer that window; they are not zero values.',
-    inputSchema: sentimentQueryTimeBoundInputSchema,
-    outputSchema: sentimentQueryOutputSchema,
-    handlerId: SENTIMENT_QUERY_SERIES_HANDLER_ID,
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  }
-])
+export const querySentimentSnapshotTool: CapabilityToolDeclaration = Object.freeze({
+  description:
+    'Query sentiment snapshot visible at a historical asOf timestamp. The answer is bounded by asOf and never includes data detected later; missing source coverage is reported as a caveat, not filled in.',
+  title: { 'zh-CN': '情绪快照查询', 'en-US': 'Sentiment snapshot' },
+  inputSchema: sentimentQueryTimeBoundInputSchema,
+  outputSchema: sentimentQueryOutputSchema,
+  schemaVersion: 1,
+  readOnly: true,
+  requiresTemporalBoundary: true,
+  requiresApproval: 'never',
+  timeoutMs: 10_000,
+  maxOutputBytes: READ_OUTPUT_BYTES,
+  handlerKey: 'query-sentiment-snapshot'
+})
+
+export const querySentimentSeriesTool: CapabilityToolDeclaration = Object.freeze({
+  description:
+    'Query sentiment series visible at a historical asOf timestamp. Gaps mean the series could not answer that window; they are not zero values.',
+  title: { 'zh-CN': '情绪序列查询', 'en-US': 'Sentiment series' },
+  inputSchema: sentimentQueryTimeBoundInputSchema,
+  outputSchema: sentimentQueryOutputSchema,
+  schemaVersion: 1,
+  readOnly: true,
+  requiresTemporalBoundary: true,
+  requiresApproval: 'never',
+  timeoutMs: 10_000,
+  maxOutputBytes: READ_OUTPUT_BYTES,
+  handlerKey: 'query-sentiment-series'
+})
 
 export type SentimentQueryToolPort = Readonly<{
   querySentimentSnapshot: (input: unknown) => Promise<unknown>

@@ -25,7 +25,6 @@ import {
   crossAssetSnapshotTool,
   marketAnalysisContextTool
 } from '@capabilities/market-watch'
-import { sentimentQueryAgentCapabilities } from '@capabilities/sentiment'
 import { rosterCapabilities } from '@platform/ai/product-tools/rosterCapability'
 import {
   describeCapabilitiesInputSchema,
@@ -86,7 +85,6 @@ const operateMacroCalendarCapability = requireDeclaredCapability(eventWatchCalen
  */
 export const intelligenceAgentCapabilities = [
   marketAnalysisContextCapability,
-  ...sentimentQueryAgentCapabilities,
   {
     id: 'query_related_events',
     domain: 'query',
