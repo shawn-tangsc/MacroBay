@@ -162,8 +162,8 @@ describe('product registry generator', () => {
       })
 
       const entriesSource = readFileSync(join(outputDir, 'productRuntimeEntries.ts'), 'utf8')
-      expect(entriesSource).toContain("import '../market-intelligence/catalogs/agentHallPorts'")
-      expect(entriesSource).toContain("import '../market-intelligence/catalogs/analysisRuntimeEntry'")
+      expect(entriesSource).toMatch(/import '\.\.\/market-intelligence\/(?:catalogs|desktop\/main)\/agentHallPorts'/)
+      expect(entriesSource).toContain("import '../market-intelligence/desktop/main/analysisRuntimeEntry'")
       expect(entriesSource).not.toContain('registerProductServices')
       expect(entriesSource).not.toContain('service/bootstrap')
       expect(existsSync(join(outputDir, 'productServices.ts'))).toBe(false)

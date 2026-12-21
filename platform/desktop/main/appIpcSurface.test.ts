@@ -339,7 +339,7 @@ describe('desktop main IPC surface', () => {
 
   it('keeps product runtime entry imports reachable from the desktop bootstrap', () => {
     expect(generatedProductManifestsSource).toContain('marketIntelligenceProductManifest')
-    expect(generatedProductRuntimeEntriesSource).toContain("../market-intelligence/catalogs/analysisRuntimeEntry")
+    expect(generatedProductRuntimeEntriesSource).toContain("../market-intelligence/desktop/main/analysisRuntimeEntry")
     expect(generatedProductRuntimeEntriesSource).not.toContain('registerProductServices')
     expect(appSource).toContain('registerCapabilities: async () => {')
     expect(appSource).not.toContain('legacyConfigureRuntime')

@@ -20,7 +20,6 @@ import { withFearGreedWork } from '@capabilities/sentiment'
 import { formatUnsafeOutputRedaction } from '@capabilities/market-open'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
 import { lineOf, type AnalysisLine, type AnalysisLineContext, type AnalysisLineValidationResult } from './analysisLines'
-import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { sessionBriefForTriggerKey, slotInstantAtOrBefore, buildSessionOpenActionMessages, previousSessionOf } from '@capabilities/market-open'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
 import {
@@ -38,18 +37,18 @@ import { workLogActorForTrigger } from '@platform/agent-hall'
 import { logRulesNotApplicable } from '@platform/ai/analysis-run/run/runDiagnostics'
 import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from '@platform/ai/analysis-run/run/failureNotices'
 import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
-import { analysisRoleForTrigger } from '../catalogs/agentRoleCatalog'
+import { analysisRoleForTrigger } from './analysisRoleBindings'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
-import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../catalogs/analysisSessionDialogueExecution'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { completeAnalysisCall, completeSessionPlanCall } from '@platform/ai/analysis-run/run/callCompletion'
-import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from '@capabilities/intelligence'
 import { dialogueTriggerInputsOf } from '@platform/ai/analysis-run/run/dialogueTriggerInputs'
 import { parseSignalEvidence } from '@capabilities/intelligence'
-import { sessionProfileIdForRun, sessionProfileOf } from '../catalogs/agentRoleCatalog'
+import { sessionProfileIdForRun, sessionProfileOf } from './analysisRoleBindings'
 import { analysisContentRules, appendContentNotesToDataGaps } from '@platform/ai/analysis-run/run/contentNotes'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../catalogs/analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
 import type { AnalysisRuntimeDeps } from './analysisRuntimeDeps'
 import { createSwitchedHooksRunDriver } from '@platform/ai/analysis-run/run/switchedHooksDriver'
 import { capabilityAnalysisHooksSwitches } from '@capabilities/generated/analysisHooksSwitches'
@@ -57,7 +56,7 @@ import {
   createProductAnalysisHookRegistry,
   promptInputForHooks,
   validationResultForLine
-} from '@capabilities/briefing'
+} from './analysisHooksAssembly'
 import { buildAuthorMessages } from '@platform/ai/analysis-run/run/authorMessages'
 
 export { createProductAnalysisHookRegistry }
@@ -176,6 +175,7 @@ export function createAnalysisRuntime(
     },
     async freezeEvidence(input) {
       const frozen = await frozenEvidenceForRun({
+        vocabulary: deps.vocabulary,
         run: input.run,
         repository: deps.repository,
         ...(deps.getLanguage === undefined ? {} : { getLanguage: deps.getLanguage })
@@ -188,7 +188,7 @@ export function createAnalysisRuntime(
       const runRecord = input.run as AnalysisRun
       const { frozen } = input
       const { snapshot, withChange, facts, frozenEvidence, triggerFocus, proseLanguage } = frozen
-      const line = lineOf(runRecord.analysisKind)
+      const line = lineOf(runRecord.analysisKind, deps.vocabulary)
       const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts, runRecord.moduleId ?? null)
       const anchorResolution = resolveAnalysisNewsAnchor(deps.repository, runRecord)
       if (anchorResolution.state === 'unreadable') {
@@ -250,7 +250,7 @@ export function createAnalysisRuntime(
       const newsRounds = await newsRoundsWiringOf({
         run: runRecord,
         catalog: productSourceCatalogReader,
-        vocabulary: analysisModelVocabulary,
+        vocabulary: deps.vocabulary,
         holdsConversationLane: laneHeld,
         authorInvocation: newsRoundsInvocationWithIo(authorInvocation, {
           runId: runRecord.id,
@@ -282,6 +282,7 @@ export function createAnalysisRuntime(
       const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
       const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, context.isCalendarEventRun, parseSignalEvidence, profile.triggerBrief === true)
       const dialogue = await runSessionOpenDialogueForRun({
+        vocabulary: deps.vocabulary,
         runId: runRecord.id,
         asOf: withChange.asOf,
         facts: (withChange.facts ?? []) as never,
@@ -489,7 +490,7 @@ export function createAnalysisRuntime(
       context,
       spec,
       timeZone: deps.timeZone(),
-      vocabulary: analysisModelVocabulary,
+      vocabulary: deps.vocabulary,
       ...(significanceSignals === undefined ? {} : { significanceSignals })
     }),
     validationResultOf: ({ verdict, context }) => validationResultForLine(verdict, {

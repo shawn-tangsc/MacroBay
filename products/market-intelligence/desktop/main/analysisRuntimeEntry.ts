@@ -12,7 +12,10 @@ import {
   newsAnalysisBaselinePolicy
 } from '@capabilities/intelligence'
 
-import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from './registerMarketAnalysisRuntime'
+import { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from '@capabilities/briefing'
+import { analysisModelVocabulary } from '../../catalogs/analysisModelVocabulary'
+import { marketAnalysisInitialRequestIdentity } from '../../catalogs/analysisRunRequestIdentity'
+import { marketAnalysisSignalWiring } from '../../catalogs/analysisSignalPolicy'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './analysisRunIpc'
 
 /**
@@ -38,6 +41,9 @@ registerPlatformAnalysisRuntimeFactory((ports) => {
     baseline = undefined
   }
   const runtime = registerMarketAnalysisRuntime({
+    vocabulary: analysisModelVocabulary,
+    identity: marketAnalysisInitialRequestIdentity,
+    signalWiring: marketAnalysisSignalWiring,
     jobRuntime: ports.jobRuntime,
     pipeline: {
       listItems: resolved.reads.listItems,

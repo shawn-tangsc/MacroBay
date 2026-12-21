@@ -8,7 +8,7 @@ import {
 import type { NewsPolarity, NewsSentimentQuery, NewsSentimentSymbol } from '../schema/newsSentiment'
 import type { NewsSentimentView } from '../contracts/newsSentimentUiContracts'
 import { appendAnalysisEventEvidence, type EvidenceExcerptQuery } from './analysisEventEvidence'
-import { slotInstantsWithin } from '@capabilities/market-open'
+import { slotInstantsWithin } from '@capabilities/market-open/browser'
 
 /**
  * 重点舆情进入自动分析。

@@ -1,10 +1,10 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { registerAnalysisRunIpc } from '@platform/desktop/main/analysisRunIpc'
 
-import { isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../contracts/marketAnalysisIpcContracts'
+import { isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../contracts/marketAnalysisIpcContracts'
 import { ANALYSIS_RUN_IPC_METHODS } from '@platform/ai/analysis-run/contracts/analysisRunIpcMethods'
 import { macroCalendarEventContextReaders, macroCalendarEventContextFromReads, projectCalendarContext, type MacroCalendarEventContextQuerySources } from '@capabilities/event-watch'
-import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../contracts/marketAnalysisIpcContracts'
+import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '@platform/ai/analysis-run/store/marketAnalysisRepositoryAssembly'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '@capabilities/briefing/browser'
 import { isCanonicalSignalTime } from '@capabilities/briefing/browser'
@@ -12,7 +12,7 @@ import { isExactDataRecord } from '@capabilities/sentiment'
 
 const PRODUCT_ID = 'market-intelligence'
 
-import type { AnalysisTriggerSource } from './analysisTriggerSourcePolicy'
+import type { AnalysisTriggerSource } from '@capabilities/briefing'
 import type { AnalysisSessionSlot } from '@capabilities/shared-contracts'
 import type { AnalysisManualModuleId } from '@platform/ai/analysis-run/contracts/analysisRunTargets'
 import { marketStateWeeklyPolicy, marketStateWeeklyTriggerKey } from '@capabilities/market-watch'

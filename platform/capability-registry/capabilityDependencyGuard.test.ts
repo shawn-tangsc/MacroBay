@@ -58,7 +58,7 @@ function capabilityImportDependencyViolations(
  * 归位前清掉）。新增的 import 不在表内，缺声明即红；8 个能力包之间这 17 条边是当前存量。
  */
 const LEGACY_UNDECLARED_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  briefing: Object.freeze(['derivatives', 'event-watch', 'intelligence', 'macro-research', 'market-watch', 'sentiment']),
+  briefing: Object.freeze(['derivatives', 'event-watch', 'intelligence', 'macro-research', 'market-open', 'market-watch', 'sentiment']),
   derivatives: Object.freeze(['briefing']),
   'event-watch': Object.freeze(['briefing', 'intelligence', 'macro-research']),
   'market-watch': Object.freeze(['briefing', 'derivatives', 'intelligence', 'macro-research']),

@@ -21,20 +21,22 @@ import type {
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from '@platform/ai/analysis-run/validation/rules'
 import type { AnalysisTriggerNews } from '@capabilities/intelligence'
 import type { AnalysisSessionInput } from '@platform/ai/analysis-run/contracts/sessionInput'
+import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from '@capabilities/market-open'
 import type { AnalysisContentNote } from '@platform/ai/analysis-run/run/contentNotes'
 import type { TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import type { SignificanceSignal } from '@platform/ai/analysis-run/run/significanceChangeMatcher'
-import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '@capabilities/briefing'
+import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from '../notifications/analysisConclusionNotifier'
 import { marketRuntimeLine, sourceAgentIdOfRun } from './marketRuntimeLine'
-import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { sourceCatalogReader as productSourceCatalogReader } from '@capabilities/data-sources/browser'
 
-const newsAnalysisLine = createNewsAnalysisLine({
-  catalog: productSourceCatalogReader,
-  vocabulary: analysisModelVocabulary,
-  sourceAgentIdOfRun
-})
+function newsAnalysisLineOf(vocabulary: MarketAnalysisReadableNames) {
+  return createNewsAnalysisLine({
+    catalog: productSourceCatalogReader,
+    vocabulary,
+    sourceAgentIdOfRun
+  })
+}
 
 type AnalysisLineParagraphs = Readonly<{ summary: string; change: string; causalChain: string }>
 
@@ -193,8 +195,8 @@ export type AnalysisLine = Readonly<Omit<PlatformAnalysisLine<
  * 全仓唯一的选择点。类别是闭集，所以这里不会被未知值调用；万一被调用，宁可当场失败，
  * 也不把一次运行套到另一条线的提示词上。
  */
-export function lineOf(analysisKind: AnalysisKind): AnalysisLine {
-  return analysisKind === 'news' ? newsAnalysisLine : marketRuntimeLine
+export function lineOf(analysisKind: AnalysisKind, vocabulary: MarketAnalysisReadableNames): AnalysisLine {
+  return analysisKind === 'news' ? newsAnalysisLineOf(vocabulary) : marketRuntimeLine
 }
 
 /** 本产品的运行行策略（版本、账本前缀、重启窗口）。平台服务的内核不写死这些产品值。 */
@@ -211,7 +213,12 @@ export type AnalysisRunEnqueueInput = PlatformAnalysisRunEnqueueInput
 export type AnalysisRunService = PlatformAnalysisRunService<AnalysisRun>
 
 export function createAnalysisRunService(
-  deps: Parameters<typeof createPlatformRunService<AnalysisRun>>[0]
+  deps: Parameters<typeof createPlatformRunService<AnalysisRun>>[0],
+  vocabulary: MarketAnalysisReadableNames
 ): AnalysisRunService {
-  return createPlatformRunService<AnalysisRun>(deps, { policy: analysisRunPolicy, lineFor: lineOf })
+  const newsLine = newsAnalysisLineOf(vocabulary)
+  return createPlatformRunService<AnalysisRun>(deps, {
+    policy: analysisRunPolicy,
+    lineFor: analysisKind => analysisKind === 'news' ? newsLine : marketRuntimeLine
+  })
 }

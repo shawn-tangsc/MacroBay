@@ -38,7 +38,6 @@ import { frozenRunEvidenceForRun } from '@platform/ai/analysis-run/freeze/runEvi
 import { resolveTriggerFocus, type TriggerFocus } from '@platform/ai/analysis-run/run/triggerFocus'
 import { changeValuesForPrompt } from '@platform/ai/analysis-run/validation/changeValues'
 import type { FrozenAnalysisEvidence } from '@capabilities/market-open'
-import { analysisModelVocabulary } from '../catalogs/analysisModelVocabulary'
 import { isUnchangedSnapshot, printedChangeValuePairs, withSnapshotChange } from '@platform/ai/analysis-run/freeze/snapshotChange'
 import { repairMessage } from '@platform/ai/analysis-run/prompt/analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from '@capabilities/intelligence'
@@ -52,7 +51,7 @@ import {
   decideAnalysisFailureNotice,
   type AnalysisFailureNoticeDecision
 } from '@platform/ai/analysis-run/run/failureNotices'
-import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from '../catalogs/analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, type AnalysisRunLine } from './analysisTriggerSourcePolicy'
 export type AnalysisRuntimeResult = PlatformRunResult
 import type { AnalysisOrchestratorRepository as PlatformRunRepository } from '@platform/ai/analysis-run/run/orchestratorRepository'
 
@@ -64,18 +63,20 @@ export type AnalysisRuntimeRepository = PlatformRunRepository<
   TimelineEntry
 >
 import { analysisAuthorFor } from '@platform/ai/analysis-run/run/authors'
-import { analysisRoleForTrigger } from '../catalogs/agentRoleCatalog'
+import { analysisRoleForTrigger } from './analysisRoleBindings'
 import { buildSessionOpenActionMessages } from '@capabilities/market-open'
 import { runSessionPlanRound, sessionPlanGap } from '@capabilities/market-open'
 import { previousSessionOf } from '@capabilities/market-open'
-import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from '../catalogs/analysisSessionDialogueExecution'
-import { dialogueRecordOf } from '../catalogs/analysisSessionDialogueRecord'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from '@capabilities/intelligence'
-import { sessionProfileIdOf, sessionProfileOf } from '../catalogs/agentRoleCatalog'
+import { sessionProfileIdOf, sessionProfileOf } from './analysisRoleBindings'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 
 export type AnalysisRuntimeDeps = Readonly<{
+  /** 合并后的分析词表：由产品装配注入，能力包不静态持有整表。 */
+  vocabulary: import('@capabilities/shared-contracts').MarketAnalysisReadableNames
   repository: AnalysisRuntimeRepository
   structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
   /**
@@ -210,6 +211,7 @@ export type FrozenRunEvidence =
   | Readonly<{ state: 'failed'; failureCode: 'analysis-snapshot-changed' | 'analysis-missing-evidence' }>
 
 export async function frozenEvidenceForRun(input: Readonly<{
+  vocabulary: import('@capabilities/shared-contracts').MarketAnalysisReadableNames
   run: Readonly<{ snapshotId: string; snapshotHash: string; eventGroupId: string }>
   repository: Readonly<{
     getSnapshot?: (id: string) => EvidenceSnapshot | undefined
@@ -221,7 +223,7 @@ export async function frozenEvidenceForRun(input: Readonly<{
     withSnapshotChange: (snapshot, previous) => withSnapshotChange(snapshot, previous),
     changeValuesForPrompt: (change, language) => changeValuesForPrompt(change as SnapshotChange | undefined, language as AppLanguage, {
       isUnchanged: isUnchangedSnapshot,
-      printedValuePairs: (value, locale) => printedChangeValuePairs(value, analysisModelVocabulary, locale)
+      printedValuePairs: (value, locale) => printedChangeValuePairs(value, input.vocabulary, locale)
     }),
     resolveTriggerFocus: (snapshot) => resolveTriggerFocus(snapshot)
   })

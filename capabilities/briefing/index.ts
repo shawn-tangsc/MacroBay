@@ -269,6 +269,9 @@ export type {
   AnalysisConclusionSendReceipt
 } from './notifications/analysisConclusionManualSend'
 
+export * from './analysis/analysisTriggerSourcePolicy'
+export * from './analysis/analysisRoleBindings'
+
 export {
   MATRIX_DOMAIN_ORDER,
   buildMarketAnalysisDomainAccessMatrix,
@@ -279,6 +282,7 @@ export {
 export type { MarketAnalysisDomainAccessMatrix } from './analysis/analysisSourceAccess'
 
 export { buildMarketAnalysisContext } from './analysis/analysisContextQuery'
+export { registerMarketAnalysisRuntime, type MarketAnalysisRuntime } from './analysis/registerMarketAnalysisRuntime'
 export {
   buildSwitchedAnalysisSnapshot,
   createProductAnalysisHookRegistry,

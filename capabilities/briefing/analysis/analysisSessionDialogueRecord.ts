@@ -2,7 +2,7 @@ import { readerWordsOf } from '@platform/ai/analysis-run/contracts/readerWords'
 import { ANALYSIS_DIRECTION_KEY_OF_TERM, ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '@capabilities/briefing/browser'
 import type { AnalysisConclusionDirection } from '@capabilities/briefing/browser'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
-import type { SessionProfile } from './agentRoleCatalog'
+import type { SessionProfile } from '@capabilities/shared-contracts'
 import { parseSessionChip } from '@platform/ai/analysis-run/prompt/sessionDialogueMessages'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from '@capabilities/macro-research'
 

@@ -321,7 +321,7 @@ function assertUniqueSettingsNavIntent(products: readonly DiscoveredProduct[]): 
 function renderProductRuntimeEntriesFile(products: readonly DiscoveredProduct[]): string {
   // 产品运行时入口：只加载必须靠模块加载期执行的产品 side-effect（agent hall 端口、平台 AR 装配入口）。
   const sideEffectImports = products.flatMap((product) =>
-    ['catalogs/agentHallPorts.ts', 'catalogs/analysisRuntimeEntry.ts']
+    ['catalogs/agentHallPorts.ts', 'catalogs/analysisRuntimeEntry.ts', 'desktop/main/agentHallPorts.ts', 'desktop/main/analysisRuntimeEntry.ts']
       .filter((relative) => existsSync(resolve(product.productDir, relative)))
       .map((relative) => `import '../${product.productId}/${relative.replace(/\.ts$/u, '')}'`)
   )

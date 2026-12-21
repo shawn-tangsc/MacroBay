@@ -17,8 +17,9 @@ import { manualRatesBriefHeader, manualRatesBriefLines } from '@capabilities/mac
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import type { SelfReviewRecord } from '@capabilities/sentiment'
 
-import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './agentRoleCatalog'
-import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
+import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisRoleBindings'
+import { readableFactValueName } from '@capabilities/shared-contracts'
+import type { MarketAnalysisReadableNames } from '@capabilities/shared-contracts'
 
 export { dialogueFailureCodeOf, dialogueFailureDetailCodeOf }
 
@@ -67,6 +68,8 @@ export type SessionDialogueExecutionInput = Readonly<{
   }>[]
   evidenceRefs: readonly unknown[]
   language: 'zh-CN' | 'en-US'
+  /** 合并后的分析词表（产品装配显式传入，能力包不静态持有整表）。 */
+  vocabulary: MarketAnalysisReadableNames
   /** 走哪一档配置：盘口（默认）/ 发布解读 / 市场状态。 */
   profile?: SessionProfile
   /** 这次运行自己的账本证据（阈值与触发值只有这一个出处）；只有 ust-rates 那档需要。 */
@@ -174,8 +177,8 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     ...(triggerBriefGap === undefined ? {} : { triggerBriefGap }),
     ...(triggerBriefQuestionIds === undefined ? {} : { triggerBriefQuestionIds }),
     ...(manualBrief === undefined ? {} : { manualBrief }),
-    metricName: (metric) => readableAnalysisName(analysisModelVocabulary, 'metric', metric),
-    valueName: (metric, value) => readableFactValueName(analysisModelVocabulary, metric, value),
+    metricName: (metric) => readableAnalysisName(input.vocabulary, 'metric', metric),
+    valueName: (metric, value) => readableFactValueName(input.vocabulary, metric, value),
     directionTerms: ANALYSIS_DIRECTION_TERMS,
     ...(selfReview === undefined ? {} : { selfReview }),
     onAnswered: ({ questionId, ms, promptBytes, attempts, gapReason }) => (input.log ?? console.log)(JSON.stringify({

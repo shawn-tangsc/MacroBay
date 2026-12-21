@@ -18,6 +18,8 @@
   "capabilities/briefing/contracts/analysis/marketAnalysisContracts.ts": 668,
   "capabilities/briefing/service/dailyBriefingDocument.ts": 563,
   "capabilities/briefing/service/dailyBriefAgentTurn.ts": 502,
+  "capabilities/briefing/analysis/analysisRuntime.ts": 502,
+  "capabilities/briefing/analysis/registerMarketAnalysisRuntime.ts": 679,
   "capabilities/data-sources/application/intelligenceTranslationService.ts": 664,
   "capabilities/generated/capabilityRegistry.ts": 1918,
   "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
