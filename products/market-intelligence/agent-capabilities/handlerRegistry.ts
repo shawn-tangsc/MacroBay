@@ -32,11 +32,13 @@ import {
   type SearchReleaseValueOutput
 } from '@capabilities/event-watch'
 import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
+import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import {
-  handleConfigureIntelligenceSource,
-  handleOperateIntelligenceSource,
-  handleRequestSourceCredential
-} from './sourceWriteHandlers'
+  handleConfigureIntelligenceSource as handleConfigureIntelligenceSourceCapability,
+  handleOperateIntelligenceSource as handleOperateIntelligenceSourceCapability,
+  handleRequestSourceCredential as handleRequestSourceCredentialCapability,
+  type SourceWriteHandlerDeps
+} from '@capabilities/data-sources'
 import { handleConfigureTranslation as handleConfigureTranslationCapability } from '@capabilities/data-sources'
 import { intelligenceWriteActionRules } from './writeCapabilitySchemas'
 import {
@@ -314,6 +316,48 @@ function handleConfigureTranslation(
     translationService: deps.intelligenceModule.translationService,
     audit: deps
   }, context)
+}
+
+
+function sourceWriteDepsOf(deps: WriteHandlerDeps): SourceWriteHandlerDeps {
+  const service = deps.intelligenceModule.sourcesService
+  return {
+    productId: PRODUCT_ID,
+    audit: deps,
+    sourcesService: {
+      listDefinitions: () => service.listDefinitions(),
+      listProfiles: () => service.listProfiles(),
+      saveProfile: (input) => service.saveProfile(input),
+      setEnabled: (input) => service.setEnabled(input),
+      runNow: (input) => service.runNow(input),
+      testConnection: (input) => service.testConnection(input)
+    },
+    retryItemAssessment: (input) => getIntelligenceService(deps.intelligenceModule).retryItemAssessment(input)
+  }
+}
+
+function handleConfigureIntelligenceSource(
+  input: unknown,
+  deps: WriteHandlerDeps,
+  context: ToolCallContext
+): Promise<unknown> {
+  return handleConfigureIntelligenceSourceCapability(input, sourceWriteDepsOf(deps), context)
+}
+
+function handleOperateIntelligenceSource(
+  input: unknown,
+  deps: WriteHandlerDeps,
+  context: ToolCallContext
+): Promise<unknown> {
+  return handleOperateIntelligenceSourceCapability(input, sourceWriteDepsOf(deps), context)
+}
+
+function handleRequestSourceCredential(
+  input: unknown,
+  deps: WriteHandlerDeps,
+  _context: ToolCallContext
+): Promise<unknown> {
+  return handleRequestSourceCredentialCapability(input, sourceWriteDepsOf(deps))
 }
 
 async function handleOperateMacroCalendar(
