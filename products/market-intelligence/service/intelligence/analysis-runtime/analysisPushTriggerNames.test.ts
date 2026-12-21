@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { triggerLineOf } from '@capabilities/market-watch/browser'
 import { marketStateRuleNames } from '@capabilities/market-watch/browser'
 import { composeNarrativePushBody as platformComposeNarrativePushBody, type NarrativePushInput } from '@platform/ai/analysis-run/run/conclusionPushNarrativeBody'
-import { composePushTriggerSentence, conclusionPushReadableNames, conclusionPushTriggerLineOf } from '../notifications/analysisConclusionPushTriggerCopy'
+import { composePushTriggerSentence, conclusionPushReadableNames, conclusionPushTriggerLineOf } from '../../../notifications/analysisConclusionPushTriggerCopy'
 
 /**
  * 推送那句「刚刚触发」不许漏内部字段（用户 2026-12-14 真机截图）：

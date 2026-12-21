@@ -3,10 +3,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createWorkLogStore } from '../intelligence/store/workLogStore'
-import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
-import { resolveProductTextKey } from '../../desktop/shared/i18n/productTextTable'
-import { beginSourceCollectionStreamLine } from '../intelligence/jobs/sourceCollectionStreamLine'
+import { createWorkLogStore } from '../store/workLogStore'
+import { createWorkLogWritePoints } from '../store/workLogWritePoints'
+import { resolveProductTextKey } from '../desktop/shared/i18n/productTextTable'
+import { beginSourceCollectionStreamLine } from '../service/intelligence/jobs/sourceCollectionStreamLine'
 import {
   beginCalendarCollectionStreamLine, createEvidenceTaskRecorder,
   createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime

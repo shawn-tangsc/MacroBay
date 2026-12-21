@@ -6,7 +6,7 @@ import { missingRenderedField } from '@platform/notifications/runtime/notificati
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '@products/market-intelligence/catalogs/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
-import { analysisConclusionPushPolicy, buildAnalysisConclusionRequest } from '../notifications/analysisConclusionPush'
+import { analysisConclusionPushPolicy, buildAnalysisConclusionRequest } from '../../../notifications/analysisConclusionPush'
 
 /**
  * 推送理由句：**平台要求成品句子三段齐**，空串会被 `copy-missing` 拒收（2026-12-13 真机：

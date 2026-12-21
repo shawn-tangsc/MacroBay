@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest'
 const GUARDED = [
   'capabilities/event-watch/macro-calendar/0xrouter-calendar/zeroXRouterCalendarManualRuntime.ts',
   'capabilities/event-watch/macro-calendar/marketCalendarFreshnessFromJobs.ts',
-  'products/market-intelligence/service/wiring/calendarReadings.ts',
+  'products/market-intelligence/wiring/calendarReadings.ts',
   'capabilities/briefing/service/dailyBriefingCalendarCatchUp.ts'
 ]
 

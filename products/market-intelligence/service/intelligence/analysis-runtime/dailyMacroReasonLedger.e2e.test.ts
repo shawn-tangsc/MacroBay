@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { EventGroup, EvidenceSnapshot } from '@capabilities/briefing/browser'
 import { buildAnalysisSnapshotHash } from '@platform/ai/analysis-run/freeze/hash'
-import { analysisConclusionPushEligible } from '../notifications/analysisConclusionPush'
+import { analysisConclusionPushEligible } from '../../../notifications/analysisConclusionPush'
 import { createAnalysisRunService } from './analysisLines'
 import { createAnalysisSignificanceGate } from './analysisSignificanceGate'
 import { analysisSignificancePolicy } from './analysisSignificancePolicy'

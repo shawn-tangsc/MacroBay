@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../desktop/shared/i18n/productText'
-import { analysisConclusionPushPolicy } from '../notifications/analysisConclusionPush'
+import { analysisConclusionPushPolicy } from '../../../notifications/analysisConclusionPush'
 
 /**
  * 来源名的两份词表必须逐条同字（架构师 2026-12-01）。

@@ -128,7 +128,7 @@ describe('日期类播报：装配级端到端', () => {
   })
 
   it('装配处（calendarReadings）必须把 database 交给提醒注册函数，否则线上永不发', () => {
-    const source = readFileSync('products/market-intelligence/service/wiring/calendarReadings.ts', 'utf8')
+    const source = readFileSync('products/market-intelligence/wiring/calendarReadings.ts', 'utf8')
     // 只截这一次调用本身（截到下一个顶层 `const`/空行为止），不许让文件里别处的
     // `database: input.database` 把这条守卫喂成假绿。
     const start = source.indexOf('registerCalendarEventReminder({')

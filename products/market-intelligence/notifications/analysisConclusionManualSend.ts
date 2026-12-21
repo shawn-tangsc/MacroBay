@@ -12,7 +12,7 @@ import {
   type AnalysisConclusionSendReceipt
 } from '@platform/ai/analysis-run/run/conclusionManualSend'
 import { conclusionPushBindings } from './analysisConclusionPush'
-import { sourceAgentIdOfRun } from '../analysis-runtime/marketRuntimeLine'
+import { sourceAgentIdOfRun } from '../service/intelligence/analysis-runtime/marketRuntimeLine'
 
 export type {
   AnalysisConclusionSend,

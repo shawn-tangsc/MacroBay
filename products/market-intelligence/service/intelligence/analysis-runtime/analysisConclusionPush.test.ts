@@ -10,14 +10,14 @@ import {
   percentCountOf,
   sessionOpenPushBodyBudget,
   splitConclusionLines
-} from '../notifications/analysisConclusionPush'
+} from '../../../notifications/analysisConclusionPush'
 import { analysisConclusionPushesPhone as platformConclusionPushesPhone } from '@platform/ai/analysis-run/run/conclusionPushQuota'
 // 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
 import { analysisConclusionDirectionPolicy } from '@capabilities/briefing/ui'
 import { explainableTriggerReasonCodes } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { analysisPosterBadgeKeyFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../../desktop/pages/intelligence/analysisPosterBadges'
-import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
+import { signalAnalysisPolicy } from '../../../jobs/requestSignalAnalysis'
 
 const analysisConclusionPushesPhone = (input: Parameters<typeof platformConclusionPushesPhone>[0]) =>
   platformConclusionPushesPhone(input, analysisConclusionPushPolicy.perBucketDailyLimit)

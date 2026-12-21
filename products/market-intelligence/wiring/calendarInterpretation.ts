@@ -18,9 +18,9 @@ import type {
 } from '@capabilities/event-watch'
 import { wireMacroCalendarEventInterpretation as wireBase } from '@capabilities/event-watch'
 
-import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../intelligence/analysis-runtime/analysisDshRoles'
-import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
-import { createWorkLogStore } from '../intelligence/store/workLogStore'
+import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../service/intelligence/analysis-runtime/analysisDshRoles'
+import { createWorkLogWritePoints } from '../store/workLogWritePoints'
+import { createWorkLogStore } from '../store/workLogStore'
 
 type CalendarInterpretationWiringInput =
   Omit<CalendarInterpretationWiringDeps, 'createWorkLogWrites' | 'resolveDshRuntime'>

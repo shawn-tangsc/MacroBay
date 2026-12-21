@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createAnalysisConclusionNotifier } from '../notifications/analysisConclusionNotifier'
+import { createAnalysisConclusionNotifier } from '../../../notifications/analysisConclusionNotifier'
 import { pushDiagnosticToAnalysisLog } from '@platform/ai/analysis-run/run/pushDiagnostics'
 import { createManualFailureNotice, type ManualFailureNotifierBindings } from '@platform/ai/analysis-run/run/manualFailureNotifier'
 

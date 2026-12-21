@@ -10,7 +10,7 @@ export { resolveStandardRowTitle } from '@capabilities/event-watch'
 import { runCalendarInterpretationRelease } from '@capabilities/event-watch/browser'
 import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { readReadyInterpretationText } from '@capabilities/event-watch/browser'
-import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
+import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import { calendarValueKey } from '@capabilities/event-watch/browser'
 import { webBackfillAlternates } from '@capabilities/event-watch/browser'
 import { getPlatformFetch } from '@platform/network/platformFetch'
@@ -38,11 +38,11 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer } from '@cap
 
 import type { CalendarReminderSettingsStore } from '@capabilities/event-watch'
 
-import { getIntelligenceProductDataDir, type IntelligenceModule } from '../intelligence/intelligenceModule'
+import { getIntelligenceProductDataDir, type IntelligenceModule } from '../service/intelligence/intelligenceModule'
 import { wireCalendarBroadcastWorkLog } from '@capabilities/event-watch/browser'
 import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '@capabilities/event-watch'
 import type { CalendarReleaseValueLookup } from '@capabilities/event-watch'
-import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
+import { getModulePlatformHooks } from '../service/intelligence/intelligenceModuleEnvironment'
 import {
   createOfficialSourceOverrideStore, createOfficialSourceOverrideStoreStorage,
   createWebMetadataAnalystFromSearch, releaseSearchAccessFromHooks,

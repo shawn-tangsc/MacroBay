@@ -14,7 +14,7 @@ import { createCrossAssetSourceConfiguration } from '@capabilities/market-watch/
 import { createCrossAssetStore, crossAssetStoragePolicy } from '@capabilities/market-watch'
 import { registerCrossAssetIpc } from '@capabilities/market-watch'
 import { installBriefMarketBackfill } from '@capabilities/briefing'
-import { registerMarketRetention } from '../intelligence/retention/registerMarketRetention'
+import { registerMarketRetention } from '../service/intelligence/retention/registerMarketRetention'
 import { crossAssetPolicy } from '@capabilities/market-watch/browser'
 import { attachMarketStateRangeBreakSignals } from '@capabilities/market-watch'
 import { attachMarketStateReadingChangeSignals } from '@capabilities/market-watch'
@@ -35,8 +35,8 @@ import { attachMarketStateSignals } from '@capabilities/market-watch'
 import { notifySourceRefusal } from '@capabilities/market-watch'
 import { createSourceRefusalRegistry } from '@capabilities/market-watch/browser'
 
-import type { ProductBootstrapDependencies } from '../bootstrap'
-import type { IntelligenceModule } from '../intelligence/intelligenceModule'
+import type { ProductBootstrapDependencies } from '../service/bootstrap'
+import type { IntelligenceModule } from '../service/intelligence/intelligenceModule'
 
 /**
  * 跨资产那块装配：源配置、库、Binance 客户端、指数运行时、快照查询、IPC、保留策略，
